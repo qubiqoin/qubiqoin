@@ -37,6 +37,11 @@ case "$mode" in
     ;;
   range)
     range="${2:?usage: secret-scan.sh range <A..B>}"
+    # Fail closed: a range git cannot read must never be reported as clean.
+    if ! git rev-list "$range" >/dev/null 2>&1; then
+      echo "secret-scan: cannot read commit range '$range'; refusing to report it clean" >&2
+      exit 2
+    fi
     content() { git log -p --no-color -U0 "$range"; }
     names()   { git log --name-only --format= "$range" | sort -u; }
     ;;
