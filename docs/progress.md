@@ -65,9 +65,12 @@ one took about 1.7 s.
 | `qubiqoin-crypto`: hashes, KDF, AEAD, KEM, PQ-DUAL-v1 | DONE | 38 tests pass in release (`cargo test --release -p qubiqoin-crypto`); negative cases for each single-component and cross-context forgery; vectors in `docs/spec/vectors/pqdual.json` |
 | `qubiqoin-pow`: KryptoHash, unchanged from upstream | DONE | 8 tests pass; outputs equal upstream's on vectors spanning an epoch boundary (`docs/spec/vectors/kryptohash.json`) |
 | CPU / CUDA / OpenCL agreement | DONE on one machine | RTX 4090, devnet parameters, epochs 0 and 1: 48 hashes per backend equal to CPU, plus 3,072 CUDA batch hashes. STANDARD (mainnet-size) parameters on GPU: NOT RUN |
-| `qubiqoin-core` consensus | IN PROGRESS | |
-| `qubiqoin-p2p` networking | IN PROGRESS | |
-| Store, node, miner, light client | NOT STARTED | |
+| `qubiqoin-core` consensus: policies, transactions, sighash, addresses, Q-ID, filters, rewards as outputs, block validation | DONE (devnet parameters) | 175 tests pass in release. All 16 independent `ref-*.json` vector files reproduced with no disagreement. Negative authorization cases rejected through real mined blocks with the state digest unchanged; supply invariant after every block of a 300+ block randomized chain; exact undo. Disabling signature verification in a scratch copy made 20 chain tests fail, so the tests do detect that fault |
+| `qubiqoin-core` not yet covered | NOT RUN | Blocks mined under STANDARD (mainnet-size) proof-of-work parameters; 3- and 4-byte name registration through mined blocks; fuzzing beyond property tests; mainnet genesis is not frozen and `is_launched()` is false |
+| `qubiqoin-p2p` networking: hardened transport, peer book, DHT, reconnection, local-only reputation | DONE (loopback) | 111 tests pass. 40 nodes that knew only one bootstrap address all filled 8 outbound slots; after the bootstrap node was killed all 39 refilled within about 2 s and a new 41st node given one survivor's address reached 9 peers |
+| `qubiqoin-p2p` not yet covered | NOT RUN | Anything beyond loopback (NAT, real DNS seeds, IPv6 sockets), Tor, Unix-only code paths, learning the external address from peers |
+| `qubiqoin-update`, `qubiqoin-release`, `qubiqoin-setup` | DONE (unit level) | 127 tests pass. No production key exists; without it the updater accepts nothing. Real install/uninstall and live downloads NOT RUN |
+| Store, node, miner, light client, wallet core | IN PROGRESS | |
 
 ## Later phases
 

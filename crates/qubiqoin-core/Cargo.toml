@@ -1,0 +1,30 @@
+[package]
+name = "qubiqoin-core"
+description = "Consensus types and rules of QUBIQOIN"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[features]
+default = []
+# Deterministic test wallets, transaction builders, an in-memory chain state
+# and a devnet miner for the tests of this and of other crates. Never enable
+# it in a node or wallet build.
+testutil = []
+
+[dependencies]
+qubiqoin-crypto.workspace = true
+qubiqoin-pow.workspace = true
+serde.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+rayon.workspace = true
+
+[dev-dependencies]
+# The crate's own integration tests use the `testutil` module.
+qubiqoin-core = { workspace = true, features = ["testutil"] }
+proptest.workspace = true
+serde_json.workspace = true

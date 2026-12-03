@@ -1,0 +1,27 @@
+[package]
+name = "qubiqoin-p2p"
+description = "Post-quantum encrypted peer-to-peer networking for QUBIQOIN: transport, peer book, node records, DHT and connection manager"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+qubiqoin-crypto.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+parking_lot.workspace = true
+rand.workspace = true
+rand_core.workspace = true
+x25519-dalek.workspace = true
+fips203.workspace = true
+chacha20poly1305.workspace = true
+zeroize.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile.workspace = true

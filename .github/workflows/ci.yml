@@ -62,4 +62,50 @@ jobs:
           # The committed vectors must be exactly what the generator produces.
           python3 tools/refimpl/gen_vectors.py --check
 
-# Rust build, test, clippy and fmt jobs are added together with the workspace.
+  rust:
+    name: rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The Windows installer is Windows-only; everything else must build
+          # and pass on Linux too.
+          - os: ubuntu-24.04
+            scope: --workspace --exclude qubiqoin-setup
+          - os: windows-2022
+            scope: --workspace
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - name: Fetch source (SHA-256 repository)
+        run: |
+          set -e
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          echo "checked out $(git rev-parse HEAD)"
+
+      - name: Toolchain (pinned by rust-toolchain.toml)
+        run: |
+          set -e
+          rustup show active-toolchain || rustup toolchain install
+          rustc -V
+          cargo -V
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy (warnings are errors)
+        run: cargo clippy --release --locked ${{ matrix.scope }} --all-targets -- -D warnings
+
+      # Release mode: one PQ-DUAL signature takes about two seconds even
+      # optimised, and the consensus tests sign many.
+      - name: Tests
+        run: cargo test --release --locked ${{ matrix.scope }}

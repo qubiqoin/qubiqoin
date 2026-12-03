@@ -734,5 +734,6 @@ checked, and it creates no coins.
 
 Every participant authorization occupies exactly 37,078 bytes of witness, so
 the block size limit alone bounds signature verification to at most 113 pair
-verifications per block. No separate signature-operation budget exists or is
-needed.
+verifications per block (measured with ordinary single-owner payments, each
+with its own inputs and outputs: 112 fit and the 113th does not). No separate
+signature-operation budget exists or is needed.
