@@ -1,0 +1,25 @@
+QUBIQOIN
+Copyright (c) 2026 QUBIQOIN contributors
+
+QUBIQOIN is derived from Genoryn Krypton (https://github.com/genoryn/genoryn)
+Copyright (c) 2026 Genoryn Krypton contributors
+
+Derivation baseline: commit fe3748300b4f80e9ab0d369c65218b70843aac4c
+(one commit after tag v1.0.65). See docs/source-baseline.md.
+
+Both projects are licensed under either of
+
+  * Apache License, Version 2.0 (LICENSE-APACHE)
+  * MIT License (LICENSE-MIT)
+
+at your option. The original Genoryn Krypton copyright notices and both
+license texts are retained. Files taken or adapted from Genoryn Krypton keep
+their original authorship; QUBIQOIN changes are recorded in the git history
+and in docs/derivation.md.
+
+"Genoryn" and "Genoryn Krypton" are names of the upstream project. Their use
+here is attribution only and does not imply endorsement of QUBIQOIN by the
+Genoryn Krypton authors.
+
+Third-party fonts, icons and libraries are listed with their own licenses in
+docs/third-party-licenses.md as they are added.

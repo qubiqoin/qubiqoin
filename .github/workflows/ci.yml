@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    name: repository hygiene
+    runs-on: ubuntu-24.04
+    steps:
+      # Actions are pinned to full commit SHAs.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Secret scan (whole tree)
+        run: sh tools/secret-scan.sh tree
+
+      - name: License and attribution files are present
+        run: |
+          set -e
+          test -s LICENSE-MIT
+          test -s LICENSE-APACHE
+          test -s NOTICE
+          grep -q 'Genoryn Krypton contributors' LICENSE-MIT
+          grep -q 'QUBIQOIN is derived from Genoryn Krypton (https://github.com/genoryn/genoryn)' NOTICE
+          # The Apache license text must stay byte-identical to upstream.
+          echo '7cfd738c53d61c79f07e348f622bf7707c9084237054d37fbe07788a75f5881c  LICENSE-APACHE' | sha256sum -c -
+
+      - name: Shell scripts parse
+        run: |
+          set -e
+          for f in $(git ls-files '*.sh' '.githooks/*'); do
+            sh -n "$f" 2>/dev/null || bash -n "$f"
+          done
+
+# Rust build, test, clippy and fmt jobs are added together with the workspace.

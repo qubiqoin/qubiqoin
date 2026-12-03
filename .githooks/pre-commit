@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+# Blocks a commit that contains something that looks like a secret.
+# Enable once per clone:  git config core.hooksPath .githooks
+exec sh "$(git rev-parse --show-toplevel)/tools/secret-scan.sh" staged

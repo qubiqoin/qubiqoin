@@ -1,0 +1,28 @@
+# Build output
+/target
+**/node_modules
+**/dist
+__pycache__/
+*.log
+
+# Local working area: reference checkout, devnet data, scratch scripts.
+# Never committed.
+/.local/
+
+# Secrets and wallet material must never be tracked. The real ones live
+# outside this repository; these rules are a second line of defence.
+*.wallet
+*.key
+*.secret
+*.pem
+.env
+.env.*
+/data
+/.qubiqoin*
+*.qubiqoin
+
+# Editor / OS noise
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

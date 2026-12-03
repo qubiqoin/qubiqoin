@@ -1,0 +1,17 @@
+* text=auto
+
+# Scripts, hooks and service files run on Linux or under Git's sh: always LF.
+*.sh text eol=lf
+.githooks/* text eol=lf
+deploy/** text eol=lf
+integrations/hiveos/** text eol=lf
+
+# License texts are kept byte-for-byte.
+LICENSE-APACHE -text
+LICENSE-MIT -text
+
+# Binary assets
+*.png binary
+*.ico binary
+*.webp binary
+*.woff2 binary
