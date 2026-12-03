@@ -1,0 +1,113 @@
+/* QUBIQOIN loader: the Q monogram draws its ring, then the tail lands.
+
+   One component, three placements (the data-qbq-loader attribute):
+     overlay   websites. Hidden unless qbq-loader.js has marked <html class="qbq-loading">;
+               removed as soon as the document is interactive, with a hard timeout in the
+               script and a second, CSS-only one here. Without script it never appears.
+     splash    the wallet's start screen. Stays until the wallet calls QbqLoader.done().
+     inline    inside a card or a panel.
+
+   What moves: the ring is drawn with stroke-dashoffset on one small SVG path (a repaint of
+   a 72 px box, no layout); everything else (tail, fades, progress bar) is opacity and
+   transform only. With prefers-reduced-motion, or <html data-fx="low">, nothing moves: the
+   complete mark is shown, and progress is carried by the bar and the status line.
+
+   Tokens come from tokens.css; every var() has a fallback so the loader also works when
+   it is the first thing on the page. */
+
+.qbq-loader {
+  --qbq-loader-size: 72px;
+  --qbq-loader-color: var(--btn-primary-bg, #2563eb);
+  --qbq-loader-progress: 0;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  color: var(--text-secondary, #414d63);
+  font: 600 14px/1.4 var(--font-sans, system-ui, sans-serif);
+}
+.qbq-loader__box { box-sizing: border-box; display: grid; justify-items: center; gap: 14px; width: min(288px, 100%); min-width: 0; padding: 16px; text-align: center; }
+.qbq-loader[data-qbq-loader="inline"] .qbq-loader__box { padding: 4px; }
+.qbq-loader__mark { display: block; width: var(--qbq-loader-size); height: var(--qbq-loader-size); overflow: visible; }
+
+/* The whole mark, very faint, so the shape is there from the first frame. */
+.qbq-loader__track { fill: none; stroke: var(--qbq-loader-color); stroke-width: 12; opacity: .16; }
+.qbq-loader__track-tail { fill: var(--qbq-loader-color); opacity: .16; }
+
+/* The ring: the centre line of the mark's ring, 12 units wide, drawn clockwise from the
+   lower right, where the tail will cover the joint. pathLength is 100 in the markup. */
+.qbq-loader__ring {
+  fill: none; stroke: var(--qbq-loader-color); stroke-width: 12;
+  stroke-dasharray: 100px; stroke-dashoffset: 100px;
+  animation: qbq-loader-ring 2.2s cubic-bezier(.45, 0, .2, 1) infinite;
+}
+.qbq-loader__tail {
+  fill: var(--qbq-loader-color); opacity: 0;
+  transform-box: fill-box; transform-origin: 0 0;
+  animation: qbq-loader-tail 2.2s cubic-bezier(.2, .8, .2, 1) infinite;
+}
+@keyframes qbq-loader-ring {
+  0% { stroke-dashoffset: 100px; opacity: 1; }
+  52% { stroke-dashoffset: 0; opacity: 1; }
+  86% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes qbq-loader-tail {
+  0%, 46% { opacity: 0; transform: translate(7px, 7px); }
+  60% { opacity: 1; transform: none; }
+  86% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+
+/* Status line: reserved height, so the mark does not jump when text arrives. */
+.qbq-loader__status { margin: 0; min-height: 1.4em; max-width: 100%; overflow-wrap: anywhere; color: var(--text-secondary, #414d63); }
+.qbq-loader__status:empty { display: none; }
+
+/* Determinate progress: data-progress is present, --qbq-loader-progress runs from 0 to 1.
+   The ring shows the fraction, the bar repeats it, the tail lands when the work is done. */
+.qbq-loader__bar { width: 100%; max-width: 200px; height: 4px; border-radius: 2px; overflow: hidden; background: var(--line-mid, rgba(11, 18, 34, .2)); }
+.qbq-loader__bar[hidden] { display: none; }
+.qbq-loader__bar-fill { height: 100%; background: var(--qbq-loader-color); transform-origin: 0 50%; transform: scaleX(var(--qbq-loader-progress)); transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+.qbq-loader[data-progress] .qbq-loader__ring {
+  animation: none; opacity: 1;
+  stroke-dashoffset: calc(100px - var(--qbq-loader-progress) * 100px);
+  transition: stroke-dashoffset .35s cubic-bezier(.2, .8, .2, 1);
+}
+.qbq-loader[data-progress] .qbq-loader__tail {
+  animation: none; opacity: 0; transform: translate(7px, 7px);
+  transition: opacity .25s ease-out, transform .25s cubic-bezier(.2, .8, .2, 1);
+}
+.qbq-loader[data-state="done"] .qbq-loader__ring { animation: none; opacity: 1; stroke-dashoffset: 0; }
+.qbq-loader[data-state="done"] .qbq-loader__tail { animation: none; opacity: 1; transform: none; }
+.qbq-loader[data-state="done"] .qbq-loader__status { color: var(--text-primary, #0b1222); }
+
+/* ---- Placements ---- */
+.qbq-loader[data-qbq-loader="overlay"],
+.qbq-loader[data-qbq-loader="splash"] {
+  --qbq-loader-size: 88px;
+  position: fixed; inset: 0; z-index: 2147483000;
+  background: var(--bg-app, #f7f9fc);
+}
+/* Website overlay: only while the script says the page is loading. */
+.qbq-loader[data-qbq-loader="overlay"] { display: none; }
+html.qbq-loading .qbq-loader[data-qbq-loader="overlay"] { display: grid; animation: qbq-loader-failsafe 1ms linear 6s forwards; }
+/* A fast page never shows the mark: it fades in only after a short delay. */
+html.qbq-loading .qbq-loader[data-qbq-loader="overlay"] .qbq-loader__box { animation: qbq-loader-in .2s ease-out .12s both; }
+html.qbq-leaving .qbq-loader[data-qbq-loader="overlay"],
+.qbq-loader[data-qbq-loader="splash"].is-leaving { opacity: 0; pointer-events: none; transition: opacity .2s ease-out; }
+.qbq-loader[data-qbq-loader="splash"] { display: grid; }
+.qbq-loader[data-qbq-loader="splash"][hidden] { display: none; }
+@keyframes qbq-loader-in { from { opacity: 0; } }
+/* Second line of defence: if the script stops after marking the page, the overlay still goes. */
+@keyframes qbq-loader-failsafe { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+
+/* ---- Nothing moves: weak devices and reduced motion show the finished mark ---- */
+html[data-fx="low"] .qbq-loader .qbq-loader__ring,
+html[data-fx="low"] .qbq-loader .qbq-loader__tail { animation: none; transition: none; opacity: 1; stroke-dashoffset: 0; transform: none; }
+html[data-fx="low"] .qbq-loader .qbq-loader__bar-fill { transition: none; }
+html[data-fx="low"] .qbq-loader .qbq-loader__box { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .qbq-loader .qbq-loader__ring,
+  .qbq-loader .qbq-loader__tail { animation: none; transition: none; opacity: 1; stroke-dashoffset: 0; transform: none; }
+  .qbq-loader .qbq-loader__bar-fill { transition: none; }
+  .qbq-loader .qbq-loader__box { animation: none; }
+}

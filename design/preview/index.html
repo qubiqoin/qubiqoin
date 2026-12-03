@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>QUBIQOIN design system preview</title>
+<link rel="icon" href="../assets/icons/favicon.ico" sizes="any">
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/fx.css">
+<link rel="stylesheet" href="../assets/loader/qbq-loader.css">
+<link rel="stylesheet" href="preview.css">
+<script src="../assets/theme-init.js"></script>
+<script src="../assets/loader/qbq-loader.js"></script>
+<script src="preview-init.js"></script>
+<script src="../assets/fx.js" defer></script>
+<script src="preview.js" defer></script>
+</head>
+<body>
+
+<div class="qbq-loader" data-qbq-loader="overlay" role="status" aria-live="polite">
+  <div class="qbq-loader__box">
+    <svg class="qbq-loader__mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <path class="qbq-loader__track" d="M24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10Z"/>
+      <path class="qbq-loader__track-tail" d="M36 36H44L60 52V60H52L36 44Z"/>
+      <path class="qbq-loader__ring" pathLength="100" d="M45.9 45.9A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 45.9 45.9"/>
+      <path class="qbq-loader__tail" d="M36 36H44L60 52V60H52L36 44Z"/>
+    </svg>
+    <p class="qbq-loader__status">Loading</p>
+  </div>
+</div>
+
+<header class="pv-top float">
+  <div class="wrap pv-top-in">
+    <a class="pv-brand" href="#top" aria-label="QUBIQOIN design system">
+      <img class="only-light" src="../assets/brand/qubiqoin-wordmark-light.svg" alt="QUBIQOIN" width="122" height="30">
+      <img class="only-dark" src="../assets/brand/qubiqoin-wordmark-dark.svg" alt="QUBIQOIN" width="122" height="30">
+    </a>
+    <span class="tag pv-hide-sm">Design system</span>
+    <nav class="pv-nav" aria-label="Sections">
+      <a href="#colour">Colour</a>
+      <a href="#type">Type</a>
+      <a href="#controls">Controls</a>
+      <a href="#data">Data</a>
+      <a href="#logo">Logo</a>
+      <a href="#loader">Loader</a>
+    </nav>
+    <button class="btn btn-sm" type="button" data-qbq-theme-toggle aria-pressed="false">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pv-fill" d="M12 3a9 9 0 0 1 0 18z"/></svg>
+      <span data-theme-label>Dark theme</span>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="wrap pv-hero">
+  <p class="tag accent"><span class="dot"></span> Light is the default theme</p>
+  <h1 class="t-display"><span class="ink">Open money.</span><br><span class="pv-accent">Built to endure.</span></h1>
+  <p class="t-lead pv-measure">Transparent digital cash for the quantum age. This page shows the shared tokens, the controls, the QUBIQOIN mark and the loader, in both themes.</p>
+  <div class="row-flex">
+    <a class="btn btn-primary btn-lg" href="#controls">See the controls</a>
+    <a class="btn btn-lg" href="#logo">See the logo</a>
+    <span class="t-caption">Current theme: <b data-theme-name>light</b>, effects: <b data-fx-name>high</b></span>
+  </div>
+</section>
+
+<section class="wrap pv-section" id="colour" aria-labelledby="h-colour">
+  <h2 class="t-h2" id="h-colour">Colour roles</h2>
+  <p class="t-small pv-measure">Every swatch reads its token live, so the values change with the theme. Measured contrast ratios are in docs/design.md.</p>
+
+  <h3 class="t-label">Surfaces</h3>
+  <div class="pv-swatches">
+    <div class="pv-swatch" data-token="--bg-app"><span class="pv-chip"></span><b>Page</b><code>--bg-app</code><i></i></div>
+    <div class="pv-swatch" data-token="--bg-card"><span class="pv-chip"></span><b>Surface</b><code>--bg-card</code><i></i></div>
+    <div class="pv-swatch" data-token="--bg-pop"><span class="pv-chip"></span><b>Elevated</b><code>--bg-pop</code><i></i></div>
+    <div class="pv-swatch" data-token="--bg-inset"><span class="pv-chip"></span><b>Inset</b><code>--bg-inset</code><i></i></div>
+    <div class="pv-swatch" data-token="--bg-raised"><span class="pv-chip"></span><b>Raised</b><code>--bg-raised</code><i></i></div>
+    <div class="pv-swatch" data-token="--bg-code"><span class="pv-chip"></span><b>Code</b><code>--bg-code</code><i></i></div>
+    <div class="pv-swatch" data-token="--bg-disabled"><span class="pv-chip"></span><b>Disabled</b><code>--bg-disabled</code><i></i></div>
+    <div class="pv-swatch" data-token="--scrim"><span class="pv-chip"></span><b>Scrim</b><code>--scrim</code><i></i></div>
+  </div>
+
+  <h3 class="t-label">Text and lines</h3>
+  <div class="pv-swatches">
+    <div class="pv-swatch" data-token="--text-primary"><span class="pv-chip"></span><b>Text</b><code>--text-primary</code><i></i></div>
+    <div class="pv-swatch" data-token="--text-secondary"><span class="pv-chip"></span><b>Secondary</b><code>--text-secondary</code><i></i></div>
+    <div class="pv-swatch" data-token="--text-tertiary"><span class="pv-chip"></span><b>Muted</b><code>--text-tertiary</code><i></i></div>
+    <div class="pv-swatch" data-token="--text-disabled"><span class="pv-chip"></span><b>Disabled text</b><code>--text-disabled</code><i></i></div>
+    <div class="pv-swatch" data-token="--line"><span class="pv-chip"></span><b>Hairline</b><code>--line</code><i></i></div>
+    <div class="pv-swatch" data-token="--line-mid"><span class="pv-chip"></span><b>Middle line</b><code>--line-mid</code><i></i></div>
+    <div class="pv-swatch" data-token="--line-strong"><span class="pv-chip"></span><b>Strong line</b><code>--line-strong</code><i></i></div>
+    <div class="pv-swatch" data-token="--focus-color"><span class="pv-chip"></span><b>Focus ring</b><code>--focus-color</code><i></i></div>
+  </div>
+
+  <h3 class="t-label">Primary, accent and link</h3>
+  <div class="pv-swatches">
+    <div class="pv-swatch" data-token="--btn-primary-bg"><span class="pv-chip"></span><b>Primary</b><code>--btn-primary-bg</code><i></i></div>
+    <div class="pv-swatch" data-token="--btn-primary-bg-hover"><span class="pv-chip"></span><b>Primary hover</b><code>--btn-primary-bg-hover</code><i></i></div>
+    <div class="pv-swatch" data-token="--btn-primary-bg-active"><span class="pv-chip"></span><b>Primary active</b><code>--btn-primary-bg-active</code><i></i></div>
+    <div class="pv-swatch" data-token="--btn-primary-text"><span class="pv-chip"></span><b>Primary text</b><code>--btn-primary-text</code><i></i></div>
+    <div class="pv-swatch" data-token="--accent"><span class="pv-chip"></span><b>Accent</b><code>--accent</code><i></i></div>
+    <div class="pv-swatch" data-token="--accent-text"><span class="pv-chip"></span><b>Accent text</b><code>--accent-text</code><i></i></div>
+    <div class="pv-swatch" data-token="--accent-soft"><span class="pv-chip"></span><b>Accent tint</b><code>--accent-soft</code><i></i></div>
+    <div class="pv-swatch" data-token="--link"><span class="pv-chip"></span><b>Link</b><code>--link</code><i></i></div>
+  </div>
+
+  <h3 class="t-label">Status</h3>
+  <div class="pv-swatches">
+    <div class="pv-swatch" data-token="--status-success"><span class="pv-chip"></span><b>Success</b><code>--status-success</code><i></i></div>
+    <div class="pv-swatch" data-token="--status-success-bg"><span class="pv-chip"></span><b>Success tint</b><code>--status-success-bg</code><i></i></div>
+    <div class="pv-swatch" data-token="--status-warning"><span class="pv-chip"></span><b>Warning</b><code>--status-warning</code><i></i></div>
+    <div class="pv-swatch" data-token="--status-warning-bg"><span class="pv-chip"></span><b>Warning tint</b><code>--status-warning-bg</code><i></i></div>
+    <div class="pv-swatch" data-token="--status-error"><span class="pv-chip"></span><b>Error</b><code>--status-error</code><i></i></div>
+    <div class="pv-swatch" data-token="--status-error-bg"><span class="pv-chip"></span><b>Error tint</b><code>--status-error-bg</code><i></i></div>
+    <div class="pv-swatch" data-token="--danger-bg"><span class="pv-chip"></span><b>Danger</b><code>--danger-bg</code><i></i></div>
+    <div class="pv-swatch" data-token="--status-error-line"><span class="pv-chip"></span><b>Error border</b><code>--status-error-line</code><i></i></div>
+  </div>
+
+  <h3 class="t-label">Chart series</h3>
+  <div class="pv-swatches">
+    <div class="pv-swatch" data-token="--chart-1"><span class="pv-chip"></span><b>Series 1</b><code>--chart-1</code><i></i></div>
+    <div class="pv-swatch" data-token="--chart-2"><span class="pv-chip"></span><b>Series 2</b><code>--chart-2</code><i></i></div>
+    <div class="pv-swatch" data-token="--chart-3"><span class="pv-chip"></span><b>Series 3</b><code>--chart-3</code><i></i></div>
+    <div class="pv-swatch" data-token="--chart-4"><span class="pv-chip"></span><b>Series 4</b><code>--chart-4</code><i></i></div>
+    <div class="pv-swatch" data-token="--chart-5"><span class="pv-chip"></span><b>Series 5</b><code>--chart-5</code><i></i></div>
+  </div>
+</section>
+
+<section class="wrap pv-section" id="type" aria-labelledby="h-type">
+  <h2 class="t-h2" id="h-type">Type</h2>
+  <p class="t-small pv-measure">Space Grotesk for display, Inter for the interface, JetBrains Mono for numbers and hashes. All three are served from this folder.</p>
+  <div class="glass pv-pad pv-type">
+    <div class="pv-type-row"><span class="t-caption">Display, 64</span><p class="pv-t pv-t-5xl">Open money</p></div>
+    <div class="pv-type-row"><span class="t-caption">4xl, 48</span><p class="pv-t pv-t-4xl">Built to endure</p></div>
+    <div class="pv-type-row"><span class="t-caption">3xl, 36</span><p class="pv-t pv-t-3xl">Two signatures on every spend</p></div>
+    <div class="pv-type-row"><span class="t-caption">2xl, 28</span><p class="pv-t pv-t-2xl">Transparent digital cash</p></div>
+    <div class="pv-type-row"><span class="t-caption">xl, 22</span><p class="pv-t pv-t-xl">Send, receive and mine QBQ</p></div>
+    <div class="pv-type-row"><span class="t-caption">lg, 18</span><p class="pv-b pv-b-lg">Lead paragraph. The network is open: anyone can run a node, mine and verify the ledger.</p></div>
+    <div class="pv-type-row"><span class="t-caption">base, 16</span><p class="pv-b pv-b-base">Body text in Inter. Amounts are shown in QBQ; the smallest unit is the qubit.</p></div>
+    <div class="pv-type-row"><span class="t-caption">md, 14</span><p class="pv-b pv-b-md">Interface text for dense screens, tables and forms.</p></div>
+    <div class="pv-type-row"><span class="t-caption">sm, 13</span><p class="pv-b pv-b-sm">Secondary interface text and field labels.</p></div>
+    <div class="pv-type-row"><span class="t-caption">xs, 12</span><p class="pv-b pv-b-xs">Captions, hints and axis labels.</p></div>
+    <div class="pv-type-row"><span class="t-caption">Label</span><p class="t-label">Network status</p></div>
+    <div class="pv-type-row"><span class="t-caption">Mono, 12.5</span><p class="mono">0123456789 abcdef QBQ 1,284,019.5274</p></div>
+  </div>
+</section>
+
+<section class="wrap pv-section" id="controls" aria-labelledby="h-controls">
+  <h2 class="t-h2" id="h-controls">Buttons</h2>
+  <p class="t-small pv-measure">Each kind is shown in its default state, then with the hover, active, focus-visible and disabled states pinned in place so that they can be compared and photographed.</p>
+  <div class="glass pv-pad">
+    <div class="pv-states">
+      <div class="pv-states-row" role="group" aria-label="Primary button states"><span class="pv-states-kind">Primary</span>
+        <span class="pv-state"><button class="btn btn-primary" type="button">Send QBQ</button><small>Default</small></span>
+        <span class="pv-state"><button class="btn btn-primary is-hover" type="button">Send QBQ</button><small>Hover</small></span>
+        <span class="pv-state"><button class="btn btn-primary is-hover is-active" type="button">Send QBQ</button><small>Active</small></span>
+        <span class="pv-state"><button class="btn btn-primary is-focus" type="button">Send QBQ</button><small>Focus-visible</small></span>
+        <span class="pv-state"><button class="btn btn-primary" type="button" disabled>Send QBQ</button><small>Disabled</small></span>
+      </div>
+      <div class="pv-states-row" role="group" aria-label="Secondary button states"><span class="pv-states-kind">Secondary</span>
+        <span class="pv-state"><button class="btn" type="button">Receive</button><small>Default</small></span>
+        <span class="pv-state"><button class="btn is-hover" type="button">Receive</button><small>Hover</small></span>
+        <span class="pv-state"><button class="btn is-hover is-active" type="button">Receive</button><small>Active</small></span>
+        <span class="pv-state"><button class="btn is-focus" type="button">Receive</button><small>Focus-visible</small></span>
+        <span class="pv-state"><button class="btn" type="button" disabled>Receive</button><small>Disabled</small></span>
+      </div>
+      <div class="pv-states-row" role="group" aria-label="Ghost button states"><span class="pv-states-kind">Ghost</span>
+        <span class="pv-state"><button class="btn btn-ghost" type="button">Details</button><small>Default</small></span>
+        <span class="pv-state"><button class="btn btn-ghost is-hover" type="button">Details</button><small>Hover</small></span>
+        <span class="pv-state"><button class="btn btn-ghost is-hover is-active" type="button">Details</button><small>Active</small></span>
+        <span class="pv-state"><button class="btn btn-ghost is-focus" type="button">Details</button><small>Focus-visible</small></span>
+        <span class="pv-state"><button class="btn btn-ghost" type="button" disabled>Details</button><small>Disabled</small></span>
+      </div>
+      <div class="pv-states-row" role="group" aria-label="Danger button states"><span class="pv-states-kind">Danger</span>
+        <span class="pv-state"><button class="btn btn-danger" type="button">Delete wallet</button><small>Default</small></span>
+        <span class="pv-state"><button class="btn btn-danger is-hover" type="button">Delete wallet</button><small>Hover</small></span>
+        <span class="pv-state"><button class="btn btn-danger is-hover is-active" type="button">Delete wallet</button><small>Active</small></span>
+        <span class="pv-state"><button class="btn btn-danger is-focus" type="button">Delete wallet</button><small>Focus-visible</small></span>
+        <span class="pv-state"><button class="btn btn-danger" type="button" disabled>Delete wallet</button><small>Disabled</small></span>
+      </div>
+    </div>
+    <div class="row-flex pv-gap-top">
+      <span class="t-caption">Sizes: 32, 40, 48</span>
+      <button class="btn btn-primary btn-sm" type="button">Small</button>
+      <button class="btn btn-primary" type="button">Default</button>
+      <button class="btn btn-primary btn-lg" type="button">Large</button>
+      <button class="btn btn-icon" type="button" aria-label="Copy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>
+      <div class="seg" role="group" aria-label="Range">
+        <button type="button">1H</button><button type="button">24H</button><button type="button" class="on" aria-pressed="true">7D</button><button type="button">30D</button><button type="button">All</button>
+      </div>
+      <span class="kbd">Ctrl</span><span class="kbd">K</span>
+      <span class="tag">mainnet</span><span class="tag solid">QBQ</span><span class="tag accent">New</span>
+    </div>
+  </div>
+
+  <h2 class="t-h2 pv-gap-top-lg" id="h-fields">Fields</h2>
+  <div class="glass pv-pad">
+    <div class="pv-fields">
+      <div class="field"><label for="f1">Amount</label><input id="f1" class="tnum" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off"><span class="field-hint">Placeholder text uses the muted colour.</span></div>
+      <div class="field"><label for="f2">Recipient address</label><input id="f2" class="num" type="text" value="qbq1q8f3k2v7m9x0c4n5w6e2r7t8y9u0i1o2p3a4s" autocomplete="off" spellcheck="false"><span class="field-hint">A filled field.</span></div>
+      <div class="field"><label for="f3">Focused field</label><input id="f3" class="is-focus" type="text" value="Focus ring, two tones" autocomplete="off"><span class="field-hint">The focus-visible state, pinned.</span></div>
+      <div class="field"><label for="f4">Fee (qubits per byte)</label><input id="f4" class="tnum" type="text" value="-4" aria-invalid="true" aria-describedby="f4e" autocomplete="off">
+        <span class="field-error" id="f4e"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>Error: the fee cannot be negative.</span></div>
+      <div class="field"><label for="f5">Disabled field</label><input id="f5" type="text" value="Not available while syncing" disabled><span class="field-hint">Disabled text still measures 3:1 or more.</span></div>
+      <div class="field"><label for="f6">Network</label><select id="f6"><option>QUBIQOIN Network (mainnet)</option><option>Testnet</option></select><span class="field-hint">A native select.</span></div>
+      <div class="field pv-span-2"><label for="f7">Memo</label><textarea id="f7" rows="2" placeholder="Optional note, kept on this computer"></textarea></div>
+      <div class="row-flex pv-span-2">
+        <label class="pv-check"><input type="checkbox" checked> Remember this address</label>
+        <label class="pv-check"><input type="radio" name="r" checked> Standard fee</label>
+        <label class="pv-check"><input type="radio" name="r"> Priority fee</label>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap pv-section" id="data" aria-labelledby="h-data">
+  <h2 class="t-h2" id="h-data">Cards, figures and status</h2>
+  <p class="t-small pv-measure">Sample data only. Figures use tabular numerals so that digits line up in a column and do not jump when a value changes.</p>
+  <div class="pv-grid-2">
+    <article class="glass pv-pad">
+      <p class="t-label">Balance</p>
+      <p class="figure lg"><span>1,284,019<span class="frac">.5274</span></span><span class="unit">QBQ</span></p>
+      <p class="t-small">Available to spend now</p>
+      <div class="pv-rows">
+        <div><span>Available</span><b class="num">1,271,519.5274</b></div>
+        <div><span>Pending</span><b class="num">12,500.0000</b></div>
+        <div><span>Mined, not yet mature</span><b class="num">0.0000</b></div>
+        <div><span>Last incoming</span><b class="num ok">+ 250.0000</b></div>
+        <div><span>Last outgoing</span><b class="num bad">- 1,111.1100</b></div>
+      </div>
+    </article>
+    <article class="glass pv-pad">
+      <div class="gk-card-head"><h3>Network hashrate</h3><b>1.70 GH/s</b></div>
+      <div class="gk-chart pv-chart">
+        <svg viewBox="0 0 520 190" role="img" aria-label="Sample line chart of network hashrate over seven days">
+          <line class="gk-grid" x1="44" y1="20" x2="516" y2="20"/><line class="gk-grid" x1="44" y1="64" x2="516" y2="64"/>
+          <line class="gk-grid" x1="44" y1="108" x2="516" y2="108"/><line class="gk-grid" x1="44" y1="152" x2="516" y2="152"/>
+          <text class="gk-axis" x="0" y="24">2.0</text><text class="gk-axis" x="0" y="68">1.5</text><text class="gk-axis" x="0" y="112">1.0</text><text class="gk-axis" x="0" y="156">0.5</text>
+          <text class="gk-axis" x="44" y="182">Mon</text><text class="gk-axis" x="200" y="182">Wed</text><text class="gk-axis" x="356" y="182">Fri</text><text class="gk-axis" x="490" y="182">Sun</text>
+          <path class="gk-area" d="M44 118L83 104L122 110L161 92L200 96L239 80L278 86L317 66L356 72L395 58L434 62L473 44L512 50V152H44Z"/>
+          <path class="gk-line" d="M44 118L83 104L122 110L161 92L200 96L239 80L278 86L317 66L356 72L395 58L434 62L473 44L512 50"/>
+          <path class="gk-line" data-tone="4" d="M44 132L83 128L122 130L161 122L200 124L239 116L278 118L317 110L356 112L395 104L434 106L473 98L512 100"/>
+          <line class="gk-target" x1="44" y1="42" x2="516" y2="42"/>
+          <circle class="gk-last" cx="512" cy="50" r="3.5"/>
+        </svg>
+      </div>
+      <div class="row-flex pv-legend">
+        <span class="pv-key pv-key-1">This week</span><span class="pv-key pv-key-4">Last week</span><span class="pv-key pv-key-t">Target</span>
+      </div>
+    </article>
+  </div>
+
+  <div class="pv-grid-4 pv-gap-top">
+    <div class="glass pv-pad-sm"><p class="figure pv-fig-sm">32,657</p><p class="t-small">Block height</p></div>
+    <div class="glass pv-pad-sm"><p class="figure pv-fig-sm">60<span class="unit">s</span></p><p class="t-small">Target block time</p></div>
+    <div class="glass pv-pad-sm"><p class="figure pv-fig-sm">84.8<span class="unit">G</span></p><p class="t-small">Difficulty</p></div>
+    <div class="glass pv-pad-sm"><p class="figure pv-fig-sm">0<span class="unit">tx</span></p><p class="t-small">Mempool</p></div>
+  </div>
+
+  <h3 class="t-h3 pv-gap-top-lg">Status</h3>
+  <p class="t-small pv-measure">Green, amber and red never work alone: every state has an icon and a word.</p>
+  <div class="glass pv-pad">
+    <div class="row-flex">
+      <span class="pill ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 9.5"/></svg>Verified</span>
+      <span class="pill warn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Syncing</span>
+      <span class="pill bad"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>Rejected</span>
+      <span class="pill info"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg>2 of 2 signatures</span>
+      <span class="pill"><span class="dot off"></span>Offline</span>
+      <span class="pill ok"><span class="dot live"></span>Mining</span>
+    </div>
+    <div class="pv-notices">
+      <div class="notice ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 9.5"/></svg><div><b>Confirmed.</b> The payment has 12 confirmations.</div></div>
+      <div class="notice warn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.2v.01"/></svg><div><b>Warning.</b> The wallet is still verifying headers; balances may be out of date.</div></div>
+      <div class="notice bad"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg><div><b>Error.</b> The second signature is missing, so the spend was not broadcast.</div></div>
+    </div>
+  </div>
+
+  <h3 class="t-h3 pv-gap-top-lg">A long hash with a copy button</h3>
+  <div class="glass pv-pad">
+    <p class="t-label">Transaction</p>
+    <div class="hashbox">
+      <span class="hash" id="hash-1">9f2c4a7de1b05863c2f7a91d4e6b3058a7c1d9e2f4b6083a5c7e9d1f2b4a6c8e0d3f5a7b9c1e2d4f6a8b0c2e4d6f8a1b3c</span>
+      <button class="btn btn-sm" type="button" data-copy="#hash-1" data-copied-label="Copied"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copy</span></button>
+    </div>
+    <p class="t-label pv-gap-top">Block, shortened to one line</p>
+    <div class="hashbox">
+      <span class="hash one-line" id="hash-2">000000000000a3f19c2e7b4d8f6a1c3e5b7d9f0a2c4e6b8d0f1a3c5e7b9d1f3a5c7e9b0d2f4a6c8e0b1d3f5a7c9e</span>
+      <button class="btn btn-sm btn-icon" type="button" data-copy="#hash-2" aria-label="Copy block hash"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>
+    </div>
+  </div>
+
+  <h3 class="t-h3 pv-gap-top-lg">Search panel and menu</h3>
+  <div class="pv-grid-2">
+    <div class="cmdk-panel pv-static">
+      <div class="cmdk-in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" value="send" aria-label="Search" autocomplete="off"></div>
+      <div class="cmdk-list">
+        <div class="cmdk-h">Go to</div>
+        <a class="cmdk-it" href="#controls" aria-selected="true"><span class="cmdk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span class="cmdk-t"><b>Send QBQ</b><small>Wallet</small></span><em>Enter</em></a>
+        <a class="cmdk-it" href="#data"><span class="cmdk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 4-6"/></svg></span><span class="cmdk-t"><b>Network</b><small>Charts and the latest blocks</small></span></a>
+      </div>
+      <div class="cmdk-foot"><span><span class="kbd">Up</span><span class="kbd">Down</span> move</span><span><span class="kbd">Esc</span> close</span></div>
+    </div>
+    <div class="pop pv-pad pv-menu">
+      <p class="t-label">Elevated surface</p>
+      <p class="t-small">Menus and dialogs use the elevated layer, a middle line and the pop shadow.</p>
+      <div class="row-flex"><button class="btn btn-primary btn-sm" type="button">Confirm</button><button class="btn btn-sm" type="button">Cancel</button><span class="skel pv-skel">Loading</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap pv-section" id="logo" aria-labelledby="h-logo">
+  <h2 class="t-h2" id="h-logo">Logo</h2>
+  <p class="t-small pv-measure">A squared ring with a short diagonal bar: two shapes, on a 64 unit grid where one pixel at 16 px is four units. Left: on light. Right: on dark. The first row is the SVG scaled by the browser, the second row is the PNG built by tools/design/build_brand.py.</p>
+  <div class="pv-grid-2">
+    <div class="pv-logo" data-theme="light">
+      <p class="t-label">Mark, SVG: 16, 24, 32, 48, 64, 128</p>
+      <div class="pv-logo-row">
+        <img src="../assets/brand/qubiqoin-mark-blue.svg" alt="QUBIQOIN mark" width="16" height="16"><img src="../assets/brand/qubiqoin-mark-blue.svg" alt="" width="24" height="24"><img src="../assets/brand/qubiqoin-mark-blue.svg" alt="" width="32" height="32"><img src="../assets/brand/qubiqoin-mark-blue.svg" alt="" width="48" height="48"><img src="../assets/brand/qubiqoin-mark-blue.svg" alt="" width="64" height="64"><img src="../assets/brand/qubiqoin-mark-blue.svg" alt="" width="128" height="128">
+      </div>
+      <p class="t-label">Mark, PNG: 16, 32, 48, 64, 128 (blue, then ink)</p>
+      <div class="pv-logo-row">
+        <img src="../assets/brand/png/qubiqoin-mark-blue-16.png" alt="" width="16" height="16"><img src="../assets/brand/png/qubiqoin-mark-blue-32.png" alt="" width="32" height="32"><img src="../assets/brand/png/qubiqoin-mark-blue-48.png" alt="" width="48" height="48"><img src="../assets/brand/png/qubiqoin-mark-blue-64.png" alt="" width="64" height="64"><img src="../assets/brand/png/qubiqoin-mark-blue-128.png" alt="" width="128" height="128">
+        <img src="../assets/brand/png/qubiqoin-mark-ink-16.png" alt="" width="16" height="16"><img src="../assets/brand/png/qubiqoin-mark-ink-32.png" alt="" width="32" height="32"><img src="../assets/brand/png/qubiqoin-mark-ink-64.png" alt="" width="64" height="64">
+      </div>
+      <p class="t-label">Tiles: favicon 16, 32, 48, then app tile 64, 128</p>
+      <div class="pv-logo-row">
+        <img src="../assets/icons/favicon-16.png" alt="" width="16" height="16"><img src="../assets/icons/favicon-32.png" alt="" width="32" height="32"><img src="../assets/icons/favicon-48.png" alt="" width="48" height="48"><img src="../assets/brand/qubiqoin-tile-blue.svg" alt="" width="64" height="64"><img src="../assets/brand/qubiqoin-tile-light.svg" alt="" width="64" height="64"><img src="../assets/brand/qubiqoin-tile-blue.svg" alt="" width="128" height="128">
+      </div>
+      <p class="t-label">Wordmark and horizontal lockup</p>
+      <div class="pv-logo-col">
+        <img class="pv-wordmark" src="../assets/brand/qubiqoin-wordmark-light.svg" alt="QUBIQOIN wordmark" width="260" height="64">
+        <img class="pv-lockup" src="../assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QUBIQOIN. Open money. Built to endure." width="234" height="64">
+      </div>
+    </div>
+    <div class="pv-logo" data-theme="dark">
+      <p class="t-label">Mark, SVG: 16, 24, 32, 48, 64, 128</p>
+      <div class="pv-logo-row">
+        <img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="QUBIQOIN mark" width="16" height="16"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="24" height="24"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="32" height="32"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="48" height="48"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="64" height="64"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="128" height="128">
+      </div>
+      <p class="t-label">Mark, PNG: 16, 32, 48, 64, 128 (white, then blue)</p>
+      <div class="pv-logo-row">
+        <img src="../assets/brand/png/qubiqoin-mark-white-16.png" alt="" width="16" height="16"><img src="../assets/brand/png/qubiqoin-mark-white-32.png" alt="" width="32" height="32"><img src="../assets/brand/png/qubiqoin-mark-white-48.png" alt="" width="48" height="48"><img src="../assets/brand/png/qubiqoin-mark-white-64.png" alt="" width="64" height="64"><img src="../assets/brand/png/qubiqoin-mark-white-128.png" alt="" width="128" height="128">
+        <img src="../assets/brand/png/qubiqoin-mark-blue-16.png" alt="" width="16" height="16"><img src="../assets/brand/png/qubiqoin-mark-blue-32.png" alt="" width="32" height="32"><img src="../assets/brand/png/qubiqoin-mark-blue-64.png" alt="" width="64" height="64">
+      </div>
+      <p class="t-label">Tiles: favicon 16, 32, 48, then app tile 64, 128</p>
+      <div class="pv-logo-row">
+        <img src="../assets/icons/favicon-16.png" alt="" width="16" height="16"><img src="../assets/icons/favicon-32.png" alt="" width="32" height="32"><img src="../assets/icons/favicon-48.png" alt="" width="48" height="48"><img src="../assets/brand/qubiqoin-tile-blue.svg" alt="" width="64" height="64"><img src="../assets/brand/qubiqoin-tile-dark.svg" alt="" width="64" height="64"><img src="../assets/brand/qubiqoin-tile-blue.svg" alt="" width="128" height="128">
+      </div>
+      <p class="t-label">Wordmark and horizontal lockup</p>
+      <div class="pv-logo-col">
+        <img class="pv-wordmark" src="../assets/brand/qubiqoin-wordmark-dark.svg" alt="QUBIQOIN wordmark" width="260" height="64">
+        <img class="pv-lockup" src="../assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QUBIQOIN. Open money. Built to endure." width="234" height="64">
+      </div>
+    </div>
+  </div>
+  <div class="glass pv-pad pv-gap-top">
+    <p class="t-label">Construction grid (64 units; the mark keeps a 4 unit margin)</p>
+    <div class="pv-construct">
+      <svg viewBox="0 0 64 64" role="img" aria-label="Construction of the QUBIQOIN mark on its grid">
+        <g class="pv-gridlines"><path d="M0 4H64M0 16H64M0 24H64M0 36H64M0 44H64M0 52H64M0 56H64M0 60H64M4 0V64M16 0V64M24 0V64M36 0V64M44 0V64M52 0V64M56 0V64M60 0V64"/></g>
+        <g class="pv-shape"><path d="M24 4H36A20 20 0 0 1 56 24V36A20 20 0 0 1 36 56H24A20 20 0 0 1 4 36V24A20 20 0 0 1 24 4ZM24 16A8 8 0 0 0 16 24V36A8 8 0 0 0 24 44H36A8 8 0 0 0 44 36V24A8 8 0 0 0 36 16Z"/><path d="M36 36H44L60 52V60H52L36 44Z"/></g>
+        <g class="pv-guides"><circle cx="36" cy="36" r="20"/><circle cx="36" cy="36" r="8"/><path d="M36 36L60 60"/></g>
+      </svg>
+      <ul class="pv-list">
+        <li>Ring: outer square 52 with corner radius 20, counter 28 with corner radius 8, so the stroke is 12 everywhere.</li>
+        <li>Tail: the diagonal band 8 units either side of the 45 degree line, cut by the square from 36 to 60. Its inner corner sits exactly on the centre of the ring's lower right corner arcs.</li>
+        <li>At 16 px every straight edge lands on a pixel boundary: ring 13 px, stroke 3 px, counter 7 px, tail 6 px.</li>
+        <li>Clear space: one stroke width (12 units) on every side. Minimum size: 16 px on screen, 5 mm in print.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="wrap pv-section" id="loader" aria-labelledby="h-loader">
+  <h2 class="t-h2" id="h-loader">Loader</h2>
+  <p class="t-small pv-measure">The ring draws itself and the tail lands. On this page the full-screen overlay was removed as soon as the document became interactive; the copies below are the inline placement.</p>
+  <div class="pv-grid-4">
+    <div class="glass pv-pad pv-loader-cell">
+      <div class="qbq-loader" data-qbq-loader="inline" role="img" aria-label="Loading animation">
+        <div class="qbq-loader__box">
+          <svg class="qbq-loader__mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path class="qbq-loader__track" d="M24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10Z"/><path class="qbq-loader__track-tail" d="M36 36H44L60 52V60H52L36 44Z"/><path class="qbq-loader__ring" pathLength="100" d="M45.9 45.9A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 45.9 45.9"/><path class="qbq-loader__tail" d="M36 36H44L60 52V60H52L36 44Z"/></svg>
+          <p class="qbq-loader__status">Loading</p>
+        </div>
+      </div>
+      <p class="t-caption">Indeterminate</p>
+    </div>
+    <div class="glass pv-pad pv-loader-cell">
+      <div class="qbq-loader" data-qbq-loader="inline" data-demo-status="Checking network" data-demo-progress="0.18">
+        <div class="qbq-loader__box">
+          <svg class="qbq-loader__mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path class="qbq-loader__track" d="M24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10Z"/><path class="qbq-loader__track-tail" d="M36 36H44L60 52V60H52L36 44Z"/><path class="qbq-loader__ring" pathLength="100" d="M45.9 45.9A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 45.9 45.9"/><path class="qbq-loader__tail" d="M36 36H44L60 52V60H52L36 44Z"/></svg>
+          <p class="qbq-loader__status"></p>
+          <div class="qbq-loader__bar" role="progressbar" aria-label="Start-up progress" aria-valuemin="0" aria-valuemax="100" hidden><div class="qbq-loader__bar-fill"></div></div>
+        </div>
+      </div>
+      <p class="t-caption">Determinate, 18 percent</p>
+    </div>
+    <div class="glass pv-pad pv-loader-cell">
+      <div class="qbq-loader" data-qbq-loader="inline" data-demo-status="Verifying headers" data-demo-progress="0.62">
+        <div class="qbq-loader__box">
+          <svg class="qbq-loader__mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path class="qbq-loader__track" d="M24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10Z"/><path class="qbq-loader__track-tail" d="M36 36H44L60 52V60H52L36 44Z"/><path class="qbq-loader__ring" pathLength="100" d="M45.9 45.9A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 45.9 45.9"/><path class="qbq-loader__tail" d="M36 36H44L60 52V60H52L36 44Z"/></svg>
+          <p class="qbq-loader__status"></p>
+          <div class="qbq-loader__bar" role="progressbar" aria-label="Start-up progress" aria-valuemin="0" aria-valuemax="100" hidden><div class="qbq-loader__bar-fill"></div></div>
+        </div>
+      </div>
+      <p class="t-caption">Determinate, 62 percent</p>
+    </div>
+    <div class="glass pv-pad pv-loader-cell">
+      <div class="qbq-loader" data-qbq-loader="inline" data-demo-status="Ready" data-demo-progress="1" data-demo-done>
+        <div class="qbq-loader__box">
+          <svg class="qbq-loader__mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path class="qbq-loader__track" d="M24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10Z"/><path class="qbq-loader__track-tail" d="M36 36H44L60 52V60H52L36 44Z"/><path class="qbq-loader__ring" pathLength="100" d="M45.9 45.9A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 45.9 45.9"/><path class="qbq-loader__tail" d="M36 36H44L60 52V60H52L36 44Z"/></svg>
+          <p class="qbq-loader__status"></p>
+          <div class="qbq-loader__bar" role="progressbar" aria-label="Start-up progress" aria-valuemin="0" aria-valuemax="100" hidden><div class="qbq-loader__bar-fill"></div></div>
+        </div>
+      </div>
+      <p class="t-caption">Done</p>
+    </div>
+  </div>
+  <div class="glass pv-pad pv-gap-top pv-splash-demo">
+    <div class="qbq-loader" data-qbq-loader="inline" id="demo-splash" role="status" aria-live="polite">
+      <div class="qbq-loader__box">
+        <svg class="qbq-loader__mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path class="qbq-loader__track" d="M24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10Z"/><path class="qbq-loader__track-tail" d="M36 36H44L60 52V60H52L36 44Z"/><path class="qbq-loader__ring" pathLength="100" d="M45.9 45.9A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 45.9 45.9"/><path class="qbq-loader__tail" d="M36 36H44L60 52V60H52L36 44Z"/></svg>
+        <p class="qbq-loader__status">Press the button to replay the wallet start-up</p>
+        <div class="qbq-loader__bar" role="progressbar" aria-label="Start-up progress" aria-valuemin="0" aria-valuemax="100" hidden><div class="qbq-loader__bar-fill"></div></div>
+      </div>
+    </div>
+    <div class="row-flex">
+      <button class="btn btn-primary" type="button" id="demo-splash-run">Replay wallet start-up</button>
+      <span class="t-caption">Checking network, Verifying headers, Ready</span>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap pv-foot">
+  <p class="t-caption">QUBIQOIN (QBQ), QUBIQOIN Network. Fonts: Space Grotesk, Inter, JetBrains Mono, SIL Open Font License 1.1. This page loads nothing from the network and runs under a strict Content-Security-Policy.</p>
+</footer>
+
+</body>
+</html>

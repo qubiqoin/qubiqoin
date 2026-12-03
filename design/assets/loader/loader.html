@@ -1,0 +1,49 @@
+<!--
+  QUBIQOIN loader snippet.
+
+  In <head>, in this order (paths relative to your page):
+    <link rel="stylesheet" href="assets/tokens.css">
+    <link rel="stylesheet" href="assets/loader/qbq-loader.css">
+    <script src="assets/theme-init.js"></script>
+    <script src="assets/loader/qbq-loader.js"></script>
+
+  Then paste ONE of the blocks below as the first element of <body>.
+
+  data-qbq-loader="overlay"  websites: shown only while the document loads, removed at
+                             DOMContentLoaded or after 4 s, whichever comes first.
+  data-qbq-loader="splash"   wallet: stays until QbqLoader.done("Ready") is called.
+  data-qbq-loader="inline"   inside a card; drop the fixed placement.
+
+  The SVG repeats the geometry of design/assets/brand/qubiqoin-mark.svg: the ring is the
+  centre line of the mark's ring (stroke 12), starting at the lower right, and the tail is
+  the mark's second path, unchanged.
+-->
+
+<!-- Website overlay -->
+<div class="qbq-loader" data-qbq-loader="overlay" role="status" aria-live="polite">
+  <div class="qbq-loader__box">
+    <svg class="qbq-loader__mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <path class="qbq-loader__track" d="M24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10Z"/>
+      <path class="qbq-loader__track-tail" d="M36 36H44L60 52V60H52L36 44Z"/>
+      <path class="qbq-loader__ring" pathLength="100" d="M45.9 45.9A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 45.9 45.9"/>
+      <path class="qbq-loader__tail" d="M36 36H44L60 52V60H52L36 44Z"/>
+    </svg>
+    <p class="qbq-loader__status">Loading</p>
+  </div>
+</div>
+
+<!-- Wallet splash: status line and determinate progress -->
+<div class="qbq-loader" data-qbq-loader="splash" role="status" aria-live="polite">
+  <div class="qbq-loader__box">
+    <svg class="qbq-loader__mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <path class="qbq-loader__track" d="M24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10Z"/>
+      <path class="qbq-loader__track-tail" d="M36 36H44L60 52V60H52L36 44Z"/>
+      <path class="qbq-loader__ring" pathLength="100" d="M45.9 45.9A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 45.9 45.9"/>
+      <path class="qbq-loader__tail" d="M36 36H44L60 52V60H52L36 44Z"/>
+    </svg>
+    <p class="qbq-loader__status">Checking network</p>
+    <div class="qbq-loader__bar" role="progressbar" aria-label="Start-up progress" aria-valuemin="0" aria-valuemax="100" hidden>
+      <div class="qbq-loader__bar-fill"></div>
+    </div>
+  </div>
+</div>

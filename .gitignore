@@ -29,3 +29,8 @@ __pycache__/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Large local preview renders (regenerate with the design preview tooling)
+/design/preview/screens/
+/website/dev/shots/
+/website/dist/

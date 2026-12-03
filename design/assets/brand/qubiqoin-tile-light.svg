@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="QUBIQOIN">
+  <title>QUBIQOIN</title>
+  <rect width="64" height="64" rx="14" fill="#d5dbe6"/>
+  <rect x="1" y="1" width="62" height="62" rx="13" fill="#ffffff"/>
+  <g fill="#2563eb">
+    <path d="M27 12H36A15 15 0 0 1 51 27V36A15 15 0 0 1 36 51H27A15 15 0 0 1 12 36V27A15 15 0 0 1 27 12ZM27 21A6 6 0 0 0 21 27V36A6 6 0 0 0 27 42H36A6 6 0 0 0 42 36V27A6 6 0 0 0 36 21Z"/>
+    <path d="M36 36H42L54 48V54H48L36 42Z"/>
+  </g>
+</svg>

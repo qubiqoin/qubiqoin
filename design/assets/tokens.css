@@ -1,0 +1,325 @@
+/* QUBIQOIN design tokens. ONE file for the desktop wallet and both websites.
+
+   The structure is "Obsidian": solid, readable surfaces divided by hairlines, deliberate
+   spacing, strong type, large tabular figures and very little effect. The palette is blue,
+   white and black with navy-tinted greys. LIGHT is the default theme; dark is opt-in
+   (data-theme="dark" on <html>, set by theme-init.js).
+
+   Components use the semantic tokens below, never raw colours. Every foreground and
+   background pairing that carries meaning is measured by tools/design/contrast_check.py;
+   run it after any change to this file. The token names are documented in docs/design.md. */
+
+/* Self-hosted fonts (SIL Open Font License 1.1, see fonts/*-OFL.txt). Each subset declares
+   exactly the characters it has; the extended and Cyrillic files load only on pages that use
+   those characters. Chinese, Japanese and Korean use the system's fonts.
+
+   Every face of a family is declared once per weight with a single font-weight value, also
+   the variable subset files. Chromium only combines faces whose descriptors are identical;
+   a face declared with a weight range ("400 600") next to static faces made it drop the
+   Latin file and fall back to the system font. Do not merge these rules back into ranges. */
+@font-face { font-family: "Space Grotesk"; src: url("fonts/space-grotesk-600.woff2") format("woff2"); font-weight: 600; font-display: swap; unicode-range: U+000D, U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: "Space Grotesk"; src: url("fonts/space-grotesk-700.woff2") format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+000D, U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: "Space Grotesk"; src: url("fonts/space-grotesk-latin-ext.woff2") format("woff2"); font-weight: 600; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Space Grotesk"; src: url("fonts/space-grotesk-latin-ext.woff2") format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-400.woff2") format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000, U+0020-007E, U+00A0-00AC, U+00AE-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-600.woff2") format("woff2"); font-weight: 600; font-display: swap; unicode-range: U+0000, U+0020-007E, U+00A0-00AC, U+00AE-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-latin-ext.woff2") format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-latin-ext.woff2") format("woff2"); font-weight: 600; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-cyrillic.woff2") format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-cyrillic.woff2") format("woff2"); font-weight: 600; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono-400.woff2") format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+000D, U+0020-007E, U+00A0-00FF, U+0102, U+0131, U+0152-0153, U+02BC, U+02C6, U+02DA, U+02DC, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono-latin-ext.woff2") format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono-cyrillic.woff2") format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+
+:root {
+  /* ---- Brand constants (never change with the theme) ---- */
+  --brand-blue: #2563eb;
+  --brand-blue-deep: #1d4ed8;
+  --brand-blue-deeper: #1e40af;
+  --brand-blue-light: #7aa7ff;
+  --brand-ink: #0b1222;
+  --brand-white: #ffffff;
+  --brand-black: #000000;
+  --brand-tile: #2563eb;
+  --brand-tile-line: #1d2843;
+  --brand-tile-line-light: #d5dbe6;
+  --brand-gray: #76819a;
+
+  /* Grey ramp, tinted towards navy. g0 is black, g12 is white. */
+  --g0: #000000; --g1: #060a14; --g2: #0b1222; --g3: #131c31; --g4: #1d2843; --g5: #2f3b55; --g6: #414d63;
+  --g7: #5d687c; --g8: #76819a; --g9: #a9b4c8; --g10: #d5dbe6; --g11: #f7f9fc; --g12: #ffffff;
+
+  /* ---- Type ---- */
+  --font-cjk: "PingFang SC", "Microsoft YaHei", "Hiragino Sans", "Yu Gothic UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK SC", "Noto Sans CJK JP", "Noto Sans CJK KR";
+  --font-display: "Space Grotesk", "Inter", system-ui, var(--font-cjk), sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, var(--font-cjk), sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+
+  /* Type scale. Body is 16 px; the wallet's dense tables use --fs-sm and --fs-md. */
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-base: 16px;
+  --fs-lg: 18px;
+  --fs-xl: 22px;
+  --fs-2xl: 28px;
+  --fs-3xl: 36px;
+  --fs-4xl: 48px;
+  --fs-5xl: 64px;
+  /* Financial figures (balances, hashrate, supply). */
+  --fs-figure: 40px;
+  --fs-figure-lg: 56px;
+  --lh-tight: 1.1;
+  --lh-snug: 1.3;
+  --lh-body: 1.6;
+  --fw-regular: 400;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --tracking-display: -.035em;
+  --tracking-heading: -.02em;
+  --tracking-label: .06em;
+
+  /* ---- Space: a 4 px base ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  /* ---- Shape. 6 for chips and keys, 8 for controls, 12 for cards, 16 for panels, 20 for bands. ---- */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  /* ---- Controls. One height for buttons, fields and segmented switches. ---- */
+  --ctl: 40px;
+  --ctl-sm: 32px;
+  --ctl-lg: 48px;
+  --touch-min: 44px;
+
+  /* ---- Motion. Only opacity and transform ever animate. ---- */
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 700ms;
+  --blur: 14px;
+}
+/* Touch screens: no control is smaller than the minimum touch target. */
+@media (pointer: coarse) { :root { --ctl: var(--touch-min); --ctl-sm: var(--touch-min); } }
+/* Han characters differ between Chinese, Japanese and Korean: each language's own fonts first. */
+:root:lang(ja) { --font-cjk: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP", "PingFang SC", "Microsoft YaHei"; }
+:root:lang(ko) { --font-cjk: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "PingFang SC", "Microsoft YaHei"; }
+:lang(zh), :lang(ja), :lang(ko) { word-break: normal; line-break: strict; }
+:lang(ko) { word-break: keep-all; }
+
+/* ============================ LIGHT (default) ============================ */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  /* Layers, from the page up: card, then what sits inside a card, then what floats. */
+  --bg-app: #f7f9fc;
+  --bg-card: #ffffff;
+  --bg-card-2: #ffffff;
+  --bg-inset: rgba(11, 18, 34, .035);
+  --bg-raised: rgba(11, 18, 34, .06);
+  --bg-hover: rgba(11, 18, 34, .05);
+  --bg-field: #ffffff;
+  --bg-float: rgba(255, 255, 255, .88);
+  --bg-float-low: #ffffff;
+  --bg-solid: #f7f9fc;
+  --bg-pop: #ffffff;
+  --bg-code: #eef2f8;
+  --bg-disabled: #e9edf3;
+  /* Lines: a decorative hairline, a middle weight for dialogs and hover, and a strong line
+     that is visible enough (3:1) to be the boundary of a control. */
+  --line: rgba(11, 18, 34, .10);
+  --line-mid: rgba(11, 18, 34, .20);
+  --line-strong: #7b869b;
+  --line-solid: #e3e8f0;
+  --line-disabled: #d5dbe6;
+  /* Text. */
+  --text-primary: #0b1222;
+  --text-secondary: #414d63;
+  --text-tertiary: #5d687c;
+  --text-disabled: #76819a;
+  --ink-2: #33415c;
+  /* Primary action: brand blue with white text in both themes. */
+  --btn-primary-bg: #2563eb;
+  --btn-primary-bg-hover: #1d4ed8;
+  --btn-primary-bg-active: #1e40af;
+  --btn-primary-text: #ffffff;
+  --btn-primary-line: transparent;
+  --btn-primary-fill: var(--btn-primary-bg);
+  --btn-fill: #ffffff;
+  --btn-fill-hover: #f1f4f9;
+  --danger-bg: #b91c1c;
+  --danger-bg-hover: #991b1b;
+  --danger-text: #ffffff;
+  /* Accent, links, focus. --accent marks things (a selected tab, a checked box, a chart
+     line); --accent-text is the accent when it is used for words, also on the accent tint. */
+  --accent: #2563eb;
+  --accent-text: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, .09);
+  --accent-line: rgba(37, 99, 235, .38);
+  --link: #1d4ed8;
+  --link-hover: #1e40af;
+  --focus-color: #2563eb;
+  --focus-gap: #ffffff;
+  --focus-ring: 0 0 0 2px var(--focus-gap), 0 0 0 4px var(--focus-color);
+  /* Status: semantic green, amber and red. Always paired with a word or an icon. */
+  --status-success: #047857;
+  --status-success-bg: #e7f7ef;
+  --status-success-line: #9ad9bd;
+  --status-warning: #92400e;
+  --status-warning-bg: #fff4d6;
+  --status-warning-line: #efcb74;
+  --status-error: #b91c1c;
+  --status-error-bg: #fdecec;
+  --status-error-line: #f0b1b1;
+  --status-backing: transparent;
+  --state-ok: var(--status-success);
+  --state-pending: var(--status-warning);
+  --state-muted: var(--text-tertiary);
+  --state-alert: var(--status-error);
+  --state-alert-bg: var(--status-error-bg);
+  /* Charts: blue leads; series 5 is the one warm colour, for a target or a second axis. */
+  --chart-1: #2563eb;
+  --chart-2: #0891b2;
+  --chart-3: #1e3a8a;
+  --chart-4: #64748b;
+  --chart-5: #b45309;
+  --chart-grid: rgba(11, 18, 34, .10);
+  --chart-fill: rgba(37, 99, 235, .16);
+  /* Surfaces, shadows, overlays. */
+  --surface: linear-gradient(180deg, var(--bg-card-2), var(--bg-card));
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, .6), transparent 42%);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, .9);
+  --shadow-card: 0 1px 2px rgba(11, 18, 34, .05), 0 14px 30px -22px rgba(11, 18, 34, .22);
+  --shadow-pop: 0 0 0 1px rgba(11, 18, 34, .06), 0 24px 60px -14px rgba(11, 18, 34, .28), 0 8px 20px -8px rgba(11, 18, 34, .14);
+  --scrim: rgba(11, 18, 34, .48);
+  --veil: rgba(255, 255, 255, .2);
+  --pool: rgba(37, 99, 235, .05);
+  --neon: rgba(37, 99, 235, .85);
+  --neon-soft: rgba(37, 99, 235, .14);
+  --text-glow: none;
+  --scroll-thumb: rgba(11, 18, 34, .22);
+  /* The mesh behind every page, the grid over it and the light that follows the cursor. */
+  --mesh:
+    radial-gradient(60% 50% at 50% -8%, rgba(37, 99, 235, .13), transparent 70%),
+    radial-gradient(38% 34% at 12% 4%, rgba(37, 99, 235, .06), transparent 72%),
+    radial-gradient(42% 36% at 90% 0%, rgba(11, 18, 34, .05), transparent 72%);
+  --grid-line: rgba(37, 99, 235, .07);
+  --grain-opacity: .03;
+  --spot: rgba(37, 99, 235, .045);
+  --spot-edge: rgba(37, 99, 235, .5);
+  --ink-gradient: linear-gradient(180deg, var(--text-primary) 30%, var(--ink-2) 120%);
+  --edge-gradient: linear-gradient(180deg, rgba(37, 99, 235, .45), rgba(11, 18, 34, .06) 55%, rgba(11, 18, 34, .14));
+  --mark-src: url("brand/qubiqoin-mark-blue.svg");
+}
+
+/* ================================= DARK ================================= */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-app: #000000;
+  --bg-card: #060a14;
+  --bg-card-2: #080d1a;
+  --bg-inset: rgba(120, 160, 255, .045);
+  --bg-raised: rgba(120, 160, 255, .09);
+  --bg-hover: rgba(120, 160, 255, .07);
+  --bg-field: #03060d;
+  --bg-float: rgba(6, 10, 20, .84);
+  --bg-float-low: #080d1a;
+  --bg-solid: #060a14;
+  --bg-pop: #0b1222;
+  --bg-code: #0a1020;
+  --bg-disabled: #0e1526;
+  --line: rgba(120, 160, 255, .10);
+  --line-mid: rgba(120, 160, 255, .20);
+  --line-strong: #5a6a8c;
+  --line-solid: #111a2e;
+  --line-disabled: #1d2843;
+  --text-primary: #ffffff;
+  --text-secondary: #a9b4c8;
+  --text-tertiary: #8490a8;
+  --text-disabled: #6b7690;
+  --ink-2: #9fb4dc;
+  --btn-primary-bg: #2563eb;
+  --btn-primary-bg-hover: #1d4ed8;
+  --btn-primary-bg-active: #1e40af;
+  --btn-primary-text: #ffffff;
+  --btn-primary-line: #5b8def;
+  --btn-primary-fill: var(--btn-primary-bg);
+  --btn-fill: #0b1222;
+  --btn-fill-hover: #131c31;
+  --danger-bg: #b91c1c;
+  --danger-bg-hover: #991b1b;
+  --danger-text: #ffffff;
+  --accent: #7aa7ff;
+  --accent-text: #7aa7ff;
+  --accent-soft: rgba(122, 167, 255, .13);
+  --accent-line: rgba(122, 167, 255, .42);
+  --link: #7aa7ff;
+  --link-hover: #a5c3ff;
+  --focus-color: #7aa7ff;
+  --focus-gap: #000000;
+  --focus-ring: 0 0 0 2px var(--focus-gap), 0 0 0 4px var(--focus-color);
+  --status-success: #34d399;
+  --status-success-bg: rgba(52, 211, 153, .12);
+  --status-success-line: #164e3b;
+  --status-warning: #fbbf24;
+  --status-warning-bg: rgba(251, 191, 36, .12);
+  --status-warning-line: #5a4512;
+  --status-error: #f87171;
+  --status-error-bg: rgba(248, 113, 113, .13);
+  --status-error-line: #6b2530;
+  --status-backing: transparent;
+  --state-ok: var(--status-success);
+  --state-pending: var(--status-warning);
+  --state-muted: var(--text-tertiary);
+  --state-alert: var(--status-error);
+  --state-alert-bg: var(--status-error-bg);
+  --chart-1: #4f8bff;
+  --chart-2: #22d3ee;
+  --chart-3: #b7ccff;
+  --chart-4: #8490a8;
+  --chart-5: #fbbf24;
+  --chart-grid: rgba(120, 160, 255, .12);
+  --chart-fill: rgba(79, 139, 255, .2);
+  --surface: linear-gradient(180deg, var(--bg-card-2), var(--bg-card));
+  --glass-sheen: linear-gradient(180deg, rgba(120, 160, 255, .04), transparent 42%);
+  --glass-rim: inset 0 1px 0 rgba(120, 160, 255, .07);
+  --shadow-card: 0 1px 0 rgba(0, 0, 0, .5), 0 22px 44px -30px rgba(0, 0, 0, .9);
+  --shadow-pop: 0 0 0 1px rgba(120, 160, 255, .08), 0 24px 70px -12px rgba(0, 0, 0, .85), 0 8px 24px -8px rgba(0, 0, 0, .7);
+  --scrim: rgba(0, 0, 0, .68);
+  --veil: rgba(0, 0, 0, .3);
+  --pool: rgba(120, 160, 255, .06);
+  --neon: rgba(122, 167, 255, .7);
+  --neon-soft: rgba(122, 167, 255, .16);
+  --text-glow: none;
+  --scroll-thumb: rgba(120, 160, 255, .22);
+  --mesh:
+    radial-gradient(60% 50% at 50% -8%, rgba(37, 99, 235, .34), transparent 70%),
+    radial-gradient(38% 34% at 12% 4%, rgba(30, 64, 175, .22), transparent 72%),
+    radial-gradient(42% 36% at 90% 0%, rgba(37, 99, 235, .16), transparent 72%);
+  --grid-line: rgba(120, 160, 255, .06);
+  --grain-opacity: .035;
+  --spot: rgba(120, 160, 255, .07);
+  --spot-edge: rgba(122, 167, 255, .55);
+  --ink-gradient: linear-gradient(180deg, var(--text-primary) 30%, var(--ink-2) 120%);
+  --edge-gradient: linear-gradient(180deg, rgba(122, 167, 255, .45), rgba(120, 160, 255, .06) 55%, rgba(120, 160, 255, .14));
+  --mark-src: url("brand/qubiqoin-mark-blue.svg");
+}
+
+/* ---- Numerals ---- */
+/* .tnum keeps the current font and switches to tabular, lining figures (Inter and Space
+   Grotesk both carry the feature). .num and .mono use the monospaced face. */
+.tnum { font-variant-numeric: tabular-nums lining-nums; font-feature-settings: "tnum" 1, "lnum" 1; }
+.num, .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
