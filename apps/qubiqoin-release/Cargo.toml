@@ -1,0 +1,33 @@
+[package]
+name = "qubiqoin-release"
+description = "Builds, signs and verifies QUBIQOIN release manifests (ML-DSA-87 + SLH-DSA-SHAKE-256s)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+qubiqoin-crypto.workspace = true
+# The manifest format and the verification rules are the updater's own code,
+# so the tool that signs and the wallet that verifies cannot disagree. The
+# network transport is not needed here.
+qubiqoin-update = { path = "../../crates/qubiqoin-update", default-features = false }
+anyhow.workspace = true
+clap.workspace = true
+hex.workspace = true
+rand_core.workspace = true
+zeroize.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+] }
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,36 @@
+[package]
+name = "qubiqoin-update"
+description = "Verified automatic updates for QUBIQOIN: signed release manifests, rollback protection, bounded downloads"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+build = "build.rs"
+
+[features]
+default = ["http"]
+# The real HTTPS transport (reqwest, rustls). Without it the crate is the
+# manifest format, the verification rules and the injectable transport trait
+# only; `qubiqoin-release` uses it that way.
+http = ["dep:reqwest"]
+# TEST ONLY. Replaces the trust root with the public TEST key of
+# `testkit`. Never enabled by default. A build with this feature refuses every
+# check on mainnet at run time, and the build script refuses to build it at
+# all when QUBIQOIN_BUILD_NETWORK=mainnet.
+test-trust-root = []
+
+[dependencies]
+qubiqoin-crypto.workspace = true
+thiserror.workspace = true
+hex.workspace = true
+sha2.workspace = true
+sha3.workspace = true
+rand_core.workspace = true
+serde_json.workspace = true
+reqwest = { workspace = true, features = ["blocking"], optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true
