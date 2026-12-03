@@ -29,13 +29,17 @@ description of the upstream source it is derived from.
 
 ## Phase 1: upstream study
 
-| Item | Status |
-|---|---|
-| Upstream test suite run | NOT RUN |
-| Local multi-node upstream devnet with a miner | NOT RUN |
-| Derivation map (`docs/derivation.md`) | NOT STARTED |
-| Known upstream findings (`docs/known-reference-findings.md`) | NOT STARTED |
-| Reference screenshots | NOT RUN |
+| Item | Status | Evidence |
+|---|---|---|
+| Upstream test suite run | DONE | 310 passed, 0 failed, 6 ignored; `docs/source-baseline.md` |
+| Upstream source read: consensus, PoW, store, P2P, light client, wallet, miner, swap, market, site, audits, deploy | DONE | `docs/derivation.md`, `docs/known-reference-findings.md` |
+| Derivation map | DONE | `docs/derivation.md` |
+| Known upstream findings recorded | DONE | `docs/known-reference-findings.md` |
+| R-1 / R-2 reward findings reproduced | NOT RUN | Needs the reward simulation; they stay OPEN until then |
+| Upstream ignored tests | NOT RUN | |
+| Local multi-node upstream devnet with a miner | NOT RUN | |
+| Reference screenshots (wallet and site, both themes) | NOT RUN | |
+| Upstream Linux build | NOT RUN | |
 
 ## Later phases
 

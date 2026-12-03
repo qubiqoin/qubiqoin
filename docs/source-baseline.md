@@ -77,8 +77,22 @@ Talks (live chat): the wallet-side client exists upstream
 Binaries produced: `kryptond`, `krypton-miner`, `krypton-wallet`,
 `krypton-wallet-cli`, `krypton-setup`, `krypton-release`.
 
-Not yet run at this point (tracked in `docs/progress.md`): upstream test
-suite, local multi-node devnet, wallet and website screenshots, Linux build.
+## Baseline test evidence
+
+| Field | Value |
+|---|---|
+| Command | `cargo test --release --workspace --no-fail-fast` |
+| Result | **PASS**: exit code 0 |
+| Tests | 310 passed, 0 failed, 6 ignored, across 34 test binaries |
+| Date / host | 2026-12-03, same host and toolchain as the build above |
+| Duration | 3 min 7 s |
+
+The 6 ignored tests are ones upstream marks `#[ignore]` (for example the
+hybrid-signature test, which upstream notes is slow in debug builds). They
+were not run here.
+
+Not yet run at this point (tracked in `docs/progress.md`): the ignored tests,
+a local multi-node devnet, wallet and website screenshots, a Linux build.
 
 ## Isolation
 
