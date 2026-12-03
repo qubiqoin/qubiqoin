@@ -1,0 +1,578 @@
+# QUBIQOIN consensus specification, version 1
+
+Status: **DRAFT, not frozen.** This is the normative description of what a
+valid QUBIQOIN block is. Where this text and the implementation disagree, that
+is a bug to be reported, not something to resolve by convenience. Numbers
+marked *(frozen at genesis)* become immutable when the genesis block is built.
+
+Derived from Genoryn Krypton. Proof of work, share rewards, emission,
+difficulty and the header MMR follow the upstream rules exactly; the upstream
+shielded transaction system is replaced by the transparent one defined here.
+
+Everything here is consensus. Relay policy, wallet defaults and UI suggestions
+are specified elsewhere and never affect block validity.
+
+## 1. Conventions
+
+- All integers are unsigned, fixed width, **little-endian**. `u8`, `u16`,
+  `u32`, `u64`, `u128`.
+- `Hash32` is 32 raw bytes.
+- A decoder MUST reject: truncated input, trailing bytes, any length or count
+  outside its stated bound, any reserved bit that is set, any enum value not
+  listed. There is exactly one valid encoding of every object.
+- No floating point anywhere. All arithmetic is checked; overflow is invalid.
+
+### 1.1 Hash functions
+
+    H(tag, data)        = SHA3-256( u16(len(tag)) || tag || data )
+    HP(tag, p1, .., pn) = SHA3-256( u16(len(tag)) || tag || u64(len(p1)) || p1 || .. || u64(len(pn)) || pn )
+
+`tag` is an ASCII string. These are the upstream `tagged` and `tagged_parts`
+functions with QUBIQOIN tags. `SHA-256` (FIPS 180-4) appears only in hash
+locks, for Bitcoin interoperability.
+
+The internal domain strings of ML-DSA, SLH-DSA, SHA-3 and KryptoHash are not
+changed.
+
+### 1.2 Units
+
+1 QBQ = 100,000,000 qubit. All values in consensus are in qubit.
+`MAX_SUPPLY = 2,100,000,000,000,000` qubit.
+
+## 2. Networks
+
+| | Mainnet | Testnet | Devnet |
+|---|---|---|---|
+| `chain_id` | `qubiqoin-mainnet-1` | `qubiqoin-testnet-1` | `qubiqoin-devnet-1` |
+| magic | `QBQ1` | `QBT1` | `QBD1` |
+| network id (u8) | 1 | 2 | 3 |
+| P2P port | 40333 | 41333 | 42333 |
+| API port | 40334 | 41334 | 42334 |
+| address HRP | `qbq` | `tqbq` | `dqbq` |
+| reward maturity (blocks) | 100 | 20 | 2 |
+| payout interval (blocks) | 360 | 360 | 4 |
+| PoW parameters | STANDARD | STANDARD | DEVNET |
+| Q-ID open height | 1,440 | 20 | 5 |
+| Q-ID commit age min / max | 6 / 4,320 | 2 / 4,320 | 2 / 4,320 |
+| Q-ID period / grace | 525,600 / 43,200 | 2,000 / 200 | 60 / 20 |
+
+Initial difficulty, genesis time and the Bitcoin anchor are set when genesis is
+frozen. There is no checkpoint at launch.
+
+`DOMAIN = HP("Qubiqoin/domain/v1", chain_id, genesis_hash)` binds signatures
+to one network and one genesis. The genesis block has no transactions, so this
+is not circular.
+
+## 3. PQ-DUAL-v1 authorization
+
+### 3.1 Key bundle
+
+    KeyBundle = profile u8 (= 0x01) || ml_pk [2592] || slh_pk [64]         (2657 bytes)
+    key_id    = H("Qubiqoin/keybundle/v1", KeyBundle)
+
+`ml_pk` is an ML-DSA-87 public key (FIPS 204). `slh_pk` is an
+SLH-DSA-SHAKE-256s public key (FIPS 205). Profile `0x01` is the only profile.
+Any other profile byte is invalid; an unknown profile never verifies.
+
+### 3.2 Participant authorization
+
+One participant authorizes one input with two signatures over the same
+32-byte message `A` (section 6.3):
+
+    ml_sig  [4627]  = ML-DSA-87.Sign(sk_ml,  A, ctx = "Qubiqoin/pqdual-v1/ml-dsa-87")
+    slh_sig [29792] = SLH-DSA-SHAKE-256s.Sign(sk_slh, A, ctx = "Qubiqoin/pqdual-v1/slh-dsa-shake-256s")
+
+Both are the pure (not pre-hash) signing interfaces with a context string.
+
+    ValidAuth = ML-DSA-87.Verify(ml_pk, A, ml_sig, ctx_ml) AND SLH-DSA.Verify(slh_pk, A, slh_sig, ctx_slh)
+
+There is no mode, flag, version or error path in which one component is
+sufficient. An implementation may stop at the first failing component. The
+recommended order is ML-DSA first.
+
+## 4. Policies (QScript v1)
+
+QScript v1 is a declarative, typed policy, not a stack machine. It has no
+loops, no state, no arithmetic and no opcodes that could succeed without
+signatures: **every branch contains a signature threshold with k >= 1**, so a
+spend without paired authorization cannot be expressed.
+
+    Policy = version u8 (= 1) || n_branches u8 || Branch[n_branches]
+
+    Branch = flags u8 || k u8 || n u8 || key_id[n]
+             || hashlock [32]      if flags bit 0
+             || after_height u64   if flags bit 1
+             || after_time u64     if flags bit 2
+             || older u32          if flags bit 3
+
+Rules:
+
+- `1 <= n_branches <= 8`.
+- `1 <= k <= n <= 16`.
+- `key_id`s within a branch are strictly ascending as byte strings (so they
+  are unique and have one order).
+- `flags` bits 4-7 are zero.
+- `after_height >= 1`, `after_time >= 1`, `older >= 1` when present.
+- Branches are strictly ascending by their encoded bytes (so they are unique
+  and have one order).
+
+    commitment = H("Qubiqoin/policy/v1", Policy)
+
+A branch is satisfied by a spend in a block at height `h` with parent
+median-time-past `mtp` (section 8.2), spending an output created at height
+`c`, when all of these hold:
+
+| Condition | Requirement |
+|---|---|
+| threshold | exactly `k` valid participant authorizations from distinct keys of this branch |
+| hashlock | witness carries a 32-byte preimage `s` with `SHA-256(s) == hashlock` |
+| after_height | `h >= after_height` |
+| after_time | `mtp >= after_time` |
+| older | `h >= c + older` |
+
+Standard templates (all are ordinary policies):
+
+| Template | Policy |
+|---|---|
+| Single owner | 1 branch, 1-of-1 |
+| Multisig | 1 branch, k-of-n |
+| Timelocked savings | 1 branch, k-of-n + `after_height` or `after_time` |
+| Inheritance | branch A: owner; branch B: heir + `older` (or `after_height`) |
+| Escrow | 1 branch, 2-of-3 |
+| HTLC | branch claim: recipient + `hashlock`; branch refund: owner + `after_height` |
+
+## 5. Transactions
+
+    Tx      = Base || Witness[n_in]
+    Base    = version u16 (= 1) || n_in u16 || TxIn[n_in] || n_out u16 || TxOut[n_out]
+    TxIn    = prev_txid Hash32 || prev_index u32
+
+    TxOut   = kind u8 || body
+      kind 0  PAY          value u64 || commitment Hash32
+      kind 1  DATA         len u8 (0..=80) || payload[len]
+      kind 2  NAME_COMMIT  value u64 || commitment Hash32 || commit_hash Hash32
+      kind 3  NAME         value u64 || commitment Hash32 || op u8 || name_len u8 || name[name_len]
+                           || target Hash32 || salt [32] (only when op = 0)
+
+    Witness = policy_len u16 || policy[policy_len] || branch u8
+              || has_preimage u8 (0 or 1) || preimage [32] (only when has_preimage = 1)
+              || n_auth u8 || Auth[n_auth]
+    Auth    = key_index u8 || sighash_flag u8 || KeyBundle [2657] || ml_sig [4627] || slh_sig [29792]
+
+    txid  = H("Qubiqoin/txid/v1",  Base)
+    wtxid = H("Qubiqoin/wtxid/v1", Tx)
+
+- `n_in >= 1`, `n_out >= 1`. No two inputs reference the same outpoint.
+- `policy_len <= 4538`.
+- Any other `kind`, `version` or `op` is invalid. Kinds 4-255 are reserved for
+  upgrades and are rejected until an upgrade activates them (section 12).
+- Serialized transaction size `<= 1,048,576` bytes.
+- `value <= MAX_SUPPLY` for each output, and the sum of output values does not
+  overflow and is `<= MAX_SUPPLY`.
+- DATA outputs carry no value, are never added to the UTXO set and can never
+  be spent.
+- For kinds 0, 2 and 3, `commitment` is the policy commitment that controls
+  the output.
+
+There is no transaction-level lock time or sequence number. Time conditions
+live in policies.
+
+### 5.1 Input validation
+
+For input `i` spending output `O` (created at height `c`) in a block at height
+`h`:
+
+1. `O` exists and is unspent: it is in the UTXO set, or it was created by an
+   earlier transaction of the same block.
+2. If `O` is a reward output: `h >= c + maturity`.
+3. `H("Qubiqoin/policy/v1", witness.policy) == O.commitment` and the policy
+   decodes canonically.
+4. `witness.branch < n_branches`. Let `B` be that branch.
+5. `has_preimage == 1` if and only if `B` has a hashlock, and the preimage
+   satisfies it.
+6. `B`'s `after_height`, `after_time` and `older` hold.
+7. `n_auth == B.k` exactly. `key_index` values are strictly ascending and
+   `< B.n`.
+8. For each Auth: `KeyBundle.profile == 0x01`,
+   `H("Qubiqoin/keybundle/v1", KeyBundle) == B.key_id[key_index]`,
+   `sighash_flag` is valid (section 6.1), and `ValidAuth` holds for the message
+   of section 6.3.
+
+A witness whose `policy` hashes correctly but which carries more data than the
+rules above consume is malformed and invalid.
+
+### 5.2 Value
+
+    fee = sum(input values) - sum(output values)      (must not underflow)
+    fee >= name_fee(tx)                               (section 9.4)
+
+The whole fee enters the reward pool (section 10).
+
+## 6. Signature hash
+
+### 6.1 Flags
+
+| Value | Meaning |
+|---|---|
+| `0x01` | ALL: commits to all inputs and all outputs |
+| `0x02` | NONE: commits to all inputs, no outputs |
+| `0x03` | SINGLE: commits to all inputs and the output with the same index |
+| `0x81` | ALL \| ANYONECANPAY: commits to this input only, and all outputs |
+| `0x82` | NONE \| ANYONECANPAY |
+| `0x83` | SINGLE \| ANYONECANPAY |
+
+Any other value is invalid. With SINGLE, an input index `i >= n_out` is
+invalid. Wallets sign with ALL unless a protocol needs otherwise.
+
+### 6.2 Message
+
+`spent[j]` is the `TxOut` encoding of the output input `j` spends. A reward
+output is encoded as a PAY output. ACP means bit `0x80` is set; `base` is the
+low 7 bits.
+
+    P =  DOMAIN
+      || sighash_flag u8
+      || version u16
+      || if not ACP:      H("Qubiqoin/sighash/prevouts/v1", TxIn[0] || .. || TxIn[n_in-1])
+                       || H("Qubiqoin/sighash/spent/v1",    spent[0] || .. || spent[n_in-1])
+      || if base = ALL:    H("Qubiqoin/sighash/outputs/v1", u16(n_out) || TxOut[0] || .. || TxOut[n_out-1])
+      || if base = SINGLE: H("Qubiqoin/sighash/output/v1",  TxOut[i])
+      || if ACP:           TxIn[i] || H("Qubiqoin/sighash/spent1/v1", spent[i])
+         else:             u32(i)
+      || commitment of the spent output [32]
+      || branch u8
+
+    M = H("Qubiqoin/sighash/v1", P)
+
+### 6.3 Component message
+
+    A = HP("Qubiqoin/auth/v1", M, key_id)
+
+Both components of one participant sign the same `A`, each under its own
+context string (section 3.2). `A` binds the network, the genesis, the
+transaction intent under the chosen flag, the spent output and its policy, the
+selected branch, and the participant's complete key bundle.
+
+The hash-lock preimage is not signed.
+
+## 7. Addresses
+
+An address encodes a 32-byte policy commitment with Bech32m (BIP-350
+checksum constant, BIP-173 character set):
+
+    address = bech32m( hrp, [0] || convertbits(commitment, 8 -> 5, pad = true) )
+
+The leading 5-bit value `0` is the program type "policy commitment". Other
+values are invalid. Decoding requires lower case or upper case (not mixed), a
+valid checksum, the expected HRP for the network, type `0`, exactly 32 payload
+bytes and zero padding bits.
+
+A Q-ID name is written `name.q` and resolves to the `target` commitment of the
+live name record (section 9).
+
+## 8. Blocks
+
+### 8.1 Header
+
+    Header = version u32 || height u64 || prev Hash32 || mmr_root Hash32 || tx_root Hash32
+             || witness_root Hash32 || share_root Hash32 || filter_hash Hash32
+             || payout_digest Hash32 || miner Hash32 || timestamp u64 || difficulty u128 || nonce u64
+
+Exactly 300 bytes.
+
+    pow_hash   = H("Qubiqoin/header/pow", Header without the final nonce)
+    block_hash = H("Qubiqoin/block", Header)
+
+- `version & 0xFFFF == 1`. The upper 16 bits are signal bits (section 12) and
+  are otherwise unconstrained.
+- `miner` is the policy commitment that receives this header's reward credit.
+  It is inside the proof-of-work input, so it cannot be changed after mining.
+  Any 32 bytes are accepted.
+
+### 8.2 Header validity
+
+Given the parent and `history` = (timestamp, difficulty) of recent blocks
+ending with the parent:
+
+1. `height == parent.height + 1` and `prev == block_hash(parent)`.
+2. `timestamp > mtp`, where `mtp` is the median of the last
+   `min(11, len(history))` timestamps (the upper median: sort ascending, take
+   index `len / 2`).
+3. `timestamp <= now + 300`. A block failing only this rule is "too early",
+   not invalid, and is reconsidered later.
+4. `difficulty == next_difficulty(history)` (section 8.4).
+5. `mmr_root` equals the MMR root over all blocks up to and including the
+   parent (upstream construction, tags `Qubiqoin/mmr/leaf|node|bag|root`).
+6. KryptoHash: `verify(height, pow_hash, nonce, difficulty)`.
+
+### 8.3 Proof of work
+
+KryptoHash v1, unchanged from upstream: epoch length 16,384 blocks;
+STANDARD parameters: cache `2^18` items (16 MiB), dataset 2 GiB growing 4 MiB
+per epoch to a cap of 12 GiB; DEVNET parameters: cache `2^12` items, dataset
+8 MiB growing 1 MiB to 32 MiB. 64 accesses, 64 dataset parents, 3 cache rounds.
+
+    epoch_seed = HP("KryptoHash/v1/epoch-seed", chain_seed, u64(epoch))
+    chain_seed = block_hash(genesis)
+
+A hash is valid for difficulty `d` iff `hash * d < 2^256`, the hash read as a
+256-bit integer exactly as upstream does.
+
+### 8.4 Difficulty
+
+LWMA-1, unchanged from upstream: target spacing `T = 60`, window `N = 90`,
+minimum difficulty 1. With fewer than 7 history entries the difficulty is the
+network's initial difficulty. Otherwise, over the last `n + 1` entries with
+`n = min(len - 1, 90)`: timestamps are made strictly increasing
+(`t_i = max(t_i, t_{i-1} + 1)`), each solve time is clamped to at most 360,
+`weighted = max(sum(solve_i * i), n*n*T/20, 1)` and
+`next = max(1, sum(difficulty_i) * T * (n + 1) / (2 * weighted))`, in integer
+arithmetic exactly as upstream.
+
+### 8.5 Body
+
+    Block = Header || u32 n_shares || Header[n_shares] || u32 n_txs || ( u32 len || Tx )[n_txs]
+
+- Serialized block size `<= 4,194,304` bytes (4 MiB), everything included.
+  There is no witness discount: a byte is a byte.
+- `n_shares <= 256`. Shares are strictly ascending by `block_hash`.
+- `tx_root` and `witness_root` are Merkle roots over the transactions' `txid`s
+  and `wtxid`s respectively:
+  - no leaves: `H(T + "/empty", "")`;
+  - otherwise combine pairs left to right with `HP(T + "/node", l, r)`; an
+    unpaired last node is promoted unchanged, never duplicated; repeat to one
+    node `r`; root = `HP(T, r, u64(leaf count))`;
+  - `T = "Qubiqoin/txroot"` for `tx_root`, `"Qubiqoin/witnessroot"` for
+    `witness_root`.
+- `share_root = H("Qubiqoin/shares", u32(n_shares) || block_hash(share_0) || ..)`.
+- `payout_digest = H("Qubiqoin/payouts", u32(n) || (owner Hash32 || value u64)*)`.
+- `filter_hash = H("Qubiqoin/filter/v1", filter)` (section 11).
+
+Transactions are applied in order. A transaction may spend outputs created by
+an earlier transaction in the same block.
+
+### 8.6 Shares
+
+Unchanged from upstream. A share `s` credited by a block at height `h` with
+parent hash `p` and difficulty `d`:
+
+- `s.version & 0xFFFF == 1`; `1 <= s.height <= h`; `s.height + 32 > h`.
+- Not credited before on this chain, and not the block's own header.
+- If `s.height == h`: `s.prev == p` and `s.difficulty == d`.
+- Otherwise: `s.prev` is the main-chain block at `s.height - 1`, `s` is not
+  itself the main-chain block at `s.height`, and `s.difficulty` equals the
+  difficulty the main-chain block at `s.height` had.
+- `verify(s.height, pow_hash(s), s.nonce, max(1, s.difficulty / 32))`.
+- Weight of the share = `s.difficulty`.
+
+The block's own header counts as one more share with weight `d`, credited to
+`header.miner`, listed first.
+
+## 9. Q-ID names
+
+Q-ID is part of consensus. It is not a token and not a contract.
+
+### 9.1 Names
+
+A name is 3 to 32 bytes from `a-z`, `0-9` and `-`; the first and last byte are
+not `-`; `--` does not occur. Nothing else is a name: no upper case, no
+Unicode, no dots. The displayed form appends `.q`.
+
+### 9.2 State
+
+For every name the chain state holds at most one record:
+`{ outpoint, expiry, registered }`. A record is **live** at height `h` when
+`h <= expiry + GRACE`. It is **active** when `h <= expiry`.
+
+`name_op`: `0 = REGISTER`, `1 = UPDATE`, `2 = RENEW`.
+
+A transaction contains at most one NAME output and spends at most one output
+that is the outpoint of a live record.
+
+### 9.3 Operations in a block at height h
+
+**Commit.** A NAME_COMMIT output is an ordinary spendable output that also
+publishes `commit_hash`.
+
+**REGISTER.** A NAME output with `op = 0` is valid when all hold:
+
+- `h >= QID_OPEN_HEIGHT`;
+- the name is well formed and has no live record;
+- one input of the transaction spends a NAME_COMMIT output created at height
+  `c` with `COMMIT_MIN <= h - c <= COMMIT_MAX` and
+  `commit_hash == HP("Qubiqoin/qid/commit/v1", name, salt, commitment)`
+  where `salt` and `commitment` are those of the NAME output;
+- the transaction does not spend a live record.
+
+Result: record `{ this output, expiry = h + PERIOD, registered = h }`.
+Binding the owner's commitment into the pre-commitment means a revealed
+registration cannot be replayed for a different owner.
+
+**UPDATE** (change target and/or owner; this is also how a name is transferred
+or sold). A NAME output with `op = 1` is valid when the transaction spends the
+outpoint of this name's record, the record is active, and the name is
+identical. Expiry and registered height are unchanged.
+
+**RENEW.** A NAME output with `op = 2` is valid when the transaction spends
+the outpoint of this name's record, the record is live, the name is identical,
+and `new_expiry - h <= 2 * PERIOD` where
+`new_expiry = max(expiry, h) + PERIOD`. Owner and target may also change.
+
+**Spending a record.** If a transaction spends the outpoint of a live record
+it MUST contain a NAME output for the same name with `op = 1` or `op = 2`
+satisfying the rules above. A NAME output whose record is no longer live, or
+that is no longer the record's outpoint, is an ordinary coin output and may be
+spent freely.
+
+A NAME output with `op` 1 or 2 without the matching spent record is invalid.
+
+Because the record's outpoint must be spent, every update, renewal and
+transfer is authorized by the owner's policy with PQ-DUAL-v1 like any other
+spend. There is no other authority over names.
+
+### 9.4 Fees
+
+    name_fee(tx) = 0                         if the tx has no NAME output with op 0 or 2
+                 = 50 QBQ                    name length 3
+                 = 10 QBQ                    name length 4
+                 =  1 QBQ                    name length 5 or more
+
+for both REGISTER and RENEW. The fee is part of the transaction fee and so
+goes to the reward pool. Q-ID creates no coins.
+
+### 9.5 Atomic sale
+
+A sale is one transaction: the seller's input spends the name record, one
+output pays the seller, the NAME output (`op = 1`) names the buyer as owner.
+A seller can sign their input with `SINGLE | ANYONECANPAY`, committing only to
+the output that pays them; a buyer who adds funds and the NAME output completes
+it. Either the whole transaction is in a block or none of it is.
+
+## 10. Rewards and supply
+
+    subsidy(0) = 0
+    subsidy(h) = 0                                   if (h - 1) / 2,100,000 >= 64
+               = 500,000,000 >> ((h - 1) / 2,100,000) otherwise
+
+Total issuance is 2,099,999,972,700,000 qubit (20,999,999.727 QBQ). The last
+non-zero subsidy is at height 60,900,000.
+
+Per block, exactly as upstream (`reward::apply`, `mul_div` bit for bit):
+
+1. `pool += subsidy(h) + sum(fees)`.
+2. For each credited share (own header first) with weight `w`:
+   `c = mul_div(pool, min(w, 4*d), 8*32*d)` with `d = max(1, difficulty)`.
+3. If the credits sum to more than `pool`, each becomes
+   `mul_div(pool, c, total)`.
+4. Credits are assigned in order, each capped by what remains of the pool, and
+   added to the account of the share's `miner` commitment. An account records
+   the height of its first credit since its last payout.
+5. If `h >= payout_interval`: the accounts with `since <= h - payout_interval`,
+   ordered by `(since, owner)`, at most 64, are paid in full and removed.
+
+`mul_div(a: u64, b: u128, c: u128)`: return 0 if `c == 0`; while
+`b >= 2^63` or `c >= 2^63` shift both right by one; return 0 if `c == 0`;
+return `a * b / c` in 128-bit arithmetic.
+
+### 10.1 Reward outputs
+
+Payout number `j` of the block at height `h` with parent hash `p` creates the
+output:
+
+    outpoint = ( HP("Qubiqoin/payout/v1", p, u64(h)), j )
+    output   = PAY { value, commitment = owner }
+
+flagged as a reward output created at height `h`. It can be spent from height
+`h + maturity`, under its commitment's policy with PQ-DUAL-v1, like any other
+output. Including the parent hash makes the outpoint different on every
+branch.
+
+There is no coinbase transaction and no miner signature in mining.
+
+### 10.2 Supply invariant
+
+After every block:
+
+    issued(h) = pool + sum(account balances) + sum(values of all unspent outputs)
+
+where `issued(h) = sum of subsidy(1..h)`. Unspent outputs include immature
+reward outputs, NAME_COMMIT and NAME outputs. DATA outputs have no value, so
+nothing is ever burned by consensus.
+
+## 11. Compact block filter
+
+One filter per block, committed by `filter_hash`, so light clients can find
+their outputs without telling a server which addresses they own.
+
+Elements (each 32 bytes), duplicates removed:
+
+- the `commitment` of every output spent by the block's transactions;
+- the `commitment` of every PAY, NAME_COMMIT and NAME output created;
+- the `owner` commitment of every payout of the block;
+- for every NAME output: its `target`, and `H("Qubiqoin/qid/name/v1", name)`.
+
+Construction (Golomb-coded set as in BIP-158, with these parameters):
+
+    k      = first 16 bytes of HP("Qubiqoin/filter/key/v1", prev, u64(height))
+    N      = number of elements
+    P = 19,  M = 784,931,  F = N * M
+    value  = ( SipHash-2-4(k, element) * F ) >> 64        (128-bit product)
+    filter = u32(N) || Golomb-Rice coding with parameter P of the ascending
+             differences of the sorted values, bits written most significant
+             first, final byte padded with zero bits
+
+With `N = 0` the filter is `u32(0)`. The key depends only on the parent hash
+and the height, never on the block's own hash.
+
+## 12. Upgrades
+
+- The upper 16 bits of `header.version` are signal bits. No deployment is
+  defined at genesis, so validation ignores them.
+- A future change is specified with a signal bit, a start height, a window and
+  a threshold of signalling blocks. It activates only when miners signal it.
+  No key held by anyone can activate, block or alter a rule.
+- Output kinds 4-255, transaction versions other than 1, policy versions other
+  than 1 and key profiles other than `0x01` are invalid until an upgrade
+  defines them. An unknown value never passes by default.
+- Existing outputs keep the conditions they were created with. Moving to a
+  future signature profile is done by spending to a new policy.
+
+## 13. Genesis
+
+    genesis.prev = HP("Qubiqoin/genesis/v1",
+        chain_id, message, anchor,
+        u64(500,000,000), u64(2,100,000), u64(MAX_SUPPLY),
+        u64(maturity), u64(payout_interval),
+        u128(32), u64(32), u128(8), u128(4),
+        u64(4,194,304), u64(1,048,576),
+        u64(QID_OPEN_HEIGHT), u64(COMMIT_MIN), u64(COMMIT_MAX), u64(PERIOD), u64(GRACE),
+        u64(5,000,000,000), u64(1,000,000,000), u64(100,000,000),
+        "KryptoHash-v1|PQ-DUAL-v1:ML-DSA-87+SLH-DSA-SHAKE-256s|Policy-v1|Sighash-v1|LWMA-90|Shares-v1|QID-v1|Filter-v1")
+
+`anchor` is `u64(bitcoin_height) || bitcoin_block_hash_hex_ascii`, or empty on
+networks without one. The three values before the final string are the name
+fees for lengths 3, 4 and 5+.
+
+The genesis header has `version = 1`, `height = 0`, the roots of an empty
+block, `mmr_root` of the empty MMR, `miner = 0^32`, `nonce = 0`, the network's
+genesis time and initial difficulty. It has no shares and no transactions, its
+proof of work is not checked, and it creates no coins.
+
+## 14. Limits summary *(frozen at genesis)*
+
+| Limit | Value |
+|---|---:|
+| Block bytes | 4,194,304 |
+| Transaction bytes | 1,048,576 |
+| Policy bytes | 4,538 |
+| Branches per policy | 8 |
+| Keys per branch | 16 |
+| Shares per block | 256 |
+| Payouts per block | 64 |
+| DATA payload bytes | 80 |
+| Name length | 3-32 |
+
+Every participant authorization occupies at least 37,078 bytes of witness, so
+the block size limit alone bounds signature verification to at most 113 pair
+verifications per block. No separate signature-operation budget exists or is
+needed.
