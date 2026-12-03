@@ -17,10 +17,22 @@ jobs:
     name: repository hygiene
     runs-on: ubuntu-24.04
     steps:
-      # Actions are pinned to full commit SHAs.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
+      # This repository uses git's SHA-256 object format. actions/checkout v4
+      # initialises a SHA-1 repository and then cannot find the commit, so the
+      # source is fetched with plain git instead. No credentials are stored:
+      # the repository is public and the job only reads it.
+      - name: Fetch source (SHA-256 repository)
+        run: |
+          set -e
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          echo "checked out $(git rev-parse HEAD)"
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "fetched commit differs from the commit that triggered this run" >&2
+            exit 1
+          fi
 
       - name: Secret scan (whole tree)
         run: sh tools/secret-scan.sh tree
