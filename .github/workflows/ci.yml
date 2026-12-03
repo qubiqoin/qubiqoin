@@ -55,4 +55,11 @@ jobs:
             sh -n "$f" 2>/dev/null || bash -n "$f"
           done
 
+      - name: Independent reference implementation (Python, standard library only)
+        run: |
+          set -e
+          python3 -m unittest discover -s tools/refimpl/tests -t tools/refimpl
+          # The committed vectors must be exactly what the generator produces.
+          python3 tools/refimpl/gen_vectors.py --check
+
 # Rust build, test, clippy and fmt jobs are added together with the workspace.

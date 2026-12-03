@@ -1,0 +1,457 @@
+{
+  "spec": "consensus-v1",
+  "generator": "tools/refimpl",
+  "description": "Section 8.2 rule 5: header MMR, upstream construction with tags Qubiqoin/mmr/leaf|node|bag|root. leaf = (HP(leaf, block_hash, u128(difficulty)), work = difficulty); node = (HP(node, l.hash, r.hash, u128(work)), work = l.work + r.work, saturating); peaks are bagged right to left with HP(bag, p.hash, acc.hash, u128(work)); root = HP(root, hash, u128(work), u64(leaves)), with hash = 0^32 and work = 0 for the empty MMR. Nodes are serialized as hash || u128(work) (48 bytes). 'root' entries: leaf i is block i (the root with n leaves is the mmr_root of the header at height n). 'proof' entries follow the upstream proof layout: siblings from the leaf up to its peak, all peaks with the leaf's own peak replaced by a zero placeholder, and the index of that peak. Block hashes are synthetic (labels mmr/block/0..9). Conventions: byte strings are lower-case hex; u64 and u128 quantities are decimal strings; u8, u16, u32 and counts are JSON numbers.",
+  "vectors": [
+    {
+      "type": "root",
+      "leaves": 0,
+      "blocks": [],
+      "peaks": [],
+      "total_work": "0",
+      "root": "27ac109f88d292f2365d4ebd996d65ec0015503a9b2ffe9faf927352f0a309c7"
+    },
+    {
+      "type": "root",
+      "leaves": 1,
+      "blocks": [
+        {
+          "block_hash": "0fe0d54fc928296ab94ccbeab002ffbdf9a78257386066cbc22b28d3a84164bf",
+          "difficulty": "1000"
+        }
+      ],
+      "peaks": [
+        "2dfebedbd09b4a5c0493e4f9d4ca25e509c6db7ec3d0b0ce6d2e993a1f6fbcd1e8030000000000000000000000000000"
+      ],
+      "total_work": "1000",
+      "root": "ee53b2ca8f89756a4a6603266590b6e6b579e627ddce5ae0947665f33e528066"
+    },
+    {
+      "type": "root",
+      "leaves": 2,
+      "blocks": [
+        {
+          "block_hash": "0fe0d54fc928296ab94ccbeab002ffbdf9a78257386066cbc22b28d3a84164bf",
+          "difficulty": "1000"
+        },
+        {
+          "block_hash": "e08fae7d0a300a748b7cd828a4f6e43efb7314409ef4544bf77c06c00d66b2c6",
+          "difficulty": "1017"
+        }
+      ],
+      "peaks": [
+        "37d6588e2343ee1108c74a818c526379ec6ab9ce08e893b7ffed42d0d3b69934e1070000000000000000000000000000"
+      ],
+      "total_work": "2017",
+      "root": "aa369a00a520b2341c7663b596b1a775ec9bd3c8b5727f6cb546e465a236bb8c"
+    },
+    {
+      "type": "root",
+      "leaves": 3,
+      "blocks": [
+        {
+          "block_hash": "0fe0d54fc928296ab94ccbeab002ffbdf9a78257386066cbc22b28d3a84164bf",
+          "difficulty": "1000"
+        },
+        {
+          "block_hash": "e08fae7d0a300a748b7cd828a4f6e43efb7314409ef4544bf77c06c00d66b2c6",
+          "difficulty": "1017"
+        },
+        {
+          "block_hash": "cd3e60f2db27210d3e5d65a04ade03a8e52436d63d23536a3e965d2a40c0a74e",
+          "difficulty": "1034"
+        }
+      ],
+      "peaks": [
+        "37d6588e2343ee1108c74a818c526379ec6ab9ce08e893b7ffed42d0d3b69934e1070000000000000000000000000000",
+        "67d67e1273501cd79d9608545a6e53e5fe59f9c990bba42893a2b9ec666096a90a040000000000000000000000000000"
+      ],
+      "total_work": "3051",
+      "root": "fb96810869ef223d8a9511b39cd6fde1164c9514be46c1a439d5ed1a428a1b03"
+    },
+    {
+      "type": "root",
+      "leaves": 4,
+      "blocks": [
+        {
+          "block_hash": "0fe0d54fc928296ab94ccbeab002ffbdf9a78257386066cbc22b28d3a84164bf",
+          "difficulty": "1000"
+        },
+        {
+          "block_hash": "e08fae7d0a300a748b7cd828a4f6e43efb7314409ef4544bf77c06c00d66b2c6",
+          "difficulty": "1017"
+        },
+        {
+          "block_hash": "cd3e60f2db27210d3e5d65a04ade03a8e52436d63d23536a3e965d2a40c0a74e",
+          "difficulty": "1034"
+        },
+        {
+          "block_hash": "880b1723f8bf7fef44c9a3b60d6a3ad153b4bc830d1067281b5a7fa9567ca917",
+          "difficulty": "1051"
+        }
+      ],
+      "peaks": [
+        "572e5fd07656a6ac6ee6d58f6cde63d9effa6817ea39dc4bda66bf381c1279e506100000000000000000000000000000"
+      ],
+      "total_work": "4102",
+      "root": "84dadf50aedab08e61ee42f851f46fa2c7c26c4a8aff82cc5f34d8daa1bb36c7"
+    },
+    {
+      "type": "root",
+      "leaves": 5,
+      "blocks": [
+        {
+          "block_hash": "0fe0d54fc928296ab94ccbeab002ffbdf9a78257386066cbc22b28d3a84164bf",
+          "difficulty": "1000"
+        },
+        {
+          "block_hash": "e08fae7d0a300a748b7cd828a4f6e43efb7314409ef4544bf77c06c00d66b2c6",
+          "difficulty": "1017"
+        },
+        {
+          "block_hash": "cd3e60f2db27210d3e5d65a04ade03a8e52436d63d23536a3e965d2a40c0a74e",
+          "difficulty": "1034"
+        },
+        {
+          "block_hash": "880b1723f8bf7fef44c9a3b60d6a3ad153b4bc830d1067281b5a7fa9567ca917",
+          "difficulty": "1051"
+        },
+        {
+          "block_hash": "2320de37318b299e54c6abda1e51e31f9f3dd66d850955951239b53ba149610e",
+          "difficulty": "1068"
+        }
+      ],
+      "peaks": [
+        "572e5fd07656a6ac6ee6d58f6cde63d9effa6817ea39dc4bda66bf381c1279e506100000000000000000000000000000",
+        "7052483858c77b840edaee9ec90d7bde65d1c4f2d084896b3aca6e9a0edbccad2c040000000000000000000000000000"
+      ],
+      "total_work": "5170",
+      "root": "62e3cfa4cf1d3a82338fee003b2acf56e3a1716b541ba77f9e95561d4c6ec952"
+    },
+    {
+      "type": "root",
+      "leaves": 6,
+      "blocks": [
+        {
+          "block_hash": "0fe0d54fc928296ab94ccbeab002ffbdf9a78257386066cbc22b28d3a84164bf",
+          "difficulty": "1000"
+        },
+        {
+          "block_hash": "e08fae7d0a300a748b7cd828a4f6e43efb7314409ef4544bf77c06c00d66b2c6",
+          "difficulty": "1017"
+        },
+        {
+          "block_hash": "cd3e60f2db27210d3e5d65a04ade03a8e52436d63d23536a3e965d2a40c0a74e",
+          "difficulty": "1034"
+        },
+        {
+          "block_hash": "880b1723f8bf7fef44c9a3b60d6a3ad153b4bc830d1067281b5a7fa9567ca917",
+          "difficulty": "1051"
+        },
+        {
+          "block_hash": "2320de37318b299e54c6abda1e51e31f9f3dd66d850955951239b53ba149610e",
+          "difficulty": "1068"
+        },
+        {
+          "block_hash": "cc453bc8eecf1b62daf825cbe97a6d8f37c0eef1f0c54ca8dcfd59aa19b664e5",
+          "difficulty": "1085"
+        }
+      ],
+      "peaks": [
+        "572e5fd07656a6ac6ee6d58f6cde63d9effa6817ea39dc4bda66bf381c1279e506100000000000000000000000000000",
+        "2c9c73eef417e7d5726007d6412f7bcb2f22b91a20eca7f245b335982ebe9e8969080000000000000000000000000000"
+      ],
+      "total_work": "6255",
+      "root": "7aafa7389f181e903b1f346e8cfd4e1b5545f6a82124a41570ec26d933c58ce8"
+    },
+    {
+      "type": "root",
+      "leaves": 7,
+      "blocks": [
+        {
+          "block_hash": "0fe0d54fc928296ab94ccbeab002ffbdf9a78257386066cbc22b28d3a84164bf",
+          "difficulty": "1000"
+        },
+        {
+          "block_hash": "e08fae7d0a300a748b7cd828a4f6e43efb7314409ef4544bf77c06c00d66b2c6",
+          "difficulty": "1017"
+        },
+        {
+          "block_hash": "cd3e60f2db27210d3e5d65a04ade03a8e52436d63d23536a3e965d2a40c0a74e",
+          "difficulty": "1034"
+        },
+        {
+          "block_hash": "880b1723f8bf7fef44c9a3b60d6a3ad153b4bc830d1067281b5a7fa9567ca917",
+          "difficulty": "1051"
+        },
+        {
+          "block_hash": "2320de37318b299e54c6abda1e51e31f9f3dd66d850955951239b53ba149610e",
+          "difficulty": "1068"
+        },
+        {
+          "block_hash": "cc453bc8eecf1b62daf825cbe97a6d8f37c0eef1f0c54ca8dcfd59aa19b664e5",
+          "difficulty": "1085"
+        },
+        {
+          "block_hash": "d87ccee33b677522465868fbad146a9fcf99f87d067d8d3a8da2960b4e563f1a",
+          "difficulty": "1102"
+        }
+      ],
+      "peaks": [
+        "572e5fd07656a6ac6ee6d58f6cde63d9effa6817ea39dc4bda66bf381c1279e506100000000000000000000000000000",
+        "2c9c73eef417e7d5726007d6412f7bcb2f22b91a20eca7f245b335982ebe9e8969080000000000000000000000000000",
+        "b4ad1cd44caf7fa0a623acffd7b203899b5d06f4ac4995fb0ab038bf5959d6084e040000000000000000000000000000"
+      ],
+      "total_work": "7357",
+      "root": "654f7ad1ec97f68d9d114e722f5e66efea7c6dc507028819178878b90a236129"
+    },
+    {
+      "type": "root",
+      "leaves": 8,
+      "blocks": [
+        {
+          "block_hash": "0fe0d54fc928296ab94ccbeab002ffbdf9a78257386066cbc22b28d3a84164bf",
+          "difficulty": "1000"
+        },
+        {
+          "block_hash": "e08fae7d0a300a748b7cd828a4f6e43efb7314409ef4544bf77c06c00d66b2c6",
+          "difficulty": "1017"
+        },
+        {
+          "block_hash": "cd3e60f2db27210d3e5d65a04ade03a8e52436d63d23536a3e965d2a40c0a74e",
+          "difficulty": "1034"
+        },
+        {
+          "block_hash": "880b1723f8bf7fef44c9a3b60d6a3ad153b4bc830d1067281b5a7fa9567ca917",
+          "difficulty": "1051"
+        },
+        {
+          "block_hash": "2320de37318b299e54c6abda1e51e31f9f3dd66d850955951239b53ba149610e",
+          "difficulty": "1068"
+        },
+        {
+          "block_hash": "cc453bc8eecf1b62daf825cbe97a6d8f37c0eef1f0c54ca8dcfd59aa19b664e5",
+          "difficulty": "1085"
+        },
+        {
+          "block_hash": "d87ccee33b677522465868fbad146a9fcf99f87d067d8d3a8da2960b4e563f1a",
+          "difficulty": "1102"
+        },
+        {
+          "block_hash": "01128133e768e315fb805f0a8e342562672a8b5b66f22a9a25dfb211da5e5107",
+          "difficulty": "1119"
+        }
+      ],
+      "peaks": [
+        "65de31fce7a1aeb05c99b6c0991b6840399d70ecea2a12e778ecc47d299b57011c210000000000000000000000000000"
+      ],
+      "total_work": "8476",
+      "root": "712d69b98c5bf17240914e4efcf045a0c1fcbff2babf6e2368f8a5da27d08d30"
+    },
+    {
+      "type": "root",
+      "leaves": 9,
+      "blocks": [
+        {
+          "block_hash": "0fe0d54fc928296ab94ccbeab002ffbdf9a78257386066cbc22b28d3a84164bf",
+          "difficulty": "1000"
+        },
+        {
+          "block_hash": "e08fae7d0a300a748b7cd828a4f6e43efb7314409ef4544bf77c06c00d66b2c6",
+          "difficulty": "1017"
+        },
+        {
+          "block_hash": "cd3e60f2db27210d3e5d65a04ade03a8e52436d63d23536a3e965d2a40c0a74e",
+          "difficulty": "1034"
+        },
+        {
+          "block_hash": "880b1723f8bf7fef44c9a3b60d6a3ad153b4bc830d1067281b5a7fa9567ca917",
+          "difficulty": "1051"
+        },
+        {
+          "block_hash": "2320de37318b299e54c6abda1e51e31f9f3dd66d850955951239b53ba149610e",
+          "difficulty": "1068"
+        },
+        {
+          "block_hash": "cc453bc8eecf1b62daf825cbe97a6d8f37c0eef1f0c54ca8dcfd59aa19b664e5",
+          "difficulty": "1085"
+        },
+        {
+          "block_hash": "d87ccee33b677522465868fbad146a9fcf99f87d067d8d3a8da2960b4e563f1a",
+          "difficulty": "1102"
+        },
+        {
+          "block_hash": "01128133e768e315fb805f0a8e342562672a8b5b66f22a9a25dfb211da5e5107",
+          "difficulty": "1119"
+        },
+        {
+          "block_hash": "ce9aa8f0fc6ec698fab40b3916fc616c7af04eb5970423f592e183abf388fb3e",
+          "difficulty": "1136"
+        }
+      ],
+      "peaks": [
+        "65de31fce7a1aeb05c99b6c0991b6840399d70ecea2a12e778ecc47d299b57011c210000000000000000000000000000",
+        "b5b9f56f0124b96ca34d0edeb34d29ea5b05620ebaaf6f44701357f1b2bbf12770040000000000000000000000000000"
+      ],
+      "total_work": "9612",
+      "root": "6705b00e72eb1cafa338eace14d8918378745ba02a04d3f40a0563eb86ff7744"
+    },
+    {
+      "type": "root",
+      "leaves": 10,
+      "blocks": [
+        {
+          "block_hash": "0fe0d54fc928296ab94ccbeab002ffbdf9a78257386066cbc22b28d3a84164bf",
+          "difficulty": "1000"
+        },
+        {
+          "block_hash": "e08fae7d0a300a748b7cd828a4f6e43efb7314409ef4544bf77c06c00d66b2c6",
+          "difficulty": "1017"
+        },
+        {
+          "block_hash": "cd3e60f2db27210d3e5d65a04ade03a8e52436d63d23536a3e965d2a40c0a74e",
+          "difficulty": "1034"
+        },
+        {
+          "block_hash": "880b1723f8bf7fef44c9a3b60d6a3ad153b4bc830d1067281b5a7fa9567ca917",
+          "difficulty": "1051"
+        },
+        {
+          "block_hash": "2320de37318b299e54c6abda1e51e31f9f3dd66d850955951239b53ba149610e",
+          "difficulty": "1068"
+        },
+        {
+          "block_hash": "cc453bc8eecf1b62daf825cbe97a6d8f37c0eef1f0c54ca8dcfd59aa19b664e5",
+          "difficulty": "1085"
+        },
+        {
+          "block_hash": "d87ccee33b677522465868fbad146a9fcf99f87d067d8d3a8da2960b4e563f1a",
+          "difficulty": "1102"
+        },
+        {
+          "block_hash": "01128133e768e315fb805f0a8e342562672a8b5b66f22a9a25dfb211da5e5107",
+          "difficulty": "1119"
+        },
+        {
+          "block_hash": "ce9aa8f0fc6ec698fab40b3916fc616c7af04eb5970423f592e183abf388fb3e",
+          "difficulty": "1136"
+        },
+        {
+          "block_hash": "a1013f583945021b3166cba99577987c71e4727774f1e004133ca40c468191d1",
+          "difficulty": "1153"
+        }
+      ],
+      "peaks": [
+        "65de31fce7a1aeb05c99b6c0991b6840399d70ecea2a12e778ecc47d299b57011c210000000000000000000000000000",
+        "8e6e2adaf01027e7ca14d10dbe4cfffcae8a1c96cf0107a6388ab30cf3f75ddff1080000000000000000000000000000"
+      ],
+      "total_work": "10765",
+      "root": "8bc7b08e4afd869d525b10083c67336840cb9ca5dcc401f3ce187871c5607c65"
+    },
+    {
+      "type": "proof",
+      "leaves": 1,
+      "leaf_index": 0,
+      "block_hash": "0fe0d54fc928296ab94ccbeab002ffbdf9a78257386066cbc22b28d3a84164bf",
+      "difficulty": "1000",
+      "leaf_node": "2dfebedbd09b4a5c0493e4f9d4ca25e509c6db7ec3d0b0ce6d2e993a1f6fbcd1e8030000000000000000000000000000",
+      "siblings": [],
+      "peaks": [
+        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "peak_index": 0,
+      "root": "ee53b2ca8f89756a4a6603266590b6e6b579e627ddce5ae0947665f33e528066"
+    },
+    {
+      "type": "proof",
+      "leaves": 7,
+      "leaf_index": 6,
+      "block_hash": "d87ccee33b677522465868fbad146a9fcf99f87d067d8d3a8da2960b4e563f1a",
+      "difficulty": "1102",
+      "leaf_node": "b4ad1cd44caf7fa0a623acffd7b203899b5d06f4ac4995fb0ab038bf5959d6084e040000000000000000000000000000",
+      "siblings": [],
+      "peaks": [
+        "572e5fd07656a6ac6ee6d58f6cde63d9effa6817ea39dc4bda66bf381c1279e506100000000000000000000000000000",
+        "2c9c73eef417e7d5726007d6412f7bcb2f22b91a20eca7f245b335982ebe9e8969080000000000000000000000000000",
+        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "peak_index": 2,
+      "root": "654f7ad1ec97f68d9d114e722f5e66efea7c6dc507028819178878b90a236129"
+    },
+    {
+      "type": "proof",
+      "leaves": 10,
+      "leaf_index": 0,
+      "block_hash": "0fe0d54fc928296ab94ccbeab002ffbdf9a78257386066cbc22b28d3a84164bf",
+      "difficulty": "1000",
+      "leaf_node": "2dfebedbd09b4a5c0493e4f9d4ca25e509c6db7ec3d0b0ce6d2e993a1f6fbcd1e8030000000000000000000000000000",
+      "siblings": [
+        "5bb1c6383984a12a1a6339c7a58e33127303deac33252f32cc2516f6d978a32ff9030000000000000000000000000000",
+        "e284ae50f5aaf268e0b59e40afcd90c64e637998161c3cdd05b404de8799769a25080000000000000000000000000000",
+        "d7c49d92bb3ad481d24c942b777c51308421f172b8fde6c9b9f96c949ac5e08b16110000000000000000000000000000"
+      ],
+      "peaks": [
+        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "8e6e2adaf01027e7ca14d10dbe4cfffcae8a1c96cf0107a6388ab30cf3f75ddff1080000000000000000000000000000"
+      ],
+      "peak_index": 0,
+      "root": "8bc7b08e4afd869d525b10083c67336840cb9ca5dcc401f3ce187871c5607c65"
+    },
+    {
+      "type": "proof",
+      "leaves": 10,
+      "leaf_index": 5,
+      "block_hash": "cc453bc8eecf1b62daf825cbe97a6d8f37c0eef1f0c54ca8dcfd59aa19b664e5",
+      "difficulty": "1085",
+      "leaf_node": "fa2517b46ceefb53072d9d1c2e091eae7125444609a8868aefda05db41887fc43d040000000000000000000000000000",
+      "siblings": [
+        "7052483858c77b840edaee9ec90d7bde65d1c4f2d084896b3aca6e9a0edbccad2c040000000000000000000000000000",
+        "ed15075ce5ae95785651b226a8517337eb1de10d23e12b15fe682f59c38955f3ad080000000000000000000000000000",
+        "572e5fd07656a6ac6ee6d58f6cde63d9effa6817ea39dc4bda66bf381c1279e506100000000000000000000000000000"
+      ],
+      "peaks": [
+        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "8e6e2adaf01027e7ca14d10dbe4cfffcae8a1c96cf0107a6388ab30cf3f75ddff1080000000000000000000000000000"
+      ],
+      "peak_index": 0,
+      "root": "8bc7b08e4afd869d525b10083c67336840cb9ca5dcc401f3ce187871c5607c65"
+    },
+    {
+      "type": "proof",
+      "leaves": 10,
+      "leaf_index": 9,
+      "block_hash": "a1013f583945021b3166cba99577987c71e4727774f1e004133ca40c468191d1",
+      "difficulty": "1153",
+      "leaf_node": "65708dbb1112d8ad904bb9b2e11448a2f7a2973e094e838038fde4a7051ede6281040000000000000000000000000000",
+      "siblings": [
+        "b5b9f56f0124b96ca34d0edeb34d29ea5b05620ebaaf6f44701357f1b2bbf12770040000000000000000000000000000"
+      ],
+      "peaks": [
+        "65de31fce7a1aeb05c99b6c0991b6840399d70ecea2a12e778ecc47d299b57011c210000000000000000000000000000",
+        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "peak_index": 1,
+      "root": "8bc7b08e4afd869d525b10083c67336840cb9ca5dcc401f3ce187871c5607c65"
+    },
+    {
+      "type": "root",
+      "note": "work saturates at 2^128 - 1",
+      "leaves": 2,
+      "blocks": [
+        {
+          "block_hash": "0fe0d54fc928296ab94ccbeab002ffbdf9a78257386066cbc22b28d3a84164bf",
+          "difficulty": "340282366920938463463374607431768211455"
+        },
+        {
+          "block_hash": "e08fae7d0a300a748b7cd828a4f6e43efb7314409ef4544bf77c06c00d66b2c6",
+          "difficulty": "5"
+        }
+      ],
+      "peaks": [
+        "aa941a020bfa6475144ecdd66a3fa4ae061d347f86a8ba719643a61e9c974edaffffffffffffffffffffffffffffffff"
+      ],
+      "total_work": "340282366920938463463374607431768211455",
+      "root": "2f447b431a3d4983ff3305b9e6398ef478f8dbec0d96145726ad3007d8eb675a"
+    }
+  ]
+}

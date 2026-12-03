@@ -24,16 +24,18 @@ are specified elsewhere and never affect block validity.
   invalid, with three exceptions kept from upstream where the result
   saturates instead: the LWMA sums and products (8.4), the `4*d` and
   `8*32*d` products of the reward rule (10), and MMR work sums (8.2). These
-  can only matter for difficulties near `2^120` and above.
+  can only matter at difficulties far beyond anything reachable (the LWMA
+  products saturate from roughly `2^109`).
 - Timestamps are Unix seconds.
 - An object that breaks any rule is invalid. Whether an implementation
   reports that from its decoder or from a later validation step is not a
   consensus matter: the reference implementations reject everything that can
   be decided from an object's own bytes while decoding (including an
   undefined `sighash_flag`, SINGLE without a matching output, a key bundle
-  profile other than `0x01`, a malformed name, and value overflow). The one
-  deliberate exception is the `policy` field of a witness, which is opaque
-  at decoding and checked during input validation (5.1).
+  profile other than `0x01`, a malformed name, and value overflow). The
+  deliberate exception is the witness: its `policy` field is opaque at
+  decoding, and `branch`, `n_auth` and the `key_index` values are only
+  range-checked against that policy during input validation (5.1).
 - The order in which independent checks run decides only which reason is
   reported, never validity.
 
@@ -70,9 +72,14 @@ changed.
 | Q-ID open height | 1,440 | 20 | 5 |
 | Q-ID commit age min / max | 6 / 4,320 | 2 / 4,320 | 2 / 4,320 |
 | Q-ID period / grace | 525,600 / 43,200 | 2,000 / 200 | 60 / 20 |
+| initial difficulty | set at freeze | 20,000,000 | 200 |
+| genesis time (Unix seconds) | set at freeze | 1,796,342,400 | 1,796,342,400 |
+| Bitcoin anchor | set at freeze | none | none |
 
-Initial difficulty, genesis time and the Bitcoin anchor are set when genesis is
-frozen. There is no checkpoint at launch.
+Mainnet's initial difficulty, genesis time and Bitcoin anchor are set when
+genesis is frozen; until then no mainnet genesis exists and software must
+refuse to run mainnet. The initial difficulty is at least 1. There is no
+checkpoint at launch.
 
 `DOMAIN = HP("Qubiqoin/domain/v1", chain_id, genesis_hash)` binds signatures
 to one network and one genesis. `chain_id` is its ASCII bytes and
@@ -335,7 +342,7 @@ Exactly 300 bytes.
 ### 8.2 Header validity
 
 Given the parent and `history` = (timestamp, difficulty) of recent blocks
-ending with the parent:
+ending with the parent (the genesis block is a history entry like any other):
 
 1. `height == parent.height + 1` and `prev == block_hash(parent)`.
 2. `timestamp > mtp`, where `mtp` is the median of the last
@@ -356,7 +363,9 @@ A work-weighted Merkle mountain range, as upstream. A node is a pair
     leaf(block)   = ( HP("Qubiqoin/mmr/leaf", block_hash, u128(difficulty)), work = difficulty )
     parent(l, r)  = ( HP("Qubiqoin/mmr/node", l.hash, r.hash, u128(l.work + r.work)), l.work + r.work )
 
-Appending a leaf merges equal-height peaks from the right, so the peaks, left
+In `parent(l, r)`, `l` is the subtree over the earlier blocks. Appending a
+leaf merges equal-height peaks from the right (the existing peak is `l`, the
+new node is `r`), so the peaks, left
 to right, correspond to the set bits of the leaf count from high to low. The
 peaks are bagged from right to left, starting with the rightmost peak as the
 accumulator `acc`:
@@ -400,9 +409,10 @@ network's initial difficulty. Otherwise take the last `n + 1` entries,
 history is allowed; only these are used):
 
 - timestamps are made strictly increasing: `t_i = max(t_i, t_{i-1} + 1)` for
-  `i = 1..n` (a timestamp of `2^64 - 1` cannot occur in a valid chain because
-  of rule 3 of 8.2; an implementation must reject it rather than wrap or
-  panic);
+  `i = 1..n`. If `t_{i-1} + 1` overflows `u64` the history is invalid; an
+  implementation must reject it rather than wrap or panic. This cannot
+  happen on a valid chain, because rule 3 of 8.2 keeps every timestamp near
+  the wall clock;
 - `solve_i = min(t_i - t_{i-1}, 360)` for `i = 1..n`;
 - `weighted = max( sum over i = 1..n of solve_i * i, n*n*T/20, 1 )`;
 - `sum_d = sum over i = 1..n of difficulty_i` (entry 0 contributes only its
@@ -650,8 +660,12 @@ the block's own hash.
 
 ## 13. Genesis
 
-`genesis.prev` commits to every consensus parameter, so a chain with any
-different rule has a different genesis. The parts, in order (37 parts):
+`genesis.prev` commits to the consensus parameters, so a chain with a
+different rule has a different genesis. Numeric parameters are committed by
+value; fixed algorithms and their internal constants (the KryptoHash
+parameter sets and epoch length, the filter's P and M, the hash and signature
+algorithms) are committed by the versioned names in the final string and in
+`pow_parameters`. The parts, in order (37 parts):
 
     genesis.prev = HP("Qubiqoin/genesis/v1",
         chain_id,                         ASCII bytes

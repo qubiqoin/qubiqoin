@@ -1,0 +1,3934 @@
+{
+  "spec": "consensus-v1",
+  "generator": "tools/refimpl",
+  "description": "Section 10: rewards and supply. 'subsidy' and 'issued_through' entries cover the emission schedule (total 2,099,999,972,700,000; last non-zero subsidy at height 60,900,000). 'mul_div' entries: mul_div(a: u64, b: u128, c: u128). 'apply' entries: one block's reward application (steps 1 to 5) from the given pool and accounts; 'shares' lists (miner commitment, weight) with the block's own header first; 'expected.touched_accounts' is the new state of every account the block changed, ordered by owner; 'expected.accounts_after' is the complete account map after the block. The 'chain-block-N' entries form one sequence. 'payout_outpoints' entries: outpoint = (HP('Qubiqoin/payout/v1', parent, u64(h)), j) with j the zero-based payout index, output = PAY{value, owner}. Conventions: byte strings are lower-case hex; u64 and u128 quantities are decimal strings; u8, u16, u32 and counts are JSON numbers.",
+  "vectors": [
+    {
+      "type": "subsidy",
+      "height": "0",
+      "subsidy": "0"
+    },
+    {
+      "type": "subsidy",
+      "height": "1",
+      "subsidy": "500000000"
+    },
+    {
+      "type": "subsidy",
+      "height": "2",
+      "subsidy": "500000000"
+    },
+    {
+      "type": "subsidy",
+      "height": "2099999",
+      "subsidy": "500000000"
+    },
+    {
+      "type": "subsidy",
+      "height": "2100000",
+      "subsidy": "500000000"
+    },
+    {
+      "type": "subsidy",
+      "height": "2100001",
+      "subsidy": "250000000"
+    },
+    {
+      "type": "subsidy",
+      "height": "4200000",
+      "subsidy": "250000000"
+    },
+    {
+      "type": "subsidy",
+      "height": "4200001",
+      "subsidy": "125000000"
+    },
+    {
+      "type": "subsidy",
+      "height": "58800000",
+      "subsidy": "3"
+    },
+    {
+      "type": "subsidy",
+      "height": "58800001",
+      "subsidy": "1"
+    },
+    {
+      "type": "subsidy",
+      "height": "60899999",
+      "subsidy": "1"
+    },
+    {
+      "type": "subsidy",
+      "height": "60900000",
+      "subsidy": "1"
+    },
+    {
+      "type": "subsidy",
+      "height": "60900001",
+      "subsidy": "0"
+    },
+    {
+      "type": "subsidy",
+      "height": "134400000",
+      "subsidy": "0"
+    },
+    {
+      "type": "subsidy",
+      "height": "134400001",
+      "subsidy": "0"
+    },
+    {
+      "type": "subsidy",
+      "height": "4294967296",
+      "subsidy": "0"
+    },
+    {
+      "type": "subsidy",
+      "height": "9223372036854775808",
+      "subsidy": "0"
+    },
+    {
+      "type": "subsidy",
+      "height": "18446744073709551615",
+      "subsidy": "0"
+    },
+    {
+      "type": "issued_through",
+      "height": "0",
+      "issued": "0"
+    },
+    {
+      "type": "issued_through",
+      "height": "1",
+      "issued": "500000000"
+    },
+    {
+      "type": "issued_through",
+      "height": "2",
+      "issued": "1000000000"
+    },
+    {
+      "type": "issued_through",
+      "height": "1000",
+      "issued": "500000000000"
+    },
+    {
+      "type": "issued_through",
+      "height": "2100000",
+      "issued": "1050000000000000"
+    },
+    {
+      "type": "issued_through",
+      "height": "2100001",
+      "issued": "1050000250000000"
+    },
+    {
+      "type": "issued_through",
+      "height": "4200000",
+      "issued": "1575000000000000"
+    },
+    {
+      "type": "issued_through",
+      "height": "10000000",
+      "issued": "2018750000000000"
+    },
+    {
+      "type": "issued_through",
+      "height": "60899999",
+      "issued": "2099999972699999"
+    },
+    {
+      "type": "issued_through",
+      "height": "60900000",
+      "issued": "2099999972700000"
+    },
+    {
+      "type": "issued_through",
+      "height": "60900001",
+      "issued": "2099999972700000"
+    },
+    {
+      "type": "issued_through",
+      "height": "134400001",
+      "issued": "2099999972700000"
+    },
+    {
+      "type": "issued_through",
+      "height": "9223372036854775808",
+      "issued": "2099999972700000"
+    },
+    {
+      "type": "issued_through",
+      "height": "18446744073709551615",
+      "issued": "2099999972700000"
+    },
+    {
+      "type": "mul_div",
+      "note": "c = 0",
+      "a": "0",
+      "b": "0",
+      "c": "0",
+      "result": "0"
+    },
+    {
+      "type": "mul_div",
+      "note": "c = 0",
+      "a": "5",
+      "b": "7",
+      "c": "0",
+      "result": "0"
+    },
+    {
+      "type": "mul_div",
+      "note": "c = 0 with maximal a and b",
+      "a": "18446744073709551615",
+      "b": "340282366920938463463374607431768211455",
+      "c": "0",
+      "result": "0"
+    },
+    {
+      "type": "mul_div",
+      "note": "plain",
+      "a": "10",
+      "b": "3",
+      "c": "4",
+      "result": "7"
+    },
+    {
+      "type": "mul_div",
+      "note": "b = c",
+      "a": "10",
+      "b": "4",
+      "c": "4",
+      "result": "10"
+    },
+    {
+      "type": "mul_div",
+      "note": "a = 0",
+      "a": "0",
+      "b": "3",
+      "c": "4",
+      "result": "0"
+    },
+    {
+      "type": "mul_div",
+      "note": "pool / 256",
+      "a": "500000000",
+      "b": "1000",
+      "c": "256000",
+      "result": "1953125"
+    },
+    {
+      "type": "mul_div",
+      "note": "largest product without shifting",
+      "a": "18446744073709551615",
+      "b": "9223372036854775807",
+      "c": "1",
+      "result": "170141183460469231704017187605319778305"
+    },
+    {
+      "type": "mul_div",
+      "note": "b and c just below 2^63: no shift",
+      "a": "100",
+      "b": "9223372036854775807",
+      "c": "9223372036854775807",
+      "result": "100"
+    },
+    {
+      "type": "mul_div",
+      "note": "b just below 2^63: no shift",
+      "a": "7",
+      "b": "9223372036854775807",
+      "c": "3",
+      "result": "21521201419327810216"
+    },
+    {
+      "type": "mul_div",
+      "note": "b = 2^63: one shift, c becomes 1",
+      "a": "7",
+      "b": "9223372036854775808",
+      "c": "3",
+      "result": "32281802128991715328"
+    },
+    {
+      "type": "mul_div",
+      "note": "b = 2^63, c = 1: shifting zeroes c",
+      "a": "7",
+      "b": "9223372036854775808",
+      "c": "1",
+      "result": "0"
+    },
+    {
+      "type": "mul_div",
+      "note": "two shifts zero c",
+      "a": "7",
+      "b": "18446744073709551616",
+      "c": "3",
+      "result": "0"
+    },
+    {
+      "type": "mul_div",
+      "note": "c = 2^63: one shift, b becomes 5",
+      "a": "18446744073709551615",
+      "b": "10",
+      "c": "9223372036854775808",
+      "result": "19"
+    },
+    {
+      "type": "mul_div",
+      "note": "b = c = 2^63",
+      "a": "1000",
+      "b": "9223372036854775808",
+      "c": "9223372036854775808",
+      "result": "1000"
+    },
+    {
+      "type": "mul_div",
+      "note": "65 shifts zero c",
+      "a": "7",
+      "b": "170141183460469231731687303715884105728",
+      "c": "1152921504606846976",
+      "result": "0"
+    },
+    {
+      "type": "mul_div",
+      "note": "maximal b, c = 1: shifting zeroes c",
+      "a": "18446744073709551615",
+      "b": "340282366920938463463374607431768211455",
+      "c": "1",
+      "result": "0"
+    },
+    {
+      "type": "mul_div",
+      "note": "b = c = 2^128 - 1",
+      "a": "1000",
+      "b": "340282366920938463463374607431768211455",
+      "c": "340282366920938463463374607431768211455",
+      "result": "1000"
+    },
+    {
+      "type": "mul_div",
+      "note": "b = 2^127, c = 2^128 - 1",
+      "a": "1000",
+      "b": "170141183460469231731687303715884105728",
+      "c": "340282366920938463463374607431768211455",
+      "result": "500"
+    },
+    {
+      "type": "mul_div",
+      "note": "b and c shifted by 40",
+      "a": "1000",
+      "b": "3802951800684688204490109616128",
+      "c": "6338253001141147007483516026880",
+      "result": "600"
+    },
+    {
+      "type": "mul_div",
+      "note": "everything maximal",
+      "a": "18446744073709551615",
+      "b": "340282366920938463463374607431768211455",
+      "c": "340282366920938463463374607431768211455",
+      "result": "18446744073709551615"
+    },
+    {
+      "type": "mul_div",
+      "note": "weight 4d against 8*32*d",
+      "a": "123456789012",
+      "b": "4000000",
+      "c": "256000000",
+      "result": "1929012328"
+    },
+    {
+      "type": "mul_div",
+      "note": "a maximal, b = c just below 2^63",
+      "a": "18446744073709551615",
+      "b": "9223372036854775807",
+      "c": "9223372036854775807",
+      "result": "18446744073709551615"
+    },
+    {
+      "type": "apply",
+      "name": "first-block-own-share",
+      "note": "empty state, height 1, only the block's own header (weight d)",
+      "height": "1",
+      "difficulty": "1000000",
+      "inflow": "500000000",
+      "payout_interval": "360",
+      "pool_in": "0",
+      "accounts_in": [],
+      "shares": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1000000"
+        }
+      ],
+      "expected": {
+        "pool": "498046875",
+        "credited": "1953125",
+        "touched_accounts": [
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": false,
+            "amount": "1953125",
+            "since": "1"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "1953125",
+            "since": "1"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "own-share-plus-shares",
+      "note": "own header first, then three shares of other miners",
+      "height": "10",
+      "difficulty": "1000000",
+      "inflow": "500000777",
+      "payout_interval": "360",
+      "pool_in": "1000000000000",
+      "accounts_in": [],
+      "shares": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1000000"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1000000"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1000000"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1000000"
+        }
+      ],
+      "expected": {
+        "pool": "984867188265",
+        "credited": "15632812512",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "7816406256",
+            "since": "10"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": false,
+            "amount": "3908203128",
+            "since": "10"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": false,
+            "amount": "3908203128",
+            "since": "10"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "7816406256",
+            "since": "10"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "amount": "3908203128",
+            "since": "10"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "3908203128",
+            "since": "10"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "weight-capped-at-4d",
+      "note": "weights above 4*d are capped",
+      "height": "10",
+      "difficulty": "1000000",
+      "inflow": "0",
+      "payout_interval": "360",
+      "pool_in": "1000000000000",
+      "accounts_in": [],
+      "shares": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "4000000"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "5000000"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "340282366920938463463374607431768211455"
+        }
+      ],
+      "expected": {
+        "pool": "953125000000",
+        "credited": "46875000000",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "15625000000",
+            "since": "10"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": false,
+            "amount": "15625000000",
+            "since": "10"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": false,
+            "amount": "15625000000",
+            "since": "10"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "15625000000",
+            "since": "10"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "amount": "15625000000",
+            "since": "10"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "15625000000",
+            "since": "10"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "difficulty-zero-treated-as-one",
+      "note": "d = max(1, difficulty)",
+      "height": "10",
+      "difficulty": "0",
+      "inflow": "0",
+      "payout_interval": "360",
+      "pool_in": "1000000000",
+      "accounts_in": [],
+      "shares": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "4"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "5"
+        }
+      ],
+      "expected": {
+        "pool": "964843750",
+        "credited": "35156250",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "15625000",
+            "since": "10"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": false,
+            "amount": "15625000",
+            "since": "10"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": false,
+            "amount": "3906250",
+            "since": "10"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "15625000",
+            "since": "10"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "amount": "15625000",
+            "since": "10"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "3906250",
+            "since": "10"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "zero-credit-creates-no-account",
+      "note": "pool too small for any credit: no account is created",
+      "height": "10",
+      "difficulty": "1000000",
+      "inflow": "0",
+      "payout_interval": "360",
+      "pool_in": "100",
+      "accounts_in": [],
+      "shares": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1000000"
+        }
+      ],
+      "expected": {
+        "pool": "100",
+        "credited": "0",
+        "touched_accounts": [],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": []
+      }
+    },
+    {
+      "type": "apply",
+      "name": "credits-exceed-pool-scaled",
+      "note": "100 shares of weight 4d: credits sum to more than the pool and are scaled",
+      "height": "10",
+      "difficulty": "1000000",
+      "inflow": "0",
+      "payout_interval": "360",
+      "pool_in": "64000123",
+      "accounts_in": [],
+      "shares": [
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        },
+        {
+          "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+          "weight": "4000000"
+        },
+        {
+          "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+          "weight": "4000000"
+        },
+        {
+          "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+          "weight": "4000000"
+        },
+        {
+          "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+          "weight": "4000000"
+        },
+        {
+          "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+          "weight": "4000000"
+        },
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        },
+        {
+          "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+          "weight": "4000000"
+        },
+        {
+          "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+          "weight": "4000000"
+        },
+        {
+          "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+          "weight": "4000000"
+        },
+        {
+          "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+          "weight": "4000000"
+        },
+        {
+          "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+          "weight": "4000000"
+        },
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        },
+        {
+          "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+          "weight": "4000000"
+        },
+        {
+          "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+          "weight": "4000000"
+        },
+        {
+          "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+          "weight": "4000000"
+        },
+        {
+          "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+          "weight": "4000000"
+        },
+        {
+          "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+          "weight": "4000000"
+        },
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        },
+        {
+          "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+          "weight": "4000000"
+        },
+        {
+          "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+          "weight": "4000000"
+        },
+        {
+          "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+          "weight": "4000000"
+        },
+        {
+          "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+          "weight": "4000000"
+        },
+        {
+          "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+          "weight": "4000000"
+        },
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        },
+        {
+          "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+          "weight": "4000000"
+        },
+        {
+          "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+          "weight": "4000000"
+        },
+        {
+          "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+          "weight": "4000000"
+        },
+        {
+          "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+          "weight": "4000000"
+        },
+        {
+          "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+          "weight": "4000000"
+        },
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        },
+        {
+          "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+          "weight": "4000000"
+        },
+        {
+          "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+          "weight": "4000000"
+        },
+        {
+          "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+          "weight": "4000000"
+        },
+        {
+          "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+          "weight": "4000000"
+        },
+        {
+          "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+          "weight": "4000000"
+        },
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        },
+        {
+          "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+          "weight": "4000000"
+        },
+        {
+          "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+          "weight": "4000000"
+        },
+        {
+          "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+          "weight": "4000000"
+        },
+        {
+          "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+          "weight": "4000000"
+        },
+        {
+          "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+          "weight": "4000000"
+        },
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        },
+        {
+          "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+          "weight": "4000000"
+        },
+        {
+          "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+          "weight": "4000000"
+        },
+        {
+          "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+          "weight": "4000000"
+        },
+        {
+          "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+          "weight": "4000000"
+        },
+        {
+          "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+          "weight": "4000000"
+        },
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        },
+        {
+          "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+          "weight": "4000000"
+        },
+        {
+          "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+          "weight": "4000000"
+        },
+        {
+          "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+          "weight": "4000000"
+        },
+        {
+          "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+          "weight": "4000000"
+        },
+        {
+          "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+          "weight": "4000000"
+        },
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        },
+        {
+          "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+          "weight": "4000000"
+        },
+        {
+          "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+          "weight": "4000000"
+        },
+        {
+          "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+          "weight": "4000000"
+        },
+        {
+          "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+          "weight": "4000000"
+        },
+        {
+          "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+          "weight": "4000000"
+        },
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        },
+        {
+          "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+          "weight": "4000000"
+        },
+        {
+          "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+          "weight": "4000000"
+        },
+        {
+          "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+          "weight": "4000000"
+        },
+        {
+          "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+          "weight": "4000000"
+        },
+        {
+          "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+          "weight": "4000000"
+        },
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        },
+        {
+          "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+          "weight": "4000000"
+        },
+        {
+          "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+          "weight": "4000000"
+        },
+        {
+          "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+          "weight": "4000000"
+        },
+        {
+          "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+          "weight": "4000000"
+        },
+        {
+          "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+          "weight": "4000000"
+        },
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        },
+        {
+          "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+          "weight": "4000000"
+        },
+        {
+          "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+          "weight": "4000000"
+        },
+        {
+          "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+          "weight": "4000000"
+        },
+        {
+          "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+          "weight": "4000000"
+        },
+        {
+          "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+          "weight": "4000000"
+        },
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        },
+        {
+          "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+          "weight": "4000000"
+        },
+        {
+          "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+          "weight": "4000000"
+        },
+        {
+          "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+          "weight": "4000000"
+        },
+        {
+          "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+          "weight": "4000000"
+        },
+        {
+          "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+          "weight": "4000000"
+        },
+        {
+          "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+          "weight": "4000000"
+        },
+        {
+          "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+          "weight": "4000000"
+        }
+      ],
+      "expected": {
+        "pool": "23",
+        "credited": "64000100",
+        "touched_accounts": [
+          {
+            "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+            "removed": false,
+            "amount": "9600015",
+            "since": "10"
+          },
+          {
+            "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+            "removed": false,
+            "amount": "8960014",
+            "since": "10"
+          },
+          {
+            "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+            "removed": false,
+            "amount": "8960014",
+            "since": "10"
+          },
+          {
+            "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+            "removed": false,
+            "amount": "8960014",
+            "since": "10"
+          },
+          {
+            "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+            "removed": false,
+            "amount": "9600015",
+            "since": "10"
+          },
+          {
+            "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+            "removed": false,
+            "amount": "8960014",
+            "since": "10"
+          },
+          {
+            "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+            "removed": false,
+            "amount": "8960014",
+            "since": "10"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "1b02b0adb378edc968f61058d4deeb611f3bd55fb2f5d6d083fcefd552ce7b79",
+            "amount": "9600015",
+            "since": "10"
+          },
+          {
+            "owner": "3cfec2fa3da7be158327ec32f8cd1c1d5a756870439ffe7044fcdbcad1412957",
+            "amount": "8960014",
+            "since": "10"
+          },
+          {
+            "owner": "5baf09af5bfd4e65f2920754484958d3e4925b8d2d062312e215d1f22a021bbe",
+            "amount": "8960014",
+            "since": "10"
+          },
+          {
+            "owner": "70d88337654a6823bf267fa3b02a23c4898305164e33b44b94732ec169ca9d06",
+            "amount": "8960014",
+            "since": "10"
+          },
+          {
+            "owner": "8ca71b92e850071f4b8225c352a82dafd6bc635a08bbe62557182c406a846aef",
+            "amount": "9600015",
+            "since": "10"
+          },
+          {
+            "owner": "9783960ae2a9fc91810603affb68a1ca312e34a4fa72512d3dfdfd47c9b75432",
+            "amount": "8960014",
+            "since": "10"
+          },
+          {
+            "owner": "bf74089553ede632821b952a913bf327424f488b2a316e7627ca857cea2b37ea",
+            "amount": "8960014",
+            "since": "10"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "existing-account-keeps-since",
+      "note": "an account with a prior credit keeps its 'since'",
+      "height": "10",
+      "difficulty": "1000000",
+      "inflow": "0",
+      "payout_interval": "360",
+      "pool_in": "10000000000",
+      "accounts_in": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "5",
+          "since": "3"
+        }
+      ],
+      "shares": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1000000"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1000000"
+        }
+      ],
+      "expected": {
+        "pool": "9921875000",
+        "credited": "78125000",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "39062500",
+            "since": "10"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": false,
+            "amount": "39062505",
+            "since": "3"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "39062500",
+            "since": "10"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "39062505",
+            "since": "3"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "payout-not-yet-due",
+      "note": "h = since + interval - 1: not paid",
+      "height": "369",
+      "difficulty": "1000000",
+      "inflow": "0",
+      "payout_interval": "360",
+      "pool_in": "0",
+      "accounts_in": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "amount": "60",
+          "since": "11"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "50",
+          "since": "10"
+        }
+      ],
+      "shares": [],
+      "expected": {
+        "pool": "0",
+        "credited": "0",
+        "touched_accounts": [],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "60",
+            "since": "11"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "50",
+            "since": "10"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "payout-due",
+      "note": "h = since + interval: alice is paid in full and removed, bob is not due",
+      "height": "370",
+      "difficulty": "1000000",
+      "inflow": "0",
+      "payout_interval": "360",
+      "pool_in": "0",
+      "accounts_in": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "amount": "60",
+          "since": "11"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "50",
+          "since": "10"
+        }
+      ],
+      "shares": [],
+      "expected": {
+        "pool": "0",
+        "credited": "0",
+        "touched_accounts": [
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": true,
+            "amount": null,
+            "since": null
+          }
+        ],
+        "payouts": [
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "value": "50"
+          }
+        ],
+        "payout_digest": "a1e17fdb539904637f1e998fb9050b906d21b57c66c4a955c40e33cb29f1a79a",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "60",
+            "since": "11"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "payout-includes-same-block-credit",
+      "note": "an account credited and paid in the same block is paid its updated balance",
+      "height": "370",
+      "difficulty": "1000000",
+      "inflow": "0",
+      "payout_interval": "360",
+      "pool_in": "256000000",
+      "accounts_in": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "50",
+          "since": "10"
+        }
+      ],
+      "shares": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1000000"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1000000"
+        }
+      ],
+      "expected": {
+        "pool": "254000000",
+        "credited": "2000000",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "1000000",
+            "since": "370"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": true,
+            "amount": null,
+            "since": null
+          }
+        ],
+        "payouts": [
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "value": "1000050"
+          }
+        ],
+        "payout_digest": "0fc53119d9334a5e393bc474522ef3a3c8bc7a0ff32fbc2e63cd2de31ac1868d",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "1000000",
+            "since": "370"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "height-below-interval-no-payout",
+      "note": "h < payout_interval: nothing is paid even with since = 0",
+      "height": "359",
+      "difficulty": "1000000",
+      "inflow": "0",
+      "payout_interval": "360",
+      "pool_in": "0",
+      "accounts_in": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "50",
+          "since": "0"
+        }
+      ],
+      "shares": [],
+      "expected": {
+        "pool": "0",
+        "credited": "0",
+        "touched_accounts": [],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "50",
+            "since": "0"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "payout-order-since-then-owner",
+      "note": "due accounts are ordered by (since, owner)",
+      "height": "400",
+      "difficulty": "1000000",
+      "inflow": "0",
+      "payout_interval": "360",
+      "pool_in": "0",
+      "accounts_in": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "amount": "2",
+          "since": "5"
+        },
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "amount": "4",
+          "since": "6"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "amount": "3",
+          "since": "7"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "1",
+          "since": "7"
+        }
+      ],
+      "shares": [],
+      "expected": {
+        "pool": "0",
+        "credited": "0",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": true,
+            "amount": null,
+            "since": null
+          }
+        ],
+        "payouts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "value": "2"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "value": "4"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "value": "3"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "value": "1"
+          }
+        ],
+        "payout_digest": "55210ccb846005fa48e674a89b3b6267231a46e1d9f61879c12379ef998c0932",
+        "accounts_after": []
+      }
+    },
+    {
+      "type": "apply",
+      "name": "more-than-64-due-accounts",
+      "note": "70 due accounts: only the first 64 by (since, owner) are paid",
+      "height": "500",
+      "difficulty": "1000000",
+      "inflow": "0",
+      "payout_interval": "360",
+      "pool_in": "0",
+      "accounts_in": [
+        {
+          "owner": "035e15a72250003781839e6b73c7e1b550b34ac907eb2383da91742b47469590",
+          "amount": "1060",
+          "since": "0"
+        },
+        {
+          "owner": "0593b1e3946b6b841fb97ae1e61d29acbd54a7a3fbb0401690e3e3603bb39fb2",
+          "amount": "1009",
+          "since": "0"
+        },
+        {
+          "owner": "0a548cfcf30ef0a044cc1caadfb553a93ab96f8394c4c53c3ae18de7fac7e56b",
+          "amount": "1028",
+          "since": "1"
+        },
+        {
+          "owner": "0cd3ef86be975a64c6443aa40d3270512f05ef4fb0cf91a03f8b37d8d7e559ed",
+          "amount": "1035",
+          "since": "2"
+        },
+        {
+          "owner": "10792d5d61c959fd7043a9beb9a27b8ee70ad5de861cc33f1b075273d6395104",
+          "amount": "1012",
+          "since": "0"
+        },
+        {
+          "owner": "1709b31a0fb8dcf4ba1c360ab3ea822cd2cd295564a3cb3b5e4b7fd9767b64c9",
+          "amount": "1042",
+          "since": "0"
+        },
+        {
+          "owner": "19cc3ae61eabd7389e2da07e31c13d5fac28ca0145deff6c9f96f5b4c9cbe8ba",
+          "amount": "1040",
+          "since": "1"
+        },
+        {
+          "owner": "20eab5311d6c43b8ee4d6c70f3dc0a71468590815e549cdc35a02eb65aca0584",
+          "amount": "1045",
+          "since": "0"
+        },
+        {
+          "owner": "210ed3d6714f86d82e190efd34250a924de50f031465f36a66cb5d36f194591a",
+          "amount": "1029",
+          "since": "2"
+        },
+        {
+          "owner": "220e8f3e7dbdbf9b616c2069e371468494f25c6f11cdbffd8fc41ca689a1bd2f",
+          "amount": "1016",
+          "since": "1"
+        },
+        {
+          "owner": "2793e9f2d017131c8de15e05dc299ebba5df39b2949245a553278537b3811142",
+          "amount": "1037",
+          "since": "1"
+        },
+        {
+          "owner": "298cf9764c55fec2bffd66417ad74b61e8c30b18a7482b2ec4d61ee2373eac22",
+          "amount": "1017",
+          "since": "2"
+        },
+        {
+          "owner": "2b1f71fd821e5b26a0e3f17627a81eab3f838d5938da9bc6ef74d3a57375b955",
+          "amount": "1007",
+          "since": "1"
+        },
+        {
+          "owner": "2f1da1d433a14c85b07368245312b9a705c64ae81e9de5ffdc24ad7a07f1b24d",
+          "amount": "1004",
+          "since": "1"
+        },
+        {
+          "owner": "30c4aca09f4edbc1f00451a70a6ea36453b6d496c923d8ba44e142f4ce6c9037",
+          "amount": "1049",
+          "since": "1"
+        },
+        {
+          "owner": "32962df5e8a80066b110580a8e22fbb2cf2a3d473be8c0053964195965a429b4",
+          "amount": "1067",
+          "since": "1"
+        },
+        {
+          "owner": "3544836ab91f7292a897a4991e0076e10fa8b23f07c60a354e82fa156b56fd81",
+          "amount": "1036",
+          "since": "0"
+        },
+        {
+          "owner": "3702588943af19b6240d0796e50ff1b27e2ad2ad50bec9fbb3cee902930c0a9d",
+          "amount": "1022",
+          "since": "1"
+        },
+        {
+          "owner": "37728ccf85aa3823f77b85d72fc2299209370f200d9fe801e451a79eb01de526",
+          "amount": "1068",
+          "since": "2"
+        },
+        {
+          "owner": "4193a91dd94d56d55b9576358baa48e3a5579b5f8403b56dba228ec8be853ed0",
+          "amount": "1003",
+          "since": "0"
+        },
+        {
+          "owner": "47ca63f65257eff48c8fe96dfafb67ab1378fac381fb0673916dc23ef77c98c2",
+          "amount": "1014",
+          "since": "2"
+        },
+        {
+          "owner": "55cb8ccfbea2fc9bb9ae433b59b0bc2d4d7a74ef626dca824461d6a66a794ab6",
+          "amount": "1038",
+          "since": "2"
+        },
+        {
+          "owner": "56ded6529554ae3e4472ba2b6e3e646e26acddea314f4be613399aac142dfdcf",
+          "amount": "1039",
+          "since": "0"
+        },
+        {
+          "owner": "5846719634a5e7d75be949f4068b6e6a688fb0c38051547862f800a724f15684",
+          "amount": "1043",
+          "since": "1"
+        },
+        {
+          "owner": "5b07501ce4ecf58cf868feefa190ddb657d43e3abb5c44d57fb536c522df680a",
+          "amount": "1023",
+          "since": "2"
+        },
+        {
+          "owner": "60906184d0637bc0b7d0b07a6b05abca7e2084b2e77020191a8559c577bb21d2",
+          "amount": "1059",
+          "since": "2"
+        },
+        {
+          "owner": "615e564af5c255e9ed8fbff61d65e750efbdd88887e6ff1c8e858f0312d3afca",
+          "amount": "1048",
+          "since": "0"
+        },
+        {
+          "owner": "64edc221b8ec12964744aadae22ba31773bc720ea1f05a835ebfba59bed9d391",
+          "amount": "1062",
+          "since": "2"
+        },
+        {
+          "owner": "65c6b2f191e52bf188b0d420ba549a1382ed870e627dc183fc5a4985ba6ad67a",
+          "amount": "1015",
+          "since": "0"
+        },
+        {
+          "owner": "66ac323add28e58ff3ee97d9b6e7c9af00d1aeefaca7f212f0a9db4e564cdc5f",
+          "amount": "1021",
+          "since": "0"
+        },
+        {
+          "owner": "67ffcfd8c92d96dc663c5ee18cfaac96e18c992d61579f65f851efe7287f9351",
+          "amount": "1026",
+          "since": "2"
+        },
+        {
+          "owner": "6edaa05f787164af45a39203518292f9914f4050112a5d77649220db2cee3844",
+          "amount": "1058",
+          "since": "1"
+        },
+        {
+          "owner": "71770f90130601253712006b3a63d5cd177bcfb6dc2c9d95340b2d5c07dd9046",
+          "amount": "1031",
+          "since": "1"
+        },
+        {
+          "owner": "742ea019eb59b29e6d754ca3a19d4fbcc46f13a745bafb9eca8d83bcb587cfa6",
+          "amount": "1053",
+          "since": "2"
+        },
+        {
+          "owner": "7e208e3e7b16dad32d28daab9bdf7ba0d2caf42f3cecc618a795f4a1db8feffd",
+          "amount": "1011",
+          "since": "2"
+        },
+        {
+          "owner": "7f3cf7a303ae17546f101e7819420171f33f9049ecfa99926b86c468b3f30b38",
+          "amount": "1044",
+          "since": "2"
+        },
+        {
+          "owner": "835d603c20e97e476a3e9a7e323505f9472da64b8ce8462ff96edae7e59c5ac2",
+          "amount": "1066",
+          "since": "0"
+        },
+        {
+          "owner": "8a554cf43ee9d73d0d0bf2b73e5a6f59d81119ab4ba432569aec6f9f9c251976",
+          "amount": "1041",
+          "since": "2"
+        },
+        {
+          "owner": "8cd703769d63a9f6a95288a2bae7e9f53c3386690028b544185f0426bb8e0d0e",
+          "amount": "1046",
+          "since": "1"
+        },
+        {
+          "owner": "9729613b39739fd719b9d46c3c2acf8df0ab8e53c8a206fbd341cfc936c716c4",
+          "amount": "1061",
+          "since": "1"
+        },
+        {
+          "owner": "9916d93e73c481d69da80d6c157cbb58dcd4db6ffbba9ad8b25edc410ffb3ba3",
+          "amount": "1047",
+          "since": "2"
+        },
+        {
+          "owner": "9a71c3457d34e78805b1ec21391c8b5b8084e772644683e2cff7bc13b38cc54a",
+          "amount": "1030",
+          "since": "0"
+        },
+        {
+          "owner": "9cd6b2a016517a535c34efdb868fafe011575d1bbf5254c80b6160074ace35ac",
+          "amount": "1018",
+          "since": "0"
+        },
+        {
+          "owner": "a33379c38820db154fc4be297024041f25356378415125f0e3cd6a3b836f8ce9",
+          "amount": "1020",
+          "since": "2"
+        },
+        {
+          "owner": "a48af64752f7157f68395d3816d6c8fd25dcd28f6ad4142333dcb1df4c631f28",
+          "amount": "1069",
+          "since": "0"
+        },
+        {
+          "owner": "ae22b8feca6e6675ac9ed6f2d2733e440f4a21468cb33a5958b577af1d7b8a56",
+          "amount": "1055",
+          "since": "1"
+        },
+        {
+          "owner": "ae4739b418380152bb9cd45846c160626744efc8e138ac90483c26ac4809e1db",
+          "amount": "1063",
+          "since": "0"
+        },
+        {
+          "owner": "b17db93ccf797f563e3ce4c83e7cb878de50cec2b640151d51ef87184be945d9",
+          "amount": "1013",
+          "since": "1"
+        },
+        {
+          "owner": "b63c12f36ea07b2d7f3ac481d7a25e7bd1c17e381ce7de8daf037c8652aaf165",
+          "amount": "1065",
+          "since": "2"
+        },
+        {
+          "owner": "b9c7c2fe52b35e607c6563efbf6db52a60b366aff7f8c04725963919535acf98",
+          "amount": "1000",
+          "since": "0"
+        },
+        {
+          "owner": "bfcb222dc84f621766ba787350b6e9cc4f01a04d22c5adf44552ce4a4d8fe8b2",
+          "amount": "1024",
+          "since": "0"
+        },
+        {
+          "owner": "c13ff7e17d27a51ef1a3edcacf327257c8852b8b4aa0ff54956c609b9178477b",
+          "amount": "1054",
+          "since": "0"
+        },
+        {
+          "owner": "c3ac5a07e6bca00fd9030b8e842e5fdbb352e7d946a9565ee79c882d17e3c4bc",
+          "amount": "1032",
+          "since": "2"
+        },
+        {
+          "owner": "c3e1ec26ada6f86e54cdc8294be0b44621f5c86049e6965b7722f35ff8bcd2b8",
+          "amount": "1027",
+          "since": "0"
+        },
+        {
+          "owner": "c5638741cd56c406ced16ac598b7bffe5bd47f60c64ab671b166920684d18c97",
+          "amount": "1064",
+          "since": "1"
+        },
+        {
+          "owner": "d3e227ed6f39a252f4ab89cbfb391d5a7ef2f7e49302b466e58544b09cd2e66d",
+          "amount": "1008",
+          "since": "2"
+        },
+        {
+          "owner": "d50ed349c304aa048d64249f3fa656286357f6056c701fe0d2bad641d4b37859",
+          "amount": "1019",
+          "since": "1"
+        },
+        {
+          "owner": "d5c8ab2fc32423a37588f8be2f5350582aedefd5acbfeb57f3bd73180c8ef52a",
+          "amount": "1010",
+          "since": "1"
+        },
+        {
+          "owner": "d6a6520dd420897dfaf6f4743b660a5ba0fb83928373a0b9c59e0912fa629a18",
+          "amount": "1050",
+          "since": "2"
+        },
+        {
+          "owner": "dbceacb58ab32176d022c5204d59b5542be9059ad1b73357b1d473ba646f0ce4",
+          "amount": "1056",
+          "since": "2"
+        },
+        {
+          "owner": "e3ed839d48a0f1098b1258550d24f9478ba3df177ec7cb5a91c08e5b83ce5706",
+          "amount": "1001",
+          "since": "1"
+        },
+        {
+          "owner": "e62e09d71d616ded6808d520ab3995b1b8209bf5ed6455a4f0e4ffebdb6ada54",
+          "amount": "1034",
+          "since": "1"
+        },
+        {
+          "owner": "e8328a389b53157173f46885f6a6539188ad2c0a3ec5a774a9555840cb6a6606",
+          "amount": "1025",
+          "since": "1"
+        },
+        {
+          "owner": "ec6add4aba10327c00e511feb9a873e68cc8e2eac71916c3c64b100d63cbddfc",
+          "amount": "1051",
+          "since": "0"
+        },
+        {
+          "owner": "ee3654739c2e0909726e90bc64b258ec8d2b6edd9b4789eb98d9701a43b169b8",
+          "amount": "1002",
+          "since": "2"
+        },
+        {
+          "owner": "ef8e36289dedd4f599ec6033be488404ecf828e5f99036e072033ced6b3bff97",
+          "amount": "1033",
+          "since": "0"
+        },
+        {
+          "owner": "f0ddc860e9e65f8ff9fca1e92fabb9f783ccfb68c015477c4e10aa7a3a81ef48",
+          "amount": "1057",
+          "since": "0"
+        },
+        {
+          "owner": "f5e28820f659abe2e57d45825fcb9473dc66a64882b4fcabf00c00c1b185ee62",
+          "amount": "1006",
+          "since": "0"
+        },
+        {
+          "owner": "f75cb20a52593ef39cea52e4330bd272a954e089c2361609ad13f6554dffc517",
+          "amount": "1005",
+          "since": "2"
+        },
+        {
+          "owner": "f9dcca4b688b7565eb41adff63509338bf52c26356c7cf4dbaf2bbfd44df137f",
+          "amount": "1052",
+          "since": "1"
+        }
+      ],
+      "shares": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1000000"
+        }
+      ],
+      "expected": {
+        "pool": "0",
+        "credited": "0",
+        "touched_accounts": [
+          {
+            "owner": "035e15a72250003781839e6b73c7e1b550b34ac907eb2383da91742b47469590",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "0593b1e3946b6b841fb97ae1e61d29acbd54a7a3fbb0401690e3e3603bb39fb2",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "0a548cfcf30ef0a044cc1caadfb553a93ab96f8394c4c53c3ae18de7fac7e56b",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "0cd3ef86be975a64c6443aa40d3270512f05ef4fb0cf91a03f8b37d8d7e559ed",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "10792d5d61c959fd7043a9beb9a27b8ee70ad5de861cc33f1b075273d6395104",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "1709b31a0fb8dcf4ba1c360ab3ea822cd2cd295564a3cb3b5e4b7fd9767b64c9",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "19cc3ae61eabd7389e2da07e31c13d5fac28ca0145deff6c9f96f5b4c9cbe8ba",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "20eab5311d6c43b8ee4d6c70f3dc0a71468590815e549cdc35a02eb65aca0584",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "210ed3d6714f86d82e190efd34250a924de50f031465f36a66cb5d36f194591a",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "220e8f3e7dbdbf9b616c2069e371468494f25c6f11cdbffd8fc41ca689a1bd2f",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "2793e9f2d017131c8de15e05dc299ebba5df39b2949245a553278537b3811142",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "298cf9764c55fec2bffd66417ad74b61e8c30b18a7482b2ec4d61ee2373eac22",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "2b1f71fd821e5b26a0e3f17627a81eab3f838d5938da9bc6ef74d3a57375b955",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "2f1da1d433a14c85b07368245312b9a705c64ae81e9de5ffdc24ad7a07f1b24d",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "30c4aca09f4edbc1f00451a70a6ea36453b6d496c923d8ba44e142f4ce6c9037",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "32962df5e8a80066b110580a8e22fbb2cf2a3d473be8c0053964195965a429b4",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "3544836ab91f7292a897a4991e0076e10fa8b23f07c60a354e82fa156b56fd81",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "3702588943af19b6240d0796e50ff1b27e2ad2ad50bec9fbb3cee902930c0a9d",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "37728ccf85aa3823f77b85d72fc2299209370f200d9fe801e451a79eb01de526",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "4193a91dd94d56d55b9576358baa48e3a5579b5f8403b56dba228ec8be853ed0",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "47ca63f65257eff48c8fe96dfafb67ab1378fac381fb0673916dc23ef77c98c2",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "55cb8ccfbea2fc9bb9ae433b59b0bc2d4d7a74ef626dca824461d6a66a794ab6",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "56ded6529554ae3e4472ba2b6e3e646e26acddea314f4be613399aac142dfdcf",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "5846719634a5e7d75be949f4068b6e6a688fb0c38051547862f800a724f15684",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "5b07501ce4ecf58cf868feefa190ddb657d43e3abb5c44d57fb536c522df680a",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "60906184d0637bc0b7d0b07a6b05abca7e2084b2e77020191a8559c577bb21d2",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "615e564af5c255e9ed8fbff61d65e750efbdd88887e6ff1c8e858f0312d3afca",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "64edc221b8ec12964744aadae22ba31773bc720ea1f05a835ebfba59bed9d391",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "65c6b2f191e52bf188b0d420ba549a1382ed870e627dc183fc5a4985ba6ad67a",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "66ac323add28e58ff3ee97d9b6e7c9af00d1aeefaca7f212f0a9db4e564cdc5f",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "67ffcfd8c92d96dc663c5ee18cfaac96e18c992d61579f65f851efe7287f9351",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "6edaa05f787164af45a39203518292f9914f4050112a5d77649220db2cee3844",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "71770f90130601253712006b3a63d5cd177bcfb6dc2c9d95340b2d5c07dd9046",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "742ea019eb59b29e6d754ca3a19d4fbcc46f13a745bafb9eca8d83bcb587cfa6",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "7e208e3e7b16dad32d28daab9bdf7ba0d2caf42f3cecc618a795f4a1db8feffd",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "7f3cf7a303ae17546f101e7819420171f33f9049ecfa99926b86c468b3f30b38",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "835d603c20e97e476a3e9a7e323505f9472da64b8ce8462ff96edae7e59c5ac2",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "8a554cf43ee9d73d0d0bf2b73e5a6f59d81119ab4ba432569aec6f9f9c251976",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "8cd703769d63a9f6a95288a2bae7e9f53c3386690028b544185f0426bb8e0d0e",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "9729613b39739fd719b9d46c3c2acf8df0ab8e53c8a206fbd341cfc936c716c4",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "9916d93e73c481d69da80d6c157cbb58dcd4db6ffbba9ad8b25edc410ffb3ba3",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "9a71c3457d34e78805b1ec21391c8b5b8084e772644683e2cff7bc13b38cc54a",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "9cd6b2a016517a535c34efdb868fafe011575d1bbf5254c80b6160074ace35ac",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "a33379c38820db154fc4be297024041f25356378415125f0e3cd6a3b836f8ce9",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "a48af64752f7157f68395d3816d6c8fd25dcd28f6ad4142333dcb1df4c631f28",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "ae22b8feca6e6675ac9ed6f2d2733e440f4a21468cb33a5958b577af1d7b8a56",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "ae4739b418380152bb9cd45846c160626744efc8e138ac90483c26ac4809e1db",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "b17db93ccf797f563e3ce4c83e7cb878de50cec2b640151d51ef87184be945d9",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "b63c12f36ea07b2d7f3ac481d7a25e7bd1c17e381ce7de8daf037c8652aaf165",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "b9c7c2fe52b35e607c6563efbf6db52a60b366aff7f8c04725963919535acf98",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "bfcb222dc84f621766ba787350b6e9cc4f01a04d22c5adf44552ce4a4d8fe8b2",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "c13ff7e17d27a51ef1a3edcacf327257c8852b8b4aa0ff54956c609b9178477b",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "c3e1ec26ada6f86e54cdc8294be0b44621f5c86049e6965b7722f35ff8bcd2b8",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "c5638741cd56c406ced16ac598b7bffe5bd47f60c64ab671b166920684d18c97",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "d50ed349c304aa048d64249f3fa656286357f6056c701fe0d2bad641d4b37859",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "d5c8ab2fc32423a37588f8be2f5350582aedefd5acbfeb57f3bd73180c8ef52a",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "e3ed839d48a0f1098b1258550d24f9478ba3df177ec7cb5a91c08e5b83ce5706",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "e62e09d71d616ded6808d520ab3995b1b8209bf5ed6455a4f0e4ffebdb6ada54",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "e8328a389b53157173f46885f6a6539188ad2c0a3ec5a774a9555840cb6a6606",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "ec6add4aba10327c00e511feb9a873e68cc8e2eac71916c3c64b100d63cbddfc",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "ef8e36289dedd4f599ec6033be488404ecf828e5f99036e072033ced6b3bff97",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "f0ddc860e9e65f8ff9fca1e92fabb9f783ccfb68c015477c4e10aa7a3a81ef48",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "f5e28820f659abe2e57d45825fcb9473dc66a64882b4fcabf00c00c1b185ee62",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "f9dcca4b688b7565eb41adff63509338bf52c26356c7cf4dbaf2bbfd44df137f",
+            "removed": true,
+            "amount": null,
+            "since": null
+          }
+        ],
+        "payouts": [
+          {
+            "owner": "035e15a72250003781839e6b73c7e1b550b34ac907eb2383da91742b47469590",
+            "value": "1060"
+          },
+          {
+            "owner": "0593b1e3946b6b841fb97ae1e61d29acbd54a7a3fbb0401690e3e3603bb39fb2",
+            "value": "1009"
+          },
+          {
+            "owner": "10792d5d61c959fd7043a9beb9a27b8ee70ad5de861cc33f1b075273d6395104",
+            "value": "1012"
+          },
+          {
+            "owner": "1709b31a0fb8dcf4ba1c360ab3ea822cd2cd295564a3cb3b5e4b7fd9767b64c9",
+            "value": "1042"
+          },
+          {
+            "owner": "20eab5311d6c43b8ee4d6c70f3dc0a71468590815e549cdc35a02eb65aca0584",
+            "value": "1045"
+          },
+          {
+            "owner": "3544836ab91f7292a897a4991e0076e10fa8b23f07c60a354e82fa156b56fd81",
+            "value": "1036"
+          },
+          {
+            "owner": "4193a91dd94d56d55b9576358baa48e3a5579b5f8403b56dba228ec8be853ed0",
+            "value": "1003"
+          },
+          {
+            "owner": "56ded6529554ae3e4472ba2b6e3e646e26acddea314f4be613399aac142dfdcf",
+            "value": "1039"
+          },
+          {
+            "owner": "615e564af5c255e9ed8fbff61d65e750efbdd88887e6ff1c8e858f0312d3afca",
+            "value": "1048"
+          },
+          {
+            "owner": "65c6b2f191e52bf188b0d420ba549a1382ed870e627dc183fc5a4985ba6ad67a",
+            "value": "1015"
+          },
+          {
+            "owner": "66ac323add28e58ff3ee97d9b6e7c9af00d1aeefaca7f212f0a9db4e564cdc5f",
+            "value": "1021"
+          },
+          {
+            "owner": "835d603c20e97e476a3e9a7e323505f9472da64b8ce8462ff96edae7e59c5ac2",
+            "value": "1066"
+          },
+          {
+            "owner": "9a71c3457d34e78805b1ec21391c8b5b8084e772644683e2cff7bc13b38cc54a",
+            "value": "1030"
+          },
+          {
+            "owner": "9cd6b2a016517a535c34efdb868fafe011575d1bbf5254c80b6160074ace35ac",
+            "value": "1018"
+          },
+          {
+            "owner": "a48af64752f7157f68395d3816d6c8fd25dcd28f6ad4142333dcb1df4c631f28",
+            "value": "1069"
+          },
+          {
+            "owner": "ae4739b418380152bb9cd45846c160626744efc8e138ac90483c26ac4809e1db",
+            "value": "1063"
+          },
+          {
+            "owner": "b9c7c2fe52b35e607c6563efbf6db52a60b366aff7f8c04725963919535acf98",
+            "value": "1000"
+          },
+          {
+            "owner": "bfcb222dc84f621766ba787350b6e9cc4f01a04d22c5adf44552ce4a4d8fe8b2",
+            "value": "1024"
+          },
+          {
+            "owner": "c13ff7e17d27a51ef1a3edcacf327257c8852b8b4aa0ff54956c609b9178477b",
+            "value": "1054"
+          },
+          {
+            "owner": "c3e1ec26ada6f86e54cdc8294be0b44621f5c86049e6965b7722f35ff8bcd2b8",
+            "value": "1027"
+          },
+          {
+            "owner": "ec6add4aba10327c00e511feb9a873e68cc8e2eac71916c3c64b100d63cbddfc",
+            "value": "1051"
+          },
+          {
+            "owner": "ef8e36289dedd4f599ec6033be488404ecf828e5f99036e072033ced6b3bff97",
+            "value": "1033"
+          },
+          {
+            "owner": "f0ddc860e9e65f8ff9fca1e92fabb9f783ccfb68c015477c4e10aa7a3a81ef48",
+            "value": "1057"
+          },
+          {
+            "owner": "f5e28820f659abe2e57d45825fcb9473dc66a64882b4fcabf00c00c1b185ee62",
+            "value": "1006"
+          },
+          {
+            "owner": "0a548cfcf30ef0a044cc1caadfb553a93ab96f8394c4c53c3ae18de7fac7e56b",
+            "value": "1028"
+          },
+          {
+            "owner": "19cc3ae61eabd7389e2da07e31c13d5fac28ca0145deff6c9f96f5b4c9cbe8ba",
+            "value": "1040"
+          },
+          {
+            "owner": "220e8f3e7dbdbf9b616c2069e371468494f25c6f11cdbffd8fc41ca689a1bd2f",
+            "value": "1016"
+          },
+          {
+            "owner": "2793e9f2d017131c8de15e05dc299ebba5df39b2949245a553278537b3811142",
+            "value": "1037"
+          },
+          {
+            "owner": "2b1f71fd821e5b26a0e3f17627a81eab3f838d5938da9bc6ef74d3a57375b955",
+            "value": "1007"
+          },
+          {
+            "owner": "2f1da1d433a14c85b07368245312b9a705c64ae81e9de5ffdc24ad7a07f1b24d",
+            "value": "1004"
+          },
+          {
+            "owner": "30c4aca09f4edbc1f00451a70a6ea36453b6d496c923d8ba44e142f4ce6c9037",
+            "value": "1049"
+          },
+          {
+            "owner": "32962df5e8a80066b110580a8e22fbb2cf2a3d473be8c0053964195965a429b4",
+            "value": "1067"
+          },
+          {
+            "owner": "3702588943af19b6240d0796e50ff1b27e2ad2ad50bec9fbb3cee902930c0a9d",
+            "value": "1022"
+          },
+          {
+            "owner": "5846719634a5e7d75be949f4068b6e6a688fb0c38051547862f800a724f15684",
+            "value": "1043"
+          },
+          {
+            "owner": "6edaa05f787164af45a39203518292f9914f4050112a5d77649220db2cee3844",
+            "value": "1058"
+          },
+          {
+            "owner": "71770f90130601253712006b3a63d5cd177bcfb6dc2c9d95340b2d5c07dd9046",
+            "value": "1031"
+          },
+          {
+            "owner": "8cd703769d63a9f6a95288a2bae7e9f53c3386690028b544185f0426bb8e0d0e",
+            "value": "1046"
+          },
+          {
+            "owner": "9729613b39739fd719b9d46c3c2acf8df0ab8e53c8a206fbd341cfc936c716c4",
+            "value": "1061"
+          },
+          {
+            "owner": "ae22b8feca6e6675ac9ed6f2d2733e440f4a21468cb33a5958b577af1d7b8a56",
+            "value": "1055"
+          },
+          {
+            "owner": "b17db93ccf797f563e3ce4c83e7cb878de50cec2b640151d51ef87184be945d9",
+            "value": "1013"
+          },
+          {
+            "owner": "c5638741cd56c406ced16ac598b7bffe5bd47f60c64ab671b166920684d18c97",
+            "value": "1064"
+          },
+          {
+            "owner": "d50ed349c304aa048d64249f3fa656286357f6056c701fe0d2bad641d4b37859",
+            "value": "1019"
+          },
+          {
+            "owner": "d5c8ab2fc32423a37588f8be2f5350582aedefd5acbfeb57f3bd73180c8ef52a",
+            "value": "1010"
+          },
+          {
+            "owner": "e3ed839d48a0f1098b1258550d24f9478ba3df177ec7cb5a91c08e5b83ce5706",
+            "value": "1001"
+          },
+          {
+            "owner": "e62e09d71d616ded6808d520ab3995b1b8209bf5ed6455a4f0e4ffebdb6ada54",
+            "value": "1034"
+          },
+          {
+            "owner": "e8328a389b53157173f46885f6a6539188ad2c0a3ec5a774a9555840cb6a6606",
+            "value": "1025"
+          },
+          {
+            "owner": "f9dcca4b688b7565eb41adff63509338bf52c26356c7cf4dbaf2bbfd44df137f",
+            "value": "1052"
+          },
+          {
+            "owner": "0cd3ef86be975a64c6443aa40d3270512f05ef4fb0cf91a03f8b37d8d7e559ed",
+            "value": "1035"
+          },
+          {
+            "owner": "210ed3d6714f86d82e190efd34250a924de50f031465f36a66cb5d36f194591a",
+            "value": "1029"
+          },
+          {
+            "owner": "298cf9764c55fec2bffd66417ad74b61e8c30b18a7482b2ec4d61ee2373eac22",
+            "value": "1017"
+          },
+          {
+            "owner": "37728ccf85aa3823f77b85d72fc2299209370f200d9fe801e451a79eb01de526",
+            "value": "1068"
+          },
+          {
+            "owner": "47ca63f65257eff48c8fe96dfafb67ab1378fac381fb0673916dc23ef77c98c2",
+            "value": "1014"
+          },
+          {
+            "owner": "55cb8ccfbea2fc9bb9ae433b59b0bc2d4d7a74ef626dca824461d6a66a794ab6",
+            "value": "1038"
+          },
+          {
+            "owner": "5b07501ce4ecf58cf868feefa190ddb657d43e3abb5c44d57fb536c522df680a",
+            "value": "1023"
+          },
+          {
+            "owner": "60906184d0637bc0b7d0b07a6b05abca7e2084b2e77020191a8559c577bb21d2",
+            "value": "1059"
+          },
+          {
+            "owner": "64edc221b8ec12964744aadae22ba31773bc720ea1f05a835ebfba59bed9d391",
+            "value": "1062"
+          },
+          {
+            "owner": "67ffcfd8c92d96dc663c5ee18cfaac96e18c992d61579f65f851efe7287f9351",
+            "value": "1026"
+          },
+          {
+            "owner": "742ea019eb59b29e6d754ca3a19d4fbcc46f13a745bafb9eca8d83bcb587cfa6",
+            "value": "1053"
+          },
+          {
+            "owner": "7e208e3e7b16dad32d28daab9bdf7ba0d2caf42f3cecc618a795f4a1db8feffd",
+            "value": "1011"
+          },
+          {
+            "owner": "7f3cf7a303ae17546f101e7819420171f33f9049ecfa99926b86c468b3f30b38",
+            "value": "1044"
+          },
+          {
+            "owner": "8a554cf43ee9d73d0d0bf2b73e5a6f59d81119ab4ba432569aec6f9f9c251976",
+            "value": "1041"
+          },
+          {
+            "owner": "9916d93e73c481d69da80d6c157cbb58dcd4db6ffbba9ad8b25edc410ffb3ba3",
+            "value": "1047"
+          },
+          {
+            "owner": "a33379c38820db154fc4be297024041f25356378415125f0e3cd6a3b836f8ce9",
+            "value": "1020"
+          },
+          {
+            "owner": "b63c12f36ea07b2d7f3ac481d7a25e7bd1c17e381ce7de8daf037c8652aaf165",
+            "value": "1065"
+          }
+        ],
+        "payout_digest": "e6a3fa8a33e02e74d322ef84a14c1eb27a6fbc6dc5cdb0dd146f93a706650aad",
+        "accounts_after": [
+          {
+            "owner": "c3ac5a07e6bca00fd9030b8e842e5fdbb352e7d946a9565ee79c882d17e3c4bc",
+            "amount": "1032",
+            "since": "2"
+          },
+          {
+            "owner": "d3e227ed6f39a252f4ab89cbfb391d5a7ef2f7e49302b466e58544b09cd2e66d",
+            "amount": "1008",
+            "since": "2"
+          },
+          {
+            "owner": "d6a6520dd420897dfaf6f4743b660a5ba0fb83928373a0b9c59e0912fa629a18",
+            "amount": "1050",
+            "since": "2"
+          },
+          {
+            "owner": "dbceacb58ab32176d022c5204d59b5542be9059ad1b73357b1d473ba646f0ce4",
+            "amount": "1056",
+            "since": "2"
+          },
+          {
+            "owner": "ee3654739c2e0909726e90bc64b258ec8d2b6edd9b4789eb98d9701a43b169b8",
+            "amount": "1002",
+            "since": "2"
+          },
+          {
+            "owner": "f75cb20a52593ef39cea52e4330bd272a954e089c2361609ad13f6554dffc517",
+            "amount": "1005",
+            "since": "2"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "extreme-difficulty",
+      "note": "difficulty (2^128 - 1) / 64 and a share of weight 2^128 - 1",
+      "height": "1",
+      "difficulty": "5316911983139663491615228241121378303",
+      "inflow": "0",
+      "payout_interval": "360",
+      "pool_in": "9223372036854775807",
+      "accounts_in": [],
+      "shares": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "5316911983139663491615228241121378303"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "340282366920938463463374607431768211455"
+        }
+      ],
+      "expected": {
+        "pool": "8502796096475496449",
+        "credited": "720575940379279358",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "576460752303423487",
+            "since": "1"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": false,
+            "amount": "144115188075855871",
+            "since": "1"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "576460752303423487",
+            "since": "1"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "144115188075855871",
+            "since": "1"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "maximal-difficulty-saturation",
+      "note": "difficulty 2^128 - 1: 4*d and 8*32*d saturate at 2^128 - 1 as upstream",
+      "height": "1",
+      "difficulty": "340282366920938463463374607431768211455",
+      "inflow": "0",
+      "payout_interval": "360",
+      "pool_in": "9223372036854775807",
+      "accounts_in": [],
+      "shares": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "340282366920938463463374607431768211455"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "340282366920938463463374607431768211455"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1"
+        }
+      ],
+      "expected": {
+        "pool": "1",
+        "credited": "9223372036854775806",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "4611686018427387903",
+            "since": "1"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": false,
+            "amount": "4611686018427387903",
+            "since": "1"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "4611686018427387903",
+            "since": "1"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "4611686018427387903",
+            "since": "1"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "devnet-interval",
+      "note": "devnet payout interval 4",
+      "height": "5",
+      "difficulty": "1000",
+      "inflow": "500000000",
+      "payout_interval": "4",
+      "pool_in": "5000000000",
+      "accounts_in": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "amount": "20",
+          "since": "2"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "10",
+          "since": "1"
+        }
+      ],
+      "shares": [
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1000"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1000"
+        }
+      ],
+      "expected": {
+        "pool": "5457031250",
+        "credited": "42968750",
+        "touched_accounts": [
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": false,
+            "amount": "21484375",
+            "since": "5"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": true,
+            "amount": null,
+            "since": null
+          }
+        ],
+        "payouts": [
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "value": "21484385"
+          }
+        ],
+        "payout_digest": "2c1dce56a8dc58ef1fa228cb4dbb721e67fe57999f01ffaf68ba2d6e466e40ac",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "20",
+            "since": "2"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "amount": "21484375",
+            "since": "5"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "chain-block-1",
+      "note": "consecutive devnet blocks; state carried from the previous chain-block vector",
+      "height": "1",
+      "difficulty": "1037",
+      "inflow": "500041908",
+      "payout_interval": "4",
+      "pool_in": "0",
+      "accounts_in": [],
+      "shares": [
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "weight": "1037"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1037"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1037"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1037"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1037"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1037"
+        }
+      ],
+      "expected": {
+        "pool": "488322180",
+        "credited": "11719728",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "3906576",
+            "since": "1"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "removed": false,
+            "amount": "1953288",
+            "since": "1"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": false,
+            "amount": "1953288",
+            "since": "1"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": false,
+            "amount": "3906576",
+            "since": "1"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "3906576",
+            "since": "1"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "amount": "1953288",
+            "since": "1"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "amount": "1953288",
+            "since": "1"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "3906576",
+            "since": "1"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "chain-block-2",
+      "note": "consecutive devnet blocks; state carried from the previous chain-block vector",
+      "height": "2",
+      "difficulty": "1074",
+      "inflow": "500044894",
+      "payout_interval": "4",
+      "pool_in": "488322180",
+      "accounts_in": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "amount": "3906576",
+          "since": "1"
+        },
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "amount": "1953288",
+          "since": "1"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "amount": "1953288",
+          "since": "1"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "3906576",
+          "since": "1"
+        }
+      ],
+      "shares": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1074"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1074"
+        },
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "weight": "1074"
+        }
+      ],
+      "expected": {
+        "pool": "976784650",
+        "credited": "11582424",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "11628192",
+            "since": "1"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "removed": false,
+            "amount": "5814096",
+            "since": "1"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "11628192",
+            "since": "1"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "amount": "5814096",
+            "since": "1"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "amount": "1953288",
+            "since": "1"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "3906576",
+            "since": "1"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "chain-block-3",
+      "note": "consecutive devnet blocks; state carried from the previous chain-block vector",
+      "height": "3",
+      "difficulty": "1111",
+      "inflow": "500034797",
+      "payout_interval": "4",
+      "pool_in": "976784650",
+      "accounts_in": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "amount": "11628192",
+          "since": "1"
+        },
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "amount": "5814096",
+          "since": "1"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "amount": "1953288",
+          "since": "1"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "3906576",
+          "since": "1"
+        }
+      ],
+      "shares": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1111"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1111"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1111"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1111"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1111"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1111"
+        }
+      ],
+      "expected": {
+        "pool": "1442206497",
+        "credited": "34612950",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "17397017",
+            "since": "1"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": false,
+            "amount": "7722113",
+            "since": "1"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": false,
+            "amount": "26981876",
+            "since": "1"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "17397017",
+            "since": "1"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "amount": "5814096",
+            "since": "1"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "amount": "7722113",
+            "since": "1"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "26981876",
+            "since": "1"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "chain-block-4",
+      "note": "consecutive devnet blocks; state carried from the previous chain-block vector",
+      "height": "4",
+      "difficulty": "1148",
+      "inflow": "500028261",
+      "payout_interval": "4",
+      "pool_in": "1442206497",
+      "accounts_in": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "amount": "17397017",
+          "since": "1"
+        },
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "amount": "5814096",
+          "since": "1"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "amount": "7722113",
+          "since": "1"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "26981876",
+          "since": "1"
+        }
+      ],
+      "shares": [
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "weight": "1148"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1148"
+        },
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "weight": "1148"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1148"
+        }
+      ],
+      "expected": {
+        "pool": "1911887342",
+        "credited": "30347416",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "24983871",
+            "since": "1"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "removed": false,
+            "amount": "20987804",
+            "since": "1"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": false,
+            "amount": "15308967",
+            "since": "1"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "24983871",
+            "since": "1"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "amount": "20987804",
+            "since": "1"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "amount": "15308967",
+            "since": "1"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "26981876",
+            "since": "1"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "chain-block-5",
+      "note": "consecutive devnet blocks; state carried from the previous chain-block vector",
+      "height": "5",
+      "difficulty": "1185",
+      "inflow": "500004488",
+      "payout_interval": "4",
+      "pool_in": "1911887342",
+      "accounts_in": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "amount": "24983871",
+          "since": "1"
+        },
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "amount": "20987804",
+          "since": "1"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "amount": "15308967",
+          "since": "1"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "26981876",
+          "since": "1"
+        }
+      ],
+      "shares": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1185"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1185"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1185"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1185"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1185"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1185"
+        }
+      ],
+      "expected": {
+        "pool": "2355363118",
+        "credited": "56528712",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": true,
+            "amount": null,
+            "since": null
+          }
+        ],
+        "payouts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "value": "53248227"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "value": "20987804"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "value": "15308967"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "value": "55246232"
+          }
+        ],
+        "payout_digest": "794aa780b909bf2fb0776ccb1aa03b869495459bdf703fabbb1a82a9407ff885",
+        "accounts_after": []
+      }
+    },
+    {
+      "type": "apply",
+      "name": "chain-block-6",
+      "note": "consecutive devnet blocks; state carried from the previous chain-block vector",
+      "height": "6",
+      "difficulty": "1222",
+      "inflow": "500040953",
+      "payout_interval": "4",
+      "pool_in": "2355363118",
+      "accounts_in": [],
+      "shares": [
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1222"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1222"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1222"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1222"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1222"
+        }
+      ],
+      "expected": {
+        "pool": "2799634461",
+        "credited": "55769610",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "11153922",
+            "since": "6"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": false,
+            "amount": "33461766",
+            "since": "6"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": false,
+            "amount": "11153922",
+            "since": "6"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "11153922",
+            "since": "6"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "amount": "33461766",
+            "since": "6"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "11153922",
+            "since": "6"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "chain-block-7",
+      "note": "consecutive devnet blocks; state carried from the previous chain-block vector",
+      "height": "7",
+      "difficulty": "1259",
+      "inflow": "500001177",
+      "payout_interval": "4",
+      "pool_in": "2799634461",
+      "accounts_in": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "amount": "11153922",
+          "since": "6"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "amount": "33461766",
+          "since": "6"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "11153922",
+          "since": "6"
+        }
+      ],
+      "shares": [
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1259"
+        },
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "weight": "1259"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1259"
+        }
+      ],
+      "expected": {
+        "pool": "3260968035",
+        "credited": "38667603",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "24043123",
+            "since": "6"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "removed": false,
+            "amount": "12889201",
+            "since": "7"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": false,
+            "amount": "46350967",
+            "since": "6"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "24043123",
+            "since": "6"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "amount": "12889201",
+            "since": "7"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "amount": "46350967",
+            "since": "6"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "11153922",
+            "since": "6"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "chain-block-8",
+      "note": "consecutive devnet blocks; state carried from the previous chain-block vector",
+      "height": "8",
+      "difficulty": "1296",
+      "inflow": "500012528",
+      "payout_interval": "4",
+      "pool_in": "3260968035",
+      "accounts_in": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "amount": "24043123",
+          "since": "6"
+        },
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "amount": "12889201",
+          "since": "7"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "amount": "46350967",
+          "since": "6"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "11153922",
+          "since": "6"
+        }
+      ],
+      "shares": [
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "weight": "1296"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1296"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1296"
+        }
+      ],
+      "expected": {
+        "pool": "3716906573",
+        "credited": "44073990",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "38734453",
+            "since": "6"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "removed": false,
+            "amount": "27580531",
+            "since": "7"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": false,
+            "amount": "61042297",
+            "since": "6"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "38734453",
+            "since": "6"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "amount": "27580531",
+            "since": "7"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "amount": "61042297",
+            "since": "6"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "11153922",
+            "since": "6"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "chain-block-9",
+      "note": "consecutive devnet blocks; state carried from the previous chain-block vector",
+      "height": "9",
+      "difficulty": "1333",
+      "inflow": "500025525",
+      "payout_interval": "4",
+      "pool_in": "3716906573",
+      "accounts_in": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "amount": "38734453",
+          "since": "6"
+        },
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "amount": "27580531",
+          "since": "7"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "amount": "61042297",
+          "since": "6"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "11153922",
+          "since": "6"
+        }
+      ],
+      "shares": [
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1333"
+        },
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "weight": "1333"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1333"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1333"
+        }
+      ],
+      "expected": {
+        "pool": "4151042534",
+        "credited": "65889564",
+        "touched_accounts": [
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "removed": false,
+            "amount": "44052922",
+            "since": "7"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": false,
+            "amount": "110459470",
+            "since": "6"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "38734453",
+            "since": "6"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "amount": "44052922",
+            "since": "7"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "amount": "110459470",
+            "since": "6"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "11153922",
+            "since": "6"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "chain-block-10",
+      "note": "consecutive devnet blocks; state carried from the previous chain-block vector",
+      "height": "10",
+      "difficulty": "1370",
+      "inflow": "500047269",
+      "payout_interval": "4",
+      "pool_in": "4151042534",
+      "accounts_in": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "amount": "38734453",
+          "since": "6"
+        },
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "amount": "44052922",
+          "since": "7"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "amount": "110459470",
+          "since": "6"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "amount": "11153922",
+          "since": "6"
+        }
+      ],
+      "shares": [
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1370"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1370"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1370"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1370"
+        }
+      ],
+      "expected": {
+        "pool": "4578416527",
+        "credited": "72673276",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": true,
+            "amount": null,
+            "since": null
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": true,
+            "amount": null,
+            "since": null
+          }
+        ],
+        "payouts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "value": "56902772"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "value": "164964427"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "value": "11153922"
+          }
+        ],
+        "payout_digest": "f2a15734bb823c46684fa628920a881953530eec4e5b0e713a08f32ae2bb6213",
+        "accounts_after": [
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "amount": "44052922",
+            "since": "7"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "chain-block-11",
+      "note": "consecutive devnet blocks; state carried from the previous chain-block vector",
+      "height": "11",
+      "difficulty": "1407",
+      "inflow": "500036304",
+      "payout_interval": "4",
+      "pool_in": "4578416527",
+      "accounts_in": [
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "amount": "44052922",
+          "since": "7"
+        }
+      ],
+      "shares": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1407"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "weight": "1407"
+        },
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "weight": "1407"
+        }
+      ],
+      "expected": {
+        "pool": "5018939713",
+        "credited": "59513118",
+        "touched_accounts": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "removed": false,
+            "amount": "39675412",
+            "since": "11"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "removed": true,
+            "amount": null,
+            "since": null
+          }
+        ],
+        "payouts": [
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "value": "63890628"
+          }
+        ],
+        "payout_digest": "35c07b5432be796895bfebdb8f5c2bc0e87a1c267388b3bfc30ab152df88a03b",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "39675412",
+            "since": "11"
+          }
+        ]
+      }
+    },
+    {
+      "type": "apply",
+      "name": "chain-block-12",
+      "note": "consecutive devnet blocks; state carried from the previous chain-block vector",
+      "height": "12",
+      "difficulty": "1444",
+      "inflow": "500040821",
+      "payout_interval": "4",
+      "pool_in": "5018939713",
+      "accounts_in": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "amount": "39675412",
+          "since": "11"
+        }
+      ],
+      "shares": [
+        {
+          "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+          "weight": "1444"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1444"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "weight": "1444"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "weight": "1444"
+        }
+      ],
+      "expected": {
+        "pool": "5432746466",
+        "credited": "86234068",
+        "touched_accounts": [
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "removed": false,
+            "amount": "21558517",
+            "since": "12"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "removed": false,
+            "amount": "21558517",
+            "since": "12"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "removed": false,
+            "amount": "43117034",
+            "since": "12"
+          }
+        ],
+        "payouts": [],
+        "payout_digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db",
+        "accounts_after": [
+          {
+            "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+            "amount": "39675412",
+            "since": "11"
+          },
+          {
+            "owner": "a5a5b7b188eb9b174a992f0ff5abeec6ea4a8ca22d0f5658a1c5ca09efdf6111",
+            "amount": "21558517",
+            "since": "12"
+          },
+          {
+            "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+            "amount": "21558517",
+            "since": "12"
+          },
+          {
+            "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+            "amount": "43117034",
+            "since": "12"
+          }
+        ]
+      }
+    },
+    {
+      "type": "payout_outpoints",
+      "parent_hash": "04428c6efbb2f448202b3fbf87aa06884c8a9842550a8b91ef764dbfb2b1f43d",
+      "height": "1234",
+      "payouts": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "value": "500000000"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "value": "123456789"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "value": "1"
+        }
+      ],
+      "payout_txid": "606ac6b4590896db61f00f3278f562842c8b3c1b19287ab9c499ed9b54708d6d",
+      "outputs": [
+        {
+          "outpoint_txid": "606ac6b4590896db61f00f3278f562842c8b3c1b19287ab9c499ed9b54708d6d",
+          "outpoint_index": 0,
+          "output": "000065cd1d00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "is_reward": true,
+          "created_height": "1234"
+        },
+        {
+          "outpoint_txid": "606ac6b4590896db61f00f3278f562842c8b3c1b19287ab9c499ed9b54708d6d",
+          "outpoint_index": 1,
+          "output": "0015cd5b07000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "is_reward": true,
+          "created_height": "1234"
+        },
+        {
+          "outpoint_txid": "606ac6b4590896db61f00f3278f562842c8b3c1b19287ab9c499ed9b54708d6d",
+          "outpoint_index": 2,
+          "output": "000100000000000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "is_reward": true,
+          "created_height": "1234"
+        }
+      ],
+      "payout_digest": "7de166c57f1ad5c90cdfb8d5f500b20002dc5892543b9e0a3b66e2714a78c1ea"
+    },
+    {
+      "type": "payout_outpoints",
+      "parent_hash": "04428c6efbb2f448202b3fbf87aa06884c8a9842550a8b91ef764dbfb2b1f43d",
+      "height": "1235",
+      "payouts": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "value": "500000000"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "value": "123456789"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "value": "1"
+        }
+      ],
+      "payout_txid": "83dabc8d2c7135e0f229a896a39c2aadd184ab7c750735431b7eb92d705e8791",
+      "outputs": [
+        {
+          "outpoint_txid": "83dabc8d2c7135e0f229a896a39c2aadd184ab7c750735431b7eb92d705e8791",
+          "outpoint_index": 0,
+          "output": "000065cd1d00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "is_reward": true,
+          "created_height": "1235"
+        },
+        {
+          "outpoint_txid": "83dabc8d2c7135e0f229a896a39c2aadd184ab7c750735431b7eb92d705e8791",
+          "outpoint_index": 1,
+          "output": "0015cd5b07000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "is_reward": true,
+          "created_height": "1235"
+        },
+        {
+          "outpoint_txid": "83dabc8d2c7135e0f229a896a39c2aadd184ab7c750735431b7eb92d705e8791",
+          "outpoint_index": 2,
+          "output": "000100000000000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "is_reward": true,
+          "created_height": "1235"
+        }
+      ],
+      "payout_digest": "7de166c57f1ad5c90cdfb8d5f500b20002dc5892543b9e0a3b66e2714a78c1ea"
+    },
+    {
+      "type": "payout_outpoints",
+      "parent_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "height": "1",
+      "payouts": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "value": "500000000"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "value": "123456789"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "value": "1"
+        }
+      ],
+      "payout_txid": "7a471d369faead424bb84707d5e11c58985d98eb5718d464702a20789d022d2b",
+      "outputs": [
+        {
+          "outpoint_txid": "7a471d369faead424bb84707d5e11c58985d98eb5718d464702a20789d022d2b",
+          "outpoint_index": 0,
+          "output": "000065cd1d00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "is_reward": true,
+          "created_height": "1"
+        },
+        {
+          "outpoint_txid": "7a471d369faead424bb84707d5e11c58985d98eb5718d464702a20789d022d2b",
+          "outpoint_index": 1,
+          "output": "0015cd5b07000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "is_reward": true,
+          "created_height": "1"
+        },
+        {
+          "outpoint_txid": "7a471d369faead424bb84707d5e11c58985d98eb5718d464702a20789d022d2b",
+          "outpoint_index": 2,
+          "output": "000100000000000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "is_reward": true,
+          "created_height": "1"
+        }
+      ],
+      "payout_digest": "7de166c57f1ad5c90cdfb8d5f500b20002dc5892543b9e0a3b66e2714a78c1ea"
+    },
+    {
+      "type": "payout_outpoints",
+      "parent_hash": "cf12c55c4a9610fcde88db4ea187938cf61fbe90e6c6dd2b17eb13a897b99f76",
+      "height": "1234",
+      "payouts": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "value": "500000000"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "value": "123456789"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "value": "1"
+        }
+      ],
+      "payout_txid": "fd9822b56675007bd3421df8e85dd57ac481128df3fb7ad18fb490fe3dc01c2d",
+      "outputs": [
+        {
+          "outpoint_txid": "fd9822b56675007bd3421df8e85dd57ac481128df3fb7ad18fb490fe3dc01c2d",
+          "outpoint_index": 0,
+          "output": "000065cd1d00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "is_reward": true,
+          "created_height": "1234"
+        },
+        {
+          "outpoint_txid": "fd9822b56675007bd3421df8e85dd57ac481128df3fb7ad18fb490fe3dc01c2d",
+          "outpoint_index": 1,
+          "output": "0015cd5b07000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "is_reward": true,
+          "created_height": "1234"
+        },
+        {
+          "outpoint_txid": "fd9822b56675007bd3421df8e85dd57ac481128df3fb7ad18fb490fe3dc01c2d",
+          "outpoint_index": 2,
+          "output": "000100000000000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "is_reward": true,
+          "created_height": "1234"
+        }
+      ],
+      "payout_digest": "7de166c57f1ad5c90cdfb8d5f500b20002dc5892543b9e0a3b66e2714a78c1ea"
+    }
+  ]
+}

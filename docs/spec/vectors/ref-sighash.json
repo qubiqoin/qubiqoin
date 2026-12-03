@@ -1,0 +1,567 @@
+{
+  "spec": "consensus-v1",
+  "generator": "tools/refimpl",
+  "description": "Section 6: signature hash. DOMAIN = HP('Qubiqoin/domain/v1', chain_id, genesis_hash) is computed from the devnet chain id and a PLACEHOLDER genesis hash (the 32 bytes 00 01 .. 1f). Each vector is one transaction Base with the outputs its inputs spend; 'cases' lists P, M and A per input and flag. key_id is the key id of the synthetic bundle named in signer_bundle_labels for that input. Witnesses are not part of the signed data, so none are given. A is the 32-byte message both signature components sign; signing itself is out of scope. Synthetic bytes are synth(label, n) = SHAKE256('qbqref/synthetic/v1/' || label)[:n]; a synthetic key bundle is 0x01 || synth(label + '/ml_pk', 2592) || synth(label + '/slh_pk', 64). Synthetic keys and signatures are opaque test bytes, not valid ML-DSA / SLH-DSA material. Conventions: byte strings are lower-case hex; u64 and u128 quantities are decimal strings; u8, u16, u32 and counts are JSON numbers.",
+  "vectors": [
+    {
+      "name": "three-inputs-three-outputs",
+      "description": "M and A for every input under each of the six flags. P is the exact preimage of M (section 6.2); M = H('Qubiqoin/sighash/v1', P); A = HP('Qubiqoin/auth/v1', M, key_id).",
+      "chain_id": "qubiqoin-devnet-1",
+      "genesis_hash": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "genesis_hash_note": "placeholder, not a real genesis: the 32 bytes 00 01 .. 1f",
+      "domain": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06",
+      "version": 1,
+      "inputs": [
+        {
+          "prev_txid": "9992ef4a9e2f420a7800461ab0fe510a885a6edb416ac3bb5e5d913680bf44d7",
+          "prev_index": 0
+        },
+        {
+          "prev_txid": "b30dc718811e36973ff65b80ddb9f47d55987d6a0a3b3ae30045f4585c1fbe53",
+          "prev_index": 3
+        },
+        {
+          "prev_txid": "5b31621766f5818e04feea85236cf44ec84e0e9ce2b0fd5f3d778fc2d84d16c4",
+          "prev_index": 1
+        }
+      ],
+      "outputs": [
+        {
+          "kind": 0,
+          "kind_name": "PAY",
+          "value": "500000000",
+          "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "encoding": "000065cd1d000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
+        },
+        {
+          "kind": 1,
+          "kind_name": "DATA",
+          "payload": "7369676861736820766563746f72",
+          "encoding": "010e7369676861736820766563746f72"
+        },
+        {
+          "kind": 3,
+          "kind_name": "NAME",
+          "value": "100000000",
+          "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "op": 1,
+          "name": "616c696365",
+          "name_ascii": "alice",
+          "target": "6d2d239fbdd2ed26ba65f44e480f7215c8e5d047161d106e86b77b06940288a2",
+          "salt": null,
+          "encoding": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c6963656d2d239fbdd2ed26ba65f44e480f7215c8e5d047161d106e86b77b06940288a2"
+        }
+      ],
+      "base": "010003009992ef4a9e2f420a7800461ab0fe510a885a6edb416ac3bb5e5d913680bf44d700000000b30dc718811e36973ff65b80ddb9f47d55987d6a0a3b3ae30045f4585c1fbe53030000005b31621766f5818e04feea85236cf44ec84e0e9ce2b0fd5f3d778fc2d84d16c4010000000300000065cd1d000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0010e7369676861736820766563746f720300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c6963656d2d239fbdd2ed26ba65f44e480f7215c8e5d047161d106e86b77b06940288a2",
+      "txid": "73ae60d5c5a346ec868df6908848f416d698dc80e42b3a28c2ddb52bf302af41",
+      "spent": [
+        {
+          "kind": 0,
+          "kind_name": "PAY",
+          "value": "700000000",
+          "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "encoding": "000027b92900000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "note": "ordinary PAY output"
+        },
+        {
+          "kind": 0,
+          "kind_name": "PAY",
+          "value": "123456789",
+          "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "encoding": "0015cd5b07000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "note": "reward output (payout 3 of the block at height 1234), encoded as a PAY output per section 6.2"
+        },
+        {
+          "kind": 3,
+          "kind_name": "NAME",
+          "value": "100000000",
+          "commitment": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "op": 0,
+          "name": "616c696365",
+          "name_ascii": "alice",
+          "target": "1e7ec3deef728d9f63b67aa6c9a242e96fa7e9f5cbe5375cdac42035f3516576",
+          "salt": "e595fab342352a10698bb59541ae98c647a97cc8bee2f03c04acb3ba4296a0f5",
+          "encoding": "0300e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc360005616c6963651e7ec3deef728d9f63b67aa6c9a242e96fa7e9f5cbe5375cdac42035f3516576e595fab342352a10698bb59541ae98c647a97cc8bee2f03c04acb3ba4296a0f5",
+          "note": "NAME output (a name record being updated)"
+        }
+      ],
+      "signer_bundle_labels": [
+        "alice",
+        "bob",
+        "carol"
+      ],
+      "cases": [
+        {
+          "input_index": 0,
+          "sighash_flag": 1,
+          "flag_name": "ALL",
+          "branch": 0,
+          "key_id": "c663a078d46589d4ad8f4f62725dc0ac8eec82c8b84fa658d994a0849fcceebd",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06010100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b555bac3b4c4768ec3496238db78a41b8639c3e17842a45f194cd0eaf4f542092cf00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd700",
+          "M": "ce9e9c1dec42bbf067d9ff71dbb0a0296c9cd8ca0eab29ddd3370b424153a393",
+          "A": "f022300c6c9d8d7cd1392821adb52a947336c2b3275a3fd712c04ec0d7441edc"
+        },
+        {
+          "input_index": 0,
+          "sighash_flag": 2,
+          "flag_name": "NONE",
+          "branch": 0,
+          "key_id": "c663a078d46589d4ad8f4f62725dc0ac8eec82c8b84fa658d994a0849fcceebd",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06020100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b5500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd700",
+          "M": "9de8a59d3f1d868fea17bce04c2d7d85d8ce2ea00f41913429fe4936c8ffcc7d",
+          "A": "8c12d5dd47880b7f0f6f8b9a49a5776f01c020a6c0ec5d7d2ce2377ae112b64e"
+        },
+        {
+          "input_index": 0,
+          "sighash_flag": 3,
+          "flag_name": "SINGLE",
+          "branch": 0,
+          "key_id": "c663a078d46589d4ad8f4f62725dc0ac8eec82c8b84fa658d994a0849fcceebd",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06030100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b557ac2205e9c6c0b3bd32abcae9af6b68c630c931644ada5cb15342e394e5a3c4200000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd700",
+          "M": "7c1861bba8b4856539e5987457642af53c201faf0d8eca5162f22a19616658f5",
+          "A": "4e673cc0266a3fc0fb759ef6c3ad9d220326cd4175a5fa01cb07965a9b09c327"
+        },
+        {
+          "input_index": 0,
+          "sighash_flag": 129,
+          "flag_name": "ALL|ANYONECANPAY",
+          "branch": 0,
+          "key_id": "c663a078d46589d4ad8f4f62725dc0ac8eec82c8b84fa658d994a0849fcceebd",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba068101005bac3b4c4768ec3496238db78a41b8639c3e17842a45f194cd0eaf4f542092cf9992ef4a9e2f420a7800461ab0fe510a885a6edb416ac3bb5e5d913680bf44d7000000003f87ee463acb6d2e6e4eb369b43b4fb3717fa798bc3fec0327f257e5ff73cc27edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd700",
+          "M": "e0407ad81ed3cf6f59b29a0f8fd13fddc6e52df3f35bd4adca6029765458dabb",
+          "A": "62ac9e00cf60f39d6ff29e84d6e6d1f0b91ebf9caf2f341952392138306ff43e"
+        },
+        {
+          "input_index": 0,
+          "sighash_flag": 130,
+          "flag_name": "NONE|ANYONECANPAY",
+          "branch": 0,
+          "key_id": "c663a078d46589d4ad8f4f62725dc0ac8eec82c8b84fa658d994a0849fcceebd",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba068201009992ef4a9e2f420a7800461ab0fe510a885a6edb416ac3bb5e5d913680bf44d7000000003f87ee463acb6d2e6e4eb369b43b4fb3717fa798bc3fec0327f257e5ff73cc27edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd700",
+          "M": "95a02afcf7d4fb4dfababd3326f8e706b35e06f5884b8de370af83c5ad13885e",
+          "A": "ec22324e1a82793500ee04a5533110dd9e614a1cfcc9fa7e1579f2757017ddd8"
+        },
+        {
+          "input_index": 0,
+          "sighash_flag": 131,
+          "flag_name": "SINGLE|ANYONECANPAY",
+          "branch": 0,
+          "key_id": "c663a078d46589d4ad8f4f62725dc0ac8eec82c8b84fa658d994a0849fcceebd",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba068301007ac2205e9c6c0b3bd32abcae9af6b68c630c931644ada5cb15342e394e5a3c429992ef4a9e2f420a7800461ab0fe510a885a6edb416ac3bb5e5d913680bf44d7000000003f87ee463acb6d2e6e4eb369b43b4fb3717fa798bc3fec0327f257e5ff73cc27edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd700",
+          "M": "6616b818098debb45a123127c56d40852d10a520fbfc77a59fd8dc3f43235dc4",
+          "A": "c51a8001a4aed014dd5566cb84aaee74d011ff58733cff8bcb9ca41e9b60ed9c"
+        },
+        {
+          "input_index": 1,
+          "sighash_flag": 1,
+          "flag_name": "ALL",
+          "branch": 0,
+          "key_id": "08354c19c4f9eb737dd6b7beff288824fc5668a777ba73494a4b68c805db919a",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06010100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b555bac3b4c4768ec3496238db78a41b8639c3e17842a45f194cd0eaf4f542092cf010000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc000",
+          "M": "3db56c55720fe88403c6bf5c281573babb6acff444e59c8e423acdfe724a4736",
+          "A": "a81f27d45718b3e677935fa1001473aad8daea1a83deb4e3f3a0734f7c370316"
+        },
+        {
+          "input_index": 1,
+          "sighash_flag": 2,
+          "flag_name": "NONE",
+          "branch": 0,
+          "key_id": "08354c19c4f9eb737dd6b7beff288824fc5668a777ba73494a4b68c805db919a",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06020100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b55010000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc000",
+          "M": "a6d4303d0e766f39b8d66462e3acb93e4461f84d3bc9764f069421fb4662d246",
+          "A": "4ae6e876823d914b42bb1403ebc75ca3148deae93fdc7b51234a424bd10560bf"
+        },
+        {
+          "input_index": 1,
+          "sighash_flag": 3,
+          "flag_name": "SINGLE",
+          "branch": 0,
+          "key_id": "08354c19c4f9eb737dd6b7beff288824fc5668a777ba73494a4b68c805db919a",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06030100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b55f7f844915a67044895a037c072ed62b9b482f0f9bf1d68f441733c9154dd933a010000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc000",
+          "M": "3de12f721f7bf1d64f9f2e60b3a649998750c18be308ea55d1f91cb684839359",
+          "A": "158f450584150a664f9c048928547dce5279f55e28260c120b857676779d73f1"
+        },
+        {
+          "input_index": 1,
+          "sighash_flag": 129,
+          "flag_name": "ALL|ANYONECANPAY",
+          "branch": 0,
+          "key_id": "08354c19c4f9eb737dd6b7beff288824fc5668a777ba73494a4b68c805db919a",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba068101005bac3b4c4768ec3496238db78a41b8639c3e17842a45f194cd0eaf4f542092cfb30dc718811e36973ff65b80ddb9f47d55987d6a0a3b3ae30045f4585c1fbe5303000000f3511264131f10f9dddfc89f4f563c264c1e7cbc231347f6a3ff72dd017ada764a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc000",
+          "M": "d1abcd97f496c0f53c02ee72471fe40bfde93f3698f51dfa8cc2dfb2b504fede",
+          "A": "52ec426212b149543f7b6a58026a86a79abb0ac6363658a86df27b7a7847d7c7"
+        },
+        {
+          "input_index": 1,
+          "sighash_flag": 130,
+          "flag_name": "NONE|ANYONECANPAY",
+          "branch": 0,
+          "key_id": "08354c19c4f9eb737dd6b7beff288824fc5668a777ba73494a4b68c805db919a",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06820100b30dc718811e36973ff65b80ddb9f47d55987d6a0a3b3ae30045f4585c1fbe5303000000f3511264131f10f9dddfc89f4f563c264c1e7cbc231347f6a3ff72dd017ada764a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc000",
+          "M": "7ff089beb198f20dac7a82efd4c4c9e09c1d7adda7ace4f5bf50ae5cad5fe1dd",
+          "A": "ee8ba12b7adcbaf465e6baecb1ff5842c6b24a0f2b238c22bf32b4b8a4bef758"
+        },
+        {
+          "input_index": 1,
+          "sighash_flag": 131,
+          "flag_name": "SINGLE|ANYONECANPAY",
+          "branch": 0,
+          "key_id": "08354c19c4f9eb737dd6b7beff288824fc5668a777ba73494a4b68c805db919a",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06830100f7f844915a67044895a037c072ed62b9b482f0f9bf1d68f441733c9154dd933ab30dc718811e36973ff65b80ddb9f47d55987d6a0a3b3ae30045f4585c1fbe5303000000f3511264131f10f9dddfc89f4f563c264c1e7cbc231347f6a3ff72dd017ada764a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc000",
+          "M": "8eedee6e17e56ab98a22cbf8dbaea9a26ce4f2043471c445364480d8e19fd5c3",
+          "A": "c3ae5bca41b2445fc06b5f5b1dc46c87a74aefc01e74a6c7a4e544da44930cc9"
+        },
+        {
+          "input_index": 2,
+          "sighash_flag": 1,
+          "flag_name": "ALL",
+          "branch": 0,
+          "key_id": "c2eefe6d844363b034ba48fcd662c60edf90577dc3a01cc007b0db3ac377da84",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06010100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b555bac3b4c4768ec3496238db78a41b8639c3e17842a45f194cd0eaf4f542092cf02000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc3600",
+          "M": "389cafde7eae9a3f5b1595b0729eadd4807d66e205d860f6c5653023fef752d8",
+          "A": "f6f159f96465c83598ba3623f497853153568a2ab7808c64e222ded3fb873060"
+        },
+        {
+          "input_index": 2,
+          "sighash_flag": 2,
+          "flag_name": "NONE",
+          "branch": 0,
+          "key_id": "c2eefe6d844363b034ba48fcd662c60edf90577dc3a01cc007b0db3ac377da84",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06020100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b5502000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc3600",
+          "M": "9a7ca008f5fb42c46404fae22142eb59cfc12b368540677d323452a0d932a4bc",
+          "A": "9552da5b2e748a56a45334810a91602b36a8b3cfcda72c031c55e026811db494"
+        },
+        {
+          "input_index": 2,
+          "sighash_flag": 3,
+          "flag_name": "SINGLE",
+          "branch": 0,
+          "key_id": "c2eefe6d844363b034ba48fcd662c60edf90577dc3a01cc007b0db3ac377da84",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06030100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b55ab1d297929491ba1314a41e4b8576ed016dd5651f951acefdcacd27be9f6f98b02000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc3600",
+          "M": "0e90aa690f4eb537e38ce3cad32d07733bf63933383f4e49452492adcc7d184e",
+          "A": "e54589f3daafdfa27cf29e2ae279f1654dc503e1ccc0ba6d814173e7c39fa80b"
+        },
+        {
+          "input_index": 2,
+          "sighash_flag": 129,
+          "flag_name": "ALL|ANYONECANPAY",
+          "branch": 0,
+          "key_id": "c2eefe6d844363b034ba48fcd662c60edf90577dc3a01cc007b0db3ac377da84",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba068101005bac3b4c4768ec3496238db78a41b8639c3e17842a45f194cd0eaf4f542092cf5b31621766f5818e04feea85236cf44ec84e0e9ce2b0fd5f3d778fc2d84d16c401000000abcde1717674f860f3d04ed3b85f5b70fc047154ad650872dfcfc2f6a6c91340df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc3600",
+          "M": "56f241d302186dae0d87c694c9ecdbedec9cf4d369fcf80952f8f3bb5ca9b2b1",
+          "A": "fdc28cbb60e825d5604b054fb2e1031ff9eb43260ba786e391aa563f70356323"
+        },
+        {
+          "input_index": 2,
+          "sighash_flag": 130,
+          "flag_name": "NONE|ANYONECANPAY",
+          "branch": 0,
+          "key_id": "c2eefe6d844363b034ba48fcd662c60edf90577dc3a01cc007b0db3ac377da84",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba068201005b31621766f5818e04feea85236cf44ec84e0e9ce2b0fd5f3d778fc2d84d16c401000000abcde1717674f860f3d04ed3b85f5b70fc047154ad650872dfcfc2f6a6c91340df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc3600",
+          "M": "71e4a0bebac2df4c07ec6246f7c20059db612fbb66fabafe88f5ceeada528abd",
+          "A": "1166930a9ddd089390b735abbcdcaef0c00e6d33a5acdd8524df6cecc1890977"
+        },
+        {
+          "input_index": 2,
+          "sighash_flag": 131,
+          "flag_name": "SINGLE|ANYONECANPAY",
+          "branch": 0,
+          "key_id": "c2eefe6d844363b034ba48fcd662c60edf90577dc3a01cc007b0db3ac377da84",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06830100ab1d297929491ba1314a41e4b8576ed016dd5651f951acefdcacd27be9f6f98b5b31621766f5818e04feea85236cf44ec84e0e9ce2b0fd5f3d778fc2d84d16c401000000abcde1717674f860f3d04ed3b85f5b70fc047154ad650872dfcfc2f6a6c91340df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc3600",
+          "M": "a9e61bca37dfa6e9bbb9d50aeb3dc7449f60e30fdb3f2de17920f323f0559346",
+          "A": "8df7403079e651eb11389c6dcdaa4c0d81ab2f1016ea687069eec2d72d7de95a"
+        }
+      ]
+    },
+    {
+      "name": "three-inputs-two-outputs",
+      "description": "Same inputs with only two outputs and non-zero branch indexes: SINGLE and SINGLE|ANYONECANPAY are invalid for input 2 (input index >= n_out, section 6.1).",
+      "chain_id": "qubiqoin-devnet-1",
+      "genesis_hash": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "genesis_hash_note": "placeholder, not a real genesis: the 32 bytes 00 01 .. 1f",
+      "domain": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06",
+      "version": 1,
+      "inputs": [
+        {
+          "prev_txid": "9992ef4a9e2f420a7800461ab0fe510a885a6edb416ac3bb5e5d913680bf44d7",
+          "prev_index": 0
+        },
+        {
+          "prev_txid": "b30dc718811e36973ff65b80ddb9f47d55987d6a0a3b3ae30045f4585c1fbe53",
+          "prev_index": 3
+        },
+        {
+          "prev_txid": "5b31621766f5818e04feea85236cf44ec84e0e9ce2b0fd5f3d778fc2d84d16c4",
+          "prev_index": 1
+        }
+      ],
+      "outputs": [
+        {
+          "kind": 0,
+          "kind_name": "PAY",
+          "value": "500000000",
+          "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "encoding": "000065cd1d000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
+        },
+        {
+          "kind": 1,
+          "kind_name": "DATA",
+          "payload": "7369676861736820766563746f72",
+          "encoding": "010e7369676861736820766563746f72"
+        }
+      ],
+      "base": "010003009992ef4a9e2f420a7800461ab0fe510a885a6edb416ac3bb5e5d913680bf44d700000000b30dc718811e36973ff65b80ddb9f47d55987d6a0a3b3ae30045f4585c1fbe53030000005b31621766f5818e04feea85236cf44ec84e0e9ce2b0fd5f3d778fc2d84d16c4010000000200000065cd1d000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0010e7369676861736820766563746f72",
+      "txid": "1d2e5ccc9c4b472f8aaf9e68bcbc17f2d876c3b0d09ffced38da56385dcab7d0",
+      "spent": [
+        {
+          "kind": 0,
+          "kind_name": "PAY",
+          "value": "700000000",
+          "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "encoding": "000027b92900000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "note": "ordinary PAY output"
+        },
+        {
+          "kind": 0,
+          "kind_name": "PAY",
+          "value": "123456789",
+          "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "encoding": "0015cd5b07000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "note": "reward output (payout 3 of the block at height 1234), encoded as a PAY output per section 6.2"
+        },
+        {
+          "kind": 3,
+          "kind_name": "NAME",
+          "value": "100000000",
+          "commitment": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "op": 0,
+          "name": "616c696365",
+          "name_ascii": "alice",
+          "target": "1e7ec3deef728d9f63b67aa6c9a242e96fa7e9f5cbe5375cdac42035f3516576",
+          "salt": "e595fab342352a10698bb59541ae98c647a97cc8bee2f03c04acb3ba4296a0f5",
+          "encoding": "0300e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc360005616c6963651e7ec3deef728d9f63b67aa6c9a242e96fa7e9f5cbe5375cdac42035f3516576e595fab342352a10698bb59541ae98c647a97cc8bee2f03c04acb3ba4296a0f5",
+          "note": "NAME output (a name record being updated)"
+        }
+      ],
+      "signer_bundle_labels": [
+        "alice",
+        "bob",
+        "carol"
+      ],
+      "cases": [
+        {
+          "input_index": 0,
+          "sighash_flag": 1,
+          "flag_name": "ALL",
+          "branch": 1,
+          "key_id": "c663a078d46589d4ad8f4f62725dc0ac8eec82c8b84fa658d994a0849fcceebd",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06010100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b5517d7a15e92cc7787f7bfd5f1b9d87387778d67e01180df35392e5ff220e052a900000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd701",
+          "M": "ebaa9fdf1ff79dbff85d9410459385f550565984225778afc75c43bbac04dc45",
+          "A": "c09928d1450f3863d2ebc94fe74ac6c9fb3e4554b2f8ded7030c94712145b21e"
+        },
+        {
+          "input_index": 0,
+          "sighash_flag": 2,
+          "flag_name": "NONE",
+          "branch": 1,
+          "key_id": "c663a078d46589d4ad8f4f62725dc0ac8eec82c8b84fa658d994a0849fcceebd",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06020100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b5500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd701",
+          "M": "68a8eb810b4df58892c0bb73c52f75fe782d57edd56d276d605842cb6f85e7b0",
+          "A": "eb914104c1dc44e1da8949197f59199b829372629cf935d3b3306922a8f49a10"
+        },
+        {
+          "input_index": 0,
+          "sighash_flag": 3,
+          "flag_name": "SINGLE",
+          "branch": 1,
+          "key_id": "c663a078d46589d4ad8f4f62725dc0ac8eec82c8b84fa658d994a0849fcceebd",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06030100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b557ac2205e9c6c0b3bd32abcae9af6b68c630c931644ada5cb15342e394e5a3c4200000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd701",
+          "M": "c78af877166f4c545262d5bc669ff976d82f53f768241f139c268d326a4f7368",
+          "A": "23a3efc6729ee2a826f3811f68e0222009ec9bf69dc9436533d316912d0f4daa"
+        },
+        {
+          "input_index": 0,
+          "sighash_flag": 129,
+          "flag_name": "ALL|ANYONECANPAY",
+          "branch": 1,
+          "key_id": "c663a078d46589d4ad8f4f62725dc0ac8eec82c8b84fa658d994a0849fcceebd",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba0681010017d7a15e92cc7787f7bfd5f1b9d87387778d67e01180df35392e5ff220e052a99992ef4a9e2f420a7800461ab0fe510a885a6edb416ac3bb5e5d913680bf44d7000000003f87ee463acb6d2e6e4eb369b43b4fb3717fa798bc3fec0327f257e5ff73cc27edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd701",
+          "M": "0da8ba0d3bcb5427de7e8355a95fad46521b83aa5bc6ee6dcc9a5bcf125ab975",
+          "A": "167c83579c32c0a174f12deb0c491c0d26a55b6c9ec99efbb8111a637dbc0444"
+        },
+        {
+          "input_index": 0,
+          "sighash_flag": 130,
+          "flag_name": "NONE|ANYONECANPAY",
+          "branch": 1,
+          "key_id": "c663a078d46589d4ad8f4f62725dc0ac8eec82c8b84fa658d994a0849fcceebd",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba068201009992ef4a9e2f420a7800461ab0fe510a885a6edb416ac3bb5e5d913680bf44d7000000003f87ee463acb6d2e6e4eb369b43b4fb3717fa798bc3fec0327f257e5ff73cc27edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd701",
+          "M": "1f41a2d28c3f9d5a3c51e86037f32d6b852bad201318b80c77e3dc098c0e5350",
+          "A": "504582576bd28999714e5092bd58008bc221db3dc85179078b8b54cbb20d33d5"
+        },
+        {
+          "input_index": 0,
+          "sighash_flag": 131,
+          "flag_name": "SINGLE|ANYONECANPAY",
+          "branch": 1,
+          "key_id": "c663a078d46589d4ad8f4f62725dc0ac8eec82c8b84fa658d994a0849fcceebd",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba068301007ac2205e9c6c0b3bd32abcae9af6b68c630c931644ada5cb15342e394e5a3c429992ef4a9e2f420a7800461ab0fe510a885a6edb416ac3bb5e5d913680bf44d7000000003f87ee463acb6d2e6e4eb369b43b4fb3717fa798bc3fec0327f257e5ff73cc27edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd701",
+          "M": "11e180ad7e5eeb08e8229ef73dc63e39cc2e75ac2510a1bb5c6510996f104e91",
+          "A": "bdf849f79477453211c10971ddac725d202614ea1ff1f7a3715060baf459dd5b"
+        },
+        {
+          "input_index": 1,
+          "sighash_flag": 1,
+          "flag_name": "ALL",
+          "branch": 7,
+          "key_id": "08354c19c4f9eb737dd6b7beff288824fc5668a777ba73494a4b68c805db919a",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06010100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b5517d7a15e92cc7787f7bfd5f1b9d87387778d67e01180df35392e5ff220e052a9010000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc007",
+          "M": "7e42172e04dc12a7d6605d8ebe71f6e5eca2d31eb26e37aa4553a0f0b54dac54",
+          "A": "d458642f190a4169cd09dc86d4d8dd992b24fb28c9ee5b29559a8069825fceef"
+        },
+        {
+          "input_index": 1,
+          "sighash_flag": 2,
+          "flag_name": "NONE",
+          "branch": 7,
+          "key_id": "08354c19c4f9eb737dd6b7beff288824fc5668a777ba73494a4b68c805db919a",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06020100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b55010000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc007",
+          "M": "031882ca78d564441367b997a5e029ba006a92490683c08ce199d7da89b5c77d",
+          "A": "551288fcd2f35697ba8e9bb8ab5f7c758996b3e8f5d5cbd22c73b8a84ef5db64"
+        },
+        {
+          "input_index": 1,
+          "sighash_flag": 3,
+          "flag_name": "SINGLE",
+          "branch": 7,
+          "key_id": "08354c19c4f9eb737dd6b7beff288824fc5668a777ba73494a4b68c805db919a",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06030100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b55f7f844915a67044895a037c072ed62b9b482f0f9bf1d68f441733c9154dd933a010000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc007",
+          "M": "0544418f3a0de5bdc5f207da989e40f0e435f57fdd23147770c0211e27187e23",
+          "A": "1fe5bcc30201309f010519a7156c0fdbe6e9c7b2044b9b7aac13115c6f5c7d39"
+        },
+        {
+          "input_index": 1,
+          "sighash_flag": 129,
+          "flag_name": "ALL|ANYONECANPAY",
+          "branch": 7,
+          "key_id": "08354c19c4f9eb737dd6b7beff288824fc5668a777ba73494a4b68c805db919a",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba0681010017d7a15e92cc7787f7bfd5f1b9d87387778d67e01180df35392e5ff220e052a9b30dc718811e36973ff65b80ddb9f47d55987d6a0a3b3ae30045f4585c1fbe5303000000f3511264131f10f9dddfc89f4f563c264c1e7cbc231347f6a3ff72dd017ada764a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc007",
+          "M": "f382571f8c26738bd5d6f9327090594c19fe7a0eb2d57e769ad42c0f87e452af",
+          "A": "bc63f9c28445ed97e764bb357c7d70e1b7f09f8866a27990a2ab4019c194f991"
+        },
+        {
+          "input_index": 1,
+          "sighash_flag": 130,
+          "flag_name": "NONE|ANYONECANPAY",
+          "branch": 7,
+          "key_id": "08354c19c4f9eb737dd6b7beff288824fc5668a777ba73494a4b68c805db919a",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06820100b30dc718811e36973ff65b80ddb9f47d55987d6a0a3b3ae30045f4585c1fbe5303000000f3511264131f10f9dddfc89f4f563c264c1e7cbc231347f6a3ff72dd017ada764a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc007",
+          "M": "46075490271b6a17c5494f3a19f0b05b2d8ea7957c74d3f102b1219729d4e4a1",
+          "A": "9f6ba9f97f667f8b25947f00374692e71cd5e041bba9245d4030e8f2bff2eee4"
+        },
+        {
+          "input_index": 1,
+          "sighash_flag": 131,
+          "flag_name": "SINGLE|ANYONECANPAY",
+          "branch": 7,
+          "key_id": "08354c19c4f9eb737dd6b7beff288824fc5668a777ba73494a4b68c805db919a",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06830100f7f844915a67044895a037c072ed62b9b482f0f9bf1d68f441733c9154dd933ab30dc718811e36973ff65b80ddb9f47d55987d6a0a3b3ae30045f4585c1fbe5303000000f3511264131f10f9dddfc89f4f563c264c1e7cbc231347f6a3ff72dd017ada764a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc007",
+          "M": "25d260ee1cf0397d5f3f863cdb36e8d13d7d5060b4b147e2dea32a2c95ddb781",
+          "A": "4ed70c1d4add60a75d41a2f02e4da2878284ccf38cb0ebd96bb5598e0a4ef2cc"
+        },
+        {
+          "input_index": 2,
+          "sighash_flag": 1,
+          "flag_name": "ALL",
+          "branch": 0,
+          "key_id": "c2eefe6d844363b034ba48fcd662c60edf90577dc3a01cc007b0db3ac377da84",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06010100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b5517d7a15e92cc7787f7bfd5f1b9d87387778d67e01180df35392e5ff220e052a902000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc3600",
+          "M": "d31350e8c4b27586c543840f10c82c82669dd0a4963c0e8fc5d768d165dffb90",
+          "A": "ba8872bd76542be1937f4fe52bd346fc64f56d2e141bbd78102969abeaa88f58"
+        },
+        {
+          "input_index": 2,
+          "sighash_flag": 2,
+          "flag_name": "NONE",
+          "branch": 0,
+          "key_id": "c2eefe6d844363b034ba48fcd662c60edf90577dc3a01cc007b0db3ac377da84",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba06020100f0c2740ddcd02dcc77c338357420b6002a6016671abca483c0e79cefa14f91eb3e7978dd32190eab8777a0395848765aaa4fecf5066dfe70a558b7ddc95b3b5502000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc3600",
+          "M": "9a7ca008f5fb42c46404fae22142eb59cfc12b368540677d323452a0d932a4bc",
+          "A": "9552da5b2e748a56a45334810a91602b36a8b3cfcda72c031c55e026811db494"
+        },
+        {
+          "input_index": 2,
+          "sighash_flag": 3,
+          "flag_name": "SINGLE",
+          "branch": 0,
+          "key_id": "c2eefe6d844363b034ba48fcd662c60edf90577dc3a01cc007b0db3ac377da84",
+          "valid": false,
+          "reason": "sighash-single-no-output"
+        },
+        {
+          "input_index": 2,
+          "sighash_flag": 129,
+          "flag_name": "ALL|ANYONECANPAY",
+          "branch": 0,
+          "key_id": "c2eefe6d844363b034ba48fcd662c60edf90577dc3a01cc007b0db3ac377da84",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba0681010017d7a15e92cc7787f7bfd5f1b9d87387778d67e01180df35392e5ff220e052a95b31621766f5818e04feea85236cf44ec84e0e9ce2b0fd5f3d778fc2d84d16c401000000abcde1717674f860f3d04ed3b85f5b70fc047154ad650872dfcfc2f6a6c91340df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc3600",
+          "M": "680eed32beb9377e5a3832caa83d6d258114cad01ff82f4578f63a25d38d61da",
+          "A": "49e0bd2fcbeb053557a117782c2bfacde5f5a2c6d13e06770a69a44bc27c54e1"
+        },
+        {
+          "input_index": 2,
+          "sighash_flag": 130,
+          "flag_name": "NONE|ANYONECANPAY",
+          "branch": 0,
+          "key_id": "c2eefe6d844363b034ba48fcd662c60edf90577dc3a01cc007b0db3ac377da84",
+          "valid": true,
+          "P": "2b534b6158c234ad7af429be988b190a417641c9d6993fa96c23b1499e98ba068201005b31621766f5818e04feea85236cf44ec84e0e9ce2b0fd5f3d778fc2d84d16c401000000abcde1717674f860f3d04ed3b85f5b70fc047154ad650872dfcfc2f6a6c91340df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc3600",
+          "M": "71e4a0bebac2df4c07ec6246f7c20059db612fbb66fabafe88f5ceeada528abd",
+          "A": "1166930a9ddd089390b735abbcdcaef0c00e6d33a5acdd8524df6cecc1890977"
+        },
+        {
+          "input_index": 2,
+          "sighash_flag": 131,
+          "flag_name": "SINGLE|ANYONECANPAY",
+          "branch": 0,
+          "key_id": "c2eefe6d844363b034ba48fcd662c60edf90577dc3a01cc007b0db3ac377da84",
+          "valid": false,
+          "reason": "sighash-single-no-output"
+        }
+      ]
+    }
+  ]
+}

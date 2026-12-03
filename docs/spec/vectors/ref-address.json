@@ -1,0 +1,350 @@
+{
+  "spec": "consensus-v1",
+  "generator": "tools/refimpl",
+  "description": "Section 7: addresses. address = bech32m(hrp, [0] || convertbits(commitment, 8 -> 5, pad = true)) with the BIP-350 checksum constant 0x2bc830a3. Valid entries decode to the commitment for the given HRP; 'canonical' is false for accepted upper-case forms. Invalid entries must be rejected when decoded for 'expected_hrp'; 'reason' is the reference implementation's rejection code. Conventions: byte strings are lower-case hex; u64 and u128 quantities are decimal strings; u8, u16, u32 and counts are JSON numbers.",
+  "vectors": [
+    {
+      "valid": true,
+      "network": "mainnet",
+      "hrp": "qbq",
+      "note": "all zero",
+      "commitment": "0000000000000000000000000000000000000000000000000000000000000000",
+      "address": "qbq1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq72ggvq",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "mainnet",
+      "hrp": "qbq",
+      "note": "all ff",
+      "commitment": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "address": "qbq1qlllllllllllllllllllllllllllllllllllllllllllllllllllsu5te9h",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "mainnet",
+      "hrp": "qbq",
+      "note": "00 01 .. 1f",
+      "commitment": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "address": "qbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sh7r2ve",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "mainnet",
+      "hrp": "qbq",
+      "note": "single-owner policy of synthetic bundle alice",
+      "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "address": "qbq1qakeck437ltxg60550emejdy4p66tjsgnpjhe4lr4l3elvzhz8hts4ksglj",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "mainnet",
+      "hrp": "qbq",
+      "note": "single-owner policy of synthetic bundle bob",
+      "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+      "address": "qbq1qff8m6w28qcwrc6vhqwzqvsge9gmceu79d80dk78sxymashrsr0qqggh74e",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "mainnet",
+      "hrp": "qbq",
+      "note": "synthetic, label address/1",
+      "commitment": "470aa1e6bf73dfe589005f89ee500603ccb47e1f9a9bcaed7a2a92e0fc44942d",
+      "address": "qbq1qgu92re4lw007tzgqt7y7u5qxq0xtglsln2du4mt692fwplzyjskscrf4h3",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "mainnet",
+      "hrp": "qbq",
+      "note": "all upper case: accepted by decoders, never produced by the encoder",
+      "commitment": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "address": "QBQ1QQQQSYQCYQ5RQWZQFPG9SCRGWPUGPZYSNZS23V9CCRYDPK8QARC0SH7R2VE",
+      "canonical": false
+    },
+    {
+      "valid": true,
+      "network": "testnet",
+      "hrp": "tqbq",
+      "note": "all zero",
+      "commitment": "0000000000000000000000000000000000000000000000000000000000000000",
+      "address": "tqbq1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq49vkn4",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "testnet",
+      "hrp": "tqbq",
+      "note": "all ff",
+      "commitment": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "address": "tqbq1qlllllllllllllllllllllllllllllllllllllllllllllllllllshm086z",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "testnet",
+      "hrp": "tqbq",
+      "note": "00 01 .. 1f",
+      "commitment": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "address": "tqbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0su385nv",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "testnet",
+      "hrp": "tqbq",
+      "note": "single-owner policy of synthetic bundle alice",
+      "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "address": "tqbq1qakeck437ltxg60550emejdy4p66tjsgnpjhe4lr4l3elvzhz8hts7e5kq8",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "testnet",
+      "hrp": "tqbq",
+      "note": "single-owner policy of synthetic bundle bob",
+      "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+      "address": "tqbq1qff8m6w28qcwrc6vhqwzqvsge9gmceu79d80dk78sxymashrsr0qqr8nq2v",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "testnet",
+      "hrp": "tqbq",
+      "note": "synthetic, label address/1",
+      "commitment": "470aa1e6bf73dfe589005f89ee500603ccb47e1f9a9bcaed7a2a92e0fc44942d",
+      "address": "tqbq1qgu92re4lw007tzgqt7y7u5qxq0xtglsln2du4mt692fwplzyjsksnvdtgy",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "testnet",
+      "hrp": "tqbq",
+      "note": "all upper case: accepted by decoders, never produced by the encoder",
+      "commitment": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "address": "TQBQ1QQQQSYQCYQ5RQWZQFPG9SCRGWPUGPZYSNZS23V9CCRYDPK8QARC0SU385NV",
+      "canonical": false
+    },
+    {
+      "valid": true,
+      "network": "devnet",
+      "hrp": "dqbq",
+      "note": "all zero",
+      "commitment": "0000000000000000000000000000000000000000000000000000000000000000",
+      "address": "dqbq1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsgeytm",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "devnet",
+      "hrp": "dqbq",
+      "note": "all ff",
+      "commitment": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "address": "dqbq1qlllllllllllllllllllllllllllllllllllllllllllllllllllsjk64zv",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "devnet",
+      "hrp": "dqbq",
+      "note": "00 01 .. 1f",
+      "commitment": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "address": "dqbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0seujxtz",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "devnet",
+      "hrp": "dqbq",
+      "note": "single-owner policy of synthetic bundle alice",
+      "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "address": "dqbq1qakeck437ltxg60550emejdy4p66tjsgnpjhe4lr4l3elvzhz8htsm5pycf",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "devnet",
+      "hrp": "dqbq",
+      "note": "single-owner policy of synthetic bundle bob",
+      "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+      "address": "dqbq1qff8m6w28qcwrc6vhqwzqvsge9gmceu79d80dk78sxymashrsr0qqx2xjjz",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "devnet",
+      "hrp": "dqbq",
+      "note": "synthetic, label address/1",
+      "commitment": "470aa1e6bf73dfe589005f89ee500603ccb47e1f9a9bcaed7a2a92e0fc44942d",
+      "address": "dqbq1qgu92re4lw007tzgqt7y7u5qxq0xtglsln2du4mt692fwplzyjskskpces2",
+      "canonical": true
+    },
+    {
+      "valid": true,
+      "network": "devnet",
+      "hrp": "dqbq",
+      "note": "all upper case: accepted by decoders, never produced by the encoder",
+      "commitment": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "address": "DQBQ1QQQQSYQCYQ5RQWZQFPG9SCRGWPUGPZYSNZS23V9CCRYDPK8QARC0SEUJXTZ",
+      "canonical": false
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "mixed case: HRP upper, data lower",
+      "address": "QBQ1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sh7r2ve",
+      "reason": "bech32-mixed-case"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "mixed case: one data character upper",
+      "address": "qbq1qQqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sh7r2ve",
+      "reason": "bech32-mixed-case"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "wrong HRP: testnet address, mainnet expected",
+      "address": "tqbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0su385nv",
+      "reason": "address-wrong-hrp"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "tqbq",
+      "note": "wrong HRP: mainnet address, testnet expected",
+      "address": "qbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sh7r2ve",
+      "reason": "address-wrong-hrp"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "wrong HRP: devnet address, mainnet expected",
+      "address": "dqbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0seujxtz",
+      "reason": "address-wrong-hrp"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "wrong HRP: bitcoin HRP",
+      "address": "bc1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0shlm7wu",
+      "reason": "address-wrong-hrp"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "wrong type: leading 5-bit value 1",
+      "address": "qbq1pqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sg4n038",
+      "reason": "address-wrong-type"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "wrong type: leading 5-bit value 31",
+      "address": "qbq1lqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0s2cljxm",
+      "reason": "address-wrong-type"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "wrong length: 31-byte payload",
+      "address": "qbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc8357n6",
+      "reason": "address-wrong-length"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "wrong length: 33-byte payload",
+      "address": "qbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sqy2hxvw",
+      "reason": "address-wrong-length"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "wrong length: 20-byte payload",
+      "address": "qbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysntnzwgd",
+      "reason": "address-wrong-length"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "wrong length: 51 payload groups",
+      "address": "qbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0p3ca99",
+      "reason": "address-wrong-length"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "wrong length: 53 payload groups",
+      "address": "qbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sqy2hxvw",
+      "reason": "address-wrong-length"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "empty data part (type missing)",
+      "address": "qbq1envd33",
+      "reason": "address-empty"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "non-zero padding: lowest padding bit set",
+      "address": "qbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc032ghl3t",
+      "reason": "address-nonzero-padding"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "non-zero padding: highest padding bit set",
+      "address": "qbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0cf28xjy",
+      "reason": "address-nonzero-padding"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "bad checksum: last character changed",
+      "address": "qbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sh7r2v6",
+      "reason": "bech32-bad-checksum"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "bad checksum: Bech32 (BIP-173) constant instead of Bech32m",
+      "address": "qbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0szznxfm",
+      "reason": "bech32-bad-checksum"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "invalid data character 'b'",
+      "address": "qbq1qqqqsybcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sh7r2ve",
+      "reason": "bech32-bad-character"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "no separator",
+      "address": "qbq",
+      "reason": "bech32-no-separator"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "empty HRP",
+      "address": "1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sh7r2ve",
+      "reason": "bech32-empty-hrp"
+    },
+    {
+      "valid": false,
+      "expected_hrp": "qbq",
+      "note": "trailing space",
+      "address": "qbq1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sh7r2ve ",
+      "reason": "bech32-char-out-of-range"
+    }
+  ]
+}

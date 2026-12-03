@@ -1,0 +1,319 @@
+{
+  "spec": "consensus-v1",
+  "generator": "tools/refimpl",
+  "description": "Section 8.5: Merkle roots and body commitments. tx_root / witness_root: no leaves -> H(T + '/empty', ''); otherwise pairs are combined left to right with HP(T + '/node', l, r), an unpaired last node is promoted unchanged, and root = HP(T, r, u64(leaf count)). share_root = H('Qubiqoin/shares', u32(n) || block hashes). payout_digest = H('Qubiqoin/payouts', u32(n) || (owner || u64 value)*). filter_hash = H('Qubiqoin/filter/v1', filter). Leaves are synthetic 32-byte values (labels merkle/leaf/0..7) unless a note says otherwise. Conventions: byte strings are lower-case hex; u64 and u128 quantities are decimal strings; u8, u16, u32 and counts are JSON numbers.",
+  "vectors": [
+    {
+      "type": "tx_root",
+      "tag": "Qubiqoin/txroot",
+      "leaf_count": 0,
+      "leaves": [],
+      "root": "716e8a5958bd9c63c4fd08756ee7ea2c76d52be269a17047d3d7c3a6068f3018"
+    },
+    {
+      "type": "tx_root",
+      "tag": "Qubiqoin/txroot",
+      "leaf_count": 1,
+      "leaves": [
+        "ede2a423ca4bceafd377a892b13c68fc34be5a3a20534bf810be573ee3f2c525"
+      ],
+      "root": "aa7f772c6553ada21882a4b873f115f4618a2d83582a26ef16ab81d186b089ce"
+    },
+    {
+      "type": "tx_root",
+      "tag": "Qubiqoin/txroot",
+      "leaf_count": 2,
+      "leaves": [
+        "ede2a423ca4bceafd377a892b13c68fc34be5a3a20534bf810be573ee3f2c525",
+        "5ba816cb7c23f69214e667d0e3adae078d400044f612e03dc9ed8ab5468626fc"
+      ],
+      "root": "a615a42db419ca99ef405b7d36451cac0f5b2ce9675af9c9fbef99fc1bec6bfc"
+    },
+    {
+      "type": "tx_root",
+      "tag": "Qubiqoin/txroot",
+      "leaf_count": 3,
+      "leaves": [
+        "ede2a423ca4bceafd377a892b13c68fc34be5a3a20534bf810be573ee3f2c525",
+        "5ba816cb7c23f69214e667d0e3adae078d400044f612e03dc9ed8ab5468626fc",
+        "0376e2b0cd672e7b14cab3bbfb70be2f13e12a2c339e02c2d81a36d8d285276c"
+      ],
+      "root": "62ad75f4e537c47258a89432f5d0f06c1f541fede303427bb0e104a1999a1a86"
+    },
+    {
+      "type": "tx_root",
+      "tag": "Qubiqoin/txroot",
+      "leaf_count": 4,
+      "leaves": [
+        "ede2a423ca4bceafd377a892b13c68fc34be5a3a20534bf810be573ee3f2c525",
+        "5ba816cb7c23f69214e667d0e3adae078d400044f612e03dc9ed8ab5468626fc",
+        "0376e2b0cd672e7b14cab3bbfb70be2f13e12a2c339e02c2d81a36d8d285276c",
+        "f09c92d01cd2b0469dc961f90e25f3aa7001d23b7a56550ec8e2477b256e65af"
+      ],
+      "root": "e4b59b58cdf4b530646ac1143a8070ec846166088bb2a4f0cc396780c6616137"
+    },
+    {
+      "type": "tx_root",
+      "tag": "Qubiqoin/txroot",
+      "leaf_count": 5,
+      "leaves": [
+        "ede2a423ca4bceafd377a892b13c68fc34be5a3a20534bf810be573ee3f2c525",
+        "5ba816cb7c23f69214e667d0e3adae078d400044f612e03dc9ed8ab5468626fc",
+        "0376e2b0cd672e7b14cab3bbfb70be2f13e12a2c339e02c2d81a36d8d285276c",
+        "f09c92d01cd2b0469dc961f90e25f3aa7001d23b7a56550ec8e2477b256e65af",
+        "cb3ac13068a1f84fcb759ca83e3964a6a2552f2cb536d61e8ccc74cc1baffe37"
+      ],
+      "root": "9a8eebf6e892095c50d123be24234b6662c7c958aa4e3dd4e43293b1626c6ea8"
+    },
+    {
+      "type": "tx_root",
+      "tag": "Qubiqoin/txroot",
+      "leaf_count": 6,
+      "leaves": [
+        "ede2a423ca4bceafd377a892b13c68fc34be5a3a20534bf810be573ee3f2c525",
+        "5ba816cb7c23f69214e667d0e3adae078d400044f612e03dc9ed8ab5468626fc",
+        "0376e2b0cd672e7b14cab3bbfb70be2f13e12a2c339e02c2d81a36d8d285276c",
+        "f09c92d01cd2b0469dc961f90e25f3aa7001d23b7a56550ec8e2477b256e65af",
+        "cb3ac13068a1f84fcb759ca83e3964a6a2552f2cb536d61e8ccc74cc1baffe37",
+        "d44e0990264a49e3ce5cc85f351daa81e2c1317815dff7348552bbbc64b3b37c"
+      ],
+      "root": "352d14280947389a5d041907962dc94b523a64376ae04e5177c7fd99061a32e5"
+    },
+    {
+      "type": "tx_root",
+      "tag": "Qubiqoin/txroot",
+      "leaf_count": 7,
+      "leaves": [
+        "ede2a423ca4bceafd377a892b13c68fc34be5a3a20534bf810be573ee3f2c525",
+        "5ba816cb7c23f69214e667d0e3adae078d400044f612e03dc9ed8ab5468626fc",
+        "0376e2b0cd672e7b14cab3bbfb70be2f13e12a2c339e02c2d81a36d8d285276c",
+        "f09c92d01cd2b0469dc961f90e25f3aa7001d23b7a56550ec8e2477b256e65af",
+        "cb3ac13068a1f84fcb759ca83e3964a6a2552f2cb536d61e8ccc74cc1baffe37",
+        "d44e0990264a49e3ce5cc85f351daa81e2c1317815dff7348552bbbc64b3b37c",
+        "677a72945781a791517d25222ef42bee6ce98c3e2091dfd3fe973af2b7e8e16c"
+      ],
+      "root": "8dd62343651d2e873d81bf907d1f6434f6d4c1d418f7d65fcb83082e77b413b3"
+    },
+    {
+      "type": "tx_root",
+      "tag": "Qubiqoin/txroot",
+      "leaf_count": 8,
+      "leaves": [
+        "ede2a423ca4bceafd377a892b13c68fc34be5a3a20534bf810be573ee3f2c525",
+        "5ba816cb7c23f69214e667d0e3adae078d400044f612e03dc9ed8ab5468626fc",
+        "0376e2b0cd672e7b14cab3bbfb70be2f13e12a2c339e02c2d81a36d8d285276c",
+        "f09c92d01cd2b0469dc961f90e25f3aa7001d23b7a56550ec8e2477b256e65af",
+        "cb3ac13068a1f84fcb759ca83e3964a6a2552f2cb536d61e8ccc74cc1baffe37",
+        "d44e0990264a49e3ce5cc85f351daa81e2c1317815dff7348552bbbc64b3b37c",
+        "677a72945781a791517d25222ef42bee6ce98c3e2091dfd3fe973af2b7e8e16c",
+        "df50ccbb32d97359a34c8f66152b34b3c0efa1425ac8b6f9fdfbbd9a13f9d41e"
+      ],
+      "root": "7e08e0132211918d05316c181dd4ad07a3610d97f78f69252ba2a40a16b29c51"
+    },
+    {
+      "type": "witness_root",
+      "tag": "Qubiqoin/witnessroot",
+      "leaf_count": 0,
+      "leaves": [],
+      "root": "5369da054023b6278aaa0a4f804a4253783ddd69f478f775cf7af21888573a46"
+    },
+    {
+      "type": "witness_root",
+      "tag": "Qubiqoin/witnessroot",
+      "leaf_count": 1,
+      "leaves": [
+        "ede2a423ca4bceafd377a892b13c68fc34be5a3a20534bf810be573ee3f2c525"
+      ],
+      "root": "5f6a73cc1ee03e119bd4ea9c1ef8e31f64700bfbe449f988744f37baeb990579"
+    },
+    {
+      "type": "witness_root",
+      "tag": "Qubiqoin/witnessroot",
+      "leaf_count": 2,
+      "leaves": [
+        "ede2a423ca4bceafd377a892b13c68fc34be5a3a20534bf810be573ee3f2c525",
+        "5ba816cb7c23f69214e667d0e3adae078d400044f612e03dc9ed8ab5468626fc"
+      ],
+      "root": "782dfffccddcf91ab973d6bb6d5cbe247e5ae567a2189f4e534d73ed142b0284"
+    },
+    {
+      "type": "witness_root",
+      "tag": "Qubiqoin/witnessroot",
+      "leaf_count": 3,
+      "leaves": [
+        "ede2a423ca4bceafd377a892b13c68fc34be5a3a20534bf810be573ee3f2c525",
+        "5ba816cb7c23f69214e667d0e3adae078d400044f612e03dc9ed8ab5468626fc",
+        "0376e2b0cd672e7b14cab3bbfb70be2f13e12a2c339e02c2d81a36d8d285276c"
+      ],
+      "root": "44dcda62c5997dc9d2206bc53b88537281a8422777585595f46e7f0021cb8bc6"
+    },
+    {
+      "type": "witness_root",
+      "tag": "Qubiqoin/witnessroot",
+      "leaf_count": 5,
+      "leaves": [
+        "ede2a423ca4bceafd377a892b13c68fc34be5a3a20534bf810be573ee3f2c525",
+        "5ba816cb7c23f69214e667d0e3adae078d400044f612e03dc9ed8ab5468626fc",
+        "0376e2b0cd672e7b14cab3bbfb70be2f13e12a2c339e02c2d81a36d8d285276c",
+        "f09c92d01cd2b0469dc961f90e25f3aa7001d23b7a56550ec8e2477b256e65af",
+        "cb3ac13068a1f84fcb759ca83e3964a6a2552f2cb536d61e8ccc74cc1baffe37"
+      ],
+      "root": "134ae520b019fca31ef9f0401136d144b7fa5ac4d67b8925a14544a32558cf47"
+    },
+    {
+      "type": "witness_root",
+      "tag": "Qubiqoin/witnessroot",
+      "leaf_count": 8,
+      "leaves": [
+        "ede2a423ca4bceafd377a892b13c68fc34be5a3a20534bf810be573ee3f2c525",
+        "5ba816cb7c23f69214e667d0e3adae078d400044f612e03dc9ed8ab5468626fc",
+        "0376e2b0cd672e7b14cab3bbfb70be2f13e12a2c339e02c2d81a36d8d285276c",
+        "f09c92d01cd2b0469dc961f90e25f3aa7001d23b7a56550ec8e2477b256e65af",
+        "cb3ac13068a1f84fcb759ca83e3964a6a2552f2cb536d61e8ccc74cc1baffe37",
+        "d44e0990264a49e3ce5cc85f351daa81e2c1317815dff7348552bbbc64b3b37c",
+        "677a72945781a791517d25222ef42bee6ce98c3e2091dfd3fe973af2b7e8e16c",
+        "df50ccbb32d97359a34c8f66152b34b3c0efa1425ac8b6f9fdfbbd9a13f9d41e"
+      ],
+      "root": "b6f5df36f31ec8c809912e57f0fd4aeb7b40b1140d0eb9afcc44e0075d4240de"
+    },
+    {
+      "type": "tx_root",
+      "tag": "Qubiqoin/txroot",
+      "note": "txids of the first three valid transactions of ref-tx.json, in that order",
+      "leaf_count": 3,
+      "leaves": [
+        "7a4ba293772fb66f3a27c032e03bab1ec84b5b6e4983f063c9038d24fe29466a",
+        "fc2844b3d3794f4530dc8c77efe36ef7fdb42dcce4ed33f387e776a31148a356",
+        "5d7b543a5555cc89be2e9c6b957c1e49b390d0dd250e372b330b127b112fef50"
+      ],
+      "root": "ecea1fa777bbd9f74599a27551f7fb1f98f4ce7304756ce0ea3ea8f91147c567"
+    },
+    {
+      "type": "witness_root",
+      "tag": "Qubiqoin/witnessroot",
+      "note": "wtxids of the first three valid transactions of ref-tx.json, in that order",
+      "leaf_count": 3,
+      "leaves": [
+        "9fd59d25b90b9e5341e52c406ca0bb32916ca323ac2f17a6d2c176f4cb151615",
+        "7e04cd1f7141ccae22bde037ae29ded6b7cf7abf298e3cf85902fbcd4bba8728",
+        "29c30fb8fa8eaf5f5808e21892912dc1498102ca5d4292cc6a2e6ef1d955ee46"
+      ],
+      "root": "85f61c49db207fc287b580a63d61d5ec0353e3fc4c6e6a60d43f3547c8628b09"
+    },
+    {
+      "type": "share_root",
+      "note": "share headers taken from ref-header.json, ordered strictly ascending by block_hash (section 8.5)",
+      "n_shares": 0,
+      "share_headers": [],
+      "share_block_hashes": [],
+      "root": "c92dffa28383f2b9dd424a4cff39eecd6e0a62d45378dbacb23ab09a3079d7b2"
+    },
+    {
+      "type": "share_root",
+      "note": "share headers taken from ref-header.json, ordered strictly ascending by block_hash (section 8.5)",
+      "n_shares": 1,
+      "share_headers": [
+        "0100ffff0000000000010000bebbc0f93115f0a49efc132736f3fffbe2494837b82742ac68e9b32f9a3dad99f4a7f0f235438ff94aed6e99fcdad3a71c43d9a1678165f22bfcab52593cf69c731a545644859238b08c3a4f9b6922bdf0844284ca4085a4c52f2c6b33b4319c18a649547350546a23e69be258eb1dd33f6ee91f87e26354858d4d3be86a76bc35256d68643e43f64c83f6f6b71714895f76537b438579567774d401f1d3501d5f8c0be7184f4c72d71f1f39ce41219a1d1c5ee483d84f24ee1e477e4bf0c9ea59a58d5c5330dd7f8274e42dab61f1dea9efab05872171650753cb57304c911396e6a036b9ffca26771acba87f1eb1ea5b18c0e235dfb177c126b6042f614cb000d2496b0000000040420f000000000000000000000000000000000000000000"
+      ],
+      "share_block_hashes": [
+        "11315dd642acc100aacaa011824249b4f0e6330c2f4a5f7a10477fa6dc10ed67"
+      ],
+      "root": "adaf7a6dacd86741e5f9f729876da789857ffb7be7e872ed36a02589c5b2fe1f"
+    },
+    {
+      "type": "share_root",
+      "note": "share headers taken from ref-header.json, ordered strictly ascending by block_hash (section 8.5)",
+      "n_shares": 2,
+      "share_headers": [
+        "0100ffff0000000000010000bebbc0f93115f0a49efc132736f3fffbe2494837b82742ac68e9b32f9a3dad99f4a7f0f235438ff94aed6e99fcdad3a71c43d9a1678165f22bfcab52593cf69c731a545644859238b08c3a4f9b6922bdf0844284ca4085a4c52f2c6b33b4319c18a649547350546a23e69be258eb1dd33f6ee91f87e26354858d4d3be86a76bc35256d68643e43f64c83f6f6b71714895f76537b438579567774d401f1d3501d5f8c0be7184f4c72d71f1f39ce41219a1d1c5ee483d84f24ee1e477e4bf0c9ea59a58d5c5330dd7f8274e42dab61f1dea9efab05872171650753cb57304c911396e6a036b9ffca26771acba87f1eb1ea5b18c0e235dfb177c126b6042f614cb000d2496b0000000040420f000000000000000000000000000000000000000000",
+        "01000000010000000000000013adcc1b46e2120dd5f69ee774873b821fb97e3de4713f8737cbe54f3c8716d5b9bc1668453d760aeba42e7cea23b51179d308020af779a3958b1afeeaf289f3158a08884363cfe921f2768a10d6477003745f58ab093f92ba7a4647c3d934f545b9a047a479cf458cf790586c34a2551c334f033e493577e1eea7b3a5bff57f39ded66ce69d990a584991ba8cd49a6f19371c273040578cc0ff7aabe5e27781ce092b6daee7dc6148fd4e306d1e7190781140af5a9bf3bd28619921f3b3199eadef05685b37537d72791a9ff8ba53c42639ab1a346c40b31757a4148e971bd90d0f03f10380fa4d41ff9cb58e494849e7075a7c74fdb90c437fadd0131f384f00d2496b0000000040420f00000000000000000000000000efcdab8967452301"
+      ],
+      "share_block_hashes": [
+        "11315dd642acc100aacaa011824249b4f0e6330c2f4a5f7a10477fa6dc10ed67",
+        "208a82c27b0ff3649b498b8418c3b2243986a49c8ff50895cfe3b57fab2ebc21"
+      ],
+      "root": "8a51d4fa01c091cac7a7a94df9fcc8fec616fc677248c513f072964eb3d027ac"
+    },
+    {
+      "type": "share_root",
+      "note": "share headers taken from ref-header.json, ordered strictly ascending by block_hash (section 8.5)",
+      "n_shares": 4,
+      "share_headers": [
+        "0100ffff0000000000010000bebbc0f93115f0a49efc132736f3fffbe2494837b82742ac68e9b32f9a3dad99f4a7f0f235438ff94aed6e99fcdad3a71c43d9a1678165f22bfcab52593cf69c731a545644859238b08c3a4f9b6922bdf0844284ca4085a4c52f2c6b33b4319c18a649547350546a23e69be258eb1dd33f6ee91f87e26354858d4d3be86a76bc35256d68643e43f64c83f6f6b71714895f76537b438579567774d401f1d3501d5f8c0be7184f4c72d71f1f39ce41219a1d1c5ee483d84f24ee1e477e4bf0c9ea59a58d5c5330dd7f8274e42dab61f1dea9efab05872171650753cb57304c911396e6a036b9ffca26771acba87f1eb1ea5b18c0e235dfb177c126b6042f614cb000d2496b0000000040420f000000000000000000000000000000000000000000",
+        "01000000010000000000000013adcc1b46e2120dd5f69ee774873b821fb97e3de4713f8737cbe54f3c8716d5b9bc1668453d760aeba42e7cea23b51179d308020af779a3958b1afeeaf289f3158a08884363cfe921f2768a10d6477003745f58ab093f92ba7a4647c3d934f545b9a047a479cf458cf790586c34a2551c334f033e493577e1eea7b3a5bff57f39ded66ce69d990a584991ba8cd49a6f19371c273040578cc0ff7aabe5e27781ce092b6daee7dc6148fd4e306d1e7190781140af5a9bf3bd28619921f3b3199eadef05685b37537d72791a9ff8ba53c42639ab1a346c40b31757a4148e971bd90d0f03f10380fa4d41ff9cb58e494849e7075a7c74fdb90c437fadd0131f384f00d2496b0000000040420f00000000000000000000000000efcdab8967452301",
+        "0100cdab40e201000000000080713c8b00711fe1980581bf23bda5336a2cf18eb308954a57a8c74150a91e6a61f52472e96225e082c5cf3e921456a1225599d5c296c87c932e5d6c23d281201f40ed55b7ab3a0e2ec544ebcca5369adf0ce548770c5b68fcd137986d8255f4c03255e074962ff1c69ee639c1a8e78ed9bdedb878238d52a943e9bd851c58d45a4ba51927c4acc7fa802d4f068edc4ba06874e1c689c43b038e77331b07199fe32ab064ec3d5385ae08ce7839682db8c19f6a84043d2ff4d6d5ffdbf31d9dcf1df2d501908d48cb7ead937ced6b08801c88b2ebe685abc77b4b25a2e5a5278eabaf901f1309d7f72000f6af088f6f8553248144a134db23465d1035e2f9b24100d2496b0000000040420f000000000000000000000000006300000000000000",
+        "01000000010000000000000013adcc1b46e2120dd5f69ee774873b821fb97e3de4713f8737cbe54f3c8716d5b9bc1668453d760aeba42e7cea23b51179d308020af779a3958b1afeeaf289f3158a08884363cfe921f2768a10d6477003745f58ab093f92ba7a4647c3d934f545b9a047a479cf458cf790586c34a2551c334f033e493577e1eea7b3a5bff57f39ded66ce69d990a584991ba8cd49a6f19371c273040578cc0ff7aabe5e27781ce092b6daee7dc6148fd4e306d1e7190781140af5a9bf3bd28619921f3b3199eadef05685b37537d72791a9ff8ba53c42639ab1a346c40b31757a4148e971bd90d0f03f10380fa4d41ff9cb58e494849e7075a7c74fdb90c437fadd0131f384f00d2496b0000000040420f000000000000000000000000000000000000000000"
+      ],
+      "share_block_hashes": [
+        "11315dd642acc100aacaa011824249b4f0e6330c2f4a5f7a10477fa6dc10ed67",
+        "208a82c27b0ff3649b498b8418c3b2243986a49c8ff50895cfe3b57fab2ebc21",
+        "6ba1f2cf1c268c9d09742eae21a3b6d70586219982e85f2750df955424336d79",
+        "bb121b4a8f7b480d29f0d2331fb777c939c6eaa0078e397cb400480b9144f613"
+      ],
+      "root": "d6c63ca6da409c1153c3d01b2a4f584ac90735f797db482c3ec735676a408ff3"
+    },
+    {
+      "type": "payout_digest",
+      "n": 0,
+      "payouts": [],
+      "digest": "ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db"
+    },
+    {
+      "type": "payout_digest",
+      "n": 1,
+      "payouts": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "value": "1"
+        }
+      ],
+      "digest": "3cf848c9d234ad0a486384e790ac7a663978a3effa3c40b8d0aff977a1ac25e5"
+    },
+    {
+      "type": "payout_digest",
+      "n": 3,
+      "payouts": [
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "value": "500000000"
+        },
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "value": "123456789"
+        },
+        {
+          "owner": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "value": "18446744073709551615"
+        }
+      ],
+      "digest": "c191af20cdb562795101f436f0607ff88c37283517dd1a6a11ecd138caf1c998"
+    },
+    {
+      "type": "payout_digest",
+      "n": 2,
+      "payouts": [
+        {
+          "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "value": "7"
+        },
+        {
+          "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "value": "7"
+        }
+      ],
+      "digest": "114b039db8e9ec49a9d86278464fa6d896d1a91b7eeb46504025b49d1614a58f"
+    },
+    {
+      "type": "filter_hash",
+      "note": "the empty filter u32(0)",
+      "filter": "00000000",
+      "hash": "f994a53b38fea7be05ed4dbbf19aa7a196f8219c2310331d279add006d97f4a9"
+    },
+    {
+      "type": "filter_hash",
+      "note": "a 3-element filter (parent hash synth merkle/prev, height 9)",
+      "filter": "03000000900dc4c4f0e333a0",
+      "hash": "ec8c08d9b73fd352985d71fb919ac0e826e80d5e731b61339de80677f1d02c0b"
+    }
+  ]
+}
