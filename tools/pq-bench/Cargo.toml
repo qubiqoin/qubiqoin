@@ -1,0 +1,32 @@
+[package]
+name = "qubiqoin-pq-bench"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Measures the cost of the PQ-DUAL-v1 signature pair (ML-DSA-87 + SLH-DSA-SHAKE-256s)"
+build = "build.rs"
+
+# Standalone on purpose: this package is its own workspace root, so it is never
+# pulled into (or affected by) a workspace that may later appear at the
+# repository root. Build it with CARGO_TARGET_DIR pointing at the repository's
+# git-ignored `target` directory.
+[workspace]
+
+# Exact pins. These are the versions the upstream reference checkout resolves
+# to in its Cargo.lock. `src/main.rs` hard-codes the same numbers and refuses to
+# run if they disagree with this package's Cargo.lock.
+[dependencies]
+fips204 = "=0.4.6"
+fips205 = "=0.4.1"
+sha3 = "=0.10.9"
+# Not called directly. Listed so the version that fips204/fips205 draw their
+# OS randomness through is pinned here as well, with the same feature the
+# upstream workspace enables.
+rand_core = { version = "=0.6.4", features = ["getrandom"] }
+
+# Same optimisation settings as the upstream release profile.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

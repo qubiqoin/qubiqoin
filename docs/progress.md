@@ -42,6 +42,20 @@ description of the upstream source it is derived from.
 | Reference screenshots (wallet and site, both themes) | NOT RUN | |
 | Upstream Linux build | NOT RUN | |
 
+## Phase 2: specifications and measurements
+
+| Item | Status | Evidence |
+|---|---|---|
+| PQ-DUAL-v1 cost measured on the development host | DONE | `docs/benchmarks/pq-dual-v1/README.md`; one run on a non-idle machine |
+| PQ-DUAL-v1 cost measured on the 8-vCPU seed host | NOT RUN | Required before weight and signature-cost limits are frozen |
+| Consensus specifications with vectors | NOT STARTED | |
+
+Headline measurement, to be read with the limits in that report: one
+single-signer input carries 37,075 bytes of key and signature material, so at
+most 113 such inputs fit in a 4 MiB block before any other overhead. Verifying
+one pair took about 2.3 ms on a fast core and 4.1 ms on a slow one; producing
+one took about 1.7 s.
+
 ## Later phases
 
 Specifications, consensus core, wallet, sites, audit and launch are
