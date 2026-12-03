@@ -1,0 +1,28 @@
+[package]
+name = "qubiqoin-crypto"
+description = "Post-quantum cryptographic primitives for QUBIQOIN (PQ-DUAL-v1, hybrid KEM, hashes)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+hex.workspace = true
+sha3.workspace = true
+sha2.workspace = true
+blake3.workspace = true
+rand_core.workspace = true
+zeroize.workspace = true
+chacha20poly1305.workspace = true
+argon2.workspace = true
+x25519-dalek.workspace = true
+fips203.workspace = true
+fips204.workspace = true
+fips205.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

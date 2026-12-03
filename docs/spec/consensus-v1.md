@@ -83,6 +83,12 @@ One participant authorizes one input with two signatures over the same
     slh_sig [29792] = SLH-DSA-SHAKE-256s.Sign(sk_slh, A, ctx = "Qubiqoin/pqdual-v1/slh-dsa-shake-256s")
 
 Both are the pure (not pre-hash) signing interfaces with a context string.
+A signer may use the hedged (randomized) or the deterministic variant of
+either algorithm; FIPS 204 and FIPS 205 verification is the same for both, so
+this is not a consensus matter. The reference wallet signs ML-DSA hedged and
+SLH-DSA deterministically. A byte string of the right length that is not a
+well-formed public key is not an error at decoding time; it simply never
+verifies.
 
     ValidAuth = ML-DSA-87.Verify(ml_pk, A, ml_sig, ctx_ml) AND SLH-DSA.Verify(slh_pk, A, slh_sig, ctx_slh)
 
@@ -312,8 +318,18 @@ STANDARD parameters: cache `2^18` items (16 MiB), dataset 2 GiB growing 4 MiB
 per epoch to a cap of 12 GiB; DEVNET parameters: cache `2^12` items, dataset
 8 MiB growing 1 MiB to 32 MiB. 64 accesses, 64 dataset parents, 3 cache rounds.
 
+    epoch      = height / 16,384                      (integer division)
     epoch_seed = HP("KryptoHash/v1/epoch-seed", chain_seed, u64(epoch))
     chain_seed = block_hash(genesis)
+
+The input to KryptoHash is the 32-byte `pow_hash` of section 8.1 together with
+the 64-bit nonce. (The implementation's `Verifier` has a function of the same
+name that returns the KryptoHash *output*; in this document `pow_hash` always
+means the input digest.) The algorithm itself is defined by the reference
+implementation in `crates/qubiqoin-pow`, which is the upstream code unchanged,
+and by the vectors in `docs/spec/vectors/kryptohash.json`, which were produced
+by the upstream implementation and are reproduced by ours on CPU, CUDA and
+OpenCL.
 
 A hash is valid for difficulty `d` iff `hash * d < 2^256`, the hash read as a
 256-bit integer exactly as upstream does.

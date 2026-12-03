@@ -1,0 +1,416 @@
+{
+  "description": "KryptoHash v1 differential vectors. Every value was computed by the upstream Genoryn Krypton crate krypton-pow at commit fe3748300b4f80e9ab0d369c65218b70843aac4c; qubiqoin-pow must reproduce all of them. pow_hash_hex is the 32-byte header digest that is the input of the proof of work (consensus-v1.md section 8.1); kryptohash_hex is the 32-byte KryptoHash output; valid is the result of verify(height, pow_hash, nonce, difficulty); max_difficulty is the largest difficulty the output meets. Nonces and difficulties are decimal strings.",
+  "upstream_commit": "fe3748300b4f80e9ab0d369c65218b70843aac4c",
+  "algorithm": "KryptoHash v1",
+  "epoch_seed_tag": "KryptoHash/v1/epoch-seed",
+  "epoch_length": 16384,
+  "accesses": 64,
+  "dataset_parents": 64,
+  "cache_rounds": 3,
+  "networks": [
+    {
+      "params": "DEVNET",
+      "cache_items": 4096,
+      "dataset_init_bytes": 8388608,
+      "dataset_growth_bytes": 1048576,
+      "dataset_max_bytes": 33554432,
+      "chain_seed_hex": "01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da",
+      "cases": [
+        {
+          "note": "genesis epoch, nonce 0",
+          "height": 0,
+          "epoch": 0,
+          "epoch_seed_hex": "8262e1d4a0f0a6e32ad268c191f80bb3cd0d02f6c31bb94924875a939998baa3",
+          "dataset_pairs": 65536,
+          "pow_hash_hex": "030e19242f3a45505b66717c87929da8b3bec9d4dfeaf5000b16212c37424d58",
+          "nonce": "0",
+          "kryptohash_hex": "30d254a0dd77ad8908330d01a6f06ae6c7df3fd6a99a6545f13f7f14a22931fe",
+          "max_difficulty": "1",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": false },
+            { "difficulty": "3", "valid": false },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        },
+        {
+          "note": "height 1",
+          "height": 1,
+          "epoch": 0,
+          "epoch_seed_hex": "8262e1d4a0f0a6e32ad268c191f80bb3cd0d02f6c31bb94924875a939998baa3",
+          "dataset_pairs": 65536,
+          "pow_hash_hex": "28333e49545f6a75808b96a1acb7c2cdd8e3eef9040f1a25303b46515c67727d",
+          "nonce": "1",
+          "kryptohash_hex": "24639300b52aedc5c15049a881ebea87cbe8c09cbabd979ce7fb3dacd72085fc",
+          "max_difficulty": "1",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": false },
+            { "difficulty": "3", "valid": false },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        },
+        {
+          "note": "all-zero header digest",
+          "height": 2,
+          "epoch": 0,
+          "epoch_seed_hex": "8262e1d4a0f0a6e32ad268c191f80bb3cd0d02f6c31bb94924875a939998baa3",
+          "dataset_pairs": 65536,
+          "pow_hash_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+          "nonce": "77",
+          "kryptohash_hex": "d9a7a78c6f99cf6a2cdec67157a9ecd78c7da6847f35fd0bae2a38a0b2634b54",
+          "max_difficulty": "3",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": true },
+            { "difficulty": "3", "valid": true },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        },
+        {
+          "note": "all-ones header digest, largest nonce",
+          "height": 3,
+          "epoch": 0,
+          "epoch_seed_hex": "8262e1d4a0f0a6e32ad268c191f80bb3cd0d02f6c31bb94924875a939998baa3",
+          "dataset_pairs": 65536,
+          "pow_hash_hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "nonce": "18446744073709551615",
+          "kryptohash_hex": "f441bb93f059adec3ba09d6fca453e5b9f08c5b1fdee7548f07d630b90f2432c",
+          "max_difficulty": "5",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": true },
+            { "difficulty": "3", "valid": true },
+            { "difficulty": "4", "valid": true },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false },
+            { "difficulty": "5", "valid": true },
+            { "difficulty": "6", "valid": false }
+          ]
+        },
+        {
+          "note": "last block of epoch 0",
+          "height": 16383,
+          "epoch": 0,
+          "epoch_seed_hex": "8262e1d4a0f0a6e32ad268c191f80bb3cd0d02f6c31bb94924875a939998baa3",
+          "dataset_pairs": 65536,
+          "pow_hash_hex": "4d58636e79848f9aa5b0bbc6d1dce7f2fd08131e29343f4a55606b76818c97a2",
+          "nonce": "81985529216486895",
+          "kryptohash_hex": "1108936ed0a186ebdc14534e481549409ca8d1a8810432ed52cafa17b4e475c2",
+          "max_difficulty": "1",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": false },
+            { "difficulty": "3", "valid": false },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        },
+        {
+          "note": "first block of epoch 1, same header digest and nonce as the case before",
+          "height": 16384,
+          "epoch": 1,
+          "epoch_seed_hex": "630d101381b1bc08cd50735990ee9a449885fb44718e0930faaf48f1781a77d1",
+          "dataset_pairs": 73728,
+          "pow_hash_hex": "4d58636e79848f9aa5b0bbc6d1dce7f2fd08131e29343f4a55606b76818c97a2",
+          "nonce": "81985529216486895",
+          "kryptohash_hex": "6384ce93e390aea533cb49fd9809bbe28cc7b40227e274d952e29731923636f3",
+          "max_difficulty": "1",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": false },
+            { "difficulty": "3", "valid": false },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        },
+        {
+          "note": "second block of epoch 1",
+          "height": 16385,
+          "epoch": 1,
+          "epoch_seed_hex": "630d101381b1bc08cd50735990ee9a449885fb44718e0930faaf48f1781a77d1",
+          "dataset_pairs": 73728,
+          "pow_hash_hex": "727d88939ea9b4bfcad5e0ebf6010c17222d38434e59646f7a85909ba6b1bcc7",
+          "nonce": "4294967296",
+          "kryptohash_hex": "ce3e8407a4efb70987a0ab76c96556485bc2529b742734518802cea977f1ab76",
+          "max_difficulty": "2",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": true },
+            { "difficulty": "3", "valid": false },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        },
+        {
+          "note": "last block of epoch 1",
+          "height": 32767,
+          "epoch": 1,
+          "epoch_seed_hex": "630d101381b1bc08cd50735990ee9a449885fb44718e0930faaf48f1781a77d1",
+          "dataset_pairs": 73728,
+          "pow_hash_hex": "97a2adb8c3ced9e4effa05101b26313c47525d68737e89949faab5c0cbd6e1ec",
+          "nonce": "42",
+          "kryptohash_hex": "41ed2cc554afb321f69954065e39ffb622f21dc90776cc2868df79cc93babadb",
+          "max_difficulty": "1",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": false },
+            { "difficulty": "3", "valid": false },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        },
+        {
+          "note": "first block of epoch 2",
+          "height": 32768,
+          "epoch": 2,
+          "epoch_seed_hex": "3efe1164ae396211f04379196f5cf9958236774fcdf07f6b51b8aa9ce93a5689",
+          "dataset_pairs": 81920,
+          "pow_hash_hex": "97a2adb8c3ced9e4effa05101b26313c47525d68737e89949faab5c0cbd6e1ec",
+          "nonce": "42",
+          "kryptohash_hex": "ab2a738273a9776a147ee864f0ad5853781c9464e28a31a74b005c3a22c2857a",
+          "max_difficulty": "2",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": true },
+            { "difficulty": "3", "valid": false },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        },
+        {
+          "note": "epoch 23, dataset one step below its cap",
+          "height": 376837,
+          "epoch": 23,
+          "epoch_seed_hex": "b34b3858ab7397c86f8502c93b70d5b0f71a9086e643029e570a6de538244375",
+          "dataset_pairs": 253952,
+          "pow_hash_hex": "bcc7d2dde8f3fe09141f2a35404b56616c77828d98a3aeb9c4cfdae5f0fb0611",
+          "nonce": "9",
+          "kryptohash_hex": "9ecbe1e0a3720a27022ed4e3986eda49b2e1c1d897d00ea219a75f34316e3bb4",
+          "max_difficulty": "1",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": false },
+            { "difficulty": "3", "valid": false },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        },
+        {
+          "note": "epoch 24, dataset exactly at its cap",
+          "height": 393216,
+          "epoch": 24,
+          "epoch_seed_hex": "6c85271705bbe0b0ea4804e5b5f94ed5341b6a4f82bcef7636deda7f6cc639ea",
+          "dataset_pairs": 262144,
+          "pow_hash_hex": "bcc7d2dde8f3fe09141f2a35404b56616c77828d98a3aeb9c4cfdae5f0fb0611",
+          "nonce": "9",
+          "kryptohash_hex": "8cf39b660263bc1ed02b48a2a69b1eb956f2a1111e558d40b2c3637daac4757b",
+          "max_difficulty": "2",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": true },
+            { "difficulty": "3", "valid": false },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        },
+        {
+          "note": "epoch 30, dataset capped",
+          "height": 500000,
+          "epoch": 30,
+          "epoch_seed_hex": "c60cd80d52a2583ca213cf2e0b7dfc297ca9df9e06edfac25ca4363d82b99b7c",
+          "dataset_pairs": 262144,
+          "pow_hash_hex": "e1ecf7020d18232e39444f5a65707b86919ca7b2bdc8d3dee9f4ff0a15202b36",
+          "nonce": "123456789",
+          "kryptohash_hex": "7dc1980db2a28209ec431faf73a04f482f6fb3aa33031d43c5eadfe6f45d21ad",
+          "max_difficulty": "1",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": false },
+            { "difficulty": "3", "valid": false },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        },
+        {
+          "note": "first nonce from 0 meeting difficulty 5000 at height 16383",
+          "height": 16383,
+          "epoch": 0,
+          "epoch_seed_hex": "8262e1d4a0f0a6e32ad268c191f80bb3cd0d02f6c31bb94924875a939998baa3",
+          "dataset_pairs": 65536,
+          "pow_hash_hex": "77828d98a3aeb9c4cfdae5f0fb06111c27323d48535e69747f8a95a0abb6c1cc",
+          "nonce": "18299",
+          "kryptohash_hex": "9b7a01c99dd1c3a98cfdc21cc8facea4dfdc7d23b40569d7a09b8ad2632b0100",
+          "max_difficulty": "56038",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": true },
+            { "difficulty": "3", "valid": true },
+            { "difficulty": "4", "valid": true },
+            { "difficulty": "16", "valid": true },
+            { "difficulty": "1000", "valid": true },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false },
+            { "difficulty": "56038", "valid": true },
+            { "difficulty": "56039", "valid": false }
+          ]
+        },
+        {
+          "note": "first nonce from 0 meeting difficulty 5000 at height 16384",
+          "height": 16384,
+          "epoch": 1,
+          "epoch_seed_hex": "630d101381b1bc08cd50735990ee9a449885fb44718e0930faaf48f1781a77d1",
+          "dataset_pairs": 73728,
+          "pow_hash_hex": "77828d98a3aeb9c4cfdae5f0fb06111c27323d48535e69747f8a95a0abb6c1cc",
+          "nonce": "8237",
+          "kryptohash_hex": "49ec70c84dfdbd6fa700ae7d9e07c5f8ff1df734475d0d4403524002ca4b0500",
+          "max_difficulty": "12374",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": true },
+            { "difficulty": "3", "valid": true },
+            { "difficulty": "4", "valid": true },
+            { "difficulty": "16", "valid": true },
+            { "difficulty": "1000", "valid": true },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false },
+            { "difficulty": "12374", "valid": true },
+            { "difficulty": "12375", "valid": false }
+          ]
+        },
+        {
+          "note": "the epoch 0 solution replayed in epoch 1",
+          "height": 16384,
+          "epoch": 1,
+          "epoch_seed_hex": "630d101381b1bc08cd50735990ee9a449885fb44718e0930faaf48f1781a77d1",
+          "dataset_pairs": 73728,
+          "pow_hash_hex": "77828d98a3aeb9c4cfdae5f0fb06111c27323d48535e69747f8a95a0abb6c1cc",
+          "nonce": "18299",
+          "kryptohash_hex": "eb3d24c4c1131008c42e0d2bfd3fca35e77385a7ea4fce456c04c3770de06a78",
+          "max_difficulty": "2",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": true },
+            { "difficulty": "3", "valid": false },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        }
+      ]
+    },
+    {
+      "params": "STANDARD",
+      "cache_items": 262144,
+      "dataset_init_bytes": 2147483648,
+      "dataset_growth_bytes": 4194304,
+      "dataset_max_bytes": 12884901888,
+      "chain_seed_hex": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+      "cases": [
+        {
+          "note": "STANDARD parameters, epoch 0",
+          "height": 0,
+          "epoch": 0,
+          "epoch_seed_hex": "6bb12340fbd943edd38cb7ca21220f5034d8d171062adfeafe688fbf87c75ee5",
+          "dataset_pairs": 16777216,
+          "pow_hash_hex": "06111c27323d48535e69747f8a95a0abb6c1ccd7e2edf8030e19242f3a45505b",
+          "nonce": "7",
+          "kryptohash_hex": "3b96ebc27cf8b31079c5dd2d4fd0c467502158f359f5cdb46d19bff02f8388f9",
+          "max_difficulty": "1",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": false },
+            { "difficulty": "3", "valid": false },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        },
+        {
+          "note": "STANDARD parameters, last block of epoch 0",
+          "height": 16383,
+          "epoch": 0,
+          "epoch_seed_hex": "6bb12340fbd943edd38cb7ca21220f5034d8d171062adfeafe688fbf87c75ee5",
+          "dataset_pairs": 16777216,
+          "pow_hash_hex": "2b36414c57626d78838e99a4afbac5d0dbe6f1fc07121d28333e49545f6a7580",
+          "nonce": "18446744073709551614",
+          "kryptohash_hex": "46a18994fc542da686099a493a9cd615064ec3d54497203808028774da49c8c8",
+          "max_difficulty": "1",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": false },
+            { "difficulty": "3", "valid": false },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        },
+        {
+          "note": "STANDARD parameters, first block of epoch 1",
+          "height": 16384,
+          "epoch": 1,
+          "epoch_seed_hex": "74bbdf30f4985014b3dfbd6f6b986c4f6a8ad96a25e0e9c00a9340db0c12ee06",
+          "dataset_pairs": 16809984,
+          "pow_hash_hex": "2b36414c57626d78838e99a4afbac5d0dbe6f1fc07121d28333e49545f6a7580",
+          "nonce": "18446744073709551614",
+          "kryptohash_hex": "d117dbfca83364f8c43a146ca03b9a9e711d348741f52424add441a8aaeebc90",
+          "max_difficulty": "1",
+          "verify": [
+            { "difficulty": "1", "valid": true },
+            { "difficulty": "2", "valid": false },
+            { "difficulty": "3", "valid": false },
+            { "difficulty": "4", "valid": false },
+            { "difficulty": "16", "valid": false },
+            { "difficulty": "1000", "valid": false },
+            { "difficulty": "18446744073709551616", "valid": false },
+            { "difficulty": "340282366920938463463374607431768211455", "valid": false }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -58,6 +58,17 @@ most 113 such inputs fit in a 4 MiB block before any other overhead. Verifying
 one pair took about 2.3 ms on a fast core and 4.1 ms on a slow one; producing
 one took about 1.7 s.
 
+## Phase 3: core and local network
+
+| Item | Status | Evidence |
+|---|---|---|
+| `qubiqoin-crypto`: hashes, KDF, AEAD, KEM, PQ-DUAL-v1 | DONE | 38 tests pass in release (`cargo test --release -p qubiqoin-crypto`); negative cases for each single-component and cross-context forgery; vectors in `docs/spec/vectors/pqdual.json` |
+| `qubiqoin-pow`: KryptoHash, unchanged from upstream | DONE | 8 tests pass; outputs equal upstream's on vectors spanning an epoch boundary (`docs/spec/vectors/kryptohash.json`) |
+| CPU / CUDA / OpenCL agreement | DONE on one machine | RTX 4090, devnet parameters, epochs 0 and 1: 48 hashes per backend equal to CPU, plus 3,072 CUDA batch hashes. STANDARD (mainnet-size) parameters on GPU: NOT RUN |
+| `qubiqoin-core` consensus | IN PROGRESS | |
+| `qubiqoin-p2p` networking | IN PROGRESS | |
+| Store, node, miner, light client | NOT STARTED | |
+
 ## Later phases
 
 Specifications, consensus core, wallet, sites, audit and launch are
