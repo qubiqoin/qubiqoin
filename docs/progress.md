@@ -37,7 +37,8 @@ description of the upstream source it is derived from.
 | Known upstream findings recorded | DONE | `docs/known-reference-findings.md` |
 | R-1 / R-2 reward findings reproduced | NOT RUN | Needs the reward simulation; they stay OPEN until then |
 | Upstream ignored tests | NOT RUN | |
-| Local multi-node upstream devnet with a miner | NOT RUN | |
+| Local multi-node upstream devnet with a miner | DONE | 3 loopback nodes, 51 blocks, 0 hash mismatches, payouts and accounting identity checked, two crash-restart catch-ups; `docs/evidence/reference-devnet.md` |
+| Upstream graceful node shutdown, peer-book persistence, multi-miner forks and reorgs | NOT RUN | Listed under "What was NOT tested" in the same report |
 | Reference screenshots (wallet and site, both themes) | NOT RUN | |
 | Upstream Linux build | NOT RUN | |
 
