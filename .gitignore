@@ -5,6 +5,9 @@
 __pycache__/
 *.log
 
+# Generated brand-kit archive (rebuilt by tools/design/build_brand_kit.py)
+/design/dist/
+
 # Local working area: reference checkout, devnet data, scratch scripts.
 # Never committed.
 /.local/
