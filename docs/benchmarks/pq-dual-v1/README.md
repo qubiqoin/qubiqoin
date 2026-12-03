@@ -354,11 +354,58 @@ at p50 on a pinned E-core (8 samples). A
 transaction with several inputs pays this once per input unless signing is
 done in parallel.
 
+## Second host: the 8-vCPU seed server
+
+Added 2026-12-04. Same program, built on the host from the public repository
+at commit `3c19067` with `cargo build --release --locked`, run once by an
+unprivileged user. File: `seed1-linux-8vcpu.json`.
+
+| Field | Value |
+|---|---|
+| Host label | `seed1-linux-8vcpu` |
+| CPU | AMD EPYC 9355P, 8 vCPU (KVM guest; the physical host is shared and its load is unknown) |
+| RAM / OS | 31 GiB, Ubuntu 24.04.5, kernel 6.8 |
+| Target / toolchain | `x86_64-unknown-linux-gnu`, rustc 1.98.0 |
+| Run | one full run, exit code 0, 260.0 s, 0 correctness failures |
+
+Single thread, microseconds:
+
+| Operation | Iterations | min | p50 | p95 | p99 |
+|---|---:|---:|---:|---:|---:|
+| `ml_dsa_87.sign` | 2000 | 201.0 | 412.6 | 1109.4 | 1678.7 |
+| `ml_dsa_87.verify_valid` | 2000 | 168.9 | 191.5 | 248.5 | 257.6 |
+| `slh_dsa_shake_256s.keygen` | 40 | 149281.7 | 158900.7 | 181855.8 | 200004.6 |
+| `slh_dsa_shake_256s.sign` | 40 | 1873645.7 | 1963084.6 | 2107580.3 | 2139801.5 |
+| `slh_dsa_shake_256s.verify_valid` | 1000 | 2268.7 | 2900.9 | 3719.8 | 3919.3 |
+| `pair.sign` | 40 | 1873882.8 | 1963385.7 | 2108300.0 | 2140927.1 |
+| `pair.verify_valid` | 1000 | 2380.4 | 2667.8 | 3452.1 | 3793.3 |
+
+Worst rejection case: `pair.reject.slh_first.bad_ml`, p50 2695.3, p99 3678.7.
+
+Pair verifications per second on several threads (batch of 512, 5 rounds):
+
+| Threads | min | median | max |
+|---:|---:|---:|---:|
+| 1 | 333.3 | 357.8 | 362.9 |
+| 2 | 665.2 | 714.9 | 738.5 |
+| 4 | 1316.3 | 1387.0 | 1422.8 |
+| 8 | 1940.9 | 2086.5 | 2533.0 |
+
+Derived for this host, same method as above: one vCPU verifies 374.8
+single-signer inputs per second at p50; the 113-input upper bound of a 4 MiB
+block takes about 301 ms on one vCPU at p50, about 429 ms at p99, and about
+54 ms on all eight at the median batch rate. Producing one pair signature took
+1.96 s at p50.
+
+Reading the two hosts together: a full block of signatures verifies in well
+under one second on a single core of either machine, against a 60-second
+block target. Verification is not the constraint. Block space is: 113
+single-signer inputs per block at most.
+
 ## Limitations
 
-- **One machine.** A desktop i9-13900K. Results on weaker hardware, in
-  particular the 8-vCPU seed server, are **NOT RUN yet**. Block limits should
-  not be fixed from this file alone.
+- **Two machines, one run each.** A desktop i9-13900K and an 8-vCPU cloud
+  guest. Hardware weaker than these (older laptops, low-end VPS) is **NOT RUN**.
 - **One run.** The full benchmark was run once. There is no run-to-run
   variance estimate.
 - **The machine was not idle.** It was not otherwise idle-verified, a miner may

@@ -47,8 +47,10 @@ description of the upstream source it is derived from.
 | Item | Status | Evidence |
 |---|---|---|
 | PQ-DUAL-v1 cost measured on the development host | DONE | `docs/benchmarks/pq-dual-v1/README.md`; one run on a non-idle machine |
-| PQ-DUAL-v1 cost measured on the 8-vCPU seed host | NOT RUN | Required before weight and signature-cost limits are frozen |
-| Consensus specifications with vectors | NOT STARTED | |
+| PQ-DUAL-v1 cost measured on the 8-vCPU seed host | DONE | Same report, section "Second host"; one run |
+| Consensus specification v1 | IN PROGRESS | `docs/spec/consensus-v1.md` is a DRAFT; not frozen |
+| Independent reference implementation and vectors | IN PROGRESS | `tools/refimpl/` |
+| Design decision records | IN PROGRESS | `docs/decisions/` |
 
 Headline measurement, to be read with the limits in that report: one
 single-signer input carries 37,075 bytes of key and signature material, so at
