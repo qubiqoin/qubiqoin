@@ -1,0 +1,27 @@
+[package]
+name = "qubiqoin-store"
+description = "Chain storage and fork choice for QUBIQOIN"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+qubiqoin-crypto.workspace = true
+qubiqoin-core.workspace = true
+qubiqoin-pow.workspace = true
+redb.workspace = true
+sha3.workspace = true
+hex.workspace = true
+parking_lot.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+# Deterministic wallets, signed-transaction builders, the in-memory reference
+# state and the devnet miner.
+qubiqoin-core = { workspace = true, features = ["testutil"] }
+tempfile.workspace = true
+rayon.workspace = true

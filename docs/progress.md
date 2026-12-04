@@ -70,7 +70,9 @@ one took about 1.7 s.
 | `qubiqoin-p2p` networking: hardened transport, peer book, DHT, reconnection, local-only reputation | DONE (loopback) | 111 tests pass. 40 nodes that knew only one bootstrap address all filled 8 outbound slots; after the bootstrap node was killed all 39 refilled within about 2 s and a new 41st node given one survivor's address reached 9 peers |
 | `qubiqoin-p2p` not yet covered | NOT RUN | Anything beyond loopback (NAT, real DNS seeds, IPv6 sockets), Tor, Unix-only code paths, learning the external address from peers |
 | `qubiqoin-update`, `qubiqoin-release`, `qubiqoin-setup` | DONE (unit level) | 127 tests pass. No production key exists; without it the updater accepts nothing. Real install/uninstall and live downloads NOT RUN |
-| Store, node, miner, light client, wallet core | IN PROGRESS | |
+| `qubiqoin-store`: UTXO, names, filters, exact undo, fork choice, Full / Archive / Pruned modes, corruption recovery | DONE (devnet parameters) | 47 tests pass in release. A 1,100-block chain is replaced by a 1,150-block branch and back, with the state digest equal to a fresh store's each time (switch: about 0.6 s). Supply invariant verified from the tables after every block. Random single-bit damage across every table never panics and is never missed in consensus data. See `docs/spec/store.md` |
+| `qubiqoin-store` not yet covered | NOT RUN | A real process kill or power loss (simulated in memory only); mainnet parameters and large blocks; a fork below a pruned node's window through normal block processing |
+| Node, miner, light client, wallet core | IN PROGRESS | |
 
 ## Phase 5: design, websites, brand
 
