@@ -77,14 +77,20 @@ caddy version | head -1
 echo "--- local checks (Host header set, served from this machine)"
 failed=0
 for h in qubiqoin.com qubiqoin.org; do
+  # Plain HTTP is never served (QBQ-S-1): it is redirected to HTTPS ...
   code=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $h" http://127.0.0.1/ || true)
-  echo "http  $h -> ${code:-none}"
+  echo "http  $h -> ${code:-none} (expect 301)"
+  [ "$code" = 301 ] || failed=1
+  # ... except when Cloudflare states that the visitor's connection was HTTPS
+  # (its "Flexible" mode reaches the origin over plain HTTP).
+  code=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $h" -H 'Cf-Visitor: {"scheme":"https"}' http://127.0.0.1/ || true)
+  echo "http  $h as an HTTPS visitor behind Cloudflare -> ${code:-none} (expect 200)"
   [ "$code" = 200 ] || failed=1
   code=$(curl -sk -o /dev/null -w '%{http_code}' --resolve "$h:443:127.0.0.1" "https://$h/" || true)
-  echo "https $h -> ${code:-none}"
+  echo "https $h -> ${code:-none} (expect 200)"
   [ "$code" = 200 ] || failed=1
 done
-code=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: qubiqoin.com" http://127.0.0.1/this-page-does-not-exist || true)
+code=$(curl -sk -o /dev/null -w '%{http_code}' --resolve "qubiqoin.com:443:127.0.0.1" "https://qubiqoin.com/this-page-does-not-exist" || true)
 echo "missing page -> ${code:-none} (expect 404)"
 [ "$code" = 404 ] || failed=1
 echo "--- listening"
