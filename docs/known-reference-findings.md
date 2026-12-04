@@ -59,9 +59,9 @@ At 4, filling a block with hoarded shares no longer works, the residual
 timing advantage is about 3%, and a miner on a 30-second-slow link loses
 about 3% (on a 120-second-slow link, 59%).
 
-Nothing has been changed in the reward rules yet. The choice between the
-present window and a shorter one is the owner's and must be made before
-genesis is frozen.
+**Decided 2026-12-04: `SHARE_WINDOW = 4`** (`docs/decisions/0002-share-window-is-4-blocks.md`).
+R-1 is reduced to a measured residual of about 3%; the stuffing form of R-2
+no longer works. Neither is claimed to be eliminated.
 
 ## Arithmetic that must be preserved exactly
 

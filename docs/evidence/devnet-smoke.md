@@ -42,6 +42,16 @@ every process with the documented `stop` line on standard input.
 [PASS] peer book written on shutdown: nodes with a peer book: [0, 1, 2, 3]
 ```
 
+## Repeated after the share window changed to 4 blocks
+
+The share inclusion window is part of the genesis commitment, so decision
+0002 changed the devnet genesis (now `fabd4908f16cc2b3...`). The same driver
+was run again on 2026-12-04 with rebuilt binaries: **20 checks passed, 0
+failed**; 30 blocks in 59 s; restart catch-up in 0.6 s; a new node synced from
+one survivor in 0.5 s. The miner's log shows 930 accepted and 28 stale or
+rejected solutions, so shares are still being included in time with the
+shorter window on loopback. Latency on a real network is not covered.
+
 ## What this shows
 
 - The real miner obtains work from the real node, and its blocks and shares

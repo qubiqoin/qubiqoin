@@ -6,7 +6,8 @@ is a bug to be reported, not something to resolve by convenience. Numbers
 marked *(frozen at genesis)* become immutable when the genesis block is built.
 
 Derived from Genoryn Krypton. Proof of work, share rewards, emission,
-difficulty and the header MMR follow the upstream rules exactly; the upstream
+difficulty and the header MMR follow the upstream rules exactly, with one
+changed constant (the share inclusion window, section 8.6); the upstream
 shielded transaction system is replaced by the transparent one defined here.
 
 Everything here is consensus. Relay policy, wallet defaults and UI suggestions
@@ -452,10 +453,12 @@ an earlier transaction in the same block.
 
 ### 8.6 Shares
 
-Unchanged from upstream. A share `s` credited by a block at height `h` with
-parent hash `p` and difficulty `d`:
+As upstream, with one changed constant: the inclusion window is 4 blocks
+where upstream has 32 (decision 0002; a long window lets a miner time the
+release of its shares against the public pool balance). A share `s` credited
+by a block at height `h` with parent hash `p` and difficulty `d`:
 
-- `s.version & 0xFFFF == 1`; `1 <= s.height <= h`; `s.height + 32 > h`.
+- `s.version & 0xFFFF == 1`; `1 <= s.height <= h`; `s.height + 4 > h`.
 - Not credited before on this chain, and not the block's own header.
 - If `s.height == h`: `s.prev == p` and `s.difficulty == d`.
 - Otherwise: `s.prev` is the main-chain block at `s.height - 1`, `s` is not
@@ -707,7 +710,7 @@ algorithms) are committed by the versioned names in the final string and in
         u64(maturity),
         u64(payout_interval),
         u128(32),                         share ratio
-        u64(32),                          share window
+        u64(4),                           share window
         u128(8),                          pool spread
         u128(4),                          maximum share weight
         u64(256),                         shares per block

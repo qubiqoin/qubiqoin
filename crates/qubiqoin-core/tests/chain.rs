@@ -1215,12 +1215,14 @@ fn share_rules() {
     let fx = c.accept(&blk).unwrap();
     assert_eq!(fx.shares, vec![s4.hash()]);
     assert!(c.accounts.contains_key(&b));
-    // ... or by any block up to height 35 (s.height + 32 > h), not by block 36.
-    let mut c = at(&chain, 34);
+    // ... or by any block up to height 7 (s.height + 4 > h), not by block 8.
+    // The window is 4 blocks (decision 0002); upstream's was 32.
+    assert_eq!(qubiqoin_core::params::SHARE_WINDOW, 4);
+    let mut c = at(&chain, 6);
     let blk = c.mine_block(a, vec![s4.clone()], vec![]);
     assert_eq!(blk.shares.len(), 1);
     c.accept(&blk).unwrap();
-    let c = at(&chain, 35);
+    let c = at(&chain, 7);
     let mut blk = c.template_unchecked(a, vec![s4.clone()], vec![], c.next_timestamp());
     c.mine(&mut blk.header);
     assert_eq!(c.check(&blk), inv("share outside the inclusion window"));

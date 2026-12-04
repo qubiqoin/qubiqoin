@@ -327,12 +327,22 @@ pub const MEDIAN_TIME_WINDOW: usize = 11;
 /// Maximum seconds a block timestamp may lie in the future.
 pub const MAX_FUTURE_DRIFT: u64 = 300;
 
-// Proportional mining rewards (shares), unchanged from upstream.
+// Proportional mining rewards (shares). Unchanged from upstream except
+// SHARE_WINDOW, see below.
 /// A share needs 1/SHARE_RATIO of the block work: the network finds about this many
 /// shares per block, so every miner earns in proportion to its hashrate.
 pub const SHARE_RATIO: u128 = 32;
-/// A share may be included up to this many blocks after the block it was mined on.
-pub const SHARE_WINDOW: u64 = 32;
+/// A share may be credited by a block at height `h` only if
+/// `share.height + SHARE_WINDOW > h`.
+///
+/// Upstream uses 32. QUBIQOIN uses 4 (decision 0002): with a long window a
+/// miner can hold its shares back and publish them when the public reward
+/// pool is full, which was measured to pay 26 to 28 percent more than its
+/// hashrate share, and a large miner can fill one block with hoarded shares
+/// and take the whole pool. At 4 the measured residual is about 3 percent and
+/// stuffing no longer works; shorter windows let a large miner expire other
+/// miners' shares by leaving them out. See docs/research/reward-economics.md.
+pub const SHARE_WINDOW: u64 = 4;
 /// Each share is credited `pool * weight / (POOL_SPREAD * SHARE_RATIO * difficulty)`:
 /// the reward pool drains over about POOL_SPREAD blocks, independent of who mines.
 pub const POOL_SPREAD: u128 = 8;
@@ -540,7 +550,7 @@ mod tests {
                 &2u64.to_le_bytes(),
                 &4u64.to_le_bytes(),
                 &32u128.to_le_bytes(),
-                &32u64.to_le_bytes(),
+                &4u64.to_le_bytes(), // share window (decision 0002)
                 &8u128.to_le_bytes(),
                 &4u128.to_le_bytes(),
                 &256u64.to_le_bytes(),

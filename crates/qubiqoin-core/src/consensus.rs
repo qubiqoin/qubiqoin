@@ -191,7 +191,7 @@ pub fn check_share_context(
     if !s.version_is_valid() {
         return bad("unsupported share version");
     }
-    // 1 <= s.height <= h and s.height + 32 > h.
+    // 1 <= s.height <= h and s.height + SHARE_WINDOW > h.
     if s.height == 0 || s.height > sc.height || sc.height - s.height >= SHARE_WINDOW {
         return bad("share outside the inclusion window");
     }

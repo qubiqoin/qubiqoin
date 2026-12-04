@@ -279,7 +279,7 @@ class Shares(RefTestCase):
         share = self.share_at_tip(self.state)
         block, _ = build_block(self.state, GENESIS_TIME + 240, MINERS[1], (share,))
         new_state, _ = connect_block(self.state, block)
-        # The same header is still inside the 32-block window at the next height.
+        # The same header is still inside the 4-block window at the next height.
         self.assertRejects(
             "share-already-credited", build_block, new_state, GENESIS_TIME + 300, MINERS[0], (share,), exc=ValidationError
         )
@@ -310,16 +310,16 @@ class Shares(RefTestCase):
         reject("share-bad-difficulty", replace(uncle, difficulty=199))
         reject("share-bad-prev", replace(uncle, prev=self.state.headers[1].block_hash()))
 
-    def test_share_window_is_32_blocks(self) -> None:
+    def test_share_window_is_4_blocks(self) -> None:
         uncle = self.share_at_tip(replace(self.state, headers=self.state.headers[:2]))  # height 2
-        state, _ = mine(self.state, 30)  # tip 33
-        self.assertEqual(state.height, 33)
-        # Block 33 was the last that could credit a height-2 share (2 + 32 > 33); block 34 cannot.
+        state, _ = mine(self.state, 2)  # tip 5
+        self.assertEqual(state.height, 5)
+        # Block 5 was the last that could credit a height-2 share (2 + 4 > 5); block 6 cannot.
         self.assertRejects(
-            "share-too-old", build_block, state, GENESIS_TIME + 60 * 34, MINERS[1], (uncle,), exc=ValidationError
+            "share-too-old", build_block, state, GENESIS_TIME + 60 * 6, MINERS[1], (uncle,), exc=ValidationError
         )
-        earlier, _ = mine(self.state, 29)  # tip 32, next block 33
-        block, _ = build_block(earlier, GENESIS_TIME + 60 * 33, MINERS[0], (uncle,))
+        earlier, _ = mine(self.state, 1)  # tip 4, next block 5
+        block, _ = build_block(earlier, GENESIS_TIME + 60 * 5, MINERS[0], (uncle,))
         connect_block(earlier, block)
 
     def test_shares_must_be_ascending_in_the_body(self) -> None:

@@ -22,7 +22,7 @@ NAME_MAX_LEN = 32
 
 # Sections 8.6 and 10 (also committed by section 13)
 SHARE_RATIO = 32
-SHARE_WINDOW = 32
+SHARE_WINDOW = 4
 POOL_SPREAD = 8
 MAX_SHARE_WEIGHT = 4
 

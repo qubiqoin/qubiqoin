@@ -49,7 +49,7 @@ class GenesisPrev(RefTestCase):
             le(2, 8),  # maturity
             le(4, 8),  # payout interval
             le(32, 16),  # share ratio
-            le(32, 8),  # share window
+            le(4, 8),  # share window
             le(8, 16),  # pool spread
             le(4, 16),  # maximum share weight
             le(256, 8),  # shares per block
@@ -93,7 +93,7 @@ class GenesisPrev(RefTestCase):
             le(100, 8),
             le(360, 8),
             le(32, 16),
-            le(32, 8),
+            le(4, 8),  # share window
             le(8, 16),
             le(4, 16),
             le(256, 8),

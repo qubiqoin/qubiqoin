@@ -179,16 +179,17 @@ its miner a slice of the pool. Credits become eligible for payout 360 blocks
 after an account's first credit and mature 100 blocks after that. This is
 eligibility and maturity, not a promise of payment at fixed intervals.
 
-> [!WARNING]
-> **Known economic weakness, disclosed.** With everyone running the reference
-> software, reward is proportional to hashrate. Simulation of the current
-> rules shows it is not strategy-proof: a miner that delays publishing its
-> shares until the pool is full earns 18% to 28% more than its share of
-> hashrate, and a miner with about a quarter of the hashrate can take the
-> whole pool in one block. Shortening the share inclusion window from 32
-> blocks to 4 was measured to cut this to about 3%; that change is awaiting
-> the owner's decision before genesis.
-> [docs/research/reward-economics.md](docs/research/reward-economics.md).
+> [!NOTE]
+> **One reward rule differs from upstream, and why.** With everyone running
+> the reference software, reward is proportional to hashrate. The scheme is
+> not strategy-proof: under upstream's rule a miner that delays publishing
+> its shares until the pool is full was measured to earn 26% to 28% more than
+> its share of hashrate, and a large miner could take the whole pool in one
+> block. QUBIQOIN shortens the share inclusion window from 32 blocks to 4,
+> which was measured to cut the timing advantage to about 3% and to stop the
+> second attack. About 3% remains; the figures are lower bounds from
+> simulation. [Decision 0002](docs/decisions/0002-share-window-is-4-blocks.md),
+> [measurements](docs/research/reward-economics.md).
 
 ## The network: DNA
 
