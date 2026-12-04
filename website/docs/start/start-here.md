@@ -31,7 +31,7 @@ The simplest policy is one owner with one key bundle. Others are multisig, timel
 
 Blocks are found by proof of work with KryptoHash, on CPUs and GPUs, with a target of one block every 60 seconds. The difficulty is adjusted every block.
 
-Rewards are proportional by shares. A share is a header that meets a target 32 times easier than a block's. Each block adds its subsidy and fees to a reward pool, and every share credits its miner a slice of the pool. Credits are paid out by consensus: no pool operator is involved, and there is no coinbase transaction.
+Rewards are proportional when miners follow the reference software; see the [measured exceptions]({{doc:mining-economics}}). A share is a header that meets a target 32 times easier than a block's. Each block adds its subsidy and fees to a reward pool, and every share credits its miner a slice of the pool. Credits are paid out by consensus: no pool operator is involved, and there is no coinbase transaction.
 
 A payout becomes eligible 360 blocks after an account's first credit, is paid from a queue of at most 64 accounts per block, and can be spent 100 blocks later. Those are eligibility and maturity rules, not a promise of payment every six hours. See [How mining rewards work]({{org}}/docs/mining/how-rewards-work/).
 

@@ -2,7 +2,7 @@
 
 ## The short version
 
-Rewards are **proportional by shares**. You are credited for the work you prove, block by block, by consensus itself. A payout becomes **eligible** 360 blocks after your account's first credit, is then paid from a **queue**, and **matures** 100 blocks later. Eligibility and maturity are rules about block counts. They are not a promise of a payment every six hours.
+You are credited for the shares you prove, block by block, by consensus itself. Rewards are **proportional when miners follow the reference software**; see the [measured exceptions]({{doc:mining-economics}}): a miner that times the release of its shares earns about 18 percent more, and a miner with about a quarter of the hashrate can take the whole pool in one block. A payout becomes **eligible** 360 blocks after your account's first credit, is then paid from a **queue**, and **matures** 100 blocks later. Eligibility and maturity are rules about block counts. They are not a promise of a payment every six hours.
 
 ## Shares
 
@@ -47,7 +47,7 @@ Reward outputs are created by the consensus rules, not by a transaction, and min
 
 ## What to expect
 
-- With a fraction `s` of the network's hashrate you expect a fraction `s` of the subsidy and fees in the long run.
+- With a fraction `s` of the network's hashrate you expect a fraction `s` of the subsidy and fees in the long run, as long as every miner follows the reference software. If others time or hoard their shares, a miner on the reference software receives less than `s`.
 - In any short period the number of shares you find is random. A small miner can go a day without one. The [calculator]({{com}}/mining/#calculator) shows a range for this, from a Poisson model.
 - Difficulty, network hashrate and fees change. No estimate holds for long, and nothing here says mining covers its electricity.
 
@@ -60,11 +60,12 @@ The figures above are mainnet values. Test networks use shorter ones:
 | Payout eligibility (blocks) | 360 | 360 | 4 |
 | Reward maturity (blocks) | 100 | 20 | 2 |
 
-## Open questions
+## Measured exceptions
 
-The reward rules are taken from the upstream project unchanged, including its exact integer arithmetic. The upstream project itself reported two economic findings against them. They are recorded for QUBIQOIN as **open**:
+The reward rules are taken from the upstream project unchanged, including its exact integer arithmetic. The upstream project itself reported two economic findings against them. The QUBIQOIN project rebuilt the rules in a simulator and measured both:
 
-- **Share withholding.** Shares are credited when they are included, which upstream reports gives a miner that withholds shares an advantage of roughly 4 to 6 percent. That figure is upstream's, and has not been reproduced for QUBIQOIN.
-- **Excess share weight.** A block finder can inflate its own credit through share weight.
+- **Honest mining is proportional.** When every miner runs the reference software, miners with 0.1, 1, 10 and 50 percent of the hashrate each receive their fraction.
+- **Timing pays about 18 percent more.** A share is worth more when the pool is fuller, the pool balance is public, and a share may be held back for up to 31 blocks. A miner that publishes its shares only when the pool is high earns 15 to 20 percent more than its hashrate.
+- **About a quarter of the hashrate can take the whole pool.** A miner that large can save up 256 shares and place them in one of its own blocks, which pays out the entire pool.
 
-Neither has been reproduced by simulation or fixed here yet. No fix is claimed. They are to be examined before the reward rules are frozen at genesis.
+**Status: disclosed.** A change of the rule is being evaluated and is not decided. Nothing in the rules has been changed. The numbers and their limits are on [Measured reward economics]({{doc:mining-economics}}).

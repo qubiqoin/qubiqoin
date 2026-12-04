@@ -2,7 +2,7 @@
   <header class="page-head">
     <p class="eyebrow">KryptoHash proof of work</p>
     <h1 class="t-h1">How to mine QBQ on a CPU or GPU</h1>
-    <p class="t-lead">QUBIQOIN is a mineable post-quantum coin. Mining runs on ordinary processors and graphics cards, rewards are proportional by shares, and the protocol itself does the accounting a pool would do.</p>
+    <p class="t-lead">QUBIQOIN is a mineable post-quantum coin. Mining runs on ordinary processors and graphics cards, and the protocol itself does the accounting a pool would do. Rewards are proportional when miners follow the reference software; see the <a href="{{economics}}">measured exceptions</a>.</p>
   </header>
 
   {{#prelaunch}}
@@ -13,7 +13,7 @@
     <div class="section-head">
       <h2 class="t-h2" id="works-h">How mining works here</h2>
     </div>
-    <div class="grid cols-3">
+    <div class="grid cols-3 reveal">
       <article class="glass feature">
         <span class="tile">{{ic:chip}}</span>
         <h3 class="t-h3">CPU and GPU mining</h3>
@@ -21,14 +21,33 @@
       </article>
       <article class="glass feature">
         <span class="tile">{{ic:scale}}</span>
-        <h3 class="t-h3">Proportional by shares</h3>
+        <h3 class="t-h3">Credited by shares</h3>
         <p>A share is a hash that meets a target 32 times easier than a block's. Every block adds its subsidy and fees to a reward pool, and each share credits its miner a slice of it, whoever finds the block.</p>
       </article>
       <article class="glass feature">
         <span class="tile">{{ic:people}}</span>
         <h3 class="t-h3">No pool required</h3>
-        <p>Credits are kept by consensus, per payout address. A small miner is credited in proportion to its work without joining anyone, and no operator can withhold a payout.</p>
+        <p>Credits are kept by consensus, per payout address. A small miner is credited for its own shares without joining anyone, and no operator can withhold a payout.</p>
       </article>
+    </div>
+  </section>
+
+  <section class="section band tint" id="economics" aria-labelledby="eco-h">
+    <div class="band-bg" data-parallax aria-hidden="true"></div>
+    <div class="wrap-in diagram-row text-first">
+      <div class="stack">
+        <p class="eyebrow">Disclosed, not decided</p>
+        <h2 class="t-h2" id="eco-h">What the reward rules pay, as measured</h2>
+        <p>The project simulated its own reward rules before launch and publishes what it found, including what is not good.</p>
+        <ul class="plain-list">
+          <li><b>Honest mining is proportional.</b> When every miner runs the reference software, a miner's reward matches its fraction of the hashrate, from 0.1 percent to 50 percent.</li>
+          <li><b>Timing the release of shares earns about 18 percent more.</b> A miner that holds its shares back and publishes them when the pool is large is paid more than its hashrate, and the others are paid less.</li>
+          <li><b>About a quarter of the hashrate can take the whole pool.</b> A miner that large can fill one of its own blocks with hoarded shares and drain the reward pool in that block.</li>
+        </ul>
+        <p><b>Status:</b> disclosed. A change of the rule is being evaluated and is not decided. Nothing in the rules has been changed yet.</p>
+        <p><a class="more" href="{{economics}}">The measurements, with numbers{{ic:arrow}}</a></p>
+      </div>
+      {{diagram:reward-flow}}
     </div>
   </section>
 
@@ -36,7 +55,7 @@
     <div class="section-head">
       <p class="eyebrow">Calculator</p>
       <h2 class="t-h2" id="calc-h">QBQ mining calculator</h2>
-      <p>An expected amount with an honest range. Mining is probabilistic: the range comes from a Poisson model of the shares you would find, and reality is wider than the model. This is arithmetic, not advice, and it makes no statement about whether mining pays for its electricity. The live inputs are read from one DNA; DNA is what QUBIQOIN Network calls a node.</p>
+      <p>An expected amount with an honest range. Mining is probabilistic: the range comes from a Poisson model of the shares you would find, and reality is wider than the model. The model assumes that every miner follows the reference software. This is arithmetic, not advice, and it makes no statement about whether mining pays for its electricity. The live inputs are read from one DNA; DNA is what QUBIQOIN Network calls a node.</p>
     </div>
     <div class="glass calc">
       <form class="calc-form" id="calcForm" novalidate>
@@ -96,7 +115,7 @@
       <h2 class="t-h2" id="stages-h">Payout stages: eligibility, queue, maturity</h2>
       <p>These are rules about block counts. They say when a payout may happen and when it may be spent. They are not a promise of a payment every six hours.</p>
     </div>
-    <ol class="stages">
+    <ol class="stages reveal">
       <li class="glass">
         <p class="t-label">1. Eligibility</p>
         <p class="stage-n">360 <small>blocks</small></p>
@@ -113,21 +132,33 @@
         <p>A payout is a reward output created by consensus. It can be spent 100 blocks after the block that paid it, about 100 minutes at the target. Until then it is shown as immature.</p>
       </li>
     </ol>
-    <p class="t-small">The full rules, with what is still an open question, are in <a href="{{org}}/docs/mining/how-rewards-work/">How mining rewards work</a>. These figures are the mainnet values of the draft consensus specification.</p>
+    <p class="t-small">The full rules are in <a href="{{org}}/docs/mining/how-rewards-work/">How mining rewards work</a>. These figures are the mainnet values of the draft consensus specification.</p>
+  </section>
+
+  <hr class="rule">
+
+  <section class="section" id="schedule" aria-labelledby="em-h">
+    <div class="section-head">
+      <p class="eyebrow">Emission</p>
+      <h2 class="t-h2" id="em-h">The halving schedule</h2>
+      <p>The block subsidy starts at 5 QBQ and halves every 2,100,000 blocks, about four years at the 60-second target. The bars are the consensus formula itself, not a forecast: nothing about price or demand is drawn.</p>
+    </div>
+    {{emission}}
+    <p class="t-small">Every era, to the last qubit: <a href="{{org}}/docs/monetary-policy/supply-schedule/">the supply schedule</a>.</p>
   </section>
 
   <section class="section" aria-labelledby="start-h">
     <div class="grid cols-2">
-      <div class="glass pad stack">
+      <div class="glass pad stack lift">
         <h2 class="t-h3" id="start-h">How to start mining QBQ</h2>
         {{#prelaunch}}<p>You cannot start yet. When the first release is published, mining starts from the wallet: download it, create and back up a wallet, then start the miner on your CPU or GPU.</p>{{/prelaunch}}
         {{#launched}}<p>Download the wallet, create and back up a wallet, then start the miner on your CPU or GPU.</p>{{/launched}}
-        <p>Platforms: Windows, Linux and Hive OS. The exact steps and miner flags are documented with the release they belong to.</p>
+        <p>Platforms: Windows, Linux and Hive OS. The miner's flags, states and events are in the <a href="{{org}}/docs/mining/miner-reference/">miner reference</a>; the installation steps are documented with the release they belong to.</p>
         <div class="btn-row"><a class="btn btn-primary" href="{{org}}/start/">Get started</a><a class="btn" href="{{org}}/download/">{{ic:download}}Downloads</a></div>
       </div>
-      <div class="glass pad stack">
+      <div class="glass pad stack lift">
         <h2 class="t-h3">What this page will not tell you</h2>
-        <p>It lists no device hashrates, because none has been measured for QUBIQOIN with a source that can be named.</p>
+        <p>It lists no devices in the calculator. The only hashrates measured so far are single runs on one machine; they are published with their method in the <a href="{{org}}/docs/mining/hardware/">hardware documentation</a> and are not a prediction for other hardware.</p>
         <p>It does not say what QBQ is worth unless the internal market has a reference price backed by sufficient verified trades, and it never says what QBQ will be worth.</p>
         <p>It does not say that mining covers your costs. Only your own hardware, electricity price and the network's hashrate decide that.</p>
       </div>

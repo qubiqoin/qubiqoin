@@ -86,7 +86,9 @@ one took about 1.7 s.
 | Item | Status | Evidence |
 |---|---|---|
 | Brand kit and shared design tokens | DONE | `design/`, `docs/design.md`; contrast checker: 182 pairings, 0 failures |
-| Both websites built | DONE | `website/`; 35 pages; `website/dev/check.py`: 0 problems; 36 calculator tests pass |
+| Both websites built | DONE | `website/`; 142 pages (13 on .com, 129 on .org); `website/dev/check.py`: 0 problems, including 81 numbers in the docs compared with the consensus specification; 36 calculator tests pass |
+| Documentation portal | DONE (117 pages, 14 collections) | Sidebar, search, breadcrumbs. Written from the specifications; protocol pages quote the spec verbatim. Hand-written explanatory pages have not had a second reader. Three guides remain stubs until the software exists: install, wallet handbook, run a Full DNA |
+| Header menus with icons, 3D coin, 3D DNA Map, 3D emission chart | DONE | Own WebGL code, no library. With low effects or reduced motion no WebGL context is created (measured). Verified live under the strict CSP in Edge only |
 | Pre-launch sites deployed | DONE | https://qubiqoin.com and https://qubiqoin.org answer 200 through Cloudflare with the CSP header; unknown paths answer 404. Origin: Caddy on the seed host, `deploy/server/03-web.sh` |
 | Origin certificate and Cloudflare "Full (strict)" | BLOCKED | Needs access to the Cloudflare zones. The origin currently uses Caddy's internal certificate |
 | `api.qubiqoin.com` | NOT STARTED | No node exists yet, so every live widget correctly shows "Network data unavailable" |

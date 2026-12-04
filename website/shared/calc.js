@@ -12,15 +12,18 @@
        rounded DOWN to whole qubit; it is not a ledger amount and not a promise.
 
    The model behind estimate()
-     * Rewards are proportional by shares. A share is a header that meets a target 32 times
-       easier than the block target, so the network finds about 32 shares per block.
+     * Every miner is assumed to follow the reference software. Then rewards are proportional
+       to hashrate (measured: docs/research/reward-economics.md). A miner that times or hoards
+       its shares is paid more than this model says, and the others less; that is not modelled.
+     * A share is a header that meets a target 32 times easier than the block target, so the
+       network finds about 32 shares per block.
      * In the long run the reward pool pays out what flows into it (subsidy plus fees), so a
        miner with fraction s of the network's hashrate expects fraction s of that flow.
      * The number of shares one miner finds in a period is modelled as a Poisson variable.
        The range returned is the central interval of that distribution (90 % by default),
        each share valued at (subsidy + fees) / 32.
      * Not modelled: changes in difficulty, network hashrate or fees during the period, the
-       state of the reward pool, stale shares, hardware faults, and the open questions about
+       state of the reward pool, stale shares, hardware faults, and the measured findings about
        the reward rules recorded in docs/known-reference-findings.md (R-1, R-2). */
 
 export const QUBIT_PER_QBQ = 100_000_000;

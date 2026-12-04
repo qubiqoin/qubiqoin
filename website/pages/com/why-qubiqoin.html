@@ -18,7 +18,7 @@
     <p>The genesis block creates no coins. There is no premine, no founder allocation and no developer tax: every QBQ is issued to miners by a schedule of 5 QBQ per block that halves every 2,100,000 blocks, towards a nominal cap of 21,000,000.</p>
 
     <h3>4. Mining without a mandatory pool</h3>
-    <p>QUBIQOIN is a mineable post-quantum coin for CPUs and GPUs. Rewards are proportional by shares and the accounting is done by consensus, so a small miner is credited for its work without handing control to a pool operator.</p>
+    <p>QUBIQOIN is a mineable post-quantum coin for CPUs and GPUs. The accounting is done by consensus, so a small miner is credited for its own shares without handing control to a pool operator. Rewards are proportional when miners follow the reference software; see the <a href="{{economics}}">measured exceptions</a>: a miner that times its shares is paid more, and a large one can drain the pool. A rule change is being evaluated and is not decided.</p>
 
     <h3>5. One coin and a small contract language</h3>
     <p>There are no tokens, no NFTs and no smart-contract platform. Contracts are Bitcoin-style policies: payment, multisig, timelock, hash timelock, inheritance and escrow. Every branch of every policy needs signatures, so there is little to get wrong. Readable names are provided by Q-ID, inside consensus.</p>
@@ -31,9 +31,14 @@
         <tr><td data-label="Choice">Transparent ledger</td><td data-label="What you get">Supply and payments anyone can verify</td><td data-label="What you pay">No privacy: balances and payment history are public and permanent</td></tr>
         <tr><td data-label="Choice">No premine</td><td data-label="What you get">Nobody starts with coins they did not mine</td><td data-label="What you pay">No treasury: development is not funded by the protocol</td></tr>
         <tr><td data-label="Choice">Proof of work</td><td data-label="What you get">Open participation, issuance by measurable work</td><td data-label="What you pay">Electricity, and security that depends on how widely mining is spread</td></tr>
+        <tr><td data-label="Choice">Reward pool in consensus</td><td data-label="What you get">No pool operator, steady credits for small miners</td><td data-label="What you pay">Measured weaknesses: timing shares pays about 18 percent more, and about a quarter of the hashrate can take the whole pool in one block</td></tr>
         <tr><td data-label="Choice">Small contract language</td><td data-label="What you get">Few ways for a contract to fail</td><td data-label="What you pay">No programmable applications on chain</td></tr>
       </tbody>
     </table></div>
+
+    <h2 id="compare">Next to Bitcoin's design</h2>
+    <p>Design facts only. Bitcoin has run since 2009{{#prelaunch}}, and this network does not exist yet{{/prelaunch}}{{#launched}}, and QUBIQOIN is new{{/launched}}, so this table says nothing about which is safer to hold.</p>
+    {{compare}}
 
     <h2 id="not-for">Who it is not for</h2>
     <ul>

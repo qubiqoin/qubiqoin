@@ -35,7 +35,7 @@ At the target of 60 seconds, 2,100,000 blocks take about four years. Real block 
 
 ## Where the subsidy goes
 
-The subsidy of a block and all fees of its transactions enter the **reward pool**. Miners are credited from the pool in proportion to their shares, and credits are paid out as reward outputs. There is no coinbase transaction. See [How mining rewards work]({{org}}/docs/mining/how-rewards-work/).
+The subsidy of a block and all fees of its transactions enter the **reward pool**. Each share a block records credits its miner a slice of the pool, and credits are paid out as reward outputs. Rewards are proportional when miners follow the reference software; see the [measured exceptions]({{doc:mining-economics}}). There is no coinbase transaction. See [How mining rewards work]({{org}}/docs/mining/how-rewards-work/).
 
 ## Fees are not burned
 

@@ -24,26 +24,43 @@
   <section class="section" id="map" aria-labelledby="map-h">
     <div class="section-head">
       <h2 class="t-h2" id="map-h">DNA Map</h2>
-      <p>Where observed DNA are, to a rounded position. The same information is in the table under the map, so nothing depends on seeing the picture.</p>
+      <p>Where observed DNA are, to a rounded position, in three forms of the same data: a flat map, a globe and a table. Nothing depends on seeing a picture: the table has everything the maps show.</p>
     </div>
-    <div class="glass map-box">
-      <div id="dnaMap"></div>
-      <ul class="map-legend" aria-label="Legend">
-        <li><span class="dot on" aria-hidden="true"></span>Position with a connected DNA</li>
-        <li><span class="dot off" aria-hidden="true"></span>Position with only stale or offline DNA</li>
-        <li>A number counts the DNA at one rounded position</li>
-      </ul>
-    </div>
-    <p class="t-small" id="dnaNote">{{#prelaunch}}No DNA is drawn: the network has not launched.{{/prelaunch}}{{#launched}}The map is drawn from live data.{{/launched}}</p>
-
-    <h3 class="t-h3">Observed DNA</h3>
-    <div id="dnaTable">
-      <div class="state-box" role="status">
-        <h4 class="t-h3">Network data unavailable</h4>
-        {{#prelaunch}}<p>Pre-launch: there is no DNA to list yet.</p>{{/prelaunch}}
-        {{#launched}}<p>The list is read live. If this message stays, the DNA that serves this site did not answer.</p>{{/launched}}
+    <div class="glass map-box" data-map-views>
+      <div class="map-bar">
+        <div class="seg" role="group" aria-label="View of the DNA Map">
+          <button type="button" data-map-view="2d" aria-pressed="false">2D</button>
+          <button type="button" data-map-view="3d" aria-pressed="false">3D</button>
+          <button type="button" data-map-view="table" aria-pressed="false">Table</button>
+        </div>
+        <ul class="map-legend" aria-label="Legend">
+          <li><span class="dot on" aria-hidden="true"></span>Connected DNA</li>
+          <li><span class="dot off" aria-hidden="true"></span>Only stale or offline DNA</li>
+        </ul>
+      </div>
+      <div class="map-panel" data-map-panel="2d">
+        <div id="dnaMap"></div>
+        <p class="t-caption">A number counts the DNA at one rounded position. DNA without a known location are not drawn on the flat map.</p>
+      </div>
+      <div class="map-panel map-panel-3d" data-map-panel="3d">
+        <div class="globe-stage">
+          <canvas id="dnaGlobe" class="globe" tabindex="0" role="img" aria-label="Globe with the rounded positions of observed DNA. Turn it by dragging or with the arrow keys. The same data is in the 2D view and in the table."></canvas>
+        </div>
+        <p class="t-caption" id="dnaGlobeNote">The globe needs WebGL. Without it, the 2D view and the table show the same data.</p>
+        <p class="t-caption">DNA whose location is not known sit on the outer ring, not on a guessed place.</p>
+      </div>
+      <div class="map-panel" data-map-panel="table">
+        <h3 class="t-h3">Observed DNA</h3>
+        <div id="dnaTable">
+          <div class="state-box" role="status">
+            <h4 class="t-h3">Network data unavailable</h4>
+            {{#prelaunch}}<p>Pre-launch: there is no DNA to list yet.</p>{{/prelaunch}}
+            {{#launched}}<p>The list is read live. If this message stays, the DNA that serves this site did not answer.</p>{{/launched}}
+          </div>
+        </div>
       </div>
     </div>
+    <p class="t-small" id="dnaNote">{{#prelaunch}}No DNA is drawn: the network has not launched.{{/prelaunch}}{{#launched}}The map is drawn from live data.{{/launched}}</p>
   </section>
 
   <section class="section" aria-labelledby="run-h">

@@ -123,6 +123,7 @@ if (form) {
     assumed.push(live.fees === null ? "no fees (live fee data unavailable)" : "recent fees of " + qbq(live.fees) + " per block");
     assumed.push("one block every 60 seconds, the target the difficulty steers to");
     assumed.push("your hashrate added to the network hashrate you see above");
+    assumed.push("every miner following the reference software (rewards are proportional only then)");
     const next = info ? nextHalvingHeight(height) : null;
     const valueHead = price.usable ? html`<th scope="col" class="num">Value of expected</th>` : "";
     const valueNote = price.usable

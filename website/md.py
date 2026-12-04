@@ -51,15 +51,74 @@ def _cells(line):
     return [c.strip() for c in re.split(r"(?<!\\)\|", line)]
 
 
-def render(text, link=None, base_level=1, skip_title=True):
+def plain(text):
+    """Inline Markdown as plain text (for tables of contents and search)."""
+    t = re.sub(r"`([^`]*)`", r"\1", text)
+    t = re.sub(r"\*\*([^*]+)\*\*", r"\1", t)
+    t = re.sub(r"\[([^\]]+)\]\([^)\s]+\)", r"\1", t)
+    return t.replace("\\|", "|").strip()
+
+
+def section(text, heading, drop_heading=True):
+    """The part of a Markdown document under the heading with exactly this text: from that
+    heading to the next heading of the same or a higher level. None if there is no such heading."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    start = level = None
+    fence = False
+    for i, line in enumerate(lines):
+        if line.startswith("```"):
+            fence = not fence
+        if fence:
+            continue
+        m = re.match(r"^(#{1,6})\s+(.*?)\s*$", line)
+        if not m:
+            continue
+        if start is None:
+            if plain(m.group(2)) == plain(heading):
+                start, level = i, len(m.group(1))
+        elif len(m.group(1)) <= level:
+            return "\n".join(lines[start + (1 if drop_heading else 0):i]).strip("\n")
+    if start is None:
+        return None
+    return "\n".join(lines[start + (1 if drop_heading else 0):]).strip("\n")
+
+
+def tables(text):
+    """The pipe tables of a Markdown text, each as its source lines."""
+    out, cur = [], []
+    for line in text.split("\n"):
+        if line.lstrip().startswith("|"):
+            cur.append(line)
+        elif cur:
+            out.append("\n".join(cur))
+            cur = []
+    if cur:
+        out.append("\n".join(cur))
+    return out
+
+
+def shift(text, by):
+    """The same Markdown with every heading `by` levels deeper (never beyond level 6)."""
+    out, fence = [], False
+    for line in text.split("\n"):
+        if line.startswith("```"):
+            fence = not fence
+        m = None if fence else re.match(r"^(#{1,6})(\s+.*)$", line)
+        out.append("#" * max(1, min(6, len(m.group(1)) + by)) + m.group(2) if m else line)
+    return "\n".join(out)
+
+
+def render(text, link=None, base_level=1, skip_title=True, toc=None, anchors=False, ids=None):
     """Markdown to HTML. `link` maps a link target to the one to write. Headings are shifted
     so that "#" becomes <h{base_level}>; with skip_title the first "# " line is dropped (the
-    page template writes the page's single H1)."""
+    page template writes the page's single H1). With `toc` (a list), every heading is appended
+    to it as (level, id, plain text). With `anchors`, every heading carries a permanent link
+    to itself. `ids` may hold ids that are already taken on the page."""
     lines = text.replace("\r\n", "\n").split("\n")
-    out, i, n, seen, title_done = [], 0, len(lines), {}, not skip_title
+    out, i, n, seen, title_done = [], 0, len(lines), (ids if ids is not None else {}), not skip_title
 
     def heading_id(t):
-        s = slug(t)
+        s = slug(plain(t))
         seen[s] = seen.get(s, 0) + 1
         return s if seen[s] == 1 else f"{s}-{seen[s]}"
 
@@ -104,7 +163,11 @@ def render(text, link=None, base_level=1, skip_title=True):
                 continue
             level = min(6, level + base_level - 1)
             body = _inline(m.group(2).strip(), link)
-            out.append(f'<h{level} id="{heading_id(m.group(2))}">{body}</h{level}>')
+            hid = heading_id(m.group(2))
+            if toc is not None:
+                toc.append((level, hid, plain(m.group(2))))
+            mark = (f'<a class="anchor" href="#{hid}" aria-label="Permanent link to this section">#</a>' if anchors else "")
+            out.append(f'<h{level} id="{hid}">{body}{mark}</h{level}>')
             continue
         if line.lstrip().startswith("|") and i + 1 < n and re.match(r"^\s*\|?\s*:?-{2,}", lines[i + 1]):
             head = _cells(line)

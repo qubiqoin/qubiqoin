@@ -76,7 +76,14 @@ GROUPS = [
                         "See <a href=\"{{com}}/mining/\">Mining</a> and <a href=\"{{org}}/start/\">Get started</a>."}),
         ("Do I need a mining pool?",
          "The protocol does not require one. Each block adds its subsidy and fees to a reward pool held by consensus, and miners are "
-         "credited in proportion to the shares they submit."),
+         "credited for the shares they submit. Rewards are proportional when miners follow the reference software; see the "
+         "<a href=\"{{org}}/docs/mining/reward-economics/\">measured exceptions</a>."),
+        ("Are mining rewards always proportional to hashrate?",
+         "No. They are proportional when every miner runs the reference software. The project's own simulation found two exceptions: "
+         "a miner that times the release of its shares earns about 18 percent more than its hashrate, and a miner with about a quarter "
+         "of the hashrate can take the whole reward pool by filling one of its blocks with hoarded shares. This is disclosed, a rule "
+         "change is being evaluated, and nothing is decided yet. See "
+         "<a href=\"{{org}}/docs/mining/reward-economics/\">measured reward economics</a>."),
         ("When are mining rewards paid?",
          "A payout becomes eligible 360 blocks after an account's first credit. Eligible accounts are paid oldest first, at most 64 per "
          "block, and a paid reward can be spent after 100 more blocks. Those are eligibility and maturity rules, not a promise of a "

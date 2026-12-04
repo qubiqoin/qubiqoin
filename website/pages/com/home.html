@@ -1,15 +1,19 @@
-<section class="hero" aria-labelledby="hero-h">
-  <div class="wrap hero-grid">
-    <div class="hero-copy">
-      <p class="eyebrow">Open money. Built to endure.</p>
-      <h1 id="hero-h">QUBIQOIN: a mineable <span class="accent">post-quantum cryptocurrency</span></h1>
-      <p class="t-lead">QBQ is a transparent, quantum-resistant coin with its own network. Every spend carries two post-quantum signatures, ML-DSA and SLH-DSA, and consensus requires both.</p>
-      <div class="hero-cta">
-        <a class="btn btn-primary btn-lg" href="{{org}}/download/">{{ic:download}}Download the wallet</a>
-        <a class="btn btn-lg" href="/market/">{{ic:chart}}Explore the market</a>
+<section class="hero band" aria-labelledby="hero-h">
+  <div class="band-bg" data-parallax aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="hero-top">
+      <div class="hero-copy">
+        <p class="eyebrow">Open money. Built to endure.</p>
+        <h1 id="hero-h">QUBIQOIN: a mineable <span class="accent">post-quantum cryptocurrency</span></h1>
+        <p class="t-lead">QBQ is a transparent, quantum-resistant coin with its own network. Every spend carries two post-quantum signatures, ML-DSA and SLH-DSA, and consensus requires both.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="{{org}}/download/">{{ic:download}}Download the wallet</a>
+          <a class="btn btn-lg" href="/market/">{{ic:chart}}Explore the market</a>
+        </div>
       </div>
+      {{coin}}
     </div>
-    <div class="hero-side">
+    <div class="hero-cards">
       {{price_card}}
       {{net_card}}
     </div>
@@ -18,12 +22,14 @@
 
 <section class="section tight" aria-labelledby="facts-h">
   <div class="wrap">
-    <h2 class="sr-only" id="facts-h">Monetary facts</h2>
-    <dl class="facts">
+    <h2 class="t-label glance-h" id="facts-h">At a glance</h2>
+    <dl class="facts six">
       <div><dt>nominal cap, in QBQ</dt><dd>21,000,000</dd></div>
       <div><dt>per block, halving every 2,100,000 blocks</dt><dd>5 QBQ</dd></div>
-      <div><dt>block target</dt><dd>60 seconds</dd></div>
+      <div><dt>block target</dt><dd>60 <small>seconds</small></dd></div>
+      <div><dt>signatures on every spend, both required</dt><dd>2</dd></div>
       <div><dt>premine and founder allocation</dt><dd>None</dd></div>
+      <div><dt>ledger: amounts and addresses visible</dt><dd>Public</dd></div>
     </dl>
   </div>
 </section>
@@ -36,9 +42,11 @@
       {{#prelaunch}}<p>The network has not launched yet. These are the steps as they will be; each one links to what exists today.</p>{{/prelaunch}}
       {{#launched}}<p>Each step links to its guide.</p>{{/launched}}
     </div>
-    {{steps}}
+    <div class="reveal">{{steps}}</div>
   </div>
 </section>
+
+<div class="wrap"><p class="divider" role="presentation">{{ic:q}}</p></div>
 
 <section class="section" aria-labelledby="what-h">
   <div class="wrap">
@@ -47,7 +55,7 @@
       <h2 class="t-h2" id="what-h">A quantum-resistant coin with plain rules</h2>
       <p>One coin, one public ledger, proof-of-work mining and a small set of Bitcoin-style contracts. Nothing else.</p>
     </div>
-    <div class="grid cols-3">
+    <div class="grid cols-3 reveal">
       <article class="glass feature">
         <span class="tile">{{ic:shield}}</span>
         <h3 class="t-h3">Two signatures on every spend</h3>
@@ -69,22 +77,48 @@
       <article class="glass feature">
         <span class="tile">{{ic:chip}}</span>
         <h3 class="t-h3">CPU and GPU mining</h3>
-        <p>KryptoHash proof of work runs on processors and graphics cards. Rewards are proportional by shares, credited by consensus, so no pool is required.</p>
+        <p>KryptoHash proof of work runs on processors and graphics cards. Consensus credits shares itself, so no pool is required. Rewards are proportional when miners follow the reference software; see the <a href="{{economics}}">measured exceptions</a>.</p>
         <a class="more" href="/mining/">How to mine QBQ{{ic:arrow}}</a>
       </article>
       <article class="glass feature">
-        <span class="tile">{{ic:tag}}</span>
+        <span class="tile">{{ic:q}}</span>
         <h3 class="t-h3">Q-ID names</h3>
         <p>A name such as <code>alex.q</code> can stand for an address. Names are records in consensus, owned by a key, not tokens and not run by a company.</p>
         <a class="more" href="/q-id/">About Q-ID{{ic:arrow}}</a>
       </article>
       <article class="glass feature">
-        <span class="tile">{{ic:node}}</span>
+        <span class="tile">{{ic:nodes}}</span>
         <h3 class="t-h3">Run a DNA</h3>
         <p>DNA is what QUBIQOIN Network calls a node. A Full DNA checks every rule itself; a Light DNA checks headers and proofs. Nobody needs permission to run one.</p>
         <a class="more" href="/network/">Network status and DNA Map{{ic:arrow}}</a>
       </article>
     </div>
+  </div>
+</section>
+
+<section class="section band tint" aria-labelledby="dual-h">
+  <div class="band-bg" data-parallax aria-hidden="true"></div>
+  <div class="wrap diagram-row text-first">
+    <div class="stack">
+      <p class="eyebrow">PQ-DUAL-v1</p>
+      <h2 class="t-h2" id="dual-h">Two different kinds of mathematics behind every spend</h2>
+      <p>ML-DSA-87 rests on lattices. SLH-DSA-SHAKE-256s rests only on hash functions. They fail in different ways, so a break of one family does not open a wallet: consensus accepts a spend only when both signatures verify.</p>
+      <p>The price is size and time. One authorization is 37,078 bytes, a block holds at most 113 of them, and signing takes about two seconds. The project states that cost instead of hiding it.</p>
+      <p>Quantum-resistant does not mean proven safe forever. Both algorithms are NIST standards, and both are young compared with the elliptic curves they replace.</p>
+      <p><a class="more" href="{{org}}/docs/post-quantum-security/">The post-quantum documentation{{ic:arrow}}</a></p>
+    </div>
+    {{diagram:pq-dual}}
+  </div>
+</section>
+
+<section class="section" aria-labelledby="cmp-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Side by side</p>
+      <h2 class="t-h2" id="cmp-h">QUBIQOIN next to Bitcoin's design</h2>
+      <p>Design facts only. Bitcoin has run since 2009{{#prelaunch}}, and this network does not exist yet{{/prelaunch}}{{#launched}}, and QUBIQOIN is new{{/launched}}: a table of parameters says nothing about which is safer to hold.</p>
+    </div>
+    {{compare}}
   </div>
 </section>
 
@@ -95,14 +129,14 @@
       <h2 class="t-h2" id="honest-h">What is true today</h2>
     </div>
     <div class="grid cols-2">
-      <div class="glass pad stack">
+      <div class="glass pad stack lift">
         <h3 class="t-h3">Status</h3>
         {{#prelaunch}}<p><b>Pre-launch.</b> The QUBIQOIN Network has not launched. No QBQ exists, and nothing can be mined, bought or sold.</p>{{/prelaunch}}
         {{#launched}}<p>The network is running. Live figures are on the <a href="/network/">network page</a>.</p>{{/launched}}
         <p><b>Internally reviewed, not independently audited.</b> No outside party has audited the protocol or the software.</p>
         <p>QBQ is not listed on any exchange, and this site promises no listing and predicts no price.</p>
       </div>
-      <div class="glass pad stack">
+      <div class="glass pad stack lift">
         <h3 class="t-h3">What QUBIQOIN does not do</h3>
         <p>It does not hide amounts or addresses. It has no tokens, no NFTs and no smart-contract platform.</p>
         <p>Two large signatures make transactions big: a single-signer input is about 37 kB, so a block holds at most 113 of them, and signing one takes about 2 seconds.</p>
@@ -114,11 +148,11 @@
 
 <section class="section" aria-labelledby="next-h">
   <div class="wrap">
-    <div class="glass pad stack">
+    <div class="glass pad stack layered">
       <h2 class="t-h2" id="next-h">Read the rules, then decide</h2>
       <p class="t-lead">The protocol is specified in the open and the code is licensed under MIT OR Apache-2.0.</p>
       <div class="btn-row">
-        <a class="btn btn-primary" href="{{org}}/docs/start-here/">{{ic:doc}}Start with the documentation</a>
+        <a class="btn btn-primary" href="{{org}}/docs/start-here/">{{ic:book}}Start with the documentation</a>
         <a class="btn" href="/faq/">Questions and answers</a>
         <a class="btn" href="{{repo}}" rel="noopener">{{ic:code}}Source code on GitHub</a>
       </div>

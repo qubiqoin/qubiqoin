@@ -1,0 +1,145 @@
+"""Constants of the protocol, read from docs/spec/consensus-v1.md. Python standard library only.
+
+The specification is the source of truth. build.py takes every number it generates (the era
+table, the limits, the emission visual) from here, and dev/check.py compares the numbers that
+the hand-written documentation quotes with the same values. Nothing in this file is a second
+copy of a constant: each value is parsed out of the specification text, and parsing stops
+the build if the text no longer has the expected shape.
+"""
+import pathlib
+import re
+
+SPEC = pathlib.Path(__file__).resolve().parent.parent / "docs" / "spec" / "consensus-v1.md"
+
+
+class SpecError(RuntimeError):
+    pass
+
+
+def _int(text):
+    return int(text.replace(",", "").replace("_", ""))
+
+
+def _find(text, pattern, what, group=1):
+    m = re.search(pattern, text, re.S)
+    if not m:
+        raise SpecError(f"consensus-v1.md: cannot find {what}")
+    return m.group(group)
+
+
+def _table_row(text, label):
+    m = re.search(r"^\|\s*" + re.escape(label) + r"\s*\|(.+)\|\s*$", text, re.M)
+    if not m:
+        raise SpecError(f"consensus-v1.md: no table row '{label}'")
+    return [c.strip() for c in m.group(1).split("|")]
+
+
+def load(path=SPEC):
+    t = pathlib.Path(path).read_text(encoding="utf-8")
+    c = {}
+    c["qubit_per_qbq"] = _int(_find(t, r"1 QBQ = ([\d,]+) qubit", "the unit"))
+    c["max_supply"] = _int(_find(t, r"MAX_SUPPLY = ([\d,]+)`? qubit", "MAX_SUPPLY"))
+    c["initial_subsidy"] = _int(_find(t, r"= ([\d,]+) >> \(\(h - 1\) / [\d,]+\)", "the initial subsidy"))
+    c["halving_interval"] = _int(_find(t, r"= [\d,]+ >> \(\(h - 1\) / ([\d,]+)\)", "the halving interval"))
+    c["subsidy_eras"] = _int(_find(t, r"if \(h - 1\) / [\d,]+ >= (\d+)", "the era at which the subsidy is zero"))
+    c["total_issuance"] = _int(_find(t, r"Total issuance is ([\d,]+) qubit", "the total issuance"))
+    c["total_issuance_qbq"] = _find(t, r"Total issuance is [\d,]+ qubit \(([\d,.]+) QBQ\)", "the total issuance in QBQ")
+    c["last_subsidy_height"] = _int(_find(t, r"last\s+non-zero subsidy is at height ([\d,]+)", "the last subsidy height"))
+    c["key_bundle_bytes"] = _int(_find(t, r"slh_pk \[64\]\s+\((\d+) bytes\)", "the key bundle size"))
+    c["ml_pk_bytes"] = _int(_find(t, r"ml_pk \[(\d+)\]", "the ML-DSA public key size"))
+    c["slh_pk_bytes"] = _int(_find(t, r"slh_pk \[(\d+)\]", "the SLH-DSA public key size"))
+    c["ml_sig_bytes"] = _int(_find(t, r"ml_sig\s+\[(\d+)\]", "the ML-DSA signature size"))
+    c["slh_sig_bytes"] = _int(_find(t, r"slh_sig \[(\d+)\]", "the SLH-DSA signature size"))
+    c["auth_bytes"] = _int(_find(t, r"occupies exactly ([\d,]+) bytes of witness", "the authorization size"))
+    c["max_auths_per_block"] = _int(_find(t, r"at most (\d+) pair\s+verifications per block", "the authorizations per block"))
+    c["payments_per_block"] = _int(_find(t, r"(\d+) fit and the \d+th does not", "the measured payments per block"))
+    c["header_bytes"] = _int(_find(t, r"Exactly (\d+) bytes\.", "the header size"))
+    c["epoch_length"] = _int(_find(t, r"epoch length ([\d,]+) blocks", "the epoch length"))
+    c["target_spacing"] = _int(_find(t, r"target spacing `T = (\d+)`", "the target spacing"))
+    c["lwma_window"] = _int(_find(t, r"window `N = (\d+)`", "the LWMA window"))
+    c["share_ratio"] = _int(_find(t, r"max\(1, s\.difficulty / (\d+)\)", "the share ratio"))
+    c["share_window"] = _int(_find(t, r"`s\.height \+ (\d+) > h`", "the share window"))
+    c["future_drift"] = _int(_find(t, r"`timestamp <= now \+ (\d+)`", "the maximum future drift"))
+    c["mtp_window"] = _int(_find(t, r"`min\((\d+), len\(history\)\)`", "the median-time window"))
+    for key, label in (("block_bytes", "Block bytes"), ("tx_bytes", "Transaction bytes"), ("policy_bytes", "Policy bytes"),
+                       ("branches_per_policy", "Branches per policy"), ("keys_per_branch", "Keys per branch"),
+                       ("shares_per_block", "Shares per block"), ("payouts_per_block", "Payouts per block"),
+                       ("data_bytes", "DATA payload bytes")):
+        c[key] = _int(_table_row(t, label)[0])
+    lo, hi = _table_row(t, "Name length")[0].split("-")
+    c["name_min"], c["name_max"] = int(lo), int(hi)
+    nets = ("mainnet", "testnet", "devnet")
+    for key, label in (("maturity", "reward maturity (blocks)"), ("payout_interval", "payout interval (blocks)"),
+                       ("qid_open", "Q-ID open height"), ("p2p_port", "P2P port"), ("api_port", "API port")):
+        c[key] = dict(zip(nets, (_int(x) for x in _table_row(t, label))))
+    c["hrp"] = dict(zip(nets, (x.strip("`") for x in _table_row(t, "address HRP"))))
+    commit = [x.split("/") for x in _table_row(t, "Q-ID commit age min / max")]
+    c["commit_min"] = dict(zip(nets, (_int(x[0]) for x in commit)))
+    c["commit_max"] = dict(zip(nets, (_int(x[1]) for x in commit)))
+    period = [x.split("/") for x in _table_row(t, "Q-ID period / grace")]
+    c["qid_period"] = dict(zip(nets, (_int(x[0]) for x in period)))
+    c["qid_grace"] = dict(zip(nets, (_int(x[1]) for x in period)))
+    fees = re.findall(r"=\s+(\d+) QBQ\s+name length (\d)", t)
+    if len(fees) != 3:
+        raise SpecError("consensus-v1.md: cannot find the three name fees")
+    c["name_fee_qbq"] = {int(n): int(f) for f, n in fees}
+    c["status"] = _find(t, r"Status: \*\*([^*]+)\*\*", "the status line").strip().rstrip(".")
+    _self_check(c)
+    return c
+
+
+def subsidy(c, height):
+    """Block subsidy in qubit (section 10)."""
+    if height < 1:
+        return 0
+    era = (height - 1) // c["halving_interval"]
+    return 0 if era >= c["subsidy_eras"] else c["initial_subsidy"] >> era
+
+
+def eras(c):
+    """Every era with a non-zero subsidy: (era, first height, last height, subsidy, issued in the era, issued so far)."""
+    out, total, era = [], 0, 0
+    while True:
+        s = c["initial_subsidy"] >> era
+        if s == 0 or era >= c["subsidy_eras"]:
+            break
+        first = era * c["halving_interval"] + 1
+        last = (era + 1) * c["halving_interval"]
+        issued = s * c["halving_interval"]
+        total += issued
+        out.append({"era": era, "first": first, "last": last, "subsidy": s, "issued": issued, "total": total})
+        era += 1
+    return out
+
+
+def qbq(qubit, c, trim=True):
+    """An exact decimal rendering of an amount in qubit."""
+    whole, frac = divmod(qubit, c["qubit_per_qbq"])
+    f = f"{frac:08d}"
+    if trim:
+        f = f.rstrip("0")
+    return f"{whole:,}" + ("." + f if f else "")
+
+
+def _self_check(c):
+    """The specification must agree with itself; a disagreement stops the build."""
+    table = eras(c)
+    if table[-1]["total"] != c["total_issuance"]:
+        raise SpecError("the emission schedule does not add up to the stated total issuance")
+    if table[-1]["last"] != c["last_subsidy_height"]:
+        raise SpecError("the last subsidy height does not follow from the schedule")
+    if qbq(c["total_issuance"], c) != c["total_issuance_qbq"]:
+        raise SpecError("the total issuance in QBQ does not match the total in qubit")
+    if 2 + c["key_bundle_bytes"] + c["ml_sig_bytes"] + c["slh_sig_bytes"] != c["auth_bytes"]:
+        raise SpecError("the authorization size is not key_index + flag + key bundle + both signatures")
+    if 1 + c["ml_pk_bytes"] + c["slh_pk_bytes"] != c["key_bundle_bytes"]:
+        raise SpecError("the key bundle size is not profile + both public keys")
+    if c["block_bytes"] // c["auth_bytes"] != c["max_auths_per_block"]:
+        raise SpecError("the authorizations per block do not follow from the block size")
+    if c["total_issuance"] >= c["max_supply"]:
+        raise SpecError("total issuance is not below MAX_SUPPLY")
+
+
+if __name__ == "__main__":
+    import json
+    print(json.dumps(load(), indent=1))

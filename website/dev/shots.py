@@ -3,6 +3,12 @@
     python website/dev/shots.py                  everything (about a thousand images, several minutes)
     python website/dev/shots.py --only home,mining --widths 390,1280
     python website/dev/shots.py --quick          the first-screen shots only, no full pages and no extras
+    python website/dev/shots.py --review         a small representative set (about 40 images) for a loaded machine:
+                                                 header and menus, both landings with the 3D coin, the DNA Map in its
+                                                 three views, diagrams, the documentation portal and its search, and
+                                                 a probe that confirms no canvas loop runs with effects off
+
+The number of browser tabs working at once is never more than 4.
 
 What it does
   1. builds a local preview into website/dev/dist (API at the mock's address, links between the
@@ -215,7 +221,8 @@ class Edge:
         self.port = free_port()
         self.profile = tempfile.mkdtemp(prefix="qbq-shots-")
         self.proc = subprocess.Popen([find_edge(), "--headless=new", f"--remote-debugging-port={self.port}", f"--user-data-dir={self.profile}",
-                                      "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--mute-audio",
+                                      "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio",
+                                      "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist",
                                       "--disable-extensions", "--disable-sync", "--disable-background-networking", "--force-color-profile=srgb",
                                       "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         end = time.time() + 30
@@ -270,6 +277,16 @@ AUDIT_JS = r"""(async () => {
   };
 })()"""
 
+# Counts every requestAnimationFrame call of the page, from before its first script runs.
+RAF_COUNTER = ("(() => { let n = 0; const raf = window.requestAnimationFrame.bind(window); "
+               "window.requestAnimationFrame = (cb) => { n += 1; return raf(cb); }; "
+               "Object.defineProperty(window, '__rafCalls', { get: () => n }); })()")
+# What the 3D layer reports about itself (shared/gl.js) and what the page holds.
+PROBE_JS = ("(() => { const s = window.__qbq3d || {}; const cs = [...document.querySelectorAll('canvas')]; return { "
+            "fx: document.documentElement.getAttribute('data-fx'), contexts: s.contexts || 0, running: s.running || 0, frames: s.frames || 0, "
+            "raf: window.__rafCalls || 0, hidden: document.hidden, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, canvases: cs.length, shown: cs.filter((c) => !c.hidden && c.getClientRects().length > 0).length, "
+            "coin3d: !!document.querySelector('.hero-coin.is-3d'), emission3d: !!document.querySelector('.emission.is-3d') }; })()")
+
 SETTLE_JS = ("document.readyState === 'complete' && !document.documentElement.classList.contains('qbq-loading') && "
              "!document.querySelector('.skel, [aria-busy=\"true\"]')")
 
@@ -277,7 +294,8 @@ SETTLE_JS = ("document.readyState === 'complete' && !document.documentElement.cl
 class Worker:
     def __init__(self, edge):
         self.cdp = CDP(edge.ws)
-        self.target = self.cdp.call("Target.createTarget", {"url": "about:blank"})["targetId"]
+        # its own window: a tab in the background gets no animation frames, and the 3D elements could not be seen
+        self.target = self.cdp.call("Target.createTarget", {"url": "about:blank", "newWindow": True})["targetId"]
         self.session = self.cdp.call("Target.attachToTarget", {"targetId": self.target, "flatten": True})["sessionId"]
         for domain in ("Page", "Runtime", "Log"):
             self.cdp.call(domain + ".enable", session=self.session)
@@ -291,10 +309,19 @@ class Worker:
         self.cdp.events.clear()
         self.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": mobile})
         self.call("Emulation.setTouchEmulationEnabled", {"enabled": mobile})
+        # the motion preference is set explicitly, so that the result does not depend on this machine's settings
+        self.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion",
+                                                                "value": "reduce" if job.get("reduced") else "no-preference"}]})
         # ?theme= is the sites' own way to carry a theme between domains (shared/theme-carry.js)
         base, _, frag = job["url"].partition("#")
         url = base + ("&" if "?" in base else "?") + "theme=" + job["theme"] + ("#" + frag if frag else "")
         # a fresh document every time, also when only the fragment differs from the previous page
+        injected = []
+        if job.get("probe"):
+            injected.append(self.call("Page.addScriptToEvaluateOnNewDocument", {"source": RAF_COUNTER})["identifier"])
+        if job.get("fx"):               # the design system's own switch for effects (theme-init.js reads it)
+            injected.append(self.call("Page.addScriptToEvaluateOnNewDocument", {
+                "source": "try { localStorage.setItem('qbq-fx', " + json.dumps(job["fx"]) + "); } catch (e) {}"})["identifier"])
         self.call("Page.navigate", {"url": "about:blank"})
         self.cdp.wait_event("Page.loadEventFired", 10)
         self.cdp.events.clear()
@@ -310,7 +337,15 @@ class Worker:
         time.sleep(0.35)
         if job.get("js"):               # for example: type into the calculator before the picture is taken
             self.call("Runtime.evaluate", {"expression": job["js"], "returnByValue": True})
-            time.sleep(0.4)
+            time.sleep(job.get("wait", 0.4))
+        probe = None
+        if job.get("probe"):            # two readings 1.5 s apart: a running loop shows as frames that keep coming
+            time.sleep(0.6)
+            first = self.call("Runtime.evaluate", {"expression": PROBE_JS, "returnByValue": True}).get("result", {}).get("value") or {}
+            time.sleep(1.5)
+            probe = self.call("Runtime.evaluate", {"expression": PROBE_JS, "returnByValue": True}).get("result", {}).get("value") or {}
+            probe["frames_in_window"] = probe.get("frames", 0) - first.get("frames", 0)
+            probe["raf_in_window"] = probe.get("raf", 0) - first.get("raf", 0)
         audit = self.call("Runtime.evaluate", {"expression": AUDIT_JS, "returnByValue": True, "awaitPromise": True}).get("result", {}).get("value") or {}
         errors = []
         api = f"127.0.0.1:{API_PORT}"
@@ -333,8 +368,10 @@ class Worker:
         out.write_bytes(base64.b64decode(shot["data"]))
         if job.get("full"):
             # from the top: a page opened at an anchor is scrolled, and a sticky header would be drawn mid-page
-            self.call("Runtime.evaluate", {"expression": "window.scrollTo(0, 0)", "returnByValue": True})
-            time.sleep(0.15)
+            # and with everything revealed, as after scrolling through the page
+            self.call("Runtime.evaluate", {"expression": "window.scrollTo(0, 0); document.querySelectorAll('.reveal').forEach((e) => e.classList.add('in'))",
+                                           "returnByValue": True})
+            time.sleep(0.9)
             page_h = min(int(audit.get("pageHeight") or height), 12000)
             full = self.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True,
                                                         "clip": {"x": 0, "y": 0, "width": width, "height": page_h, "scale": 1}}, timeout=120)
@@ -365,8 +402,31 @@ class Worker:
             problems.append(f"the page still says pre-launch although the API answers ({audit.get('preShown')} pre-launch blocks shown)")
         if job.get("expect_live") is False and (audit.get("liveShown") or not audit.get("saysPrelaunch")):
             problems.append(f"pre-launch is not stated, or launched text is shown, although the API does not answer ({audit.get('liveShown')} launched blocks shown)")
+        if probe is not None:
+            if job.get("fx") == "low":
+                if probe.get("fx") != "low":
+                    problems.append(f"data-fx is {probe.get('fx')}, wanted low")
+                if probe.get("contexts") or probe.get("running") or probe.get("frames") or probe.get("shown"):
+                    problems.append(f"effects are off but the 3D layer is active: {probe}")
+                if probe.get("raf_in_window"):
+                    problems.append(f"effects are off but requestAnimationFrame was called {probe['raf_in_window']} times in 1.5 s: an animation loop runs")
+            elif job.get("reduced"):
+                if not probe.get("reduced"):
+                    problems.append("reduced motion was not in effect")
+                if probe.get("running") or probe.get("frames_in_window"):
+                    problems.append(f"reduced motion is requested but a 3D element keeps drawing: {probe}")
+            elif job.get("expect_3d") and not (probe.get("contexts") and probe.get("frames")):
+                problems.append(f"a 3D element was expected to run here and does not: {probe}")
+        for inj in injected:
+            self.call("Page.removeScriptToEvaluateOnNewDocument", {"identifier": inj})
+        if job.get("fx"):
+            self.call("Runtime.evaluate", {"expression": "try { localStorage.removeItem('qbq-fx'); } catch (e) {}", "returnByValue": True})
+        if job.get("assert"):           # a behaviour that a picture cannot show, checked in the page
+            ok = self.call("Runtime.evaluate", {"expression": job["assert"][1], "returnByValue": True}).get("result", {}).get("value")
+            if ok is not True:
+                problems.append(f"{job['assert'][0]}: expected true, got {ok!r}")
         problems += errors
-        return {"file": str(out.relative_to(SHOTS)).replace("\\", "/"), "url": url, "width": width, "theme": job["theme"], "problems": problems,
+        return {"probe": probe, "file": str(out.relative_to(SHOTS)).replace("\\", "/"), "url": url, "width": width, "theme": job["theme"], "problems": problems,
                 "status": audit.get("status"), "priceState": audit.get("priceState"), "pageHeight": audit.get("pageHeight"),
                 "cta": audit.get("cta"), "price": audit.get("price")}
 
@@ -442,6 +502,172 @@ def route_jobs(scenario, routes, widths, themes, full, site="com", page="explore
     return jobs
 
 
+def shot(scenario, site, page, name, path, width, theme, **extra):
+    """One capture of the review set."""
+    job = {"url": site_url(site) + path, "width": width, "theme": theme, "full": False,
+           "out": SHOTS / scenario / site / f"{page}~{name}" / f"{width}-{theme}.png"}
+    job.update(extra)
+    return job
+
+
+OPEN_PANEL = "document.querySelectorAll('[data-nav-group]')[1].classList.add('is-open'); true"
+OPEN_MENU = "document.getElementById('menu').open = true"
+TO_MAP = "document.getElementById('map').scrollIntoView(); true"
+TO_SCHEDULE = "document.getElementById('schedule').scrollIntoView(); true"
+MAP_VIEW = "document.getElementById('map').scrollIntoView(); document.querySelector('[data-map-view=\"%s\"]').click(); true"
+SEARCH = ("document.querySelector('[data-docs-search]').click(); setTimeout(() => { const i = document.getElementById('docsSearchInput'); "
+          "if (i) { i.value = %s; i.dispatchEvent(new Event('input', { bubbles: true })); } }, 900); true")
+
+
+# The header menu by keyboard: focus opens a panel and says so, ArrowDown enters it, Escape closes it and
+# returns to the top item, ArrowRight moves to the next group.
+NAV_KEYS = ("header menu by keyboard", """(() => {
+  const tops = [...document.querySelectorAll('[data-nav-top]')];
+  if (tops.length !== 4) return 'groups: ' + tops.length;
+  const t = tops[0], g = t.closest('[data-nav-group]');
+  const key = (k) => g.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  t.focus();
+  if (t.getAttribute('aria-expanded') !== 'true') return 'focus did not open the panel';
+  key('ArrowDown');
+  if (document.activeElement !== g.querySelector('[data-nav-panel] a')) return 'ArrowDown did not enter the panel';
+  key('End');
+  if (document.activeElement !== [...g.querySelectorAll('[data-nav-panel] a')].pop()) return 'End did not reach the last entry';
+  key('Escape');
+  if (document.activeElement !== t || t.getAttribute('aria-expanded') !== 'false') return 'Escape did not close and return focus';
+  key('ArrowRight');
+  if (document.activeElement !== tops[1] || tops[1].getAttribute('aria-expanded') !== 'true') return 'ArrowRight did not move to the next group';
+  return true;
+})()""")
+# The search panel: Ctrl+K opens it, the query stays in the page (no request carries it), Escape closes it.
+SEARCH_KEYS = ("documentation search by keyboard", """(() => {
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));
+  const panel = document.querySelector('.cmdk');
+  if (!panel || panel.hidden) return 'Ctrl+K did not open the panel';
+  if (document.activeElement !== document.getElementById('docsSearchInput')) return 'the field is not focused';
+  panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  if (!panel.hidden) return 'Escape did not close the panel';
+  return true;
+})()""")
+
+
+def review_jobs(running):
+    """The reduced set: about 40 images that show every new part once or twice."""
+    if not running:
+        s = "prelaunch"
+        return [
+            # both landings with the 3D coin; the phone layout keeps the action and the price on the first screen
+            shot(s, "com", "home", "page", "/", 1280, "light", full=True, landing=True, probe=True, expect_3d=True, expect_live=False),
+            shot(s, "com", "home", "page", "/", 1280, "dark", landing=True),
+            shot(s, "com", "home", "page", "/", 390, "light", landing=True, probe=True),
+            shot(s, "com", "home", "page", "/", 390, "dark", landing=True),
+            shot(s, "org", "home", "page", "/", 1280, "light", full=True, landing=True, probe=True, expect_3d=True),
+            shot(s, "org", "home", "page", "/", 390, "light", landing=True),
+            shot(s, "org", "home", "page", "/", 768, "dark", landing=True),
+            # header: a panel of the menu, and the phone menu
+            shot(s, "com", "home", "panel", "/", 1280, "light", js=OPEN_PANEL),
+            shot(s, "com", "home", "panel", "/", 1280, "dark", js=OPEN_PANEL),
+            shot(s, "org", "home", "panel", "/", 1920, "light", js=OPEN_PANEL, **{"assert": NAV_KEYS}),
+            shot(s, "com", "home", "menu", "/", 390, "light", js=OPEN_MENU),
+            shot(s, "com", "home", "menu", "/", 390, "dark", js=OPEN_MENU),
+            # the DNA Map before launch: an empty globe, honestly labelled
+            shot(s, "com", "network", "map-3d", "/network/", 1280, "light", js=TO_MAP, wait=1.2, probe=True, expect_3d=True),
+            shot(s, "com", "network", "map-3d", "/network/", 390, "dark", js=TO_MAP, wait=1.2),
+            # diagrams, the emission bars, the comparison
+            shot(s, "com", "mining", "page", "/mining/", 1280, "light", full=True),
+            shot(s, "com", "mining", "schedule", "/mining/", 1280, "dark", js=TO_SCHEDULE, wait=1.2, probe=True, expect_3d=True),
+            shot(s, "com", "why", "page", "/why-qubiqoin/", 1280, "light", full=True),
+            shot(s, "com", "q-id", "page", "/q-id/", 390, "light", full=True),
+            shot(s, "com", "post-quantum", "page", "/post-quantum/", 1280, "dark"),
+            # the documentation portal
+            shot(s, "org", "docs", "hub", "/docs/", 1280, "light", full=True),
+            shot(s, "org", "docs", "hub", "/docs/", 390, "light"),
+            shot(s, "org", "docs", "inheritance", "/docs/contracts/inheritance/", 1280, "light", full=True),
+            shot(s, "org", "docs", "inheritance", "/docs/contracts/inheritance/", 390, "light"),
+            shot(s, "org", "docs", "economics", "/docs/mining/reward-economics/", 1280, "light", full=True),
+            shot(s, "org", "docs", "economics", "/docs/mining/reward-economics/", 1920, "dark"),
+            shot(s, "org", "docs", "schedule", "/docs/monetary-policy/supply-schedule/", 1280, "light", full=True),
+            shot(s, "org", "docs", "spec", "/docs/protocol/pq-dual/", 768, "light", **{"assert": SEARCH_KEYS}),
+            shot(s, "org", "docs", "search", "/docs/", 1280, "light", js=SEARCH % json.dumps("inheritance"), wait=2.2),
+            shot(s, "org", "docs", "search", "/docs/start-here/", 390, "dark", js=SEARCH % json.dumps("halving"), wait=2.2),
+            # effects off: the static pictures, and no animation loop
+            shot(s, "com", "home", "fx-low", "/", 1280, "light", fx="low", probe=True, landing=True),
+            shot(s, "com", "network", "fx-low", "/network/", 1280, "light", fx="low", probe=True, js=TO_MAP, wait=0.8),
+            shot(s, "com", "mining", "fx-low", "/mining/", 1280, "light", fx="low", probe=True, js=TO_SCHEDULE, wait=0.8),
+            # reduced motion: the scene is drawn once and then stays still
+            shot(s, "com", "home", "reduced-motion", "/", 1280, "light", reduced=True, probe=True, landing=True),
+        ]
+    s = "running"
+    return [
+        shot(s, "com", "network", "map-3d", "/network/", 1280, "light", js=TO_MAP, wait=1.4, probe=True, expect_3d=True, expect_live=True),
+        shot(s, "com", "network", "map-3d", "/network/", 1280, "dark", js=TO_MAP, wait=1.4),
+        shot(s, "com", "network", "map-2d", "/network/", 1280, "light", js=MAP_VIEW % "2d", wait=0.8),
+        shot(s, "com", "network", "map-table", "/network/", 1280, "light", js=MAP_VIEW % "table", wait=0.8),
+        shot(s, "com", "network", "map-3d", "/network/", 390, "light", js=TO_MAP, wait=1.4),
+        shot(s, "com", "mining", "schedule", "/mining/", 1280, "light", js=TO_SCHEDULE, wait=1.4, expect_live=True),
+        shot(s, "com", "home", "page", "/", 1280, "light", landing=True, expect_live=True),
+        shot(s, "org", "home", "page", "/", 390, "dark", landing=True, expect_live=True),
+    ]
+
+
+def review(args):
+    """The reduced set. One build, at most 4 tabs."""
+    if port_open(API_PORT):
+        raise SystemExit(f"shots: something already listens on port {API_PORT}. Stop it: the prelaunch scenario needs that port closed.")
+    if not args.no_build:
+        serve.build_preview(out=PREVIEW, ports=PORTS)
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    if not args.keep:
+        for child in SHOTS.iterdir():
+            if child.is_dir():
+                shutil.rmtree(child, ignore_errors=True)
+            else:
+                child.unlink(missing_ok=True)
+    servers = [serve.start(PREVIEW / "com", PORTS["com"]), serve.start(PREVIEW / "org", PORTS["org"])]
+    edge = Edge()
+    results, started, mock = [], time.time(), None
+    workers = max(1, min(4, args.workers))
+
+    def phase(name, jobs):
+        t0, out = time.time(), []
+        for theme in THEMES:        # one theme at a time: every open tab follows a theme change made in another
+            out += run_jobs(edge, [j for j in jobs if j["theme"] == theme], workers)
+        for r in out:
+            r["phase"] = name
+        results.extend(out)
+        print(f"  {name}: {len(out)} captures, {sum(1 for r in out if r['problems'])} with problems, {time.time() - t0:.0f} s", flush=True)
+
+    try:
+        print(f"review set, pre-launch (the mock API is not running), {workers} tabs", flush=True)
+        phase("review prelaunch", review_jobs(False))
+        mock = mock_api.QuietServer(("127.0.0.1", API_PORT), mock_api.Handler)
+        mock.scenario, mock.market, mock.delay, mock.verbose = "running", None, 0, False
+        threading.Thread(target=mock.serve_forever, daemon=True).start()
+        print("review set, fixture chain", flush=True)
+        phase("review running", review_jobs(True))
+    finally:
+        edge.stop()
+        if mock:
+            mock.shutdown()
+        for srv in servers:
+            srv.shutdown()
+    bad = [r for r in results if r["problems"]]
+    report = {"captures": len(results), "images": sum(1 for _ in SHOTS.rglob("*.png")), "with_problems": len(bad),
+              "seconds": round(time.time() - started), "problems": bad, "results": results}
+    (SHOTS / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+    print(f"\n{report['captures']} captures, {report['images']} images in {SHOTS}, {len(bad)} captures with problems, {report['seconds']} s")
+    print("3D probe (contexts, loops running, frames and requestAnimationFrame calls in 1.5 s):")
+    for r in results:
+        if r.get("probe"):
+            q = r["probe"]
+            print(f"  {r['file']}: data-fx={q.get('fx')} reduced-motion={q.get('reduced')} contexts={q.get('contexts')} running={q.get('running')} "
+                  f"frames={q.get('frames_in_window')} raf={q.get('raf_in_window')} canvases shown={q.get('shown')}")
+    for r in bad:
+        for problem in r["problems"]:
+            print(f"  PROBLEM {r['file']}: {problem[:400]}")
+    print("report:", SHOTS / "report.json")
+    return 1 if bad else 0
+
+
 def fill_js(values):
     """JavaScript that types the given values into fields by id, as a visitor would."""
     return "(() => {" + "".join(
@@ -462,11 +688,15 @@ def main(argv=None):
     ap.add_argument("--themes", default=",".join(THEMES))
     ap.add_argument("--scenarios", default="prelaunch,running")
     ap.add_argument("--quick", action="store_true", help="first-screen shots of the pages only")
-    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--workers", type=int, default=4, help="browser tabs working at once; never more than 4")
+    ap.add_argument("--review", action="store_true", help="the reduced representative set, about 40 images")
     ap.add_argument("--extras", action="store_true", help="with --only: also the explorer views, calculator, price-card states and other scenarios")
     ap.add_argument("--no-build", action="store_true", help="use the existing website/dev/dist")
     ap.add_argument("--keep", action="store_true", help="do not empty website/dev/shots first")
     args = ap.parse_args(argv)
+    args.workers = max(1, min(4, args.workers))
+    if args.review:
+        return review(args)
     widths = [int(w) for w in args.widths.split(",") if w]
     for w in widths:
         if w not in VIEWPORTS:

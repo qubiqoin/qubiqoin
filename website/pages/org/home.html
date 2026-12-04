@@ -1,19 +1,35 @@
-<section class="hero" aria-labelledby="hero-h">
-  <div class="wrap hero-grid">
-    <div class="hero-copy">
-      <p class="eyebrow">Wallet, miner, DNA, documentation</p>
-      <h1 id="hero-h">The QUBIQOIN wallet and software for a <span class="accent">quantum-resistant coin</span></h1>
-      <p class="t-lead">One desktop app to hold, send and mine QBQ, the mineable post-quantum coin. Your keys stay on your device, and every spend is signed twice with post-quantum signatures.</p>
-      <div class="hero-cta">
-        <a class="btn btn-primary btn-lg" href="/download/">{{ic:download}}Download the wallet</a>
-        <a class="btn btn-lg" href="{{com}}/market/">{{ic:chart}}Explore the market</a>
+<section class="hero band" aria-labelledby="hero-h">
+  <div class="band-bg" data-parallax aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="hero-top">
+      <div class="hero-copy">
+        <p class="eyebrow">Wallet, miner, DNA, documentation</p>
+        <h1 id="hero-h">The QUBIQOIN wallet and software for a <span class="accent">quantum-resistant coin</span></h1>
+        <p class="t-lead">One desktop app to hold, send and mine QBQ, the mineable post-quantum coin. Your keys stay on your device, and every spend is signed twice with post-quantum signatures.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="/download/">{{ic:download}}Download the wallet</a>
+          <a class="btn btn-lg" href="{{com}}/market/">{{ic:chart}}Explore the market</a>
+        </div>
       </div>
+      {{coin}}
     </div>
-    <div class="hero-side">
+    <div class="hero-cards">
       {{price_card}}
       {{net_card}}
     </div>
     <p class="t-small hero-foot">{{release_line}} Windows and Linux; Hive OS for mining rigs. macOS and iOS: coming soon.</p>
+  </div>
+</section>
+
+<section class="section tight" aria-labelledby="facts-h">
+  <div class="wrap">
+    <h2 class="t-label glance-h" id="facts-h">At a glance</h2>
+    <dl class="facts">
+      <div><dt>desktop wallet, with the miner built in</dt><dd>Windows, Linux</dd></div>
+      <div><dt>licence of all the code</dt><dd>MIT OR Apache-2.0</dd></div>
+      <div><dt>signatures on every spend, both required</dt><dd>2</dd></div>
+      <div><dt>review: internal only, not independently audited</dt><dd>No audit yet</dd></div>
+    </dl>
   </div>
 </section>
 
@@ -25,10 +41,12 @@
       {{#prelaunch}}<p>The network has not launched and no release has been published. These are the steps as they will be; each links to what exists today.</p>{{/prelaunch}}
       {{#launched}}<p>Each step links to its guide.</p>{{/launched}}
     </div>
-    {{steps}}
-    <p class="btn-row"><a class="btn" href="/start/">The guided start, step by step{{ic:arrow}}</a></p>
+    <div class="reveal">{{steps}}</div>
+    <p class="btn-row after"><a class="btn" href="/start/">The guided start, step by step{{ic:arrow}}</a></p>
   </div>
 </section>
+
+<div class="wrap"><p class="divider" role="presentation">{{ic:q}}</p></div>
 
 <section class="section" aria-labelledby="software-h">
   <div class="wrap">
@@ -37,7 +55,7 @@
       <h2 class="t-h2" id="software-h">What the project builds</h2>
       <p>Open source under MIT OR Apache-2.0. A DNA is what QUBIQOIN Network calls a node.</p>
     </div>
-    <div class="grid cols-3">
+    <div class="grid cols-3 reveal">
       <article class="glass feature">
         <span class="tile">{{ic:wallet}}</span>
         <h3 class="t-h3">Desktop wallet</h3>
@@ -47,11 +65,11 @@
       <article class="glass feature">
         <span class="tile">{{ic:chip}}</span>
         <h3 class="t-h3">Miner</h3>
-        <p>KryptoHash mining on CPUs and GPUs, for Windows, Linux and Hive OS. Rewards are proportional by shares; no pool is required.</p>
+        <p>KryptoHash mining on CPUs and GPUs, for Windows, Linux and Hive OS. No pool is required. Rewards are proportional when miners follow the reference software; see the <a href="/docs/mining/reward-economics/">measured exceptions</a>.</p>
         <a class="more" href="{{com}}/mining/">Mining and calculator{{ic:arrow}}</a>
       </article>
       <article class="glass feature">
-        <span class="tile">{{ic:node}}</span>
+        <span class="tile">{{ic:nodes}}</span>
         <h3 class="t-h3">DNA (full node)</h3>
         <p>Verifies every block and signature, serves light wallets, and exposes a REST API and a Bitcoin-Core-style JSON-RPC for integrators.</p>
         <a class="more" href="/docs/dna/">DNA (full node) types{{ic:arrow}}</a>
@@ -60,26 +78,44 @@
   </div>
 </section>
 
+<section class="section band tint" aria-labelledby="dual-h">
+  <div class="band-bg" data-parallax aria-hidden="true"></div>
+  <div class="wrap diagram-row text-first">
+    <div class="stack">
+      <p class="eyebrow">What the wallet does when you send</p>
+      <h2 class="t-h2" id="dual-h">One message, signed twice, both checked</h2>
+      <p>The wallet builds one 32-byte message that commits to the network, the transaction and your complete key bundle, and signs it with ML-DSA-87 and with SLH-DSA-SHAKE-256s. Every DNA verifies both signatures. If either is missing or wrong, the spend is rejected.</p>
+      <p>Signing takes about two seconds on a desktop processor, and one authorization is 37,078 bytes. That is the price of not depending on a single family of mathematics.</p>
+      <p><a class="more" href="/docs/post-quantum-security/what-is-signed/">What is signed, step by step{{ic:arrow}}</a></p>
+    </div>
+    {{diagram:pq-dual}}
+  </div>
+</section>
+
 <section class="section" aria-labelledby="docs-h">
   <div class="wrap">
     <div class="section-head">
       <p class="eyebrow">Documentation</p>
       <h2 class="t-h2" id="docs-h">Read the rules before you trust them</h2>
-      <p>These pages state facts that are already fixed by the specification. Guides that depend on the released software are published with it.</p>
+      <p>More than a hundred pages in fourteen collections, from a ten-minute introduction to the consensus specification rendered in full. Guides that depend on the released software are published with it.</p>
     </div>
-    <div class="grid cols-4">
-      <a class="glass doc-card" href="/docs/start-here/"><h3 class="t-h3">Start here</h3><p>The coin, the ledger, the signatures, mining and names, in ten minutes.</p></a>
-      <a class="glass doc-card" href="/docs/post-quantum-security/"><h3 class="t-h3">Post-quantum security</h3><p>PQ-DUAL-v1 exactly: what it protects and what it does not.</p></a>
-      <a class="glass doc-card" href="/docs/mining/how-rewards-work/"><h3 class="t-h3">How rewards work</h3><p>Shares, eligibility, the queue and maturity.</p></a>
-      <a class="glass doc-card" href="/docs/integration/exchanges/"><h3 class="t-h3">Exchange integration</h3><p>RPC methods and the three differences to plan for.</p></a>
+    <div class="grid cols-4 reveal">
+      <a class="glass doc-card" href="/docs/start-here/"><span class="tile">{{ic:flag}}</span><h3 class="t-h3">Start here</h3><p>The coin, the ledger, the signatures, mining and names, in ten minutes.</p></a>
+      <a class="glass doc-card" href="/docs/post-quantum-security/"><span class="tile">{{ic:shield}}</span><h3 class="t-h3">Post-quantum security</h3><p>PQ-DUAL-v1 exactly: what it protects and what it does not.</p></a>
+      <a class="glass doc-card" href="/docs/mining/reward-economics/"><span class="tile">{{ic:pickaxe}}</span><h3 class="t-h3">Measured reward economics</h3><p>What honest mining, timing and hoarding earn, as simulated.</p></a>
+      <a class="glass doc-card" href="/docs/protocol/"><span class="tile">{{ic:layers}}</span><h3 class="t-h3">Protocol reference</h3><p>The consensus specification, page by page, with permanent anchors.</p></a>
+      <a class="glass doc-card" href="/docs/contracts/"><span class="tile">{{ic:key}}</span><h3 class="t-h3">Contracts</h3><p>Multisig, timelocks, inheritance, escrow and hash locks, one page each.</p></a>
+      <a class="glass doc-card" href="/docs/integration/exchanges/"><span class="tile">{{ic:code}}</span><h3 class="t-h3">Exchange integration</h3><p>RPC methods and the three differences to plan for.</p></a>
+      <a class="glass doc-card" href="/docs/dna/"><span class="tile">{{ic:nodes}}</span><h3 class="t-h3">DNA and network</h3><p>DNA (full node) types, peer discovery, the DNA Map and the no-IP rule.</p></a>
+      <a class="glass doc-card" href="/docs/releases/"><span class="tile">{{ic:download}}</span><h3 class="t-h3">Releases and updates</h3><p>How a download is verified, and what the release key cannot do.</p></a>
     </div>
-    <p class="btn-row"><a class="btn" href="/docs/">All documentation{{ic:arrow}}</a></p>
+    <p class="btn-row after"><a class="btn btn-primary" href="/docs/">{{ic:book}}All documentation</a><button class="btn" type="button" data-docs-search>{{ic:search}}Search the docs</button></p>
   </div>
 </section>
 
 <section class="section" aria-labelledby="honest-h">
   <div class="wrap">
-    <div class="glass pad stack">
+    <div class="glass pad stack layered">
       <h2 class="t-h3" id="honest-h">Before you install anything</h2>
       <p><b>Internally reviewed, not independently audited.</b> No outside party has audited the software. Start with amounts you can afford to lose to a bug.</p>
       <p>Download only from the <a href="/download/">download page</a> and check the SHA-256 checksum it lists. No maintainer will ever ask for your recovery phrase, password or wallet file.</p>

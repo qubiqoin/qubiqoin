@@ -2,7 +2,9 @@
   <header class="page-head">
     <p class="eyebrow">Documentation</p>
     <h1 class="t-h1">QUBIQOIN documentation</h1>
-    <p class="t-lead">How the QUBIQOIN Network works, from the two post-quantum signatures on every spend to the API a DNA (full node) exposes. DNA is what QUBIQOIN Network calls a node. Every page here states facts that are fixed by the specification.</p>
+    <p class="t-lead">How the QUBIQOIN Network works, from the two post-quantum signatures on every spend to the API a DNA (full node) exposes. DNA is what QUBIQOIN Network calls a node. Every page states facts that are fixed by the specification, and says so where something is not decided or not built yet.</p>
+    <p class="hub-search"><button class="btn btn-lg" type="button" data-docs-search>{{ic:search}}<span>Search the documentation</span><span class="kbd" data-docs-key aria-hidden="true">Ctrl K</span></button>
+      <span class="t-small">The search runs in your browser on a static index. Nothing you type is sent anywhere.</span></p>
   </header>
 
   {{#prelaunch}}
@@ -10,12 +12,12 @@
   {{/prelaunch}}
 
   <section class="section tight" aria-labelledby="ready-h">
-    <h2 class="t-h2" id="ready-h">Available now</h2>
+    <h2 class="t-h2" id="ready-h">Collections</h2>
     {{docs_index}}
   </section>
 
   <section class="section tight" aria-labelledby="src-h">
-    <div class="glass pad stack">
+    <div class="glass pad stack layered">
       <h2 class="t-h3" id="src-h">The source of truth</h2>
       <p>The normative text is in the repository: the consensus specification, the API contract, the benchmark reports and the record of what was taken from the upstream project and what was changed. Where a page here and the specification disagree, the specification is right and the page has a bug.</p>
       <p class="btn-row"><a class="btn" href="{{repo}}" rel="noopener">{{ic:code}}Repository on GitHub</a><a class="btn" href="{{repo}}/issues" rel="noopener">{{ic:bug}}Report a documentation bug</a></p>

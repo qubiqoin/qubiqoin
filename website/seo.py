@@ -8,6 +8,7 @@ import datetime
 import html
 import json
 
+import docsmap
 import pages as P
 
 KEYWORDS = ("QUBIQOIN, QBQ, post-quantum cryptocurrency, quantum-resistant coin, quantum-safe crypto, "
@@ -70,8 +71,10 @@ def wallet_app(release):
 def crumbs(page):
     site = P.SITES[page["site"]]
     items = [("Home", site["url"] + "/")]
-    if page["key"].startswith("doc-"):
+    if page.get("doc"):
+        col = docsmap.collection_of(page["key"])
         items.append(("Documentation", site["url"] + "/docs/"))
+        items.append((col["title"], site["url"] + "/docs/#" + col["id"]))
     if page["key"] != "home":
         items.append((page["crumb"], url(page)))
     return {"@type": "BreadcrumbList", "itemListElement": [
@@ -91,8 +94,11 @@ def graph(page, ctx):
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": ctx["plain"](a)}}
             for q, a in ctx["faq_pairs"]]})
     elif kind in ("TechArticle", "Article"):
-        items.append({"@type": kind, **base, "headline": page["h1"] or page["crumb"], "image": og,
-                      "author": {"@id": ORG_ID}, "publisher": {"@id": ORG_ID}, "mainEntityOfPage": u})
+        article = {"@type": kind, **base, "headline": page["h1"] or page["crumb"], "image": og,
+                   "author": {"@id": ORG_ID}, "publisher": {"@id": ORG_ID}, "mainEntityOfPage": u}
+        if page.get("doc"):
+            article["articleSection"] = docsmap.collection_of(page["key"])["title"]
+        items.append(article)
     elif kind == "SoftwareApplication":
         items.append({"@type": "WebPage", **base, "about": {"@id": WALLET_ID}})
         items.append(wallet_app(ctx["release"]))
@@ -213,7 +219,10 @@ def llms(site, launched, release):
         "",
         "- Supply: 21,000,000 QBQ nominal cap (exact issuance 20,999,999.727 QBQ); 5 QBQ per block; halving every "
         "2,100,000 blocks; 60-second block target; no premine and no founder allocation.",
-        "- Mining: KryptoHash proof of work on CPU and GPU. Rewards are proportional by shares. A payout becomes "
+        "- Mining: KryptoHash proof of work on CPU and GPU. Rewards come from a shared reward pool credited by shares; "
+        "they are proportional to hashrate when miners follow the reference software. Measured exceptions, disclosed: a "
+        "miner that times the release of its shares earns about 18 percent more, and a miner with about a quarter of the "
+        "hashrate can take the whole pool in one block. A rule change is being evaluated and is not decided. A payout becomes "
         "eligible 360 blocks after an account's first credit, is then paid from a queue, and matures after 100 blocks. "
         "These are eligibility and maturity rules, not a promise of payment at fixed intervals.",
         "- Ledger: transparent. Amounts and addresses are public and permanent.",
@@ -228,7 +237,25 @@ def llms(site, launched, release):
         "",
     ]
     for p in P.public(site):
-        lines.append(f"- [{p['crumb']}]({url(p)}): {p['desc']}")
-    lines += ["", "## The other QUBIQOIN site", "", f"- [{other['name']}]({other['url']}/): {other['tagline']} "
+        if not p.get("doc"):
+            lines.append(f"- [{p['crumb']}]({url(p)}): {p['desc']}")
+    if site == "org":
+        for col in docsmap.COLLECTIONS:
+            real = [d for d in col["pages"] if not d["stub"]]
+            lines += ["", f"## Documentation: {col['title']}", ""]
+            lines += [f"- [{d['h1']}]({s['url']}{d['path']}): {d['desc']}" for d in real]
+    lines += ["", "## Full text", "", f"- [{s['name']}, every page as plain text]({s['url']}/llms-full.txt)",
+              "", "## The other QUBIQOIN site", "", f"- [{other['name']}]({other['url']}/): {other['tagline']} "
               f"Its summary is at {other['url']}/llms.txt", ""]
     return "\n".join(lines)
+
+
+def llms_full(site, launched, release, texts):
+    """Every public page of the site as plain text, in the order of the page map."""
+    s = P.SITES[site]
+    out = [llms(site, launched, release).split("\n## Pages on this site")[0].rstrip(), "",
+           "The pages of this site follow as plain text. Each starts with its address.", ""]
+    for p in P.public(site):
+        body = texts.get((site, p["key"]), "").strip()
+        out += ["", "=" * 78, f"URL: {url(p)}", f"TITLE: {p['title']}", "=" * 78, "", body, ""]
+    return "\n".join(out)

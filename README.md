@@ -39,6 +39,12 @@ fewer.
 > [docs/progress.md](docs/progress.md) lists exactly what exists, what was
 > tested and what was not.
 
+<p align="center">
+  <a href="https://qubiqoin.com"><img src="docs/images/site-home-light.png" alt="qubiqoin.com, pre-launch" width="49%"></a>
+  <a href="https://qubiqoin.org/docs/"><img src="docs/images/site-docs-light.png" alt="qubiqoin.org documentation" width="49%"></a>
+</p>
+<p align="center"><sub>The live sites today: <a href="https://qubiqoin.com">qubiqoin.com</a> and the <a href="https://qubiqoin.org/docs/">documentation portal</a>. Wallet screenshots are added when the desktop wallet is verified.</sub></p>
+
 ## Contents
 
 - [At a glance](#at-a-glance)

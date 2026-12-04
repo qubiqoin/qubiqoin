@@ -13,9 +13,11 @@ What it does
   * copies design/assets (read-only input) into each site as /assets and website/shared as
     /s, and adds a content hash to every reference for cache busting;
   * writes config.js (API base URL, launch state), sitemap.xml, robots.txt, llms.txt,
-    .well-known/security.txt, site.webmanifest, favicon.ico and, when a key is given,
-    the IndexNow key file;
-  * renders the documentation from Markdown (website/docs, and docs/spec/api.md for /docs/api/);
+    llms-full.txt, .well-known/security.txt, site.webmanifest, favicon.ico, the icon sprite
+    /s/icons.svg and, when a key is given, the IndexNow key file;
+  * renders the documentation portal (docsmap.py, docsite.py): hand-written Markdown under
+    website/docs, the consensus specification and the API contract rendered from docs/spec,
+    diagrams drawn at build time, and the static search index /docs/search-index.json;
   * lists downloads ONLY from a release manifest. Without one the download page says that no
     release has been published and shows no file, no checksum and no version.
 
@@ -60,11 +62,16 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+import diagrams      # noqa: E402
+import docsite       # noqa: E402
 import faq as F      # noqa: E402
+import htmltext      # noqa: E402
+import icons         # noqa: E402
 import md            # noqa: E402
 import pages as P    # noqa: E402
 import release as R  # noqa: E402
 import seo           # noqa: E402
+from icons import ic  # noqa: E402
 
 REPO_ROOT = ROOT.parent
 DESIGN = REPO_ROOT / "design" / "assets"
@@ -82,49 +89,6 @@ DESIGN_REQUIRED = ["tokens.css", "fx.css", "fx.js", "theme-init.js", "loader/qbq
 
 PLATFORMS = R.OS_NAMES
 SOON = ["macOS", "iOS"]
-
-# Line icons on a 24 x 24 grid, drawn with the text colour (class .ic of the design system).
-ICONS = {
-    "download": '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19h14"/>',
-    "arrow": '<path d="M5 12h14M13 6l6 6-6 6"/>',
-    "menu": '<path d="M4 7.5h16M4 12h16M4 16.5h16"/>',
-    "theme": '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/>',
-    "search": '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
-    "check": '<path d="M5 12.5 10 17 19 7"/>',
-    "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.8h.01"/>',
-    "warn": '<path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17h.01"/>',
-    "shield": '<path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
-    "key": '<circle cx="8" cy="15" r="4"/><path d="M11 12 20 3M16 7l3 3M13.5 9.5l2 2"/>',
-    "cube": '<path d="M12 2.8 20 7.3v9.4L12 21.2 4 16.7V7.3Z"/><path d="M4 7.3 12 12l8-4.7M12 12v9.2"/>',
-    "chip": '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
-    "chart": '<path d="M4 19V5M4 19h16"/><path d="m7.5 14 3.5-4 3 2.5L19 7"/>',
-    "swap": '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
-    "globe": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3Z"/>',
-    "wallet": '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H17a1 1 0 0 1 1 1v2"/><path d="M4 7.5v10A2.5 2.5 0 0 0 6.5 20H19a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 1 4 5.5"/><circle cx="16" cy="14" r="1.3"/>',
-    "doc": '<path d="M6 3h8l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4M8.5 12h7M8.5 16h7"/>',
-    "code": '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
-    "eye": '<path d="M2.5 12c1-2 4.5-6 9.5-6s8.5 4 9.5 6c-1 2-4.5 6-9.5 6s-8.5-4-9.5-6Z"/><circle cx="12" cy="12" r="3"/>',
-    "layers": '<path d="M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/>',
-    "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    "tag": '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
-    "node": '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
-    "scale": '<path d="M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0z"/>',
-    "people": '<path d="M16 19v-1.5A3.5 3.5 0 0 0 12.5 14h-5A3.5 3.5 0 0 0 4 17.5V19M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M20 19v-1.5a3.5 3.5 0 0 0-2.6-3.4M15 4.2a3.5 3.5 0 0 1 0 6.6"/>',
-    "bug": '<rect x="8" y="8" width="8" height="11" rx="4"/><path d="M9.5 8a2.5 2.5 0 0 1 5 0M4 13h4M16 13h4M5 7.5 8.3 10M19 7.5 15.7 10M5 19.5 8.3 17M19 19.5 15.7 17M12 12v7"/>',
-    "ban": '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
-    "copy": '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
-    "close": '<path d="m6 6 12 12M18 6 6 18"/>',
-}
-
-
-def ic(name, cls="ic"):
-    return f'<svg class="{cls}" aria-hidden="true" focusable="false"><use href="#i-{name}"/></svg>'
-
-
-def sprite():
-    syms = "".join(f'<symbol id="i-{k}" viewBox="0 0 24 24">{v}</symbol>' for k, v in ICONS.items())
-    return f'<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">{syms}</svg>'
-
 
 def fail(message):
     raise SystemExit("build: " + message)
@@ -285,6 +249,11 @@ class Build:
         self.base = (ROOT / "templates" / "base.html").read_text(encoding="utf-8")
         self.versions = {}
         self.graph_version = ""
+        self.docs = docsite.Docs(self)
+        self.texts = {}             # (site, key) -> plain text of the page, for llms-full.txt
+
+    def fail(self, message):
+        fail(message)
 
     # ---- links and variables
 
@@ -297,7 +266,47 @@ class Build:
         return {"com": com, "org": org, "repo": P.REPO, "upstream": P.UPSTREAM, "founder": P.FOUNDER, "api": self.api,
                 "com_host": "qubiqoin.com", "org_host": "qubiqoin.org",
                 "price_card": self.price_card(com, "compact"), "price_card_full": self.price_card(com, "full"),
-                "net_card": self.net_card(com), "steps": self.steps(com, org)}
+                "net_card": self.net_card(com), "steps": self.steps(com, org), "coin": self.coin(), "compare": self.compare(),
+                "economics": org + "/docs/mining/reward-economics/"}
+
+    def coin(self):
+        """The slot of the hero coin. The static coin is what shows without WebGL, with
+        effects off and on phones; coin3d.js replaces it by the canvas where 3D may run."""
+        return ('<div class="hero-coin" data-coin aria-hidden="true"><div class="coin-static">'
+                '<img src="/assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="160" height="160"></div>'
+                '<canvas class="coin-canvas" hidden></canvas></div>')
+
+    def compare(self):
+        """QUBIQOIN's design next to Bitcoin's, as facts. QUBIQOIN's numbers come from the
+        consensus specification; Bitcoin's are its published consensus parameters."""
+        c = self.docs.c
+        n = lambda v: f"{v:,}"
+        rows = [
+            ("Signatures on a spend", "ECDSA or Schnorr on the secp256k1 elliptic curve: one family, not quantum-resistant",
+             "ML-DSA-87 (FIPS 204) and SLH-DSA-SHAKE-256s (FIPS 205): two post-quantum families, both required"),
+            ("Size of a single-signer authorization", "about 0.1 kB", f"{n(c['auth_bytes'])} bytes, about 37 kB"),
+            ("Authorizations per block", "a few thousand", f"at most {c['max_auths_per_block']} ({c['payments_per_block']} ordinary payments measured)"),
+            ("Block target", "600 seconds", f"{c['target_spacing']} seconds"),
+            ("Block subsidy", "50 BTC at first, halved after each 210,000 blocks",
+             f"5 QBQ at first, halving every {n(c['halving_interval'])} blocks"),
+            ("Supply", "nominal cap 21,000,000 BTC", f"nominal cap 21,000,000 QBQ; the schedule issues {c['total_issuance_qbq']} QBQ"),
+            ("Proof of work", "double SHA-256, mined with ASICs", "KryptoHash, memory-hard, mined on CPUs and GPUs"),
+            ("Who is paid for a block", "the miner that finds the block takes subsidy and fees",
+             "a reward pool kept by consensus, credited by shares and paid out by consensus rules"),
+            ("Ledger", "public: amounts and addresses are visible", "public: amounts and addresses are visible"),
+            ("Spending conditions", "Bitcoin Script", "QScript v1 policies: thresholds, timelocks, hash locks. No loops, no tokens"),
+            ("Names", "not part of consensus", "Q-ID names, records in consensus"),
+        ]
+        body = "".join(f'<tr><th scope="row">{html.escape(a)}</th><td data-label="Bitcoin">{html.escape(b)}</td><td data-label="QUBIQOIN">{html.escape(q)}</td></tr>'
+                       for a, b, q in rows)
+        # the one row that depends on the launch state: it follows the API like every other statement of that kind
+        state = ("launched recently; " if self.launched else
+                 '<span class="when-pre">not launched yet; </span><span class="when-live">launched recently; </span>')
+        body += ('<tr><th scope="row">Track record</th><td data-label="Bitcoin">running since 2009</td>'
+                 f'<td data-label="QUBIQOIN">{state}internally reviewed, not independently audited</td></tr>')
+        return ('<div class="table-wrap"><table class="data compare"><caption class="sr-only">QUBIQOIN compared with Bitcoin: design facts</caption>'
+                '<thead><tr><th scope="col">Property</th><th scope="col">Bitcoin</th><th scope="col">QUBIQOIN</th></tr></thead>'
+                f'<tbody>{body}</tbody></table></div>')
 
     # ---- components shared by both landing pages. This markup is what a visitor without
     # script sees, so it states only what is true without any data; price.js and site.js
@@ -340,7 +349,8 @@ class Build:
                 f'<li class="glass"><h3 class="t-h3">Download the wallet</h3><p>{first}</p><a class="more" href="{org}/download/">Go to downloads{ic("arrow")}</a></li>'
                 '<li class="glass"><h3 class="t-h3">Create and back up your wallet</h3><p>Your keys are made on your device. Write the recovery phrase on paper: '
                 f'without it nobody can restore the wallet, the project included.</p><a class="more" href="{org}/start/#backup">How backup works{ic("arrow")}</a></li>'
-                '<li class="glass"><h3 class="t-h3">Start mining</h3><p>Mine QBQ on your CPU or GPU from the wallet. Rewards are proportional by shares, and no pool is required.</p>'
+                '<li class="glass"><h3 class="t-h3">Start mining</h3><p>Mine QBQ on your CPU or GPU from the wallet. No pool is required: consensus credits shares itself. Rewards are proportional when miners follow '
+                f'the reference software; see the <a href="{org}/docs/mining/reward-economics/">measured exceptions</a>.</p>'
                 f'<a class="more" href="{com}/mining/">Mining and calculator{ic("arrow")}</a></li></ol>')
 
     def fill(self, text, site, extra=None, markdown=False):
@@ -371,45 +381,65 @@ class Build:
             name = m.group(1)
             if name.startswith("ic:"):
                 return ic(name[3:])
+            if name.startswith("diagram:"):
+                return diagrams.render(name[8:], self.docs.c)
+            if name.startswith("spec:"):
+                return self.docs.fmt(name[5:])
+            if name.startswith("doc:"):
+                return self.docs.href(site, "doc-" + name[4:])
+            if name == "emission":
+                return self.docs.emission()
             if name not in values:
                 fail(f"unknown template value {{{{{name}}}}}")
             return values[name]
 
-        return re.sub(r"\{\{([a-z_:0-9-]+)\}\}", sub, text)
+        return re.sub(r"\{\{([a-z_:0-9.-]+)\}\}", sub, text)
 
-    # ---- header and footer (the same vocabulary on both domains)
+    # ---- header and footer (the same four groups on both domains)
+
+    def nav_item(self, site, page, item):
+        label, target, path, key, icon, desc = item
+        current = ' aria-current="page"' if (page["nav"] == key or (page["site"] == target and page["path"] == path)) else ""
+        return (f'<a class="nav-item" href="{self.site_base(site, target)}{path}"{current}><span class="nav-ic">{ic(icon)}</span>'
+                f'<span class="nav-tx"><b>{html.escape(label)}</b><em>{html.escape(desc)}</em></span></a>')
 
     def header(self, site, page):
         e = html.escape
-        links = []
-        for label, target, path, key in P.NAV:
-            current = ' aria-current="page"' if page["nav"] == key or (page["site"] == target and page["path"] == path) else ""
-            links.append(f'<a href="{self.site_base(site, target)}{path}"{current}>{e(label)}</a>')
-        nav = "".join(links)
-        extra = "".join(f'<a href="{self.site_base(site, t)}{p}">{e(label)}</a>' for label, t, p in [
-            ("Get started", "org", "/start/"), ("Why QUBIQOIN", "com", "/why-qubiqoin/"),
-            ("Post-quantum security", "com", "/post-quantum/"), ("Q-ID names", "com", "/q-id/"),
-            ("Swap", "com", "/swap/"), ("FAQ", "com", "/faq/"), ("About", "com", "/about/")])
+        active = P.nav_group_of(page)
+        groups, mobile = "", ""
+        for g in P.NAV_GROUPS:
+            hs, hp = g["home"]
+            items = "".join(f"<li>{self.nav_item(site, page, it)}</li>" for it in g["items"])
+            on = " is-active" if g["id"] == active else ""
+            groups += (f'<li class="nav-group{on}" data-nav-group>'
+                       f'<a class="nav-top" href="{self.site_base(site, hs)}{hp}" data-nav-top aria-controls="nav-panel-{g["id"]}">'
+                       f'{ic(g["icon"])}<span>{e(g["title"])}</span>{ic("caret", "ic nav-caret")}</a>'
+                       f'<div class="nav-panel" id="nav-panel-{g["id"]}" data-nav-panel><p class="t-label nav-panel-h">{e(g["title"])}</p><ul>{items}</ul></div></li>')
+            mobile += (f'<section class="menu-group{on}" aria-labelledby="menu-h-{g["id"]}"><h2 class="t-label" id="menu-h-{g["id"]}">'
+                       f'{ic(g["icon"])}{e(g["title"])}</h2><ul>{items}</ul></section>')
         status = "Checking network" if self.launched else "Pre-launch"
-        theme_btn = ('<button class="btn btn-ghost btn-icon theme-btn" type="button" data-qbq-theme-toggle aria-pressed="false" '
+        theme_btn = ('<button class="btn btn-ghost btn-icon theme-btn head-theme" type="button" data-qbq-theme-toggle aria-pressed="false" '
                      f'aria-label="Dark theme">{ic("theme")}</button>')
+        search = (f'<button class="btn btn-ghost btn-icon head-search" type="button" data-docs-search aria-label="Search the documentation" '
+                  f'aria-keyshortcuts="Control+K Meta+K">{ic("search")}</button>' if site == "org" else "")
         return f"""<header class="site-head float" id="site-head">
   <div class="wrap site-head-in">
     <a class="logo" href="/" aria-label="{e(P.SITES[site]['name'])} home">
       <img class="only-light" src="/assets/brand/qubiqoin-wordmark-light.svg" alt="QUBIQOIN" width="130" height="32">
       <img class="only-dark" src="/assets/brand/qubiqoin-wordmark-dark.svg" alt="QUBIQOIN" width="130" height="32">
     </a>
-    <nav class="nav-links" aria-label="Main">{nav}</nav>
+    <nav class="nav" aria-label="Main"><ul class="nav-list">{groups}</ul></nav>
     <div class="head-tools">
       <a class="pill net-pill" id="netStatus" href="{self.site_base(site, 'com')}/network/" data-net-status><span class="dot" aria-hidden="true"></span><span data-net-status-text>{status}</span></a>
-      {theme_btn.replace('theme-btn', 'theme-btn head-theme')}
+      {search}
+      {theme_btn}
       <a class="btn btn-primary btn-sm head-cta" href="{self.site_base(site, 'org')}/download/">{ic('download')}Download</a>
       <details class="menu" id="menu">
         <summary class="btn btn-icon" aria-label="Menu">{ic('menu')}</summary>
         <nav class="menu-panel" aria-label="All pages">
-          <div class="menu-main">{nav}</div>
-          <div class="menu-more">{extra}</div>
-          <div class="menu-tools">{theme_btn.replace('btn-icon theme-btn', 'theme-btn menu-theme').replace('</button>', '<span>Light or dark theme</span></button>')}</div>
+          {mobile}
+          <div class="menu-tools"><button class="btn theme-btn menu-theme" type="button" data-qbq-theme-toggle aria-pressed="false">{ic("theme")}<span>Light or dark theme</span></button>
+          <a class="btn btn-primary" href="{self.site_base(site, 'org')}/download/">{ic('download')}Download the wallet</a></div>
         </nav>
       </details>
     </div>
@@ -419,9 +449,10 @@ class Build:
     def footer(self, site):
         e = html.escape
         cols = ""
-        for title, items in P.FOOTER:
-            lis = "".join(f'<li><a href="{self.site_base(site, t)}{p}">{e(label)}</a></li>' for label, t, p in items)
-            cols += f'<div class="foot-col"><h2 class="t-label">{e(title)}</h2><ul>{lis}</ul></div>'
+        for g in P.NAV_GROUPS:
+            links = [(label, t, p, icon) for label, t, p, _, icon, _ in g["items"]] + P.FOOTER_EXTRA.get(g["id"], [])
+            lis = "".join(f'<li><a href="{self.site_base(site, t)}{p}">{ic(icon)}<span>{e(label)}</span></a></li>' for label, t, p, icon in links)
+            cols += f'<div class="foot-col"><h2 class="t-label">{ic(g["icon"])}{e(g["title"])}</h2><ul>{lis}</ul></div>'
         state = ("" if self.launched else
                  '<p class="foot-state" data-prelaunch><b>Pre-launch.</b> The QUBIQOIN Network has not launched. No QBQ exists yet.</p>')
         return f"""<footer class="site-foot">
@@ -432,7 +463,7 @@ class Build:
         <img class="only-dark" src="/assets/brand/qubiqoin-wordmark-dark.svg" alt="QUBIQOIN" width="130" height="32" loading="lazy">
         <p>Open money. Built to endure.</p>
         {state}
-        <p><a href="{P.REPO}" rel="noopener">Source code on GitHub</a></p>
+        <p><a class="foot-src" href="{P.REPO}" rel="noopener">{ic("code")}<span>Source code on GitHub</span></a></p>
       </div>
       <nav class="foot-cols" aria-label="Site map">{cols}</nav>
     </div>
@@ -481,75 +512,13 @@ class Build:
         png_block = f'<h3 class="t-h3">PNG files</h3><ul class="file-list">{rows}</ul>' if rows else ""
         return f'{kit}<h3 class="t-h3">SVG files</h3><div class="brand-grid">{cards}</div>{png_block}'
 
-    def docs_nav(self, site, current):
-        items = ""
-        for key in P.DOCS_ORDER:
-            p = P.get("org", key)
-            cur = ' aria-current="page"' if current == key else ""
-            soon = ' <span class="soon">with first release</span>' if p["stub"] else ""
-            items += f'<li><a href="{self.site_base(site, "org")}{p["path"]}"{cur}>{html.escape(p["crumb"])}</a>{soon}</li>'
-        return f'<nav class="docs-nav" aria-label="Documentation pages"><a class="docs-nav-home" href="{self.site_base(site, "org")}/docs/">Documentation</a><ul>{items}</ul></nav>'
-
-    def docs_index(self, site):
-        ready, stubs = "", ""
-        for key in P.DOCS_ORDER:
-            p = P.get("org", key)
-            card = (f'<a class="glass doc-card" href="{self.site_base(site, "org")}{p["path"]}"><h3 class="t-h3">{html.escape(p["crumb"])}</h3>'
-                    f'<p>{html.escape(p["lead"] or p["desc"])}</p></a>')
-            if p["stub"]:
-                stubs += f'<li><a href="{self.site_base(site, "org")}{p["path"]}">{html.escape(p["crumb"])}</a><span class="muted">{html.escape(p["lead"])}</span></li>'
-            else:
-                ready += card
-        return (f'<div class="grid cols-3 docs-cards">{ready}</div>'
-                f'<h2 class="t-h2" id="with-first-release">Published with the first release</h2>'
-                '<p class="t-small">These guides depend on the released software: file names, screens, flags and measured '
-                'requirements. They are not written from guesses, so each one is a short, honest placeholder until then.</p>'
-                f'<ul class="stub-list glass">{stubs}</ul>')
-
-    def api_doc(self, site):
-        if not API_MD.is_file():
-            fail("docs/spec/api.md is missing; /docs/api/ is rendered from it")
-        org = self.site_base(site, "org")
-
-        def link(href):
-            return href
-
-        body = md.render(API_MD.read_text(encoding="utf-8"), link=link, base_level=1)
-        body = body.replace("<code>docs/integration/exchanges.md</code>",
-                            f'<a href="{org}/docs/integration/exchanges/">the exchange integration guide</a>')
-        intro = ('<div class="notice">' + ic("info") + '<div><b>Draft.</b> This page is rendered from <code>docs/spec/api.md</code> in the '
-                 f'<a href="{P.REPO}">repository</a>, word for word. In this reference a &ldquo;node&rdquo; is a DNA (full node): '
-                 'DNA is what QUBIQOIN Network calls a node. The swap board routes are specified with the swap module.</div></div>')
-        return intro + body
-
-    def stub_doc(self, site, page):
-        org, com = self.site_base(site, "org"), self.site_base(site, "com")
-        related = {
-            "doc-install": [("Download", org + "/download/"), ("Get started", org + "/start/")],
-            "doc-wallet-handbook": [("Wallet", org + "/wallet/"), ("Post-quantum security", org + "/docs/post-quantum-security/"), ("Q-ID", org + "/docs/q-id/")],
-            "doc-miner-reference": [("How mining rewards work", org + "/docs/mining/how-rewards-work/"), ("Mining calculator", com + "/mining/")],
-            "doc-run-dna": [("DNA (full node) types", org + "/docs/dna/"), ("API reference", org + "/docs/api/")],
-        }[page["key"]]
-        links = "".join(f'<li><a href="{h}">{html.escape(t)}</a></li>' for t, h in related)
-        dna = "<p>DNA is what QUBIQOIN Network calls a node.</p>" if "DNA" in page["h1"] + (page["lead"] or "") + " ".join(t for t, _ in related) else ""
-        return ('<div class="notice warn" role="note">' + ic("info") + f'<div><b>{html.escape(P.STUB_NOTE)}</b> '
-                'It is not written yet, on purpose: its content has to match the released software exactly. '
-                'Until then this page is not listed in the sitemap.</div></div>'
-                f'{dna}<h2 id="today">What you can read today</h2><ul>{links}</ul>')
-
     # ---- one page
 
     def content(self, site, page):
-        src = page["src"]
-        if src == "@api":
-            return self.doc_layout(site, page, self.api_doc(site))
-        if src == "@stub":
-            return self.doc_layout(site, page, self.stub_doc(site, page))
-        if src.endswith(".md"):
-            text = self.fill((ROOT / "docs" / src).read_text(encoding="utf-8"), site, markdown=True)
-            return self.doc_layout(site, page, md.render(text, base_level=1))
+        if page["doc"]:
+            return self.docs.layout(site, page)
         extra = {}
-        text = (ROOT / "pages" / src).read_text(encoding="utf-8")
+        text = (ROOT / "pages" / page["src"]).read_text(encoding="utf-8")
         if "{{faq}}" in text:
             extra["faq"] = self.faq_html(site)
         if "{{brand_files}}" in text:
@@ -557,49 +526,43 @@ class Build:
         if "{{downloads}}" in text:
             extra["downloads"] = downloads_html(self.release)
         if "{{docs_index}}" in text:
-            extra["docs_index"] = self.docs_index(site)
+            extra["docs_index"] = self.docs.hub(site)
         if "{{release_line}}" in text:
             extra["release_line"] = (f'Current release: <b class="tnum">{html.escape(self.release["version"])}</b>.' if self.release
                                      else "No release has been published yet.")
         return self.fill(text, site, extra)
 
-    def doc_layout(self, site, page, body):
-        e = html.escape
-        org = self.site_base(site, "org")
-        notice = ("" if self.launched else
-                  '<div class="notice" data-prelaunch>' + ic("info") + '<div><b>Pre-launch.</b> The network has not launched. This page '
-                  'describes the rules of the draft specification, which is not frozen until genesis.</div></div>')
-        if page["stub"]:
-            notice = ""
-        return f"""<div class="wrap docs-layout">
-  <aside class="docs-side">{self.docs_nav(site, page['key'])}</aside>
-  <article class="prose docs-body">
-    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="{org}/docs/">Documentation</a><span aria-hidden="true">/</span><span aria-current="page">{e(page['crumb'])}</span></nav>
-    <h1 class="t-h1">{e(page['h1'])}</h1>
-    <p class="t-lead">{e(page['lead'] or '')}</p>
-    {notice}
-    {body}
-  </article>
-</div>"""
-
     def lastmod(self, page):
         src = page["src"]
-        f = API_MD if src == "@api" else ROOT / "pages.py" if src == "@stub" else (ROOT / "docs" / src if src.endswith(".md") else ROOT / "pages" / src)
-        files = [f] + ([ROOT / "faq.py"] if page["key"] == "faq" else [])
+        if not page["doc"]:
+            files = [ROOT / "pages" / src] + ([ROOT / "faq.py"] if page["key"] == "faq" else []) + ([ROOT / "docsmap.py"] if page["key"] == "docs" else [])
+        elif src.startswith("@spec:") or src == "@protocol-index":
+            files = [docsite.SPEC_MD]
+        elif src.startswith("@api:"):
+            files = [docsite.API_MD]
+        elif src.startswith("@repo:"):
+            files = [REPO_ROOT / src[6:].split("#")[0]]
+        elif src == "@stub":
+            files = [ROOT / "docsmap.py"]
+        else:
+            files = [ROOT / "docs" / src]
         t = max(x.stat().st_mtime for x in files if x.exists())
         return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).date().isoformat()
 
     def csp(self):
         connect = "'self'" + ("" if self.api_origin in ("",) else " " + self.api_origin)
-        return ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
-                f"connect-src {connect}; manifest-src 'self'; base-uri 'none'; form-action 'self'")
+        return ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
+                f"connect-src {connect}; base-uri 'none'; form-action 'self'")
 
     def render(self, site, page):
         ctx = {"og_image": "/assets/icons/og-image.png",
                "twitter_image": "/assets/icons/twitter-card.png" if (DESIGN / "icons" / "twitter-card.png").is_file() else "/assets/icons/og-image.png",
                "theme_color": self.colors["background"], "lastmod": self.lastmod, "release": self.release,
                "faq_pairs": self.faq_pairs(site), "plain": lambda a: html.unescape(re.sub(r"<[^>]+>", "", a))}
-        scripts = "\n".join(f'<script type="module" src="/s/{s}"></script>' for s in page["scripts"])
+        names = list(page["scripts"]) + (["docs.js"] if site == "org" and "docs.js" not in page["scripts"] else [])
+        scripts = "\n".join(f'<script type="module" src="/s/{s}"></script>' for s in names)
+        content = self.content(site, page)
+        self.texts[(site, page["key"])] = htmltext.to_text(content)
         preload = "\n".join(f'<link rel="preload" href="/assets/fonts/{f}" as="font" type="font/woff2" crossorigin>'
                             for f in ("space-grotesk-700.woff2", "inter-400.woff2") if (DESIGN / "fonts" / f).is_file())
         prelaunch_band = ("" if self.launched or page["hidden"] else
@@ -609,8 +572,9 @@ class Build:
         for k, v in {
             "csp": html.escape(self.csp(), quote=True), "title": html.escape(page["title"]),
             "description": html.escape(page["desc"], quote=True), "seo": seo.head(page, ctx), "preload": preload,
-            "page_scripts": scripts, "site": site, "key": page["key"], "loader": self.loader, "sprite": sprite(),
-            "header": self.header(site, page), "prelaunch_band": prelaunch_band, "content": self.content(site, page),
+            "page_scripts": scripts, "site": site, "key": page["key"], "loader": self.loader,
+            "page_styles": '<link rel="stylesheet" href="/s/docs.css">' if page["doc"] or page["key"] == "docs" else "",
+            "header": self.header(site, page), "prelaunch_band": prelaunch_band, "content": content,
             "footer": self.footer(site), "launch_state": "launched" if self.launched else "prelaunch",
         }.items():
             out = out.replace("<!--" + k + "-->", v)
@@ -622,6 +586,7 @@ class Build:
         dest = self.out / site
         shutil.copytree(DESIGN, dest / "assets")
         shutil.copytree(ROOT / "shared", dest / "s")
+        (dest / "s" / "icons.svg").write_text(icons.sprite(), encoding="utf-8", newline="\n")
         (dest / "data").mkdir()
         shutil.copy(ROOT / "data" / "devices.json", dest / "data" / "devices.json")
         shutil.copy(DESIGN / "icons" / "favicon.ico", dest / "favicon.ico")
@@ -669,9 +634,9 @@ class Build:
                 v = graph
             else:
                 v = versions.get(path)
-            return f'{m.group(1)}"{path}?v={v}"' if v else m.group(0)
+            return f'{m.group(1)}"{path}?v={v}{m.group(3) or ""}"' if v else m.group(0)
 
-        return re.sub(r'((?:href|src)=)"(/(?:assets|s|data)/[^"?#]+|/config\.js|/favicon\.ico)"', sub, text)
+        return re.sub(r'((?:href|src)=)"(/(?:assets|s|data)/[^"?#]+|/config\.js|/favicon\.ico)(#[^"]*)?"', sub, text)
 
     # ---- the whole build
 
@@ -696,6 +661,11 @@ class Build:
             (dest / "sitemap.xml").write_text(seo.sitemap(site, ctx), encoding="utf-8", newline="\n")
             (dest / "robots.txt").write_text(seo.robots(site), encoding="utf-8", newline="\n")
             (dest / "llms.txt").write_text(seo.llms(site, self.launched, self.release), encoding="utf-8", newline="\n")
+            (dest / "llms-full.txt").write_text(seo.llms_full(site, self.launched, self.release, self.texts), encoding="utf-8", newline="\n")
+            if site == "org":
+                for page in P.docs():
+                    self.docs.collect(page)
+                (dest / "docs" / "search-index.json").write_text(self.docs.search_index(), encoding="utf-8", newline="\n")
             (dest / "site.webmanifest").write_text(seo.manifest(site, self.colors), encoding="utf-8", newline="\n")
             (dest / ".well-known").mkdir()
             (dest / ".well-known" / "security.txt").write_text(seo.security_txt(site, self.today), encoding="utf-8", newline="\n")

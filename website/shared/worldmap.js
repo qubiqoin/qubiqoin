@@ -55,6 +55,9 @@ function inside(poly, x, y) {
   return hit;
 }
 
+/* Is this point on one of the drawn land masses? (Used by the 3D globe.) */
+export function isLand(lon, lat) { return LAND.some((p) => inside(p, lon, lat)); }
+
 export const MAP = { width: 720, height: 300, latTop: 84, latBottom: -58 };
 
 /* Equirectangular: longitude and latitude to map units. */

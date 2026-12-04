@@ -18,6 +18,16 @@ Verifies, for both sites:
   * every sitemap entry exists on disk, no stub and no 404 page is in a sitemap, every real
     page is; robots.txt points to the sitemap; llms.txt, site.webmanifest and
     .well-known/security.txt are present and well formed;
+  * every icon a page uses exists in the one sprite file, /s/icons.svg;
+  * the documentation portal: every documentation page has its sidebar entry, a breadcrumb,
+    previous and next links that follow the reading order, a status banner, a link to its
+    source and TechArticle + BreadcrumbList JSON-LD; the search index covers every page that
+    is not a stub and nothing else; no page is shorter than a minimum useful length unless
+    it is declared a stub; every stub is listed under "Published with the first release";
+  * numbers: limits and schedule figures that a page quotes (halving interval, issuance,
+    sizes, block and payout limits, name periods and fees) are parsed from
+    docs/spec/consensus-v1.md and compared, and a rule that matches no sentence is an error;
+  * llms.txt and llms-full.txt exist, and llms-full.txt contains every real page and no stub;
   * the forbidden phrases do not appear, and no text of the upstream project leaked through;
   * a page that uses the word DNA in its content explains it once;
   * with no release manifest, the download page shows no file, no checksum and no version.
@@ -35,7 +45,10 @@ DEV = pathlib.Path(__file__).resolve().parent
 WEBSITE = DEV.parent
 sys.path.insert(0, str(WEBSITE))
 
+import docsite          # noqa: E402
+import htmltext         # noqa: E402
 import pages as P       # noqa: E402
+import specdata         # noqa: E402
 
 HOSTS = {"qubiqoin.com": "com", "qubiqoin.org": "org"}
 LINK_ALLOW = ("https://github.com/qubiqoin/qubiqoin", "https://github.com/genoryn/genoryn", "https://csrc.nist.gov/pubs/fips/204/final",
@@ -55,6 +68,7 @@ class Page(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.ids, self.links, self.resources, self.errors = set(), [], [], []
+        self.icons = set()
         self.h1 = 0
         self.titles, self.descriptions, self.canonicals = [], [], []
         self.lang = None
@@ -81,7 +95,7 @@ class Page(HTMLParser):
             self.lang = a.get("lang")
         elif tag == "h1":
             self.h1 += 1
-        elif tag == "title":
+        elif tag == "title" and "svg" not in self.stack:     # a <title> inside an SVG names a drawing, not the page
             self.in_title = True
             self.titles.append("")
         elif tag == "style":
@@ -123,11 +137,15 @@ class Page(HTMLParser):
             if tag == "img" and "alt" not in a:
                 self.errors.append(f"image without alt: {a.get('src')}")
         elif tag == "use":
+            # icons come from the one same-origin sprite file, or from the page itself
             ref = a.get("href") or a.get("xlink:href") or ""
-            if not ref.startswith("#"):
-                self.errors.append(f"<use> references another document: {ref}")
-            else:
+            if ref.startswith("#"):
                 self.links.append(ref)
+            elif re.fullmatch(r"/s/icons\.svg(\?v=[0-9a-f]+)?#i-[a-z0-9-]+", ref):
+                self.icons.add(ref.rsplit("#", 1)[1])
+                self.resources.append(("icon sprite", ref.split("#")[0], False))
+            else:
+                self.errors.append(f"<use> references something other than the icon sprite: {ref}")
         elif tag == "a" and "href" in a:
             self.links.append(a["href"])
         elif tag == "form" and "action" in a:
@@ -160,7 +178,16 @@ class Checker:
         self.dist = dist
         self.errors = []
         self.parsed = {}
-        self.counts = {"pages": 0, "links": 0, "anchors": 0, "resources": 0, "sitemap": 0}
+        self.counts = {"pages": 0, "links": 0, "anchors": 0, "resources": 0, "sitemap": 0, "docs": 0, "numbers": 0}
+        self.sprites = {}
+        self.doc_order = [p["path"] for p in P.docs(include_stubs=False)]
+        self.rule_hits = {}
+        try:
+            self.spec = specdata.load()
+        except (OSError, specdata.SpecError) as e:
+            self.spec = None
+            self.errors.append(f"docs/spec/consensus-v1.md could not be read for the number check: {e}")
+        self.rules = self.number_rules() if self.spec is not None else []
 
     def err(self, where, message):
         self.errors.append(f"{where}: {message}")
@@ -282,7 +309,145 @@ class Checker:
         main = re.sub(r"\s+", " ", " ".join(p.main_text))
         if re.search(r"\bDNA\b", main) and DNA_SENTENCE not in main and not page["hidden"]:
             self.err(where, "uses the word DNA without explaining it once: \"" + DNA_SENTENCE + ".\"")
+        for icon in sorted(p.icons - self.sprite_ids(site)):
+            self.err(where, f"icon {icon} is not in /s/icons.svg")
+        self.check_numbers(where, text)
+        if page.get("doc"):
+            self.check_doc_page(site, page, where, raw, p)
         return p
+
+    def sprite_ids(self, site):
+        if site not in self.sprites:
+            f = self.dist / site / "s" / "icons.svg"
+            self.sprites[site] = set(re.findall(r'<symbol id="([^"]+)"', f.read_text(encoding="utf-8"))) if f.is_file() else set()
+            if not self.sprites[site]:
+                self.err(site, "/s/icons.svg is missing or has no symbols")
+        return self.sprites[site]
+
+    # ---- numbers quoted from the consensus specification
+
+    def number_rules(self):
+        """(name, pattern, the value docs/spec/consensus-v1.md gives). Every number a page
+        states in one of these phrasings must be the specification's."""
+        c = self.spec
+        n = lambda v: f"{v:,}"
+        return [
+            ("halving interval", r"halv(?:es|ing|ed) every ([\d,]+) blocks", n(c["halving_interval"])),
+            ("total issuance", r"schedule issues ([\d,.]+) QBQ", c["total_issuance_qbq"]),
+            ("qubit per QBQ", r"1 QBQ is ([\d,]+) qubit", n(c["qubit_per_qbq"])),
+            ("authorization size", r"authorization (?:is|of) ([\d,]+) bytes", n(c["auth_bytes"])),
+            ("authorizations per block", r"at most ([\d,]+) (?:authorizations|of them|such inputs)", n(c["max_auths_per_block"])),
+            ("block size", r"[Aa] block (?:of|is at most) ([\d,]+) bytes", n(c["block_bytes"])),
+            ("transaction size", r"transaction (?:is|can be) (?:at most|up to) ([\d,]+) bytes", n(c["tx_bytes"])),
+            ("shares per block", r"up to ([\d,]+) shares per block", n(c["shares_per_block"])),
+            ("payouts per block", r"at most ([\d,]+) (?:accounts )?(?:per|in each) block", n(c["payouts_per_block"])),
+            ("payout eligibility", r"eligible (?:for payout )?([\d,]+) blocks after", n(c["payout_interval"]["mainnet"])),
+            ("reward maturity", r"spent ([\d,]+) blocks after the block that paid", n(c["maturity"]["mainnet"])),
+            ("Q-ID grace", r"grace period of ([\d,]+) blocks", n(c["qid_grace"]["mainnet"])),
+            ("Q-ID period", r"registration lasts ([\d,]+) blocks", n(c["qid_period"]["mainnet"])),
+            ("Q-ID opening height", r"opens at block ([\d,]+)", n(c["qid_open"]["mainnet"])),
+            ("last subsidy height", r"zero after block ([\d,]+)", n(c["last_subsidy_height"])),
+            # table rows: the cell with the name, then the cell with the number
+            ("ML-DSA-87 signature", r"ML-DSA-87 signature\s+([\d,]{4,})\b", n(c["ml_sig_bytes"])),
+            ("SLH-DSA signature", r"SLH-DSA-SHAKE-256s signature\s+([\d,]{5,})\b", n(c["slh_sig_bytes"])),
+            ("key bundle", r"Key bundle\s+([\d,]{4,})\b", n(c["key_bundle_bytes"])),
+            ("block target", r"([\d,]+)-second target", n(c["target_spacing"])),
+            ("name fee, 3 characters", r"3 characters\s+([\d,]+) QBQ", n(c["name_fee_qbq"][3])),
+        ]
+
+    def check_numbers(self, where, text):
+        if self.spec is None:
+            return
+        for name, pattern, want in self.rules:
+            for m in re.finditer(pattern, text):
+                got = m.group(1).rstrip(".,")
+                self.rule_hits[name] = self.rule_hits.get(name, 0) + 1
+                if got != want:
+                    self.err(where, f"{name}: the page says {got}, docs/spec/consensus-v1.md says {want} (\"{m.group(0)[:70]}\")")
+
+    # ---- the documentation portal
+
+    def check_doc_page(self, site, page, where, raw, p):
+        path = page["path"]
+        side = re.search(r'<nav class="docs-nav".*?</nav>', raw, re.S)
+        if not side:
+            self.err(where, "documentation page without the sidebar")
+        elif f'href="{path}" aria-current="page"' not in side.group(0):
+            self.err(where, "the sidebar has no entry for this page marked as the current one")
+        crumbs = re.search(r'<nav class="crumbs" aria-label="Breadcrumb">.*?</nav>', raw, re.S)
+        if not crumbs or crumbs.group(0).count("<a ") < 3 or 'aria-current="page"' not in crumbs.group(0):
+            self.err(where, "breadcrumb is missing or incomplete (Home, Documentation, collection, page)")
+        types = set()
+        for block in p.ld:
+            try:
+                for item in json.loads(block).get("@graph", []):
+                    types.add(item.get("@type"))
+            except ValueError:
+                pass
+        for need in ("TechArticle", "BreadcrumbList"):
+            if need not in types:
+                self.err(where, f"JSON-LD has no {need}")
+        body = re.search(r"<article[^>]*data-docs-body[^>]*>(.*?)</article>", raw, re.S)
+        size = len(htmltext.to_text(body.group(1))) if body else 0
+        if page["stub"]:
+            if 'rel="prev"' in raw or 'rel="next"' in raw:
+                self.err(where, "a stub is not part of the reading order and has no previous or next link")
+            return
+        self.counts["docs"] += 1
+        i = self.doc_order.index(path)
+        for rel, has in (("prev", i > 0), ("next", i + 1 < len(self.doc_order))):
+            target = self.doc_order[i - 1] if rel == "prev" else (self.doc_order[i + 1] if has else None)
+            m = re.search(r'<a class="pn pn-' + rel + r'" rel="' + rel + r'" href="([^"]+)"', raw)
+            if has and (not m or m.group(1) != target):
+                self.err(where, f"{rel} link is {m.group(1) if m else 'missing'}, expected {target}")
+            if not has and m:
+                self.err(where, f"unexpected {rel} link on the {'first' if rel == 'prev' else 'last'} page")
+        if size < docsite.MIN_TEXT:
+            self.err(where, f"only {size} characters of text; a page shorter than {docsite.MIN_TEXT} must be declared a stub")
+        if 'class="docs-status"' not in raw:
+            self.err(where, "no version and status banner")
+        if not re.search(r'class="docs-foot"><a href="https://github\.com/qubiqoin/qubiqoin/', raw):
+            self.err(where, "no link to the page's source on GitHub")
+
+    def check_docs_portal(self):
+        root = self.dist / "org"
+        real = [p["path"] for p in P.docs(include_stubs=False)]
+        stubs = [p["path"] for p in P.docs() if p["stub"]]
+        f = root / "docs" / "search-index.json"
+        try:
+            index = json.loads(f.read_text(encoding="utf-8"))["pages"]
+        except (OSError, ValueError, KeyError) as e:
+            return self.err("org/docs/search-index.json", f"missing or malformed: {e}")
+        listed = [e.get("u") for e in index]
+        for path in real:
+            if path not in listed:
+                self.err("org/docs/search-index.json", f"does not cover {path}")
+        for path in listed:
+            if path in stubs:
+                self.err("org/docs/search-index.json", f"lists a stub: {path}")
+            elif path not in real:
+                self.err("org/docs/search-index.json", f"lists a page that is not a documentation page: {path}")
+        if len(listed) != len(set(listed)):
+            self.err("org/docs/search-index.json", "a page is listed twice")
+        for e in index:
+            if not e.get("t") or not e.get("d") or len(e.get("w", "")) < 200:
+                self.err("org/docs/search-index.json", f"entry without a title, a description or words: {e.get('u')}")
+        hub = self.file_for("org", "/docs/")
+        if hub:
+            text = hub.read_text(encoding="utf-8")
+            for path in real + stubs:
+                if f'href="{path}"' not in text:
+                    self.err("org/docs/", f"the documentation index does not link {path}")
+            at = text.find('id="with-first-release"')
+            for path in stubs:
+                if at < 0 or f'href="{path}"' not in text[at:]:
+                    self.err("org/docs/", f"stub {path} is not listed under \"Published with the first release\"")
+        for name, hits in sorted(self.rule_hits.items()):
+            self.counts["numbers"] += hits
+        if self.spec is not None:
+            for name, _, _ in self.rules:
+                if not self.rule_hits.get(name):
+                    self.err("numbers", f"the rule \"{name}\" matched no sentence on either site; a rule that matches nothing checks nothing")
 
     def check_assets(self, site):
         root = self.dist / site
@@ -340,6 +505,18 @@ class Checker:
         llms = (root / "llms.txt").read_text(encoding="utf-8") if (root / "llms.txt").is_file() else ""
         if not llms.startswith("# "):
             self.err(f"{site}/llms.txt", "missing or malformed")
+        full = (root / "llms-full.txt").read_text(encoding="utf-8") if (root / "llms-full.txt").is_file() else ""
+        if not full.startswith("# "):
+            self.err(f"{site}/llms-full.txt", "missing or malformed")
+        for p in P.by_site(site):
+            listed = f"URL: {base}{p['path']}\n" in full
+            if (p["stub"] or p["hidden"]) and listed:
+                self.err(f"{site}/llms-full.txt", f"contains a stub or hidden page: {p['path']}")
+            if not (p["stub"] or p["hidden"]) and not listed:
+                self.err(f"{site}/llms-full.txt", f"does not contain {p['path']}")
+        for phrase in FORBIDDEN:
+            if phrase in full.lower():
+                self.err(f"{site}/llms-full.txt", f"forbidden phrase: \"{phrase.strip()}\"")
         for p in P.by_site(site):
             if (p["stub"] or p["hidden"]) and base + p["path"] in llms:
                 self.err(f"{site}/llms.txt", f"lists a stub or hidden page: {p['path']}")
@@ -423,6 +600,8 @@ class Checker:
                 if len(where) > 1:
                     self.err(", ".join(where), f"the same {kind} on several pages: {value[:60]}")
         self.check_download()
+        if (self.dist / "org").is_dir():
+            self.check_docs_portal()
         return self.errors
 
 
@@ -437,6 +616,8 @@ def main(argv=None):
     n = c.counts
     print(f"checked {n['pages']} pages ({len(P.by_site('com'))} com, {len(P.by_site('org'))} org), {n['links']} links, {n['anchors']} anchors, "
           f"{n['resources']} resource references, {n['sitemap']} sitemap entries")
+    print(f"documentation: {n['docs']} pages with sidebar, breadcrumb, previous and next, search index and minimum length; "
+          f"{n['numbers']} quoted numbers compared with docs/spec/consensus-v1.md")
     print("check.py: OK, 0 problems" if not errors else f"check.py: {len(errors)} problems")
     return 1 if errors else 0
 

@@ -6,6 +6,8 @@
    unavailable". No zero and no invented number is ever shown, and nothing spins for longer
    than one request timeout. */
 import { config, get, fmtInt, fmtHashrate, fmtDuration, qbq, utc, num } from "./api.js";
+import "./nav.js";
+import "./depth.js";
 
 const root = document.documentElement;
 const POLL_MS = 30000;

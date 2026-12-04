@@ -129,7 +129,7 @@ async function home(t, quiet) {
     mem = html`${kv([["Waiting transactions", fmtInt(pool.data.count)], ["Total size", fmtBytes(pool.data.bytes)]])}
       ${table([{ t: "Transaction" }, { t: "Fee", num: 1 }, { t: "Size", num: 1 }, { t: "Inputs", num: 1 }, { t: "Outputs", num: 1 }], txs, "The mempool is empty: no transaction is waiting.")}`;
   }
-  show(html`${heading("Latest blocks", "Each block adds its subsidy and fees to the reward pool; shares credit miners in proportion to their work.")}
+  show(html`${heading("Latest blocks", "Each block adds its subsidy and fees to the reward pool; every share a block records credits its miner a slice of that pool.")}
     ${stats}${card("Blocks", blocksCard)}${card("Mempool", mem, html`<span class="t-caption">highest fee rate first</span>`)}`, "");
 }
 
