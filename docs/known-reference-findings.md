@@ -15,11 +15,29 @@ How to read this file:
 
 | ID | Finding | Upstream status | Source | QUBIQOIN decision |
 |---|---|---|---|---|
-| R-1 | Share withholding: shares are credited at inclusion time, which upstream reports gives a withholding miner roughly a 4-6% advantage. | Scheduled consensus change, not applied at the baseline | Upstream report `docs/audit/2026-11-05-security-audit.md` | **OPEN.** To be reproduced by simulation before the reward rules are frozen. No fix is claimed. |
-| R-2 | A block finder can inflate its own credit through excess share weight. | Scheduled consensus change, not applied at the baseline | Upstream report, same file | **OPEN.** Same as R-1. |
+| R-1 | Share withholding: shares are credited at inclusion time, which upstream reports gives a withholding miner roughly a 4-6% advantage. | Scheduled consensus change, not applied at the baseline | Upstream report `docs/audit/2026-11-05-security-audit.md` | **REPRODUCED, and larger than reported. OPEN: owner decision pending.** |
+| R-2 | A block finder can inflate its own credit through excess share weight. | Scheduled consensus change, not applied at the baseline | Upstream report, same file | **PARTIALLY REPRODUCED. OPEN: owner decision pending.** |
 
-The reported advantage is upstream's historical figure, not a measurement made
-for QUBIQOIN.
+Measured for QUBIQOIN's rules by simulation (`docs/research/reward-economics.md`,
+20 runs of 20,000 blocks per case, 95% intervals; strategies are heuristic, so
+these are lower bounds):
+
+- R-1 as upstream words it (a miner includes its shares only in its own
+  blocks) is small: 0.974 at 10% of hashrate, 1.018 at 33%. The same cause
+  exploited properly is not small: a miner that waits to publish its shares
+  until the public pool is full earns about **18% more than its hashrate
+  share** (1.181 at 10%, 1.174 at 33%), paid for by the others. It needs only
+  modified mining software.
+- R-2 as upstream words it gives nothing (1.000). But a miner with roughly a
+  quarter of the hashrate can fill its own block with 256 hoarded shares and
+  take the whole pool: **1.207 at 33%**, 1.258 at 45%.
+- With everyone honest, reward is proportional to hashrate from 0.1% to 50%
+  of the network.
+- If half of the hashrate times the pool, miners on the reference software
+  lose about 15%; at 90%, about 30%.
+
+Nothing has been changed in the reward rules. The options, including
+launching unchanged with this disclosed, are in section 8 of that report.
 
 ## Arithmetic that must be preserved exactly
 
