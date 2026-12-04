@@ -1,42 +1,53 @@
 # QUBIQOIN web origin. Static sites only; no secrets in this file.
 #
-# The two domains are proxied by Cloudflare. Until an origin certificate is
-# installed, the origin answers on plain HTTP (port 80) and on HTTPS with
-# Caddy's internal certificate (port 443), so it works with Cloudflare's
-# "Flexible" and "Full" modes. Switch to an origin certificate and
-# "Full (strict)" as soon as zone access is available: see
-# docs/operations/cloudflare-dns.md.
+# The two domains are proxied by Cloudflare in "Full (strict)" mode, and the
+# hop from Cloudflare to this origin is authenticated in both directions
+# (audit finding QBQ-S-4):
+#
+# * Cloudflare verifies this origin: it presents a Cloudflare Origin CA
+#   certificate for qubiqoin.com, qubiqoin.org and their subdomains. Its
+#   private key was generated on this host and never left it
+#   (/etc/caddy/origin/origin.key, readable by the caddy user only).
+# * This origin verifies Cloudflare: Authenticated Origin Pulls is on for both
+#   zones, and a TLS client certificate issued by Cloudflare's origin-pull CA
+#   is required (/etc/caddy/origin/origin-pull-ca.pem, public, from
+#   https://developers.cloudflare.com/ssl/static/authenticated_origin_pull_ca.pem).
+#   A client that connects to this address directly gets no page.
+# * The origin no longer listens on port 80: Cloudflare connects on 443 only,
+#   and redirects plain HTTP to HTTPS at the edge ("Always Use HTTPS").
+#
+# The firewall additionally admits port 443 from Cloudflare's address ranges
+# only (deploy/server/03-web.sh).
 
 {
-	# Keep certificate management (needed for `tls internal`). Caddy's own
-	# blanket redirect stays off because in Cloudflare's "Flexible" mode the
-	# edge reaches this origin over plain HTTP for HTTPS visitors, and a
-	# blanket redirect would loop. The redirect is done per request instead:
-	# see (https_only) below.
-	auto_https disable_redirects
+	auto_https off
 	admin off
 	# The static sites keep no access log and make no decision based on the
 	# client address, so no forwarded-address header is trusted here.
 }
 
-# No page is ever served to a visitor who came over plain HTTP (audit finding
-# QBQ-S-1: the download page and its checksums could be rewritten on the way).
-# A request that reaches this origin over plain HTTP is answered only when
-# Cloudflare states that the visitor's own connection was HTTPS ("Flexible"
-# mode). Everything else on port 80, including requests that did not come
-# through Cloudflare at all, is redirected to HTTPS.
-(https_only) {
-	@plain {
-		protocol http
-		not header_regexp Cf-Visitor `"scheme":"https"`
+(cloudflare_tls) {
+	tls /etc/caddy/origin/origin.pem /etc/caddy/origin/origin.key {
+		client_auth {
+			mode require_and_verify
+			trusted_ca_cert_file /etc/caddy/origin/origin-pull-ca.pem
+		}
 	}
-	redir @plain https://{host}{uri} permanent
 }
 
-(static_site) {
-	import https_only
-	encode zstd gzip
-
+# The security headers of every response, the error pages included (audit
+# finding QBQ-S-14: the 404 page used to be the one response without them).
+#
+# Strict-Transport-Security has no "includeSubDomains" and no "preload" yet.
+# Without preloading, a browser that has never been on the site can still be
+# answered by an attacker on its network before it ever reaches the redirect
+# to HTTPS; that part of audit finding QBQ-S-1 stays open until both domains
+# are on the preload list. It is not added here in passing: it commits every
+# present and future subdomain to HTTPS and takes months to undo.
+#
+# base-uri is 'none', the same as in the <meta> policy of the pages (the two
+# used to differ; the stricter one applied either way).
+(security_headers) {
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
@@ -44,13 +55,24 @@
 		Referrer-Policy "no-referrer"
 		Cross-Origin-Opener-Policy "same-origin"
 		Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=()"
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.qubiqoin.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.qubiqoin.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 		-Server
 	}
+}
 
-	# Hashed assets never change; pages are revalidated.
-	@hashed path_regexp \.[0-9a-f]{8,}\.(css|js|woff2|png|svg|ico|webp)$
-	header @hashed Cache-Control "public, max-age=31536000, immutable"
+(static_site) {
+	encode zstd gzip
+	import security_headers
+
+	# The build gives every asset a version in the query (?v=<hash of the
+	# file>), not in its name: a URL with a version never changes its
+	# content. Pages are revalidated.
+	@versioned {
+		path *.css *.js *.woff2 *.png *.svg *.ico *.webp
+		not path /config.js
+		query v=*
+	}
+	header @versioned Cache-Control "public, max-age=31536000, immutable"
 	@pages path */ *.html /sitemap.xml /robots.txt /llms.txt /config.js
 	header @pages Cache-Control "public, max-age=300"
 
@@ -58,30 +80,31 @@
 	file_server
 
 	handle_errors {
+		import security_headers
 		@notfound expression {err.status_code} == 404
 		rewrite @notfound /404.html
 		file_server
 	}
 }
 
-http://qubiqoin.com, https://qubiqoin.com {
-	tls internal
+https://qubiqoin.com {
+	import cloudflare_tls
 	root * /var/www/qubiqoin/com
 	import static_site
 }
 
-http://www.qubiqoin.com, https://www.qubiqoin.com {
-	tls internal
+https://www.qubiqoin.com {
+	import cloudflare_tls
 	redir https://qubiqoin.com{uri} permanent
 }
 
-http://qubiqoin.org, https://qubiqoin.org {
-	tls internal
+https://qubiqoin.org {
+	import cloudflare_tls
 	root * /var/www/qubiqoin/org
 	import static_site
 }
 
-http://www.qubiqoin.org, https://www.qubiqoin.org {
-	tls internal
+https://www.qubiqoin.org {
+	import cloudflare_tls
 	redir https://qubiqoin.org{uri} permanent
 }
