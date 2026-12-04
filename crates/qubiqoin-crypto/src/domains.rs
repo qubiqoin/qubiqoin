@@ -228,12 +228,13 @@ mod tests {
                 "{tag:?} is in the specification but not in the registry"
             );
         }
+        // The header MMR tags are written out in full in section 8.2.1.
+        for tag in [MMR_LEAF, MMR_NODE, MMR_BAG, MMR_ROOT] {
+            assert!(in_spec.contains(tag), "{tag:?} is missing from the spec");
+        }
         // Tags the specification writes in a composed form
-        // (`Qubiqoin/mmr/leaf|node|bag|root`, `T + "/empty"`, `T + "/node"`).
+        // (`T + "/empty"`, `T + "/node"`).
         for tag in [
-            MMR_NODE,
-            MMR_BAG,
-            MMR_ROOT,
             TX_ROOT_EMPTY,
             TX_ROOT_NODE,
             WITNESS_ROOT_EMPTY,
@@ -241,7 +242,6 @@ mod tests {
         ] {
             assert!(!in_spec.contains(tag), "{tag:?} is no longer composed");
         }
-        assert!(SPEC.contains("`Qubiqoin/mmr/leaf|node|bag|root`"));
         assert!(SPEC.contains("`H(T + \"/empty\", \"\")`"));
         assert!(SPEC.contains("`HP(T + \"/node\", l, r)`"));
     }

@@ -108,4 +108,4 @@ jobs:
       # Release mode: one PQ-DUAL signature takes about two seconds even
       # optimised, and the consensus tests sign many.
       - name: Tests
-        run: cargo test --release --locked ${{ matrix.scope }}
+        run: cargo test --release --locked --no-fail-fast ${{ matrix.scope }}
