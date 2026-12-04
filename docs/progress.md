@@ -72,7 +72,12 @@ one took about 1.7 s.
 | `qubiqoin-update`, `qubiqoin-release`, `qubiqoin-setup` | DONE (unit level) | 127 tests pass. No production key exists; without it the updater accepts nothing. Real install/uninstall and live downloads NOT RUN |
 | `qubiqoin-store`: UTXO, names, filters, exact undo, fork choice, Full / Archive / Pruned modes, corruption recovery | DONE (devnet parameters) | 47 tests pass in release. A 1,100-block chain is replaced by a 1,150-block branch and back, with the state digest equal to a fresh store's each time (switch: about 0.6 s). Supply invariant verified from the tables after every block. Random single-bit damage across every table never panics and is never missed in consensus data. See `docs/spec/store.md` |
 | `qubiqoin-store` not yet covered | NOT RUN | A real process kill or power loss (simulated in memory only); mainnet parameters and large blocks; a fork below a pruned node's window through normal block processing |
-| Node, miner, light client, wallet core | IN PROGRESS | |
+| `qubiqoind` node: sync, relay, mempool with replace-by-fee, mining endpoints, REST API (38 routes), Bitcoin-Core-style JSON-RPC (24 methods), name-market relay | DONE (loopback, devnet) | 80 tests pass. Every documented route and method is called against a running node in a test, and `docs/integration/rpc-examples.md` is generated from real responses |
+| `qubiqoin-miner`: CPU, CUDA, OpenCL | DONE (devnet) | 46 tests pass, including CUDA and OpenCL on an RTX 4090. Measured with the real 2 GiB dataset, one run each on a loaded machine: CUDA 33.8 MH/s, OpenCL 21.5 MH/s, CPU (32 threads) 1.7 MH/s. See `docs/mining/README.md` |
+| `qubiqoin-light`: header, proof-of-work, filter and inclusion verification | DONE (in-memory source) | 46 tests pass, with a regression test for each upstream light-client audit finding (L-1, L-3 to L-7). No HTTP source yet |
+| **Real node and real miner together** | DONE (one machine, loopback) | `docs/evidence/devnet-smoke.md`: 20 checks pass: agreement, supply invariant on every node, payouts, restart catch-up, loss of the first node, a new node syncing from a survivor, clean shutdown |
+| Node, miner, light: not yet covered | NOT RUN | Real multi-host network; transactions through the node from a real wallet; forks between competing miners on real nodes; pruned mode in node tests; partitions longer than 500 blocks; port mapping on a real router; GPU mining against the real node; Linux run; the `/v1/swap/*` routes (501) |
+| Wallet core | IN PROGRESS | |
 
 ## Phase 5: design, websites, brand
 

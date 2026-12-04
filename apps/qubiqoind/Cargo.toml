@@ -1,0 +1,47 @@
+[package]
+name = "qubiqoind"
+description = "QUBIQOIN full node (DNA): chain sync, mempool, mining endpoints, REST and JSON-RPC API"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lib]
+name = "qubiqoind"
+path = "src/lib.rs"
+
+[[bin]]
+name = "qubiqoind"
+path = "src/main.rs"
+
+[dependencies]
+qubiqoin-crypto.workspace = true
+qubiqoin-pow.workspace = true
+qubiqoin-core.workspace = true
+qubiqoin-p2p.workspace = true
+qubiqoin-store.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+hex.workspace = true
+tokio.workspace = true
+axum.workspace = true
+tower-http.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+parking_lot.workspace = true
+rand.workspace = true
+# Opening the P2P port on a home router (--portmap): UPnP, and the router's
+# address for NAT-PMP. The versions are upstream kryptond's.
+igd-next = { version = "0.18", default-features = false, features = ["aio_tokio"] }
+netdev = { version = "0.48", default-features = false, features = ["gateway"] }
+
+[dev-dependencies]
+# Deterministic wallets, signed-transaction builders and the devnet miner.
+qubiqoin-core = { workspace = true, features = ["testutil"] }
+tempfile.workspace = true
+rayon.workspace = true

@@ -1,0 +1,32 @@
+[package]
+name = "qubiqoin-light"
+description = "Light client verification for QUBIQOIN: headers, compact filters, inclusion proofs, names"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[features]
+default = []
+# An in-memory `Source` over the test chain of `qubiqoin-core` (`testutil`),
+# for the tests of this and of other crates. Never enable it in a wallet or
+# node build: it pulls in wallets with publicly known keys.
+testutil = ["qubiqoin-core/testutil"]
+
+[dependencies]
+qubiqoin-crypto.workspace = true
+qubiqoin-core.workspace = true
+qubiqoin-pow.workspace = true
+serde.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+rand.workspace = true
+
+[dev-dependencies]
+# The crate's own integration tests use the in-memory source.
+qubiqoin-light = { workspace = true, features = ["testutil"] }
+serde_json.workspace = true
+tempfile.workspace = true
