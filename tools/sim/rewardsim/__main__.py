@@ -1,4 +1,4 @@
-"""Command line: python -m rewardsim {run,report,plots,demo} ..."""
+"""Command line: python -m rewardsim {run,report,plots,demo,compare} ..."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("run", help="run experiments and write their JSON results")
-    r.add_argument("names", nargs="+", help="experiment names, or 'all'")
+    r.add_argument("names", nargs="+", help="experiment names, 'all' (the first report) or 'window' (option B)")
     r.add_argument("--out", default=None, help="output directory (default: docs/research/reward-economics)")
     r.add_argument("--procs", type=int, default=None, help="worker processes (default: CPUs - 2)")
     r.add_argument("--runs", type=int, default=None, help="override the number of independent runs")
@@ -31,10 +31,25 @@ def main(argv=None):
     d.add_argument("--blocks", type=int, default=5000)
     d.add_argument("--seed", type=int, default=1)
 
+    c = sub.add_parser("compare", help="check that NEW reproduces every value of the JSON files in REFERENCE")
+    c.add_argument("reference")
+    c.add_argument("new")
+
     a = p.parse_args(argv)
+    if a.cmd == "compare":
+        from .compare import main as compare_main
+        raise SystemExit(compare_main(a.reference, a.new))
     if a.cmd == "run":
         from . import experiments as ex
-        names = ex.ALL if a.names == ["all"] else a.names
+        names = []
+        for nm in a.names:
+            if nm == "all":
+                names += ex.ALL
+            elif nm == "window":
+                from . import window
+                names += window.ALL
+            else:
+                names.append(nm)
         ex.run_experiments(names, out_dir=a.out or ex.DEFAULT_OUT, procs=a.procs, runs=a.runs,
                            blocks=a.blocks, quick=a.quick)
     elif a.cmd == "report":

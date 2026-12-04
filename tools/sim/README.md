@@ -3,9 +3,10 @@
 `rewardsim` is a seeded discrete-event simulator of the QUBIQOIN share reward
 scheme (docs/spec/consensus-v1.md sections 8.6 and 10, unchanged from Genoryn
 Krypton). It was written to measure the two economic findings R-1 and R-2 of
-the upstream audit before the reward rules are frozen. The report is
-`docs/research/reward-economics.md`; the raw results are the JSON files in
-`docs/research/reward-economics/`.
+the upstream audit before the reward rules are frozen, and then to measure
+one proposed remedy, a shorter share inclusion window (option B, section 9 of
+the report). The report is `docs/research/reward-economics.md`; the raw
+results are the JSON files in `docs/research/reward-economics/`.
 
 Nothing here is consensus code and nothing here changes a rule. It is a
 measuring instrument.
@@ -21,8 +22,8 @@ All commands below are run from this directory (`tools\sim`) in PowerShell.
 
     python -m unittest discover -s tests -t . -v
 
-Expected last lines: `Ran 56 tests in ...` and `OK` (about half a minute).
-With pytest installed, `python -m pytest tests` runs the same tests.
+Expected last lines: `Ran 79 tests in ...` and `OK` (about a minute and a
+half). With pytest installed, `python -m pytest tests` runs the same tests.
 
 What they cover:
 
@@ -31,6 +32,7 @@ What they cover:
 | `tests/test_reward.py` | `mul_div` against a line-by-line transcription of upstream on 20,000 random inputs and on the shift edge cases; `share_difficulty`; the emission schedule; `apply` against cases computed by hand (single header, 32 shares, the 4x weight cap, proportional scaling with 257 equal shares and with heavy shares, the payout interval, payout order, overflow errors); the four tests of upstream `reward.rs` ported as fixtures (`rewards_follow_hashrate_and_conserve_supply`, `excluding_other_shares_does_not_raise_own_credit`, `payouts_are_bounded_and_ordered`, `extreme_difficulties_do_not_overflow`). |
 | `tests/test_difficulty.py` | LWMA by hand (exact spacing, the floor, the 6x clamp, the minimum), `median_time_past`, and the three tests of upstream `difficulty.rs`. |
 | `tests/test_crosscheck.py` | The two independent floating-point models agree with the simulator (own-blocks-only withholding, pool timing), and the exact-proportion variant gives the upstream figure. |
+| `tests/test_window.py` | The share window as a parameter: 32 is the default and gives the same results as before; a share is credited within the window or never; every candidate strategy of every window builds valid templates and conserves supply; the timing rule (last block means release, gain grows with the window, the rule's own model agrees with the simulator); omission makes shares expire only under a short window; block withholding (never or always winning a race); per-miner chain knowledge (agrees with the default model at short delays, deterministic, slow links); forced long rounds; scripted splits; the block weight cap. |
 | `tests/test_sim.py` | Same seed gives the same result; the stream of headers and blocks does not depend on the strategies; supply conservation (`minted = pool + unpaid + paid`) under every strategy, with LWMA, fees and hashrate changes; every template of every strategy passes the consensus share checks (window, difficulty, no duplicate, hash order, at most 256, only shares the finder knows); the 32-block window; invalid templates are rejected; payout spacing; the statistics helpers. |
 
 ## Layout
@@ -42,9 +44,12 @@ What they cover:
 | `rewardsim/difficulty.py` | Exact integer port of upstream `difficulty.rs` and `median_time_past`. |
 | `rewardsim/sim.py` | The simulator (events, templates, measurement). The module docstring lists what is exact and what is modelled. |
 | `rewardsim/strategies.py` | Share-release and template policies (honest and strategic). |
-| `rewardsim/experiments.py` | Experiment definitions, parallel runner, aggregation with confidence intervals. |
-| `rewardsim/crosscheck.py` | Two independent floating-point models used to cross-check the simulator. |
-| `rewardsim/report.py` | Builds every table of the report from the JSON files. |
+| `rewardsim/policy.py` | The release rule of `opt_timing`: timing on the pool balance, computed by dynamic programming for any window. |
+| `rewardsim/experiments.py` | Experiment definitions of sections 3 to 7, parallel runner, aggregation with confidence intervals. |
+| `rewardsim/window.py` | Experiment definitions of section 9 (option B: windows 2 to 32). |
+| `rewardsim/crosscheck.py` | Independent floating-point models used to cross-check the simulator. |
+| `rewardsim/compare.py` | Checks that one directory of results reproduces another, value for value. |
+| `rewardsim/report.py`, `rewardsim/report_window.py` | Build every table of the report from the JSON files. |
 | `rewardsim/plots.py` | Optional PNG figures. |
 | `report_template.md` | The report text with `{{table:NAME}}` placeholders. |
 
@@ -84,6 +89,27 @@ same seed.
 
         python -m rewardsim plots
 
+4. Section 9 (option B). The experiments on the share window are a second
+   group:
+
+        python -m rewardsim run window
+
+   About 40 minutes on a 32-thread machine. `window_tune` must run before
+   `window_attack` (and `window_weightcap`), which read its ranking from the
+   output directory; `run window` runs them in the right order. Then repeat
+   step 2. `window_weightcap` (option F on top of a window) is not part of
+   `run window`: it was not needed (section 9.5).
+
+5. Checking that a changed simulator still gives the committed numbers:
+
+        python -m rewardsim run all --out scratch_repro
+        python -m rewardsim compare ..\..\docs\research\reward-economics scratch_repro
+
+   `compare` reports, for every JSON file of the first directory that also
+   exists in the second, whether every value is identical (running times
+   excepted). This is how "the default window of 32 reproduces the first
+   report exactly" was established (section 9.2).
+
 | Experiment (`<name>.json`) | Report section and tables |
 |---|---|
 | `main_constant` | 5.1 baseline; 5.2 R-1; 5.3 omission; 5.4 R-2; 5.5 combination; 5.6 honest miners, pool, payouts; appendix |
@@ -99,6 +125,17 @@ same seed.
 | `low_difficulty` | 7.3 |
 | `join` | 7.4 |
 | `invariants` | 5.6 (supply conservation and template validity under every strategy) |
+| `window_tune` | 9.2 (ranking of the candidate strategies on tuning seeds; no reported number) |
+| `window_attack` | 9.1, 9.3.1 to 9.3.6, 9.5, 9.6 |
+| `window_model` | 9.3.1 |
+| `window_crowd` | 9.3.7 |
+| `window_drop` | 9.3.8 |
+| `window_honest` | 9.1, 9.4.1 |
+| `window_slow` | 9.1, 9.4.2 |
+| `window_burst` | 9.4.3 |
+| `window_prop` | 9.4.4 |
+| `window_partition` | 9.4.5 |
+| `window_launch` | 9.4.6 |
 
 ## Using the simulator directly
 
@@ -122,6 +159,16 @@ res = run(cfg)
 print(res["share_credit"][0] / sum(res["share_credit"]))   # attacker revenue share
 ```
 
+Switches added for section 9 (all default to the present rules):
+`share_window=4` sets the inclusion window; `awareness="chain"` lets every
+miner mine on the highest block it has heard of (honest miners, constant
+difficulty; needed for delays of 15 s and more); `link_extra=[30.0, 0.0, ...]`
+gives one miner a slow link; `burst=(200, 600)` forces every 200th round to
+hold 600 shares; `partition=(400, 10, [5, 6, 7, 8, 9])` splits the network
+every 400 blocks for 10 blocks with those miners on the losing side;
+`max_block_weight=64` is option F. Strategies added: `OptTiming`, `OmitLast`,
+`Withhold`.
+
 Other switches: `cycle=[(300, 1.0), (300, 0.5)]` alternates every miner's
 hashrate; `schedule=[(500, [h, 9 * h])]` replaces the hashrates after a block
 height; `series=True` records the pool, difficulty and credits of every block;
@@ -143,5 +190,6 @@ remaining pool, accounts and the payout rule, the 32-block share window, the
 Modelled: mining as a Poisson process; network delay as two constants; the
 honest node's template cache as a fixed refresh interval; block races (the
 earliest block wins, the loser counts as a share, as upstream does). No
-reorganisations, no selfish mining, no transaction-level fee market. See
-section 9 of the report.
+reorganisations, no transaction-level fee market; block withholding only in
+the two stylised forms of section 9.3.6. See sections 9.7 and 10 of the
+report.

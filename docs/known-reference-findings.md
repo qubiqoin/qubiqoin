@@ -36,8 +36,32 @@ these are lower bounds):
 - If half of the hashrate times the pool, miners on the reference software
   lose about 15%; at 90%, about 30%.
 
-Nothing has been changed in the reward rules. The options, including
-launching unchanged with this disclosed, are in section 8 of that report.
+A second pass with better-tuned strategies found more under the present rule:
+**1.257 at 10% and 1.284 at 33%**. The 18% above was a lower bound.
+
+The smallest candidate fix, shortening the share inclusion window
+(`SHARE_WINDOW`), was then measured as an actual rule (section 9 of the
+report), best attack found per window:
+
+| Window (blocks) | Attacker at 10% | Attacker at 33% | Honest shares that expire (15 s delay) |
+|---:|---:|---:|---:|
+| 32 (present rule) | 1.257 | 1.284 | 0 |
+| 16 | 1.162 | 1.169 | 0 |
+| 8 | 1.087 | 1.080 | 0 |
+| 6 | 1.061 | 1.055 | 0 |
+| **4** | **1.031** | **1.028** | 0 |
+| 3 | 1.014 | 1.035 | 0.04% |
+| 2 | 1.011 | 1.093 | 4.0% |
+
+Shorter is not simply better: at a window of 2 a large miner can make other
+miners' shares expire by leaving them out, which is worse than what it fixes.
+At 4, filling a block with hoarded shares no longer works, the residual
+timing advantage is about 3%, and a miner on a 30-second-slow link loses
+about 3% (on a 120-second-slow link, 59%).
+
+Nothing has been changed in the reward rules yet. The choice between the
+present window and a shorter one is the owner's and must be made before
+genesis is frozen.
 
 ## Arithmetic that must be preserved exactly
 

@@ -60,7 +60,7 @@ _CHUNK = 1 << 16
 class Share:
     """A header that meets the share target and is not a main-chain block."""
 
-    __slots__ = ("height", "owner", "weight", "key", "found", "release", "done")
+    __slots__ = ("height", "owner", "weight", "key", "found", "release", "done", "tag")
 
     def __init__(self, height, owner, weight, key, found):
         self.height = height    # height the header was mined for
@@ -70,6 +70,7 @@ class Share:
         self.found = found      # time found
         self.release = found    # time broadcast (INF: withheld)
         self.done = False       # credited or expired
+        self.tag = 0            # 1: mined by the losing side of a scripted partition
 
 
 def _order_oldest(s):
@@ -109,6 +110,13 @@ class SimConfig:
     day_blocks: int = 1440
     series: bool = False                  # per-block pool / difficulty / credit series
     validate: bool = False                # check every template against the consensus rules
+    # ---- options added for the study of a shorter inclusion window (all default to the present rules)
+    share_window: int = SHARE_WINDOW      # a share of height s may be credited by blocks s .. s + share_window - 1
+    max_block_weight: float | None = None # option F: cap on the summed share weight of a block, in block difficulties
+    awareness: str = "tip"                # "tip": miners lag by one block at most; "chain": per-miner chain knowledge
+    link_extra: list | None = None        # chain awareness: extra one-way delay (s) of every miner's link
+    burst: tuple | None = None            # (period, n): every period-th round is forced to hold at least n shares
+    partition: tuple | None = None        # (period, length, [miners of the losing side]): scripted network splits
 
 
 class Simulator:
@@ -126,6 +134,13 @@ class Simulator:
         if cfg.mode not in ("constant", "lwma"):
             raise ValueError("mode must be 'constant' or 'lwma'")
         self.lwma = cfg.mode == "lwma"
+        if not 1 <= cfg.share_window <= SHARE_WINDOW:
+            raise ValueError("share_window must be between 1 and 32")
+        if cfg.awareness not in ("tip", "chain"):
+            raise ValueError("awareness must be 'tip' or 'chain'")
+        self.W = cfg.share_window
+        self.max_units = cfg.max_block_weight
+        self.ex = [float(x) for x in cfg.link_extra] if cfg.link_extra else [0.0] * n
 
         # chain state
         self.t = 0.0
@@ -157,6 +172,44 @@ class Simulator:
                 self.strats[i] = st
                 st.bind(self, i)
         self._active = [st for st in self.strats if st is not None]
+        self._watchers = [st for st in self._active if st.watch]
+        self._withholders = [st for st in self._active if st.withhold]
+        if self._withholders and (self.lwma or cfg.cycle or cfg.schedule or cfg.partition):
+            raise ValueError("block withholding is modelled at constant difficulty and hashrate only")
+        if cfg.partition and (self.lwma or cfg.cycle or cfg.schedule):
+            raise ValueError("partitions are modelled at constant difficulty and hashrate only")
+
+        # block withholding (one withholding miner at a time)
+        self.priv_m = -1                 # miner holding a private block, or -1
+        self.priv_t0 = 0.0
+        self.priv_key = 0
+        self.priv_buf: list = []         # its headers mined on top of the private block
+        self.waste_m = -1                # miner still on an abandoned block of its own ...
+        self.waste_until = 0.0           # ... until this time
+        self.stale_h = 0                 # height of stale shares after two blocks were published at once
+        self.stale_d = 0
+        self.wasted = [0] * n            # headers mined on a block that did not become part of the chain
+        self.n_withheld = 0
+        self.n_withheld_lost = 0
+
+        # scripted partitions
+        self.part_cfg = cfg.partition
+        self.part_on = False
+        self.part_B = [False] * n
+        if cfg.partition:
+            for i in cfg.partition[2]:
+                self.part_B[i] = True
+        self.part_end = 0
+        self.part_h = 0
+        self.part_d = 0
+        self.part_b_done = False
+        self.part_wait = 0.0
+        self.part_held: list = []
+        self.n_parts = 0
+        self.part_found = 0              # headers mined by the losing side during partitions
+        self.part_valid = 0              # ... that are valid shares on the winning chain
+        self.part_recorded = 0           # ... that a block of the winning chain credited
+        self.part_credit = 0             # ... and what they were credited
 
         # measurement
         self.m_from = cfg.measure_from
@@ -172,6 +225,7 @@ class Simulator:
         self.payouts: list = [[] for _ in range(n)]
         self.lag_sum = [0] * n
         self.lag_cnt = [0] * n
+        self.lag_hist = [0] * (SHARE_WINDOW + 2)   # shares by blocks between mining and crediting
         self.n_scaled = 0
         self.n_full = 0
         self.n_capped_shares = 0         # credited shares whose weight exceeded 4 difficulties
@@ -237,26 +291,35 @@ class Simulator:
         return cfg.fee_mean
 
     # ------------------------------------------------------------------ block
-    def _make_block(self, m: int, t: float) -> bool:
-        """Miner m finds block tip+1 at time t. Returns True if hashrates changed."""
+    def _make_block(self, m: int, t: float, cands=None) -> bool:
+        """Miner m finds block tip+1 at time t. Returns True if hashrates changed.
+
+        `cands` (the shares the finder's template could draw on) is computed here
+        unless the caller has done so (chain awareness).
+        """
         cfg = self.cfg
         h = self.tip_height + 1
         d = self.next_d
         st = self.strats[m]
-        snap = t
-        if st is None:
-            r = self.template_refresh
-            if r > 0:
-                a = self.tip_time
-                if m != self.tip_finder and self.tip_height > 0:
-                    a += self.block_delay
-                snap = a + math.floor((t - a) / r) * r
-        sd = self.share_delay
-        cands = [s for s in self.pending if (s.found if s.owner == m else s.release + sd) <= snap]
+        if cands is None:
+            snap = t
+            if st is None:
+                r = self.template_refresh
+                if r > 0:
+                    a = self.tip_time
+                    if m != self.tip_finder and self.tip_height > 0:
+                        a += self.block_delay
+                    snap = a + math.floor((t - a) / r) * r
+            sd = self.share_delay
+            cands = [s for s in self.pending if (s.found if s.owner == m else s.release + sd) <= snap]
         if st is None:
             picked = honest_pick(cands)
+            if self.max_units is not None:
+                picked = self._fit_weight(picked, d)
         else:
             picked = st.select(cands, h, d)
+            if self.max_units is not None:
+                picked = self._fit_weight(picked, d, m)
         if len(picked) >= MAX_SHARES_PER_BLOCK:
             self.n_full += 1
         picked = sorted(picked, key=_order_hash)
@@ -285,6 +348,7 @@ class Simulator:
             sc[self.phase][m] += credits[0]
             self.shares_found[self.phase][m] += 1
         lag_sum, lag_cnt = self.lag_sum, self.lag_cnt
+        lag_hist = self.lag_hist
         cap_w = MAX_SHARE_WEIGHT * d
         i = 0
         for s in picked:
@@ -303,6 +367,10 @@ class Simulator:
                 sc[p][o] += credits[i]
                 lag_sum[o] += h - sh
                 lag_cnt[o] += 1
+                lag_hist[h - sh] += 1
+            if s.tag:
+                self.part_recorded += 1
+                self.part_credit += credits[i]
         for o, v in fx.payouts:
             self.paid[o] += v
             self.payout_count[o] += 1
@@ -342,8 +410,8 @@ class Simulator:
             for j in range(self.n):
                 se["credit"][j].append(fx.per_owner.get(j, 0))
 
-        # ---- prune: a share of height s can enter block h+1 only if s + 32 > h + 1
-        lo = h + 1 - SHARE_WINDOW
+        # ---- prune: a share of height s can enter block h+1 only if s + window > h + 1
+        lo = h + 1 - self.W
         keep = []
         expired = self.shares_expired
         for s in self.pending:
@@ -373,6 +441,26 @@ class Simulator:
         self.diffs[h] = d
         self.diffs.pop(h - SHARE_WINDOW - 2, None)
         self.next_d = self._expected_difficulty()
+        self.stale_h = 0
+
+        # ---- scripted partition: starts after block h, or ends with it
+        if self.part_cfg is not None:
+            period, length, _ = self.part_cfg
+            if self.part_on:
+                if h >= self.part_end:
+                    self.part_on = False
+                    self.part_wait = t + self.block_delay     # the losing side hears of the chain again
+                    for s in self.part_held:
+                        if not s.done:
+                            s.release = t
+                    self.part_held = []
+                    self.n_parts += 1
+            elif h % period == 0 and h + length + SHARE_WINDOW < cfg.blocks:
+                self.part_on = True
+                self.part_end = h + length
+                self.part_h = h + 1
+                self.part_d = self.next_d
+                self.part_b_done = False
 
         # ---- hashrate changes take effect for the round on top of block h
         changed = False
@@ -403,24 +491,172 @@ class Simulator:
         for s in picked:
             assert id(s) in known, "share not known to the finder"
             assert not s.done, "share already credited"
-            assert 1 <= s.height <= h and s.height + SHARE_WINDOW > h, "share outside the inclusion window"
+            assert 1 <= s.height <= h and s.height + self.W > h, "share outside the inclusion window"
             assert s.weight == (d if s.height == h else self.diffs[s.height]), "wrong share difficulty"
             assert id(s) not in seen, "duplicate share"
             assert s.key > last, "shares must be strictly ordered by hash"
             last = s.key
             seen.add(id(s))
+        if self.max_units is not None:
+            cap = MAX_SHARE_WEIGHT * d
+            units = sum(min(s.weight, cap) for s in picked) / d
+            assert units <= self.max_units + 1e-9, "block credits too much share weight"
+
+    def _fit_weight(self, picked, d, prefer=None):
+        """Option F: shares are taken, oldest first, while their summed weight stays within
+        the cap (a strategic finder takes its own shares before the others')."""
+        cap = MAX_SHARE_WEIGHT * d
+        budget = self.max_units * d
+        out = []
+        total = 0
+        if prefer is None:
+            order = sorted(picked, key=_order_oldest)
+        else:
+            order = sorted(picked, key=lambda s: (s.owner != prefer, s.height, s.key))
+        for s in order:
+            w = s.weight if s.weight < cap else cap
+            if total + w > budget:
+                continue
+            total += w
+            out.append(s)
+        return out
+
+    # ------------------------------------------------------------------ partitions and block withholding
+    def _count_found(self, height: int, m: int):
+        if self.m_from <= height <= self.m_to:
+            self.shares_found[self._phase_of(height) if self.cycle else 0][m] += 1
+
+    def _publish_private(self):
+        """The withheld block becomes block tip+1 as of the time it was found."""
+        a = self.priv_m
+        buf = self.priv_buf
+        self.priv_m = -1
+        self.priv_buf = []
+        self._make_block(a, self.priv_t0)
+        hh = self.tip_height + 1
+        d = self.next_d
+        st = self.strats[a]
+        for ts, key in buf:                      # what the miner found on top of it meanwhile
+            s = Share(hh, a, d, key, ts)
+            self.pending.append(s)
+            self._count_found(hh, a)
+            st.on_share(s)
+            for w in self._watchers:
+                w.on_public(ts, s)
+
+    def _special_event(self, m: int, t: float, key: int, ub: float, p_block: float) -> bool:
+        """Events of a scripted partition or of block withholding. True: the event is dealt with."""
+        # ---- miners of the losing side of a partition
+        if self.part_cfg is not None:
+            if not self.part_B[m]:
+                return False
+            if self.part_on:
+                self.part_found += 1
+                if not self.part_b_done:
+                    # still on the common ancestor: a valid share of the first height after the split
+                    s = Share(self.part_h, m, self.part_d, key, t)
+                    s.release = INF                  # the winning side cannot see it before the merge
+                    s.tag = 1
+                    self.pending.append(s)
+                    self.part_held.append(s)
+                    self.part_valid += 1
+                    if ub < p_block:                 # the losing side's own first block (its header is this share)
+                        self.part_b_done = True
+                return True                          # later headers build on the losing branch: never valid
+            if t < self.part_wait:
+                self.part_found += 1                 # still on the losing branch until the merge is heard of
+                return True
+            return False
+
+        # ---- block withholding
+        if m == self.waste_m and t < self.waste_until:
+            self.wasted[m] += 1
+            return True
+        a = self.priv_m
+        stale = self.tip_height > 0 and t < self.aware_time and m != self.tip_finder
+        if stale and self.stale_h:
+            # two blocks were published together: this miner has heard of neither yet
+            hh = self.stale_h
+            self._count_found(hh, m)
+            if hh + self.W <= self.tip_height + 1:           # no later block can credit it
+                if self.m_from <= hh <= self.m_to:
+                    self.shares_expired[m] += 1
+            else:
+                s = Share(hh, m, self.stale_d, key, t)
+                self.pending.append(s)
+                for w in self._watchers:
+                    w.on_public(t, s)
+            return True
+        if a < 0:
+            st = self.strats[m]
+            if st is None or not st.withhold or stale or ub >= p_block:
+                return False
+            self.priv_m = m                          # found a block and keeps it to itself
+            self.priv_t0 = t
+            self.priv_key = key
+            self.priv_buf = []
+            self.n_withheld += 1
+            return True
+        if m == a:
+            if ub < p_block:
+                # second block in a row: publish both. The others were on the old tip all along.
+                h0 = self.tip_height + 1
+                d0 = self.next_d
+                self._publish_private()
+                self._make_block(a, t)
+                self.stale_h = h0
+                self.stale_d = d0
+            else:
+                self.priv_buf.append((t, key))
+            return True
+        if stale or ub >= p_block:
+            return False
+        # another miner finds a block at the height of the withheld one
+        h0 = self.tip_height + 1
+        d0 = self.next_d
+        if self.strats[a].gamma >= 1:
+            # the withholder publishes at once and every miner adopts its block (upper bound)
+            self._publish_private()
+            self.aware_time = t + self.block_delay
+            s = Share(h0, m, d0, key, t)             # the other block lost the race: a share
+            self.pending.append(s)
+            self._count_found(h0, m)
+            for w in self._watchers:
+                w.on_public(t, s)
+        else:
+            # nobody adopts the withheld block: it is only a share, and what was mined on it is lost
+            t0, k0, nbuf = self.priv_t0, self.priv_key, len(self.priv_buf)
+            self.priv_m = -1
+            self.priv_buf = []
+            self._make_block(m, t)
+            s = Share(h0, a, d0, k0, t0)
+            s.release = t
+            self.pending.append(s)
+            self._count_found(h0, a)
+            self.wasted[a] += nbuf
+            self.waste_m = a
+            self.waste_until = t + self.block_delay
+            self.n_withheld_lost += 1
+        return True
 
     # ------------------------------------------------------------------ run
     def run(self) -> dict:
+        if self.cfg.awareness == "chain":
+            return self._run_chain()
         cfg = self.cfg
         target = cfg.blocks
         rng = self.rng
         strats = self.strats
         any_strat = bool(self._active)
+        watchers = self._watchers
+        special = bool(self._withholders) or self.part_cfg is not None
+        burst_period, burst_n = cfg.burst if cfg.burst else (0, 0)
         cyc = bool(self.cycle)
         m_from, m_to = self.m_from, self.m_to
         found = self.shares_found
         t = self.t
+        rc = 0            # shares found so far in the current round
+        force_n = 0       # a forced long round: no block before this many shares
         while self.tip_height < target:
             E = rng.standard_exponential(_CHUNK).tolist()
             um = rng.random(_CHUNK)
@@ -442,7 +678,16 @@ class Simulator:
             while k < _CHUNK:
                 t += E[k] * inv_rate
                 m = M[k]
-                if t < aware_time and m != tip_finder and tip_height > 0:
+                if special and self._special_event(m, t, K[k], UB[k], p_block):
+                    tip_height = self.tip_height
+                    tip_finder = self.tip_finder
+                    aware_time = self.aware_time
+                    d_tip = self.d_tip
+                    next_d = self.next_d
+                    pending = self.pending
+                    if tip_height >= target:
+                        break
+                elif t < aware_time and m != tip_finder and tip_height > 0:
                     # still mining on the previous tip: a share of the old height
                     s = Share(tip_height, m, d_tip, K[k], t)
                     pending.append(s)
@@ -450,7 +695,10 @@ class Simulator:
                         found[self._phase_of(tip_height) if cyc else 0][m] += 1
                     if any_strat and strats[m] is not None:
                         strats[m].on_share(s)
-                elif UB[k] < p_block:
+                    if watchers:
+                        for w in watchers:
+                            w.on_public(t, s)
+                elif UB[k] < p_block and rc >= force_n:
                     if self._make_block(m, t):
                         M[k + 1:] = np.searchsorted(self.cum, um[k + 1:], side="right").tolist()
                     tip_height = self.tip_height
@@ -463,16 +711,174 @@ class Simulator:
                     p_block = sdiff / next_d
                     pending = self.pending
                     phase = self.phase
+                    rc = 0
+                    force_n = burst_n if burst_period and (tip_height + 1) % burst_period == 0 else 0
                     if tip_height >= target:
                         break
                 else:
                     hh = tip_height + 1
                     s = Share(hh, m, next_d, K[k], t)
                     pending.append(s)
+                    rc += 1
                     if m_from <= hh <= m_to:
                         found[phase][m] += 1
                     if any_strat and strats[m] is not None:
                         strats[m].on_share(s)
+                    if watchers:
+                        for w in watchers:
+                            w.on_public(t, s)
+                k += 1
+        self.t = t
+        return self.result()
+
+    # ------------------------------------------------------------------ run with per-miner chain knowledge
+    def _run_chain(self) -> dict:
+        """Event loop in which every miner mines on the highest block it has heard of.
+
+        Honest miners at constant difficulty only. A block found by f at time T is
+        known to f at once and to miner m at T + block_delay + extra[f] + extra[m];
+        a share likewise with share_delay. A header found by a miner that is behind
+        is a share of the height it was mining (a block that lost the race, if it
+        met the block target). A share that no later block can credit is counted
+        as found and expired.
+
+        A block of a miner with a slow link (extra > 0) reaches the others extra
+        seconds late. If one of them finds a block on the same parent first, the
+        slow miner's block is only a share and what it mined on top is lost until
+        it hears of the winning block. Otherwise it is the next block, as of the
+        time it was found.
+        """
+        cfg = self.cfg
+        if self._active or self.lwma or self.cycle or cfg.burst or cfg.partition:
+            raise ValueError("chain awareness: honest miners at constant difficulty only")
+        n = self.n
+        ex = self.ex
+        bd, sd, r = self.block_delay, self.share_delay, self.template_refresh
+        W = self.W
+        target = cfg.blocks
+        rng = self.rng
+        m_from, m_to = self.m_from, self.m_to
+        found = self.shares_found[0]
+        expired = self.shares_expired
+        wasted = self.wasted
+        diffs = self.diffs
+        kh = [0] * n               # highest block each miner knows
+        learned = [0.0] * n        # when it learned of that block
+        wait = [0.0] * n           # a miner on an orphaned block of its own until then
+        bt = {0: 0.0}              # height -> time found
+        bf = {0: -1}               # height -> finder
+        ba = {0: 0.0}              # height -> time found + block_delay + extra[finder]
+        pend = None                # block of a slow-link miner on its way: (time found, miner, key, arrival)
+        pend_buf: list = []        # its headers mined on top meanwhile
+
+        def make(m, tb):
+            a = learned[m]
+            snap = tb if r <= 0 else a + math.floor((tb - a) / r) * r
+            exm = ex[m]
+            cands = [s for s in self.pending
+                     if (s.found if s.owner == m else s.release + sd + ex[s.owner] + exm) <= snap]
+            changed = self._make_block(m, tb, cands)
+            h = self.tip_height
+            bt[h] = tb
+            bf[h] = m
+            ba[h] = tb + bd + exm
+            for old in (bt, bf, ba):
+                old.pop(h - 80, None)
+            kh[m] = h
+            learned[m] = tb
+            return changed
+
+        t = self.t
+        while self.tip_height < target:
+            E = rng.standard_exponential(_CHUNK).tolist()
+            um = rng.random(_CHUNK)
+            UB = rng.random(_CHUNK).tolist()
+            K = rng.integers(0, 1 << 62, _CHUNK).tolist()
+            M = np.searchsorted(self.cum, um, side="right").tolist()
+            k = 0
+            tip = self.tip_height
+            next_d = self.next_d
+            sdiff = share_difficulty(next_d)
+            inv_rate = sdiff / self.total_rate
+            p_block = sdiff / next_d
+            pending = self.pending
+            while k < _CHUNK:
+                t += E[k] * inv_rate
+                m = M[k]
+                if pend is not None and t >= pend[3]:
+                    # the slow miner's block reached the others before any of them found one
+                    tb, pm, _, _ = pend
+                    pend = None
+                    if make(pm, tb):
+                        M[k:] = np.searchsorted(self.cum, um[k:], side="right").tolist()
+                        m = M[k]
+                        inv_rate = sdiff / self.total_rate
+                    tip = self.tip_height
+                    pending = self.pending
+                    hh = tip + 1
+                    for ts, key in pend_buf:
+                        pending.append(Share(hh, pm, next_d, key, ts))
+                        if m_from <= hh <= m_to:
+                            found[pm] += 1
+                    pend_buf = []
+                    if tip >= target:
+                        break
+                j = kh[m]
+                if j < tip:
+                    if j < tip - 60:
+                        j = tip - 60
+                    while j < tip:
+                        nb = j + 1
+                        lt = bt[nb] if bf[nb] == m else ba[nb] + ex[m]
+                        if lt > t:
+                            break
+                        j = nb
+                        learned[m] = lt
+                    kh[m] = j
+                if t < wait[m]:
+                    wasted[m] += 1
+                elif j < tip:
+                    hh = j + 1                       # behind: a share of the height it is mining
+                    if m_from <= hh <= m_to:
+                        found[m] += 1
+                    if hh + W <= tip + 1:            # no later block can credit it
+                        if m_from <= hh <= m_to:
+                            expired[m] += 1
+                    else:
+                        pending.append(Share(hh, m, diffs[hh], K[k], t))
+                elif pend is not None and pend[1] == m:
+                    pend_buf.append((t, K[k]))
+                elif UB[k] < p_block:
+                    if ex[m] > 0.0:
+                        pend = (t, m, K[k], t + ex[m])
+                        pend_buf = []
+                    else:
+                        lost = pend
+                        pend = None
+                        hh = tip + 1
+                        if make(m, t):
+                            M[k + 1:] = np.searchsorted(self.cum, um[k + 1:], side="right").tolist()
+                            inv_rate = sdiff / self.total_rate
+                        tip = self.tip_height
+                        pending = self.pending
+                        if lost is not None:
+                            tb, pm, key, _ = lost
+                            back = ba[tip] + ex[pm]          # when the slow miner hears of the winning block
+                            s = Share(hh, pm, next_d, key, tb)
+                            s.release = back
+                            pending.append(s)
+                            if m_from <= hh <= m_to:
+                                found[pm] += 1
+                            wasted[pm] += len(pend_buf)
+                            pend_buf = []
+                            wait[pm] = back
+                        if tip >= target:
+                            break
+                else:
+                    hh = tip + 1
+                    pending.append(Share(hh, m, next_d, K[k], t))
+                    if m_from <= hh <= m_to:
+                        found[m] += 1
                 k += 1
         self.t = t
         return self.result()
@@ -515,6 +921,12 @@ class Simulator:
             "pool_after_min": self.pool_min if self.pool_min is not None else 0,
             "unpaid_mean": [u / ns for u in self.unpaid_sum],
             "final_difficulty": self.next_d,
+            "lag_hist": self.lag_hist,
+            "wasted": self.wasted,
+            "n_withheld": self.n_withheld,
+            "n_withheld_lost": self.n_withheld_lost,
+            "partition": {"n": self.n_parts, "found": self.part_found, "valid": self.part_valid,
+                          "recorded": self.part_recorded, "credit": self.part_credit},
         }
         if self.daily_credit is not None:
             res["daily_credit"] = self.daily_credit

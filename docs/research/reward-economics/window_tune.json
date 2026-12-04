@@ -1,0 +1,6479 @@
+{
+ "experiment": "window_tune",
+ "runs": 6,
+ "blocks_per_run": 10000,
+ "seed": 20266204,
+ "description": "Ranking of the candidate strategies for every window and attacker size, on seeds that no reported number uses. Advantage = revenue share / revenue share when honest, same seed.",
+ "cells": [
+  {
+   "window": 2,
+   "alpha": 0.1,
+   "order": [
+    "opt_timing(q=0.1) + omit_all",
+    "omit_all",
+    "opt_timing(q=0.1) + omit_last",
+    "omit_last",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.17, own size)",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.05, own size)",
+    "delay(1)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1) + omit_all": 1.0111605067231728,
+    "omit_all": 1.0109173116965533,
+    "opt_timing(q=0.1) + omit_last": 1.0093913382666997,
+    "omit_last": 1.0092653736586246,
+    "opt_timing(q=0.1, own size)": 0.9999100577620235,
+    "opt_timing(q=0.1)": 0.9998996086623008,
+    "opt_timing(q=0.17, own size)": 0.9998972712845564,
+    "opt_timing(q=0.17)": 0.9998949894665419,
+    "opt_timing(q=0.05)": 0.9958696029908966,
+    "opt_timing(q=0.05, own size)": 0.9957711121936086,
+    "delay(1)": 0.8100657463699982,
+    "private": 0.21857969699926225
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ]
+   }
+  },
+  {
+   "window": 2,
+   "alpha": 0.2,
+   "order": [
+    "opt_timing(q=0.1) + omit_all",
+    "omit_all",
+    "opt_timing(q=0.1) + omit_last",
+    "omit_last",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.17, own size)",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.05, own size)",
+    "delay(1)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1) + omit_all": 1.039293140233666,
+    "omit_all": 1.0387652707110238,
+    "opt_timing(q=0.1) + omit_last": 1.0159389032052055,
+    "omit_last": 1.015508726411685,
+    "opt_timing(q=0.1, own size)": 0.9999759939746427,
+    "opt_timing(q=0.1)": 0.9999435406252881,
+    "opt_timing(q=0.17)": 0.9996149710322593,
+    "opt_timing(q=0.17, own size)": 0.9996146204934212,
+    "opt_timing(q=0.05)": 0.9979594866307203,
+    "opt_timing(q=0.05, own size)": 0.9977764760681455,
+    "delay(1)": 0.8544296385147542,
+    "private": 0.41445650051967836
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ]
+   }
+  },
+  {
+   "window": 2,
+   "alpha": 0.33,
+   "order": [
+    "opt_timing(q=0.1) + omit_all",
+    "omit_all",
+    "opt_timing(q=0.1) + omit_last",
+    "omit_last",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.17, own size)",
+    "opt_timing(q=0.17)",
+    "delay(1)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1) + omit_all": 1.0944111462936743,
+    "omit_all": 1.0938246935898948,
+    "opt_timing(q=0.1) + omit_last": 1.0205354137669247,
+    "omit_last": 1.0197223754099976,
+    "opt_timing(q=0.05)": 1.0002878593032432,
+    "opt_timing(q=0.1, own size)": 1.0001581484136832,
+    "opt_timing(q=0.1)": 1.0000867197908103,
+    "opt_timing(q=0.05, own size)": 0.9999862156071005,
+    "opt_timing(q=0.17, own size)": 0.9993802488897131,
+    "opt_timing(q=0.17)": 0.9993709825168421,
+    "delay(1)": 0.901833127265809,
+    "private": 0.6428879730948802
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ]
+   }
+  },
+  {
+   "window": 2,
+   "alpha": 0.45,
+   "order": [
+    "opt_timing(q=0.1) + omit_all",
+    "omit_all",
+    "opt_timing(q=0.1) + omit_last",
+    "omit_last",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.17, own size)",
+    "opt_timing(q=0.17)",
+    "delay(1)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1) + omit_all": 1.1453790432070903,
+    "omit_all": 1.1448515987016525,
+    "opt_timing(q=0.1) + omit_last": 1.0211453797297714,
+    "omit_last": 1.0199729097586798,
+    "opt_timing(q=0.05)": 1.001991925099673,
+    "opt_timing(q=0.05, own size)": 1.0019253750796682,
+    "opt_timing(q=0.1, own size)": 1.000394105769484,
+    "opt_timing(q=0.1)": 1.0002085956496185,
+    "opt_timing(q=0.17, own size)": 0.9991452932897767,
+    "opt_timing(q=0.17)": 0.9991230416980565,
+    "delay(1)": 0.9378685422474037,
+    "private": 0.8065342455082681
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ]
+   }
+  },
+  {
+   "window": 3,
+   "alpha": 0.1,
+   "order": [
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.17, own size)",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.1) + omit_all",
+    "omit_last_2",
+    "omit_last",
+    "omit_all",
+    "pool_timing(1, wait<=1)",
+    "pool_timing(1.1, wait<=1)",
+    "pool_timing(1.2, wait<=1)",
+    "pool_timing(1.35, wait<=1)",
+    "private(release at 1)",
+    "combo(1.1, 9 shares, wait<=1)",
+    "combo(1.25, 9 shares, wait<=1)",
+    "dump(8 shares, wait<=1) own blocks",
+    "dump(9 shares, wait<=1) own blocks",
+    "delay(1)",
+    "dump(9 shares, wait<=1)",
+    "stuff_own_block(wait<=1)",
+    "private(release at 1) + omit_all",
+    "delay(2)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1) + omit_last": 1.0141623439277854,
+    "opt_timing(q=0.17, own size)": 1.0141291993274832,
+    "opt_timing(q=0.17)": 1.014106237474947,
+    "opt_timing(q=0.1)": 1.0139683285662036,
+    "opt_timing(q=0.1, own size)": 1.0139427971384993,
+    "opt_timing(q=0.05)": 1.0074523078863349,
+    "opt_timing(q=0.05, own size)": 1.007153939814086,
+    "opt_timing(q=0.1) + omit_all": 1.0066397679806205,
+    "omit_last_2": 1.0011214077591066,
+    "omit_last": 1.0002071609650935,
+    "omit_all": 0.9915298745832951,
+    "pool_timing(1, wait<=1)": 0.9731251909929858,
+    "pool_timing(1.1, wait<=1)": 0.958537283306831,
+    "pool_timing(1.2, wait<=1)": 0.9441661126898916,
+    "pool_timing(1.35, wait<=1)": 0.926979542020645,
+    "private(release at 1)": 0.9242598460480959,
+    "combo(1.1, 9 shares, wait<=1)": 0.9230767277440574,
+    "combo(1.25, 9 shares, wait<=1)": 0.9223177860735264,
+    "dump(8 shares, wait<=1) own blocks": 0.9220144294638425,
+    "dump(9 shares, wait<=1) own blocks": 0.9214314716016209,
+    "delay(1)": 0.9171908584812218,
+    "dump(9 shares, wait<=1)": 0.9135453913368634,
+    "stuff_own_block(wait<=1)": 0.9135453913368634,
+    "private(release at 1) + omit_all": 0.90814199942429,
+    "delay(2)": 0.8156761148067005,
+    "private": 0.2928603942011192
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(2)": [
+     "delay",
+     {
+      "d": 2
+     }
+    ],
+    "private(release at 1)": [
+     "private",
+     {
+      "release_age": 1
+     }
+    ],
+    "private(release at 1) + omit_all": [
+     "private",
+     {
+      "release_age": 1,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 1
+     }
+    ],
+    "pool_timing(1.1, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 1
+     }
+    ],
+    "pool_timing(1.2, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 1
+     }
+    ],
+    "pool_timing(1.35, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 1
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "dump(8 shares, wait<=1) own blocks": [
+     "dump",
+     {
+      "units": 8,
+      "max_age": 1,
+      "own_blocks": true
+     }
+    ],
+    "dump(9 shares, wait<=1) own blocks": [
+     "dump",
+     {
+      "units": 9,
+      "max_age": 1,
+      "own_blocks": true
+     }
+    ],
+    "dump(9 shares, wait<=1)": [
+     "dump",
+     {
+      "units": 9,
+      "max_age": 1
+     }
+    ],
+    "stuff_own_block(wait<=1)": [
+     "stuff_own_block",
+     {
+      "max_age": 1
+     }
+    ],
+    "combo(1.1, 9 shares, wait<=1)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 9,
+      "max_age": 1
+     }
+    ],
+    "combo(1.25, 9 shares, wait<=1)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 9,
+      "max_age": 1
+     }
+    ]
+   }
+  },
+  {
+   "window": 3,
+   "alpha": 0.2,
+   "order": [
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.17, own size)",
+    "opt_timing(q=0.1) + omit_all",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.05, own size)",
+    "omit_last_2",
+    "omit_last",
+    "omit_all",
+    "pool_timing(1, wait<=1)",
+    "pool_timing(1.1, wait<=1)",
+    "pool_timing(1.2, wait<=1)",
+    "private(release at 1)",
+    "dump(10 shares, wait<=1) own blocks",
+    "combo(1.1, 17 shares, wait<=1)",
+    "combo(1.25, 17 shares, wait<=1)",
+    "dump(17 shares, wait<=1) own blocks",
+    "pool_timing(1.35, wait<=1)",
+    "delay(1)",
+    "private(release at 1) + omit_all",
+    "dump(17 shares, wait<=1)",
+    "stuff_own_block(wait<=1)",
+    "delay(2)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1) + omit_last": 1.014108435124588,
+    "opt_timing(q=0.1)": 1.013817276556009,
+    "opt_timing(q=0.1, own size)": 1.013735531340642,
+    "opt_timing(q=0.17)": 1.0133695508520393,
+    "opt_timing(q=0.17, own size)": 1.0132738978179339,
+    "opt_timing(q=0.1) + omit_all": 1.010584443180363,
+    "opt_timing(q=0.05)": 1.0101024831557472,
+    "opt_timing(q=0.05, own size)": 1.0097646220032344,
+    "omit_last_2": 1.003378802546013,
+    "omit_last": 1.0002936107815705,
+    "omit_all": 0.994816091018266,
+    "pool_timing(1, wait<=1)": 0.9793626561017362,
+    "pool_timing(1.1, wait<=1)": 0.967045100292166,
+    "pool_timing(1.2, wait<=1)": 0.9555070348390755,
+    "private(release at 1)": 0.9488525800346227,
+    "dump(10 shares, wait<=1) own blocks": 0.9481267545585892,
+    "combo(1.1, 17 shares, wait<=1)": 0.9467051370727749,
+    "combo(1.25, 17 shares, wait<=1)": 0.9454068029223625,
+    "dump(17 shares, wait<=1) own blocks": 0.9439601157520002,
+    "pool_timing(1.35, wait<=1)": 0.9414440513661142,
+    "delay(1)": 0.9325095203398178,
+    "private(release at 1) + omit_all": 0.9318882519604174,
+    "dump(17 shares, wait<=1)": 0.9301500555765879,
+    "stuff_own_block(wait<=1)": 0.9301500555765879,
+    "delay(2)": 0.8607930671751651,
+    "private": 0.534178433158444
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(2)": [
+     "delay",
+     {
+      "d": 2
+     }
+    ],
+    "private(release at 1)": [
+     "private",
+     {
+      "release_age": 1
+     }
+    ],
+    "private(release at 1) + omit_all": [
+     "private",
+     {
+      "release_age": 1,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 1
+     }
+    ],
+    "pool_timing(1.1, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 1
+     }
+    ],
+    "pool_timing(1.2, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 1
+     }
+    ],
+    "pool_timing(1.35, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 1
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "dump(10 shares, wait<=1) own blocks": [
+     "dump",
+     {
+      "units": 10,
+      "max_age": 1,
+      "own_blocks": true
+     }
+    ],
+    "dump(17 shares, wait<=1) own blocks": [
+     "dump",
+     {
+      "units": 17,
+      "max_age": 1,
+      "own_blocks": true
+     }
+    ],
+    "dump(17 shares, wait<=1)": [
+     "dump",
+     {
+      "units": 17,
+      "max_age": 1
+     }
+    ],
+    "stuff_own_block(wait<=1)": [
+     "stuff_own_block",
+     {
+      "max_age": 1
+     }
+    ],
+    "combo(1.1, 17 shares, wait<=1)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 17,
+      "max_age": 1
+     }
+    ],
+    "combo(1.25, 17 shares, wait<=1)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 17,
+      "max_age": 1
+     }
+    ]
+   }
+  },
+  {
+   "window": 3,
+   "alpha": 0.33,
+   "order": [
+    "opt_timing(q=0.1) + omit_all",
+    "omit_all",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.17, own size)",
+    "omit_last_2",
+    "omit_last",
+    "pool_timing(1, wait<=1)",
+    "private(release at 1) + omit_all",
+    "pool_timing(1.1, wait<=1)",
+    "private(release at 1)",
+    "dump(16 shares, wait<=1) own blocks",
+    "combo(1.1, 29 shares, wait<=1)",
+    "combo(1.25, 29 shares, wait<=1)",
+    "pool_timing(1.2, wait<=1)",
+    "dump(29 shares, wait<=1) own blocks",
+    "pool_timing(1.35, wait<=1)",
+    "delay(1)",
+    "dump(29 shares, wait<=1)",
+    "stuff_own_block(wait<=1)",
+    "delay(2)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1) + omit_all": 1.035179703846326,
+    "omit_all": 1.0192661341940912,
+    "opt_timing(q=0.1) + omit_last": 1.0138226577258225,
+    "opt_timing(q=0.1)": 1.0134854409432414,
+    "opt_timing(q=0.1, own size)": 1.0134583375123067,
+    "opt_timing(q=0.05)": 1.0129558487660877,
+    "opt_timing(q=0.05, own size)": 1.0123581646565571,
+    "opt_timing(q=0.17)": 1.012012395516977,
+    "opt_timing(q=0.17, own size)": 1.0117468309838318,
+    "omit_last_2": 1.007239256467227,
+    "omit_last": 1.0003678217349943,
+    "pool_timing(1, wait<=1)": 0.986711972537047,
+    "private(release at 1) + omit_all": 0.9813562781819,
+    "pool_timing(1.1, wait<=1)": 0.9774972286897,
+    "private(release at 1)": 0.9740395664837544,
+    "dump(16 shares, wait<=1) own blocks": 0.9732980049124823,
+    "combo(1.1, 29 shares, wait<=1)": 0.9710200694883779,
+    "combo(1.25, 29 shares, wait<=1)": 0.9692058873428874,
+    "pool_timing(1.2, wait<=1)": 0.9688749409806183,
+    "dump(29 shares, wait<=1) own blocks": 0.9671262193953201,
+    "pool_timing(1.35, wait<=1)": 0.9583283974974975,
+    "delay(1)": 0.9509072456519213,
+    "dump(29 shares, wait<=1)": 0.9496948034660337,
+    "stuff_own_block(wait<=1)": 0.9496948034660337,
+    "delay(2)": 0.9079047849390872,
+    "private": 0.7684013154426084
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(2)": [
+     "delay",
+     {
+      "d": 2
+     }
+    ],
+    "private(release at 1)": [
+     "private",
+     {
+      "release_age": 1
+     }
+    ],
+    "private(release at 1) + omit_all": [
+     "private",
+     {
+      "release_age": 1,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 1
+     }
+    ],
+    "pool_timing(1.1, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 1
+     }
+    ],
+    "pool_timing(1.2, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 1
+     }
+    ],
+    "pool_timing(1.35, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 1
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "dump(16 shares, wait<=1) own blocks": [
+     "dump",
+     {
+      "units": 16,
+      "max_age": 1,
+      "own_blocks": true
+     }
+    ],
+    "dump(29 shares, wait<=1) own blocks": [
+     "dump",
+     {
+      "units": 29,
+      "max_age": 1,
+      "own_blocks": true
+     }
+    ],
+    "dump(29 shares, wait<=1)": [
+     "dump",
+     {
+      "units": 29,
+      "max_age": 1
+     }
+    ],
+    "stuff_own_block(wait<=1)": [
+     "stuff_own_block",
+     {
+      "max_age": 1
+     }
+    ],
+    "combo(1.1, 29 shares, wait<=1)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 29,
+      "max_age": 1
+     }
+    ],
+    "combo(1.25, 29 shares, wait<=1)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 29,
+      "max_age": 1
+     }
+    ]
+   }
+  },
+  {
+   "window": 3,
+   "alpha": 0.45,
+   "order": [
+    "opt_timing(q=0.1) + omit_all",
+    "omit_all",
+    "private(release at 1) + omit_all",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.17, own size)",
+    "omit_last_2",
+    "omit_last",
+    "pool_timing(1, wait<=1)",
+    "private(release at 1)",
+    "dump(22 shares, wait<=1) own blocks",
+    "combo(1.1, 39 shares, wait<=1)",
+    "combo(1.25, 39 shares, wait<=1)",
+    "pool_timing(1.1, wait<=1)",
+    "dump(39 shares, wait<=1) own blocks",
+    "pool_timing(1.2, wait<=1)",
+    "pool_timing(1.35, wait<=1)",
+    "delay(1)",
+    "dump(39 shares, wait<=1)",
+    "stuff_own_block(wait<=1)",
+    "delay(2)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1) + omit_all": 1.0696880817679932,
+    "omit_all": 1.0555915380000984,
+    "private(release at 1) + omit_all": 1.037557586263116,
+    "opt_timing(q=0.05)": 1.0154197550897401,
+    "opt_timing(q=0.05, own size)": 1.0142445324439275,
+    "opt_timing(q=0.1) + omit_last": 1.013212641724799,
+    "opt_timing(q=0.1)": 1.0128723223974287,
+    "opt_timing(q=0.1, own size)": 1.012839031638091,
+    "opt_timing(q=0.17)": 1.0104931827891164,
+    "opt_timing(q=0.17, own size)": 1.0099996519856231,
+    "omit_last_2": 1.009885001038235,
+    "omit_last": 1.0003517995980074,
+    "pool_timing(1, wait<=1)": 0.9922946306328774,
+    "private(release at 1)": 0.9899803826831505,
+    "dump(22 shares, wait<=1) own blocks": 0.9898533447507969,
+    "combo(1.1, 39 shares, wait<=1)": 0.9879506652587566,
+    "combo(1.25, 39 shares, wait<=1)": 0.9861632449348225,
+    "pool_timing(1.1, wait<=1)": 0.9856862413633616,
+    "dump(39 shares, wait<=1) own blocks": 0.9839422785133262,
+    "pool_timing(1.2, wait<=1)": 0.9794195103713683,
+    "pool_timing(1.35, wait<=1)": 0.9718336721176685,
+    "delay(1)": 0.9657595156463149,
+    "dump(39 shares, wait<=1)": 0.9651808326761248,
+    "stuff_own_block(wait<=1)": 0.9651808326761248,
+    "delay(2)": 0.9423071016065974,
+    "private": 0.9019405434293022
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(2)": [
+     "delay",
+     {
+      "d": 2
+     }
+    ],
+    "private(release at 1)": [
+     "private",
+     {
+      "release_age": 1
+     }
+    ],
+    "private(release at 1) + omit_all": [
+     "private",
+     {
+      "release_age": 1,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 1
+     }
+    ],
+    "pool_timing(1.1, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 1
+     }
+    ],
+    "pool_timing(1.2, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 1
+     }
+    ],
+    "pool_timing(1.35, wait<=1)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 1
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "dump(22 shares, wait<=1) own blocks": [
+     "dump",
+     {
+      "units": 22,
+      "max_age": 1,
+      "own_blocks": true
+     }
+    ],
+    "dump(39 shares, wait<=1) own blocks": [
+     "dump",
+     {
+      "units": 39,
+      "max_age": 1,
+      "own_blocks": true
+     }
+    ],
+    "dump(39 shares, wait<=1)": [
+     "dump",
+     {
+      "units": 39,
+      "max_age": 1
+     }
+    ],
+    "stuff_own_block(wait<=1)": [
+     "stuff_own_block",
+     {
+      "max_age": 1
+     }
+    ],
+    "combo(1.1, 39 shares, wait<=1)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 39,
+      "max_age": 1
+     }
+    ],
+    "combo(1.25, 39 shares, wait<=1)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 39,
+      "max_age": 1
+     }
+    ]
+   }
+  },
+  {
+   "window": 4,
+   "alpha": 0.1,
+   "order": [
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.17, own size)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.1) + omit_all",
+    "omit_last_2",
+    "omit_last",
+    "pool_timing(1, wait<=2)",
+    "omit_all",
+    "pool_timing(1.1, wait<=2)",
+    "pool_timing(1.2, wait<=2)",
+    "pool_timing(1.35, wait<=2)",
+    "private(release at 2)",
+    "combo(1.1, 12 shares, wait<=2)",
+    "combo(1.25, 12 shares, wait<=2)",
+    "dump(8 shares, wait<=2) own blocks",
+    "dump(12 shares, wait<=2) own blocks",
+    "delay(2)",
+    "stuff_own_block(wait<=2)",
+    "batch(2)",
+    "dump(12 shares, wait<=2)",
+    "private(release at 2) + omit_all",
+    "delay(1)",
+    "delay(3)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.17)": 1.0308126879789328,
+    "opt_timing(q=0.17, own size)": 1.0307622139629407,
+    "opt_timing(q=0.1)": 1.0304775826314254,
+    "opt_timing(q=0.1) + omit_last": 1.0304775826314254,
+    "opt_timing(q=0.1, own size)": 1.0304287578162044,
+    "opt_timing(q=0.05)": 1.0240059833842692,
+    "opt_timing(q=0.05, own size)": 1.0232921590391049,
+    "opt_timing(q=0.1) + omit_all": 1.0226831260349272,
+    "omit_last_2": 1.0000349171844436,
+    "omit_last": 1.0000122038898784,
+    "pool_timing(1, wait<=2)": 0.9904124361969265,
+    "omit_all": 0.989481909145035,
+    "pool_timing(1.1, wait<=2)": 0.976668158840258,
+    "pool_timing(1.2, wait<=2)": 0.9624567839697198,
+    "pool_timing(1.35, wait<=2)": 0.9446760552634759,
+    "private(release at 2)": 0.9384265376357308,
+    "combo(1.1, 12 shares, wait<=2)": 0.9354212949043537,
+    "combo(1.25, 12 shares, wait<=2)": 0.9336815534195785,
+    "dump(8 shares, wait<=2) own blocks": 0.9318226877717067,
+    "dump(12 shares, wait<=2) own blocks": 0.930955929767113,
+    "delay(2)": 0.9293948921948313,
+    "stuff_own_block(wait<=2)": 0.9293948921948313,
+    "batch(2)": 0.9260995171936971,
+    "dump(12 shares, wait<=2)": 0.9243571963386065,
+    "private(release at 2) + omit_all": 0.9227599170012226,
+    "delay(1)": 0.9179934904139978,
+    "delay(3)": 0.825883595280775,
+    "private": 0.36057988538927926
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(3)": [
+     "delay",
+     {
+      "d": 3
+     }
+    ],
+    "private(release at 2)": [
+     "private",
+     {
+      "release_age": 2
+     }
+    ],
+    "private(release at 2) + omit_all": [
+     "private",
+     {
+      "release_age": 2,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 2
+     }
+    ],
+    "pool_timing(1.1, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 2
+     }
+    ],
+    "pool_timing(1.2, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 2
+     }
+    ],
+    "pool_timing(1.35, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 2
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(2)": [
+     "delay",
+     {
+      "d": 2
+     }
+    ],
+    "batch(2)": [
+     "batch",
+     {
+      "k": 2
+     }
+    ],
+    "dump(8 shares, wait<=2) own blocks": [
+     "dump",
+     {
+      "units": 8,
+      "max_age": 2,
+      "own_blocks": true
+     }
+    ],
+    "dump(12 shares, wait<=2) own blocks": [
+     "dump",
+     {
+      "units": 12,
+      "max_age": 2,
+      "own_blocks": true
+     }
+    ],
+    "dump(12 shares, wait<=2)": [
+     "dump",
+     {
+      "units": 12,
+      "max_age": 2
+     }
+    ],
+    "stuff_own_block(wait<=2)": [
+     "stuff_own_block",
+     {
+      "max_age": 2
+     }
+    ],
+    "combo(1.1, 12 shares, wait<=2)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 12,
+      "max_age": 2
+     }
+    ],
+    "combo(1.25, 12 shares, wait<=2)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 12,
+      "max_age": 2
+     }
+    ]
+   }
+  },
+  {
+   "window": 4,
+   "alpha": 0.2,
+   "order": [
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.17, own size)",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.1) + omit_all",
+    "omit_last_2",
+    "omit_last",
+    "pool_timing(1, wait<=2)",
+    "omit_all",
+    "pool_timing(1.1, wait<=2)",
+    "pool_timing(1.2, wait<=2)",
+    "private(release at 2)",
+    "combo(1.1, 23 shares, wait<=2)",
+    "dump(13 shares, wait<=2) own blocks",
+    "combo(1.25, 23 shares, wait<=2)",
+    "pool_timing(1.35, wait<=2)",
+    "dump(23 shares, wait<=2) own blocks",
+    "batch(2)",
+    "delay(2)",
+    "stuff_own_block(wait<=2)",
+    "dump(23 shares, wait<=2)",
+    "private(release at 2) + omit_all",
+    "delay(1)",
+    "delay(3)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1)": 1.0297582715880391,
+    "opt_timing(q=0.1) + omit_last": 1.0297582715880391,
+    "opt_timing(q=0.17)": 1.0293190221857587,
+    "opt_timing(q=0.1, own size)": 1.0291360471007625,
+    "opt_timing(q=0.17, own size)": 1.028407540630054,
+    "opt_timing(q=0.05)": 1.0260852684172361,
+    "opt_timing(q=0.05, own size)": 1.0242989314274193,
+    "opt_timing(q=0.1) + omit_all": 1.019819816340438,
+    "omit_last_2": 1.0000679350178938,
+    "omit_last": 1.0000040490603725,
+    "pool_timing(1, wait<=2)": 0.9942905063513491,
+    "omit_all": 0.9854956045165402,
+    "pool_timing(1.1, wait<=2)": 0.9825079263345947,
+    "pool_timing(1.2, wait<=2)": 0.9705915076509793,
+    "private(release at 2)": 0.9608697241040152,
+    "combo(1.1, 23 shares, wait<=2)": 0.9579900281534846,
+    "dump(13 shares, wait<=2) own blocks": 0.9561447204806856,
+    "combo(1.25, 23 shares, wait<=2)": 0.9559097442229944,
+    "pool_timing(1.35, wait<=2)": 0.9557887170652171,
+    "dump(23 shares, wait<=2) own blocks": 0.9527801306851854,
+    "batch(2)": 0.9446963247564355,
+    "delay(2)": 0.9430974966033889,
+    "stuff_own_block(wait<=2)": 0.9430974966033889,
+    "dump(23 shares, wait<=2)": 0.9423423854768722,
+    "private(release at 2) + omit_all": 0.9388342515433904,
+    "delay(1)": 0.9329012506446018,
+    "delay(3)": 0.8684347211165059,
+    "private": 0.6295057634456778
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(3)": [
+     "delay",
+     {
+      "d": 3
+     }
+    ],
+    "private(release at 2)": [
+     "private",
+     {
+      "release_age": 2
+     }
+    ],
+    "private(release at 2) + omit_all": [
+     "private",
+     {
+      "release_age": 2,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 2
+     }
+    ],
+    "pool_timing(1.1, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 2
+     }
+    ],
+    "pool_timing(1.2, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 2
+     }
+    ],
+    "pool_timing(1.35, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 2
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(2)": [
+     "delay",
+     {
+      "d": 2
+     }
+    ],
+    "batch(2)": [
+     "batch",
+     {
+      "k": 2
+     }
+    ],
+    "dump(13 shares, wait<=2) own blocks": [
+     "dump",
+     {
+      "units": 13,
+      "max_age": 2,
+      "own_blocks": true
+     }
+    ],
+    "dump(23 shares, wait<=2) own blocks": [
+     "dump",
+     {
+      "units": 23,
+      "max_age": 2,
+      "own_blocks": true
+     }
+    ],
+    "dump(23 shares, wait<=2)": [
+     "dump",
+     {
+      "units": 23,
+      "max_age": 2
+     }
+    ],
+    "stuff_own_block(wait<=2)": [
+     "stuff_own_block",
+     {
+      "max_age": 2
+     }
+    ],
+    "combo(1.1, 23 shares, wait<=2)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 23,
+      "max_age": 2
+     }
+    ],
+    "combo(1.25, 23 shares, wait<=2)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 23,
+      "max_age": 2
+     }
+    ]
+   }
+  },
+  {
+   "window": 4,
+   "alpha": 0.33,
+   "order": [
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1) + omit_all",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.17, own size)",
+    "omit_last_2",
+    "omit_last",
+    "pool_timing(1, wait<=2)",
+    "omit_all",
+    "pool_timing(1.1, wait<=2)",
+    "private(release at 2)",
+    "combo(1.1, 38 shares, wait<=2)",
+    "dump(21 shares, wait<=2) own blocks",
+    "pool_timing(1.2, wait<=2)",
+    "combo(1.25, 38 shares, wait<=2)",
+    "dump(38 shares, wait<=2) own blocks",
+    "private(release at 2) + omit_all",
+    "pool_timing(1.35, wait<=2)",
+    "batch(2)",
+    "dump(38 shares, wait<=2)",
+    "delay(2)",
+    "stuff_own_block(wait<=2)",
+    "delay(1)",
+    "delay(3)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1) + omit_last": 1.0280606689302279,
+    "opt_timing(q=0.1)": 1.0280601667608238,
+    "opt_timing(q=0.05)": 1.0271348610220332,
+    "opt_timing(q=0.1) + omit_all": 1.0269344693577438,
+    "opt_timing(q=0.17)": 1.0263773664803972,
+    "opt_timing(q=0.1, own size)": 1.0259881633190229,
+    "opt_timing(q=0.05, own size)": 1.0238439719567365,
+    "opt_timing(q=0.17, own size)": 1.0235409169324765,
+    "omit_last_2": 1.0001478891845483,
+    "omit_last": 1.0000290775764442,
+    "pool_timing(1, wait<=2)": 0.9985780478934836,
+    "omit_all": 0.9931991934627317,
+    "pool_timing(1.1, wait<=2)": 0.9892496172687665,
+    "private(release at 2)": 0.9841931323857334,
+    "combo(1.1, 38 shares, wait<=2)": 0.9809131363549604,
+    "dump(21 shares, wait<=2) own blocks": 0.9805347079159309,
+    "pool_timing(1.2, wait<=2)": 0.9804526672876657,
+    "combo(1.25, 38 shares, wait<=2)": 0.9789443150609611,
+    "dump(38 shares, wait<=2) own blocks": 0.9754462694432982,
+    "private(release at 2) + omit_all": 0.9701689335177394,
+    "pool_timing(1.35, wait<=2)": 0.968527436076867,
+    "batch(2)": 0.9664203446931201,
+    "dump(38 shares, wait<=2)": 0.9628693201721744,
+    "delay(2)": 0.9588990950187974,
+    "stuff_own_block(wait<=2)": 0.9588990950187974,
+    "delay(1)": 0.9510756864727369,
+    "delay(3)": 0.9135277898338595,
+    "private": 0.8491506663924676
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(3)": [
+     "delay",
+     {
+      "d": 3
+     }
+    ],
+    "private(release at 2)": [
+     "private",
+     {
+      "release_age": 2
+     }
+    ],
+    "private(release at 2) + omit_all": [
+     "private",
+     {
+      "release_age": 2,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 2
+     }
+    ],
+    "pool_timing(1.1, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 2
+     }
+    ],
+    "pool_timing(1.2, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 2
+     }
+    ],
+    "pool_timing(1.35, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 2
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(2)": [
+     "delay",
+     {
+      "d": 2
+     }
+    ],
+    "batch(2)": [
+     "batch",
+     {
+      "k": 2
+     }
+    ],
+    "dump(21 shares, wait<=2) own blocks": [
+     "dump",
+     {
+      "units": 21,
+      "max_age": 2,
+      "own_blocks": true
+     }
+    ],
+    "dump(38 shares, wait<=2) own blocks": [
+     "dump",
+     {
+      "units": 38,
+      "max_age": 2,
+      "own_blocks": true
+     }
+    ],
+    "dump(38 shares, wait<=2)": [
+     "dump",
+     {
+      "units": 38,
+      "max_age": 2
+     }
+    ],
+    "stuff_own_block(wait<=2)": [
+     "stuff_own_block",
+     {
+      "max_age": 2
+     }
+    ],
+    "combo(1.1, 38 shares, wait<=2)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 38,
+      "max_age": 2
+     }
+    ],
+    "combo(1.25, 38 shares, wait<=2)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 38,
+      "max_age": 2
+     }
+    ]
+   }
+  },
+  {
+   "window": 4,
+   "alpha": 0.45,
+   "order": [
+    "opt_timing(q=0.1) + omit_all",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.17, own size)",
+    "omit_all",
+    "private(release at 2) + omit_all",
+    "pool_timing(1, wait<=2)",
+    "omit_last_2",
+    "omit_last",
+    "private(release at 2)",
+    "dump(29 shares, wait<=2) own blocks",
+    "combo(1.1, 52 shares, wait<=2)",
+    "pool_timing(1.1, wait<=2)",
+    "combo(1.25, 52 shares, wait<=2)",
+    "dump(52 shares, wait<=2) own blocks",
+    "pool_timing(1.2, wait<=2)",
+    "batch(2)",
+    "pool_timing(1.35, wait<=2)",
+    "dump(52 shares, wait<=2)",
+    "delay(2)",
+    "stuff_own_block(wait<=2)",
+    "delay(1)",
+    "private",
+    "delay(3)"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1) + omit_all": 1.0453804151098227,
+    "opt_timing(q=0.05)": 1.0278727693930245,
+    "opt_timing(q=0.1)": 1.0252303546413382,
+    "opt_timing(q=0.1) + omit_last": 1.0252303546413382,
+    "opt_timing(q=0.05, own size)": 1.024134013847896,
+    "opt_timing(q=0.17)": 1.0228203465213712,
+    "opt_timing(q=0.1, own size)": 1.0226860304542975,
+    "opt_timing(q=0.17, own size)": 1.0188213091622327,
+    "omit_all": 1.015866980833712,
+    "private(release at 2) + omit_all": 1.0095340348035864,
+    "pool_timing(1, wait<=2)": 1.0016163171425352,
+    "omit_last_2": 1.000176853438771,
+    "omit_last": 1.0000080038368326,
+    "private(release at 2)": 0.9984517162953291,
+    "dump(29 shares, wait<=2) own blocks": 0.9963466113869824,
+    "combo(1.1, 52 shares, wait<=2)": 0.996179094389563,
+    "pool_timing(1.1, wait<=2)": 0.995132599122513,
+    "combo(1.25, 52 shares, wait<=2)": 0.994279664596932,
+    "dump(52 shares, wait<=2) own blocks": 0.9910304907377098,
+    "pool_timing(1.2, wait<=2)": 0.988336703958988,
+    "batch(2)": 0.982375572253572,
+    "pool_timing(1.35, wait<=2)": 0.9789735998084468,
+    "dump(52 shares, wait<=2)": 0.9787124662627068,
+    "delay(2)": 0.9716091619984578,
+    "stuff_own_block(wait<=2)": 0.9716091619984578,
+    "delay(1)": 0.9658861173983034,
+    "private": 0.952362664279072,
+    "delay(3)": 0.9466146400426151
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(3)": [
+     "delay",
+     {
+      "d": 3
+     }
+    ],
+    "private(release at 2)": [
+     "private",
+     {
+      "release_age": 2
+     }
+    ],
+    "private(release at 2) + omit_all": [
+     "private",
+     {
+      "release_age": 2,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 2
+     }
+    ],
+    "pool_timing(1.1, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 2
+     }
+    ],
+    "pool_timing(1.2, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 2
+     }
+    ],
+    "pool_timing(1.35, wait<=2)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 2
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(2)": [
+     "delay",
+     {
+      "d": 2
+     }
+    ],
+    "batch(2)": [
+     "batch",
+     {
+      "k": 2
+     }
+    ],
+    "dump(29 shares, wait<=2) own blocks": [
+     "dump",
+     {
+      "units": 29,
+      "max_age": 2,
+      "own_blocks": true
+     }
+    ],
+    "dump(52 shares, wait<=2) own blocks": [
+     "dump",
+     {
+      "units": 52,
+      "max_age": 2,
+      "own_blocks": true
+     }
+    ],
+    "dump(52 shares, wait<=2)": [
+     "dump",
+     {
+      "units": 52,
+      "max_age": 2
+     }
+    ],
+    "stuff_own_block(wait<=2)": [
+     "stuff_own_block",
+     {
+      "max_age": 2
+     }
+    ],
+    "combo(1.1, 52 shares, wait<=2)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 52,
+      "max_age": 2
+     }
+    ],
+    "combo(1.25, 52 shares, wait<=2)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 52,
+      "max_age": 2
+     }
+    ]
+   }
+  },
+  {
+   "window": 6,
+   "alpha": 0.1,
+   "order": [
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.17, own size)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1) + omit_all",
+    "opt_timing(q=0.05, own size)",
+    "pool_timing(1, wait<=4)",
+    "pool_timing(1.1, wait<=4)",
+    "omit_last",
+    "omit_last_2",
+    "pool_timing(1.2, wait<=4)",
+    "omit_all",
+    "pool_timing(1.35, wait<=4)",
+    "private(release at 4)",
+    "combo(1.1, 17 shares, wait<=4)",
+    "combo(1.25, 17 shares, wait<=4)",
+    "delay(4)",
+    "stuff_own_block(wait<=4)",
+    "batch(4)",
+    "dump(17 shares, wait<=4) own blocks",
+    "private(release at 4) + omit_all",
+    "dump(10 shares, wait<=4) own blocks",
+    "dump(17 shares, wait<=4)",
+    "batch(2)",
+    "delay(1)",
+    "delay(5)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.17)": 1.061409872699764,
+    "opt_timing(q=0.1)": 1.0607613622693721,
+    "opt_timing(q=0.1) + omit_last": 1.0607613622693721,
+    "opt_timing(q=0.17, own size)": 1.0601608636901152,
+    "opt_timing(q=0.1, own size)": 1.0599443235771484,
+    "opt_timing(q=0.05)": 1.0548358847449442,
+    "opt_timing(q=0.1) + omit_all": 1.0548108976560575,
+    "opt_timing(q=0.05, own size)": 1.0532703319316565,
+    "pool_timing(1, wait<=4)": 1.0166695181551273,
+    "pool_timing(1.1, wait<=4)": 1.0047920162457975,
+    "omit_last": 1.0000122038898784,
+    "omit_last_2": 1.0000122038898784,
+    "pool_timing(1.2, wait<=4)": 0.9898324595918425,
+    "omit_all": 0.9892875647899942,
+    "pool_timing(1.35, wait<=4)": 0.9685598510559502,
+    "private(release at 4)": 0.9539227600326449,
+    "combo(1.1, 17 shares, wait<=4)": 0.953580573458061,
+    "combo(1.25, 17 shares, wait<=4)": 0.950306859948766,
+    "delay(4)": 0.9491570200411398,
+    "stuff_own_block(wait<=4)": 0.9491570200411398,
+    "batch(4)": 0.9478949225579395,
+    "dump(17 shares, wait<=4) own blocks": 0.9440012340438075,
+    "private(release at 4) + omit_all": 0.9414959571707815,
+    "dump(10 shares, wait<=4) own blocks": 0.9379379603450385,
+    "dump(17 shares, wait<=4)": 0.9372625895777552,
+    "batch(2)": 0.928508761374137,
+    "delay(1)": 0.9179934904139978,
+    "delay(5)": 0.840527444619278,
+    "private": 0.47512951450164187
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(5)": [
+     "delay",
+     {
+      "d": 5
+     }
+    ],
+    "private(release at 4)": [
+     "private",
+     {
+      "release_age": 4
+     }
+    ],
+    "private(release at 4) + omit_all": [
+     "private",
+     {
+      "release_age": 4,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 4
+     }
+    ],
+    "pool_timing(1.1, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 4
+     }
+    ],
+    "pool_timing(1.2, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 4
+     }
+    ],
+    "pool_timing(1.35, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 4
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(4)": [
+     "delay",
+     {
+      "d": 4
+     }
+    ],
+    "batch(2)": [
+     "batch",
+     {
+      "k": 2
+     }
+    ],
+    "batch(4)": [
+     "batch",
+     {
+      "k": 4
+     }
+    ],
+    "dump(10 shares, wait<=4) own blocks": [
+     "dump",
+     {
+      "units": 10,
+      "max_age": 4,
+      "own_blocks": true
+     }
+    ],
+    "dump(17 shares, wait<=4) own blocks": [
+     "dump",
+     {
+      "units": 17,
+      "max_age": 4,
+      "own_blocks": true
+     }
+    ],
+    "dump(17 shares, wait<=4)": [
+     "dump",
+     {
+      "units": 17,
+      "max_age": 4
+     }
+    ],
+    "stuff_own_block(wait<=4)": [
+     "stuff_own_block",
+     {
+      "max_age": 4
+     }
+    ],
+    "combo(1.1, 17 shares, wait<=4)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 17,
+      "max_age": 4
+     }
+    ],
+    "combo(1.25, 17 shares, wait<=4)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 17,
+      "max_age": 4
+     }
+    ]
+   }
+  },
+  {
+   "window": 6,
+   "alpha": 0.2,
+   "order": [
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.17, own size)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.1) + omit_all",
+    "pool_timing(1, wait<=4)",
+    "pool_timing(1.1, wait<=4)",
+    "omit_last",
+    "omit_last_2",
+    "pool_timing(1.2, wait<=4)",
+    "omit_all",
+    "combo(1.1, 35 shares, wait<=4)",
+    "combo(1.25, 35 shares, wait<=4)",
+    "private(release at 4)",
+    "pool_timing(1.35, wait<=4)",
+    "batch(4)",
+    "dump(35 shares, wait<=4) own blocks",
+    "dump(19 shares, wait<=4) own blocks",
+    "dump(35 shares, wait<=4)",
+    "delay(4)",
+    "stuff_own_block(wait<=4)",
+    "private(release at 4) + omit_all",
+    "batch(2)",
+    "delay(1)",
+    "delay(5)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1)": 1.0587214828945968,
+    "opt_timing(q=0.1) + omit_last": 1.0587214828945968,
+    "opt_timing(q=0.17)": 1.0583943781690202,
+    "opt_timing(q=0.05)": 1.0559478463683278,
+    "opt_timing(q=0.1, own size)": 1.0547642910912731,
+    "opt_timing(q=0.17, own size)": 1.0533361471086293,
+    "opt_timing(q=0.05, own size)": 1.0505290954841824,
+    "opt_timing(q=0.1) + omit_all": 1.0494359086929657,
+    "pool_timing(1, wait<=4)": 1.016915875908573,
+    "pool_timing(1.1, wait<=4)": 1.0064152156973731,
+    "omit_last": 1.0000040490603725,
+    "omit_last_2": 1.0000040490603725,
+    "pool_timing(1.2, wait<=4)": 0.9926834223457718,
+    "omit_all": 0.9828857250184188,
+    "combo(1.1, 35 shares, wait<=4)": 0.9789378536048347,
+    "combo(1.25, 35 shares, wait<=4)": 0.9771296384519709,
+    "private(release at 4)": 0.974703626536002,
+    "pool_timing(1.35, wait<=4)": 0.9745281398668664,
+    "batch(4)": 0.9726381929116403,
+    "dump(35 shares, wait<=4) own blocks": 0.9711319044345527,
+    "dump(19 shares, wait<=4) own blocks": 0.9668372281113807,
+    "dump(35 shares, wait<=4)": 0.9624324844071545,
+    "delay(4)": 0.9589158657048179,
+    "stuff_own_block(wait<=4)": 0.9589158657048179,
+    "private(release at 4) + omit_all": 0.9554058565674555,
+    "batch(2)": 0.9459910139668412,
+    "delay(1)": 0.9329012506446018,
+    "delay(5)": 0.8819310898293321,
+    "private": 0.7636599309137141
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(5)": [
+     "delay",
+     {
+      "d": 5
+     }
+    ],
+    "private(release at 4)": [
+     "private",
+     {
+      "release_age": 4
+     }
+    ],
+    "private(release at 4) + omit_all": [
+     "private",
+     {
+      "release_age": 4,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 4
+     }
+    ],
+    "pool_timing(1.1, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 4
+     }
+    ],
+    "pool_timing(1.2, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 4
+     }
+    ],
+    "pool_timing(1.35, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 4
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(4)": [
+     "delay",
+     {
+      "d": 4
+     }
+    ],
+    "batch(2)": [
+     "batch",
+     {
+      "k": 2
+     }
+    ],
+    "batch(4)": [
+     "batch",
+     {
+      "k": 4
+     }
+    ],
+    "dump(19 shares, wait<=4) own blocks": [
+     "dump",
+     {
+      "units": 19,
+      "max_age": 4,
+      "own_blocks": true
+     }
+    ],
+    "dump(35 shares, wait<=4) own blocks": [
+     "dump",
+     {
+      "units": 35,
+      "max_age": 4,
+      "own_blocks": true
+     }
+    ],
+    "dump(35 shares, wait<=4)": [
+     "dump",
+     {
+      "units": 35,
+      "max_age": 4
+     }
+    ],
+    "stuff_own_block(wait<=4)": [
+     "stuff_own_block",
+     {
+      "max_age": 4
+     }
+    ],
+    "combo(1.1, 35 shares, wait<=4)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 35,
+      "max_age": 4
+     }
+    ],
+    "combo(1.25, 35 shares, wait<=4)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 35,
+      "max_age": 4
+     }
+    ]
+   }
+  },
+  {
+   "window": 6,
+   "alpha": 0.33,
+   "order": [
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.1) + omit_all",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.17, own size)",
+    "pool_timing(1, wait<=4)",
+    "pool_timing(1.1, wait<=4)",
+    "combo(1.1, 57 shares, wait<=4)",
+    "combo(1.25, 57 shares, wait<=4)",
+    "omit_last",
+    "omit_last_2",
+    "dump(57 shares, wait<=4) own blocks",
+    "batch(4)",
+    "pool_timing(1.2, wait<=4)",
+    "private(release at 4)",
+    "dump(32 shares, wait<=4) own blocks",
+    "dump(57 shares, wait<=4)",
+    "pool_timing(1.35, wait<=4)",
+    "omit_all",
+    "private(release at 4) + omit_all",
+    "delay(4)",
+    "stuff_own_block(wait<=4)",
+    "batch(2)",
+    "delay(1)",
+    "private",
+    "delay(5)"
+   ],
+   "advantage": {
+    "opt_timing(q=0.05)": 1.0552923225461595,
+    "opt_timing(q=0.1)": 1.0544434082597316,
+    "opt_timing(q=0.1) + omit_last": 1.0544434082597316,
+    "opt_timing(q=0.17)": 1.053311255682288,
+    "opt_timing(q=0.1) + omit_all": 1.0463815154070828,
+    "opt_timing(q=0.1, own size)": 1.0459399827772544,
+    "opt_timing(q=0.05, own size)": 1.0452731233033299,
+    "opt_timing(q=0.17, own size)": 1.0417279604330278,
+    "pool_timing(1, wait<=4)": 1.0180723833681589,
+    "pool_timing(1.1, wait<=4)": 1.0092439781638678,
+    "combo(1.1, 57 shares, wait<=4)": 1.0041446789444015,
+    "combo(1.25, 57 shares, wait<=4)": 1.003582927396669,
+    "omit_last": 1.0000285496028385,
+    "omit_last_2": 1.0000285496028385,
+    "dump(57 shares, wait<=4) own blocks": 0.9995203773453801,
+    "batch(4)": 0.9985106939533234,
+    "pool_timing(1.2, wait<=4)": 0.9975802479579156,
+    "private(release at 4)": 0.996741016520768,
+    "dump(32 shares, wait<=4) own blocks": 0.9952903181982088,
+    "dump(57 shares, wait<=4)": 0.989174238695473,
+    "pool_timing(1.35, wait<=4)": 0.9820736891897931,
+    "omit_all": 0.9813402377121112,
+    "private(release at 4) + omit_all": 0.976651292359958,
+    "delay(4)": 0.9701374569179994,
+    "stuff_own_block(wait<=4)": 0.9701374569179994,
+    "batch(2)": 0.9671084938283764,
+    "delay(1)": 0.9510756864727369,
+    "private": 0.9384945006237734,
+    "delay(5)": 0.9231803697417091
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(5)": [
+     "delay",
+     {
+      "d": 5
+     }
+    ],
+    "private(release at 4)": [
+     "private",
+     {
+      "release_age": 4
+     }
+    ],
+    "private(release at 4) + omit_all": [
+     "private",
+     {
+      "release_age": 4,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 4
+     }
+    ],
+    "pool_timing(1.1, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 4
+     }
+    ],
+    "pool_timing(1.2, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 4
+     }
+    ],
+    "pool_timing(1.35, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 4
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(4)": [
+     "delay",
+     {
+      "d": 4
+     }
+    ],
+    "batch(2)": [
+     "batch",
+     {
+      "k": 2
+     }
+    ],
+    "batch(4)": [
+     "batch",
+     {
+      "k": 4
+     }
+    ],
+    "dump(32 shares, wait<=4) own blocks": [
+     "dump",
+     {
+      "units": 32,
+      "max_age": 4,
+      "own_blocks": true
+     }
+    ],
+    "dump(57 shares, wait<=4) own blocks": [
+     "dump",
+     {
+      "units": 57,
+      "max_age": 4,
+      "own_blocks": true
+     }
+    ],
+    "dump(57 shares, wait<=4)": [
+     "dump",
+     {
+      "units": 57,
+      "max_age": 4
+     }
+    ],
+    "stuff_own_block(wait<=4)": [
+     "stuff_own_block",
+     {
+      "max_age": 4
+     }
+    ],
+    "combo(1.1, 57 shares, wait<=4)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 57,
+      "max_age": 4
+     }
+    ],
+    "combo(1.25, 57 shares, wait<=4)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 57,
+      "max_age": 4
+     }
+    ]
+   }
+  },
+  {
+   "window": 6,
+   "alpha": 0.45,
+   "order": [
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.1) + omit_all",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.17, own size)",
+    "combo(1.25, 78 shares, wait<=4)",
+    "combo(1.1, 78 shares, wait<=4)",
+    "pool_timing(1, wait<=4)",
+    "batch(4)",
+    "dump(78 shares, wait<=4) own blocks",
+    "pool_timing(1.1, wait<=4)",
+    "dump(43 shares, wait<=4) own blocks",
+    "private(release at 4)",
+    "dump(78 shares, wait<=4)",
+    "pool_timing(1.2, wait<=4)",
+    "omit_last",
+    "omit_last_2",
+    "private(release at 4) + omit_all",
+    "private",
+    "pool_timing(1.35, wait<=4)",
+    "omit_all",
+    "batch(2)",
+    "stuff_own_block(wait<=4)",
+    "delay(4)",
+    "delay(1)",
+    "delay(5)"
+   ],
+   "advantage": {
+    "opt_timing(q=0.05)": 1.0547653079262804,
+    "opt_timing(q=0.1)": 1.0497242912522708,
+    "opt_timing(q=0.1) + omit_last": 1.0497242912522708,
+    "opt_timing(q=0.1) + omit_all": 1.0481920718908233,
+    "opt_timing(q=0.17)": 1.0474758035588108,
+    "opt_timing(q=0.05, own size)": 1.0405928234363662,
+    "opt_timing(q=0.1, own size)": 1.0377232623603496,
+    "opt_timing(q=0.17, own size)": 1.0321441603148143,
+    "combo(1.25, 78 shares, wait<=4)": 1.019955010487769,
+    "combo(1.1, 78 shares, wait<=4)": 1.0198054669421037,
+    "pool_timing(1, wait<=4)": 1.0197350995865795,
+    "batch(4)": 1.0168566455859847,
+    "dump(78 shares, wait<=4) own blocks": 1.0168171748981363,
+    "pool_timing(1.1, wait<=4)": 1.012227420134306,
+    "dump(43 shares, wait<=4) own blocks": 1.0122016641395304,
+    "private(release at 4)": 1.0080217182822109,
+    "dump(78 shares, wait<=4)": 1.0076019280122905,
+    "pool_timing(1.2, wait<=4)": 1.002270118291123,
+    "omit_last": 1.0000080038368326,
+    "omit_last_2": 1.0000080038368326,
+    "private(release at 4) + omit_all": 0.9961993692311507,
+    "private": 0.9951894123591855,
+    "pool_timing(1.35, wait<=4)": 0.9892184718813342,
+    "omit_all": 0.9890402413538767,
+    "batch(2)": 0.9826682845712676,
+    "stuff_own_block(wait<=4)": 0.979047573409887,
+    "delay(4)": 0.9790364488005654,
+    "delay(1)": 0.9658861173983034,
+    "delay(5)": 0.9532924184140956
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(5)": [
+     "delay",
+     {
+      "d": 5
+     }
+    ],
+    "private(release at 4)": [
+     "private",
+     {
+      "release_age": 4
+     }
+    ],
+    "private(release at 4) + omit_all": [
+     "private",
+     {
+      "release_age": 4,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 4
+     }
+    ],
+    "pool_timing(1.1, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 4
+     }
+    ],
+    "pool_timing(1.2, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 4
+     }
+    ],
+    "pool_timing(1.35, wait<=4)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 4
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(4)": [
+     "delay",
+     {
+      "d": 4
+     }
+    ],
+    "batch(2)": [
+     "batch",
+     {
+      "k": 2
+     }
+    ],
+    "batch(4)": [
+     "batch",
+     {
+      "k": 4
+     }
+    ],
+    "dump(43 shares, wait<=4) own blocks": [
+     "dump",
+     {
+      "units": 43,
+      "max_age": 4,
+      "own_blocks": true
+     }
+    ],
+    "dump(78 shares, wait<=4) own blocks": [
+     "dump",
+     {
+      "units": 78,
+      "max_age": 4,
+      "own_blocks": true
+     }
+    ],
+    "dump(78 shares, wait<=4)": [
+     "dump",
+     {
+      "units": 78,
+      "max_age": 4
+     }
+    ],
+    "stuff_own_block(wait<=4)": [
+     "stuff_own_block",
+     {
+      "max_age": 4
+     }
+    ],
+    "combo(1.1, 78 shares, wait<=4)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 78,
+      "max_age": 4
+     }
+    ],
+    "combo(1.25, 78 shares, wait<=4)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 78,
+      "max_age": 4
+     }
+    ]
+   }
+  },
+  {
+   "window": 8,
+   "alpha": 0.1,
+   "order": [
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.17, own size)",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1) + omit_all",
+    "opt_timing(q=0.05, own size)",
+    "pool_timing(1, wait<=6)",
+    "pool_timing(1.1, wait<=6)",
+    "pool_timing(1.2, wait<=6)",
+    "omit_last",
+    "omit_last_2",
+    "omit_all",
+    "pool_timing(1.35, wait<=6)",
+    "combo(1.1, 23 shares, wait<=6)",
+    "batch(6)",
+    "combo(1.25, 23 shares, wait<=6)",
+    "private(release at 6)",
+    "delay(6)",
+    "stuff_own_block(wait<=6)",
+    "dump(23 shares, wait<=6) own blocks",
+    "private(release at 6) + omit_all",
+    "dump(23 shares, wait<=6)",
+    "dump(13 shares, wait<=6) own blocks",
+    "batch(3)",
+    "delay(1)",
+    "delay(7)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1)": 1.0871604531104226,
+    "opt_timing(q=0.1) + omit_last": 1.0871604531104226,
+    "opt_timing(q=0.17)": 1.086528731623998,
+    "opt_timing(q=0.1, own size)": 1.0844673393763526,
+    "opt_timing(q=0.17, own size)": 1.0838512609367423,
+    "opt_timing(q=0.05)": 1.0825545495978806,
+    "opt_timing(q=0.1) + omit_all": 1.0819101364790586,
+    "opt_timing(q=0.05, own size)": 1.0786780565734024,
+    "pool_timing(1, wait<=6)": 1.0372887708754261,
+    "pool_timing(1.1, wait<=6)": 1.026998939815142,
+    "pool_timing(1.2, wait<=6)": 1.01248629578775,
+    "omit_last": 1.0000122038898784,
+    "omit_last_2": 1.0000122038898784,
+    "omit_all": 0.9892865020978308,
+    "pool_timing(1.35, wait<=6)": 0.9873451185970766,
+    "combo(1.1, 23 shares, wait<=6)": 0.9688135397959551,
+    "batch(6)": 0.9657408385171129,
+    "combo(1.25, 23 shares, wait<=6)": 0.9654089253730501,
+    "private(release at 6)": 0.9651712275504365,
+    "delay(6)": 0.9642926103068378,
+    "stuff_own_block(wait<=6)": 0.9642926103068378,
+    "dump(23 shares, wait<=6) own blocks": 0.9554358409597005,
+    "private(release at 6) + omit_all": 0.9549154738773019,
+    "dump(23 shares, wait<=6)": 0.9502514877926305,
+    "dump(13 shares, wait<=6) own blocks": 0.9423515253916324,
+    "batch(3)": 0.9385492093449782,
+    "delay(1)": 0.9179934904139978,
+    "delay(7)": 0.8526875174492862,
+    "private": 0.5732990173461977
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(7)": [
+     "delay",
+     {
+      "d": 7
+     }
+    ],
+    "private(release at 6)": [
+     "private",
+     {
+      "release_age": 6
+     }
+    ],
+    "private(release at 6) + omit_all": [
+     "private",
+     {
+      "release_age": 6,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 6
+     }
+    ],
+    "pool_timing(1.1, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 6
+     }
+    ],
+    "pool_timing(1.2, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 6
+     }
+    ],
+    "pool_timing(1.35, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 6
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(6)": [
+     "delay",
+     {
+      "d": 6
+     }
+    ],
+    "batch(3)": [
+     "batch",
+     {
+      "k": 3
+     }
+    ],
+    "batch(6)": [
+     "batch",
+     {
+      "k": 6
+     }
+    ],
+    "dump(13 shares, wait<=6) own blocks": [
+     "dump",
+     {
+      "units": 13,
+      "max_age": 6,
+      "own_blocks": true
+     }
+    ],
+    "dump(23 shares, wait<=6) own blocks": [
+     "dump",
+     {
+      "units": 23,
+      "max_age": 6,
+      "own_blocks": true
+     }
+    ],
+    "dump(23 shares, wait<=6)": [
+     "dump",
+     {
+      "units": 23,
+      "max_age": 6
+     }
+    ],
+    "stuff_own_block(wait<=6)": [
+     "stuff_own_block",
+     {
+      "max_age": 6
+     }
+    ],
+    "combo(1.1, 23 shares, wait<=6)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 23,
+      "max_age": 6
+     }
+    ],
+    "combo(1.25, 23 shares, wait<=6)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 23,
+      "max_age": 6
+     }
+    ]
+   }
+  },
+  {
+   "window": 8,
+   "alpha": 0.2,
+   "order": [
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1) + omit_all",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.17, own size)",
+    "opt_timing(q=0.05, own size)",
+    "pool_timing(1, wait<=6)",
+    "pool_timing(1.1, wait<=6)",
+    "pool_timing(1.2, wait<=6)",
+    "omit_last",
+    "omit_last_2",
+    "combo(1.1, 46 shares, wait<=6)",
+    "batch(6)",
+    "combo(1.25, 46 shares, wait<=6)",
+    "dump(46 shares, wait<=6) own blocks",
+    "pool_timing(1.35, wait<=6)",
+    "private(release at 6)",
+    "omit_all",
+    "dump(46 shares, wait<=6)",
+    "dump(26 shares, wait<=6) own blocks",
+    "delay(6)",
+    "stuff_own_block(wait<=6)",
+    "private(release at 6) + omit_all",
+    "batch(3)",
+    "delay(1)",
+    "delay(7)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1)": 1.0838092032480484,
+    "opt_timing(q=0.1) + omit_last": 1.0838092032480484,
+    "opt_timing(q=0.17)": 1.0827648464147612,
+    "opt_timing(q=0.05)": 1.081459771763569,
+    "opt_timing(q=0.1) + omit_all": 1.076343555252894,
+    "opt_timing(q=0.1, own size)": 1.0744127901463074,
+    "opt_timing(q=0.17, own size)": 1.0718529831266408,
+    "opt_timing(q=0.05, own size)": 1.071540610625836,
+    "pool_timing(1, wait<=6)": 1.0354752308206556,
+    "pool_timing(1.1, wait<=6)": 1.0254789205178512,
+    "pool_timing(1.2, wait<=6)": 1.0105489243787324,
+    "omit_last": 1.0000040490603725,
+    "omit_last_2": 1.0000040490603725,
+    "combo(1.1, 46 shares, wait<=6)": 0.9986281063006134,
+    "batch(6)": 0.9966172969233265,
+    "combo(1.25, 46 shares, wait<=6)": 0.9961587674819316,
+    "dump(46 shares, wait<=6) own blocks": 0.9892719829287892,
+    "pool_timing(1.35, wait<=6)": 0.9885688858474361,
+    "private(release at 6)": 0.9847523071001191,
+    "omit_all": 0.9827895688694156,
+    "dump(46 shares, wait<=6)": 0.9819924537860922,
+    "dump(26 shares, wait<=6) own blocks": 0.9767834417212397,
+    "delay(6)": 0.9702951105666329,
+    "stuff_own_block(wait<=6)": 0.9702951105666329,
+    "private(release at 6) + omit_all": 0.9681018421265448,
+    "batch(3)": 0.9592462553470807,
+    "delay(1)": 0.9329012506446018,
+    "delay(7)": 0.8911899318937291,
+    "private": 0.851574441863753
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(7)": [
+     "delay",
+     {
+      "d": 7
+     }
+    ],
+    "private(release at 6)": [
+     "private",
+     {
+      "release_age": 6
+     }
+    ],
+    "private(release at 6) + omit_all": [
+     "private",
+     {
+      "release_age": 6,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 6
+     }
+    ],
+    "pool_timing(1.1, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 6
+     }
+    ],
+    "pool_timing(1.2, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 6
+     }
+    ],
+    "pool_timing(1.35, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 6
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(6)": [
+     "delay",
+     {
+      "d": 6
+     }
+    ],
+    "batch(3)": [
+     "batch",
+     {
+      "k": 3
+     }
+    ],
+    "batch(6)": [
+     "batch",
+     {
+      "k": 6
+     }
+    ],
+    "dump(26 shares, wait<=6) own blocks": [
+     "dump",
+     {
+      "units": 26,
+      "max_age": 6,
+      "own_blocks": true
+     }
+    ],
+    "dump(46 shares, wait<=6) own blocks": [
+     "dump",
+     {
+      "units": 46,
+      "max_age": 6,
+      "own_blocks": true
+     }
+    ],
+    "dump(46 shares, wait<=6)": [
+     "dump",
+     {
+      "units": 46,
+      "max_age": 6
+     }
+    ],
+    "stuff_own_block(wait<=6)": [
+     "stuff_own_block",
+     {
+      "max_age": 6
+     }
+    ],
+    "combo(1.1, 46 shares, wait<=6)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 46,
+      "max_age": 6
+     }
+    ],
+    "combo(1.25, 46 shares, wait<=6)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 46,
+      "max_age": 6
+     }
+    ]
+   }
+  },
+  {
+   "window": 8,
+   "alpha": 0.33,
+   "order": [
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.1) + omit_all",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.17, own size)",
+    "pool_timing(1, wait<=6)",
+    "batch(6)",
+    "combo(1.25, 76 shares, wait<=6)",
+    "pool_timing(1.1, wait<=6)",
+    "combo(1.1, 76 shares, wait<=6)",
+    "dump(76 shares, wait<=6) own blocks",
+    "dump(76 shares, wait<=6)",
+    "pool_timing(1.2, wait<=6)",
+    "dump(42 shares, wait<=6) own blocks",
+    "private(release at 6)",
+    "omit_last",
+    "omit_last_2",
+    "pool_timing(1.35, wait<=6)",
+    "private(release at 6) + omit_all",
+    "batch(3)",
+    "private",
+    "omit_all",
+    "delay(6)",
+    "stuff_own_block(wait<=6)",
+    "delay(1)",
+    "delay(7)"
+   ],
+   "advantage": {
+    "opt_timing(q=0.05)": 1.0799159288993698,
+    "opt_timing(q=0.1)": 1.0780391352022698,
+    "opt_timing(q=0.1) + omit_last": 1.0780391352022698,
+    "opt_timing(q=0.17)": 1.0769763474356768,
+    "opt_timing(q=0.1) + omit_all": 1.070069075021025,
+    "opt_timing(q=0.05, own size)": 1.0599270492636335,
+    "opt_timing(q=0.1, own size)": 1.0587715880042816,
+    "opt_timing(q=0.17, own size)": 1.053903824346785,
+    "pool_timing(1, wait<=6)": 1.0366050044051531,
+    "batch(6)": 1.030134425038688,
+    "combo(1.25, 76 shares, wait<=6)": 1.0280685613285638,
+    "pool_timing(1.1, wait<=6)": 1.0278544331855464,
+    "combo(1.1, 76 shares, wait<=6)": 1.025761018758018,
+    "dump(76 shares, wait<=6) own blocks": 1.0240506872139152,
+    "dump(76 shares, wait<=6)": 1.0148658049157067,
+    "pool_timing(1.2, wait<=6)": 1.0123931284916003,
+    "dump(42 shares, wait<=6) own blocks": 1.00947502187608,
+    "private(release at 6)": 1.00466484754723,
+    "omit_last": 1.0000285496028385,
+    "omit_last_2": 1.0000285496028385,
+    "pool_timing(1.35, wait<=6)": 0.9932688244248257,
+    "private(release at 6) + omit_all": 0.9853996028258151,
+    "batch(3)": 0.9831784465687824,
+    "private": 0.9809741035580691,
+    "omit_all": 0.9797094052073052,
+    "delay(6)": 0.9784131177669743,
+    "stuff_own_block(wait<=6)": 0.9784131177669743,
+    "delay(1)": 0.9510756864727369,
+    "delay(7)": 0.9308862730132295
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(7)": [
+     "delay",
+     {
+      "d": 7
+     }
+    ],
+    "private(release at 6)": [
+     "private",
+     {
+      "release_age": 6
+     }
+    ],
+    "private(release at 6) + omit_all": [
+     "private",
+     {
+      "release_age": 6,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 6
+     }
+    ],
+    "pool_timing(1.1, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 6
+     }
+    ],
+    "pool_timing(1.2, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 6
+     }
+    ],
+    "pool_timing(1.35, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 6
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(6)": [
+     "delay",
+     {
+      "d": 6
+     }
+    ],
+    "batch(3)": [
+     "batch",
+     {
+      "k": 3
+     }
+    ],
+    "batch(6)": [
+     "batch",
+     {
+      "k": 6
+     }
+    ],
+    "dump(42 shares, wait<=6) own blocks": [
+     "dump",
+     {
+      "units": 42,
+      "max_age": 6,
+      "own_blocks": true
+     }
+    ],
+    "dump(76 shares, wait<=6) own blocks": [
+     "dump",
+     {
+      "units": 76,
+      "max_age": 6,
+      "own_blocks": true
+     }
+    ],
+    "dump(76 shares, wait<=6)": [
+     "dump",
+     {
+      "units": 76,
+      "max_age": 6
+     }
+    ],
+    "stuff_own_block(wait<=6)": [
+     "stuff_own_block",
+     {
+      "max_age": 6
+     }
+    ],
+    "combo(1.1, 76 shares, wait<=6)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 76,
+      "max_age": 6
+     }
+    ],
+    "combo(1.25, 76 shares, wait<=6)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 76,
+      "max_age": 6
+     }
+    ]
+   }
+  },
+  {
+   "window": 8,
+   "alpha": 0.45,
+   "order": [
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.1) + omit_all",
+    "opt_timing(q=0.05, own size)",
+    "batch(6)",
+    "combo(1.25, 104 shares, wait<=6)",
+    "opt_timing(q=0.1, own size)",
+    "dump(104 shares, wait<=6) own blocks",
+    "combo(1.1, 104 shares, wait<=6)",
+    "opt_timing(q=0.17, own size)",
+    "pool_timing(1, wait<=6)",
+    "dump(104 shares, wait<=6)",
+    "pool_timing(1.1, wait<=6)",
+    "dump(58 shares, wait<=6) own blocks",
+    "pool_timing(1.2, wait<=6)",
+    "private(release at 6)",
+    "private",
+    "omit_last",
+    "omit_last_2",
+    "batch(3)",
+    "pool_timing(1.35, wait<=6)",
+    "private(release at 6) + omit_all",
+    "stuff_own_block(wait<=6)",
+    "delay(6)",
+    "omit_all",
+    "delay(1)",
+    "delay(7)"
+   ],
+   "advantage": {
+    "opt_timing(q=0.05)": 1.079899052015886,
+    "opt_timing(q=0.1)": 1.071698081684743,
+    "opt_timing(q=0.1) + omit_last": 1.071698081684743,
+    "opt_timing(q=0.17)": 1.0701016088779352,
+    "opt_timing(q=0.1) + omit_all": 1.0666979454016305,
+    "opt_timing(q=0.05, own size)": 1.0525423628171768,
+    "batch(6)": 1.0509726678215923,
+    "combo(1.25, 104 shares, wait<=6)": 1.0478541045130927,
+    "opt_timing(q=0.1, own size)": 1.0467875127869017,
+    "dump(104 shares, wait<=6) own blocks": 1.0457014693367888,
+    "combo(1.1, 104 shares, wait<=6)": 1.0425768879751116,
+    "opt_timing(q=0.17, own size)": 1.0410588538714847,
+    "pool_timing(1, wait<=6)": 1.039142875505281,
+    "dump(104 shares, wait<=6)": 1.036807266394222,
+    "pool_timing(1.1, wait<=6)": 1.0311899060359482,
+    "dump(58 shares, wait<=6) own blocks": 1.0291456196937914,
+    "pool_timing(1.2, wait<=6)": 1.0171940430383801,
+    "private(release at 6)": 1.0124055432904984,
+    "private": 1.009582484423402,
+    "omit_last": 1.0000080038368326,
+    "omit_last_2": 1.0000080038368326,
+    "batch(3)": 0.9996191183949087,
+    "pool_timing(1.35, wait<=6)": 0.9982969681024844,
+    "private(release at 6) + omit_all": 0.9961079654681576,
+    "stuff_own_block(wait<=6)": 0.9851836346245858,
+    "delay(6)": 0.9846287486888813,
+    "omit_all": 0.9833040700202583,
+    "delay(1)": 0.9658861173983034,
+    "delay(7)": 0.9586840250317734
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(7)": [
+     "delay",
+     {
+      "d": 7
+     }
+    ],
+    "private(release at 6)": [
+     "private",
+     {
+      "release_age": 6
+     }
+    ],
+    "private(release at 6) + omit_all": [
+     "private",
+     {
+      "release_age": 6,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 6
+     }
+    ],
+    "pool_timing(1.1, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 6
+     }
+    ],
+    "pool_timing(1.2, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 6
+     }
+    ],
+    "pool_timing(1.35, wait<=6)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 6
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(6)": [
+     "delay",
+     {
+      "d": 6
+     }
+    ],
+    "batch(3)": [
+     "batch",
+     {
+      "k": 3
+     }
+    ],
+    "batch(6)": [
+     "batch",
+     {
+      "k": 6
+     }
+    ],
+    "dump(58 shares, wait<=6) own blocks": [
+     "dump",
+     {
+      "units": 58,
+      "max_age": 6,
+      "own_blocks": true
+     }
+    ],
+    "dump(104 shares, wait<=6) own blocks": [
+     "dump",
+     {
+      "units": 104,
+      "max_age": 6,
+      "own_blocks": true
+     }
+    ],
+    "dump(104 shares, wait<=6)": [
+     "dump",
+     {
+      "units": 104,
+      "max_age": 6
+     }
+    ],
+    "stuff_own_block(wait<=6)": [
+     "stuff_own_block",
+     {
+      "max_age": 6
+     }
+    ],
+    "combo(1.1, 104 shares, wait<=6)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 104,
+      "max_age": 6
+     }
+    ],
+    "combo(1.25, 104 shares, wait<=6)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 104,
+      "max_age": 6
+     }
+    ]
+   }
+  },
+  {
+   "window": 16,
+   "alpha": 0.1,
+   "order": [
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.1) + omit_all",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.17, own size)",
+    "opt_timing(q=0.05, own size)",
+    "pool_timing(1.1, wait<=14)",
+    "pool_timing(1, wait<=14)",
+    "pool_timing(1.2, wait<=14)",
+    "pool_timing(1.35, wait<=14)",
+    "combo(1.1, 46 shares, wait<=14)",
+    "batch(14)",
+    "combo(1.25, 46 shares, wait<=14)",
+    "omit_last",
+    "omit_last_2",
+    "dump(46 shares, wait<=14) own blocks",
+    "delay(14)",
+    "stuff_own_block(wait<=14)",
+    "dump(46 shares, wait<=14)",
+    "omit_all",
+    "private(release at 14)",
+    "private(release at 14) + omit_all",
+    "batch(7)",
+    "dump(26 shares, wait<=14) own blocks",
+    "delay(1)",
+    "delay(15)",
+    "private"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1)": 1.1619176503060933,
+    "opt_timing(q=0.1) + omit_last": 1.1619176503060933,
+    "opt_timing(q=0.17)": 1.1599487786957337,
+    "opt_timing(q=0.1) + omit_all": 1.1596580018610407,
+    "opt_timing(q=0.05)": 1.1591317843057325,
+    "opt_timing(q=0.1, own size)": 1.1521521802067676,
+    "opt_timing(q=0.17, own size)": 1.1495716866408572,
+    "opt_timing(q=0.05, own size)": 1.148563385052473,
+    "pool_timing(1.1, wait<=14)": 1.093206156847234,
+    "pool_timing(1, wait<=14)": 1.0913730542750162,
+    "pool_timing(1.2, wait<=14)": 1.0802613873992668,
+    "pool_timing(1.35, wait<=14)": 1.0376917065590392,
+    "combo(1.1, 46 shares, wait<=14)": 1.0209094838813388,
+    "batch(14)": 1.017850885091072,
+    "combo(1.25, 46 shares, wait<=14)": 1.016881958679066,
+    "omit_last": 1.0000122038898784,
+    "omit_last_2": 1.0000122038898784,
+    "dump(46 shares, wait<=14) own blocks": 0.9962186347211585,
+    "delay(14)": 0.995370845781481,
+    "stuff_own_block(wait<=14)": 0.995370845781481,
+    "dump(46 shares, wait<=14)": 0.9907873793843773,
+    "omit_all": 0.9892865020978308,
+    "private(release at 14)": 0.9863113815927217,
+    "private(release at 14) + omit_all": 0.9795757763922736,
+    "batch(7)": 0.9724921543958702,
+    "dump(26 shares, wait<=14) own blocks": 0.9599128540319993,
+    "delay(1)": 0.9179934904139978,
+    "delay(15)": 0.8790829091253601,
+    "private": 0.8108802202760668
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(15)": [
+     "delay",
+     {
+      "d": 15
+     }
+    ],
+    "private(release at 14)": [
+     "private",
+     {
+      "release_age": 14
+     }
+    ],
+    "private(release at 14) + omit_all": [
+     "private",
+     {
+      "release_age": 14,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 14
+     }
+    ],
+    "pool_timing(1.1, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 14
+     }
+    ],
+    "pool_timing(1.2, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 14
+     }
+    ],
+    "pool_timing(1.35, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 14
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(14)": [
+     "delay",
+     {
+      "d": 14
+     }
+    ],
+    "batch(7)": [
+     "batch",
+     {
+      "k": 7
+     }
+    ],
+    "batch(14)": [
+     "batch",
+     {
+      "k": 14
+     }
+    ],
+    "dump(26 shares, wait<=14) own blocks": [
+     "dump",
+     {
+      "units": 26,
+      "max_age": 14,
+      "own_blocks": true
+     }
+    ],
+    "dump(46 shares, wait<=14) own blocks": [
+     "dump",
+     {
+      "units": 46,
+      "max_age": 14,
+      "own_blocks": true
+     }
+    ],
+    "dump(46 shares, wait<=14)": [
+     "dump",
+     {
+      "units": 46,
+      "max_age": 14
+     }
+    ],
+    "stuff_own_block(wait<=14)": [
+     "stuff_own_block",
+     {
+      "max_age": 14
+     }
+    ],
+    "combo(1.1, 46 shares, wait<=14)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 46,
+      "max_age": 14
+     }
+    ],
+    "combo(1.25, 46 shares, wait<=14)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 46,
+      "max_age": 14
+     }
+    ]
+   }
+  },
+  {
+   "window": 16,
+   "alpha": 0.2,
+   "order": [
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.1) + omit_all",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.17, own size)",
+    "pool_timing(1.1, wait<=14)",
+    "pool_timing(1, wait<=14)",
+    "batch(14)",
+    "pool_timing(1.2, wait<=14)",
+    "combo(1.25, 92 shares, wait<=14)",
+    "combo(1.1, 92 shares, wait<=14)",
+    "dump(92 shares, wait<=14) own blocks",
+    "dump(92 shares, wait<=14)",
+    "pool_timing(1.35, wait<=14)",
+    "batch(7)",
+    "dump(51 shares, wait<=14) own blocks",
+    "private(release at 14)",
+    "omit_last",
+    "omit_last_2",
+    "delay(14)",
+    "stuff_own_block(wait<=14)",
+    "private(release at 14) + omit_all",
+    "private",
+    "omit_all",
+    "delay(1)",
+    "delay(15)"
+   ],
+   "advantage": {
+    "opt_timing(q=0.05)": 1.160281584370736,
+    "opt_timing(q=0.1)": 1.1601524350341785,
+    "opt_timing(q=0.1) + omit_last": 1.1601524350341785,
+    "opt_timing(q=0.17)": 1.1596066636740436,
+    "opt_timing(q=0.1) + omit_all": 1.1540203373940734,
+    "opt_timing(q=0.1, own size)": 1.1248860141527979,
+    "opt_timing(q=0.05, own size)": 1.1248402734496143,
+    "opt_timing(q=0.17, own size)": 1.1209368785000302,
+    "pool_timing(1.1, wait<=14)": 1.0932423533418683,
+    "pool_timing(1, wait<=14)": 1.0908946550648546,
+    "batch(14)": 1.0793840324946549,
+    "pool_timing(1.2, wait<=14)": 1.0739666908518466,
+    "combo(1.25, 92 shares, wait<=14)": 1.0695596429315615,
+    "combo(1.1, 92 shares, wait<=14)": 1.0601620293052536,
+    "dump(92 shares, wait<=14) own blocks": 1.0571782509121583,
+    "dump(92 shares, wait<=14)": 1.0477016297030377,
+    "pool_timing(1.35, wait<=14)": 1.0290805689035898,
+    "batch(7)": 1.0088614084914187,
+    "dump(51 shares, wait<=14) own blocks": 1.0082317544097057,
+    "private(release at 14)": 1.0057207144485043,
+    "omit_last": 1.0000040490603725,
+    "omit_last_2": 1.0000040490603725,
+    "delay(14)": 0.9948324472628388,
+    "stuff_own_block(wait<=14)": 0.9948324472628388,
+    "private(release at 14) + omit_all": 0.9927407208643073,
+    "private": 0.9855329005160945,
+    "omit_all": 0.9827841774176417,
+    "delay(1)": 0.9329012506446018,
+    "delay(15)": 0.9121430739332933
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(15)": [
+     "delay",
+     {
+      "d": 15
+     }
+    ],
+    "private(release at 14)": [
+     "private",
+     {
+      "release_age": 14
+     }
+    ],
+    "private(release at 14) + omit_all": [
+     "private",
+     {
+      "release_age": 14,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 14
+     }
+    ],
+    "pool_timing(1.1, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 14
+     }
+    ],
+    "pool_timing(1.2, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 14
+     }
+    ],
+    "pool_timing(1.35, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 14
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(14)": [
+     "delay",
+     {
+      "d": 14
+     }
+    ],
+    "batch(7)": [
+     "batch",
+     {
+      "k": 7
+     }
+    ],
+    "batch(14)": [
+     "batch",
+     {
+      "k": 14
+     }
+    ],
+    "dump(51 shares, wait<=14) own blocks": [
+     "dump",
+     {
+      "units": 51,
+      "max_age": 14,
+      "own_blocks": true
+     }
+    ],
+    "dump(92 shares, wait<=14) own blocks": [
+     "dump",
+     {
+      "units": 92,
+      "max_age": 14,
+      "own_blocks": true
+     }
+    ],
+    "dump(92 shares, wait<=14)": [
+     "dump",
+     {
+      "units": 92,
+      "max_age": 14
+     }
+    ],
+    "stuff_own_block(wait<=14)": [
+     "stuff_own_block",
+     {
+      "max_age": 14
+     }
+    ],
+    "combo(1.1, 92 shares, wait<=14)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 92,
+      "max_age": 14
+     }
+    ],
+    "combo(1.25, 92 shares, wait<=14)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 92,
+      "max_age": 14
+     }
+    ]
+   }
+  },
+  {
+   "window": 16,
+   "alpha": 0.33,
+   "order": [
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.1) + omit_all",
+    "batch(14)",
+    "dump(152 shares, wait<=14) own blocks",
+    "combo(1.25, 152 shares, wait<=14)",
+    "dump(152 shares, wait<=14)",
+    "pool_timing(1.1, wait<=14)",
+    "combo(1.1, 152 shares, wait<=14)",
+    "opt_timing(q=0.05, own size)",
+    "pool_timing(1, wait<=14)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.17, own size)",
+    "pool_timing(1.2, wait<=14)",
+    "dump(84 shares, wait<=14) own blocks",
+    "batch(7)",
+    "pool_timing(1.35, wait<=14)",
+    "private(release at 14)",
+    "private",
+    "omit_last",
+    "omit_last_2",
+    "private(release at 14) + omit_all",
+    "stuff_own_block(wait<=14)",
+    "delay(14)",
+    "omit_all",
+    "delay(1)",
+    "delay(15)"
+   ],
+   "advantage": {
+    "opt_timing(q=0.05)": 1.169388813183913,
+    "opt_timing(q=0.17)": 1.1656304431160593,
+    "opt_timing(q=0.1)": 1.1646259274158275,
+    "opt_timing(q=0.1) + omit_last": 1.1646259274158275,
+    "opt_timing(q=0.1) + omit_all": 1.153856850595268,
+    "batch(14)": 1.1451653725936528,
+    "dump(152 shares, wait<=14) own blocks": 1.1254097932850908,
+    "combo(1.25, 152 shares, wait<=14)": 1.1250964005170891,
+    "dump(152 shares, wait<=14)": 1.1142788136700006,
+    "pool_timing(1.1, wait<=14)": 1.1067151018770838,
+    "combo(1.1, 152 shares, wait<=14)": 1.0996937576302985,
+    "opt_timing(q=0.05, own size)": 1.0953597063564169,
+    "pool_timing(1, wait<=14)": 1.0952971068411923,
+    "opt_timing(q=0.1, own size)": 1.0909842145744306,
+    "opt_timing(q=0.17, own size)": 1.0850470868746973,
+    "pool_timing(1.2, wait<=14)": 1.0804841323559005,
+    "dump(84 shares, wait<=14) own blocks": 1.0641216224015597,
+    "batch(7)": 1.0458309604727172,
+    "pool_timing(1.35, wait<=14)": 1.0291087592339991,
+    "private(release at 14)": 1.0159773576463276,
+    "private": 1.0155776449822331,
+    "omit_last": 1.0000285496028385,
+    "omit_last_2": 1.0000285496028385,
+    "private(release at 14) + omit_all": 0.9983014645370395,
+    "stuff_own_block(wait<=14)": 0.9979604503793623,
+    "delay(14)": 0.9960399948293238,
+    "omit_all": 0.9794769870147843,
+    "delay(1)": 0.9510756864727369,
+    "delay(15)": 0.945199837571344
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(15)": [
+     "delay",
+     {
+      "d": 15
+     }
+    ],
+    "private(release at 14)": [
+     "private",
+     {
+      "release_age": 14
+     }
+    ],
+    "private(release at 14) + omit_all": [
+     "private",
+     {
+      "release_age": 14,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 14
+     }
+    ],
+    "pool_timing(1.1, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 14
+     }
+    ],
+    "pool_timing(1.2, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 14
+     }
+    ],
+    "pool_timing(1.35, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 14
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(14)": [
+     "delay",
+     {
+      "d": 14
+     }
+    ],
+    "batch(7)": [
+     "batch",
+     {
+      "k": 7
+     }
+    ],
+    "batch(14)": [
+     "batch",
+     {
+      "k": 14
+     }
+    ],
+    "dump(84 shares, wait<=14) own blocks": [
+     "dump",
+     {
+      "units": 84,
+      "max_age": 14,
+      "own_blocks": true
+     }
+    ],
+    "dump(152 shares, wait<=14) own blocks": [
+     "dump",
+     {
+      "units": 152,
+      "max_age": 14,
+      "own_blocks": true
+     }
+    ],
+    "dump(152 shares, wait<=14)": [
+     "dump",
+     {
+      "units": 152,
+      "max_age": 14
+     }
+    ],
+    "stuff_own_block(wait<=14)": [
+     "stuff_own_block",
+     {
+      "max_age": 14
+     }
+    ],
+    "combo(1.1, 152 shares, wait<=14)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 152,
+      "max_age": 14
+     }
+    ],
+    "combo(1.25, 152 shares, wait<=14)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 152,
+      "max_age": 14
+     }
+    ]
+   }
+  },
+  {
+   "window": 16,
+   "alpha": 0.45,
+   "order": [
+    "opt_timing(q=0.05)",
+    "batch(14)",
+    "opt_timing(q=0.17)",
+    "dump(207 shares, wait<=14) own blocks",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "combo(1.25, 207 shares, wait<=14)",
+    "opt_timing(q=0.1) + omit_all",
+    "dump(207 shares, wait<=14)",
+    "combo(1.1, 207 shares, wait<=14)",
+    "pool_timing(1.1, wait<=14)",
+    "pool_timing(1.2, wait<=14)",
+    "dump(115 shares, wait<=14) own blocks",
+    "pool_timing(1, wait<=14)",
+    "opt_timing(q=0.05, own size)",
+    "batch(7)",
+    "opt_timing(q=0.1, own size)",
+    "stuff_own_block(wait<=14)",
+    "opt_timing(q=0.17, own size)",
+    "pool_timing(1.35, wait<=14)",
+    "private(release at 14)",
+    "private",
+    "omit_last",
+    "omit_last_2",
+    "private(release at 14) + omit_all",
+    "delay(14)",
+    "omit_all",
+    "delay(15)",
+    "delay(1)"
+   ],
+   "advantage": {
+    "opt_timing(q=0.05)": 1.1778419533114073,
+    "batch(14)": 1.1767588622224245,
+    "opt_timing(q=0.17)": 1.1706977862350634,
+    "dump(207 shares, wait<=14) own blocks": 1.1704253843684753,
+    "opt_timing(q=0.1)": 1.167903990266902,
+    "opt_timing(q=0.1) + omit_last": 1.167903990266902,
+    "combo(1.25, 207 shares, wait<=14)": 1.161233712914971,
+    "opt_timing(q=0.1) + omit_all": 1.1591368601883194,
+    "dump(207 shares, wait<=14)": 1.154296422888688,
+    "combo(1.1, 207 shares, wait<=14)": 1.1220415937513109,
+    "pool_timing(1.1, wait<=14)": 1.1165890267067595,
+    "pool_timing(1.2, wait<=14)": 1.0970266498244226,
+    "dump(115 shares, wait<=14) own blocks": 1.0955951783441948,
+    "pool_timing(1, wait<=14)": 1.090334207256942,
+    "opt_timing(q=0.05, own size)": 1.076027130041829,
+    "batch(7)": 1.066904456178196,
+    "opt_timing(q=0.1, own size)": 1.0663743370298853,
+    "stuff_own_block(wait<=14)": 1.0619259736129758,
+    "opt_timing(q=0.17, own size)": 1.0608608783594589,
+    "pool_timing(1.35, wait<=14)": 1.0310919876750704,
+    "private(release at 14)": 1.0163680230762075,
+    "private": 1.0163479219074205,
+    "omit_last": 1.0000080038368326,
+    "omit_last_2": 1.0000080038368326,
+    "private(release at 14) + omit_all": 0.9992505659682743,
+    "delay(14)": 0.9970042717123206,
+    "omit_all": 0.9819945998724623,
+    "delay(15)": 0.9696493089392062,
+    "delay(1)": 0.9658861173983034
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(15)": [
+     "delay",
+     {
+      "d": 15
+     }
+    ],
+    "private(release at 14)": [
+     "private",
+     {
+      "release_age": 14
+     }
+    ],
+    "private(release at 14) + omit_all": [
+     "private",
+     {
+      "release_age": 14,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 14
+     }
+    ],
+    "pool_timing(1.1, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 14
+     }
+    ],
+    "pool_timing(1.2, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 14
+     }
+    ],
+    "pool_timing(1.35, wait<=14)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 14
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(14)": [
+     "delay",
+     {
+      "d": 14
+     }
+    ],
+    "batch(7)": [
+     "batch",
+     {
+      "k": 7
+     }
+    ],
+    "batch(14)": [
+     "batch",
+     {
+      "k": 14
+     }
+    ],
+    "dump(115 shares, wait<=14) own blocks": [
+     "dump",
+     {
+      "units": 115,
+      "max_age": 14,
+      "own_blocks": true
+     }
+    ],
+    "dump(207 shares, wait<=14) own blocks": [
+     "dump",
+     {
+      "units": 207,
+      "max_age": 14,
+      "own_blocks": true
+     }
+    ],
+    "dump(207 shares, wait<=14)": [
+     "dump",
+     {
+      "units": 207,
+      "max_age": 14
+     }
+    ],
+    "stuff_own_block(wait<=14)": [
+     "stuff_own_block",
+     {
+      "max_age": 14
+     }
+    ],
+    "combo(1.1, 207 shares, wait<=14)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 207,
+      "max_age": 14
+     }
+    ],
+    "combo(1.25, 207 shares, wait<=14)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 207,
+      "max_age": 14
+     }
+    ]
+   }
+  },
+  {
+   "window": 32,
+   "alpha": 0.1,
+   "order": [
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.1) + omit_all",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.17, own size)",
+    "pool_timing(1.2, wait<=30)",
+    "pool_timing(1.1, wait<=30)",
+    "pool_timing(1, wait<=30)",
+    "pool_timing(1.35, wait<=30)",
+    "combo(1.25, 92 shares, wait<=30)",
+    "combo(1.1, 92 shares, wait<=30)",
+    "batch(30)",
+    "dump(92 shares, wait<=30) own blocks",
+    "dump(92 shares, wait<=30)",
+    "batch(15)",
+    "delay(30)",
+    "stuff_own_block(wait<=30)",
+    "private(release at 30)",
+    "omit_last",
+    "omit_last_2",
+    "private(release at 30) + omit_all",
+    "omit_all",
+    "dump(51 shares, wait<=30) own blocks",
+    "private",
+    "delay(1)",
+    "delay(31)"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1)": 1.2548650309480893,
+    "opt_timing(q=0.1) + omit_last": 1.2548650309480893,
+    "opt_timing(q=0.1) + omit_all": 1.2535051904249617,
+    "opt_timing(q=0.17)": 1.2528624256337095,
+    "opt_timing(q=0.05)": 1.2527651504005106,
+    "opt_timing(q=0.1, own size)": 1.2282358151674466,
+    "opt_timing(q=0.05, own size)": 1.227113215696802,
+    "opt_timing(q=0.17, own size)": 1.2261536329836986,
+    "pool_timing(1.2, wait<=30)": 1.1790520013488681,
+    "pool_timing(1.1, wait<=30)": 1.1675122132924074,
+    "pool_timing(1, wait<=30)": 1.1232670841655565,
+    "pool_timing(1.35, wait<=30)": 1.1164811426537204,
+    "combo(1.25, 92 shares, wait<=30)": 1.0995751882243952,
+    "combo(1.1, 92 shares, wait<=30)": 1.097618633220049,
+    "batch(30)": 1.0748431364698081,
+    "dump(92 shares, wait<=30) own blocks": 1.0317579299122859,
+    "dump(92 shares, wait<=30)": 1.024657975367896,
+    "batch(15)": 1.0240088631512407,
+    "delay(30)": 1.008099897092768,
+    "stuff_own_block(wait<=30)": 1.008099897092768,
+    "private(release at 30)": 1.0006859303602365,
+    "omit_last": 1.0000122038898784,
+    "omit_last_2": 1.0000122038898784,
+    "private(release at 30) + omit_all": 0.9954784284264758,
+    "omit_all": 0.9892865020978308,
+    "dump(51 shares, wait<=30) own blocks": 0.9825988749217885,
+    "private": 0.9694101672509697,
+    "delay(1)": 0.9179934904139978,
+    "delay(31)": 0.8877536817548449
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.1
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(31)": [
+     "delay",
+     {
+      "d": 31
+     }
+    ],
+    "private(release at 30)": [
+     "private",
+     {
+      "release_age": 30
+     }
+    ],
+    "private(release at 30) + omit_all": [
+     "private",
+     {
+      "release_age": 30,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 30
+     }
+    ],
+    "pool_timing(1.1, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 30
+     }
+    ],
+    "pool_timing(1.2, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 30
+     }
+    ],
+    "pool_timing(1.35, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 30
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(30)": [
+     "delay",
+     {
+      "d": 30
+     }
+    ],
+    "batch(15)": [
+     "batch",
+     {
+      "k": 15
+     }
+    ],
+    "batch(30)": [
+     "batch",
+     {
+      "k": 30
+     }
+    ],
+    "dump(51 shares, wait<=30) own blocks": [
+     "dump",
+     {
+      "units": 51,
+      "max_age": 30,
+      "own_blocks": true
+     }
+    ],
+    "dump(92 shares, wait<=30) own blocks": [
+     "dump",
+     {
+      "units": 92,
+      "max_age": 30,
+      "own_blocks": true
+     }
+    ],
+    "dump(92 shares, wait<=30)": [
+     "dump",
+     {
+      "units": 92,
+      "max_age": 30
+     }
+    ],
+    "stuff_own_block(wait<=30)": [
+     "stuff_own_block",
+     {
+      "max_age": 30
+     }
+    ],
+    "combo(1.1, 92 shares, wait<=30)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 92,
+      "max_age": 30
+     }
+    ],
+    "combo(1.25, 92 shares, wait<=30)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 92,
+      "max_age": 30
+     }
+    ]
+   }
+  },
+  {
+   "window": 32,
+   "alpha": 0.2,
+   "order": [
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1) + omit_all",
+    "pool_timing(1.2, wait<=30)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.1, own size)",
+    "combo(1.25, 184 shares, wait<=30)",
+    "opt_timing(q=0.17, own size)",
+    "pool_timing(1.1, wait<=30)",
+    "batch(30)",
+    "combo(1.1, 184 shares, wait<=30)",
+    "dump(184 shares, wait<=30) own blocks",
+    "dump(184 shares, wait<=30)",
+    "pool_timing(1, wait<=30)",
+    "pool_timing(1.35, wait<=30)",
+    "batch(15)",
+    "dump(102 shares, wait<=30) own blocks",
+    "private(release at 30)",
+    "private",
+    "delay(30)",
+    "private(release at 30) + omit_all",
+    "omit_last",
+    "omit_last_2",
+    "stuff_own_block(wait<=30)",
+    "omit_all",
+    "delay(1)",
+    "delay(31)"
+   ],
+   "advantage": {
+    "opt_timing(q=0.1)": 1.2739739854660685,
+    "opt_timing(q=0.1) + omit_last": 1.2739739854660685,
+    "opt_timing(q=0.17)": 1.2723529324668301,
+    "opt_timing(q=0.05)": 1.2720606064747892,
+    "opt_timing(q=0.1) + omit_all": 1.262947340732099,
+    "pool_timing(1.2, wait<=30)": 1.1856758809533592,
+    "opt_timing(q=0.05, own size)": 1.1759405975667434,
+    "opt_timing(q=0.1, own size)": 1.1746057295542975,
+    "combo(1.25, 184 shares, wait<=30)": 1.1729351442433267,
+    "opt_timing(q=0.17, own size)": 1.1712089821049545,
+    "pool_timing(1.1, wait<=30)": 1.170654783810929,
+    "batch(30)": 1.1666691330435635,
+    "combo(1.1, 184 shares, wait<=30)": 1.1384100310189715,
+    "dump(184 shares, wait<=30) own blocks": 1.1367889097783779,
+    "dump(184 shares, wait<=30)": 1.125174932000338,
+    "pool_timing(1, wait<=30)": 1.1167634761312313,
+    "pool_timing(1.35, wait<=30)": 1.112347456416445,
+    "batch(15)": 1.0881469099203849,
+    "dump(102 shares, wait<=30) own blocks": 1.0650956261445443,
+    "private(release at 30)": 1.0142087730805842,
+    "private": 1.0139235247074916,
+    "delay(30)": 1.0051331879228529,
+    "private(release at 30) + omit_all": 1.0018666232488118,
+    "omit_last": 1.0000040490603725,
+    "omit_last_2": 1.0000040490603725,
+    "stuff_own_block(wait<=30)": 0.9891401562843809,
+    "omit_all": 0.9827841774176417,
+    "delay(1)": 0.9329012506446018,
+    "delay(31)": 0.9195983356166683
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.2
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(31)": [
+     "delay",
+     {
+      "d": 31
+     }
+    ],
+    "private(release at 30)": [
+     "private",
+     {
+      "release_age": 30
+     }
+    ],
+    "private(release at 30) + omit_all": [
+     "private",
+     {
+      "release_age": 30,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 30
+     }
+    ],
+    "pool_timing(1.1, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 30
+     }
+    ],
+    "pool_timing(1.2, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 30
+     }
+    ],
+    "pool_timing(1.35, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 30
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(30)": [
+     "delay",
+     {
+      "d": 30
+     }
+    ],
+    "batch(15)": [
+     "batch",
+     {
+      "k": 15
+     }
+    ],
+    "batch(30)": [
+     "batch",
+     {
+      "k": 30
+     }
+    ],
+    "dump(102 shares, wait<=30) own blocks": [
+     "dump",
+     {
+      "units": 102,
+      "max_age": 30,
+      "own_blocks": true
+     }
+    ],
+    "dump(184 shares, wait<=30) own blocks": [
+     "dump",
+     {
+      "units": 184,
+      "max_age": 30,
+      "own_blocks": true
+     }
+    ],
+    "dump(184 shares, wait<=30)": [
+     "dump",
+     {
+      "units": 184,
+      "max_age": 30
+     }
+    ],
+    "stuff_own_block(wait<=30)": [
+     "stuff_own_block",
+     {
+      "max_age": 30
+     }
+    ],
+    "combo(1.1, 184 shares, wait<=30)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 184,
+      "max_age": 30
+     }
+    ],
+    "combo(1.25, 184 shares, wait<=30)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 184,
+      "max_age": 30
+     }
+    ]
+   }
+  },
+  {
+   "window": 32,
+   "alpha": 0.33,
+   "order": [
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.05)",
+    "opt_timing(q=0.1) + omit_all",
+    "dump(256 shares, wait<=30) own blocks",
+    "combo(1.25, 256 shares, wait<=30)",
+    "stuff_own_block(wait<=30)",
+    "dump(256 shares, wait<=30)",
+    "pool_timing(1.2, wait<=30)",
+    "dump(169 shares, wait<=30) own blocks",
+    "batch(15)",
+    "combo(1.1, 256 shares, wait<=30)",
+    "pool_timing(1.1, wait<=30)",
+    "opt_timing(q=0.05, own size)",
+    "batch(30)",
+    "pool_timing(1.35, wait<=30)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.17, own size)",
+    "pool_timing(1, wait<=30)",
+    "private",
+    "private(release at 30)",
+    "delay(30)",
+    "omit_last",
+    "omit_last_2",
+    "private(release at 30) + omit_all",
+    "omit_all",
+    "delay(31)",
+    "delay(1)"
+   ],
+   "advantage": {
+    "opt_timing(q=0.17)": 1.2814570377124548,
+    "opt_timing(q=0.1)": 1.2809914439451173,
+    "opt_timing(q=0.1) + omit_last": 1.2809914439451173,
+    "opt_timing(q=0.05)": 1.2781915432240287,
+    "opt_timing(q=0.1) + omit_all": 1.2693628529477914,
+    "dump(256 shares, wait<=30) own blocks": 1.234245788278039,
+    "combo(1.25, 256 shares, wait<=30)": 1.2089487412928983,
+    "stuff_own_block(wait<=30)": 1.2044423100579253,
+    "dump(256 shares, wait<=30)": 1.1873011871216097,
+    "pool_timing(1.2, wait<=30)": 1.1752736797026992,
+    "dump(169 shares, wait<=30) own blocks": 1.1640247393519862,
+    "batch(15)": 1.157097510993705,
+    "combo(1.1, 256 shares, wait<=30)": 1.1509488485839394,
+    "pool_timing(1.1, wait<=30)": 1.1454994645739665,
+    "opt_timing(q=0.05, own size)": 1.1166689594613066,
+    "batch(30)": 1.1128598783583408,
+    "pool_timing(1.35, wait<=30)": 1.1115980314923042,
+    "opt_timing(q=0.1, own size)": 1.109947791202843,
+    "opt_timing(q=0.17, own size)": 1.1045046602184219,
+    "pool_timing(1, wait<=30)": 1.1027215407558895,
+    "private": 1.0167426706610225,
+    "private(release at 30)": 1.0167426706610225,
+    "delay(30)": 1.002921067314319,
+    "omit_last": 1.0000285496028385,
+    "omit_last_2": 1.0000285496028385,
+    "private(release at 30) + omit_all": 0.9990695551603893,
+    "omit_all": 0.9794769870147843,
+    "delay(31)": 0.9525417416919436,
+    "delay(1)": 0.9510756864727369
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.33
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(31)": [
+     "delay",
+     {
+      "d": 31
+     }
+    ],
+    "private(release at 30)": [
+     "private",
+     {
+      "release_age": 30
+     }
+    ],
+    "private(release at 30) + omit_all": [
+     "private",
+     {
+      "release_age": 30,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 30
+     }
+    ],
+    "pool_timing(1.1, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 30
+     }
+    ],
+    "pool_timing(1.2, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 30
+     }
+    ],
+    "pool_timing(1.35, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 30
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(30)": [
+     "delay",
+     {
+      "d": 30
+     }
+    ],
+    "batch(15)": [
+     "batch",
+     {
+      "k": 15
+     }
+    ],
+    "batch(30)": [
+     "batch",
+     {
+      "k": 30
+     }
+    ],
+    "dump(169 shares, wait<=30) own blocks": [
+     "dump",
+     {
+      "units": 169,
+      "max_age": 30,
+      "own_blocks": true
+     }
+    ],
+    "dump(256 shares, wait<=30) own blocks": [
+     "dump",
+     {
+      "units": 256,
+      "max_age": 30,
+      "own_blocks": true
+     }
+    ],
+    "dump(256 shares, wait<=30)": [
+     "dump",
+     {
+      "units": 256,
+      "max_age": 30
+     }
+    ],
+    "stuff_own_block(wait<=30)": [
+     "stuff_own_block",
+     {
+      "max_age": 30
+     }
+    ],
+    "combo(1.1, 256 shares, wait<=30)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 256,
+      "max_age": 30
+     }
+    ],
+    "combo(1.25, 256 shares, wait<=30)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 256,
+      "max_age": 30
+     }
+    ]
+   }
+  },
+  {
+   "window": 32,
+   "alpha": 0.45,
+   "order": [
+    "stuff_own_block(wait<=30)",
+    "dump(256 shares, wait<=30) own blocks",
+    "dump(230 shares, wait<=30) own blocks",
+    "opt_timing(q=0.1) + omit_all",
+    "opt_timing(q=0.17)",
+    "opt_timing(q=0.1)",
+    "opt_timing(q=0.1) + omit_last",
+    "opt_timing(q=0.05)",
+    "combo(1.25, 256 shares, wait<=30)",
+    "dump(256 shares, wait<=30)",
+    "batch(15)",
+    "pool_timing(1.2, wait<=30)",
+    "combo(1.1, 256 shares, wait<=30)",
+    "pool_timing(1.1, wait<=30)",
+    "pool_timing(1.35, wait<=30)",
+    "pool_timing(1, wait<=30)",
+    "opt_timing(q=0.05, own size)",
+    "opt_timing(q=0.1, own size)",
+    "opt_timing(q=0.17, own size)",
+    "private",
+    "private(release at 30)",
+    "delay(30)",
+    "omit_last",
+    "omit_last_2",
+    "private(release at 30) + omit_all",
+    "batch(30)",
+    "omit_all",
+    "delay(31)",
+    "delay(1)"
+   ],
+   "advantage": {
+    "stuff_own_block(wait<=30)": 1.2539429954578734,
+    "dump(256 shares, wait<=30) own blocks": 1.247831695731527,
+    "dump(230 shares, wait<=30) own blocks": 1.2395941808633708,
+    "opt_timing(q=0.1) + omit_all": 1.2247351772679125,
+    "opt_timing(q=0.17)": 1.2167612517415005,
+    "opt_timing(q=0.1)": 1.213329274685,
+    "opt_timing(q=0.1) + omit_last": 1.213329274685,
+    "opt_timing(q=0.05)": 1.211255228419924,
+    "combo(1.25, 256 shares, wait<=30)": 1.1988216309675737,
+    "dump(256 shares, wait<=30)": 1.1983378096983757,
+    "batch(15)": 1.1863914236793394,
+    "pool_timing(1.2, wait<=30)": 1.1533918773449336,
+    "combo(1.1, 256 shares, wait<=30)": 1.1401722685695508,
+    "pool_timing(1.1, wait<=30)": 1.128707702382324,
+    "pool_timing(1.35, wait<=30)": 1.1201664470039945,
+    "pool_timing(1, wait<=30)": 1.090168945473676,
+    "opt_timing(q=0.05, own size)": 1.0869989297080438,
+    "opt_timing(q=0.1, own size)": 1.0769891447579085,
+    "opt_timing(q=0.17, own size)": 1.0718509564116343,
+    "private": 1.016397010831705,
+    "private(release at 30)": 1.016397010831705,
+    "delay(30)": 1.0014811878721903,
+    "omit_last": 1.0000080038368326,
+    "omit_last_2": 1.0000080038368326,
+    "private(release at 30) + omit_all": 0.9992809640891958,
+    "batch(30)": 0.9943006966642557,
+    "omit_all": 0.9819944479770689,
+    "delay(31)": 0.9739634757109381,
+    "delay(1)": 0.9658861173983034
+   },
+   "specs": {
+    "opt_timing(q=0.05)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.05, own size)": [
+     "opt_timing",
+     {
+      "q": 0.05,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.1)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.1, own size)": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.17)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.0
+     }
+    ],
+    "opt_timing(q=0.17, own size)": [
+     "opt_timing",
+     {
+      "q": 0.17,
+      "alpha": 0.45
+     }
+    ],
+    "opt_timing(q=0.1) + omit_last": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "last"
+     }
+    ],
+    "opt_timing(q=0.1) + omit_all": [
+     "opt_timing",
+     {
+      "q": 0.1,
+      "alpha": 0.0,
+      "omit": "all"
+     }
+    ],
+    "omit_all": "omit",
+    "omit_last": [
+     "omit_last",
+     {}
+    ],
+    "omit_last_2": [
+     "omit_last",
+     {
+      "slack": 1
+     }
+    ],
+    "private": [
+     "private",
+     {}
+    ],
+    "delay(31)": [
+     "delay",
+     {
+      "d": 31
+     }
+    ],
+    "private(release at 30)": [
+     "private",
+     {
+      "release_age": 30
+     }
+    ],
+    "private(release at 30) + omit_all": [
+     "private",
+     {
+      "release_age": 30,
+      "omit": true
+     }
+    ],
+    "pool_timing(1, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.0,
+      "max_age": 30
+     }
+    ],
+    "pool_timing(1.1, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.1,
+      "max_age": 30
+     }
+    ],
+    "pool_timing(1.2, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.2,
+      "max_age": 30
+     }
+    ],
+    "pool_timing(1.35, wait<=30)": [
+     "pool_timing",
+     {
+      "theta": 1.35,
+      "max_age": 30
+     }
+    ],
+    "delay(1)": [
+     "delay",
+     {
+      "d": 1
+     }
+    ],
+    "delay(30)": [
+     "delay",
+     {
+      "d": 30
+     }
+    ],
+    "batch(15)": [
+     "batch",
+     {
+      "k": 15
+     }
+    ],
+    "batch(30)": [
+     "batch",
+     {
+      "k": 30
+     }
+    ],
+    "dump(230 shares, wait<=30) own blocks": [
+     "dump",
+     {
+      "units": 230,
+      "max_age": 30,
+      "own_blocks": true
+     }
+    ],
+    "dump(256 shares, wait<=30) own blocks": [
+     "dump",
+     {
+      "units": 256,
+      "max_age": 30,
+      "own_blocks": true
+     }
+    ],
+    "dump(256 shares, wait<=30)": [
+     "dump",
+     {
+      "units": 256,
+      "max_age": 30
+     }
+    ],
+    "stuff_own_block(wait<=30)": [
+     "stuff_own_block",
+     {
+      "max_age": 30
+     }
+    ],
+    "combo(1.1, 256 shares, wait<=30)": [
+     "combo",
+     {
+      "theta": 1.1,
+      "units": 256,
+      "max_age": 30
+     }
+    ],
+    "combo(1.25, 256 shares, wait<=30)": [
+     "combo",
+     {
+      "theta": 1.25,
+      "units": 256,
+      "max_age": 30
+     }
+    ]
+   }
+  }
+ ],
+ "elapsed_s": 267.7,
+ "quick": false
+}

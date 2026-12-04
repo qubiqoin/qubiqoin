@@ -183,9 +183,11 @@ eligibility and maturity, not a promise of payment at fixed intervals.
 > **Known economic weakness, disclosed.** With everyone running the reference
 > software, reward is proportional to hashrate. Simulation of the current
 > rules shows it is not strategy-proof: a miner that delays publishing its
-> shares until the pool is full earns about 18% more than its share of
+> shares until the pool is full earns 18% to 28% more than its share of
 > hashrate, and a miner with about a quarter of the hashrate can take the
-> whole pool in one block. A rule change is being measured before launch.
+> whole pool in one block. Shortening the share inclusion window from 32
+> blocks to 4 was measured to cut this to about 3%; that change is awaiting
+> the owner's decision before genesis.
 > [docs/research/reward-economics.md](docs/research/reward-economics.md).
 
 ## The network: DNA

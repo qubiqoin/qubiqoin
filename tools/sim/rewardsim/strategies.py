@@ -17,6 +17,7 @@ balance, the difficulty history and the miner's own unreleased shares.
 from __future__ import annotations
 
 from .params import MAX_SHARE_WEIGHT, MAX_SHARES_PER_BLOCK, POOL_SPREAD, SHARE_RATIO
+from .policy import NP, P_STEP, timing_policy
 from .sim import INF, honest_pick
 
 BUDGET_UNITS = POOL_SPREAD * SHARE_RATIO   # 256 weight units exhaust the pool
@@ -31,6 +32,9 @@ class Strategy:
 
     is_honest = False
     name = "strategy"
+    watch = False       # wants on_public() for every share any miner finds
+    withhold = False    # keeps the blocks it finds to itself (see sim._special_event)
+    gamma = 0           # withholding: 1 if every miner adopts its block in a tie, 0 if none does
 
     def bind(self, sim, me: int):
         self.sim = sim
@@ -47,6 +51,21 @@ class Strategy:
     def select(self, cands, h: int, d: int):
         """Shares for a block this miner found at height h; `cands` are the shares it knows."""
         return honest_pick(cands)
+
+    def on_public(self, t: float, s):
+        """Called (if `watch`) when any miner finds a share, at the time it is found."""
+
+    def _others(self, cands, h: int, omit: str):
+        """Other miners' shares for an own block at height h under an omission mode:
+        "none" (all of them), "last" (all but those this block is the last to be able
+        to credit: left out, they expire) or "all" (none)."""
+        me = self.me
+        if omit == "all":
+            return []
+        if omit == "last":
+            last = h - self.sim.W + 1
+            return [s for s in cands if s.owner != me and s.height > last]
+        return [s for s in cands if s.owner != me]
 
     # -- helpers -----------------------------------------------------------
     def _hold(self, s):
@@ -255,6 +274,160 @@ class ValueTiming(Strategy):
         return honest_pick(self._public(cands))
 
 
+class OptTiming(Strategy):
+    """Pool timing with the release rule of `policy.timing_policy` for the window in force.
+
+    q: assumed probability that a released share misses the block being mined.
+    alpha: the miner's own hashrate share (its held shares are missing from the
+    public count, which changes how fast a round fills up).
+    omit: what its own blocks do with other miners' shares ("none", "last", "all").
+    """
+
+    watch = True
+
+    def __init__(self, q: float = 0.12, alpha: float = 0.0, omit: str = "none"):
+        self.q = q
+        self.alpha = alpha
+        self.omit = omit
+        self.name = f"opt_timing_q{q:g}" + (f"_omit_{omit}" if omit != "none" else "")
+
+    def bind(self, sim, me):
+        super().bind(sim, me)
+        beta = round(1.0 / (31.0 * (1.0 - self.alpha) + 1.0), 6)
+        self.cstar, self.own = timing_policy(sim.W, self.q, beta)
+        self.groups: dict = {}      # height -> held shares of that height
+        self.thr: dict = {}         # height -> public count at which they are released this round
+        self.thr_min = 1 << 30
+        self.c = 0                  # shares waiting for the next block, as far as this miner sees
+        self.ip = self._pidx()
+
+    def _pidx(self) -> int:
+        sim = self.sim
+        unit = sim.reference_pool() / POOL_SPREAD            # one block inflow
+        i = int(sim.pool_before_next() / unit / P_STEP + 0.5)
+        return i if i < NP else NP - 1
+
+    def on_tip(self, now):
+        sim = self.sim
+        h = sim.tip_height + 1
+        w = sim.W
+        self.ip = ip = self._pidx()
+        self.c = c = sum(1 for s in sim.pending if s.release != INF)
+        cstar = self.cstar
+        groups = self.groups
+        thr = {}
+        tmin = 1 << 30
+        for sh in list(groups):
+            k = sh + w - h
+            held = [s for s in groups[sh] if not s.done]
+            if k <= 0 or not held:
+                del groups[sh]
+                continue
+            t_ = int(cstar[k][ip])
+            if c >= t_:
+                for s in held:
+                    s.release = now
+                del groups[sh]
+            else:
+                groups[sh] = held
+                thr[sh] = t_
+                if t_ < tmin:
+                    tmin = t_
+        self.thr = thr
+        self.thr_min = tmin
+
+    def on_public(self, t, s):
+        if s.release == INF:
+            return                                   # somebody's held share: not waiting for the next block
+        self.c += 1
+        if self.c >= self.thr_min:
+            c = self.c
+            now = t + self.sim.share_delay           # when this miner sees the share
+            tmin = 1 << 30
+            thr = self.thr
+            for sh in list(thr):
+                t_ = thr[sh]
+                if c >= t_:
+                    for x in self.groups.pop(sh, ()):
+                        if not x.done:
+                            x.release = now
+                    del thr[sh]
+                elif t_ < tmin:
+                    tmin = t_
+            self.thr_min = tmin
+
+    def on_share(self, s):
+        k = s.height + self.sim.W - (self.sim.tip_height + 1)
+        if k <= 0:
+            return
+        t_ = int(self.cstar[k][self.ip])
+        if self.c >= t_:
+            return                                   # broadcast at once
+        s.release = INF
+        self.groups.setdefault(s.height, []).append(s)
+        self.thr[s.height] = t_
+        if t_ < self.thr_min:
+            self.thr_min = t_
+
+    def select(self, cands, h, d):
+        me = self.me
+        w = self.sim.W
+        mine = [s for s in cands if s.owner == me and s.release != INF]
+        others = self._others(cands, h, self.omit)
+        c = len(mine) + len(others)
+        if c > 256:
+            c = 256
+        own, ip = self.own, self.ip
+        held = [s for s in cands if s.owner == me and s.release == INF and own[s.height + w - h][ip][c]]
+        out = mine + held + others
+        if len(out) > MAX_SHARES_PER_BLOCK:
+            first = sorted(mine + held, key=_oldest)
+            out = (first + sorted(others, key=_oldest))[:MAX_SHARES_PER_BLOCK]
+        return out
+
+
+class OmitLast(Strategy):
+    """Broadcast honestly; own blocks leave out those shares of other miners that
+    have at most `slack` further blocks to be credited in (0: this block is their
+    last chance, so leaving them out makes them expire)."""
+
+    def __init__(self, slack: int = 0):
+        self.slack = slack
+        self.name = "omit_last" + (f"_slack{slack}" if slack else "")
+
+    def select(self, cands, h, d):
+        me = self.me
+        last = h - self.sim.W + 1 + self.slack
+        return honest_pick([s for s in cands if s.owner == me or s.height > last])
+
+
+class Withhold(Strategy):
+    """Block withholding. A block this miner finds is kept private while it mines on
+    top of it. If it finds the next block too, both are published: the shares the
+    others found meanwhile belong to the height of the first block and can only be
+    credited by later blocks. If another miner finds a block first:
+    gamma = 0: nobody adopts the withheld block; it counts as a share and the
+               shares mined on top of it are lost (the withholder never wins a tie);
+    gamma = 1: everybody adopts it (the withholder always wins a tie: an upper bound).
+    omit: what its blocks do with other miners' shares ("none", "last", "all").
+    Its own shares are broadcast at once."""
+
+    withhold = True
+
+    def __init__(self, gamma: int = 0, omit: str = "all"):
+        self.gamma = gamma
+        self.omit = omit
+        self.name = f"withhold_gamma{gamma}" + (f"_omit_{omit}" if omit != "none" else "")
+
+    def select(self, cands, h, d):
+        me = self.me
+        mine = [s for s in cands if s.owner == me]
+        out = mine + self._others(cands, h, self.omit)
+        if len(out) > MAX_SHARES_PER_BLOCK:
+            out = honest_pick(out)
+        return out
+
+
 class Omit(Strategy):
     """Broadcast honestly, but leave every other miner's share out of own blocks."""
 
@@ -434,6 +607,9 @@ REGISTRY = {
     "pool_timing": PoolTiming,
     "value_timing": ValueTiming,
     "omit": Omit,
+    "omit_last": OmitLast,
+    "opt_timing": OptTiming,
+    "withhold": Withhold,
     "omit_when_scaled": OmitWhenScaled,
     "dump": Dump,
     "stuff_own_block": StuffOwnBlock,

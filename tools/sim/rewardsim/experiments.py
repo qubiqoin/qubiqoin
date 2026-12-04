@@ -736,7 +736,11 @@ def run_experiments(names, out_dir=DEFAULT_OUT, procs=None, runs=None, blocks=No
             elif name in OTHER_EXPERIMENTS:
                 res = OTHER_EXPERIMENTS[name](pool, r, b)
             else:
-                raise SystemExit(f"unknown experiment {name!r}; choose from {', '.join(ALL)}")
+                from . import window
+                if name not in window.EXPERIMENTS:
+                    raise SystemExit(f"unknown experiment {name!r}; choose from "
+                                     f"{', '.join(ALL + window.ALL)}")
+                res = window.EXPERIMENTS[name](pool, r, b, quick=quick, out_dir=out_dir)
             res["quick"] = bool(quick)
             path = os.path.join(out_dir, f"{name}.json")
             with open(path, "w", encoding="utf-8") as f:

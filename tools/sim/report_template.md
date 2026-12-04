@@ -2,10 +2,12 @@
 
 Status: research note for the project owner, written before the reward rules
 are frozen. It measures; it does not change any rule. Every option in section 8
-is a PROPOSAL that would need the owner's decision.
+is a PROPOSAL that would need the owner's decision. Section 9 measures one of
+them, option B (a shorter share inclusion window), as an actual rule.
 
-Date: 2026-12-04. Simulator: `tools/sim/rewardsim` (see `tools/sim/README.md`
-for how to reproduce every table). Raw results: `docs/research/reward-economics/*.json`.
+Date: 2026-12-04; section 9 added later the same day. Simulator:
+`tools/sim/rewardsim` (see `tools/sim/README.md` for how to reproduce every
+table). Raw results: `docs/research/reward-economics/*.json`.
 
 ## Summary in one minute
 
@@ -48,6 +50,31 @@ against anyone who changes only *when* shares are published. That change is a
 few lines of code and uses public information, so it should be expected to be
 found. Removing it needs a consensus change, which is cheapest before genesis.
 The options, with their side effects, are in section 8.
+
+**Update: option B, a shorter inclusion window, has since been measured as a
+rule in its own right (section 9).**
+
+6. **R-1 is larger than point 2 says.** A better release rule, found while
+   testing shorter windows, earns a miner with 10 % of the hashrate 26 % more
+   than its fair share under the present rule, and one with 33 % earns 28 %.
+7. **A window of 4 blocks instead of 32 cuts the best attack found to 3 %** for
+   miners with 10 % to 33 % of the hashrate and to 5 % for one with 45 %, and
+   makes the stuffing of point 3 impossible. With nobody attacking it costs
+   honest miners nothing measurable at network delays up to 15 seconds.
+8. **A short window has a price.** A share must then be recorded within 4
+   blocks or it is lost. A miner whose connection is 30 seconds slow loses
+   3 % (59 % at two minutes). A miner with 45 % of the hashrate can make 5 % of
+   the others' shares expire by leaving them out of its blocks. After a
+   network split the losing side loses slightly more than today.
+9. **A window of 2 or 3 is too short.** At 2, large miners profit simply by
+   leaving shares out (9 % with a third of the hashrate, 14 % with 45 %), and
+   honest shares are lost even when nobody attacks. At 3 the same effect is
+   smaller (3.5 % and 7 %) but still exceeds what a window of 4 leaves.
+
+Recommendation, if the window is to be shortened: 4 blocks. It does not
+remove R-1; it reduces it from about 26 % to about 3 %. Section 9.1 gives the
+numbers for every window from 2 to 32 and section 9.7 what is still
+unmeasured.
 
 ## 1. Verdicts
 
@@ -302,7 +329,7 @@ lower bound on what a determined miner could obtain.
 * Every cell is the mean over independent runs with a 95 % Student-t
   confidence interval over runs, shown as `mean [low, high]`. The number of
   runs and blocks is stated under each table. Intervals cover simulation noise
-  only, not the modelling assumptions of section 9.
+  only, not the modelling assumptions of section 10.
 
 ## 5. Results
 
@@ -767,7 +794,8 @@ second miner joins.
 
 All of the following are PROPOSALS. Options that change consensus are marked
 so; they would alter the rules QUBIQOIN has said it keeps unchanged and need
-the owner's decision before genesis is frozen. **None of them was simulated**:
+the owner's decision before genesis is frozen. **None of them was simulated
+in this section** (option B has since been measured as a rule, section 9):
 the numbers given are measurements of the present rules that indicate what an
 option would remove or leave. Any option chosen should be measured with the
 same simulator before it is adopted, because each changes the incentives it
@@ -832,6 +860,8 @@ constant.** Timing needs time.
   next. Shares displaced by a block at the 256-share limit, or delayed by a
   network partition longer than the window, would expire. The one-block
   lateness penalty remains.
+* Since measured as an actual rule: section 9, whose figures replace the
+  inferred ones above (a window of 4 leaves about 3 %, not nothing).
 
 **C. Template policy: include only recent shares. NOT a consensus change.**
 Honest nodes could decline to include shares older than a few blocks. A timing
@@ -897,7 +927,532 @@ planned upstream to activate together.
    template policy (C), and whether the public description of the scheme
    should stop saying that every miner earns exactly its hashrate share.
 
-## 9. Limits of the simulation
+## 9. Option B measured: a shorter inclusion window
+
+Status: a PROPOSAL, now measured. Nothing in this section changes a rule.
+`SHARE_WINDOW` is a consensus constant and part of the genesis commitment
+(spec section 13); changing it is the owner's decision.
+
+Section 8.1 inferred option B from limiting how long an attacker waits under
+the present rule. Here the rule itself is changed in the simulator: a share of
+height s may be credited by blocks s to s + w - 1, for w = 2, 3, 4, 6, 8, 16
+and 32 (the present rule). Everything else (rules, delays, templates, seeds,
+statistics) is as in sections 4 and 5.
+
+### 9.1 Result and recommendation
+
+{{table:w_summary}}
+
+Columns 2 to 4: revenue share of the strategic miner divided by its revenue
+share when honest, same seed, under the same window (9.3.2; block withholding
+is reported separately in 9.3.6). Columns 5 and 6: 20 honest miners of equal
+size, nobody attacking (9.4.1). Column 7: a miner with 5 % of the hashrate
+whose link adds 30 s each way, revenue share divided by hashrate share
+(9.4.2).
+
+**Recommendation: if option B is chosen, a window of 4 blocks.**
+
+* **Residual attacker advantage at 4:** 1.031 [1.030, 1.031] for a miner with
+  10 % of the hashrate, 1.028 [1.028, 1.028] at 33 %, 1.047 [1.046, 1.047] at
+  45 %. The same search under the present rule finds 1.257, 1.284 and 1.258.
+  What is left at 10 % to 33 % is timing on the pool balance over four blocks;
+  at 45 % it is timing plus leaving out other miners' shares.
+* **Stuffing is gone at 4.** No strategy that hoards and dumps shares earns
+  more than honest behaviour (0.94 to 1.00, 9.3.4), and blocks with scaled
+  credits occur no more often than by chance. Option F was therefore not
+  measured in combination (9.5).
+* **Honest cost at 4:** with nobody attacking, no share expired at propagation
+  delays of 0, 2 and 5 s in any configuration. At 15 s the largest figure is
+  0.019 % [0.017, 0.022] (two miners; 0.000 % with 20 or 200). At 60 s it is
+  between 0.000 % (200 miners) and 1.5 % (two miners). Income stays
+  proportional to hashrate from 0.1 % to 50 %, also at 15 s delay. The launch
+  regime is unchanged.
+* **Why not 3.** Timing alone is smaller (1.014), but a large miner gains more
+  than at 4 by leaving out shares so that they expire: 1.035 at 33 %, 1.070 at
+  45 %. A miner whose link is 30 s slow loses 10 % instead of 3 %. At 15 s
+  delay up to 0.29 % of honest shares expire and a small miner is credited
+  0.5 % less per share than a 50 % miner.
+* **Why not 2.** It opens an attack the present rule does not have. A share
+  left out of two blocks in a row is gone, so a large miner gains simply by
+  omitting: 1.093 at 33 %, 1.144 at 45 %, destroying 13 % and 23 % of the
+  honest miners' shares. If that miner also wins every block race (9.3.6) it
+  reaches 1.329 at 45 %, more than the present rule gives it. And with nobody
+  attacking, 0.5 % of honest shares expire at 2 s delay and 4 % at 15 s.
+* **Why not 6 or 8.** Timing is still worth 6 % and 9 % to a miner of any size.
+  A window of 6 is the alternative if robustness counts for more than three
+  points of timing: there a 30 s slow miner loses 0.7 %, omission gains
+  nothing at any size, and a withholder that wins every race gains 0.3 % at
+  most.
+
+**What 4 costs or leaves open** (all measured below):
+
+* R-1 is reduced, not removed: about 3 % for a miner of any size.
+* A miner with 45 % that leaves out every other miner's share makes 4.9 % of
+  the honest miners' shares expire (1.5 % at 33 %), at a gain of 1.7 % to
+  itself; under the present rule that behaviour destroys nothing and loses.
+  If it also withholds blocks and wins every race: 15.6 % of honest shares,
+  a gain of 8.1 %.
+* A miner on a slow link is cut off sooner: 3 % loss at 30 s each way, 59 % at
+  120 s (present rule: 0.6 % and 1.2 %).
+* After a network split longer than the window, the losing half loses also
+  the shares it mined on the last common block (about a tenth of its work
+  during a 10-block split, 5 QBQ per split for half of the network). The
+  other nine tenths, and everything in a 60-block split, are lost under the
+  present rule as well.
+* A backlog of more than about 4 x 256 = 1024 shares overflows. By chance
+  alone a round of 600 shares occurs about once in 190 million blocks and one
+  of 1024 practically never.
+
+### 9.2 Method
+
+**The parameter and the check of the default.** `SimConfig.share_window`
+(default 32) replaces the constant in the two places where the simulator
+applies the rule: which shares stay pending after a block, and the validity
+check of templates. Nothing else depends on it (the measured heights still
+end 33 blocks before the end of a run for every window). **Does the default reproduce the committed numbers exactly?
+Yes.** With the final code, all 14 experiments of the first report were run
+again and compared with the committed JSON files value for value
+(`python -m rewardsim compare`): 14 of 14 files identical, 54,706 values,
+running times excepted. The experiments of this section were likewise run
+twice with identical results.
+
+**Additions to the simulator**, all off by default and covered by unit tests:
+
+* *Per-miner chain knowledge* (`awareness="chain"`, honest miners, constant
+  difficulty). In sections 4 and 5 a miner is at most one block behind. With
+  delays of 15 s and more that is false, so here every miner mines on the
+  highest block it has heard of; a header found by a miner that is behind is
+  a share of the height it was mining, and expires if no later block can
+  credit it. With the delays of the first report the two models agree (in
+  the test run: the same blocks, revenue shares within 0.2 %).
+* *A slow link* (`link_extra`): extra seconds each way for every block and
+  share one miner sends or receives. Its block reaches the others late; if
+  one of them finds a block on the same parent first, the slow miner's block
+  is only a share and what it mined on top of it is lost.
+* *Forced long rounds* (`burst`), *scripted splits* (`partition`) and a *cap
+  on the share weight of a block* (`max_block_weight`, option F).
+* *Block withholding* (9.3.6).
+
+**Strategies, re-tuned per window.** A share broadcast when it is w - 2
+blocks old still has two blocks to be credited in; broadcast at w - 1 it has
+one, and misses it about one time in ten. Every waiting strategy of section
+4.2 was given the longest wait the window allows (and the last-chance
+variant): fixed delay, batching, own blocks only with and without release,
+pool timing at four thresholds, dumps and stuffing with the largest hoard the
+window allows (0.5 and 0.9 times the miner's shares in w blocks, at most 256),
+the combination, and under the real difficulty rule the hoard through a
+difficulty drop. Added:
+
+* `opt_timing`: timing on the pool balance with a release rule computed for
+  the window by dynamic programming (9.3.1), alone and with omission;
+* `omit_all`, `omit_last`, `omit_last_2`: honest broadcasting, but own blocks
+  leave out all other miners' shares, or only those for which the block is
+  the last (or last but one) that can credit them, so that they expire;
+* `withhold`: block withholding (9.3.6).
+
+**Selection without hindsight.** For each window and attacker size (10, 20,
+33, 45 %), the candidates (12 at a window of 2, where nothing can wait, 26 to
+29 otherwise) were ranked on tuning seeds that no reported number uses. {{table:w_meta_tune}} The four best-ranked, four reference
+strategies, the best-ranked stuffing strategy and three withholding variants
+were then measured on the reporting seeds of section 5. "Best" in this
+section is always the candidate ranked first on the tuning seeds, with its
+numbers from the reporting seeds. In 25 of the 28 cells it is also the best
+of those measured on the reporting seeds; in the other three the difference
+is 0.0006 at most. All strategies measured are in `reward-economics/tables.md`
+(`w_all_10` to `w_all_45`).
+
+As before, these are lower bounds on what a determined miner could obtain.
+
+### 9.3 Attacker side
+
+#### 9.3.1 A better timing rule, and what it says about the present rule
+
+The fixed threshold of section 5.2 ("release when the pool is 1.2 times its
+mean") is not the best rule, and with a short window it is useless. The rule
+used here treats a held share as an option with a known number of blocks
+left: at every new share it compares the credit for releasing now with the
+expected credit of waiting, given the pool balance, the number of shares
+already waiting for the next block and the chance of missing that block. For
+a miner too small to move the pool this is the optimal rule within the pool
+model of section 3 (`rewardsim/policy.py`). The model's own prediction and
+the simulator agree:
+
+{{table:w_model}}
+
+{{table:w_meta_model}}
+
+**Consequence for the present rule.** With this rule a 10 % miner earns 1.257
+[1.255, 1.259] under the present 32-block window and a 33 % miner 1.284
+[1.281, 1.287] (the variant ranked first for that size, q = 0.17), against
+1.181 and 1.174 with the fixed threshold. R-1 is
+therefore larger than sections 1 and 5 state: about 26 % to 28 %, not 18 %.
+Those sections are left as measured; they said their strategies were lower
+bounds.
+
+#### 9.3.2 The best strategy found, per window
+
+{{table:w_best}}
+
+Which strategy that is:
+
+{{table:w_best_names}}
+
+Honest miners' combined revenue share under that strategy, against their
+share when everybody is honest:
+
+{{table:w_best_honest}}
+
+{{table:w_meta_attack}}
+
+#### 9.3.3 Timing alone, and own blocks only
+
+`opt_timing(q=0.1)` with honest templates:
+
+{{table:w_timing}}
+
+Up to a window of 16 the gain is nearly the same for every size. It falls
+with the window: 26 % at 32 (10 % miner), 9 % at 8, 6 % at 6, 3 % at 4, 1.4 %
+at 3, nothing at 2. At 2 a share
+can only choose between the block of its own round and the next; the next
+one is missed too often to be worth the wait.
+
+R-1 as the audit words it (`private`: shares only in own blocks, never
+broadcast) loses at every window below 16, because the shares expire before
+the miner finds a block:
+
+{{table:w_private}}
+
+#### 9.3.4 Stuffing with as many shares as the window allows
+
+The best-ranked strategy of the dumping, stuffing, batching and combination
+families: advantage; blocks with scaled credits per 1000 (0.3 by chance).
+
+{{table:w_stuffing}}
+
+Below a window of 16 no miner can collect 256 shares, credits are not scaled,
+and what remains at 6 and 8 for large miners is the batching effect of
+section 5.2 (at most 1.051). At 4 and below every such strategy loses.
+
+#### 9.3.5 New with a short window: leaving shares out makes them expire
+
+Under the present rule a share left out is credited by a later block (5.3).
+Under a short window it may not be. `omit_all`, advantage:
+
+{{table:w_omit_all}}
+
+Honest miners' shares that expire:
+
+{{table:w_omit_all_expired}}
+
+Honest miners' revenue:
+
+{{table:w_omit_all_honest}}
+
+A share expires when the omitting miner finds every block of its window,
+which happens with probability about a^w for a miner with hashrate share a:
+20 % at 45 % and w = 2, 4 % at w = 4, about 1 % at w = 6. What expires stays in the pool and is shared out
+by hashrate, so the omitter gains its share of it. At a window of 4 this pays
+only for a miner with 45 % (1.017), but it destroys 1.5 % of the honest
+shares already at 33 %.
+
+Leaving out only the shares in their last block (`omit_last`) costs the
+omitter nothing. Advantage, and honest shares that expire:
+
+{{table:w_omit_last}}
+
+{{table:w_omit_last_expired}}
+
+It matters only at a window of 2, where the 12 % of honest shares that miss
+the block of their own round (section 3) are all in their last block.
+
+#### 9.3.6 New with a short window: block withholding
+
+The model, stated exactly because it is cruder than the rest: a withholding
+miner keeps a block it finds to itself and mines on top of it; the others go
+on mining at the old height, and what they find there are shares of that
+height. If the withholder finds the next block too, it publishes both; its
+second block leaves the others' shares out, and they have one block less to
+be credited in. If another miner finds a block first, one of two things is
+assumed. With gamma = 0 nobody adopts the withheld block: it counts as a
+share, and the shares mined on top of it are lost. With gamma = 1 everybody
+adopts it: the withholder wins every race. Real networks lie in between, and
+a real attacker has more elaborate policies (longer leads, racing instead of
+giving up); those were not modelled. Constant difficulty only.
+
+Withholder that never wins a race (gamma = 0), with `omit_all`:
+
+{{table:w_withhold0}}
+
+Withholder that always wins (gamma = 1), with `omit_all`:
+
+{{table:w_withhold1}}
+
+Honest miners' shares that expire in that case:
+
+{{table:w_withhold1_expired}}
+
+Honest miners' revenue in that case:
+
+{{table:w_withhold1_honest}}
+
+Under the present rule withholding loses in both cases (a block earns no
+more than a share, and nothing expires). Under a window of 2 it is the
+strongest strategy found: 1.240 at 33 % and 1.329 at 45 % if every race is
+won, and still 1.087 at 45 % if none is. At 3 it needs the race advantage
+(1.079 and 1.155). At 4 it pays only for the largest miner with the race
+advantage (1.019 at 33 %, 1.081 at 45 %). At 6 it gains 0.3 % at most, from
+8 on nothing.
+
+#### 9.3.7 Several miners time the pool at once
+
+Five miners follow `opt_timing(q=0.1)`; five honest miners share the rest.
+
+{{table:w_crowd}}
+
+{{table:w_meta_crowd}}
+
+At a window of 4, honest miners lose 2 % when half of the hashrate times the
+pool and 6 % when nine tenths do (15 % and 30 % in section 5.10 under the
+present rule with the fixed threshold). The last row shows that the rule
+computed for a small miner fails when nearly everybody uses it under a long
+window: the pool then stays full and those who do not wait collect.
+
+#### 9.3.8 Difficulty drop and rise
+
+Real difficulty rule; every miner's hashrate alternates as in section 5.8.
+Strategies: delay by w - 2 blocks, `hoard_falling` (two variants),
+`opt_timing`, and from a window of 3 on `pool_timing` and `value_timing`.
+
+Hashrate halves:
+
+{{table:w_drop_half}}
+
+Hashrate falls by 90 %:
+
+{{table:w_drop_tenth}}
+
+{{table:w_meta_drop}}
+
+With a short window a share cannot be carried far enough for its weight to
+matter: at 4 the advantage after a 90 % fall is 1.034 (10 % miner), against
+1.337 under the present rule.
+
+### 9.4 Cost to an honest network
+
+Nobody attacks in this section. All miners run the standard policy.
+
+#### 9.4.1 Shares that expire, by propagation delay and number of miners
+
+Delay: the time a block and a share take to reach the other miners (the
+first column has the delays of the first report: 2 s for blocks, 1 s for
+shares). Templates are rebuilt every 10 s. 20 miners of equal size:
+
+{{table:w_expiry_20}}
+
+By number of miners, at 2 s and at 15 s:
+
+{{table:w_expiry_miners}}
+
+{{table:w_meta_honest}} The tables for 2, 5 and 200 miners at every delay are
+in `tables.md` (`w_expiry_2`, `w_expiry_5`, `w_expiry_200`).
+
+Why delay matters, under the present rule:
+
+{{table:w_lag}}
+
+* An expired share is not burned: its credit stays in the pool and is paid to
+  later shares. For miners of equal size and equal delay the expected income
+  is unchanged; the loss falls on whoever expires more than the average,
+  which is what 9.4.2 and 9.4.4 measure.
+* At a window of 2 every share that misses its own round's block depends on a
+  single further block, and 2 % to 4 % of those miss it.
+* With few miners more shares expire at windows of 3 and 4: each miner is the
+  only one to know its own block for the length of the delay, and a run of
+  blocks by one miner leaves the others several blocks behind.
+* The model treats a long delay as lateness. Work spent on a competing branch
+  after a real fork is lost under any window and is not modelled; at delays
+  of 15 s and more a 60 s chain has many forks, and these figures understate
+  the total loss equally for every window.
+
+#### 9.4.2 One miner on a slow link
+
+20 honest miners; one of them (5 % or 1 % of the hashrate) has a link that
+adds 30 s or 120 s each way. Its revenue share divided by its hashrate share:
+
+{{table:w_slow_revenue}}
+
+Its shares that expire:
+
+{{table:w_slow_expired}}
+
+What it loses under every window:
+
+{{table:w_slow_fixed}}
+
+{{table:w_meta_slow}}
+
+Under the present rule a slow miner is hardly disadvantaged (0.6 % at 30 s,
+1.2 % at 120 s), even though most of its blocks lose the race: a lost block
+still counts as a share. That tolerance is what a short window gives up. A
+share from a miner 120 s behind reaches the others about four blocks after
+the height it was mined for; a window of 4 credits half of them, a window of
+8 nearly all.
+
+#### 9.4.3 Rounds at the 256-share limit
+
+Every 200th round is forced to contain at least 300, 600 or 1200 shares
+before its block is found. Shares lost per forced round (and as a part of
+the round):
+
+{{table:w_burst}}
+
+{{table:w_meta_burst}}
+
+A window of w blocks can absorb a backlog of about 256 x w shares. By chance
+alone a round exceeds 300 shares once in 14,000 blocks, 600 shares once in
+190 million, 1200 never; larger backlogs need another cause (a relay outage,
+a merge after a split).
+
+#### 9.4.4 Proportionality for miners of very different sizes
+
+Five honest miners with 0.1 %, 1 %, 10 %, 38.9 % and 50 % of the hashrate.
+Credit per share found, relative to the 50 % miner in the same run (this
+removes the luck of how many shares a miner found). Delays of the first
+report:
+
+{{table:w_prop_pershare_default}}
+
+{{table:w_meta_prop_default}} Revenue share divided by hashrate share is in
+`tables.md` (`w_prop_default`); the row for 32 equals section 7.1.
+
+Blocks and shares take 15 s to reach the other miners:
+
+{{table:w_prop_pershare_delay15}}
+
+Their shares that expire:
+
+{{table:w_prop_expired_delay15}}
+
+{{table:w_meta_prop_delay15}}
+
+A short window favours large miners, because a miner's own blocks always
+include its own shares. At a window of 2 a small miner is credited 0.3 % less
+per share than a 50 % miner with ordinary delays and 5 % less at 15 s. At 3
+the difference is nil with ordinary delays and 0.5 % at 15 s. From 4 on it
+is below 0.05 % in either case.
+
+#### 9.4.5 A network split longer than the window
+
+Ten honest miners of equal size. Every 400 blocks the network splits into
+two halves until the winning half has mined 10 or 60 blocks; the other
+half's chain is then dropped. Its blocks are orphaned under any rule. Of its
+other work during the split, only headers built on the last common block
+are valid shares on the winning chain, and the winning half learns of them
+only at the merge.
+
+{{table:w_partition}}
+
+{{table:w_partition_fixed}}
+
+{{table:w_meta_partition}}
+
+* During a split of 10 blocks the losing half mines about 329 headers; 34 of
+  them are valid on the winning chain. A window of 16 or 32 credits them at
+  the merge (10 % of the half's work, 5 QBQ); a window of 8 or less does not.
+* After a split of 60 blocks nothing of the losing half's work is credited
+  under any window, the present rule included.
+* The winning half is not affected: its shares expire no more often than
+  without a split.
+
+#### 9.4.6 Launch: one miner, then a second, at share difficulty 1
+
+Constant difficulty 1, 4, 16 and 31 (share difficulty 1), hashrate set for
+60 s blocks. One miner alone for 300 blocks, then a second with the same
+hashrate. The second miner's share of the credits divided by 50 %, over the
+first 32 blocks after it joined:
+
+{{table:w_launch_32}}
+
+Its share-target headers that no block credited:
+
+{{table:w_launch_expired}}
+
+{{table:w_launch_fixed}}
+
+{{table:w_meta_launch}}
+
+The window makes no difference to the launch regime, except that at a window
+of 2 about 0.5 % to 0.7 % of the newcomer's headers expire. At difficulty 1
+there are no shares at all, only blocks that lost a race. Launching with an
+initial difficulty so low that blocks come faster than they propagate, with
+more than one miner present, is outside the model (blocks would fork
+continuously under any window).
+
+### 9.5 Option F in combination: not needed
+
+Option F (a cap on the share weight one block may credit) was to be measured
+at the most promising window only if stuffing still paid there. At a window
+of 4 it does not: the best-ranked stuffing strategies earn 0.937, 0.959,
+0.981 and 0.997 at 10, 20, 33 and 45 %, and blocks with scaled credits occur
+at the chance rate. A short window alone removes stuffing, so F was skipped.
+(The simulator accepts `max_block_weight` and the experiment
+`window_weightcap` exists for the case that a window of 16 is considered,
+where batching still gives 1.177 at 45 %.)
+
+### 9.6 What a short window opens: the adversarial reading
+
+1. **Inclusion is no longer guaranteed by one honest block in 32, but by one
+   in w.** Whoever finds, or controls, w blocks in a row decides which shares
+   of that period exist. That is the root of everything below.
+2. **Omission becomes a weapon** (9.3.5). At a window of 2 a 33 % and a 45 %
+   omitter take 4.5 % and 12 % of the honest miners' revenue (the best attack
+   under the present rule takes 14 % and 21 %). At 4 the best attack found
+   takes 1.4 % and 3.8 %. It is smaller than what is closed, but it is new,
+   it needs no waiting, and it is available to the miners most able to use
+   it.
+3. **A window of 2 with a race advantage is worse than the present rule for
+   a 45 % miner**: 1.329 against 1.258 for the miner, and 27 % against 21 %
+   taken from the honest miners. In no other cell does the best result found
+   under a short window exceed the best found under the present rule for the
+   same miner.
+4. **Delaying a miner's shares by w blocks destroys them.** Under the present
+   rule that takes half an hour of interference; at a window of 4 it takes
+   four minutes. This is a network-level attack and was not simulated beyond
+   the slow-link case of 9.4.2.
+5. **The residual timing gain is open to everybody**, at any size, with a few
+   lines of code, as before; it is only smaller.
+
+### 9.7 What remains unmeasured
+
+* Windows of 5 and 7. The trend between 4 and 6 suggests about 4.5 % timing
+  at 5; this is a guess, not a measurement.
+* Optimal strategies. The timing rule is optimal only for a small miner in
+  the pool model; for large miners, and for every other family, the
+  strategies are heuristics. All advantages are lower bounds.
+* Selfish mining beyond the two stylised cases of 9.3.6: longer private
+  leads, racing after a tie, a race advantage between 0 and 1, and
+  withholding combined with timing.
+* Forks. Work on competing branches under long delays, reorganisations
+  deeper than a scripted split, and a split whose winner is not decided in
+  advance.
+* Network-level attacks on a miner's connectivity (item 4 of 9.6).
+* The honest-cost experiments under the real difficulty rule (they use
+  constant difficulty), and the full strategy search under it (9.3.8 covers
+  four to six strategies).
+* The behaviour of the real node: its template refresh, its share relay
+  limits (a burst spreads over about a minute through honest relays), its
+  pending-share store. The honest policy here is modelled from the upstream
+  node.
+* Fees together with a short window (volatile fees raise the timing gain
+  under the present rule, 5.9).
+* Combinations with options A, E and G of section 8, and option F (9.5).
+* A launch with too low an initial difficulty and more than one miner.
+* Miners that enter, leave or change strategy in response to one another.
+
+## 10. Limits of the simulation
+
+This list applies to sections 3 to 8. Section 9 uses the same simulator with
+the additions described in 9.2 and has its own list (9.7).
 
 * **Strategies are heuristics.** The advantages are lower bounds. An optimal
   policy was not searched for.
@@ -924,7 +1479,7 @@ planned upstream to activate together.
 * **Confidence intervals** measure simulation noise. They say nothing about
   the assumptions above.
 
-## 10. Files
+## 11. Files
 
 | File | Content |
 |---|---|
@@ -941,6 +1496,14 @@ planned upstream to activate together.
 | `reward-economics/low_difficulty.json` | Difficulty 1 upward; launch trajectories |
 | `reward-economics/join.json` | A second miner joins |
 | `reward-economics/invariants.json` | Supply conservation and template validity under every strategy |
+| `reward-economics/window_tune.json` | Section 9: ranking of the candidate strategies per window, on tuning seeds |
+| `reward-economics/window_attack.json` | Section 9: strategies measured per window on the reporting seeds |
+| `reward-economics/window_drop.json` | Section 9: difficulty drop and rise per window |
+| `reward-economics/window_crowd.json`, `window_model.json` | Section 9: several miners timing the pool; the timing rule's own model |
+| `reward-economics/window_honest.json` | Section 9: honest shares that expire, by delay and number of miners |
+| `reward-economics/window_slow.json`, `window_burst.json` | Section 9: a miner on a slow link; rounds beyond the 256-share limit |
+| `reward-economics/window_prop.json` | Section 9: proportionality per window |
+| `reward-economics/window_partition.json`, `window_launch.json` | Section 9: network splits; launch at share difficulty 1 |
 | `reward-economics/tables.md` | Every table, generated from the JSON files |
 | `reward-economics/*.png` | Three figures |
 

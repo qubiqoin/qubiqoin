@@ -85,6 +85,28 @@ def timing_model(theta: float, blocks: int, seed: int, max_age: int = 30) -> flo
     return timed / honest
 
 
+def timing_rule_prediction(window: int, q: float, rounds: int, seed: int) -> float:
+    """What the model behind `policy.timing_policy` predicts for a small miner that follows
+    the rule: expected credit of its shares / expected credit of shares released at once,
+    averaged over the honest pool process (no simulator involved)."""
+    from .policy import NP, P_STEP, timing_value
+
+    value, at_once = timing_value(window, q, 1.0 / 32.0)
+    rng = np.random.default_rng([seed, 3])
+    n = np.minimum(rng.geometric(1.0 / 32.0, rounds), 256).tolist()     # headers per round, the block included
+    pool = 0.0
+    num = den = 0.0
+    for h in range(rounds):
+        p = pool + 1.0
+        k = n[h] - 1                                                     # shares found before the block
+        if h >= 1000 and k:
+            i = min(int(p / P_STEP + 0.5), NP - 1)
+            num += float(value[i, :k].sum())
+            den += float(at_once[i, :k].sum())
+        pool = p * (1.0 - n[h] / BUDGET)
+    return num / den
+
+
 def _task(args):
     kind, a, b, blocks, seed = args
     if kind == "private":

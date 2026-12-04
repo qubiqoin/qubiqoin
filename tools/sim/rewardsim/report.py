@@ -462,6 +462,8 @@ def tables(d) -> dict:
         t["meta_crosscheck"] = (f"{cc['runs']} independent runs of {cc['blocks_per_run']:,} blocks; "
                                 "mean and 95 % confidence interval.")
         t["crosscheck_private"], t["crosscheck_timing"] = crosscheck_tables(cc)
+    from .report_window import window_tables
+    t.update(window_tables(d))
     return t
 
 
