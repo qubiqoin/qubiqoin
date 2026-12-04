@@ -1,0 +1,70 @@
+<div class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">QUBIQOIN Network</p>
+    <h1 class="t-h1">Network status and DNA Map</h1>
+    <p class="t-lead">How the QUBIQOIN Network is doing, measured by one DNA. DNA is what QUBIQOIN Network calls a node: the software that keeps the chain, checks the rules and relays blocks.</p>
+  </header>
+
+  <div class="notice" role="note">{{ic:info}}<div><b>One observer does not see the whole network.</b> Everything below is what the DNA that serves this site has measured or been told by its peers. Another observer would see a different set of DNA. No IP address is shown anywhere on this site, and the API does not provide one.</div></div>
+
+  <section class="section" aria-labelledby="health-h">
+    <div class="section-head">
+      <h2 class="t-h2" id="health-h">Network health</h2>
+      <p>Measured indicators, each next to the published threshold it is judged by. There is no percentage score: a single number would hide what matters.</p>
+    </div>
+    <div id="health" class="stack">
+      <div class="state-box" role="status">
+        <h3 class="t-h3">Network data unavailable</h3>
+        {{#prelaunch}}<p>Pre-launch: the QUBIQOIN Network has not launched, so there is no network health to show yet.</p>{{/prelaunch}}
+        {{#launched}}<p>Health is read live. If this message stays, the DNA that serves this site did not answer.</p>{{/launched}}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="map" aria-labelledby="map-h">
+    <div class="section-head">
+      <h2 class="t-h2" id="map-h">DNA Map</h2>
+      <p>Where observed DNA are, to a rounded position. The same information is in the table under the map, so nothing depends on seeing the picture.</p>
+    </div>
+    <div class="glass map-box">
+      <div id="dnaMap"></div>
+      <ul class="map-legend" aria-label="Legend">
+        <li><span class="dot on" aria-hidden="true"></span>Position with a connected DNA</li>
+        <li><span class="dot off" aria-hidden="true"></span>Position with only stale or offline DNA</li>
+        <li>A number counts the DNA at one rounded position</li>
+      </ul>
+    </div>
+    <p class="t-small" id="dnaNote">{{#prelaunch}}No DNA is drawn: the network has not launched.{{/prelaunch}}{{#launched}}The map is drawn from live data.{{/launched}}</p>
+
+    <h3 class="t-h3">Observed DNA</h3>
+    <div id="dnaTable">
+      <div class="state-box" role="status">
+        <h4 class="t-h3">Network data unavailable</h4>
+        {{#prelaunch}}<p>Pre-launch: there is no DNA to list yet.</p>{{/prelaunch}}
+        {{#launched}}<p>The list is read live. If this message stays, the DNA that serves this site did not answer.</p>{{/launched}}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="run-h">
+    <div class="grid cols-3">
+      <div class="glass feature">
+        <span class="tile">{{ic:node}}</span>
+        <h2 class="t-h3" id="run-h">Run a DNA</h2>
+        <p>A Full DNA verifies every block and every signature itself. The more independent DNA there are, the less anyone has to trust this page.</p>
+        <a class="more" href="{{org}}/docs/dna/">DNA (full node) types{{ic:arrow}}</a>
+      </div>
+      <div class="glass feature">
+        <span class="tile">{{ic:globe}}</span>
+        <h2 class="t-h3">What the map shows</h2>
+        <p>A keyed id, the kind of DNA, its software version, a country when known, a rounded position and whether it is connected. Nothing that identifies a machine.</p>
+      </div>
+      <div class="glass feature">
+        <span class="tile">{{ic:cube}}</span>
+        <h2 class="t-h3">More detail</h2>
+        <p>The explorer has the peers of this DNA, mining statistics and the same security indicators next to the blocks they come from.</p>
+        <a class="more" href="/explorer/#/security">Network security in the explorer{{ic:arrow}}</a>
+      </div>
+    </div>
+  </section>
+</div>

@@ -1,0 +1,9 @@
+{
+  "name": "qubiqoin-websites",
+  "private": true,
+  "type": "module",
+  "description": "qubiqoin.com and qubiqoin.org. No dependencies: plain ES modules, built by build.py (Python standard library).",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

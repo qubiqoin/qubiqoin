@@ -1,0 +1,130 @@
+/* Runs on every page of both sites: the menu, the theme hand-over between the two domains,
+   the network status in the header and the compact network card.
+
+   Truthful before launch: when the API does not answer, the header says "Pre-launch" (or,
+   in a build made after launch, "Data unavailable") and the network card says "Network data
+   unavailable". No zero and no invented number is ever shown, and nothing spins for longer
+   than one request timeout. */
+import { config, get, fmtInt, fmtHashrate, fmtDuration, qbq, utc, num } from "./api.js";
+
+const root = document.documentElement;
+const POLL_MS = 30000;
+const STALE_AFTER_S = 1800;
+
+/* ---- menu (a <details>, so it also works without script) ---- */
+const menu = document.getElementById("menu");
+if (menu) {
+  document.addEventListener("click", (e) => {
+    if (!menu.open) return;
+    if (!menu.contains(e.target) || (e.target.closest && e.target.closest(".menu-panel a"))) menu.open = false;
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && menu.open) { menu.open = false; const s = menu.querySelector("summary"); if (s) s.focus(); }
+  });
+}
+
+/* ---- theme: the button's name follows the state; links to the other site carry the choice ---- */
+function chosenTheme() {
+  try { const t = window.localStorage.getItem("qbq-theme"); return t === "dark" || t === "light" ? t : null; } catch (e) { return null; }
+}
+const otherSites = Object.values(config.sites || {}).filter((u) => { try { return new URL(u).origin !== window.location.origin; } catch (e) { return false; } });
+document.addEventListener("click", (e) => {
+  const a = e.target.closest ? e.target.closest("a[href]") : null;
+  if (!a) return;
+  const theme = chosenTheme();
+  if (!theme) return;
+  let url;
+  try { url = new URL(a.href); } catch (err) { return; }
+  if (!otherSites.some((u) => new URL(u).origin === url.origin)) return;
+  url.searchParams.set("theme", theme);
+  a.href = url.toString();
+}, true);
+
+/* ---- network status ---- */
+const NETWORKS = { mainnet: "Live", testnet: "Testnet", devnet: "Devnet" };
+
+function setText(sel, text, scope = document) { scope.querySelectorAll(sel).forEach((el) => { el.textContent = text; }); }
+
+function paintStatus(kind, text) {
+  document.querySelectorAll("[data-net-status]").forEach((pill) => {
+    pill.classList.remove("ok", "warn", "info");
+    if (kind === "ok") pill.classList.add("ok");
+    else if (kind === "stale") pill.classList.add("warn");
+    else if (kind === "test") pill.classList.add("info");
+    const dot = pill.querySelector(".dot");
+    if (dot) dot.classList.toggle("live", kind === "ok" || kind === "test");
+  });
+  setText("[data-net-status-text]", text);
+}
+
+function paintCards(state, info, note) {
+  document.querySelectorAll("[data-net-card]").forEach((card) => {
+    card.setAttribute("data-state", state);
+    card.querySelectorAll("[data-net]").forEach((el) => {
+      el.classList.toggle("skel", state === "loading");
+      if (state !== "ok" && state !== "stale") { if (state !== "loading") el.textContent = "\u2014"; return; }
+      const k = el.getAttribute("data-net");
+      el.textContent =
+        k === "height" ? fmtInt(info.height) :
+        k === "hashrate" ? fmtHashrate(info.hashrate) :
+        k === "block_time" ? (num(info.block_time_avg) > 0 ? fmtDuration(info.block_time_avg) : "\u2014") :
+        k === "issued" ? qbq(info.issued, { maxDecimals: 0 }) :
+        k === "subsidy" ? qbq(info.subsidy) :
+        k === "peers" ? fmtInt(info.peers) :
+        k === "difficulty" ? fmtInt(info.difficulty) : "\u2014";
+    });
+    const pill = card.querySelector("[data-net-state]");
+    if (pill) {
+      pill.classList.remove("ok", "warn", "info");
+      pill.textContent = note.pill;
+      if (note.cls) pill.classList.add(note.cls);
+    }
+    const line = card.querySelector("[data-net-note]");
+    if (line) line.textContent = note.line;
+    const empty = card.querySelector("[data-net-empty]");
+    if (empty) empty.textContent = note.empty || "";
+  });
+}
+
+function unavailableNote() {
+  return config.launched
+    ? { pill: "Unavailable", line: "", empty: "The DNA that serves this site did not answer. No figure is shown rather than an old or invented one." }
+    : { pill: "Pre-launch", line: "", empty: "The QUBIQOIN Network has not launched, so there is nothing to measure yet." };
+}
+
+let last = null;
+export function lastInfo() { return last; }
+
+async function refresh(first) {
+  if (first) paintCards("loading", null, { pill: "Checking", line: "" });
+  const r = await get("/v1/info", { maxAge: 10000 });
+  if (r.state !== "ok" || !Number.isSafeInteger(r.data.height)) {
+    last = null;
+    root.classList.remove("is-live");
+    paintStatus("off", config.launched ? "Data unavailable" : "Pre-launch");
+    paintCards("unavailable", null, unavailableNote());
+    window.dispatchEvent(new CustomEvent("qbq-info", { detail: null }));
+    return;
+  }
+  const info = r.data;
+  last = info;
+  root.classList.add("is-live");
+  const label = NETWORKS[info.network] || "Unknown network";
+  const age = num(info.median_time) > 0 ? Date.now() / 1000 - info.median_time : null;
+  const stale = info.synced === false || (age !== null && age > STALE_AFTER_S);
+  const main = info.network === "mainnet";
+  if (stale) {
+    paintStatus("stale", "Stale \u00b7 block " + fmtInt(info.height));
+    paintCards("stale", info, { pill: "Stale", cls: "warn",
+      line: "This DNA is behind or has seen no recent block. Median time of its tip: " + utc(info.median_time) + "." });
+  } else {
+    paintStatus(main ? "ok" : "test", label + " \u00b7 block " + fmtInt(info.height));
+    paintCards("ok", info, { pill: label, cls: main ? "ok" : "info",
+      line: (main ? "" : label + " data, not mainnet. ") + "As reported by the DNA that serves this site. Updated " + utc(Date.now() / 1000) + "." });
+  }
+  window.dispatchEvent(new CustomEvent("qbq-info", { detail: info }));
+}
+
+refresh(true);
+setInterval(() => { if (!document.hidden) refresh(false); }, POLL_MS);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(false); });

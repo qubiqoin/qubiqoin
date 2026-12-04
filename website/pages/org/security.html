@@ -1,0 +1,42 @@
+<div class="wrap narrow">
+  <header class="page-head">
+    <p class="eyebrow">Security</p>
+    <h1 class="t-h1">QUBIQOIN security: model, review status, reporting</h1>
+    <p class="t-lead">What the protocol is designed to guarantee, what has and has not been reviewed, and how to report a vulnerability without putting anyone at risk.</p>
+  </header>
+
+  <div class="notice warn" role="note">{{ic:warn}}<div><b>Internally reviewed, not independently audited.</b> No outside party has audited any part of QUBIQOIN. Internal review reports are published in the repository as they are written, and are labelled as internal.</div></div>
+
+  <article class="prose">
+    <h2 id="model">Security model</h2>
+    <ul>
+      <li><b>Spending.</b> Every input is authorised by PQ-DUAL-v1: an ML-DSA-87 signature (FIPS 204) and an SLH-DSA-SHAKE-256s signature (FIPS 205) over the same message. Consensus requires both. There is no single-signature fallback. Any path that lets a spend succeed with fewer than both is a critical vulnerability.</li>
+      <li><b>Ledger.</b> The chain is transparent. DNA is what QUBIQOIN Network calls a node, and every DNA can check that issued coins equal the reward pool plus unpaid mining credits plus unspent outputs, after every block.</li>
+      <li><b>Consensus.</b> Proof of work with KryptoHash; the chain with the most verified work wins. Security against rewriting history depends on how much honest work there is and how widely it is spread. Right after launch, and on any small network, work is concentrated in few hands; the <a href="{{com}}/network/">network page</a> shows that instead of hiding it.</li>
+      <li><b>No privileged key.</b> No key can mint, freeze, confiscate or reverse, and none can activate a rule change.</li>
+      <li><b>Light clients.</b> A light wallet verifies headers, proof of work, difficulty and proofs itself. It trusts no server for the state of the chain.</li>
+      <li><b>Network links.</b> Connections between DNA are encrypted opportunistically. The encryption does not prove who a peer is, and consensus never depends on a peer's identity.</li>
+    </ul>
+
+    <h2 id="limits">Known limits</h2>
+    <ul>
+      <li>The two signature algorithms are NIST standards. Neither is proven secure, and the implementations used are not validated cryptographic modules.</li>
+      <li>In a BTC/QBQ atomic swap, bitcoin is protected by Bitcoin's own rules, not by QUBIQOIN's signatures.</li>
+      <li>Two findings about the reward rules reported by the upstream project (an advantage from withholding shares, and from excess share weight) are open: they have not been reproduced or fixed for QUBIQOIN. See <a href="/docs/mining/how-rewards-work/#open-questions">open questions</a>.</li>
+      <li>The consensus specification is a draft until the genesis block is built.</li>
+      <li>Nothing protects a wallet whose recovery phrase or device is in someone else's hands.</li>
+    </ul>
+
+    <h2 id="report">Report a vulnerability</h2>
+    <p>Please do not open a public issue for something that could put funds or the network at risk. Use GitHub's private reporting:</p>
+    <p><a class="btn btn-primary" href="{{repo}}/security/advisories/new" rel="noopener">{{ic:shield}}Report privately on GitHub</a></p>
+    <p>Include, where you can, the affected component and commit, how to reproduce the problem, and what an attacker gains. You will get an acknowledgement, and the fix and advisory will credit you unless you ask otherwise.</p>
+    <p>The machine-readable contact is at <a href="/.well-known/security.txt">/.well-known/security.txt</a>.</p>
+
+    <h2 id="never">Never share</h2>
+    <p>No maintainer will ever ask for a recovery phrase, wallet password, private key or wallet file. Do not paste them into an issue, a chat or a website, including this one.</p>
+
+    <h2 id="sites">These websites</h2>
+    <p>Both sites are static files. They load no script, font or image from any other host, set no cookies and run no analytics. A Content-Security-Policy forbids inline scripts. Live figures are fetched from the project's API host and are treated as untrusted text: every value is escaped before it is shown.</p>
+  </article>
+</div>

@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "about": "Measured devices for the QUBIQOIN mining calculator. This list is EMPTY on purpose: an entry is added only when the figure was measured with a released QUBIQOIN miner and its source can be named. Nothing is copied from another coin, estimated or rounded up. While the list is empty the calculator's device selector is disabled and visitors enter their own hashrate.",
+  "fields": {
+    "id": "string, required. Stable identifier, lower case with hyphens, unique in this file. Example form: vendor-model-backend.",
+    "name": "string, required. What the visitor sees in the selector: vendor, model and, when it matters, the backend.",
+    "kind": "string, required. \"cpu\" or \"gpu\".",
+    "backend": "string, required. \"cpu\", \"cuda\" or \"opencl\": how the miner ran on the device.",
+    "hashrate_hs": "number, required. Measured hashrate in hashes per second (H/s), a sustained average, not a peak.",
+    "power_w": "number, optional. Measured power draw at the wall in watts during that run. Omit when it was not measured; never estimate it.",
+    "threads": "integer, optional. CPU threads used, for kind \"cpu\".",
+    "miner_version": "string, required. Version of the QUBIQOIN miner that produced the figure.",
+    "measured_on": "string, required. ISO date (YYYY-MM-DD) of the measurement.",
+    "source": "string, required. Where the measurement is recorded: a path in the repository (for example docs/benchmarks/...) or an https URL. An entry without a source is ignored by the calculator.",
+    "notes": "string, optional. Conditions that matter: operating system, driver, memory, cooling, dataset size at the time."
+  },
+  "devices": []
+}

@@ -1,0 +1,49 @@
+<div class="wrap narrow">
+  <header class="page-head">
+    <p class="eyebrow">Get started</p>
+    <h1 class="t-h1">Get started with QUBIQOIN</h1>
+    <p class="t-lead">Three steps: download the wallet, create and back up your wallet, start mining. This page walks through each one and says plainly what you can and cannot do today.</p>
+  </header>
+
+  {{#prelaunch}}
+  <div class="notice warn" role="status">{{ic:info}}<div><b>You cannot complete these steps yet.</b> The network has not launched and no release has been published. Read them now so that nothing surprises you later; the screens and commands are documented with the first release.</div></div>
+  {{/prelaunch}}
+
+  <article class="prose">
+    <h2 id="download">Step 1. Download the wallet</h2>
+    <p>Get the desktop wallet for Windows or Linux from the <a href="/download/">download page</a>, and nowhere else. That page lists files only from the release manifest, each with a SHA-256 checksum. {{release_line}}</p>
+    <ul>
+      <li>Check the checksum of the file before you run it. The download page shows how.</li>
+      <li>macOS and iOS: coming soon. There is no download for them.</li>
+      <li>For a mining rig on Hive OS you do not need the desktop wallet on the rig, only an address to mine to.</li>
+    </ul>
+
+    <h2 id="backup">Step 2. Create and back up your wallet</h2>
+    <p>When you create a wallet, your keys are generated on your own computer. The wallet shows a recovery phrase: 24 words, each followed by a two-digit number. The numbers are part of the phrase.</p>
+    <ul>
+      <li><b>Write it on paper</b>, words and numbers, in order. Do not photograph it, do not store it in a cloud, do not type it into a website.</li>
+      <li><b>The phrase is the wallet.</b> Whoever has it can spend your QBQ. Without it, nobody can restore the wallet: not you, not the project.</li>
+      <li><b>It is not BIP-39.</b> The format is QUBIQOIN's own, and a phrase from another coin's wallet will not work here.</li>
+      <li>Choose a password for the wallet file. The password protects the file on this computer; the phrase restores the wallet anywhere.</li>
+      <li>No maintainer will ever ask for your phrase, your password or your wallet file. Anyone who asks is trying to steal from you.</li>
+    </ul>
+    <p>Before you receive anything of value, prove to yourself that the backup works: restore the wallet from the paper and check that it shows the same address.</p>
+
+    <h2 id="mine">Step 3. Start mining</h2>
+    <p>QBQ is issued only by mining. The miner runs on your CPU or GPU and is started from the wallet, to your own address.</p>
+    <ul>
+      <li><b>No pool is needed.</b> Rewards are proportional by shares, and the accounting is part of consensus.</li>
+      <li><b>Credits are not coins yet.</b> A payout becomes eligible 360 blocks after your account's first credit, is then paid from a queue, and can be spent after 100 more blocks. These are eligibility and maturity rules, not a payment timetable.</li>
+      <li><b>Know your costs.</b> The <a href="{{com}}/mining/#calculator">calculator</a> gives an expected amount with a range and your electricity cost. It does not tell you that mining pays.</li>
+    </ul>
+    <p>Details: <a href="/docs/mining/how-rewards-work/">How mining rewards work</a>. Miner flags and tuning are in the miner reference, published with the first release.</p>
+
+    <h2 id="then">After that</h2>
+    <ul>
+      <li><b>Receive and send.</b> Share your address, or a <a href="{{com}}/q-id/">Q-ID name</a> once you have one. Remember that every payment is public.</li>
+      <li><b>Check it yourself.</b> Look up your address in the <a href="{{com}}/explorer/">explorer</a>: what you see there is what everyone sees.</li>
+      <li><b>Run a DNA.</b> DNA is what QUBIQOIN Network calls a node. A Full DNA verifies everything itself. See <a href="/docs/dna/">DNA types</a>.</li>
+      <li><b>Understand the security model</b> before holding real value: <a href="/docs/post-quantum-security/">post-quantum security</a> and <a href="/security/">review status</a>.</li>
+    </ul>
+  </article>
+</div>

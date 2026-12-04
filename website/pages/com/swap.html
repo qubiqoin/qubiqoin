@@ -1,0 +1,53 @@
+<div class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">BTC/QBQ</p>
+    <h1 class="t-h1">Swap bitcoin and QBQ from your own wallet</h1>
+    <p class="t-lead">An atomic swap exchanges bitcoin for QBQ directly between two people. Either both sides get their coins or both keep what they had. No exchange holds anything, and this website takes no part in it.</p>
+  </header>
+
+  {{#prelaunch}}
+  <div class="notice warn" role="status">{{ic:info}}<div><b>Not available yet.</b> The network has not launched and no wallet has been released, so no swap can be made today. This page explains the mechanism the protocol provides for it.</div></div>
+  {{/prelaunch}}
+
+  <section class="section" aria-labelledby="how-h">
+    <div class="section-head">
+      <h2 class="t-h2" id="how-h">How a swap holds together</h2>
+      <p>Both chains lock coins under the same secret. Whoever takes one side reveals the secret that releases the other.</p>
+    </div>
+    <ol class="steps">
+      <li class="glass"><h3 class="t-h3">Lock under one hash</h3><p>Each side locks its coins in a hash time-locked contract: QBQ on QUBIQOIN, bitcoin on Bitcoin. Both contracts name the same SHA-256 hash.</p></li>
+      <li class="glass"><h3 class="t-h3">Claim reveals the secret</h3><p>A claim must show the 32-byte value behind the hash. Once one side is claimed, that value is public on a blockchain, and the other side can be claimed with it.</p></li>
+      <li class="glass"><h3 class="t-h3">Or everyone is refunded</h3><p>If someone stops, nothing is claimed. After its time lock, each side takes its own coins back with its own keys.</p></li>
+    </ol>
+  </section>
+
+  <section class="section" aria-labelledby="boundary-h">
+    <div class="grid cols-2">
+      <div class="glass pad stack">
+        <h2 class="t-h3" id="boundary-h">Where post-quantum protection ends</h2>
+        <p>On QUBIQOIN, the claim and the refund of the locked QBQ each need both signatures of PQ-DUAL-v1, ML-DSA-87 and SLH-DSA-SHAKE-256s, like every other spend.</p>
+        <p>The bitcoin in a swap is protected by Bitcoin's own rules and its elliptic-curve signatures. QUBIQOIN's signatures do not reach it. During a swap, your bitcoin is exactly as safe as bitcoin is.</p>
+        <p><a class="more" href="{{org}}/docs/post-quantum-security/#the-bitcoin-swap-boundary">The boundary, in the security model{{ic:arrow}}</a></p>
+      </div>
+      <div class="glass pad stack">
+        <h2 class="t-h3">What this site does and does not do</h2>
+        <p>Swaps are started, signed and completed in the QUBIQOIN wallet. Keys never leave it.</p>
+        <p>This website holds no coins, takes no orders and matches nobody. The <a href="/market/">market page</a> only reports offers and completed trades that a DNA has seen. DNA is what QUBIQOIN Network calls a node.</p>
+        <p>The swap module, with its exact message flow and time locks, is specified separately and is not published yet.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="handoff-h">
+    <div class="glass pad stack">
+      <h2 class="t-h2" id="handoff-h">Continue in the wallet</h2>
+      {{#prelaunch}}<p class="t-lead">When the wallet is released, swaps are started and signed in it. Until then there is nothing to hand over to.</p>{{/prelaunch}}
+      {{#launched}}<p class="t-lead">Swaps are started and signed in the wallet, never on a website.</p>{{/launched}}
+      <div class="btn-row">
+        <a class="btn btn-primary" href="{{org}}/download/">{{ic:download}}Download the wallet</a>
+        <a class="btn" href="/market/">{{ic:chart}}See the market</a>
+        <a class="btn" href="{{org}}/docs/contracts/">How the contract is built</a>
+      </div>
+    </div>
+  </section>
+</div>

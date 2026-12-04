@@ -1,0 +1,234 @@
+"""SEO metadata for qubiqoin.com and qubiqoin.org: canonical URLs, Open Graph and Twitter
+cards, JSON-LD, sitemap.xml, robots.txt, llms.txt, security.txt and the web manifest.
+
+Used by build.py. Every statement here mirrors what the pages themselves say; nothing is
+claimed in metadata that is not visible on a page.
+"""
+import datetime
+import html
+import json
+
+import pages as P
+
+KEYWORDS = ("QUBIQOIN, QBQ, post-quantum cryptocurrency, quantum-resistant coin, quantum-safe crypto, "
+            "mineable post-quantum coin, CPU and GPU mining, ML-DSA, SLH-DSA, fair launch no premine, how to mine QBQ")
+ORG_ID = P.SITES["com"]["url"] + "/#org"
+WALLET_ID = P.SITES["org"]["url"] + "/#wallet"
+OG_ALT = "QUBIQOIN. Open money. Built to endure."
+
+
+def esc(s):
+    return html.escape(str(s), quote=True)
+
+
+def url(page):
+    return P.SITES[page["site"]]["url"] + page["path"]
+
+
+def organization():
+    com = P.SITES["com"]["url"]
+    return {"@type": "Organization", "@id": ORG_ID, "name": "QUBIQOIN", "alternateName": ["QBQ", "QUBIQOIN Network"],
+            "url": com + "/", "founder": {"@type": "Person", "name": P.FOUNDER},
+            "logo": {"@type": "ImageObject", "url": com + "/assets/icons/icon-512.png", "width": 512, "height": 512},
+            "sameAs": [P.SITES["org"]["url"] + "/", P.REPO],
+            "knowsAbout": ["post-quantum cryptography", "ML-DSA", "SLH-DSA", "proof of work", "CPU and GPU mining", "UTXO"],
+            "description": "QUBIQOIN (QBQ) is a mineable, transparent, post-quantum cryptocurrency with its own network, "
+                           "the QUBIQOIN Network. It is derived from Genoryn Krypton."}
+
+
+def websites():
+    """Both domains, each a WebSite published by the one Organization."""
+    out = []
+    for key, s in P.SITES.items():
+        w = {"@type": "WebSite", "@id": s["url"] + "/#website", "name": s["name"], "url": s["url"] + "/", "inLanguage": "en",
+             "publisher": {"@id": ORG_ID}, "description": s["tagline"]}
+        if key == "com":
+            w["alternateName"] = ["QBQ", "QUBIQOIN Network"]
+        out.append(w)
+    return out
+
+
+def wallet_app(release):
+    """The wallet as SoftwareApplication. Before a release manifest exists it carries no
+    version and no download URL, and says that nothing has been published."""
+    org = P.SITES["org"]["url"]
+    app = {"@type": "SoftwareApplication", "@id": WALLET_ID, "name": "QUBIQOIN Wallet",
+           "applicationCategory": "FinanceApplication", "applicationSubCategory": "Cryptocurrency wallet and miner",
+           "operatingSystem": "Windows, Linux", "url": org + "/wallet/",
+           "license": "https://spdx.org/licenses/MIT.html", "isAccessibleForFree": True,
+           "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+           "publisher": {"@id": ORG_ID}}
+    if release:
+        app["softwareVersion"] = release["version"]
+        app["downloadUrl"] = org + "/download/"
+        app["datePublished"] = release["date"]
+    else:
+        app["creativeWorkStatus"] = "Pre-release: no version has been published yet"
+    return app
+
+
+def crumbs(page):
+    site = P.SITES[page["site"]]
+    items = [("Home", site["url"] + "/")]
+    if page["key"].startswith("doc-"):
+        items.append(("Documentation", site["url"] + "/docs/"))
+    if page["key"] != "home":
+        items.append((page["crumb"], url(page)))
+    return {"@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i + 1, "name": name, "item": href} for i, (name, href) in enumerate(items)]}
+
+
+def graph(page, ctx):
+    site = P.SITES[page["site"]]
+    u = url(page)
+    og = site["url"] + ctx["og_image"]
+    items = [organization(), *websites()]
+    kind = page["ld"]
+    base = {"@id": u + "#page", "url": u, "name": page["title"], "description": page["desc"], "inLanguage": "en",
+            "isPartOf": {"@id": site["url"] + "/#website"}, "dateModified": ctx["lastmod"](page)}
+    if kind == "FAQPage":
+        items.append({"@type": "FAQPage", **base, "mainEntity": [
+            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": ctx["plain"](a)}}
+            for q, a in ctx["faq_pairs"]]})
+    elif kind in ("TechArticle", "Article"):
+        items.append({"@type": kind, **base, "headline": page["h1"] or page["crumb"], "image": og,
+                      "author": {"@id": ORG_ID}, "publisher": {"@id": ORG_ID}, "mainEntityOfPage": u})
+    elif kind == "SoftwareApplication":
+        items.append({"@type": "WebPage", **base, "about": {"@id": WALLET_ID}})
+        items.append(wallet_app(ctx["release"]))
+    else:
+        items.append({"@type": kind, **base})
+        if page["site"] == "org" and page["key"] == "home":
+            items.append(wallet_app(ctx["release"]))
+    if page["key"] != "home" and not page["hidden"]:
+        items.append(crumbs(page))
+    return json.dumps({"@context": "https://schema.org", "@graph": items}, ensure_ascii=False, separators=(",", ":"))
+
+
+def head(page, ctx):
+    """Everything in <head> that is about the page's identity. Exactly one canonical URL."""
+    site = P.SITES[page["site"]]
+    u = url(page)
+    og = site["url"] + ctx["og_image"]
+    tw = site["url"] + ctx["twitter_image"]
+    index = not (page["stub"] or page["hidden"])
+    kind = "article" if page["ld"] in ("TechArticle", "Article") else "website"
+    tags = [
+        f'<link rel="canonical" href="{esc(u)}">',
+        '<meta name="robots" content="' + ("index, follow, max-image-preview:large, max-snippet:-1" if index else "noindex, follow") + '">',
+        f'<meta name="keywords" content="{esc(KEYWORDS)}">',
+        f'<meta name="author" content="{esc(P.FOUNDER)}">',
+        '<meta name="application-name" content="QUBIQOIN">',
+        f'<meta name="theme-color" content="{esc(ctx["theme_color"])}">',
+        '<link rel="manifest" href="/site.webmanifest">',
+        '<link rel="icon" href="/favicon.ico" sizes="any">',
+        '<link rel="icon" href="/assets/icons/favicon-32.png" type="image/png" sizes="32x32">',
+        '<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">',
+        f'<meta property="og:type" content="{kind}">',
+        f'<meta property="og:site_name" content="{esc(site["name"])}">',
+        '<meta property="og:locale" content="en_US">',
+        f'<meta property="og:url" content="{esc(u)}">',
+        f'<meta property="og:title" content="{esc(page["title"])}">',
+        f'<meta property="og:description" content="{esc(page["desc"])}">',
+        f'<meta property="og:image" content="{esc(og)}">',
+        '<meta property="og:image:width" content="1200">',
+        '<meta property="og:image:height" content="630">',
+        f'<meta property="og:image:alt" content="{esc(OG_ALT)}">',
+        '<meta name="twitter:card" content="summary_large_image">',
+        f'<meta name="twitter:title" content="{esc(page["title"])}">',
+        f'<meta name="twitter:description" content="{esc(page["desc"])}">',
+        f'<meta name="twitter:image" content="{esc(tw)}">',
+        f'<meta name="twitter:image:alt" content="{esc(OG_ALT)}">',
+        # A JSON-LD data block: not executable, so it is not an inline script under the site's CSP.
+        f'<script type="application/ld+json">{graph(page, ctx).replace("</", "<\\/")}</script>',
+    ]
+    return "\n".join(tags)
+
+
+def sitemap(site, ctx):
+    """Only real, indexable pages: no stubs and no 404."""
+    urls = ""
+    for p in P.public(site):
+        urls += (f"<url><loc>{esc(url(p))}</loc><lastmod>{ctx['lastmod'](p)}</lastmod>"
+                 f"<changefreq>{p['freq']}</changefreq><priority>{p['priority']}</priority></url>\n")
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n")
+
+
+def robots(site):
+    s = P.SITES[site]["url"]
+    return ("# Everything on this site is public. Search engines and AI assistants are welcome.\n"
+            f"# A plain-text summary for language models: {s}/llms.txt\n\n"
+            "User-agent: *\nAllow: /\n\n"
+            f"Sitemap: {s}/sitemap.xml\n")
+
+
+def security_txt(site, today):
+    s = P.SITES[site]["url"]
+    expires = today + datetime.timedelta(days=365)
+    return (f"Contact: {P.REPO}/security/advisories/new\n"
+            f"Expires: {expires.isoformat()}T00:00:00Z\n"
+            "Preferred-Languages: en\n"
+            f"Canonical: {s}/.well-known/security.txt\n"
+            f"Policy: {P.REPO}/blob/main/SECURITY.md\n")
+
+
+def manifest(site, colors):
+    s = P.SITES[site]
+    return json.dumps({
+        "name": s["name"], "short_name": "QUBIQOIN", "description": s["tagline"], "lang": "en",
+        "start_url": "/", "scope": "/", "display": "minimal-ui",
+        "background_color": colors["background"], "theme_color": colors["theme"],
+        "icons": [{"src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+                  {"src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+                  {"src": "/assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]},
+        indent=1) + "\n"
+
+
+def llms(site, launched, release):
+    """A plain-text summary for language models: what QUBIQOIN is, its status today and the
+    real pages of this site."""
+    s = P.SITES[site]
+    other = P.SITES["org" if site == "com" else "com"]
+    status = ("The network is live. Live figures are on https://qubiqoin.com/network/ and https://qubiqoin.com/explorer/."
+              if launched else
+              "Pre-launch. The QUBIQOIN Network has not launched: no coins exist, nothing can be mined, bought or sold yet.")
+    software = (f"Current release: {release['version']} ({release['date']}), listed on https://qubiqoin.org/download/."
+                if release else "No release has been published yet. There is no download.")
+    lines = [
+        f"# {s['name']}",
+        "",
+        "> QUBIQOIN (ticker QBQ) is a mineable, transparent, post-quantum cryptocurrency with its own network, the "
+        "QUBIQOIN Network. Every spend must carry two signatures, ML-DSA-87 (FIPS 204) and SLH-DSA-SHAKE-256s "
+        "(FIPS 205), both enforced by consensus, with no single-signature fallback.",
+        "",
+        "## Status",
+        "",
+        f"- {status}",
+        f"- {software}",
+        "- Review: internally reviewed, not independently audited.",
+        "- The consensus and API specifications are drafts until genesis is frozen.",
+        "",
+        "## Facts",
+        "",
+        "- Supply: 21,000,000 QBQ nominal cap (exact issuance 20,999,999.727 QBQ); 5 QBQ per block; halving every "
+        "2,100,000 blocks; 60-second block target; no premine and no founder allocation.",
+        "- Mining: KryptoHash proof of work on CPU and GPU. Rewards are proportional by shares. A payout becomes "
+        "eligible 360 blocks after an account's first credit, is then paid from a queue, and matures after 100 blocks. "
+        "These are eligibility and maturity rules, not a promise of payment at fixed intervals.",
+        "- Ledger: transparent. Amounts and addresses are public and permanent.",
+        "- Scope: one coin (QBQ). Bitcoin-style contracts only (payment, multisig, timelock, hash timelock, "
+        "inheritance, escrow) and Q-ID names such as alex.q. No tokens, no NFTs, no smart-contract platform.",
+        "- Vocabulary: a node is called a DNA (Full DNA, Light DNA, Seed DNA).",
+        "- Platforms: Windows, Linux, Hive OS. macOS and iOS: coming soon.",
+        f"- Founder: {P.FOUNDER}. Derived from Genoryn Krypton ({P.UPSTREAM}). Licence: MIT OR Apache-2.0.",
+        f"- Source code: {P.REPO}",
+        "",
+        "## Pages on this site",
+        "",
+    ]
+    for p in P.public(site):
+        lines.append(f"- [{p['crumb']}]({url(p)}): {p['desc']}")
+    lines += ["", "## The other QUBIQOIN site", "", f"- [{other['name']}]({other['url']}/): {other['tagline']} "
+              f"Its summary is at {other['url']}/llms.txt", ""]
+    return "\n".join(lines)

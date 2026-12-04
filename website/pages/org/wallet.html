@@ -1,0 +1,77 @@
+<div class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">Desktop wallet</p>
+    <h1 class="t-h1">QUBIQOIN wallet: a post-quantum desktop wallet with a miner</h1>
+    <p class="t-lead">One application for Windows and Linux that holds your keys, sends and receives QBQ, registers Q-ID names and mines. Every payment it makes is signed with two post-quantum signatures.</p>
+    <div class="btn-row">
+      <a class="btn btn-primary btn-lg" href="/download/">{{ic:download}}Download the wallet</a>
+      <a class="btn btn-lg" href="/start/">Get started</a>
+    </div>
+    <p class="t-small">{{release_line}}</p>
+  </header>
+
+  {{#prelaunch}}
+  <div class="notice warn" role="status">{{ic:info}}<div><b>Not released yet.</b> The wallet has not been published, so this page describes what its first release is specified to do, not a product you can install today. The wallet handbook is written against the released software.</div></div>
+  {{/prelaunch}}
+
+  <section class="section" aria-labelledby="does-h">
+    <div class="section-head"><h2 class="t-h2" id="does-h">What the wallet does</h2></div>
+    <div class="grid cols-3">
+      <article class="glass feature">
+        <span class="tile">{{ic:key}}</span>
+        <h3 class="t-h3">Your keys, on your device</h3>
+        <p>Keys are generated and kept on your computer in an encrypted wallet file. They are restored from a recovery phrase of 24 words, each with a two-digit number. This format is the project's own and is not BIP-39.</p>
+      </article>
+      <article class="glass feature">
+        <span class="tile">{{ic:shield}}</span>
+        <h3 class="t-h3">Two signatures per input</h3>
+        <p>Each input is signed with ML-DSA-87 and SLH-DSA-SHAKE-256s. Signing one input takes about 2 seconds, so a payment that spends several outputs takes noticeably longer than on older coins.</p>
+      </article>
+      <article class="glass feature">
+        <span class="tile">{{ic:eye}}</span>
+        <h3 class="t-h3">A public ledger, shown as it is</h3>
+        <p>QUBIQOIN is transparent. The wallet shows confirmed, immature and unconfirmed balances separately, and everything it shows can be checked in the explorer by anyone.</p>
+      </article>
+      <article class="glass feature">
+        <span class="tile">{{ic:chip}}</span>
+        <h3 class="t-h3">Mining built in</h3>
+        <p>Start mining on your CPU or GPU from the wallet. It shows mining credits, eligibility, queue position, maturity and spendable balance as separate things, because they are.</p>
+      </article>
+      <article class="glass feature">
+        <span class="tile">{{ic:tag}}</span>
+        <h3 class="t-h3">Q-ID names</h3>
+        <p>Register, renew, update and transfer names such as <code>alex.q</code>, and pay to a name: the wallet resolves it against the chain it has verified.</p>
+      </article>
+      <article class="glass feature">
+        <span class="tile">{{ic:node}}</span>
+        <h3 class="t-h3">Light by default, Full DNA if you want</h3>
+        <p>DNA is what QUBIQOIN Network calls a node. A light wallet verifies headers, proof of work and proofs instead of trusting a server, and finds its outputs with compact block filters. Running a Full DNA is optional.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="platforms-h">
+    <div class="grid cols-2">
+      <div class="glass pad stack">
+        <h2 class="t-h3" id="platforms-h">Platforms</h2>
+        <p><b>Windows</b> and <b>Linux</b> for the wallet. <b>Hive OS</b> for mining rigs.</p>
+        <p><b>macOS</b> and <b>iOS</b>: coming soon. There is no download for them, and any file claiming to be one is not from this project.</p>
+        <p>The interface is in English, with a light theme by default and a dark one on request.</p>
+      </div>
+      <div class="glass pad stack">
+        <h2 class="t-h3">Before you trust it with value</h2>
+        <p>The wallet is internally reviewed, not independently audited.</p>
+        <p>Write the recovery phrase on paper, with its numbers, and keep it offline. Anyone who has it has your coins, and nobody can restore a wallet without it.</p>
+        <p>No maintainer will ever ask for your phrase, password or wallet file. <a href="/security/">Security</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="more-h">
+    <div class="glass pad stack">
+      <h2 class="t-h3" id="more-h">Guides</h2>
+      <p>Installation steps and the wallet handbook are published with the first release, because they have to match its screens exactly.</p>
+      <div class="btn-row"><a class="btn" href="/docs/install/">Install</a><a class="btn" href="/docs/wallet-handbook/">Wallet handbook</a><a class="btn" href="/docs/post-quantum-security/">Post-quantum security</a></div>
+    </div>
+  </section>
+</div>

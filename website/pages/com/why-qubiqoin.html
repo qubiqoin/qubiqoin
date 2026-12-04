@@ -1,0 +1,52 @@
+<div class="wrap narrow">
+  <header class="page-head">
+    <p class="eyebrow">Design choices</p>
+    <h1 class="t-h1">Why QUBIQOIN: a quantum-resistant coin and its trade-offs</h1>
+    <p class="t-lead">Every design buys something and pays for it. This page lists what QUBIQOIN chooses, what each choice costs, and who should probably use something else.</p>
+  </header>
+
+  <article class="prose">
+    <h2 id="choices">Five choices</h2>
+
+    <h3>1. Quantum-safe crypto as a rule of consensus</h3>
+    <p>Every spend needs an ML-DSA-87 signature and an SLH-DSA-SHAKE-256s signature. A wallet cannot opt out, an old address type cannot linger, and no upgrade is needed later to become quantum-resistant, because nothing else was ever valid. <a href="/post-quantum/">How that works</a>.</p>
+
+    <h3>2. A transparent ledger</h3>
+    <p>Amounts and addresses are public. Anyone can add up the supply, follow a payment and check that the rules were kept, with no trust in a proof system they cannot inspect. The cost is that QUBIQOIN gives you no financial privacy.</p>
+
+    <h3>3. A fair launch with no premine</h3>
+    <p>The genesis block creates no coins. There is no premine, no founder allocation and no developer tax: every QBQ is issued to miners by a schedule of 5 QBQ per block that halves every 2,100,000 blocks, towards a nominal cap of 21,000,000.</p>
+
+    <h3>4. Mining without a mandatory pool</h3>
+    <p>QUBIQOIN is a mineable post-quantum coin for CPUs and GPUs. Rewards are proportional by shares and the accounting is done by consensus, so a small miner is credited for its work without handing control to a pool operator.</p>
+
+    <h3>5. One coin and a small contract language</h3>
+    <p>There are no tokens, no NFTs and no smart-contract platform. Contracts are Bitcoin-style policies: payment, multisig, timelock, hash timelock, inheritance and escrow. Every branch of every policy needs signatures, so there is little to get wrong. Readable names are provided by Q-ID, inside consensus.</p>
+
+    <h2 id="costs">What these choices cost</h2>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th scope="col">Choice</th><th scope="col">What you get</th><th scope="col">What you pay</th></tr></thead>
+      <tbody>
+        <tr><td data-label="Choice">Two post-quantum signatures</td><td data-label="What you get">A spend that survives the break of one signature family</td><td data-label="What you pay">About 37 kB per single-signer input, at most 113 such inputs per block, about 2 seconds to sign each one</td></tr>
+        <tr><td data-label="Choice">Transparent ledger</td><td data-label="What you get">Supply and payments anyone can verify</td><td data-label="What you pay">No privacy: balances and payment history are public and permanent</td></tr>
+        <tr><td data-label="Choice">No premine</td><td data-label="What you get">Nobody starts with coins they did not mine</td><td data-label="What you pay">No treasury: development is not funded by the protocol</td></tr>
+        <tr><td data-label="Choice">Proof of work</td><td data-label="What you get">Open participation, issuance by measurable work</td><td data-label="What you pay">Electricity, and security that depends on how widely mining is spread</td></tr>
+        <tr><td data-label="Choice">Small contract language</td><td data-label="What you get">Few ways for a contract to fail</td><td data-label="What you pay">No programmable applications on chain</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="not-for">Who it is not for</h2>
+    <ul>
+      <li>If you need private payments, QUBIQOIN is the wrong tool.</li>
+      <li>If you need thousands of transactions per second, it is the wrong tool.</li>
+      <li>If you want to issue tokens or deploy applications, it is the wrong tool.</li>
+      <li>If you need software that has passed an independent audit, wait: QUBIQOIN is internally reviewed, not independently audited.</li>
+    </ul>
+
+    <h2 id="status">Where the project stands</h2>
+    {{#prelaunch}}<p><b>Pre-launch.</b> The QUBIQOIN Network has not launched, and the consensus specification is a draft that is frozen only when the genesis block is built. Nothing on this page describes software you can run today.</p>{{/prelaunch}}
+    {{#launched}}<p>The network is running. Its state is on the <a href="/network/">network page</a>.</p>{{/launched}}
+    <p>QUBIQOIN is derived from the open-source project Genoryn Krypton and keeps its proof of work, reward rules and emission schedule. What it replaces, and why, is on the <a href="/about/">About</a> page.</p>
+    <p class="btn-row"><a class="btn btn-primary" href="{{org}}/docs/start-here/">Start with the documentation</a><a class="btn" href="/faq/">Questions and answers</a></p>
+  </article>
+</div>

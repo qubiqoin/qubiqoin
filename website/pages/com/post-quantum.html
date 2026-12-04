@@ -1,0 +1,49 @@
+<div class="wrap narrow">
+  <header class="page-head">
+    <p class="eyebrow">PQ-DUAL-v1</p>
+    <h1 class="t-h1">Post-quantum security: ML-DSA and SLH-DSA on every spend</h1>
+    <p class="t-lead">QUBIQOIN is a post-quantum cryptocurrency by rule, not by option. To spend QBQ you need two signatures from two different families of quantum-safe crypto, and every DNA refuses a spend that carries only one. DNA is what QUBIQOIN Network calls a node.</p>
+  </header>
+
+  <article class="prose">
+    <h2 id="threat">What a quantum computer would break</h2>
+    <p>Most cryptocurrencies authorise spending with elliptic-curve signatures. A large enough quantum computer running Shor's algorithm could compute a private key from a public key, and so spend coins it does not own. Nobody has built such a machine. Nobody can say when one will exist either, and coins are meant to be held for a long time.</p>
+    <p>Hash functions are affected far less: Grover's algorithm gives at most a quadratic speed-up, which a 256-bit hash absorbs. Proof-of-work mining adjusts its difficulty to whatever hardware exists.</p>
+
+    <h2 id="rule">The rule: two signatures, both required</h2>
+    <p>Every input of every QUBIQOIN transaction is authorised by PQ-DUAL-v1. One participant signs the same 32-byte message twice:</p>
+    <ul>
+      <li><b>ML-DSA-87</b>, standardised by NIST as <a href="https://csrc.nist.gov/pubs/fips/204/final">FIPS 204</a>. Its security rests on lattice problems.</li>
+      <li><b>SLH-DSA-SHAKE-256s</b>, standardised by NIST as <a href="https://csrc.nist.gov/pubs/fips/205/final">FIPS 205</a>. Its security rests only on hash functions.</li>
+    </ul>
+    <p>The authorisation is valid only if the ML-DSA signature verifies <em>and</em> the SLH-DSA signature verifies. The consensus specification says it without room for interpretation: there is no mode, flag, version or error path in which one component is sufficient. There is no single-signature fallback, and no elliptic-curve signature anywhere in a spend.</p>
+    <p>Why two? They rest on different mathematics. If a weakness is found in lattice-based signatures, the hash-based signature still stands, and the other way round. An attacker has to break both.</p>
+
+    <h2 id="cost">What it costs</h2>
+    <p>Post-quantum signatures are large, and the hash-based one is slow to produce. These are measurements made for this project on two machines, one run each, not estimates:</p>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th scope="col">Quantity</th><th scope="col" class="num">Measured</th></tr></thead>
+      <tbody>
+        <tr><td data-label="Quantity">ML-DSA-87 public key and signature</td><td data-label="Measured" class="num">2,592 and 4,627 bytes</td></tr>
+        <tr><td data-label="Quantity">SLH-DSA-SHAKE-256s public key and signature</td><td data-label="Measured" class="num">64 and 29,792 bytes</td></tr>
+        <tr><td data-label="Quantity">One single-signer input</td><td data-label="Measured" class="num">about 37 kB</td></tr>
+        <tr><td data-label="Quantity">Such inputs in a 4 MiB block, at most</td><td data-label="Measured" class="num">113</td></tr>
+        <tr><td data-label="Quantity">Signing one input</td><td data-label="Measured" class="num">about 2 seconds</td></tr>
+        <tr><td data-label="Quantity">Verifying one input</td><td data-label="Measured" class="num">about 2.3 to 4 ms</td></tr>
+      </tbody>
+    </table></div>
+    <p>The consequence is plain: QUBIQOIN transactions are big and its throughput is modest. That is the price of this rule, and the project states it instead of hiding it. The benchmark report with its method and its limits is in the repository under <code>docs/benchmarks/pq-dual-v1</code>.</p>
+
+    <h2 id="not">What it does not protect</h2>
+    <ul>
+      <li><b>It is not a guarantee for all time.</b> Both algorithms are standards designed against the known quantum attacks. Neither is proven secure, and future analysis can change the picture.</li>
+      <li><b>The bitcoin side of a swap.</b> In a BTC/QBQ atomic swap, bitcoin is protected by Bitcoin's own signatures. See <a href="/swap/">how swaps work</a>.</li>
+      <li><b>Mistakes in software.</b> A correct algorithm can be implemented wrongly. QUBIQOIN is internally reviewed, not independently audited.</li>
+      <li><b>Your device and your recovery phrase.</b> No signature scheme helps if someone copies your keys.</li>
+      <li><b>Privacy.</b> Signatures prove who may spend. They hide nothing: amounts and addresses on QUBIQOIN are public.</li>
+    </ul>
+
+    <h2 id="more">Read the exact rules</h2>
+    <p>The key bundle, the message that is signed, the context strings and the validation order are in the technical page <a href="{{org}}/docs/post-quantum-security/">PQ-DUAL-v1: the post-quantum security model</a>. The reasons for choosing this design over a lighter one are on <a href="/why-qubiqoin/">Why QUBIQOIN</a>.</p>
+  </article>
+</div>

@@ -1,0 +1,52 @@
+<div class="wrap narrow">
+  <header class="page-head">
+    <p class="eyebrow">Q-ID</p>
+    <h1 class="t-h1">Q-ID: readable names for QUBIQOIN addresses</h1>
+    <p class="t-lead">A Q-ID is a name such as <code>alex.q</code> that resolves to an address. It is a record in consensus, owned by a key. It is not a token, and no company can take it away.</p>
+  </header>
+
+  <section class="section tight" aria-labelledby="look-h">
+    <div class="glass pad stack">
+      <h2 class="t-h3" id="look-h">Look a name up</h2>
+      <form class="lookup" id="qidForm" action="/q-id/" method="get" role="search">
+        <label class="sr-only" for="qidName">Name to look up, with or without .q</label>
+        <input id="qidName" name="name" type="search" placeholder="alex.q" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40">
+        <button class="btn btn-primary" type="submit">{{ic:search}}<span>Look up</span></button>
+      </form>
+      <p class="field-hint">3 to 32 characters: <code>a-z</code>, <code>0-9</code> and single hyphens inside the name.</p>
+      <div id="qidOut" aria-live="polite">
+        {{#prelaunch}}<p class="muted">Pre-launch: no name exists yet, so a lookup answers &ldquo;Network data unavailable&rdquo;.</p>{{/prelaunch}}
+      </div>
+    </div>
+  </section>
+
+  <article class="prose">
+    <h2 id="what">What a name is</h2>
+    <p>For every name the chain holds at most one record: who owns it, which address it resolves to, and when it expires. Wallet software accepts a name wherever an address is accepted: it resolves the name against the chain it has verified and reports the address it resolved to.</p>
+    <p>Names are plain on purpose: lower-case letters, digits and hyphens, nothing else. There is no upper case and no Unicode, so two names that look the same are the same.</p>
+
+    <h2 id="register">Registering</h2>
+    <p>Registration takes two steps, so that nobody watching the network can take a name out from under you. First you publish a commitment that hides the name. At least 6 blocks later, and within 4,320 blocks, you reveal it and the name is yours. The commitment binds your own key, so a revealed registration cannot be replayed for someone else.</p>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th scope="col">Name length</th><th scope="col" class="num">Fee to register or renew</th></tr></thead>
+      <tbody>
+        <tr><td data-label="Name length">3 characters</td><td data-label="Fee" class="num">50 QBQ</td></tr>
+        <tr><td data-label="Name length">4 characters</td><td data-label="Fee" class="num">10 QBQ</td></tr>
+        <tr><td data-label="Name length">5 characters or more</td><td data-label="Fee" class="num">1 QBQ</td></tr>
+      </tbody>
+    </table></div>
+    <p>The fee is part of the transaction fee and goes to the mining reward pool. Q-ID creates no coins and pays nobody in particular.</p>
+
+    <h2 id="keep">Keeping, changing and selling</h2>
+    <ul>
+      <li><b>Renew.</b> A registration lasts 525,600 blocks, about a year at the 60-second target. After expiry there is a grace period of 43,200 blocks, about 30 days, in which only the owner can renew.</li>
+      <li><b>Update.</b> The owner can point the name at another address at any time.</li>
+      <li><b>Transfer or sell.</b> A sale is a single transaction that pays the seller and names the buyer as owner. Either all of it happens or none of it.</li>
+    </ul>
+    <p>Every change spends the record, so it needs the owner's two post-quantum signatures like any other spend. There is no other authority over names.</p>
+
+    <h2 id="when">When names open</h2>
+    <p>On mainnet, registration opens at block 1,440, about a day after launch at the target block time. Before that height a lookup answers &ldquo;Opening soon&rdquo;.</p>
+    <p class="btn-row"><a class="btn" href="{{org}}/docs/q-id/">Q-ID reference</a><a class="btn" href="/market/#names">Name market</a></p>
+  </article>
+</div>

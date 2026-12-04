@@ -1,0 +1,51 @@
+/* /q-id/: look a name up with GET /v1/name/{name}. The name typed by the visitor is validated
+   against the consensus rule before it is sent, and everything the API returns is escaped. */
+import { config, get, html, setHTML, bareName, isAddress, fmtInt, qbq } from "./api.js";
+
+const form = document.getElementById("qidForm");
+const out = document.getElementById("qidOut");
+
+const STATE = {
+  available: ["Available", "ok", "Nobody holds this name. It can be registered from the wallet."],
+  active: ["Active", "ok", "The name is registered and resolves to its target address."],
+  grace: ["In grace", "warn", "The name has expired and no longer resolves. Only its owner can renew it until the grace period ends."],
+  opening_soon: ["Opening soon", "info", "Registration has not opened on this network yet."],
+};
+
+function addr(a) { return isAddress(a) ? html`<a class="mono addr" href="/explorer/#/address/${a}">${a}</a>` : html`<span class="mono">${String(a ?? "")}</span>`; }
+
+async function look(text) {
+  const name = bareName(text);
+  if (!name) {
+    setHTML(out, html`<div class="notice warn" role="status"><div><b>That is not a possible name.</b> A name is 3 to 32 characters from <code>a-z</code>, <code>0-9</code> and <code>-</code>. It does not start or end with a hyphen and has no double hyphen. Type it with or without <code>.q</code>.</div></div>`);
+    return;
+  }
+  setHTML(out, html`<div class="state-box" role="status" aria-busy="true"><span class="skel state-skel">Loading</span></div>`);
+  const r = await get("/v1/name/" + name);
+  if (r.state !== "ok") {
+    const text2 = r.state === "invalid" || r.state === "not_found"
+      ? "The DNA refused this name."
+      : config.launched ? "The DNA that serves this site did not answer. Try again in a moment."
+        : "Pre-launch: the QUBIQOIN Network has not launched, so no name can be looked up yet. On mainnet, Q-ID registration opens at block 1,440.";
+    setHTML(out, html`<div class="state-box" role="status"><h3 class="t-h3">${r.state === "invalid" || r.state === "not_found" ? "Name not accepted" : "Network data unavailable"}</h3><p>${text2}</p></div>`);
+    return;
+  }
+  const d = r.data, st = STATE[d.state] || [String(d.state ?? "Unknown").slice(0, 30), "", ""];
+  setHTML(out, html`<section class="glass qid-result" aria-label="Result for ${name}.q">
+    <div class="card-head"><h3 class="t-h3">${name}.q</h3><span class="pill ${st[1]}">${st[0]}</span></div>
+    <p>${st[2]}</p>
+    <dl class="kv">
+      ${d.owner ? html`<div><dt>Owner</dt><dd>${addr(d.owner)}</dd></div>` : ""}
+      ${d.target ? html`<div><dt>Resolves to</dt><dd>${addr(d.target)}</dd></div>` : ""}
+      ${Number.isSafeInteger(d.registered) ? html`<div><dt>Registered in block</dt><dd>${fmtInt(d.registered)}</dd></div>` : ""}
+      ${Number.isSafeInteger(d.expiry) ? html`<div><dt>Expires after block</dt><dd>${fmtInt(d.expiry)}</dd></div>` : ""}
+      ${d.fee_to_register !== undefined && d.fee_to_register !== null ? html`<div><dt>Fee to register</dt><dd>${qbq(d.fee_to_register)}</dd></div>` : ""}
+    </dl>
+    <p><a href="/explorer/#/name/${name}">Open ${name}.q in the explorer</a></p></section>`);
+}
+
+if (form && out) {
+  form.addEventListener("submit", (e) => { e.preventDefault(); look(document.getElementById("qidName").value); });
+  const q = new URLSearchParams(location.search).get("name");
+  if (q) { document.getElementById("qidName").value = q.slice(0, 40); look(q.slice(0, 40)); }
+}

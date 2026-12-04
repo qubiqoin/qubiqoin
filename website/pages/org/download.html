@@ -1,0 +1,41 @@
+<div class="wrap narrow">
+  <header class="page-head">
+    <p class="eyebrow">Download</p>
+    <h1 class="t-h1">Download QUBIQOIN for Windows, Linux and Hive OS</h1>
+    <p class="t-lead">Official files only, each listed from the signed release manifest with its checksums. If a file is not on this page, it is not an official QUBIQOIN download.</p>
+  </header>
+
+  <section class="section tight stack" aria-label="Downloads">
+    {{downloads}}
+  </section>
+
+  <section class="section tight prose" aria-labelledby="verify-h">
+    <h2 id="verify-h">Check what you downloaded</h2>
+    <p>Before you run a file, compute its SHA-256 and compare it with the checksum shown next to the file on this page. They must match exactly, character for character.</p>
+    <pre class="code-block"><code>Windows (PowerShell):   Get-FileHash .\the-file-you-downloaded -Algorithm SHA256
+Linux:                  sha256sum the-file-you-downloaded</code></pre>
+    <p>If they differ, do not run the file. Download it again from this page, and if it still differs, <a href="/security/">report it</a>.</p>
+
+    <h2 id="manifest">Where this list comes from</h2>
+    <p>Every release is described by one small file, the release manifest: the version, and for each file its exact name, size, SHA-256 and SHA3-256. The manifest is signed with the project's release key, and the signature counts only if both of its parts verify: ML-DSA-87 and SLH-DSA-SHAKE-256s.</p>
+    <p>This page is generated from that manifest. The build of this site checks the signature with the project's own release tool before it reads a single field, and it stops instead of listing a file it could not verify. Download addresses are built from the signed version and file name. You can repeat the check yourself with the same tool:</p>
+    <pre class="code-block"><code>qubiqoin-release verify --public release-key.pub --manifest qubiqoin-mainnet.manifest --sig qubiqoin-mainnet.manifest.sig --asset the-file-you-downloaded</code></pre>
+    <p>The release key is not part of consensus. It cannot create coins, move anybody's coins or change the rules of the network. The wallet's automatic update trusts it, and can be switched to notify only.</p>
+
+    <h2 id="platforms">Platforms</h2>
+    <ul>
+      <li><b>Windows</b> and <b>Linux:</b> the desktop wallet, the miner and the DNA software. DNA is what QUBIQOIN Network calls a node.</li>
+      <li><b>Hive OS:</b> a miner package for rigs.</li>
+      <li><b>macOS</b> and <b>iOS:</b> coming soon. No file exists for them yet.</li>
+    </ul>
+
+    <h2 id="safety">Stay safe</h2>
+    <ul>
+      <li>The software is internally reviewed, not independently audited.</li>
+      <li>The Windows installer is not signed with a Windows code-signing certificate, so Windows will warn about an unknown publisher. The checksum above is how you know the file is the right one.</li>
+      <li>No maintainer will ever ask for your recovery phrase, password or wallet file.</li>
+      <li>The source code is at <a href="{{repo}}" rel="noopener">github.com/qubiqoin/qubiqoin</a>, under MIT OR Apache-2.0. You can build everything yourself.</li>
+    </ul>
+    <p>Step-by-step installation is in the <a href="/docs/install/">install guide</a>, which is published with the first release.</p>
+  </section>
+</div>

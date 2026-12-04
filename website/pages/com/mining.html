@@ -1,0 +1,136 @@
+<div class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">KryptoHash proof of work</p>
+    <h1 class="t-h1">How to mine QBQ on a CPU or GPU</h1>
+    <p class="t-lead">QUBIQOIN is a mineable post-quantum coin. Mining runs on ordinary processors and graphics cards, rewards are proportional by shares, and the protocol itself does the accounting a pool would do.</p>
+  </header>
+
+  {{#prelaunch}}
+  <div class="notice warn" role="status">{{ic:info}}<div><b>Mining has not started.</b> The network has not launched and no miner has been released. The calculator below already works with numbers you type in; its live inputs read &ldquo;unavailable&rdquo; until the network exists.</div></div>
+  {{/prelaunch}}
+
+  <section class="section" aria-labelledby="works-h">
+    <div class="section-head">
+      <h2 class="t-h2" id="works-h">How mining works here</h2>
+    </div>
+    <div class="grid cols-3">
+      <article class="glass feature">
+        <span class="tile">{{ic:chip}}</span>
+        <h3 class="t-h3">CPU and GPU mining</h3>
+        <p>KryptoHash is a memory-hard proof of work. Each hash reads from a dataset that starts at 2 GiB and grows by 4 MiB per epoch of 16,384 blocks, up to 12 GiB. Blocks target 60 seconds; difficulty adjusts every block.</p>
+      </article>
+      <article class="glass feature">
+        <span class="tile">{{ic:scale}}</span>
+        <h3 class="t-h3">Proportional by shares</h3>
+        <p>A share is a hash that meets a target 32 times easier than a block's. Every block adds its subsidy and fees to a reward pool, and each share credits its miner a slice of it, whoever finds the block.</p>
+      </article>
+      <article class="glass feature">
+        <span class="tile">{{ic:people}}</span>
+        <h3 class="t-h3">No pool required</h3>
+        <p>Credits are kept by consensus, per payout address. A small miner is credited in proportion to its work without joining anyone, and no operator can withhold a payout.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="calculator" aria-labelledby="calc-h">
+    <div class="section-head">
+      <p class="eyebrow">Calculator</p>
+      <h2 class="t-h2" id="calc-h">QBQ mining calculator</h2>
+      <p>An expected amount with an honest range. Mining is probabilistic: the range comes from a Poisson model of the shares you would find, and reality is wider than the model. This is arithmetic, not advice, and it makes no statement about whether mining pays for its electricity. The live inputs are read from one DNA; DNA is what QUBIQOIN Network calls a node.</p>
+    </div>
+    <div class="glass calc">
+      <form class="calc-form" id="calcForm" novalidate>
+        <fieldset>
+          <legend>Your miner</legend>
+          <div class="field">
+            <label for="cDevice">Device</label>
+            <select id="cDevice" disabled><option value="">No measured devices yet</option></select>
+            <span class="field-hint" id="cDeviceHint">Device figures are added only from measurements with a named source. Until then, enter your own hashrate.</span>
+          </div>
+          <div class="field">
+            <label for="cHash">Your hashrate</label>
+            <div class="with-unit">
+              <input id="cHash" type="text" inputmode="decimal" autocomplete="off" placeholder="measured by your miner" aria-describedby="cHashHint">
+              <select id="cUnit" aria-label="Unit of your hashrate"><option>H/s</option><option>kH/s</option><option selected>MH/s</option><option>GH/s</option></select>
+            </div>
+            <span class="field-hint" id="cHashHint">Use the figure your own miner reports.</span>
+          </div>
+          <div class="field">
+            <label for="cPower">Power draw, in watts</label>
+            <input id="cPower" type="text" inputmode="decimal" autocomplete="off" placeholder="at the wall">
+          </div>
+          <div class="field">
+            <label for="cPrice">Electricity price, in USD per kWh</label>
+            <input id="cPrice" type="text" inputmode="decimal" autocomplete="off" placeholder="from your bill">
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Network <span class="pill" id="cLiveState">{{#prelaunch}}Pre-launch: no live data{{/prelaunch}}{{#launched}}Live data unavailable{{/launched}}</span></legend>
+          <div class="field">
+            <label for="cNet">Network hashrate</label>
+            <div class="with-unit">
+              <input id="cNet" type="text" inputmode="decimal" autocomplete="off" aria-describedby="cNetHint">
+              <select id="cNetUnit" aria-label="Unit of the network hashrate"><option>H/s</option><option>kH/s</option><option selected>MH/s</option><option>GH/s</option><option>TH/s</option></select>
+            </div>
+            <span class="field-hint" id="cNetHint">The live network hashrate is unavailable. Enter one by hand to calculate.</span>
+          </div>
+          <dl class="calc-live" aria-label="Live inputs from the network">
+            <div><dt>Height</dt><dd data-live="height">unavailable</dd></div>
+            <div><dt>Difficulty</dt><dd data-live="difficulty">unavailable</dd></div>
+            <div><dt>Network hashrate</dt><dd data-live="hashrate">unavailable</dd></div>
+            <div><dt>Average block time</dt><dd data-live="block_time">unavailable</dd></div>
+            <div><dt>Current subsidy</dt><dd data-live="subsidy">unavailable</dd></div>
+            <div><dt>Recent fees</dt><dd data-live="fees">unavailable</dd></div>
+          </dl>
+        </fieldset>
+      </form>
+      <div class="calc-out" id="calcOut" aria-live="polite">
+        <p class="calc-empty">The calculator needs JavaScript. With it, enter your hashrate and a network hashrate to see an expected amount and its range.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="payouts" aria-labelledby="stages-h">
+    <div class="section-head">
+      <p class="eyebrow">From a share to spendable QBQ</p>
+      <h2 class="t-h2" id="stages-h">Payout stages: eligibility, queue, maturity</h2>
+      <p>These are rules about block counts. They say when a payout may happen and when it may be spent. They are not a promise of a payment every six hours.</p>
+    </div>
+    <ol class="stages">
+      <li class="glass">
+        <p class="t-label">1. Eligibility</p>
+        <p class="stage-n">360 <small>blocks</small></p>
+        <p>Your credits build up in an account. The account becomes eligible for payout 360 blocks after its first credit since the last payout. At the 60-second target that is about six hours, but blocks arrive irregularly.</p>
+      </li>
+      <li class="glass">
+        <p class="t-label">2. Queue</p>
+        <p class="stage-n">64 <small>accounts per block</small></p>
+        <p>Eligible accounts are paid in full, oldest first, at most 64 in each block. With many miners an eligible account can wait in this queue for some blocks.</p>
+      </li>
+      <li class="glass">
+        <p class="t-label">3. Maturity</p>
+        <p class="stage-n">100 <small>blocks</small></p>
+        <p>A payout is a reward output created by consensus. It can be spent 100 blocks after the block that paid it, about 100 minutes at the target. Until then it is shown as immature.</p>
+      </li>
+    </ol>
+    <p class="t-small">The full rules, with what is still an open question, are in <a href="{{org}}/docs/mining/how-rewards-work/">How mining rewards work</a>. These figures are the mainnet values of the draft consensus specification.</p>
+  </section>
+
+  <section class="section" aria-labelledby="start-h">
+    <div class="grid cols-2">
+      <div class="glass pad stack">
+        <h2 class="t-h3" id="start-h">How to start mining QBQ</h2>
+        {{#prelaunch}}<p>You cannot start yet. When the first release is published, mining starts from the wallet: download it, create and back up a wallet, then start the miner on your CPU or GPU.</p>{{/prelaunch}}
+        {{#launched}}<p>Download the wallet, create and back up a wallet, then start the miner on your CPU or GPU.</p>{{/launched}}
+        <p>Platforms: Windows, Linux and Hive OS. The exact steps and miner flags are documented with the release they belong to.</p>
+        <div class="btn-row"><a class="btn btn-primary" href="{{org}}/start/">Get started</a><a class="btn" href="{{org}}/download/">{{ic:download}}Downloads</a></div>
+      </div>
+      <div class="glass pad stack">
+        <h2 class="t-h3">What this page will not tell you</h2>
+        <p>It lists no device hashrates, because none has been measured for QUBIQOIN with a source that can be named.</p>
+        <p>It does not say what QBQ is worth unless the internal market has a reference price backed by sufficient verified trades, and it never says what QBQ will be worth.</p>
+        <p>It does not say that mining covers your costs. Only your own hardware, electricity price and the network's hashrate decide that.</p>
+      </div>
+    </div>
+  </section>
+</div>

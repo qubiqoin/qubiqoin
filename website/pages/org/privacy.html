@@ -1,0 +1,41 @@
+<div class="wrap narrow">
+  <header class="page-head">
+    <p class="eyebrow">Privacy</p>
+    <h1 class="t-h1">Privacy on these sites, and on the blockchain</h1>
+    <p class="t-lead">Two different things are true and should not be confused. These websites collect almost nothing about you. The QUBIQOIN blockchain, on the other hand, is public and permanent.</p>
+  </header>
+
+  <article class="prose">
+    <h2 id="sites">These websites: qubiqoin.com and qubiqoin.org</h2>
+    <ul>
+      <li><b>No cookies.</b> The sites set none.</li>
+      <li><b>No analytics.</b> There is no tracking script, no pixel, no fingerprinting and no advertising.</li>
+      <li><b>No third parties.</b> Fonts, scripts, styles and images are served from the site itself. Nothing is loaded from another company's servers.</li>
+      <li><b>No account.</b> There is nothing to sign up for and no form that sends personal data.</li>
+    </ul>
+    <h3>What does get stored or sent</h3>
+    <ul>
+      <li><b>Your theme choice.</b> If you switch between light and dark, the choice is kept in your browser's local storage under the name <code>qbq-theme</code>. It stays on your device. When you follow a link from one of the two sites to the other, the choice travels as <code>?theme=light</code> or <code>?theme=dark</code> in that link and is removed from the address again.</li>
+      <li><b>Requests for live data.</b> Pages that show network figures ask the project's API host for them. Like any web server, that host and the one serving these pages see your IP address and the address you requested, and may keep ordinary server logs for operating and protecting the service.</li>
+      <li><b>What you search for.</b> If you look up an address, a transaction or a name in the explorer, that lookup is sent to the API host, which therefore learns that someone at your IP address was interested in it. To avoid that, run your own DNA and ask it instead. DNA is what QUBIQOIN Network calls a node.</li>
+    </ul>
+
+    <h2 id="chain">The blockchain: public and permanent</h2>
+    <p>QUBIQOIN is a transparent chain. This is a property of the protocol, not a setting.</p>
+    <ul>
+      <li><b>Amounts and addresses are public.</b> Every payment shows the outputs it spends, the addresses it pays and how much.</li>
+      <li><b>Balances are public.</b> Anyone can compute the balance and full history of any address.</li>
+      <li><b>Mining is public.</b> Credits and payouts are recorded per payout address.</li>
+      <li><b>Names are public.</b> A Q-ID name, its owner address and the address it resolves to are visible to everyone.</li>
+      <li><b>Data outputs are public.</b> Up to 80 bytes that someone writes into a transaction can be read by all.</li>
+      <li><b>It is permanent.</b> What is in a confirmed block cannot be edited or deleted by anyone, including the project. There is no way to honour a request to remove it.</li>
+    </ul>
+    <p>An address is not a name, and one person can use many addresses. But addresses can be linked to each other by how they are used, and to a person by anyone who learns that an address is theirs: someone you paid, an exchange, a published name. Do not use QUBIQOIN expecting financial privacy.</p>
+
+    <h2 id="network">The network: peers see your IP address</h2>
+    <p>A wallet or DNA that connects to the QUBIQOIN Network is seen by the peers it connects to, with its IP address, as on any internet connection. A DNA that accepts connections also publishes how to reach it, so that others can. The network map on these sites shows no address, but that protects only against people who read the map, not against someone who takes part in the network. Tor support is planned and does not exist yet.</p>
+
+    <h2 id="contact">Questions</h2>
+    <p>These sites are part of the open-source repository. If something on them does not match this page, that is a bug: please report it in the <a href="{{repo}}/issues" rel="noopener">issue tracker on GitHub</a>.</p>
+  </article>
+</div>

@@ -1,0 +1,45 @@
+<div class="wrap narrow">
+  <header class="page-head">
+    <p class="eyebrow">About</p>
+    <h1 class="t-h1">About QUBIQOIN</h1>
+    <p class="t-lead">QUBIQOIN (QBQ) is a mineable, transparent, post-quantum cryptocurrency with its own network, the QUBIQOIN Network. This page says who started it, what it is built from and what nobody controls.</p>
+  </header>
+
+  <article class="prose">
+    <h2 id="founder">Founder</h2>
+    <p>QUBIQOIN was founded by <b>{{founder}}</b>.</p>
+    <p>A founder is not an owner. The founder holds no premine and no allocation, because the protocol has none to give, and has no key that the network obeys.</p>
+
+    <h2 id="derivation">Derivation</h2>
+    <p>QUBIQOIN is derived from Genoryn Krypton (<a href="{{upstream}}" rel="noopener">{{upstream}}</a>), an open-source project. The upstream authorship and both licences are retained. The names &ldquo;Genoryn&rdquo; and &ldquo;Genoryn Krypton&rdquo; belong to that project; they appear here as attribution only and do not imply that its authors endorse QUBIQOIN.</p>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th scope="col">Part</th><th scope="col">In QUBIQOIN</th></tr></thead>
+      <tbody>
+        <tr><td data-label="Part">KryptoHash proof of work, share rewards, emission schedule, difficulty adjustment, header MMR for light clients</td><td data-label="In QUBIQOIN">Kept, following the upstream rules</td></tr>
+        <tr><td data-label="Part">The upstream shielded transaction system</td><td data-label="In QUBIQOIN">Replaced by a transparent UTXO ledger in which every spend is authorised by PQ-DUAL-v1: ML-DSA-87 and SLH-DSA-SHAKE-256s</td></tr>
+        <tr><td data-label="Part">Tokens and assets, translations</td><td data-label="In QUBIQOIN">Removed. One coin, English only</td></tr>
+        <tr><td data-label="Part">Q-ID names, a Bitcoin-Core-style RPC for integrators, a transparent explorer</td><td data-label="In QUBIQOIN">Added</td></tr>
+        <tr><td data-label="Part">Names, logos and artwork</td><td data-label="In QUBIQOIN">Original. No upstream marks are reused</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="licence">Licences</h2>
+    <p>The code is licensed under <b>MIT OR Apache-2.0</b>, at your option. The fonts on these sites (Inter, Space Grotesk and JetBrains Mono) are under the SIL Open Font License and are served from this site, not from a third party.</p>
+
+    <h2 id="control">What nobody controls</h2>
+    <ul>
+      <li>There is no admin key. No key can mint, freeze, confiscate or reverse.</li>
+      <li>There is no founder checkpoint. DNA is what QUBIQOIN Network calls a node, and the first Seed DNA is a starting address for finding peers, not an authority.</li>
+      <li>A rule change activates only when miners signal for it. No key held by anyone can activate, block or alter a rule.</li>
+      <li>Existing outputs keep the conditions they were created with.</li>
+    </ul>
+
+    <h2 id="status">Status</h2>
+    {{#prelaunch}}<p><b>Pre-launch.</b> The QUBIQOIN Network has not launched. The consensus and API specifications are drafts until the genesis block is built.</p>{{/prelaunch}}
+    {{#launched}}<p>The network is running. Its state is on the <a href="/network/">network page</a>.</p>{{/launched}}
+    <p>QUBIQOIN is internally reviewed, not independently audited. See <a href="{{org}}/security/">Security</a> for what that means and how to report a problem.</p>
+
+    <h2 id="source">Source and contact</h2>
+    <p>Everything is developed in the open at <a href="{{repo}}" rel="noopener">github.com/qubiqoin/qubiqoin</a>. The official channels are listed on the <a href="{{org}}/community/">community page</a>; there are no others.</p>
+  </article>
+</div>

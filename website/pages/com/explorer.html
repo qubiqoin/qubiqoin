@@ -1,0 +1,26 @@
+<div class="wrap">
+  <div class="ex-top">
+    <h1 class="t-h1">QUBIQOIN Explorer</h1>
+    <p class="t-small">Blocks, transactions, addresses and Q-ID names of the QUBIQOIN Network. QUBIQOIN is a transparent chain: amounts and addresses are public, and everything here can be checked by anyone who runs a DNA. DNA is what QUBIQOIN Network calls a node.</p>
+    <form class="ex-search" id="exSearch" role="search" action="/explorer/" method="get">
+      <label class="sr-only" for="exQ">Search by block height, block hash, transaction id, address or name.q</label>
+      <input id="exQ" name="q" type="search" placeholder="Height, hash, transaction id, address or name.q" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200">
+      <button class="btn btn-primary" type="submit">{{ic:search}}<span>Search</span></button>
+    </form>
+    <nav class="ex-tabs" id="exTabs" aria-label="Explorer views">
+      <a href="#/" data-route="home">Latest blocks</a>
+      <a href="#/richlist" data-route="richlist">Rich list</a>
+      <a href="#/distribution" data-route="distribution">Distribution</a>
+      <a href="#/mining" data-route="mining">Mining statistics</a>
+      <a href="#/dna" data-route="dna">DNA statistics</a>
+      <a href="#/security" data-route="security">Network security</a>
+    </nav>
+  </div>
+  <div id="view">
+    <div class="state-box" role="status">
+      <h2 class="t-h3">Network data unavailable</h2>
+      {{#prelaunch}}<p>Pre-launch: the QUBIQOIN Network has not launched, so there are no blocks, transactions or addresses to show yet. When a DNA answers, this page fills in by itself.</p>{{/prelaunch}}
+      {{#launched}}<p>The explorer reads live data with JavaScript. If this message stays, the DNA that serves this site did not answer, or scripts are turned off in your browser.</p>{{/launched}}
+    </div>
+  </div>
+</div>
