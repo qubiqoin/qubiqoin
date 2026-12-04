@@ -318,7 +318,9 @@ the interoperability rule for wallets and services, kept here so there is one
 definition.
 
 A Q-ID name is written `name.q` and resolves to the `target` commitment of the
-live name record (section 9).
+name's record while that record is **active** (section 9.2). A name in its
+grace period does not resolve: its owner can still renew it, but nobody should
+be paying to it.
 
 ## 8. Blocks
 
@@ -555,6 +557,22 @@ output pays the seller, the NAME output (`op = 1`) names the buyer as owner.
 A seller can sign their input with `SINGLE | ANYONECANPAY`, committing only to
 the output that pays them; a buyer who adds funds and the NAME output completes
 it. Either the whole transaction is in a block or none of it is.
+
+Such a signed offer has no expiry of its own. It stays usable until the
+record's outpoint is spent, so a seller withdraws an offer by spending the
+record (for example an UPDATE to themselves), which costs an ordinary
+transaction fee. Expiry shown in a market listing is relay policy, not
+consensus.
+
+### 9.6 What a header does not commit
+
+Headers commit to transactions, witnesses, shares, payouts and the compact
+filter, not to the UTXO set or the name table. A client that does not
+validate blocks cannot check a server's bare statement "this output is
+unspent" or "this is the current record of that name"; it establishes these
+by inclusion proofs and by scanning later filters (see
+`docs/spec/light-client.md`), and must show which level of verification it
+reached.
 
 ## 10. Rewards and supply
 

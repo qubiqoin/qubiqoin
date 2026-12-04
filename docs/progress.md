@@ -77,7 +77,9 @@ one took about 1.7 s.
 | `qubiqoin-light`: header, proof-of-work, filter and inclusion verification | DONE (in-memory source) | 46 tests pass, with a regression test for each upstream light-client audit finding (L-1, L-3 to L-7). No HTTP source yet |
 | **Real node and real miner together** | DONE (one machine, loopback) | `docs/evidence/devnet-smoke.md`: 20 checks pass: agreement, supply invariant on every node, payouts, restart catch-up, loss of the first node, a new node syncing from a survivor, clean shutdown |
 | Node, miner, light: not yet covered | NOT RUN | Real multi-host network; transactions through the node from a real wallet; forks between competing miners on real nodes; pruned mode in node tests; partitions longer than 500 blocks; port mapping on a real router; GPU mining against the real node; Linux run; the `/v1/swap/*` routes (501) |
-| Wallet core | IN PROGRESS | |
+| `qubiqoin-wallet-core`: recovery phrase, encrypted file, scanning, sending, Transaction Guard, descriptors, PSQT, Q-ID operations and atomic sale, signed messages | DONE (in-memory chain) | 70 tests pass. A wallet restored from the phrase alone derives byte-identical key bundles, finds its payments, change, mining payouts and name, and spends one coin of each kind with both signature components. Predicted size equals actual size. No secret appears in any Debug or Display output |
+| `qubiqoin-wallet-core` not yet covered | NOT RUN / NOT DONE | Against the real node over HTTP; lock/unlock; incoming unconfirmed payments; reorgs deeper than 288 blocks; name grace and expiry flows; sweep executed on chain; no constant-time analysis |
+| Wallet daemon, command-line wallet, desktop wallet | IN PROGRESS | |
 
 ## Phase 5: design, websites, brand
 

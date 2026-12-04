@@ -1,0 +1,27 @@
+[package]
+name = "qubiqoin-wallet-core"
+description = "Wallet engine for QUBIQOIN: recovery phrase, key derivation, encrypted wallet file, scanning, sending, contracts, PSQT, Q-ID and signed messages"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+qubiqoin-crypto.workspace = true
+qubiqoin-core.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+hex.workspace = true
+rand_core.workspace = true
+zeroize.workspace = true
+rayon.workspace = true
+# Only the English word list is used (the recovery phrase is not BIP-39).
+bip39.workspace = true
+
+[dev-dependencies]
+# The in-memory chain and devnet miner back the `ChainSource` of the tests.
+qubiqoin-core = { workspace = true, features = ["testutil"] }
+tempfile.workspace = true
