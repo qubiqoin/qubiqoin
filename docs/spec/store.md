@@ -139,7 +139,20 @@ by an index build. A disconnect in archive mode requires it.
 - A block on the tip is validated and connected (one transaction).
 - Any other block is stored as a side-branch block if its difficulty is at
   least 1/16 of the tip's (upstream's rule against cheap branches; not
-  applied while the chain has less than the checkpoint's work).
+  applied while the chain has less than the checkpoint's work), or if the
+  caller admitted it: `Chain::admit_side_blocks(hashes)`. The 1/16 rule
+  judges one block, not a branch: a branch that forked where the difficulty
+  was low can carry more work than the main chain although every one of its
+  blocks is below 1/16 of the tip's difficulty, and the rule alone would
+  keep a node from ever adopting it (finding QBQ-N-1). The node therefore
+  verifies the headers of such a branch itself (`Chain::branch_history`
+  gives it what `check_header` needs on a branch) and admits the branch
+  once the verified headers carry strictly more work than the tip
+  (`sync.md` section 4). Admission changes only whether a block that does
+  not win yet is stored: an admitted block passes the same header and body
+  checks on arrival and the same full validation before it joins the main
+  chain. The admitted set is in memory, holds at most `MAX_ADMITTED`
+  (1,048,576) hashes, oldest forgotten first, and is empty after a restart.
 - **A branch is adopted only if its cumulative work is strictly greater**
   than the tip's. Equal work never replaces the tip.
 - A reorganization needs every body of the new branch. If one is missing (or
@@ -164,8 +177,10 @@ by an index build. A disconnect in archive mode requires it.
 `SideLimits { max_blocks, max_bytes }` (defaults 16,384 blocks and 4 GiB) are
 enforced in the transaction that adds a side body: the bodies with the
 lowest cumulative work are evicted first. The side branch with the most work
-(its tip and every ancestor down to the main chain) is never evicted, so it
-alone may exceed the bounds; any other content cannot. An evicted block
+(its tip and every ancestor down to the main chain) is never evicted, and
+neither is an admitted block (a branch proven heavier by its headers has,
+until it is complete, less stored work than other side branches). Those two
+may exceed the bounds; any other content cannot. An evicted block
 keeps its header record (unverified, not invalid) and is stored again when
 offered again. The counters are kept in memory and recounted from the table
 at every open.

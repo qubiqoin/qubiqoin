@@ -19,13 +19,18 @@ use qubiqoin_crypto::Hash32;
 use std::net::{IpAddr, SocketAddr};
 
 /// The application protocol version carried in `Hello`.
-pub const HELLO_VERSION: u32 = 1;
+pub const HELLO_VERSION: u32 = 2;
+/// The first `Hello` version whose sender understands `GetHeaders` and
+/// `Headers`. They are never sent to a peer below it.
+pub const HEADERS_HELLO_VERSION: u32 = 2;
 /// The oldest `Hello` version this implementation talks to.
 pub const MIN_HELLO_VERSION: u32 = 1;
 
 pub const MAX_CHAIN_ID: usize = 64;
 pub const MAX_USER_AGENT: usize = 64;
 pub const MAX_HASHES: usize = 2_000;
+/// Headers in one `Headers` message.
+pub const MAX_HEADERS: usize = 2_000;
 pub const MAX_LOCATOR: usize = 128;
 pub const MAX_GET_BLOCKS: usize = 256;
 pub const MAX_ADDRS: usize = 250;
@@ -55,6 +60,8 @@ pub mod kind {
     pub const FIND_NODE: u8 = 13;
     pub const NODES: u8 = 14;
     pub const NAME_MARKET: u8 = 15;
+    pub const GET_HEADERS: u8 = 16;
+    pub const HEADERS: u8 = 17;
 }
 
 /// What a node offers, as a bit set.
@@ -157,7 +164,14 @@ impl PayloadLimits {
         let shares = 1 + 4 + MAX_SHARES_PER_MESSAGE * (4 + self.max_share_bytes);
         let nodes = 1 + 17 + 1 + 1 + (MAX_NODES_PER_MESSAGE + 1) * crate::record::MAX_RECORD_LEN;
         let hashes = 1 + 4 + 4 + 2 * MAX_HASHES * 32 + 4;
-        block.max(tx).max(shares).max(nodes).max(hashes)
+        // A header is bounded like a share: both are encoded block headers.
+        let headers = 1 + 4 + MAX_HEADERS * (4 + self.max_share_bytes);
+        block
+            .max(tx)
+            .max(shares)
+            .max(nodes)
+            .max(hashes)
+            .max(headers)
     }
 }
 
@@ -251,6 +265,14 @@ pub enum Message {
         expiry: u64,
         payload: Vec<u8>,
     },
+    /// Main-chain headers after the first locator entry the peer knows
+    /// (`Hello` version 2).
+    GetHeaders {
+        locator: Vec<Hash32>,
+        max: u32,
+    },
+    /// Encoded block headers in chain order, opaque here (`Hello` version 2).
+    Headers(Vec<Vec<u8>>),
 }
 
 fn hashes(w: &mut Writer, v: &[Hash32]) {
@@ -289,6 +311,8 @@ impl Message {
             Message::FindNode { .. } => kind::FIND_NODE,
             Message::Nodes(_) => kind::NODES,
             Message::NameMarket { .. } => kind::NAME_MARKET,
+            Message::GetHeaders { .. } => kind::GET_HEADERS,
+            Message::Headers(_) => kind::HEADERS,
         }
     }
 
@@ -310,7 +334,7 @@ impl Message {
             Message::Ping(n) | Message::Pong(n) => {
                 w.u64(*n);
             }
-            Message::GetHashes { locator, max } => {
+            Message::GetHashes { locator, max } | Message::GetHeaders { locator, max } => {
                 hashes(&mut w, locator);
                 w.u32(*max);
             }
@@ -331,7 +355,7 @@ impl Message {
                         .u64(round_to_hour(a.last_seen));
                 }
             }
-            Message::Shares(v) => {
+            Message::Shares(v) | Message::Headers(v) => {
                 w.u32(v.len() as u32);
                 for s in v {
                     w.bytes(s);
@@ -485,6 +509,18 @@ impl Message {
                 expiry: r.u64()?,
                 payload: r.bytes(MAX_NAME_MARKET_PAYLOAD, "name-market payload")?,
             },
+            kind::GET_HEADERS => Message::GetHeaders {
+                locator: read_hashes(&mut r, MAX_LOCATOR, "locator")?,
+                max: r.u32()?,
+            },
+            kind::HEADERS => {
+                let n = r.count(MAX_HEADERS, 4, "headers")?;
+                let mut v = Vec::with_capacity(n);
+                for _ in 0..n {
+                    v.push(r.bytes(limits.max_share_bytes, "header")?);
+                }
+                Message::Headers(v)
+            }
             t if t >= RESERVED_FIRST => return Ok(None),
             t => return Err(DecodeError::UnknownType(t)),
         };
@@ -595,6 +631,12 @@ mod tests {
                 expiry: 1_800_000_000,
                 payload: vec![1; 64],
             },
+            Message::GetHeaders {
+                locator: vec![[3; 32], [4; 32]],
+                max: 2_000,
+            },
+            Message::Headers(vec![vec![7; 300], vec![8; 300]]),
+            Message::Headers(vec![]),
         ]
     }
 
@@ -607,8 +649,8 @@ mod tests {
             assert_eq!(bytes[0], m.kind());
             assert_eq!(Message::decode(&bytes, &limits()).unwrap(), Some(m));
         }
-        assert_eq!(kinds.len(), 16, "every message type has a sample");
-        assert_eq!(kinds.into_iter().max(), Some(kind::NAME_MARKET));
+        assert_eq!(kinds.len(), 18, "every message type has a sample");
+        assert_eq!(kinds.into_iter().max(), Some(kind::HEADERS));
     }
 
     #[test]
@@ -645,7 +687,8 @@ mod tests {
             assert_eq!(Message::decode(&[t], &limits()), Ok(None));
             assert_eq!(Message::decode(&[t, 1, 2, 3, 4, 5], &limits()), Ok(None));
         }
-        for t in 16u8..RESERVED_FIRST {
+        // 16 and 17 are GetHeaders and Headers since Hello version 2.
+        for t in 18u8..RESERVED_FIRST {
             assert_eq!(
                 Message::decode(&[t, 0, 0], &limits()),
                 Err(DecodeError::UnknownType(t))
@@ -666,6 +709,14 @@ mod tests {
             MAX_SHARES_PER_MESSAGE
         ])));
         assert!(!ok(&Message::Shares(vec![vec![0; 301]])));
+        // A header is bounded like a share, and a message holds 2,000.
+        assert!(ok(&Message::Headers(vec![vec![0; 300]; MAX_HEADERS])));
+        assert!(!ok(&Message::Headers(vec![vec![0; 301]])));
+        assert!(!ok(&Message::Headers(vec![vec![]; MAX_HEADERS + 1])));
+        assert!(!ok(&Message::GetHeaders {
+            locator: vec![[0; 32]; MAX_LOCATOR + 1],
+            max: 1,
+        }));
         assert!(!ok(&Message::Shares(vec![
             vec![];
             MAX_SHARES_PER_MESSAGE + 1

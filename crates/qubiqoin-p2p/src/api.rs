@@ -167,6 +167,9 @@ pub struct Counters {
     /// had used up its verification budget.
     pub records_over_budget: u64,
     pub book_saves: u64,
+    /// Times this node changed the address it advertises because of what its
+    /// peers observe (each change is one log line and one new node record).
+    pub advertised_changes: u64,
 }
 
 /// A connected peer as anyone may see it: no address.

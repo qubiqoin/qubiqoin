@@ -243,6 +243,10 @@ something that left, is dropped. After a reorganization the transactions of
 the disconnected blocks are offered to the pool first (their signatures
 were verified when their blocks were validated); those still valid on the
 new chain return to the pool, those that conflict with it are dropped.
+How a node comes to reorganize (hash-first download, proof by headers for a
+branch of low-difficulty blocks, the bounds on what is stored) is specified
+in `sync.md`; there is no limit on the depth, and the rule above holds for
+a reorganization of any depth (tested with 1,001 disconnected blocks).
 
 ## 7. For comparison: the consensus limits
 

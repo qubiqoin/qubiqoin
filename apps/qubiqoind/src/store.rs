@@ -319,6 +319,13 @@ impl ChainStore for StoreChain {
         self.inner.take_disconnected_txs()
     }
 
+    fn branch_history(&self, hash: &Hash32) -> anyhow::Result<Option<Vec<(u64, u128)>>> {
+        self.inner.branch_history(hash).map_err(any)
+    }
+    fn admit_side_blocks(&self, hashes: &[Hash32]) {
+        self.inner.admit_side_blocks(hashes);
+    }
+
     fn template(
         &self,
         miner: Hash32,

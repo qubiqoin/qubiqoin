@@ -10,7 +10,9 @@
 //! * `modes`: archive indexes against a brute-force model, index rebuild,
 //!   pruning.
 //! * `queries`: the read-only API and its snapshot consistency.
+//! * `admit`: side branches admitted by proof of header work.
 
+mod admit;
 mod modes;
 mod queries;
 mod reorg;

@@ -36,9 +36,28 @@ pub struct DeviceInfo {
     pub memory_bytes: usize,
 }
 
+/// What every entry point answers on a computer without the NVIDIA driver.
+const NO_DRIVER: &str = "NVIDIA driver library not found";
+
+/// Whether the NVIDIA driver library can be loaded.
+///
+/// Asked before the first call into the driver binding: on a computer
+/// without the driver the binding panics, and although the panic is caught
+/// its message is printed first. A miner on a computer without an NVIDIA
+/// card must say "not found" and nothing else.
+fn driver_present() -> bool {
+    // SAFETY: the function only tries to load the driver's shared library
+    // by its well-known names and reports whether one of them loaded. It
+    // calls nothing in the library and has no other precondition.
+    unsafe { cudarc::driver::sys::is_culib_present() }
+}
+
 pub fn devices() -> Result<Vec<DeviceInfo>, GpuError> {
+    if !driver_present() {
+        return Err(GpuError::Cuda(NO_DRIVER.into()));
+    }
     let n = std::panic::catch_unwind(CudaContext::device_count)
-        .map_err(|_| GpuError::Cuda("NVIDIA driver library not found".into()))?
+        .map_err(|_| GpuError::Cuda(NO_DRIVER.into()))?
         .map_err(e)?;
     let mut v = Vec::new();
     for ordinal in 0..n as usize {
@@ -67,8 +86,11 @@ pub struct CudaMiner {
 
 impl CudaMiner {
     pub fn new(ordinal: usize) -> Result<Self, GpuError> {
+        if !driver_present() {
+            return Err(GpuError::Cuda(NO_DRIVER.into()));
+        }
         let ctx = std::panic::catch_unwind(|| CudaContext::new(ordinal))
-            .map_err(|_| GpuError::Cuda("NVIDIA driver library not found".into()))?
+            .map_err(|_| GpuError::Cuda(NO_DRIVER.into()))?
             .map_err(e)?;
         let info = DeviceInfo {
             ordinal,

@@ -53,8 +53,6 @@ const MAX_POOL_SHARES: usize = 4096;
 const IN_FLIGHT_TTL: Duration = Duration::from_secs(30);
 const MAX_IN_FLIGHT: usize = 4096;
 const MAX_IN_FLIGHT_PER_PEER: usize = 1024;
-/// A peer whose shares are mostly uncreditable after this many is disconnected.
-const STALE_SHARE_LIMIT: u32 = 256;
 /// Locator entries read from a peer (ours have about 30).
 const MAX_LOCATOR: usize = 101;
 /// Requests of one peer waiting to be served (one at a time, in order).
@@ -127,6 +125,7 @@ enum Ask {
     Txs,
     Inv,
     GetTxs,
+    Headers,
 }
 
 impl Ask {
@@ -140,6 +139,8 @@ impl Ask {
             Ask::Txs => (120.0, 60.0),
             Ask::Inv => (240.0, 120.0),
             Ask::GetTxs => (240.0, 120.0),
+            // One answer is up to 2,000 headers.
+            Ask::Headers => (60.0, 30.0),
         }
     }
 }
@@ -277,6 +278,10 @@ pub struct NodeOptions {
     pub reach: bool,
     /// The DNS seeds in use (none with `--no-seeds`).
     pub seeds: Vec<String>,
+    /// Headers asked for in one `GetHeaders` (at most 2,000).
+    pub header_batch: u32,
+    /// How often one peer is asked for headers at most.
+    pub header_retry: Duration,
 }
 
 impl std::fmt::Debug for NodeOptions {
@@ -289,6 +294,8 @@ impl std::fmt::Debug for NodeOptions {
             .field("capabilities", &self.capabilities)
             .field("reach", &self.reach)
             .field("seeds", &self.seeds)
+            .field("header_batch", &self.header_batch)
+            .field("header_retry", &self.header_retry)
             .finish_non_exhaustive()
     }
 }
@@ -306,6 +313,8 @@ impl Default for NodeOptions {
             capabilities: Capabilities::FULL,
             reach: false,
             seeds: Vec::new(),
+            header_batch: qubiqoin_p2p::message::MAX_HEADERS as u32,
+            header_retry: Duration::from_secs(30),
         }
     }
 }
@@ -322,6 +331,9 @@ pub struct ReorgRecord {
     pub depth: u64,
     pub height: u64,
 }
+
+/// A bounded set of hashes with the order they were added in.
+type HashQueue = (HashSet<Hash32>, VecDeque<Hash32>);
 
 pub struct Node {
     pub chain: Chain,
@@ -362,8 +374,17 @@ pub struct Node {
     in_flight: Mutex<HashMap<Hash32, (PeerId, Instant)>>,
     /// When we last asked each peer for hashes; unsolicited `Hashes` are ignored.
     hash_requests: Mutex<HashMap<PeerId, Instant>>,
-    /// Uncreditable shares per peer: (stale, total) since connecting.
-    share_counts: Mutex<HashMap<PeerId, (u32, u32)>>,
+    /// Peers whose last batch of hashes was full: they have more.
+    more: Mutex<HashSet<PeerId>>,
+    /// Per peer: the blocks this node asked it for and has not received from
+    /// it yet (bounded, oldest first). A block that was asked for is never
+    /// held against the peer that sends it, however late it arrives.
+    asked_of: Mutex<HashMap<PeerId, HashQueue>>,
+    /// The proof by headers in progress or parked (see `headersync`).
+    pub(crate) header_sync: Mutex<Option<crate::headersync::HeaderSync>>,
+    /// When each peer was last asked for headers.
+    pub(crate) header_asks: Mutex<HashMap<PeerId, Instant>>,
+    pub(crate) header_stats: Mutex<crate::headersync::HeaderSyncStats>,
     /// Our own transactions in the stem phase: (txid, first seen).
     stem: Mutex<Vec<(Hash32, Instant)>>,
     orphans: Mutex<Orphans>,
@@ -373,7 +394,7 @@ pub struct Node {
     asks: Mutex<HashMap<(PeerId, Ask), (f64, Instant)>>,
     /// Per peer: blocks leading nowhere in the current ten minutes.
     useless: Mutex<HashMap<PeerId, (u32, Instant)>>,
-    dropped: Mutex<(HashSet<Hash32>, VecDeque<Hash32>)>,
+    dropped: Mutex<HashQueue>,
     /// When the tip last changed, and whether a stall was reported since.
     tip_changed: Mutex<(Instant, bool)>,
     pub reorgs: Mutex<VecDeque<ReorgRecord>>,
@@ -473,7 +494,11 @@ impl Node {
             sync_batch: Mutex::new(HashMap::new()),
             in_flight: Mutex::new(HashMap::new()),
             hash_requests: Mutex::new(HashMap::new()),
-            share_counts: Mutex::new(HashMap::new()),
+            more: Mutex::new(HashSet::new()),
+            asked_of: Mutex::new(HashMap::new()),
+            header_sync: Mutex::new(None),
+            header_asks: Mutex::new(HashMap::new()),
+            header_stats: Mutex::new(Default::default()),
             stem: Mutex::new(Vec::new()),
             orphans: Mutex::new(Orphans::default()),
             serving: Mutex::new(HashMap::new()),
@@ -597,7 +622,17 @@ impl Node {
         }
     }
 
-    fn remember_dropped(&self, h: Hash32) {
+    /// Blocks that may be fetched after all (their branch was proven heavier).
+    pub(crate) fn forget_dropped(&self, hashes: &[Hash32]) {
+        let mut d = self.dropped.lock();
+        for h in hashes {
+            d.0.remove(h);
+        }
+        let (set, order) = &mut *d;
+        order.retain(|h| set.contains(h));
+    }
+
+    pub(crate) fn remember_dropped(&self, h: Hash32) {
         let mut d = self.dropped.lock();
         if d.0.insert(h) {
             d.1.push_back(h);
@@ -729,7 +764,7 @@ impl Node {
         true
     }
 
-    fn request_hashes(&self, peer: PeerId) {
+    pub(crate) fn request_hashes(&self, peer: PeerId) {
         // Only a block we stored on a side branch leads the locator: one on our main chain
         // is in it already, and one we do not have (dropped as cheap, still on its way)
         // would only bring blocks without a parent.
@@ -758,6 +793,43 @@ impl Node {
             }
             Err(e) => tracing::error!("storage error: {e}"),
         }
+    }
+
+    /// Asks `p` for blocks and remembers that it was asked.
+    fn ask_blocks(&self, p: PeerId, hashes: Vec<Hash32>) {
+        {
+            let mut m = self.asked_of.lock();
+            let (set, order) = m.entry(p).or_default();
+            for h in &hashes {
+                if set.insert(*h) {
+                    order.push_back(*h);
+                }
+            }
+            while order.len() > 2 * MAX_IN_FLIGHT_PER_PEER {
+                if let Some(old) = order.pop_front() {
+                    set.remove(&old);
+                }
+            }
+        }
+        self.net.send(p, &Message::GetBlocks(hashes));
+    }
+
+    /// Whether `p` was asked for `h` (and forgets that it was).
+    fn take_asked(&self, p: PeerId, h: &Hash32) -> bool {
+        let mut m = self.asked_of.lock();
+        let Some((set, order)) = m.get_mut(&p) else {
+            return false;
+        };
+        if !set.remove(h) {
+            return false;
+        }
+        if order.front() == Some(h) {
+            order.pop_front();
+        } else {
+            // At most twice MAX_IN_FLIGHT_PER_PEER entries.
+            order.retain(|x| x != h);
+        }
+        true
     }
 
     /// Marks `h` as requested from `p` unless another request for it is still fresh.
@@ -832,17 +904,42 @@ impl Node {
             self.in_flight
                 .lock()
                 .retain(|_, (_, t)| t.elapsed() < IN_FLIGHT_TTL);
-            if let Some(p) = behind.first() {
+            // Of the peers that are ahead, the one asked longest ago: a peer
+            // whose chain is of no use cannot keep the others from being asked.
+            let next = {
+                let asked = self.hash_requests.lock();
+                behind.iter().copied().min_by_key(|p| asked.get(p).copied())
+            };
+            if let Some(p) = next {
                 // Blocks this peer is sending now (asked for within the last half minute)
                 // would only be asked for twice, and arrive twice: it is asked again once
                 // they are in, or once they are overdue.
-                let busy = self.in_flight.lock().values().any(|(q, _)| q == p);
+                // What another peer was asked for stays asked of it until it
+                // arrives or is overdue: asking a second peer for the same
+                // blocks would only bring them twice.
+                let busy = self.in_flight.lock().values().any(|(q, _)| *q == p);
                 if !busy {
-                    self.in_flight.lock().clear();
-                    self.request_hashes(*p);
+                    self.request_hashes(p);
                 }
             } else if let Some(p) = self.tie_peer() {
                 self.request_hashes(p);
+            }
+            {
+                // A peer whose last batch of hashes was full, or that announced a
+                // block this node does not have, has more, whatever height it
+                // once claimed.
+                let more: Vec<PeerId> = self.more.lock().iter().copied().collect();
+                for p in more {
+                    let busy = self.in_flight.lock().values().any(|(q, _)| *q == p);
+                    let recent = self
+                        .hash_requests
+                        .lock()
+                        .get(&p)
+                        .is_some_and(|t| t.elapsed() < Duration::from_secs(2));
+                    if !busy && !recent {
+                        self.request_hashes(p);
+                    }
+                }
             }
             self.fluff();
             self.jobs
@@ -938,7 +1035,9 @@ impl Node {
                 self.tie_asks.lock().remove(&p);
                 self.sync_batch.lock().remove(&p);
                 self.hash_requests.lock().remove(&p);
-                self.share_counts.lock().remove(&p);
+                self.more.lock().remove(&p);
+                self.asked_of.lock().remove(&p);
+                self.forget_header_sync(p);
                 self.serving.lock().remove(&p);
                 self.asks.lock().retain(|(q, _), _| *q != p);
                 self.useless.lock().remove(&p);
@@ -961,12 +1060,17 @@ impl Node {
         }
     }
 
+    /// The greatest height a peer can plausibly have: what the time since
+    /// genesis allows at twice the target rate, and some.
+    fn plausible_height(&self) -> u64 {
+        let elapsed = self.now().saturating_sub(self.chain.params().genesis_time);
+        elapsed / (qubiqoin_core::difficulty::TARGET_SPACING / 2) + 1_000
+    }
+
     fn peer_connected(self: &Arc<Self>, p: PeerId, info: PeerInfo) {
         // A claimed height can't exceed what the time since genesis allows
         // (blocks every 60 s on average; twice as fast is already implausible).
-        let elapsed = self.now().saturating_sub(self.chain.params().genesis_time);
-        let plausible = elapsed / (qubiqoin_core::difficulty::TARGET_SPACING / 2) + 1_000;
-        let height = info.height.min(plausible);
+        let height = info.height.min(self.plausible_height());
         self.peer_heights.lock().insert(p, height);
         self.peer_best.lock().insert(p, info.best);
         let tip = self.chain.tip();
@@ -1009,18 +1113,6 @@ impl Node {
                 if !self.allow(p, Ask::Shares) {
                     return Ok(());
                 }
-                // Shares of another branch, or from a peer ahead of us, are expected from a
-                // peer that is not (yet) on our chain: only a peer that claims our chain and
-                // still sends them is abusing.
-                let ours = self
-                    .peer_best
-                    .lock()
-                    .get(&p)
-                    .is_some_and(|b| self.chain.is_main(b).unwrap_or(false));
-                let ahead = self.peer_heights.lock().get(&p).copied().unwrap_or(0)
-                    > self.chain.tip().height();
-                let total = v.len();
-                let mut stale = 0usize;
                 for raw in v {
                     let Ok(s) = BlockHeader::from_bytes(&raw) else {
                         self.net.report(p, Report::InvalidData);
@@ -1028,6 +1120,8 @@ impl Node {
                     };
                     match self.accept_share(s, Some(p), false).await {
                         Ok(_) => {}
+                        // The one thing a share can prove against its sender:
+                        // it is creditable here by everything but its work.
                         Err(ShareError::BadWork) => {
                             tracing::warn!("peer {p} sent a share without work");
                             self.net.report(p, Report::InvalidData);
@@ -1037,37 +1131,16 @@ impl Node {
                             tracing::error!("could not check a share: {e}");
                             self.net.report(p, Report::LocalError);
                         }
-                        Err(ShareError::Stale(e)) => {
-                            stale += 1;
-                            tracing::debug!("share from {p}: {e}");
-                        }
-                        Err(e @ (ShareError::OtherBranch | ShareError::Ahead)) => {
-                            let expected = match e {
-                                ShareError::OtherBranch => !ours,
-                                _ => ahead,
-                            };
-                            if !expected {
-                                stale += 1;
-                            }
-                            tracing::debug!("share from {p}: {e}");
-                        }
+                        // A share of another branch, for a height above this
+                        // node's next block, or outside the inclusion window
+                        // (four blocks) says nothing against its sender: the
+                        // peer may be on the other side of a partition, ahead
+                        // of this node, or a block behind. It is not pooled,
+                        // not relayed, and never scored (finding QBQ-N-1: the
+                        // old count of "uncreditable shares" disconnected
+                        // honest peers of the heavier branch).
+                        Err(e) => tracing::debug!("share from {p} not pooled: {e}"),
                     }
-                }
-                // Honest peers send recent shares; a flood of uncreditable ones is abuse,
-                // counted across messages so it can't be split into small batches.
-                let (s_all, t_all) = {
-                    let mut c = self.share_counts.lock();
-                    let e = c.entry(p).or_insert((0, 0));
-                    e.0 = e.0.saturating_add(stale as u32);
-                    e.1 = e.1.saturating_add(total as u32);
-                    *e
-                };
-                if (total >= 64 && stale * 2 > total)
-                    || (s_all >= STALE_SHARE_LIMIT && s_all.saturating_mul(2) > t_all)
-                {
-                    tracing::warn!("peer {p} sent {s_all}/{t_all} uncreditable shares");
-                    self.net.report(p, Report::Spam);
-                    self.net.disconnect(p);
                 }
             }
             Message::GetHashes { mut locator, max } => {
@@ -1097,14 +1170,39 @@ impl Node {
                     .take(qubiqoin_p2p::message::MAX_HASHES)
                     .collect();
                 self.sync_batch.lock().insert(p, v.clone());
+                {
+                    // A full batch: the peer has more after it.
+                    let mut more = self.more.lock();
+                    if v.len() >= SYNC_BATCH as usize {
+                        more.insert(p);
+                    } else {
+                        more.remove(&p);
+                    }
+                }
+                let declined_branch = self.declined_branch_of(p);
                 let mut want = Vec::new();
+                let mut declined = false;
                 for h in v {
-                    if !self.chain.has_block(&h)? && self.claim_block(h, p) {
+                    if self.chain.has_block(&h)? {
+                        continue;
+                    }
+                    // A block this node declined to store (its difficulty is far
+                    // below the tip's and its branch is not proven heavier): it is
+                    // not fetched again, and neither is what builds on it, which
+                    // would only arrive without its parent. The headers decide.
+                    if self.was_dropped(&h) || declined_branch == Some(h) {
+                        declined = true;
+                        break;
+                    }
+                    if self.claim_block(h, p) {
                         want.push(h);
                     }
                 }
                 for c in want.chunks(32) {
-                    self.net.send(p, &Message::GetBlocks(c.to_vec()));
+                    self.ask_blocks(p, c.to_vec());
+                }
+                if declined {
+                    self.start_header_sync(p);
                 }
             }
             Message::GetBlocks(v) => {
@@ -1140,29 +1238,43 @@ impl Node {
                     }
                 };
                 let hash = block.hash();
-                let asked = self
+                let claimed = self
                     .in_flight
                     .lock()
                     .remove(&hash)
                     .is_some_and(|(q, _)| q == p);
+                let asked = self.take_asked(p, &hash) || claimed;
                 if self.was_dropped(&hash) {
-                    self.useless(p);
+                    // Asked for before it was declined: this node's doing.
+                    if !asked {
+                        self.useless(p);
+                    }
                     return Ok(());
                 }
                 self.block_from(p, block, raw.len(), asked).await;
             }
             Message::Inv { blocks, txs } => {
+                // The newest block a peer announces is its tip as far as this node
+                // knows, also when the announcement itself is over the budget:
+                // the housekeeping asks for a tip this node does not have.
+                if let Some(last) = blocks.last() {
+                    self.peer_best.lock().insert(p, *last);
+                    if !self.chain.has_block(last)? && !self.was_dropped(last) {
+                        self.more.lock().insert(p);
+                    }
+                }
                 if !self.allow(p, Ask::Inv) {
                     return Ok(());
                 }
                 let mut want_b = Vec::new();
                 for h in blocks.into_iter().take(MAX_INV_BLOCKS) {
-                    if !self.chain.has_block(&h)? && self.claim_block(h, p) {
+                    if !self.chain.has_block(&h)? && !self.was_dropped(&h) && self.claim_block(h, p)
+                    {
                         want_b.push(h);
                     }
                 }
                 if !want_b.is_empty() {
-                    self.net.send(p, &Message::GetBlocks(want_b));
+                    self.ask_blocks(p, want_b);
                 }
                 let want_t: Vec<Hash32> = {
                     let mp = self.mempool.lock();
@@ -1222,6 +1334,32 @@ impl Node {
                     Err(e) => tracing::debug!("name-market payload from {p} not kept: {e}"),
                 }
             }
+            Message::GetHeaders { mut locator, max } => {
+                if !self.allow(p, Ask::Headers) {
+                    return Ok(());
+                }
+                locator.truncate(MAX_LOCATOR);
+                let max = (max as usize).min(qubiqoin_p2p::message::MAX_HEADERS);
+                self.serve(p, move |n| {
+                    let headers = || -> anyhow::Result<Vec<Vec<u8>>> {
+                        let mut out = Vec::new();
+                        for h in n.chain.hashes_after(&locator, max)? {
+                            match n.chain.header_record(&h)? {
+                                Some(rec) => out.push(rec.header.to_bytes()),
+                                None => break,
+                            }
+                        }
+                        Ok(out)
+                    };
+                    match headers() {
+                        Ok(v) => {
+                            n.net.send(p, &Message::Headers(v));
+                        }
+                        Err(e) => tracing::error!("storage error: {e}"),
+                    }
+                });
+            }
+            Message::Headers(v) => self.on_headers(p, v).await?,
             // Handled inside the network layer; never delivered here.
             Message::Hello(_)
             | Message::Ping(_)
@@ -1256,14 +1394,25 @@ impl Node {
                     *e = (*e).max(height);
                     drop(ph);
                     ready(&mut queue);
-                    if queue.is_empty()
-                        && self.in_flight.lock().is_empty()
-                        && self.best_peer_height() > self.chain.tip().height()
-                    {
+                    // Go on when everything asked for is in and a peer is known
+                    // to be ahead, or this peer's last batch of hashes was full.
+                    let idle = self.in_flight.lock().is_empty()
+                        && self.best_peer_height() > self.chain.tip().height();
+                    let more = self.more.lock().contains(&from)
+                        && !self.in_flight.lock().values().any(|(q, _)| *q == from);
+                    if queue.is_empty() && (idle || more) {
                         self.request_hashes(from);
                     }
                 }
                 Ok(Outcome::Orphan { missing }) => {
+                    // The peer has a block at this height (a claim, like the
+                    // height in its hello): it is ahead of what this node holds.
+                    {
+                        let claimed = height.min(self.plausible_height());
+                        let mut ph = self.peer_heights.lock();
+                        let e = ph.entry(from).or_insert(0);
+                        *e = (*e).max(claimed);
+                    }
                     if !self.orphans.lock().add(block, from, size) && !asked {
                         tracing::debug!("peer {from}: a block without its parent, not kept");
                         self.useless(from);
@@ -1302,9 +1451,21 @@ impl Node {
                             self.request_hashes(from);
                         }
                     } else {
+                        // Declined: its own difficulty is far below this tip's and
+                        // its branch is not (yet) proven to carry more work. That is
+                        // not a verdict on the branch. A block this node asked for is
+                        // never held against the peer that sent it; the headers of
+                        // the peer's chain decide whether the branch is fetched.
                         self.remember_dropped(hash);
-                        tracing::debug!("peer {from}: a block of a cheap branch, dropped");
-                        self.useless(from);
+                        if asked {
+                            tracing::debug!(
+                                "peer {from}: a block far below this tip's difficulty; asking for headers"
+                            );
+                            self.start_header_sync(from);
+                        } else {
+                            tracing::debug!("peer {from}: an unasked block of a cheap branch");
+                            self.useless(from);
+                        }
                     }
                 }
                 Ok(Outcome::AlreadyKnown) => {

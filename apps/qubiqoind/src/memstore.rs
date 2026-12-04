@@ -144,6 +144,8 @@ pub struct MemStore {
     inner: RwLock<Inner>,
     tip: RwLock<TipInfo>,
     disconnected: Mutex<Vec<Transaction>>,
+    /// Side-branch blocks admitted by proof of header work.
+    admitted: Mutex<std::collections::HashSet<Hash32>>,
 }
 
 fn storage(m: &'static str) -> ChainError {
@@ -570,6 +572,7 @@ impl MemStore {
             }),
             tip: RwLock::new(tip),
             disconnected: Mutex::new(Vec::new()),
+            admitted: Mutex::new(std::collections::HashSet::new()),
         }
     }
 
@@ -874,7 +877,10 @@ impl ChainStore for MemStore {
         // A side-branch block of far less difficulty than the tip is not
         // stored. Judged by the block's own work, never by how far behind
         // its branch started.
+        // its branch started. A block admitted by proof of header work is
+        // stored whatever its own difficulty (finding QBQ-N-1).
         if block.header.prev != tip.hash
+            && !self.admitted.lock().contains(&hash)
             && block.header.difficulty
                 < (tip.header.difficulty / SIDE_BRANCH_MIN_DIFFICULTY_DIVISOR).max(1)
         {
@@ -911,6 +917,21 @@ impl ChainStore for MemStore {
 
     fn take_disconnected_txs(&self) -> Vec<Transaction> {
         std::mem::take(&mut *self.disconnected.lock())
+    }
+
+    fn branch_history(&self, hash: &Hash32) -> anyhow::Result<Option<Vec<(u64, u128)>>> {
+        let inner = self.inner.read();
+        if !inner.headers.contains_key(hash) {
+            return Ok(None);
+        }
+        Ok(Some(inner.branch_history(hash)?))
+    }
+    fn admit_side_blocks(&self, hashes: &[Hash32]) {
+        let mut a = self.admitted.lock();
+        if a.len().saturating_add(hashes.len()) > qubiqoin_store::MAX_ADMITTED {
+            a.clear();
+        }
+        a.extend(hashes.iter().copied());
     }
 
     fn template(

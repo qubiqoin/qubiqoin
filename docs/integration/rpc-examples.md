@@ -1255,7 +1255,7 @@ Response: `200`
     }
   ],
   "share_difficulty": "6",
-  "share_window": 32,
+  "share_window": 4,
   "window": 60
 }
 ```

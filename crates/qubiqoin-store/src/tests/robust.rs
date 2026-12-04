@@ -497,8 +497,16 @@ fn random_damage_never_panics() {
             let on_side = s.b[..6].iter().any(|b| b.hash().as_slice() == key);
             if name == "blocks" {
                 assert!(on_side, "round {round}: a main-chain body");
+                // A body whose bytes were damaged must not be used: the
+                // reorganization that needs it drops it and reports the
+                // block as missing. A body that was lost (its key damaged)
+                // is another case: the header is known without a body, so
+                // the block is stored again from the bytes offered next,
+                // after the same checks as any block, and no reorganization
+                // ever meets a damaged copy.
+                let lost = value.is_empty() || round % 5 == 4;
                 assert!(
-                    reorg
+                    lost || reorg
                         .iter()
                         .any(|r| matches!(r, Ok(Outcome::Orphan { .. }))),
                     "round {round}: a damaged side-branch body was used"

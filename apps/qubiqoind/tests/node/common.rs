@@ -75,6 +75,10 @@ pub fn config() -> NodeConfig {
     c.options.clock = clock();
     c.options.housekeeping = Duration::from_millis(300);
     c.options.stem_embargo = Duration::from_millis(600);
+    c.options.header_retry = Duration::from_millis(500);
+    // Smaller than the default of 2,000, so that a proof of a long branch
+    // takes several rounds of questions.
+    c.options.header_batch = 500;
     c
 }
 
@@ -185,6 +189,25 @@ pub async fn wait_same(what: &str, nodes: &[&Running]) {
 
 pub fn peers(r: &Running) -> usize {
     r.node.net.ready_peers().len()
+}
+
+/// The listening ports of the nodes `r` is connected to (every test node
+/// listens on the loopback address, so the port names the node).
+pub fn peer_ports(r: &Running) -> std::collections::BTreeSet<u16> {
+    r.node
+        .net
+        .detailed_peers(std::net::Ipv4Addr::LOCALHOST.into())
+        .expect("a loopback requester")
+        .into_iter()
+        .filter(|p| p.ready)
+        .map(|p| {
+            if p.inbound {
+                p.listen_port
+            } else {
+                p.address.port()
+            }
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------

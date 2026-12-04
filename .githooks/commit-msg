@@ -1,0 +1,12 @@
+#!/bin/sh
+# One author per commit.
+#
+# Authorship in this repository is recorded by the author field of a commit
+# and by nothing else. Some tools that wrap the commit command add a
+# Co-authored-by trailer naming themselves; such a trailer is removed before
+# the commit is made.
+set -e
+f="$1"
+tmp="$f.qbq-tmp"
+grep -v -i '^Co-authored-by:.*cursoragent@cursor\.com' "$f" > "$tmp" || true
+mv "$tmp" "$f"

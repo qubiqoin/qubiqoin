@@ -180,6 +180,22 @@ pub(crate) struct Disconnected {
     pub body_missing: bool,
 }
 
+/// The most block hashes [`Chain::admit_side_blocks`] remembers.
+pub const MAX_ADMITTED: usize = 1 << 20;
+
+/// Hashes admitted by proof of header work, oldest first.
+#[derive(Default)]
+pub(crate) struct Admitted {
+    pub(crate) set: HashSet<Hash32>,
+    pub(crate) order: VecDeque<Hash32>,
+}
+
+impl Admitted {
+    fn contains(&self, hash: &Hash32) -> bool {
+        self.set.contains(hash)
+    }
+}
+
 pub struct Chain {
     pub params: ChainParams,
     pub pow: Arc<Verifier>,
@@ -195,6 +211,9 @@ pub struct Chain {
     pub(crate) options: StoreOptions,
     disconnected: Mutex<VecDeque<Transaction>>,
     events: Mutex<VecDeque<ReorgEvent>>,
+    /// Side-branch blocks admitted by proof of header work (see
+    /// [`Chain::admit_side_blocks`]). In memory only.
+    pub(crate) admitted: Mutex<Admitted>,
     pub(crate) report: OpenReport,
     pub(crate) hooks: Hooks,
 }
@@ -306,6 +325,27 @@ impl Chain {
         }
         validate_options(&options)?;
         std::fs::create_dir_all(dir)?;
+        // The database engine reads lengths and offsets from the file and
+        // can panic on a file damaged below its own checksums (seen with a
+        // damaged header page: a slice range of gigabytes). A damaged file
+        // must end as an error the node can act on (set the file aside and
+        // synchronize again), never as a crash, so the whole open runs
+        // behind a panic boundary. Nothing of a half-opened database is
+        // kept: the closure owns it and it is dropped with the panic.
+        let opened = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            Self::open_unguarded(dir, params, options)
+        }));
+        match opened {
+            Ok(result) => result,
+            Err(_) => Err(StoreError::ResyncRequired(
+                "the database engine could not read the file: it is damaged below the level this \
+                 software can repair"
+                    .into(),
+            )),
+        }
+    }
+
+    fn open_unguarded(dir: &Path, params: ChainParams, options: StoreOptions) -> Result<Self> {
         let genesis = consensus::genesis_block(&params);
         let retired = retire_foreign_chain(dir, &genesis.hash())?;
         let mut builder = Database::builder();
@@ -454,6 +494,7 @@ impl Chain {
             options,
             disconnected: Mutex::new(VecDeque::new()),
             events: Mutex::new(VecDeque::new()),
+            admitted: Mutex::new(Admitted::default()),
             report,
             hooks: Hooks::for_open(),
         };
@@ -701,8 +742,17 @@ impl Chain {
         // partition, a node offline for days) is kept whatever its length. Nothing is
         // dropped while this chain carries less than the checkpoint's work: it may be the
         // cheap one.
+        //
+        // A block's own difficulty is the price of storing it unasked. It is not a
+        // judgement of its branch: a branch that left the main chain where the
+        // difficulty was low can carry more work than this chain although its first
+        // blocks are far below this tip's difficulty (finding QBQ-N-1). Such a block
+        // is stored when the node has verified from the headers alone that its
+        // branch carries more work than this chain and has admitted it
+        // ([`Chain::admit_side_blocks`]).
         let min_work = self.params.checkpoint.map_or(0, |c| c.work);
         if tip.work >= min_work
+            && !self.admitted.lock().contains(&hash)
             && block.header.difficulty
                 < (tip.header.difficulty / SIDE_BRANCH_MIN_DIFFICULTY_DIVISOR).max(1)
         {
@@ -904,6 +954,58 @@ impl Chain {
                 Err(e)
             }
         }
+    }
+
+    /// Admits blocks of a side branch for storage whatever their own
+    /// difficulty.
+    ///
+    /// A side-branch block is normally stored only if its own difficulty is
+    /// at least 1/16 of the tip's, which makes filling the disk with cheap
+    /// branches cost real work. That rule alone would also refuse a branch
+    /// that carries more work than this chain but whose first blocks after
+    /// the fork have a low difficulty. The caller admits such a branch after
+    /// it has verified **from the headers alone** (proof of work and required
+    /// difficulty of every header from a block this store knows) that the
+    /// branch carries strictly more cumulative work than the tip; see
+    /// [`Chain::branch_history`] for what verifying a header needs.
+    ///
+    /// Admission changes only whether a block that does not win yet is
+    /// stored. Every admitted block is still checked like any other (header,
+    /// proof of work, body commitments) when it arrives, and fully validated
+    /// before it joins the main chain. Admitted blocks are not evicted by the
+    /// side-branch bound. The set is kept in memory, holds at most
+    /// [`MAX_ADMITTED`] hashes (the oldest leave first) and is empty after a
+    /// restart.
+    pub fn admit_side_blocks(&self, hashes: &[Hash32]) {
+        let mut a = self.admitted.lock();
+        for h in hashes {
+            if a.set.insert(*h) {
+                a.order.push_back(*h);
+            }
+        }
+        while a.order.len() > MAX_ADMITTED {
+            if let Some(old) = a.order.pop_front() {
+                a.set.remove(&old);
+            }
+        }
+    }
+
+    /// Whether a block was admitted by [`Chain::admit_side_blocks`].
+    pub fn is_admitted(&self, hash: &Hash32) -> bool {
+        self.admitted.lock().contains(hash)
+    }
+
+    /// (timestamp, difficulty) of up to 91 blocks ending with the block
+    /// `hash`, oldest first, following parents along that block's own
+    /// branch: the history `qubiqoin_core::consensus::check_header` needs to
+    /// verify a header on top of it. `None` when the store has no header
+    /// record for `hash`.
+    pub fn branch_history(&self, hash: &Hash32) -> Result<Option<Vec<(u64, u128)>>> {
+        let snap = self.snapshot()?;
+        if snap.header_record(hash)?.is_none() {
+            return Ok(None);
+        }
+        Ok(Some(snap.branch_history(hash)?))
     }
 
     /// Transactions of blocks dropped by reorganizations since the last call,
@@ -1545,7 +1647,9 @@ impl Chain {
             entries.push((h32(k)?, SideEntry::from_bytes(v)?));
             Ok(())
         })?;
-        let mut protected: HashSet<Hash32> = HashSet::new();
+        // A branch admitted by proof of header work is being fetched to be
+        // adopted: its blocks are never evicted by this bound.
+        let mut protected: HashSet<Hash32> = self.admitted.lock().set.clone();
         let best = entries
             .iter()
             .max_by(|a, b| a.1.work.cmp(&b.1.work).then(b.1.seq.cmp(&a.1.seq)))

@@ -79,7 +79,7 @@ fewer.
 | Names | Q-ID: `alex.q` names in consensus |
 | Block size | 4 MiB, every byte counted, no witness discount |
 | Tokens, NFTs, smart-contract platform, privacy features | None, by design |
-| Founder | Zarazi Sokani |
+| Founder | Zarazi Sokani (a pseudonym; the person behind it is not public) |
 
 ## Why two signatures
 

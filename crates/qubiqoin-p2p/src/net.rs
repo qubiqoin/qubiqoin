@@ -237,7 +237,7 @@ pub(crate) struct State {
     /// Endpoints this node advertises in its record.
     pub external: Vec<SocketAddr>,
     /// What outbound peers say this node's address is: address -> who said so.
-    pub observed: HashMap<IpAddr, HashSet<NetGroup>>,
+    pub observed: crate::observed::Observed<NetGroup>,
     pub own_record: Option<Arc<NodeRecord>>,
     pub record_signed_at: u64,
     pub record_dirty: bool,
@@ -434,7 +434,7 @@ pub async fn start<H: Handler>(config: Config, handler: H) -> Result<Handle, Sta
             probing: 0,
             self_addrs,
             external,
-            observed: HashMap::new(),
+            observed: crate::observed::Observed::default(),
             own_record: None,
             record_signed_at: 0,
             record_dirty: true,
@@ -1412,15 +1412,11 @@ impl Inner {
         if !self.policy.accepts_advertised(endpoint) {
             return;
         }
-        if st.observed.len() >= 16 && !st.observed.contains_key(&ip) {
-            st.observed.clear();
-        }
-        let voters = st.observed.entry(ip).or_default();
-        if voters.len() < 8 {
-            voters.insert(from);
-        }
         let needed = if routable(ip) { 2 } else { 1 };
-        if voters.len() >= needed && !st.external.contains(&endpoint) {
+        // A stable choice: a host on two networks hears two answers in turn
+        // and must not change its record with each of them (see `observed`).
+        let adopt = st.observed.note(ip, from, needed, Instant::now());
+        if adopt && !st.external.contains(&endpoint) {
             // One address per family.
             st.external.retain(|e| e.is_ipv4() != endpoint.is_ipv4());
             st.external.push(endpoint);
@@ -1428,6 +1424,8 @@ impl Inner {
                 st.self_addrs.insert(endpoint);
             }
             st.record_dirty = true;
+            st.counters.advertised_changes += 1;
+            // At most once per `observed::MIN_CHANGE_INTERVAL` and family.
             tracing::info!("peers see this node at {ip}; advertising {endpoint}");
         }
     }

@@ -396,6 +396,16 @@ Everything in this section is local and temporary (`p2p.md` section 2).
 
 One point is forgiven per minute. At 100 points the peer is banned locally.
 
+What the node layer reports for blocks, headers and shares is listed in
+`sync.md` section 7. In short: data that is invalid is `InvalidData`; a
+block nobody asked for that leads nowhere is `Useless`; a block the node
+asked for, the headers of a branch that turns out not to carry more work,
+and a share this node cannot credit (another branch, another height, outside
+the four-block window) are never scored. A peer on the other side of a
+partition is an honest peer on another branch, and serving that branch is
+not misbehaviour (finding QBQ-N-1,
+`docs/audit/2026-12-04-internal-findings.md`).
+
 `TooEarly` and `LocalError` exist so that the node layer has something to
 call in those cases that provably does nothing: a clock difference is not the
 peer's fault, and this node's own failure never is. They change neither the

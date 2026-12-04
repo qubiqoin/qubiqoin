@@ -254,7 +254,16 @@ async fn the_network_outlives_the_node_everyone_started_from() {
     .await;
 
     a.stop().await;
-    wait_for("a to be gone", 30, || peers(&b) == 1 && peers(&c) == 1).await;
+    // Each of the two is left with the other one and nobody else. The peers
+    // are told apart by where they listen, not counted: two nodes that dial
+    // each other at the same moment keep both connections
+    // (`peer-discovery-and-reconnection.md` section 11), and b and c learn
+    // of each other from a at the same moment.
+    let (port_b, port_c) = (b.p2p_addr.unwrap().port(), c.p2p_addr.unwrap().port());
+    wait_for("a to be gone", 30, || {
+        peer_ports(&b) == [port_c].into() && peer_ports(&c) == [port_b].into()
+    })
+    .await;
 
     mine(&b, 0, 2).await;
     wait_same("blocks from b to reach c without a", &[&b, &c]).await;
@@ -273,13 +282,24 @@ async fn the_network_outlives_the_node_everyone_started_from() {
 
 /// A protocol client driven by the test: it can send what a real node
 /// never would.
-struct RawClient {
-    session: Session,
-    limits: PayloadLimits,
+pub(crate) struct RawClient {
+    pub(crate) session: Session,
+    pub(crate) limits: PayloadLimits,
 }
 
 impl RawClient {
-    async fn ready(addr: SocketAddr, listen_port: u16) -> Self {
+    pub(crate) async fn ready(addr: SocketAddr, listen_port: u16) -> Self {
+        let genesis = qubiqoin_core::Network::Devnet.params().genesis_hash();
+        Self::ready_at(addr, listen_port, 0, genesis).await
+    }
+
+    /// Connects and says hello with the given tip.
+    pub(crate) async fn ready_at(
+        addr: SocketAddr,
+        listen_port: u16,
+        height: u64,
+        best: qubiqoin_core::Hash32,
+    ) -> Self {
         let params = qubiqoin_core::Network::Devnet.params();
         let stream = TcpStream::connect(addr).await.expect("connect");
         let session = session::initiate(
@@ -294,11 +314,11 @@ impl RawClient {
             limits: PayloadLimits::default(),
         };
         c.send(&Message::Hello(Hello {
-            version: 1,
+            version: qubiqoin_p2p::message::HELLO_VERSION,
             chain_id: params.chain_id.into(),
             genesis: params.genesis_hash(),
-            height: 0,
-            best: params.genesis_hash(),
+            height,
+            best,
             user_agent: "raw-client/0.0.1".into(),
             listen_port,
             nonce: rand_nonce(),
@@ -315,11 +335,11 @@ impl RawClient {
         c
     }
 
-    async fn send(&mut self, m: &Message) {
+    pub(crate) async fn send(&mut self, m: &Message) {
         let _ = self.session.send.send(&m.encode()).await;
     }
 
-    async fn recv(&mut self) -> Option<Message> {
+    pub(crate) async fn recv(&mut self) -> Option<Message> {
         loop {
             let frame = tokio::time::timeout(Duration::from_secs(20), self.session.recv.recv())
                 .await
@@ -335,7 +355,7 @@ impl RawClient {
         }
     }
 
-    async fn closed_within(&mut self, limit: Duration) -> bool {
+    pub(crate) async fn closed_within(&mut self, limit: Duration) -> bool {
         tokio::time::timeout(limit, async {
             while self.session.recv.recv().await.is_ok() {}
         })
@@ -373,6 +393,10 @@ fn names_a_message(m: &Message) -> &'static str {
         Message::FindNode { .. } => "find-node",
         Message::Nodes(_) => "nodes",
         Message::NameMarket { .. } => "name-market",
+        // A question for headers and its answer: data a node verifies
+        // itself, like hashes and blocks.
+        Message::GetHeaders { .. } => "get-headers",
+        Message::Headers(_) => "headers",
     }
 }
 

@@ -8,15 +8,33 @@
 # docs/operations/cloudflare-dns.md.
 
 {
-	# Keep certificate management (needed for `tls internal`) but never
-	# redirect HTTP to HTTPS here: Cloudflare decides the public scheme.
+	# Keep certificate management (needed for `tls internal`). Caddy's own
+	# blanket redirect stays off because in Cloudflare's "Flexible" mode the
+	# edge reaches this origin over plain HTTP for HTTPS visitors, and a
+	# blanket redirect would loop. The redirect is done per request instead:
+	# see (https_only) below.
 	auto_https disable_redirects
 	admin off
 	# The static sites keep no access log and make no decision based on the
 	# client address, so no forwarded-address header is trusted here.
 }
 
+# No page is ever served to a visitor who came over plain HTTP (audit finding
+# QBQ-S-1: the download page and its checksums could be rewritten on the way).
+# A request that reaches this origin over plain HTTP is answered only when
+# Cloudflare states that the visitor's own connection was HTTPS ("Flexible"
+# mode). Everything else on port 80, including requests that did not come
+# through Cloudflare at all, is redirected to HTTPS.
+(https_only) {
+	@plain {
+		protocol http
+		not header_regexp Cf-Visitor `"scheme":"https"`
+	}
+	redir @plain https://{host}{uri} permanent
+}
+
 (static_site) {
+	import https_only
 	encode zstd gzip
 
 	header {

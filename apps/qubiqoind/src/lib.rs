@@ -29,6 +29,7 @@ pub mod api;
 pub mod chain;
 pub mod cli;
 pub mod guard;
+pub mod headersync;
 pub mod health;
 pub mod mempool;
 pub mod memstore;

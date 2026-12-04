@@ -199,6 +199,26 @@ that allows them). Only outbound peers count, since the node chose them. The
 node cannot tell from this whether the endpoint is reachable from outside; an
 unreachable endpoint costs other nodes one failed dial followed by backoff.
 
+The choice is stable (`crates/qubiqoin-p2p/src/observed.rs`). A host on two
+networks hears two answers, one from the peers of each network, for as long
+as it runs; adopting whichever was heard last made such a node sign a new
+record and write a log line with every answer (finding QBQ-N-2,
+`docs/audit/2026-12-04-internal-findings.md`). So:
+
+- a report counts for 30 minutes, once per network group of the reporter (at
+  most 8 groups per address, 16 addresses remembered);
+- an address is adopted when enough groups report it (above), one address per
+  family (IPv4, IPv6);
+- an adopted address is replaced only by one that **more** groups report at
+  that moment (a tie keeps the current one), and not within 10 minutes of
+  the last change;
+- an address nobody reports any more loses its votes after 30 minutes and
+  then gives way.
+
+The log line `peers see this node at ...` is written only when the
+advertised address changes, so at most once per 10 minutes and family; the
+counter `advertised_changes` of the network status counts the changes.
+
 **A peer's own record.** When a peer becomes ready, each side sends it
 `FindNode(own node_id)`. This is the Kademlia join, and its answer carries the
 peer's own record. The record is taken to be that peer's only if it lists the

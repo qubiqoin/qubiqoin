@@ -226,7 +226,9 @@ IPv4.
 | 13 | `FindNode` | `target[32]` | |
 | 14 | `Nodes` | `observed, responder, n u8, record[n]` | n <= 16; see `node-records-and-network-map.md` |
 | 15 | `NameMarket` | `expiry u64, bytes(8192)` | |
-| 16 to 63 | unassigned core types | | an error |
+| 16 | `GetHeaders` | `count, hash[count], max u32` | count <= 128; `Hello` version 2 |
+| 17 | `Headers` | `count, bytes(max_share_bytes)[count]` | count <= 2,000; a block header each (300 bytes); `Hello` version 2 |
+| 18 to 63 | unassigned core types | | an error |
 | 64 to 255 | reserved | any | ignored when unknown |
 
 `max_block_bytes`, `max_tx_bytes` and `max_share_bytes` are configuration,
@@ -237,7 +239,7 @@ allow must fit into a frame.
 
 Types 64 to 255 are reserved for extensions. A node that receives a message of
 a reserved type it does not know ignores it; more than 60 such messages a
-minute from one peer count as a flood. Types 16 to 63 are reserved for future
+minute from one peer count as a flood. Types 18 to 63 are reserved for future
 versions of this specification; a node must not send one to a peer whose
 `Hello` version does not define it, and receiving an unknown one is a protocol
 error. No extension may carry a command (section 2).
@@ -248,7 +250,11 @@ Both sides send `Hello` as the first message after the handshake. Until a
 valid `Hello` has been received, no other message is accepted and frames are
 limited to 1,024 bytes.
 
-- `version`: 1. A peer below `MIN_HELLO_VERSION` (1) is disconnected.
+- `version`: 2. A peer below `MIN_HELLO_VERSION` (1) is disconnected.
+  Version 2 defines `GetHeaders` and `Headers` (types 16 and 17); a node
+  sends neither to a peer whose `Hello` says version 1, and a version 1
+  node treats them as an unknown core type. Everything else is unchanged
+  between the two versions.
 - `chain_id`, `genesis`: must equal the receiver's. Otherwise the peer is
   disconnected, and an unverified address that led to it is forgotten.
 - `height`, `best`: the sender's tip, for the node layer. Claims, not facts.
@@ -307,10 +313,11 @@ deduplicates it; the node layer validates it and decides whether to relay.
 
 ### 4.7 Messages for the node layer
 
-`GetHashes`, `Hashes`, `GetBlocks`, `Block`, `Inv`, `GetTxs`, `Tx`, `Shares`
-and accepted `NameMarket` messages are handed to the node layer unchanged.
-Their semantics are those of the upstream protocol and are specified with the
-node. This layer enforces only their bounds.
+`GetHashes`, `Hashes`, `GetBlocks`, `Block`, `Inv`, `GetTxs`, `Tx`, `Shares`,
+`GetHeaders`, `Headers` and accepted `NameMarket` messages are handed to the
+node layer unchanged. Their semantics are those of the upstream protocol and
+are specified with the node; `sync.md` describes how blocks, hashes and
+headers are used to follow the chain. This layer enforces only their bounds.
 
 ## 5. Rate limits per peer
 

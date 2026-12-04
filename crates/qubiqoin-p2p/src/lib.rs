@@ -46,6 +46,7 @@ mod manager;
 pub mod message;
 pub mod net;
 pub mod netaddr;
+pub mod observed;
 pub mod record;
 pub mod score;
 pub mod session;

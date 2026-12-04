@@ -2,6 +2,8 @@
 
 QUBIQOIN was founded by **Zarazi Sokani**. This page says what that means in a protocol that is built so that nobody, the founder included, holds a key over it.
 
+Zarazi Sokani is a pseudonym, and the person behind it is not public. Nothing in the protocol depends on who that is: the rules are in the specification, the code is open, and every claim on these sites can be checked without trusting the founder.
+
 ## What the project is
 
 An open-source project that specifies and builds a mineable post-quantum coin, QBQ, and its network: the consensus rules, the DNA software, a wallet, a miner, and these two websites. DNA is what QUBIQOIN Network calls a node.

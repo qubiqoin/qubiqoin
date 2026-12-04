@@ -8,5 +8,6 @@ mod api;
 mod cli;
 mod common;
 mod mining;
+mod partition;
 mod pool;
 mod sync;

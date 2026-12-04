@@ -41,7 +41,7 @@ mod view;
 #[cfg(test)]
 mod tests;
 
-pub use chain::Chain;
+pub use chain::{Chain, MAX_ADMITTED};
 pub use error::{ChainError, Result, StoreError};
 pub use snapshot::{Snapshot, is_payout_position};
 pub use types::*;

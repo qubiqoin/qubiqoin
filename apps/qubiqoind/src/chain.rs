@@ -258,6 +258,17 @@ pub trait ChainStore: Send + Sync + 'static {
     /// oldest first.
     fn take_disconnected_txs(&self) -> Vec<Transaction>;
 
+    /// (timestamp, difficulty) of up to 91 blocks ending with the block
+    /// `hash`, oldest first, along that block's own branch: what verifying
+    /// a header on top of it needs. `None` when the header is not known.
+    fn branch_history(&self, hash: &Hash32) -> anyhow::Result<Option<Vec<(u64, u128)>>>;
+    /// Admits blocks of a side branch for storage whatever their own
+    /// difficulty. The caller has verified from the headers alone that the
+    /// branch carries strictly more cumulative work than the tip (see
+    /// `crate::headersync`). Admitted blocks are still checked and fully
+    /// validated like any other.
+    fn admit_side_blocks(&self, hashes: &[Hash32]);
+
     /// An unmined block on the tip paying `miner` (see
     /// `qubiqoin_core::consensus::build_template`).
     fn template(
