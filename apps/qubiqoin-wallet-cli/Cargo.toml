@@ -1,0 +1,29 @@
+[package]
+name = "qubiqoin-wallet-cli"
+description = "QUBIQOIN command-line wallet"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "qubiqoin-wallet-cli"
+path = "src/main.rs"
+
+[dependencies]
+qubiqoin-crypto.workspace = true
+qubiqoin-core.workspace = true
+qubiqoin-wallet-core.workspace = true
+qubiqoin-client = { path = "../../crates/qubiqoin-client" }
+serde_json.workspace = true
+hex.workspace = true
+clap.workspace = true
+zeroize.workspace = true
+# Reads a password from the terminal without showing it.
+rpassword = "7.3.1"
+
+[dev-dependencies]
+tempfile.workspace = true

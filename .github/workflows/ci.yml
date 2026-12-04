@@ -108,6 +108,11 @@ jobs:
       - name: Clippy (warnings are errors)
         run: cargo clippy --release --locked ${{ matrix.scope }} --all-targets -- -D warnings
 
+      # The client, wallet daemon and command-line wallet tests start the real
+      # node and miner from target/release.
+      - name: Node and miner binaries for the process tests
+        run: cargo build --release --locked -p qubiqoind -p qubiqoin-miner
+
       # Release mode: one PQ-DUAL signature takes about two seconds even
       # optimised, and the consensus tests sign many.
       - name: Tests

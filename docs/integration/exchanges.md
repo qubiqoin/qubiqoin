@@ -1,14 +1,19 @@
 # Integrating QUBIQOIN: exchanges, custodians and payment processors
 
-Status: **DRAFT**, written with the node (`qubiqoind`). Mainnet has not
-been launched and its genesis block is not frozen; everything below can be
-tried on the development network and on testnet. Sections that depend on
-the wallet daemon are marked **published with qubiqoin-walletd** and will be
-completed when that program is.
+Status: **DRAFT**, written with the node (`qubiqoind`) and the wallet daemon
+(`qubiqoin-walletd`). Mainnet has not been launched and its genesis block is
+not frozen; everything below can be tried on the development network and on
+testnet. The sections marked **published with qubiqoin-walletd** are now
+filled in; the daemon's own guide is `docs/integration/walletd.md`. The
+wallet daemon has been run on the development network only.
 
 The contract for every route and method named here is `docs/spec/api.md`.
 Real requests and responses of a running node are in
-`docs/integration/rpc-examples.md`.
+`docs/integration/rpc-examples.md`, those of a running wallet daemon in
+`docs/integration/walletd-rpc-examples.md`. A complete exchange backend in
+miniature, run against two nodes, a miner and the daemon, is
+`tools/exchange-sim`; its last run is recorded in
+`docs/evidence/exchange-simulation.md`.
 
 ## 1. What is different from Bitcoin, in one page
 
@@ -88,8 +93,16 @@ validateaddress "tqbq1..."  ->  {"isvalid": true, "address": "...", "scriptPubKe
 
 Compare addresses by their lower-case form. There are no legacy formats,
 no address versions to choose from and no memo or tag field: **use one
-deposit address per customer**. Generating addresses is the wallet's job
-(*published with qubiqoin-walletd*: `getnewaddress`).
+deposit address per customer**. Generating addresses is the wallet's job.
+
+*Published with qubiqoin-walletd.* `getnewaddress "label"` returns a fresh
+address and remembers the label; `getaddressinfo` tells whether an address
+is the wallet's (`ismine`). Addresses come from a key pool that the daemon
+fills while it is unlocked (100 addresses by default, `--keypool`), so
+`getnewaddress` works while the wallet is locked until the pool is used up
+(`-12`); `keypoolrefill` or the next `walletpassphrase` fills it again.
+Every address is derived from the wallet's recovery phrase: one backup
+covers addresses created later.
 
 A Q-ID name (`alice.q`) resolves to an address with `name_resolve`. Resolve
 at the moment of withdrawal and show the customer the resolved address; a
@@ -100,11 +113,42 @@ not renewed. Never store a name in place of an address.
 
 ### 4.1 With the wallet daemon
 
-*Published with qubiqoin-walletd.* The daemon will offer `listsinceblock`,
+*Published with qubiqoin-walletd.* The daemon offers `listsinceblock`,
 `listtransactions`, `listunspent` and `gettransaction` with Bitcoin Core's
 semantics, including the `removed` array of `listsinceblock` after a
-reorganization. An integration that already polls `listsinceblock` will
-keep its loop.
+reorganization. An integration that already polls `listsinceblock` keeps
+its loop:
+
+```
+cursor = "" (stored in your database with what you recorded)
+
+loop:
+    r = listsinceblock(cursor, N)          # N = your confirmation count
+    for t in r.removed:                    # only after a reorganization
+        if t.category == "receive" and (t.txid, t.vout) was credited:
+            reverse the credit
+        mark (t.txid, t.vout) as removed
+    for t in r.transactions:
+        if t.category == "receive" and t.address is a deposit address:
+            record (t.txid, t.vout, t.amount, t.confirmations)
+            if t.confirmations >= N and it is not credited: credit it
+    cursor = r.lastblock; store it
+```
+
+- One entry per output: a transaction that pays several of your addresses
+  is several entries with the same `txid` and their own `vout`.
+- `lastblock` is the block N - 1 below the tip, so the next call lists
+  again what did not have N confirmations yet. Credit by
+  `(txid, vout)`, once.
+- The daemon learns of incoming payments from blocks. An unconfirmed
+  incoming payment is not listed, and `untrusted_pending` is always 0.
+- After a reorganization, `removed` holds the entries of the abandoned
+  blocks; one that was mined again in the new chain is in `transactions`
+  as well, with its new block. In the simulation two credited deposits were
+  removed, one of them had been double-spent on the winning branch and
+  stayed reversed, the other was mined again and credited again once.
+- Amounts are decimal QBQ with exactly eight fractional digits; parse them
+  as decimals.
 
 ### 4.2 With the node alone: block polling
 
@@ -178,9 +222,13 @@ oldest first). That output is created by consensus, not by a transaction:
 - It is **immature for 100 blocks** (testnet 20, devnet 2): it cannot be
   spent before, and if its block is reorganized away it never existed.
   `gettxout` reports such an output with `"coinbase": true`.
-- In the wallet daemon these appear in `listtransactions` with category
-  `immature` and then `generate`, as Bitcoin Core shows coinbase outputs
-  (*published with qubiqoin-walletd*).
+- *Published with qubiqoin-walletd.* In the wallet daemon these appear in
+  `listtransactions` and `listsinceblock` with `generated: true` and
+  category `immature`, then `generate` once they have the maturity, as
+  Bitcoin Core shows coinbase outputs. The `txid` of such an entry is the
+  id of the payout outpoint; `gettransaction` answers for it without `hex`.
+  The value is in `getbalances.mine.immature` until it matures, and a coin
+  in `listunspent` (marked `generated`) after.
 
 If your deposit addresses can be used as mining payout addresses (a
 customer points a miner at a deposit address), you must scan `payouts` as
@@ -317,11 +365,38 @@ simply be sent again.
 
 ### 7.4 Sending
 
-*Published with qubiqoin-walletd*: `sendtoaddress`, `sendmany`,
-`settxfee`, `walletpassphrase`, `backupwallet`, and the partially signed
-transaction methods for offline and multi-party signing.
+*Published with qubiqoin-walletd.*
 
-With the node alone you can already broadcast a transaction signed
+- The wallet is locked when the daemon starts and holds no key until
+  `walletpassphrase "passphrase" timeout`; `walletlock` drops the keys at
+  once. A locked wallet answers reads and hands out addresses; a send is
+  refused with `-13`.
+- `sendtoaddress "address" amount` returns the txid when a node has
+  accepted the signed transaction. `sendmany "" {"address": amount, ...}`
+  pays several recipients in one transaction; with fees per input, batch
+  withdrawals. A destination may be a Q-ID name: the result is then
+  `{txid, name, address}` with the address the name resolved to, and a name
+  that is not registered or has expired is refused (`-5`).
+- **A send takes seconds, not milliseconds**: in the runs recorded in
+  `docs/evidence/exchange-simulation.md` a withdrawal took 3.2 to 3.5
+  seconds with 1, 2 and 5 inputs (inputs are signed in parallel). Reads are
+  answered meanwhile. Do not time out a send after a few seconds, and do
+  not retry one whose outcome you do not know: look it up with
+  `listtransactions` first.
+- The fee is the node's estimate, or the rate set with `settxfee` (QBQ per
+  1000 bytes). `gettransaction` reports it as a negative `fee`. A
+  transaction never pays more than `--maxtxfee` (1 QBQ by default).
+- `backupwallet "destination"` copies the encrypted wallet file; with it
+  and the chain the wallet is rebuilt.
+- Partially signed transactions for offline and multi-party signing:
+  `walletcreatefundedpsqt`, `walletprocesspsqt`, `combinepsqt`,
+  `decodepsqt`, `finalizepsqt` (section 8).
+- Errors use Bitcoin Core's codes: `-3` invalid amount, `-5` invalid
+  address, `-6` insufficient funds, `-13` locked, `-14` wrong passphrase,
+  `-26` rejected by relay policy. The full table is in
+  `docs/integration/walletd.md` section 7.
+
+With the node alone you can also broadcast a transaction signed
 elsewhere: `sendrawtransaction <hex>` returns the txid, or an error with
 Bitcoin Core's code: `-22` (does not decode), `-25` (an input is missing or
 spent), `-26` (rejected by relay policy; the message names the rule, for
@@ -343,8 +418,33 @@ output is spent.
 - A 2-of-3 cold wallet is one branch with three keys. Each spend carries
   two authorizations (about 74 kB per input, about four seconds of signing
   in total across the two signers).
-- Key generation, backup format, offline signing and the hardware flow are
-  *published with qubiqoin-walletd*.
+
+*Published with qubiqoin-walletd.* The flow below was run with a 2-of-3 on
+the development network (`docs/integration/walletd.md` section 12):
+
+- **Keys.** Each of the three key holders has a wallet file of their own
+  (`qubiqoin-wallet-cli new`), on their own machine, and makes a contract
+  key in it (`descriptor key`). Only the key ids are exchanged.
+- **Policy.** `descriptor multi 2 <id> <id> <id>` composes the descriptor;
+  every holder imports it (`descriptor import`) and compares the address.
+  The descriptor is not secret, but without it the coins cannot be found:
+  back it up with each recovery phrase. The wallet refuses to pay into a
+  contract whose descriptor is not marked as backed up.
+- **Hot to cold.** The daemon pays the cold address with `sendtoaddress`.
+- **Cold to hot.** One holder builds the spend as a PSQT (`psqt create
+  --spend <txid:index> --to <hot address>`), two holders sign copies
+  (`psqt sign`; a signing computer can run with `--offline`), the copies
+  are merged (`combinepsqt` or `psqt combine`), and `finalizepsqt <psqt>
+  true true` on the daemon, or `psqt broadcast`, validates the transaction
+  with the consensus code and hands it to a node. The daemon holds no key
+  of the cold policy.
+- **Backup format.** A wallet file is encrypted with its password
+  (Argon2id) and contains the recovery phrase; the phrase alone, with the
+  descriptors of the contracts, restores everything
+  (`qubiqoin-wallet-cli restore`).
+- A hardware signing device is not supported: there is none for these
+  signature schemes yet. An offline computer with `--offline` is the
+  available equivalent.
 
 ## 9. Reference: methods an integration uses
 
@@ -365,8 +465,13 @@ output is spent.
 
 ## 10. What is not available yet
 
-- The wallet daemon and everything marked *published with
-  qubiqoin-walletd*.
+- *Published with qubiqoin-walletd*: the wallet daemon exists and
+  implements every method of `docs/spec/api.md` section 4. What it does
+  not do, and what has not been run, is listed in
+  `docs/integration/walletd.md` section 14: among others, unconfirmed
+  incoming payments are not shown, named JSON-RPC parameters are not
+  accepted, and it has only been run on the development network.
+- Hardware signing devices.
 - Mainnet.
 - An independent security review: none has been made of any part of
   QUBIQOIN (`docs/progress.md`).

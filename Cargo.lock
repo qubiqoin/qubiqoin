@@ -2760,6 +2760,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 
 [[package]]
+name = "qubiqoin-client"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "qubiqoin-core",
+ "qubiqoin-light",
+ "qubiqoin-wallet-core",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "qubiqoin-core"
 version = "0.1.0"
 dependencies = [
@@ -2926,6 +2941,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "qubiqoin-wallet-cli"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "hex",
+ "qubiqoin-client",
+ "qubiqoin-core",
+ "qubiqoin-crypto",
+ "qubiqoin-wallet-core",
+ "rpassword",
+ "serde_json",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "qubiqoin-wallet-core"
 version = "0.1.0"
 dependencies = [
@@ -2939,6 +2970,29 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+ "zeroize",
+]
+
+[[package]]
+name = "qubiqoin-walletd"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "clap",
+ "hex",
+ "qubiqoin-client",
+ "qubiqoin-core",
+ "qubiqoin-crypto",
+ "qubiqoin-wallet-core",
+ "rand_core 0.6.4",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
  "zeroize",
 ]
 
@@ -3296,6 +3350,27 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "rpassword"
+version = "7.5.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fa2c5d9304b618df61ff17f3d3485c6e1854a3d94902a49abbb8d43dfbe0464"
+dependencies = [
+ "libc",
+ "rtoolbox",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "rtoolbox"
+version = "0.0.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a1efe12a1469752d0e6ff5ebec0b6ef4924cc5c4c71046b0ec730040535819d"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

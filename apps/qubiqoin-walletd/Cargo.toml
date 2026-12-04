@@ -1,0 +1,40 @@
+[package]
+name = "qubiqoin-walletd"
+description = "QUBIQOIN wallet daemon: a JSON-RPC wallet service for exchanges, with Bitcoin Core method names"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[lib]
+name = "qubiqoin_walletd"
+path = "src/lib.rs"
+
+[[bin]]
+name = "qubiqoin-walletd"
+path = "src/main.rs"
+
+[dependencies]
+qubiqoin-crypto.workspace = true
+qubiqoin-core.workspace = true
+qubiqoin-wallet-core.workspace = true
+qubiqoin-client = { path = "../../crates/qubiqoin-client" }
+thiserror.workspace = true
+serde.workspace = true
+# `raw_value` keeps the digits of an amount exactly as the client wrote them.
+serde_json = { workspace = true, features = ["raw_value"] }
+hex.workspace = true
+tokio.workspace = true
+axum.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+rand_core.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+reqwest = { workspace = true, features = ["blocking"] }
