@@ -10,7 +10,10 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A running job is allowed to finish; only the newest waiting run is kept.
+  # Cancelling on every push meant that frequent pushes never produced a
+  # complete result.
+  cancel-in-progress: false
 
 jobs:
   hygiene:
