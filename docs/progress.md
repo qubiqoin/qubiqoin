@@ -72,6 +72,19 @@ one took about 1.7 s.
 | `qubiqoin-update`, `qubiqoin-release`, `qubiqoin-setup` | DONE (unit level) | 127 tests pass. No production key exists; without it the updater accepts nothing. Real install/uninstall and live downloads NOT RUN |
 | Store, node, miner, light client, wallet core | IN PROGRESS | |
 
+## Phase 5: design, websites, brand
+
+| Item | Status | Evidence |
+|---|---|---|
+| Brand kit and shared design tokens | DONE | `design/`, `docs/design.md`; contrast checker: 182 pairings, 0 failures |
+| Both websites built | DONE | `website/`; 35 pages; `website/dev/check.py`: 0 problems; 36 calculator tests pass |
+| Pre-launch sites deployed | DONE | https://qubiqoin.com and https://qubiqoin.org answer 200 through Cloudflare with the CSP header; unknown paths answer 404. Origin: Caddy on the seed host, `deploy/server/03-web.sh` |
+| Origin certificate and Cloudflare "Full (strict)" | BLOCKED | Needs access to the Cloudflare zones. The origin currently uses Caddy's internal certificate |
+| `api.qubiqoin.com` | NOT STARTED | No node exists yet, so every live widget correctly shows "Network data unavailable" |
+| Explorer and calculator against a real node | NOT RUN | Only against the fixture API |
+| Operational guides (install, wallet handbook, miner reference, run a DNA) | NOT STARTED | Honest stubs, excluded from the sitemap, until the software they describe exists |
+| Screenshot review | PARTIAL | Edge only, light and dark, 360 to 1920 px, pre-launch and fixture scenarios. Firefox and Safari NOT RUN |
+
 ## Later phases
 
 Specifications, consensus core, wallet, sites, audit and launch are

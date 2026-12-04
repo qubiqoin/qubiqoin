@@ -1,0 +1,69 @@
+# QUBIQOIN web origin. Static sites only; no secrets in this file.
+#
+# The two domains are proxied by Cloudflare. Until an origin certificate is
+# installed, the origin answers on plain HTTP (port 80) and on HTTPS with
+# Caddy's internal certificate (port 443), so it works with Cloudflare's
+# "Flexible" and "Full" modes. Switch to an origin certificate and
+# "Full (strict)" as soon as zone access is available: see
+# docs/operations/cloudflare-dns.md.
+
+{
+	# Keep certificate management (needed for `tls internal`) but never
+	# redirect HTTP to HTTPS here: Cloudflare decides the public scheme.
+	auto_https disable_redirects
+	admin off
+	# The static sites keep no access log and make no decision based on the
+	# client address, so no forwarded-address header is trusted here.
+}
+
+(static_site) {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Cross-Origin-Opener-Policy "same-origin"
+		Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.qubiqoin.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+
+	# Hashed assets never change; pages are revalidated.
+	@hashed path_regexp \.[0-9a-f]{8,}\.(css|js|woff2|png|svg|ico|webp)$
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	@pages path */ *.html /sitemap.xml /robots.txt /llms.txt /config.js
+	header @pages Cache-Control "public, max-age=300"
+
+	try_files {path} {path}/index.html {path}.html
+	file_server
+
+	handle_errors {
+		@notfound expression {err.status_code} == 404
+		rewrite @notfound /404.html
+		file_server
+	}
+}
+
+http://qubiqoin.com, https://qubiqoin.com {
+	tls internal
+	root * /var/www/qubiqoin/com
+	import static_site
+}
+
+http://www.qubiqoin.com, https://www.qubiqoin.com {
+	tls internal
+	redir https://qubiqoin.com{uri} permanent
+}
+
+http://qubiqoin.org, https://qubiqoin.org {
+	tls internal
+	root * /var/www/qubiqoin/org
+	import static_site
+}
+
+http://www.qubiqoin.org, https://www.qubiqoin.org {
+	tls internal
+	redir https://qubiqoin.org{uri} permanent
+}
