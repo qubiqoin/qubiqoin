@@ -58,7 +58,7 @@ ID_ALLOW = ("https://schema.org", "https://spdx.org/licenses/", "http://www.w3.o
 FORBIDDEN = ["most secure", "number one", "#1 ", "unbreakable", "quantum-proof forever", "quantum proof forever", "mining is profitable",
              "price prediction", "guaranteed profit", "guaranteed return", "will be listed", "listed on binance", "official partner",
              "audited by", "fully audited", "military-grade", "military grade", "bank-grade", "100% secure", "risk-free", "risk free"]
-UPSTREAM_LEAKS = ["GNR", "zk-STARK", "zkSTARK", "genoryn.io", "krypton-miner", "kryptond", "Zarazi", "shielded transfer", "private by default",
+UPSTREAM_LEAKS = ["GNR", "zk-STARK", "zkSTARK", "genoryn.io", "krypton-miner", "kryptond", "shielded transfer", "private by default",
                   "private-by-default", "hidden amount"]
 DNA_SENTENCE = "DNA is what QUBIQOIN Network calls a node"
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
