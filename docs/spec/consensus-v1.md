@@ -617,8 +617,17 @@ hash `p` creates the output:
 
 flagged as a reward output created at height `h`. It can be spent from height
 `h + maturity`, under its commitment's policy with PQ-DUAL-v1, like any other
-output. Including the parent hash makes the outpoint different on every
-branch.
+output. Including the parent hash makes the outpoint differ between blocks
+with different parents. Two competing blocks on the **same** parent use the
+same payout outpoints; only one of them can be on a chain, so an outpoint is
+never created twice within a chain. Their payout values may differ, because
+each block credits its own shares. A spend signed on one branch is valid on
+the other only if the spent output is identical there, since the signed
+message commits to the spent output's value and commitment (section 6.2).
+
+The payout list is not part of the block body: it is recomputed by every
+validator and committed by `payout_digest`. A client that is handed the list
+by a server checks it against that digest.
 
 There is no coinbase transaction and no miner signature in mining.
 
