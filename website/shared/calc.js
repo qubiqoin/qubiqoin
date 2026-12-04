@@ -13,8 +13,9 @@
 
    The model behind estimate()
      * Every miner is assumed to follow the reference software. Then rewards are proportional
-       to hashrate (measured: docs/research/reward-economics.md). A miner that times or hoards
-       its shares is paid more than this model says, and the others less; that is not modelled.
+       to hashrate (measured: docs/research/reward-economics.md). With the 4-block share window
+       (decision 0002) the best timing strategy found is paid about 3 percent more than this
+       model says, and the others less; that, and shares lost on a slow connection, are not modelled.
      * A share is a header that meets a target 32 times easier than the block target, so the
        network finds about 32 shares per block.
      * In the long run the reward pool pays out what flows into it (subsidy plus fees), so a

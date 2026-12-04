@@ -1,6 +1,6 @@
 /* /q-id/: look a name up with GET /v1/name/{name}. The name typed by the visitor is validated
    against the consensus rule before it is sent, and everything the API returns is escaped. */
-import { config, get, html, setHTML, bareName, isAddress, fmtInt, qbq } from "./api.js";
+import { get, resume, whyUnavailable, html, setHTML, bareName, isAddress, fmtInt, qbq } from "./api.js";
 
 const form = document.getElementById("qidForm");
 const out = document.getElementById("qidOut");
@@ -21,11 +21,12 @@ async function look(text) {
     return;
   }
   setHTML(out, html`<div class="state-box" role="status" aria-busy="true"><span class="skel state-skel">Loading</span></div>`);
+  resume();       // the visitor asked: the request really goes out, also right after a failure
   const r = await get("/v1/name/" + name);
   if (r.state !== "ok") {
     const text2 = r.state === "invalid" || r.state === "not_found"
       ? "The DNA refused this name."
-      : config.launched ? "The DNA that serves this site did not answer. Try again in a moment."
+      : whyUnavailable() === "no_answer" ? "The DNA that serves this site did not answer. Try again in a moment."
         : "Pre-launch: the QUBIQOIN Network has not launched, so no name can be looked up yet. On mainnet, Q-ID registration opens at block 1,440.";
     setHTML(out, html`<div class="state-box" role="status"><h3 class="t-h3">${r.state === "invalid" || r.state === "not_found" ? "Name not accepted" : "Network data unavailable"}</h3><p>${text2}</p></div>`);
     return;
@@ -39,7 +40,7 @@ async function look(text) {
       ${d.target ? html`<div><dt>Resolves to</dt><dd>${addr(d.target)}</dd></div>` : ""}
       ${Number.isSafeInteger(d.registered) ? html`<div><dt>Registered in block</dt><dd>${fmtInt(d.registered)}</dd></div>` : ""}
       ${Number.isSafeInteger(d.expiry) ? html`<div><dt>Expires after block</dt><dd>${fmtInt(d.expiry)}</dd></div>` : ""}
-      ${d.fee_to_register !== undefined && d.fee_to_register !== null ? html`<div><dt>Fee to register</dt><dd>${qbq(d.fee_to_register)}</dd></div>` : ""}
+      ${d.fee_to_register !== undefined && d.fee_to_register !== null ? html`<div><dt>${d.state === "active" || d.state === "grace" ? "Fee to renew" : "Fee to register"}</dt><dd>${qbq(d.fee_to_register)}</dd></div>` : ""}
     </dl>
     <p><a href="/explorer/#/name/${name}">Open ${name}.q in the explorer</a></p></section>`);
 }

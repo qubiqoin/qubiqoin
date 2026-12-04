@@ -1,0 +1,13 @@
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 address --label savings
+address: dqbq1qd8e2zevvvw97ukrqfyd374mmhdlldksllvqm33zc6sactnzdx86surekrx
+
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 balance
+balance:
+  available: 0.00000000
+  immature: 0.00000000
+  locked_in_contracts: 0.00000000
+  names: 0.00000000
+  total: 0.00000000
+  unconfirmed: 0.00000000
+  watched: 0.00000000
+height: 136

@@ -1,0 +1,18 @@
+Build an unsigned transaction: a payment from the wallet's coins (--to and --amount), or the spend of a contract output (--spend and --to)
+
+Usage: qubiqoin-wallet-cli psqt create [OPTIONS] --to <TO>
+
+Options:
+      --network <NETWORK>    mainnet, testnet or devnet [env: QUBIQOIN_NETWORK=] [default: mainnet]
+      --to <TO>              
+      --amount <AMOUNT>      
+      --wallet <WALLET>      The wallet file (default: wallet.qbq in the user's QUBIQOIN directory for the network) [env: QUBIQOIN_WALLET=]
+      --node <NODES>         Node API URL, repeatable (default: the network's API port on this computer)
+      --spend <SPEND>        A contract output to spend, as txid:index
+      --branch <BRANCH>      The branch of the contract's policy to spend through [default: 0]
+      --light                Verify the node as a light client does even if it is one node on this computer. Several nodes, or a node elsewhere, are always verified so
+      --fee-rate <FEE_RATE>  
+      --offline              Do not contact a node (for a signing computer that is never online)
+      --json                 Print the result as JSON
+      --out <OUT>            Write the PSQT to this file instead of printing it
+  -h, --help                 Print help

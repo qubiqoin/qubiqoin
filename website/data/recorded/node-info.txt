@@ -1,0 +1,28 @@
+$ curl http://127.0.0.1:42713/v1/info
+{
+  "best_peer_height": 124,
+  "block_time_avg": 86.62222222222222,
+  "capabilities": [
+    "full",
+    "mining"
+  ],
+  "chain_id": "qubiqoin-devnet-1",
+  "difficulty": "92967390",
+  "genesis": "fabd4908f16cc2b3d5c8003eab493f0db74f630f09eadb3539448a9a01609a37",
+  "hashrate": 718392.1073985681,
+  "height": 124,
+  "issued": 62000000000,
+  "median_time": 1796401818,
+  "mempool": {
+    "bytes": 0,
+    "count": 0
+  },
+  "network": "devnet",
+  "peers": 2,
+  "pool": 3864714085,
+  "qid_open_height": 5,
+  "subsidy": 500000000,
+  "synced": true,
+  "tip": "a1f5f28ea9d8c5f081e2e65e4114b1e458d188315266f2fbbbdc9f91e414f617",
+  "version": "qubiqoind/0.1.0"
+}

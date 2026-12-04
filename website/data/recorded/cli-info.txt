@@ -1,0 +1,36 @@
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 info
+addresses_handed_out: 5
+balance:
+  available: 3.73888160
+  immature: 0.00000000
+  locked_in_contracts: 0.00000000
+  names: 0.01000000
+  total: 3.74888160
+  unconfirmed: 0.00000000
+  watched: 0.00000000
+birthday: 0
+contracts: 0
+network: devnet
+node:
+  how_far_answers_are_verified:
+    blocks: matches the verified header's roots
+    fee_estimates: validated by your own full node
+    filters: matches the verified header's filter hash
+    headers: headers verified from genesis (linkage, proof of work, difficulty, time)
+    names: validated by your own full node
+    payouts: matches the verified header's payout digest
+    unspent_outputs: validated by your own full node
+  mode: local full node
+  nodes:
+    -
+      state: agrees
+      url: http://127.0.0.1:42701
+  nodes_agreeing: 1
+  verified_height: 143
+  verified_tip: baca75546c8547a8bf3661cc1c83eb7f71fd6866d66655a1ab5b8c925ac1e7bf
+scanned_height: 143
+unconfirmed_transactions: 0
+wallet: devnet/wallets/carol.qbq
+wallet_id: 64ebbe17611af6ef2d351d494ad66647615890f0862e872998bf75dcf015a846
+warnings: (none)
+watch_only: false

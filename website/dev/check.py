@@ -25,8 +25,19 @@ Verifies, for both sites:
     is not a stub and nothing else; no page is shorter than a minimum useful length unless
     it is declared a stub; every stub is listed under "Published with the first release";
   * numbers: limits and schedule figures that a page quotes (halving interval, issuance,
-    sizes, block and payout limits, name periods and fees) are parsed from
-    docs/spec/consensus-v1.md and compared, and a rule that matches no sentence is an error;
+    sizes, block and payout limits, name periods and fees, the share inclusion window) are
+    parsed from docs/spec/consensus-v1.md and compared, and a rule that matches no sentence
+    is an error; the measured reward-timing figures a page quotes are compared with the
+    decision record docs/decisions/0002-share-window-is-4-blocks.md in the same way;
+  * a sentence that calls mining rewards proportional or fair carries its condition (miners
+    following the reference software) in the same sentence;
+  * the guides to the programs (the DNA software, the miner, the wallet daemon, the command-line
+    wallet): every option a guide or a recorded session uses is one the program's recorded
+    --help lists, every wallet subcommand exists, the recorded --help texts equal what the
+    built programs print today (when the programs are present), and no recorded file holds a
+    cookie, a password or anything shaped like a recovery phrase;
+  * the consensus constants the scripts use (/s/spec.js and the tracked website/shared/spec.js)
+    are exactly what the specification gives; no page shows an unfilled {{placeholder}};
   * llms.txt and llms-full.txt exist, and llms-full.txt contains every real page and no stub;
   * the forbidden phrases do not appear, and no text of the upstream project leaked through;
   * a page that uses the word DNA in its content explains it once;
@@ -37,6 +48,7 @@ import datetime
 import json
 import pathlib
 import re
+import subprocess
 import sys
 from html.parser import HTMLParser
 from urllib.parse import urlparse
@@ -55,9 +67,18 @@ LINK_ALLOW = ("https://github.com/qubiqoin/qubiqoin", "https://github.com/genory
               "https://csrc.nist.gov/pubs/fips/205/final")
 # URLs that may appear as identifiers inside JSON-LD or as XML namespaces: nothing is loaded from them.
 ID_ALLOW = ("https://schema.org", "https://spdx.org/licenses/", "http://www.w3.org/")
-FORBIDDEN = ["most secure", "number one", "#1 ", "unbreakable", "quantum-proof forever", "quantum proof forever", "mining is profitable",
-             "price prediction", "guaranteed profit", "guaranteed return", "will be listed", "listed on binance", "official partner",
-             "audited by", "fully audited", "military-grade", "military grade", "bank-grade", "100% secure", "risk-free", "risk free"]
+FORBIDDEN = ["most secure", "number one", "#1 ", "unbreakable", "unhackable", "quantum-proof", "quantum proof", "profitable",
+             "price prediction", "guaranteed", "will be listed", "listed on binance", "official partner",
+             "audited by", "fully audited", "military-grade", "military grade", "bank-grade", "100% secure", "risk-free", "risk free",
+             "mining is fair", "fair mining", "fair rewards", "rewards are fair", "fairly rewarded", "strategy-proof mining"]
+# Exact wordings of repository specifications that are rendered word for word and use a forbidden word in a
+# technical sense. Each is removed before the phrases are searched; anything else with the word is an error.
+# docs/spec/store.md, crash behaviour: what the store guarantees, given that the file system honours flushes.
+QUOTED_SPEC = ["guaranteed, given that the file system honours flushes", "not guaranteed:"]
+# A sentence that says rewards (or mining, income, payouts) are proportional or fair must say under which condition.
+CLAIM = re.compile(r"\b(?:is|are|stays?|remains?) (?:exactly |strictly |always )?(?:proportional|fair)\b", re.I)
+SUBJECT = re.compile(r"\b(?:rewards?|mining|income|payouts?)\b", re.I)
+CONDITION = re.compile(r"reference software|standard software|every miner|all miners|everybody|everyone|nobody attack|honest|only then|not (?:always )?(?:proportional|fair)|\bNo\b|\bif\b|\bwhen\b", re.I)
 UPSTREAM_LEAKS = ["GNR", "zk-STARK", "zkSTARK", "genoryn.io", "krypton-miner", "kryptond", "shielded transfer", "private by default",
                   "private-by-default", "hidden amount"]
 DNA_SENTENCE = "DNA is what QUBIQOIN Network calls a node"
@@ -184,9 +205,10 @@ class Checker:
         self.rule_hits = {}
         try:
             self.spec = specdata.load()
+            self.measured = specdata.reward_measurements()
         except (OSError, specdata.SpecError) as e:
             self.spec = None
-            self.errors.append(f"docs/spec/consensus-v1.md could not be read for the number check: {e}")
+            self.errors.append(f"docs/spec/consensus-v1.md or decision 0002 could not be read for the number check: {e}")
         self.rules = self.number_rules() if self.spec is not None else []
 
     def err(self, where, message):
@@ -300,6 +322,8 @@ class Checker:
         text = re.sub(r"\s+", " ", " ".join(p.text))
         meta = " ".join(p.titles + p.descriptions)
         low = (text + " " + meta).lower()
+        for quoted in QUOTED_SPEC:
+            low = low.replace(quoted, " ")
         for phrase in FORBIDDEN:
             if phrase in low:
                 self.err(where, f"forbidden phrase: \"{phrase.strip()}\"")
@@ -311,6 +335,16 @@ class Checker:
             self.err(where, "uses the word DNA without explaining it once: \"" + DNA_SENTENCE + ".\"")
         for icon in sorted(p.icons - self.sprite_ids(site)):
             self.err(where, f"icon {icon} is not in /s/icons.svg")
+        for at in CLAIM.finditer(text):
+            # the sentence around the claim (cheap: no pattern that could backtrack over a whole page)
+            start = max(text.rfind(".", 0, at.start()), text.rfind("?", 0, at.start()), text.rfind("!", 0, at.start())) + 1
+            ends = [i for i in (text.find(".", at.end()), text.find("?", at.end()), text.find("!", at.end())) if i >= 0]
+            sentence = text[start:(min(ends) + 1) if ends else len(text)]
+            if SUBJECT.search(sentence) and not CONDITION.search(sentence):
+                self.err(where, f"says rewards or mining are proportional or fair without the condition (miners following the reference software): \"{sentence.strip()[:160]}\"")
+        left = re.search(r"\{\{[#/]?[a-z_:0-9.-]+\}\}", text)
+        if left and not re.search(r"<(?:code|pre)[^>]*>[^<]*" + re.escape(left.group(0)), raw):
+            self.err(where, f"an unfilled placeholder is shown: {left.group(0)}")
         self.check_numbers(where, text)
         if page.get("doc"):
             self.check_doc_page(site, page, where, raw, p)
@@ -329,8 +363,9 @@ class Checker:
     def number_rules(self):
         """(name, pattern, the value docs/spec/consensus-v1.md gives). Every number a page
         states in one of these phrasings must be the specification's."""
-        c = self.spec
+        c, m = self.spec, self.measured
         n = lambda v: f"{v:,}"
+        span = lambda lo, hi: str(lo) if lo == hi else f"{lo} to {hi}"
         return [
             ("halving interval", r"halv(?:es|ing|ed) every ([\d,]+) blocks", n(c["halving_interval"])),
             ("total issuance", r"schedule issues ([\d,.]+) QBQ", c["total_issuance_qbq"]),
@@ -353,6 +388,12 @@ class Checker:
             ("key bundle", r"Key bundle\s+([\d,]{4,})\b", n(c["key_bundle_bytes"])),
             ("block target", r"([\d,]+)-second target", n(c["target_spacing"])),
             ("name fee, 3 characters", r"3 characters\s+([\d,]+) QBQ", n(c["name_fee_qbq"][3])),
+            # the share inclusion window (section 8.6) and what decision 0002 measured for it
+            ("share inclusion window", r"inclusion window (?:of|is) ([\d,]+) blocks", n(c["share_window"])),
+            ("upstream share window", r"upstream ([\d,]+)-block window", n(c["share_window_upstream"])),
+            ("timing advantage, measured", r"earns about (\d+(?: to \d+)?) percent more", span(*m["advantage_pct"])),
+            ("timing advantage under the upstream window", r"could earn about (\d+(?: to \d+)?) percent more", span(*m["upstream_pct"])),
+            ("loss on a slow connection", r"lags by (\d+ seconds loses about \d+) percent", f"{m['slow_link_seconds']} seconds loses about {m['slow_link_loss_pct']}"),
         ]
 
     def check_numbers(self, where, text):
@@ -480,6 +521,113 @@ class Checker:
                 if re.search(r"\beval\s*\(|new\s+Function\s*\(|document\.write\s*\(", text):
                     self.err(where, "eval, new Function or document.write")
 
+    def check_spec_js(self, site):
+        """The constants the scripts quote are the specification's: the built /s/spec.js and the tracked source file."""
+        if self.spec is None:
+            return
+        keys = None
+        for where, f in ((f"{site}/s/spec.js", self.dist / site / "s" / "spec.js"), ("website/shared/spec.js", WEBSITE / "shared" / "spec.js")):
+            try:
+                text = f.read_text(encoding="utf-8")
+                data = json.loads(text[text.index("export default") + len("export default"):].rstrip().rstrip(";"))
+            except (OSError, ValueError) as e:
+                self.err(where, f"missing or not readable: {e}")
+                continue
+            for k, v in data.items():
+                want = self.spec.get(k)
+                want = {str(a): b for a, b in want.items()} if isinstance(want, dict) else want
+                if want != v:
+                    self.err(where, f"{k} is {v}, docs/spec/consensus-v1.md gives {want}")
+            keys = keys or set(data)
+            if set(data) != keys:
+                self.err(where, "the built and the tracked spec.js name different constants")
+        for name in ("ml_sig_bytes", "slh_sig_bytes", "auth_bytes", "share_window"):
+            if keys is not None and name not in keys:
+                self.err(f"{site}/s/spec.js", f"the constant {name} is missing")
+
+    # ---- the guides to the programs: nothing typed by hand
+
+    PROGRAMS = ("qubiqoind", "qubiqoin-miner", "qubiqoin-walletd", "qubiqoin-wallet-cli")
+    GUIDES = {"dna/run-a-full-dna.md": ("qubiqoind",), "mining/run-the-miner.md": ("qubiqoin-miner",),
+              "wallet/command-line-wallet.md": ("qubiqoin-wallet-cli",),
+              "integrate/zero-to-deposits.md": ("qubiqoin-walletd", "qubiqoin-wallet-cli", "qubiqoind")}
+
+    def check_guides(self):
+        help_dir, rec_dir = WEBSITE / "data" / "help", WEBSITE / "data" / "recorded"
+        option = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*")
+        accepts, commands = {}, set()
+        for prog in self.PROGRAMS:
+            files = sorted(help_dir.glob(prog + "*.txt"))
+            if not (help_dir / f"{prog}.txt").is_file():
+                self.err("website/data/help", f"{prog}.txt is missing. Record it: python website/dev/record.py help")
+                continue
+            accepts[prog] = {"--help", "--version"} | {o for f in files for o in option.findall(f.read_text(encoding="utf-8"))}
+        if "qubiqoin-wallet-cli" in accepts:
+            main = (help_dir / "qubiqoin-wallet-cli.txt").read_text(encoding="utf-8")
+            commands = set(re.findall(r"(?m)^  ([a-z][a-z-]*)\s{2,}\S", main.split("Options:")[0]))
+        if len(accepts) != len(self.PROGRAMS):
+            return
+
+        def check_line(where, line):
+            for m in re.finditer(r"\b(" + "|".join(self.PROGRAMS) + r")\b(?![-\w])([^\n`|]*)", line):
+                prog, rest = m.group(1), m.group(2)
+                for o in option.findall(rest):
+                    if o not in accepts[prog]:
+                        self.err(where, f"{prog} is shown with {o}, which its --help does not list")
+                if prog == "qubiqoin-wallet-cli":
+                    words = [w for w in re.sub(r"--(?:network|wallet|node)\s+\S+", " ", rest).split() if not w.startswith("-")]
+                    if words and re.fullmatch(r"[a-z][a-z-]*", words[0]) and words[0] not in commands and where.startswith("website/data/recorded"):
+                        self.err(where, f"qubiqoin-wallet-cli has no command \"{words[0]}\"")
+
+        for f in sorted(rec_dir.glob("*.txt")):
+            where = f"website/data/recorded/{f.name}"
+            text = f.read_text(encoding="utf-8")
+            self.counts["recorded"] = self.counts.get("recorded", 0) + 1
+            for line in text.split("\n"):
+                if line.startswith("$ "):
+                    check_line(where, line)
+            if "__cookie__:" in text or "Basic " in text or len(re.findall(r"(?m)^\s*\d{1,2}[.:)]?\s+[a-z]{3,8}\s*$", text)) >= 12:
+                self.err(where, "holds a credential or something shaped like a recovery phrase")
+            if re.search(r"[A-Za-z]:\\|\\Users\\|/Users/|/home/", text):
+                self.err(where, "holds a path of the machine it was recorded on")
+        for name, progs in self.GUIDES.items():
+            f = WEBSITE / "docs" / name
+            where = f"website/docs/{name}"
+            if not f.is_file():
+                self.err(where, "the guide is missing")
+                continue
+            text = f.read_text(encoding="utf-8")
+            allowed = set().union(*(accepts[p] for p in progs))
+            for o in sorted(set(option.findall(text))):
+                if o not in allowed:
+                    self.err(where, f"mentions {o}, which the --help of {', '.join(progs)} does not list")
+            for line in text.split("\n"):
+                check_line(where, line)
+            for kind, ref in re.findall(r"(?m)^\{\{(recorded|help):([A-Za-z0-9_ -]+)\}\}\s*$", text):
+                if not ((help_dir if kind == "help" else rec_dir) / (ref.strip().replace(" ", "_") + ".txt")).is_file():
+                    self.err(where, f"includes {kind}:{ref}, which was not recorded")
+            if "{{recorded:" not in text:
+                self.err(where, "shows no recorded run")
+        # the recorded --help texts are what the built programs print today (only where the programs are present)
+        bin_dir = WEBSITE.parent / ".local" / "wt-target" / "release"
+        exe = ".exe" if sys.platform.startswith("win") else ""
+        if all((bin_dir / (p + exe)).is_file() for p in self.PROGRAMS):
+            for f in sorted(help_dir.glob("*.txt")):
+                if f.name == "versions.txt":
+                    continue
+                parts = f.stem.split("_")
+                try:
+                    r = subprocess.run([str(bin_dir / (parts[0] + exe)), *parts[1:], "--help"], capture_output=True, text=True, timeout=30)
+                except (OSError, subprocess.TimeoutExpired) as e:
+                    self.err(f"website/data/help/{f.name}", f"the program could not be run: {e}")
+                    continue
+                now = (r.stdout + r.stderr).replace("\r\n", "\n")
+                for p in self.PROGRAMS:
+                    now = now.replace(p + ".exe", p)
+                if now.strip("\n") != f.read_text(encoding="utf-8").strip("\n"):
+                    self.err(f"website/data/help/{f.name}", "differs from what the program prints today. Record it again: python website/dev/record.py help")
+                self.counts["help"] = self.counts.get("help", 0) + 1
+
     def check_site_files(self, site):
         root = self.dist / site
         base = P.SITES[site]["url"]
@@ -514,8 +662,11 @@ class Checker:
                 self.err(f"{site}/llms-full.txt", f"contains a stub or hidden page: {p['path']}")
             if not (p["stub"] or p["hidden"]) and not listed:
                 self.err(f"{site}/llms-full.txt", f"does not contain {p['path']}")
+        full_low = full.lower()
+        for quoted in QUOTED_SPEC:
+            full_low = full_low.replace(quoted, " ")
         for phrase in FORBIDDEN:
-            if phrase in full.lower():
+            if phrase in full_low:
                 self.err(f"{site}/llms-full.txt", f"forbidden phrase: \"{phrase.strip()}\"")
         for p in P.by_site(site):
             if (p["stub"] or p["hidden"]) and base + p["path"] in llms:
@@ -594,12 +745,14 @@ class Checker:
             for extra in sorted(built - known):
                 self.err(site, f"an HTML file that is not in the page map: {extra}")
             self.check_assets(site)
+            self.check_spec_js(site)
             self.check_site_files(site)
         for kind, table in (("title", titles), ("description", descriptions)):
             for value, where in table.items():
                 if len(where) > 1:
                     self.err(", ".join(where), f"the same {kind} on several pages: {value[:60]}")
         self.check_download()
+        self.check_guides()
         if (self.dist / "org").is_dir():
             self.check_docs_portal()
         return self.errors
@@ -618,6 +771,8 @@ def main(argv=None):
           f"{n['resources']} resource references, {n['sitemap']} sitemap entries")
     print(f"documentation: {n['docs']} pages with sidebar, breadcrumb, previous and next, search index and minimum length; "
           f"{n['numbers']} quoted numbers compared with docs/spec/consensus-v1.md")
+    print(f"guides: {n.get('recorded', 0)} recorded sessions checked against the programs' --help; "
+          + (f"{n['help']} recorded --help texts equal what the programs print today" if n.get("help") else "the programs are not built here, so the recorded --help texts were not compared"))
     print("check.py: OK, 0 problems" if not errors else f"check.py: {len(errors)} problems")
     return 1 if errors else 0
 

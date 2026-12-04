@@ -10,17 +10,18 @@ QUBIQOIN is derived from Genoryn Krypton. With the code came everything that was
 
 The source file in the repository is `docs/known-reference-findings.md`. Its sections are quoted below, apart from one table that names upstream source files and is summarised instead.
 
-## Economic findings: reproduced, open
+## Economic findings: reproduced, reduced by one rule change
 
 {{include:docs/known-reference-findings.md#Economic findings disclosed by upstream}}
 
 In plain words:
 
 - When every miner follows the reference software, rewards are proportional to hashrate.
-- A miner that times the release of its shares earns about 18 percent more.
-- A miner with about a quarter of the hashrate can take the whole pool by filling a block with hoarded shares.
+- Under the inherited rule, with the upstream {{spec:share_window_upstream}}-block window, a miner running modified software could earn about {{spec:measured_timing_upstream_pct}} percent more than its share, and a miner with about a quarter of the hashrate could empty the pool by filling one block with saved-up shares.
+- QUBIQOIN's share inclusion window is {{spec:share_window}} blocks. The best strategy found earns about {{spec:measured_timing_pct}} percent more: a lower bound from simulation, not measured on a live network. Filling a block with saved-up shares no longer pays.
+- The price: a miner whose connection lags by {{spec:measured_slow_link_seconds}} seconds loses about {{spec:measured_slow_link_loss_pct}} percent.
 
-**Status: disclosed. A rule change is being evaluated and is not decided.** See [measured reward economics]({{doc:mining-economics}}).
+**Status: decided, not eliminated.** The table above keeps the wording it had when the findings were first recorded; the decision is the last paragraph of the quoted section. See [measured reward economics]({{doc:mining-economics}}).
 
 ## Arithmetic that is kept exactly
 
@@ -71,7 +72,7 @@ The consequence for users: a QUBIQOIN recovery phrase is not a BIP-39 phrase and
 
 - **Not complete.** It contains what was found by reading and by the upstream project's own reports. Things nobody has found are not on it.
 - **Not an audit.** Internally reviewed, not independently audited.
-- **Not final.** The two reward findings are open, and the list is updated when a decision is taken.
+- **Not final.** The two reward findings were reduced, not removed, and the list is updated when something changes.
 
 ## Related
 

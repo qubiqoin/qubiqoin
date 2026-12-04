@@ -79,10 +79,12 @@ GROUPS = [
          "credited for the shares they submit. Rewards are proportional when miners follow the reference software; see the "
          "<a href=\"{{org}}/docs/mining/reward-economics/\">measured exceptions</a>."),
         ("Are mining rewards always proportional to hashrate?",
-         "No. They are proportional when every miner runs the reference software. The project's own simulation found two exceptions: "
-         "a miner that times the release of its shares earns about 18 percent more than its hashrate, and a miner with about a quarter "
-         "of the hashrate can take the whole reward pool by filling one of its blocks with hoarded shares. This is disclosed, a rule "
-         "change is being evaluated, and nothing is decided yet. See "
+         "No. They are proportional when every miner runs the reference software. The project measured its reward rules by simulation "
+         "and changed one constant because of the result: the share inclusion window is {{spec:share_window}} blocks. With the upstream {{spec:share_window_upstream}}-block window "
+         "a miner running modified software could earn about {{spec:measured_timing_upstream_pct}} percent more than its share; with {{spec:share_window}} blocks the best "
+         "strategy found earns about {{spec:measured_timing_pct}} percent more. That figure is a lower bound from simulation, not measured on a live "
+         "network. The short window has a price: a miner whose connection lags by {{spec:measured_slow_link_seconds}} seconds loses about {{spec:measured_slow_link_loss_pct}} "
+         "percent. See "
          "<a href=\"{{org}}/docs/mining/reward-economics/\">measured reward economics</a>."),
         ("When are mining rewards paid?",
          "A payout becomes eligible 360 blocks after an account's first credit. Eligible accounts are paid oldest first, at most 64 per "

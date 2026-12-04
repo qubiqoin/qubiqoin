@@ -1,0 +1,66 @@
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 name commit carol-3337 --yes
+fee: 0.00037276
+inputs: 1
+name: carol-3337.q
+next: when this transaction has 2 confirmations: name register carol-3337
+signatures: 1
+size: 37276
+step: pre-commitment
+txid: 91cfaa89ce1526009831f79d5dbdecc5b38bbea9e5503630af0d3f43ed255d9c
+signed 1 of 1
+
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 name register carol-3337 --yes
+qubiqoin-wallet-cli: name: no confirmed pre-commitment for this name: commit first and wait for it to be in a block
+(refused: the pre-commitment is not in a block yet)
+
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 name register carol-3337 --yes
+qubiqoin-wallet-cli: name: the pre-commitment matures in 1 more blocks
+(refused: the pre-commitment is in a block, and too young)
+
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 name register carol-3337 --yes
+fee: 1.00037320
+inputs: 1
+name: carol-3337.q
+name_fee: 1.00000000
+signatures: 1
+size: 37279
+step: registration
+txid: dae09b572c25bc496569e3b1b621a8de7bf767ab6ec7c960efab91990a4b1c11
+signed 1 of 1
+
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 name list
+height: 143
+names:
+  -
+    expiry: 203
+    name: carol-3337.q
+    owner: dqbq1q7tmyqe8jeva9l6r0hv77ng4gw8qcdyqgkzen75a8azfd3pdmlu4s237qw7
+    registered: 143
+    state: active
+    target: dqbq1q7tmyqe8jeva9l6r0hv77ng4gw8qcdyqgkzen75a8azfd3pdmlu4s237qw7
+open_commitments: (none)
+
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/bob.qbq --node http://127.0.0.1:42701 name resolve carol-3337
+address: dqbq1q7tmyqe8jeva9l6r0hv77ng4gw8qcdyqgkzen75a8azfd3pdmlu4s237qw7
+as_of_height: 143
+expiry: 203
+name: carol-3337.q
+owner: dqbq1q7tmyqe8jeva9l6r0hv77ng4gw8qcdyqgkzen75a8azfd3pdmlu4s237qw7
+registered: 143
+state: active
+verification: validated by your own full node
+
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/bob.qbq --node http://127.0.0.1:42701 send carol-3337.q 0.5 --yes
+amount: 0.50000000
+fee: 0.00037244
+inputs: 1
+name: carol-3337.q
+signatures: 1
+size: 37244
+to: dqbq1q7tmyqe8jeva9l6r0hv77ng4gw8qcdyqgkzen75a8azfd3pdmlu4s237qw7
+txid: 4c3550a26375a1658bebe6d99e555246cde45dcf47cdb5c2563996bc1ec2159d
+warnings:
+  - Info: NameExpiringSoon { expiry: 203, blocks_left: 59 }
+  - Info: NeverSeenBefore
+signed 1 of 1
+(a payment to the name shows the address it resolved to)

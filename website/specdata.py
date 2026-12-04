@@ -10,6 +10,7 @@ import pathlib
 import re
 
 SPEC = pathlib.Path(__file__).resolve().parent.parent / "docs" / "spec" / "consensus-v1.md"
+DECISION_WINDOW = SPEC.parent.parent / "decisions" / "0002-share-window-is-4-blocks.md"
 
 
 class SpecError(RuntimeError):
@@ -58,7 +59,11 @@ def load(path=SPEC):
     c["target_spacing"] = _int(_find(t, r"target spacing `T = (\d+)`", "the target spacing"))
     c["lwma_window"] = _int(_find(t, r"window `N = (\d+)`", "the LWMA window"))
     c["share_ratio"] = _int(_find(t, r"max\(1, s\.difficulty / (\d+)\)", "the share ratio"))
+    # The share inclusion window (section 8.6, decision 0002): the validity rule is the value, and the sentence
+    # that introduces it must name the same number. The upstream value is quoted next to it.
     c["share_window"] = _int(_find(t, r"`s\.height \+ (\d+) > h`", "the share window"))
+    c["share_window_prose"] = _int(_find(t, r"the inclusion window is (\d+) blocks", "the sentence that states the share window"))
+    c["share_window_upstream"] = _int(_find(t, r"the inclusion window is \d+ blocks\s+where upstream has (\d+)", "the upstream share window"))
     c["future_drift"] = _int(_find(t, r"`timestamp <= now \+ (\d+)`", "the maximum future drift"))
     c["mtp_window"] = _int(_find(t, r"`min\((\d+), len\(history\)\)`", "the median-time window"))
     for key, label in (("block_bytes", "Block bytes"), ("tx_bytes", "Transaction bytes"), ("policy_bytes", "Policy bytes"),
@@ -138,8 +143,45 @@ def _self_check(c):
         raise SpecError("the authorizations per block do not follow from the block size")
     if c["total_issuance"] >= c["max_supply"]:
         raise SpecError("total issuance is not below MAX_SUPPLY")
+    if c["share_window_prose"] != c["share_window"]:
+        raise SpecError("section 8.6 states one share window in words and another in the validity rule")
+    if not 1 <= c["share_window"] < c["share_window_upstream"]:
+        raise SpecError("the share window is not shorter than the upstream window it replaces")
+
+
+def reward_measurements(path=DECISION_WINDOW, window=None):
+    """The measured reward-timing figures of decision 0002, as the pages quote them. Each value is read from the
+    decision record (the table of best attacks per window and the list of consequences); none is typed here.
+
+    advantage_pct         best attack found with QUBIQOIN's window, in percent above a proportional share, as (low, high)
+    upstream_pct          the same with the upstream window
+    window, upstream      the two windows the table was read for
+    slow_link_seconds, slow_link_loss_pct, very_slow_link_seconds, very_slow_link_loss_pct
+                          what a miner whose connection lags loses with QUBIQOIN's window"""
+    t = pathlib.Path(path).read_text(encoding="utf-8")
+    c = load()
+    window = window or c["share_window"]
+    upstream = c["share_window_upstream"]
+    stated = _int(_find(t, r"`SHARE_WINDOW = (\d+)`", "SHARE_WINDOW in decision 0002"))
+    if stated != window:
+        raise SpecError(f"decision 0002 sets SHARE_WINDOW = {stated}, the specification says {window}")
+
+    def row(w):
+        m = re.search(r"^\|\s*" + str(w) + r"(?: \([^)]*\))?\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|", t, re.M)
+        if not m:
+            raise SpecError(f"decision 0002 has no measurement row for a window of {w}")
+        pct = sorted(round((float(x) - 1) * 100) for x in m.groups())
+        return pct[0], pct[1]
+
+    slow = re.search(r"connection is (\d+) seconds behind loses about (\d+)% of income; at\s+(\d+) seconds behind, (\d+)%", t)
+    if not slow:
+        raise SpecError("decision 0002: cannot find what a slow connection loses")
+    return {"window": window, "upstream": upstream, "advantage_pct": row(window), "upstream_pct": row(upstream),
+            "slow_link_seconds": int(slow.group(1)), "slow_link_loss_pct": int(slow.group(2)),
+            "very_slow_link_seconds": int(slow.group(3)), "very_slow_link_loss_pct": int(slow.group(4))}
 
 
 if __name__ == "__main__":
     import json
     print(json.dumps(load(), indent=1))
+    print(json.dumps(reward_measurements(), indent=1))

@@ -5,7 +5,7 @@
    in a build made after launch, "Data unavailable") and the network card says "Network data
    unavailable". No zero and no invented number is ever shown, and nothing spins for longer
    than one request timeout. */
-import { config, get, fmtInt, fmtHashrate, fmtDuration, qbq, utc, num } from "./api.js";
+import { config, get, whyUnavailable, fmtInt, fmtHashrate, fmtDuration, qbq, utc, num } from "./api.js";
 import "./nav.js";
 import "./depth.js";
 
@@ -89,9 +89,28 @@ function paintCards(state, info, note) {
 }
 
 function unavailableNote() {
-  return config.launched
+  return whyUnavailable() === "no_answer"
     ? { pill: "Unavailable", line: "", empty: "The DNA that serves this site did not answer. No figure is shown rather than an old or invented one." }
     : { pill: "Pre-launch", line: "", empty: "The QUBIQOIN Network has not launched, so there is nothing to measure yet." };
+}
+
+/* A development or test network answers: the pre-launch band stays (mainnet has not launched)
+   and says where the figures on the page come from. */
+function paintBand(network) {
+  document.querySelectorAll("[data-band-test]").forEach((el) => {
+    const test = network === "devnet" || network === "testnet";
+    el.hidden = !test;
+    el.textContent = "";
+    if (!test) return;
+    // one sentence on a wide screen, a short one on a phone, where every line of the band pushes the page down
+    const long = document.createElement("span"), short = document.createElement("span");
+    long.className = "band-long";
+    short.className = "band-short";
+    long.textContent = "The figures on this page come from a " + (network === "devnet" ? "development network (devnet)" : "test network (testnet)") +
+      ": test coins without value, not mainnet.";
+    short.textContent = (network === "devnet" ? "Devnet" : "Testnet") + " data: test coins without value.";
+    el.append(long, short);
+  });
 }
 
 let last = null;
@@ -102,15 +121,21 @@ async function refresh(first) {
   const r = await get("/v1/info", { maxAge: 10000 });
   if (r.state !== "ok" || !Number.isSafeInteger(r.data.height)) {
     last = null;
-    root.classList.remove("is-live");
-    paintStatus("off", config.launched ? "Data unavailable" : "Pre-launch");
+    root.classList.remove("is-live", "has-data");
+    root.removeAttribute("data-network");
+    paintBand(null);
+    paintStatus("off", whyUnavailable() === "no_answer" ? "Data unavailable" : "Pre-launch");
     paintCards("unavailable", null, unavailableNote());
     window.dispatchEvent(new CustomEvent("qbq-info", { detail: null }));
     return;
   }
   const info = r.data;
   last = info;
-  root.classList.add("is-live");
+  // "launched" text is for mainnet only; any other network fills the widgets and keeps the pre-launch statements
+  root.classList.add("has-data");
+  root.classList.toggle("is-live", info.network === "mainnet");
+  root.setAttribute("data-network", NETWORKS[info.network] ? info.network : "unknown");
+  paintBand(info.network);
   const label = NETWORKS[info.network] || "Unknown network";
   const age = num(info.median_time) > 0 ? Date.now() / 1000 - info.median_time : null;
   const stale = info.synced === false || (age !== null && age > STALE_AFTER_S);

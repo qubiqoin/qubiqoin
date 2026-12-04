@@ -22,7 +22,7 @@
     <ul>
       <li>The two signature algorithms are NIST standards. Neither is proven secure, and the implementations used are not validated cryptographic modules.</li>
       <li>In a BTC/QBQ atomic swap, bitcoin is protected by Bitcoin's own rules, not by QUBIQOIN's signatures.</li>
-      <li>Two findings about the reward rules, first reported by the upstream project, were measured for QUBIQOIN by simulation. Rewards are proportional when miners follow the reference software. A miner that times the release of its shares earns about 18 percent more, and a miner with about a quarter of the hashrate can take the whole reward pool in one block. This is disclosed; a rule change is being evaluated and is not decided. See <a href="/docs/mining/reward-economics/">measured reward economics</a>.</li>
+      <li>Two findings about the reward rules, first reported by the upstream project, were measured for QUBIQOIN by simulation. Rewards are proportional when miners follow the reference software. With the upstream {{spec:share_window_upstream}}-block window a miner running modified software could earn about {{spec:measured_timing_upstream_pct}} percent more than its share, and a large miner could empty the pool in one block. The share inclusion window is now {{spec:share_window}} blocks: the best strategy found earns about {{spec:measured_timing_pct}} percent more (a lower bound from simulation, not measured on a live network), and emptying the pool is out of reach. See <a href="/docs/mining/reward-economics/">measured reward economics</a>.</li>
       <li>The consensus specification is a draft until the genesis block is built.</li>
       <li>Nothing protects a wallet whose recovery phrase or device is in someone else's hands.</li>
     </ul>

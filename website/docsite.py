@@ -32,10 +32,16 @@ API_MD = REPO_ROOT / "docs" / "spec" / "api.md"
 DNA_SENTENCE = "DNA is what QUBIQOIN Network calls a node"
 MIN_TEXT = 900          # characters of body text below which a page is not worth publishing (check.py enforces it)
 
-# Which explanatory pages belong to a section of the specification.
-# Sentences of repository documents that are reworded when rendered (the page says so).
+# Passages of repository documents that are changed when rendered. The page says so, in the words of "note".
 REPO_EDITS = {
-    "docs/mining/README.md": [("It is derived from Genoryn Krypton's `krypton-miner`.", "It is derived from the miner of Genoryn Krypton.")],
+    "docs/mining/README.md": {
+        "note": "with one sentence that names an upstream program reworded",
+        "edits": [("It is derived from Genoryn Krypton's `krypton-miner`.", "It is derived from the miner of Genoryn Krypton.")]},
+    # The file still calls the two reward findings open. Decision 0002 (the 4-block share window) has settled them since.
+    "docs/integration/exchanges.md": {
+        "note": "with one passage brought up to date: the file still calls the two reward findings open, and decision 0002 has since reduced them with a share inclusion window of 4 blocks",
+        "edits": [("3. **Known open findings.** Two economic findings inherited from the\n   upstream reward design (share withholding, and a block finder's excess\n   share weight) are open and listed in `docs/known-reference-findings.md`.",
+                   "3. **Known findings.** Two economic findings inherited from the\n   upstream reward design (share withholding, and a block finder's excess\n   share weight) were measured and reduced by one rule change, a share\n   inclusion window of 4 blocks. They are listed in `docs/known-reference-findings.md`.")]},
 }
 
 SPEC_RELATED = {
@@ -67,6 +73,12 @@ class Docs:
     def __init__(self, build):
         self.b = build
         self.c = specdata.load()
+        # measured figures of decision 0002 (the share inclusion window), quoted with {{spec:measured_...}}
+        m = specdata.reward_measurements()
+        span = lambda lo, hi: str(lo) if lo == hi else f"{lo} to {hi}"      # noqa: E731
+        self.c.update({"measured_timing_pct": span(*m["advantage_pct"]), "measured_timing_upstream_pct": span(*m["upstream_pct"]),
+                       "measured_slow_link_seconds": m["slow_link_seconds"], "measured_slow_link_loss_pct": m["slow_link_loss_pct"],
+                       "measured_very_slow_link_seconds": m["very_slow_link_seconds"], "measured_very_slow_link_loss_pct": m["very_slow_link_loss_pct"]})
         self.eras = specdata.eras(self.c)
         self.spec = SPEC_MD.read_text(encoding="utf-8")
         self.api = API_MD.read_text(encoding="utf-8")
@@ -209,7 +221,20 @@ class Docs:
         text = re.sub(r"\{\{diagram:([a-z-]+)\}\}", lambda m: self.raw(diagrams.render(m.group(1), self.c)), text)
         text = re.sub(r"\{\{spec:([a-z_.]+)\}\}", lambda m: self.fmt(m.group(1)), text)
         text = re.sub(r"\{\{doc:([a-z0-9-]+)\}\}", lambda m: self.href(site, "doc-" + m.group(1)), text)
+        text = re.sub(r"^\{\{(recorded|help):([A-Za-z0-9_ -]+)\}\}\s*$", self.recorded, text, flags=re.M)
         return self.b.fill(text, site, markdown=True)
+
+    def recorded(self, m):
+        """A file written by website/dev/record.py from a real run (data/recorded) or from a program's own --help
+        (data/help), as a code block. The guides show nothing of this kind that was typed by hand."""
+        folder = ROOT / "data" / ("help" if m.group(1) == "help" else "recorded")
+        f = folder / (m.group(2).strip().replace(" ", "_") + ".txt")
+        if not f.is_file():
+            self.b.fail(f"{{{{{m.group(1)}:{m.group(2)}}}}}: {f.relative_to(ROOT)} does not exist. Record it: python website/dev/record.py")
+        body = f.read_text(encoding="utf-8").rstrip("\n")
+        if "```" in body or "{{" in body:
+            self.b.fail(f"{f.relative_to(ROOT)} holds text that cannot be shown as a code block")
+        return "\n\n```recorded\n" + body + "\n```\n\n"
 
     # ------------------------------------------------------------------ sources
 
@@ -299,7 +324,8 @@ class Docs:
         toc.extend(toc_extra)
         notice = ('<div class="notice" role="note">' + ic("info") + '<div><b>Draft contract.</b> Rendered from <code>docs/spec/api.md</code>. '
                   'In this reference a &ldquo;node&rdquo; is a DNA (full node): DNA is what QUBIQOIN Network calls a node. '
-                  'The node software is not released yet; request and response examples are published with it.</div></div>')
+                  'No release of the node software has been published yet. Request and response pairs recorded from a development network are on the '
+                  f'<a href="{org}/docs/integration/rest-examples/">REST examples</a> and <a href="{org}/docs/integration/rpc-examples/">JSON-RPC examples</a> pages.</div></div>')
         return notice + body + more
 
     def render_repo(self, site, page, toc, ids):
@@ -308,11 +334,11 @@ class Docs:
         if not f.is_file():
             self.b.fail(f"{path} is missing; {page['path']} is rendered from it")
         text = f.read_text(encoding="utf-8")
-        edited = False
-        for old, new in REPO_EDITS.get(path, []):
-            if old not in text:
-                self.b.fail(f"{path} no longer contains the sentence this build replaces: {old[:50]}")
-            text, edited = text.replace(old, new), True
+        edited = REPO_EDITS.get(path)
+        for old, new in (edited or {}).get("edits", []):
+            if old not in text.replace("\r\n", "\n"):
+                self.b.fail(f"{path} no longer contains the passage this build replaces: {old[:50]}")
+            text = text.replace("\r\n", "\n").replace(old, new)
         if part:
             body = md.section(text, part)
             if body is None:
@@ -320,10 +346,11 @@ class Docs:
             preamble = text.split("\n## ", 1)[0].split("\n", 1)[-1]
             text = preamble.strip() + "\n\n" + md.shift(body, -1)
             out = md.render(text, base_level=1, skip_title=False, toc=toc, anchors=True, ids=ids)
-            how = f'<b>The section &ldquo;{e(part)}&rdquo;</b> of <code>{e(path)}</code> in the repository, after that document\'s own introduction, word for word.'
+            how = (f'<b>The section &ldquo;{e(part)}&rdquo;</b> of <code>{e(path)}</code> in the repository, after that document\'s own introduction, '
+                   + (f'{e(edited["note"])}.' if edited else 'word for word.'))
         else:
             out = md.render(text, base_level=1, skip_title=True, toc=toc, anchors=True, ids=ids)
-            how = (f'<b>Rendered from</b> <code>{e(path)}</code> in the repository, with one sentence that names an upstream program reworded.' if edited
+            how = (f'<b>Rendered from</b> <code>{e(path)}</code> in the repository, {e(edited["note"])}.' if edited
                    else f'<b>Rendered word for word</b> from <code>{e(path)}</code> in the repository.')
         notice = ('<div class="notice" role="note">' + ic("info") + f'<div>{how} '
                   'In this text a &ldquo;node&rdquo; is a DNA: DNA is what QUBIQOIN Network calls a node.</div></div>')

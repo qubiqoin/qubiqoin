@@ -1,6 +1,6 @@
 # What the DNA Map shows and the no-IP rule
 
-The DNA Map is the public picture of the network: where DNA have been observed, roughly, and whether they are connected. It is built so that it can never become a list of people's home addresses. DNA is what QUBIQOIN Network calls a node.
+The DNA Map is the public picture of the network: which DNA one observer knows, of what kind, and whether they are connected. It is built so that it can never become a list of people's home addresses. DNA is what QUBIQOIN Network calls a node.
 
 ## The rule
 
@@ -11,12 +11,13 @@ The DNA Map is the public picture of the network: where DNA have been observed, 
 | Field | What it is |
 |---|---|
 | Id | A keyed identifier that is stable for the observer and useless for finding the machine |
-| Kind | Full, Light, Archive, Pruned and so on |
+| Kind | Full, Light, Archive or Relay, derived from the capabilities the DNA announces; "unknown" when it announced none |
+| Capabilities | The capability names the DNA announces, such as `full`, `archive`, `mining` |
 | Version | The software version string the DNA announces |
-| Country | A two-letter code, when known |
-| Position | Latitude and longitude, **rounded**. Or nothing, when the location is not known |
+| Country | Empty. The DNA software (`qubiqoind`) never fills it; see below |
+| Position | Empty, for the same reason. If an observer adds its own data, a latitude and longitude, **rounded** |
 | State | Connected, stale or offline, as this observer sees it |
-| Last seen | When this observer last heard from it |
+| Last seen | When this observer last heard from it, **rounded to the hour** |
 
 ## What it never shows
 
@@ -49,13 +50,17 @@ Everything on the map is what **one** DNA has seen or been told. Another observe
 
 - A count on the map is a count of observed DNA, not of all DNA.
 - A DNA that does not accept inbound connections, or that is behind Tor in the future, may not appear at all.
-- An empty region means that this observer knows of no DNA there.
+- An empty map does not mean an empty network: it means that this observer publishes no positions.
 
 The page says this above the map, every time.
 
 ## Where a location comes from
 
-How a position is obtained and how far it is rounded is specified in the sections quoted above. Any such position is coarse by design and can be wrong: a DNA behind a VPN appears where the VPN exits. A DNA with no usable position has none, and is shown as unknown rather than placed somewhere plausible.
+Today, from nowhere. The DNA software sends `country`, `lat` and `lon` as empty for every DNA: it holds no geolocation database, and looking a peer's address up at a third party would disclose that address to the third party. This was checked against a running development network: the answer of `GET /v1/netmap` carried an id, a kind, capabilities, a version, a state and an hour for each DNA, and nothing else.
+
+So with the software as it is, the 2D view states that no DNA can be placed, the 3D view draws every DNA on the ring around the globe, and the table lists them all. The map does not pretend to know where anybody is.
+
+An observer that wants a geographic map has to bring its own data for the DNA it is itself connected to. A position from such a source is coarse by design and can be wrong: a DNA behind a VPN appears where the VPN exits. A DNA with no usable position has none, and is shown as unknown rather than placed somewhere plausible.
 
 ## Honest notes on privacy
 

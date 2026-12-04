@@ -1,0 +1,10 @@
+$ qubiqoind --network devnet --data-dir devnet/docnode --listen 127.0.0.1:42712 --rpc 127.0.0.1:42713 --peer 127.0.0.1:42700 --no-seeds --allow-private-peers --stdin-control
+2026-12-04T16:35:23.915263Z  INFO qubiqoind::cli: QUBIQOIN Devnet node 0.1.0 starting, data in devnet/docnode
+2026-12-04T16:35:23.932809Z  INFO qubiqoind::service: chain database: a new chain database was created
+2026-12-04T16:35:23.932905Z  INFO qubiqoind::service: chain loaded height=0 tip=fabd4908f16cc2b3d5c8003eab493f0db74f630f09eadb3539448a9a01609a37 genesis=fabd4908f16cc2b3d5c8003eab493f0db74f630f09eadb3539448a9a01609a37 mode="full"
+2026-12-04T16:35:23.941573Z  INFO qubiqoin_p2p::net: created a new node identity
+2026-12-04T16:35:23.941817Z  INFO qubiqoin_p2p::net: no peer book yet
+2026-12-04T16:35:23.942190Z  INFO qubiqoin_p2p::net: p2p listening on 127.0.0.1:42712
+2026-12-04T16:35:23.943473Z  INFO qubiqoind::service: API on http://127.0.0.1:42713 (REST /v1, JSON-RPC /rpc, WebSocket /v1/ws)
+qubiqoind ready api=127.0.0.1:42713 p2p=127.0.0.1:42712
+2026-12-04T16:35:24.853016Z  INFO qubiqoind::node: new tip height=100 reorg_depth=0

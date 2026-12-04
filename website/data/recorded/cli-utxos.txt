@@ -1,0 +1,21 @@
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 utxos
+height: 143
+outputs:
+  -
+    address: dqbq1qs3kc858cevxz20dpg7qqkeuxhufcwktyfjjch6u088j24xgdvwsqs6dh52
+    amount: 3.73888160
+    confirmations: 4
+    height: 140
+    kind: pay
+    outpoint: 91cfaa89ce1526009831f79d5dbdecc5b38bbea9e5503630af0d3f43ed255d9c:1
+    owner: key
+    spendable: true
+  -
+    address: dqbq1q7tmyqe8jeva9l6r0hv77ng4gw8qcdyqgkzen75a8azfd3pdmlu4s237qw7
+    amount: 0.01000000
+    confirmations: 1
+    height: 143
+    kind: name
+    outpoint: dae09b572c25bc496569e3b1b621a8de7bf767ab6ec7c960efab91990a4b1c11:0
+    owner: key
+    spendable: false

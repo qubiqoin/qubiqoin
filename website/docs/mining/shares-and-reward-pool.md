@@ -6,7 +6,7 @@ QUBIQOIN does not give a block's reward to whoever finds the block. It puts subs
 
 A share is a block header whose hash meets a target {{spec:share_ratio}} times easier than the block's. A miner that searches for blocks finds shares along the way: on average {{spec:share_ratio}} headers at share level for every one that is also a block.
 
-A share is not sent to a pool operator. It is broadcast, and the next blocks record it in their body, up to {{spec:shares_per_block}} shares per block. A share can be recorded while it is fewer than {{spec:share_window}} blocks old.
+A share is not sent to a pool operator. It is broadcast, and the next blocks record it in their body, up to {{spec:shares_per_block}} shares per block. A share mined at height `s` can be recorded by the blocks at heights `s` to `s + 3`: the inclusion window is {{spec:share_window}} blocks. A share that none of them records is lost.
 
 ## The rule, from the specification
 
@@ -48,11 +48,11 @@ A miner with 1 percent of the hashrate finds, on average, 1 percent of the share
 
 The number of shares a block records is random, so the pool rises when a block records few and falls when it records many. Measured in simulation, the balance swings by about a quarter around its average.
 
-That is why the value of a share depends on **when** it is recorded: the same share earns more in a block with a full pool. A miner on the reference software publishes shares at once and takes the average. A miner that waits for a full pool earns more. See [measured reward economics]({{doc:mining-economics}}).
+That is why the value of a share depends on **when** it is recorded: the same share earns more in a block with a full pool. A miner on the reference software publishes shares at once and takes the average. A miner that waits for a fuller pool earns more, and the window limits how long it can wait: with {{spec:share_window}} blocks the best strategy found earns about {{spec:measured_timing_pct}} percent more than its share, where the upstream {{spec:share_window_upstream}}-block window allowed about {{spec:measured_timing_upstream_pct}} percent. See [measured reward economics]({{doc:mining-economics}}).
 
 ## When too many shares arrive
 
-If the credits of a block add up to more than the pool holds, each is scaled down in proportion so that together they equal the pool. With {{spec:shares_per_block}} full-weight shares in one block the sum is the whole pool: this is the mechanism by which a large miner that hoards 256 shares can empty it.
+If the credits of a block add up to more than the pool holds, each is scaled down in proportion so that together they equal the pool. With {{spec:shares_per_block}} full-weight shares in one block the sum is the whole pool. Under the upstream window a large miner could save up that many shares and empty the pool in one block. With a window of 4 blocks it cannot: the whole network finds about 128 shares in that time.
 
 A share's weight is capped at four times the block's difficulty, so a share mined at a much higher difficulty is not credited without limit.
 

@@ -8,7 +8,9 @@
      GET /v1/swap/offers -> { items: [{ side: "sell" | "buy", qbq (qubit), price (satoshi per QBQ), expires (unix) }] }
      GET /v1/swap/market -> { recent: [{ time, qbq (qubit), price (satoshi per QBQ), verified }] }
    Specified shapes: GET /v1/names/market, GET /v1/names/sales (archive). */
-import { config, get, listOf, html, setHTML, fmtBTC, fmtInt, qbq, utc, ago, bareName, isHash, toBig } from "./api.js";
+import { get, listOf, whyUnavailable, html, setHTML, fmtBTC, fmtInt, qbq, utc, ago, bareName, isHash, toBig } from "./api.js";
+
+const gone = () => whyUnavailable() === "no_answer";
 
 const DASH = "\u2014";
 const offersEl = document.getElementById("mkOffers");
@@ -28,7 +30,7 @@ function silent(r, what) {
   if (r.state === "not_found" || r.state === "unsupported") {
     return box("The swap board is not running yet", "The DNA that serves this site has no swap board, so there are no " + what + ". When the board exists, they appear here by themselves.");
   }
-  return config.launched
+  return gone()
     ? box("Market data unavailable", "The market service did not answer. No " + what + " are shown rather than old ones.")
     : box("No " + what + " yet", "Pre-launch: the QUBIQOIN Network has not launched and the swap board does not exist yet. There is nothing to list.");
 }
@@ -67,7 +69,7 @@ async function loadNames(first) {
   if (first) { setHTML(namesEl, loading); setHTML(salesEl, loading); }
   const [list, sales] = await Promise.all([get("/v1/names/market", { maxAge: 15000 }), get("/v1/names/sales?limit=50", { maxAge: 30000 })]);
   if (list.state !== "ok") {
-    setHTML(namesEl, config.launched || list.state === "not_found" || list.state === "unsupported"
+    setHTML(namesEl, gone() || list.state === "not_found" || list.state === "unsupported"
       ? box("Name market unavailable", "The DNA that serves this site did not provide name listings.")
       : box("No listings yet", "Pre-launch: no Q-ID name exists yet. On mainnet, registration opens at block 1,440."));
   } else {
@@ -84,7 +86,7 @@ async function loadNames(first) {
   if (sales.state === "unsupported") {
     setHTML(salesEl, box("Archive index not available on this node", "Completed name sales are served by a DNA (full node) with the archive capability. This one does not keep that index."));
   } else if (sales.state !== "ok") {
-    setHTML(salesEl, config.launched ? box("Sales unavailable", "The DNA that serves this site did not answer.") : box("No sales yet", "Pre-launch: no name has been sold."));
+    setHTML(salesEl, gone() ? box("Sales unavailable", "The DNA that serves this site did not answer.") : box("No sales yet", "Pre-launch: no name has been sold."));
   } else {
     const rows = listOf(sales.data, "sales").items.slice(0, 50).map((x) => {
       const n = bareName(x.name);
@@ -124,4 +126,7 @@ if (offersEl) {
   loadSwap(true);
   loadNames(true);
   setInterval(() => { if (!document.hidden) { loadSwap(false); loadNames(false); } }, 60000);
+  // follow the header's status check at once when the DNA goes away or comes back
+  let up = null;
+  window.addEventListener("qbq-info", (e) => { const now = !!e.detail; if (up !== null && now !== up) { loadSwap(false); loadNames(false); } up = now; });
 }

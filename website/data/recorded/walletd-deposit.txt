@@ -1,0 +1,83 @@
+(a customer's wallet pays 2.5 QBQ to dqbq1qtv57zznszmsjnpml09we6mazk9k5jqa3atn2gqp0vh6e0p58r0vqyhzd48; its transaction id is 93640583308c85074da32ae5c96025edb06b4df581d3fe10276ce14a1d652fcb)
+
+--> {"jsonrpc": "2.0", "id": 4, "method": "listsinceblock", "params": []}
+<-- HTTP 200
+{
+  "result": {
+    "transactions": [],
+    "removed": [],
+    "lastblock": "198f4837552cf7373d48934f97961e8834b60ef4e6f49c04f156cf6c8adeabee"
+  },
+  "error": null,
+  "id": 4
+}
+(asked right after the payment was broadcast: it is not in a block yet, and the daemon lists nothing unconfirmed)
+
+--> {"jsonrpc": "2.0", "id": 10, "method": "listsinceblock", "params": ["198f4837552cf7373d48934f97961e8834b60ef4e6f49c04f156cf6c8adeabee", 2]}
+<-- HTTP 200
+{
+  "result": {
+    "transactions": [
+      {
+        "address": "dqbq1qtv57zznszmsjnpml09we6mazk9k5jqa3atn2gqp0vh6e0p58r0vqyhzd48",
+        "category": "receive",
+        "amount": 2.50000000,
+        "label": "customer-1",
+        "vout": 0,
+        "confirmations": 1,
+        "blockhash": "e1f94a5eebd32a864f25e416e4ecec58a3325ec86fb212bf0443303da7bfdc0c",
+        "blockheight": 126,
+        "blocktime": 1796402152,
+        "txid": "93640583308c85074da32ae5c96025edb06b4df581d3fe10276ce14a1d652fcb",
+        "time": 1796402152,
+        "timereceived": 1796402152
+      }
+    ],
+    "removed": [],
+    "lastblock": "198f4837552cf7373d48934f97961e8834b60ef4e6f49c04f156cf6c8adeabee"
+  },
+  "error": null,
+  "id": 10
+}
+(one confirmation: listed, not yet credited by an exchange that waits for two)
+
+--> {"jsonrpc": "2.0", "id": 16, "method": "listsinceblock", "params": ["198f4837552cf7373d48934f97961e8834b60ef4e6f49c04f156cf6c8adeabee", 2]}
+<-- HTTP 200
+{
+  "result": {
+    "transactions": [
+      {
+        "address": "dqbq1qtv57zznszmsjnpml09we6mazk9k5jqa3atn2gqp0vh6e0p58r0vqyhzd48",
+        "category": "receive",
+        "amount": 2.50000000,
+        "label": "customer-1",
+        "vout": 0,
+        "confirmations": 2,
+        "blockhash": "e1f94a5eebd32a864f25e416e4ecec58a3325ec86fb212bf0443303da7bfdc0c",
+        "blockheight": 126,
+        "blocktime": 1796402152,
+        "txid": "93640583308c85074da32ae5c96025edb06b4df581d3fe10276ce14a1d652fcb",
+        "time": 1796402152,
+        "timereceived": 1796402152
+      }
+    ],
+    "removed": [],
+    "lastblock": "e1f94a5eebd32a864f25e416e4ecec58a3325ec86fb212bf0443303da7bfdc0c"
+  },
+  "error": null,
+  "id": 16
+}
+(two confirmations: credit it, and store `lastblock` for the next call)
+
+--> {"jsonrpc": "2.0", "id": 17, "method": "listsinceblock", "params": ["e1f94a5eebd32a864f25e416e4ecec58a3325ec86fb212bf0443303da7bfdc0c", 2]}
+<-- HTTP 200
+{
+  "result": {
+    "transactions": [],
+    "removed": [],
+    "lastblock": "e1f94a5eebd32a864f25e416e4ecec58a3325ec86fb212bf0443303da7bfdc0c"
+  },
+  "error": null,
+  "id": 17
+}
+(the next poll, with the stored `lastblock`: nothing new)

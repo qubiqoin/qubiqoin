@@ -1,10 +1,7 @@
 // Escaping, validators and amount formatting of the shared data layer. Run: node --test "website/tests/*.test.mjs"
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  esc, html, raw, fmtQBQ, qbq, fmtBTC, fmtPpm, fmtInt, toBig, isHash, isAddress, isName, bareName, isHeight,
-  addressOf, hrpFor, dataText, listOf, fmtHashrate,
-} from "../shared/api.js";
+import { esc, html, raw, fmtQBQ, qbq, fmtBTC, fmtPpm, fmtInt, toBig, isHash, isAddress, isName, bareName, isHeight, addressOf, hrpFor, dataText, listOf, fmtHashrate, pick, nonceOfHeader, utcHour } from "../shared/api.js";
 
 test("amounts are formatted with integer arithmetic", () => {
   assert.equal(fmtQBQ(0), "0");
@@ -93,9 +90,41 @@ test("DATA payloads are shown as text only when printable", () => {
 });
 
 test("list answers", () => {
-  assert.deepEqual(listOf({ items: [1, 2], next: "c1" }), { items: [1, 2], next: "c1" });
-  assert.deepEqual(listOf([1]), { items: [1], next: null });
-  assert.deepEqual(listOf({ points: [3] }, "points"), { items: [3], next: null });
+  const a = { height: 1 }, b = { height: 2 };
+  assert.deepEqual(listOf({ items: [a, b], next: "c1" }), { items: [a, b], next: "c1" });
+  assert.deepEqual(listOf([a]), { items: [a], next: null });
+  assert.deepEqual(listOf({ points: [b] }, "points"), { items: [b], next: null });
+  // the node names its arrays after what they hold, and /v1/blocks gives a number to pass as `before`
+  assert.deepEqual(listOf({ blocks: [a], next: 27 }, "blocks"), { items: [a], next: "27" });
+  assert.deepEqual(listOf({ entries: [a], items: [b] }, "entries"), { items: [a], next: null });
+  // an item that is not a record is dropped, and a cursor that could not be one is ignored
+  assert.deepEqual(listOf({ items: [null, 1, "x", [a], a], next: "<script>" }), { items: [a], next: null });
+  assert.deepEqual(listOf({ items: [a], next: -1 }), { items: [a], next: null });
   assert.deepEqual(listOf(null), { items: [], next: null });
   assert.deepEqual(listOf({ items: "x" }), { items: [], next: null });
+});
+
+test("a lookup by a key from the API finds no inherited property", () => {
+  const table = { pay: "Payment", 0: "register" };
+  assert.equal(pick(table, "pay"), "Payment");
+  assert.equal(pick(table, 0), "register");
+  for (const key of ["constructor", "__proto__", "toString", "hasOwnProperty", undefined, null, {}, ["pay"]]) assert.equal(pick(table, key), undefined);
+});
+
+test("the nonce of a block is read exactly from its raw header", () => {
+  // header of devnet block 3 as GET /v1/headers returned it: the JSON number of the same block was 17770428986791297048,
+  // which a browser reads as ...297000
+  const header = "010000000300000000000000a1c72effe6307df9e6f2bb3cd235728e36992748e5db2b8eeb0de483cfaabe65a256922bb2ae0bca1d403f0fcb2008c0c1f0ef94176b51fbcf491d878b90d2cb716e8a5958bd9c63c4fd08756ee7ea2c76d52be269a17047d3d7c3a6068f30185369da054023b6278aaa0a4f804a4253783ddd69f478f775cf7af21888573a4601ab90c2e33bce46d55b3d00a2fe45e1f72b4768b01f134b90310b428ff311e6f994a53b38fea7be05ed4dbbf19aa7a196f8219c2310331d279add006d97f4a9ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3dbfdbb6c8700f0d578a19852bb421ea1f342a55922055965289014e1f74d2523a005cc126b00000000c800000000000000000000000000000018000000033f9df6";
+  assert.equal(header.length, 600);
+  assert.equal(nonceOfHeader(header), 17770428986791297048n);
+  assert.notEqual(BigInt(Number("17770428986791297048")), 17770428986791297048n);
+  assert.equal(nonceOfHeader(header.slice(2)), null);
+  assert.equal(nonceOfHeader("zz".repeat(300)), null);
+  assert.equal(nonceOfHeader(null), null);
+});
+
+test("a time rounded to the hour is shown as that hour", () => {
+  assert.equal(utcHour(1796392800), "2026-12-03 14:00 UTC".replace("03", new Date(1796392800 * 1000).toISOString().slice(8, 10)));
+  assert.equal(utcHour(1e18), "\u2014");
+  assert.equal(utcHour("x"), "\u2014");
 });

@@ -1,0 +1,74 @@
+QUBIQOIN full node (DNA): validates and stores the chain, relays blocks, transactions and shares, and serves the REST and JSON-RPC API.
+
+Usage: qubiqoind [OPTIONS]
+
+Options:
+      --network <NETWORK>
+          mainnet, testnet or devnet
+          
+          [env: QUBIQOIN_NETWORK=]
+          [default: mainnet]
+
+      --data-dir <DATA_DIR>
+          Data directory (default: the user's QUBIQOIN directory, per network)
+          
+          [env: QUBIQOIN_DATA_DIR=]
+
+      --listen <LISTEN>
+          P2P listen address (default 0.0.0.0:<network port>)
+
+      --rpc <RPC>
+          API listen address (default 127.0.0.1:<network API port>)
+
+      --peer <PEERS>
+          A peer to connect to (host:port), repeatable
+
+      --no-seeds
+          Do not use the built-in DNS seeds
+
+      --mode <MODE>
+          What to keep: full (every block), archive (every block and the address indexes), pruned (recent blocks only)
+          
+          [default: full]
+
+      --prune-keep <PRUNE_KEEP>
+          Blocks a pruned node keeps
+          
+          [default: 10080]
+
+      --relay
+          Accept many inbound peers and announce this node as a relay
+
+      --portmap
+          Open the P2P port on the home router (NAT-PMP, then UPnP), so other nodes can connect to this node behind it. For a node at home; a server has its port open already
+
+      --reach
+          Answer GET /v1/reach: try to connect back to the asking node and say whether that worked. For a public node behind a proxy that sets X-Real-IP to the client's address
+
+      --allow-private-peers
+          Accept loopback and private addresses as peers (development network only)
+
+      --log-level <LOG_LEVEL>
+          error, warn, info, debug or trace
+          
+          [env: QUBIQOIN_LOG_LEVEL=]
+          [default: info]
+
+      --stdin-control
+          Stop cleanly when a line `stop` arrives on standard input
+
+      --api-host <API_HOSTS>
+          Host names the API also answers to when a reverse proxy on this computer passes no X-Real-IP (better: let the proxy set X-Real-IP to the client's address)
+          
+          [env: QUBIQOIN_API_HOSTS=]
+
+      --api-origin <API_ORIGINS>
+          Web origins whose pages may send POST requests to the API, such as https://explorer.example.org. None by default
+          
+          [env: QUBIQOIN_API_ORIGINS=]
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

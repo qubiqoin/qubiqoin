@@ -1,0 +1,39 @@
+--> {"jsonrpc": "2.0", "id": 18, "method": "getbalances", "params": []}
+<-- HTTP 200
+{
+  "result": {
+    "mine": {
+      "trusted": 2.50000000,
+      "untrusted_pending": 0.00000000,
+      "immature": 0.00000000,
+      "names": 0.00000000
+    },
+    "lastprocessedblock": {
+      "hash": "2fa20d081d22160316b582c7b3542daebd08ee270504e9dc39cd2bd8e0048ae2",
+      "height": 127
+    }
+  },
+  "error": null,
+  "id": 18
+}
+
+--> {"jsonrpc": "2.0", "id": 19, "method": "listunspent", "params": [1]}
+<-- HTTP 200
+{
+  "result": [
+    {
+      "txid": "93640583308c85074da32ae5c96025edb06b4df581d3fe10276ce14a1d652fcb",
+      "vout": 0,
+      "address": "dqbq1qtv57zznszmsjnpml09we6mazk9k5jqa3atn2gqp0vh6e0p58r0vqyhzd48",
+      "label": "customer-1",
+      "scriptPubKey": "5b29e10a7016e129877f795d9d6fa2b16d4903b1eae6a4002f65f59786871bd8",
+      "amount": 2.50000000,
+      "confirmations": 2,
+      "spendable": true,
+      "solvable": true,
+      "safe": true
+    }
+  ],
+  "error": null,
+  "id": 19
+}

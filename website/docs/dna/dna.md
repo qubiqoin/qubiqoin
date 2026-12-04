@@ -66,7 +66,7 @@ By default the API listens on the local machine only (`127.0.0.1`). The node API
 
 ## What a DNA tells others about its peers
 
-No public API response contains the IP address of a peer. Peers are named by a keyed hash, and the network map carries a kind, a version, a country when known, a rounded position and a state. The [DNA Map]({{com}}/network/#map) is drawn from exactly that.
+No public API response contains the IP address of a peer. Peers are named by a keyed hash, and the network map carries a kind, the announced capabilities, a version, a state and the hour the DNA was last seen. It has fields for a country and a rounded position, and the DNA software leaves both empty. The [DNA Map]({{com}}/network/#map) is drawn from exactly that.
 
 That hides addresses from people who only read the map. It does not hide them from the network: DNA that connect to each other see each other's IP address, as on any internet connection, and a DNA that accepts connections publishes how to reach it in a signed record, as it must for others to find it. Until Tor support exists, someone who needs to hide their IP address from peers has to use their own means, such as a VPN.
 

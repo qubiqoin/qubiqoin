@@ -20,7 +20,7 @@
         <p>KryptoHash is a memory-hard proof of work. Each hash reads from a dataset that starts at 2 GiB and grows by 4 MiB per epoch of 16,384 blocks, up to 12 GiB. Blocks target 60 seconds; difficulty adjusts every block.</p>
       </article>
       <article class="glass feature">
-        <span class="tile">{{ic:scale}}</span>
+        <span class="tile">{{ic:coins}}</span>
         <h3 class="t-h3">Credited by shares</h3>
         <p>A share is a hash that meets a target 32 times easier than a block's. Every block adds its subsidy and fees to a reward pool, and each share credits its miner a slice of it, whoever finds the block.</p>
       </article>
@@ -36,15 +36,16 @@
     <div class="band-bg" data-parallax aria-hidden="true"></div>
     <div class="wrap-in diagram-row text-first">
       <div class="stack">
-        <p class="eyebrow">Disclosed, not decided</p>
+        <p class="eyebrow">Measured, then decided</p>
         <h2 class="t-h2" id="eco-h">What the reward rules pay, as measured</h2>
         <p>The project simulated its own reward rules before launch and publishes what it found, including what is not good.</p>
         <ul class="plain-list">
           <li><b>Honest mining is proportional.</b> When every miner runs the reference software, a miner's reward matches its fraction of the hashrate, from 0.1 percent to 50 percent.</li>
-          <li><b>Timing the release of shares earns about 18 percent more.</b> A miner that holds its shares back and publishes them when the pool is large is paid more than its hashrate, and the others are paid less.</li>
-          <li><b>About a quarter of the hashrate can take the whole pool.</b> A miner that large can fill one of its own blocks with hoarded shares and drain the reward pool in that block.</li>
+          <li><b>Timing the release of shares still pays, a little.</b> A share is paid from the pool as it stands when a block records it, so a miner running modified software can hold shares back for a fuller pool. With the upstream {{spec:share_window_upstream}}-block window such a miner could earn about {{spec:measured_timing_upstream_pct}} percent more than its share. QUBIQOIN's share inclusion window is {{spec:share_window}} blocks, and with it the best strategy found earns about {{spec:measured_timing_pct}} percent more: a lower bound from simulation, not measured on a live network.</li>
+          <li><b>A short window costs slow connections.</b> A share that no block records within {{spec:share_window}} blocks is lost. A miner whose connection lags by {{spec:measured_slow_link_seconds}} seconds loses about {{spec:measured_slow_link_loss_pct}} percent of its income, and one {{spec:measured_very_slow_link_seconds}} seconds behind loses {{spec:measured_very_slow_link_loss_pct}} percent.</li>
+          <li><b>Filling a block with saved-up shares no longer pays.</b> Under {{spec:share_window_upstream}} blocks a miner with about a quarter of the hashrate could save 256 shares and empty the pool in one block. In {{spec:share_window}} blocks the whole network finds about 128.</li>
         </ul>
-        <p><b>Status:</b> disclosed. A change of the rule is being evaluated and is not decided. Nothing in the rules has been changed yet.</p>
+        <p><b>Status:</b> decided. The {{spec:share_window}}-block window is in the consensus specification and takes effect at genesis; it is the one deliberate change to the inherited reward rules. The rule is proportional when miners follow the reference software. It is not strategy-proof.</p>
         <p><a class="more" href="{{economics}}">The measurements, with numbers{{ic:arrow}}</a></p>
       </div>
       {{diagram:reward-flow}}

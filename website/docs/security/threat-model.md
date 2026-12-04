@@ -38,7 +38,7 @@ A threat model names who might attack, what they want, and what stands in their 
 **Gap:** this is the largest open item.
 
 - With a majority of the hashrate, payments can be reversed. That is true of every proof-of-work chain, and a new chain mined on rentable general-purpose hardware is more exposed than an old one.
-- **Timing shares pays about 18 percent more than honest mining, and about a quarter of the hashrate can take the whole reward pool in one block.** Measured and disclosed; a rule change is being evaluated and is not decided. See [measured reward economics]({{doc:mining-economics}}).
+- **The reward rule is not strategy-proof.** With the share inclusion window of {{spec:share_window}} blocks, the best share-timing strategy found in simulation earns about {{spec:measured_timing_pct}} percent more than its share (a lower bound, not measured on a live network), and a miner with 45 percent of the hashrate can make about 5 percent of the other miners' shares expire by leaving them out of its blocks. The upstream {{spec:share_window_upstream}}-block window allowed about {{spec:measured_timing_upstream_pct}} percent and let a large miner empty the pool in one block. See [measured reward economics]({{doc:mining-economics}}).
 
 ## Someone who controls your network connection
 

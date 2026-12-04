@@ -4,12 +4,13 @@ This is not a calendar. The project publishes no dates, because a date would be 
 
 ## Before a launch can happen
 
-1. **Decide the reward rule.** Either keep it with the measured bias disclosed, or change it before genesis. See [measured reward economics]({{doc:mining-economics}}).
-2. **Finish the applications.** The DNA software, the wallet, the miner and the light client have to work together on a test network, not only in tests.
-3. **Run what has not been run.** Mainnet-size proof-of-work parameters through full validation, networking beyond loopback, real power-loss behaviour of the store.
-4. **Freeze the specification and build genesis.** The numbers marked "frozen at genesis" become immutable at that moment, not before.
-5. **Create the production release key** and publish its fingerprint, then the first signed release.
-6. **Seek independent review.** None has happened. The project will say "internally reviewed, not independently audited" until one has.
+1. **Finish the applications.** The DNA software, the miner, the wallet daemon and the command-line wallet run together on development networks on one machine. The desktop wallet, the Linux packages and a public test network are not finished.
+2. **Run what has not been run.** Mainnet-size proof-of-work parameters through full validation, networking beyond loopback, real power-loss behaviour of the store.
+3. **Freeze the specification and build genesis.** The numbers marked "frozen at genesis" become immutable at that moment, not before.
+4. **Create the production release key** and publish its fingerprint, then the first signed release.
+5. **Seek independent review.** None has happened. The project will say "internally reviewed, not independently audited" until one has.
+
+One item that stood first on this list is done: the reward rule was decided on 2026-12-04. The share inclusion window is 4 blocks (decision 0002). See [measured reward economics]({{doc:mining-economics}}).
 
 DNA is what QUBIQOIN Network calls a node.
 

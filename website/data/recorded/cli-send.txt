@@ -1,0 +1,13 @@
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 send dqbq1q77mfyn5axwy2zm20t2g3u00fgzpsh25mvum75mmw0ptr46j3kzlsynjag7 1.25 --yes
+amount: 1.25000000
+fee: 0.00037244
+inputs: 1
+name: -
+signatures: 1
+size: 37244
+to: dqbq1q77mfyn5axwy2zm20t2g3u00fgzpsh25mvum75mmw0ptr46j3kzlsynjag7
+txid: 72c3669f1b63393520e8102fa28431241f2a3aee32310bb035eaed4c95d4ca8d
+warnings:
+  - Info: NeverSeenBefore
+signed 1 of 1
+(the whole command took 6.2 s on this machine, with a miner running on six cores)

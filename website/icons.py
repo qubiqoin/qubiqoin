@@ -14,7 +14,13 @@ ICONS = {
     "blocks": '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
     "chip": '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><rect x="10" y="10" width="4" height="4" rx=".75"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/>',
     "pickaxe": '<path d="M4 9.5C8 5 15 4 20 6.5 15.5 6.6 11.5 8.3 8.5 11.5"/><path d="m11 9 9 9.5-1.5 1.5L9.2 10.8"/>',
+    # The mark of QUBIQOIN as a line drawing. An ornament (the divider of the landing pages), never a menu icon:
+    # at 20 px it reads as a magnifying glass, which is why "Project" and "Q-ID" have icons of their own below.
     "q": '<rect x="4" y="4" width="13" height="13" rx="4.5"/><path d="m13.5 13.5 6 6"/>',
+    # Q-ID, a readable name that stands for an address: the at sign of a handle.
+    "at": '<circle cx="12" cy="12" r="3.4"/><path d="M15.4 8.6v4.6a2.3 2.3 0 0 0 4.6 0V12a8 8 0 1 0-3.3 6.5"/>',
+    # Project (who started it, brand, community, how it is reviewed): a house with a pediment and columns.
+    "landmark": '<path d="M12 4 4 9h16Z"/><path d="M6.75 9v7.5M12 9v7.5M17.25 9v7.5M5 16.5h14M3.75 19.75h16.5"/>',
     "chart": '<path d="M4 4.5v15h16"/><path d="m7.5 14.5 3.5-4 3 2.5 4.5-5.5"/>',
     "book": '<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5Z"/><path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19"/><path d="M9 8.5h6"/>',
     "shield": '<path d="M12 3.5 5 6.25v5.25c0 4.3 2.9 7.7 7 9 4.1-1.3 7-4.7 7-9V6.25Z"/><path d="m9 12 2.1 2.1L15 10.2"/>',

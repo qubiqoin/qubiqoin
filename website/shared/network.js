@@ -2,12 +2,16 @@
    of the same data: a flat map (2D), a globe (3D) and a table.
 
    No IP address appears anywhere: the API does not send one, and this page shows only the
-   keyed id, kind, version, country, rounded position and state it does send. One observer
-   does not see the whole network, and the page says so.
+   keyed id, kind, capabilities, version, state and hour it does send. The reference DNA
+   software publishes no country and no position (it holds no geolocation data, and looking an
+   address up would disclose it), so with it every DNA is "without a known location": the flat
+   map says so instead of staying silently empty, the globe draws them on its outer ring and
+   the table lists them. An observer that brings its own data may send a country and a rounded
+   position; those are drawn. One observer does not see the whole network, and the page says so.
 
    The globe is an alternative, never a requirement: it is offered only when WebGL works and
    effects are on. Otherwise its button is disabled with the reason, and the 2D map shows. */
-import { config, get, listOf, html, raw, setHTML, fmtInt, ago, num } from "./api.js";
+import { get, resume, listOf, whyUnavailable, html, raw, setHTML, fmtInt, utcHour, num } from "./api.js";
 import { healthBody } from "./explorer.js";
 import { MAP, project, landDots } from "./worldmap.js";
 import { create as createGlobe } from "./netmap3d.js";
@@ -25,7 +29,7 @@ const STATE = { connected: ["Connected", "ok"], stale: ["Stale", "warn"], offlin
 const low = (v) => (typeof v === "string" ? v.toLowerCase() : "");
 
 function unavailable(what, deep) {
-  const text = config.launched
+  const text = whyUnavailable() === "no_answer"
     ? "The DNA that serves this site did not answer, so " + what + " cannot be shown. Nothing is shown rather than old or invented data."
     : "Pre-launch: the QUBIQOIN Network has not launched, so there is no " + what + " to show yet.";
   // the heading level follows the section the box sits in
@@ -67,19 +71,26 @@ function world(grouped) {
     <g class="map-land">${raw(land)}</g>${marks}</svg>`;
 }
 
+const hasPlace = (n) => n.lat !== null && n.lon !== null && n.lat !== undefined && n.lon !== undefined && num(n.lat) !== null && num(n.lon) !== null;
+const countryOf = (n) => (typeof n.country === "string" && /^[A-Za-z]{2}$/.test(n.country) ? n.country.toUpperCase() : null);
+
 function table(nodes) {
   if (!nodes.length) return html`<p class="ex-empty">This observer has not seen any DNA yet.</p>`;
+  // country and position are columns only when this observer publishes them for at least one DNA
+  const geo = nodes.some((n) => hasPlace(n) || countryOf(n));
   const rows = nodes.slice(0, 500).map((n) => {
     const st = STATE[low(n.state)] || [String(n.state ?? "Unknown").slice(0, 20), ""];
-    const country = typeof n.country === "string" && /^[A-Za-z]{2}$/.test(n.country) ? n.country.toUpperCase() : "not known";
-    const pos = n.lat !== null && n.lon !== null && num(n.lat) !== null && num(n.lon) !== null ? "shown, rounded" : "not known";
+    const caps = Array.isArray(n.capabilities) ? n.capabilities.filter((c) => typeof c === "string").join(", ").slice(0, 60) : "";
     return html`<tr><td data-label="DNA id" class="mono">${String(n.id ?? n.node ?? "").slice(0, 32)}</td><td data-label="Kind">${KIND[low(n.kind)] || String(n.kind ?? "Unknown").slice(0, 20)}</td>
-      <td data-label="Version"><span class="ua">${String(n.version ?? "").slice(0, 40)}</span></td><td data-label="Country">${country}</td><td data-label="Position">${pos}</td>
-      <td data-label="State"><span class="pill ${st[1]}">${st[0]}</span></td><td data-label="Last seen">${ago(n.last_seen)}</td></tr>`;
+      <td data-label="Capabilities">${caps || "\u2014"}</td>
+      <td data-label="Version"><span class="ua">${String(n.version ?? "not reported").slice(0, 40)}</span></td>
+      ${geo ? html`<td data-label="Country">${countryOf(n) || "not known"}</td><td data-label="Position">${hasPlace(n) ? "shown, rounded" : "not known"}</td>` : ""}
+      <td data-label="State"><span class="pill ${st[1]}">${st[0]}</span></td><td data-label="Last seen, to the hour">${utcHour(n.last_seen)}</td></tr>`;
   });
-  return html`<div class="table-wrap"><table class="data"><caption class="sr-only">Observed DNA: id, kind, software version, country, position and state. No IP addresses.</caption>
-    <thead><tr><th scope="col">DNA id</th><th scope="col">Kind</th><th scope="col">Version</th><th scope="col">Country</th><th scope="col">Position</th><th scope="col">State</th><th scope="col">Last seen</th></tr></thead>
-    <tbody>${rows}</tbody></table></div>${nodes.length > 500 ? html`<p class="t-caption">Showing the first 500 of ${fmtInt(nodes.length)}.</p>` : ""}`;
+  return html`<div class="table-wrap"><table class="data"><caption class="sr-only">Observed DNA: id, kind, capabilities, software version${geo ? ", country, position" : ""}, state and the hour it was last seen. No IP addresses.</caption>
+    <thead><tr><th scope="col">DNA id</th><th scope="col">Kind</th><th scope="col">Capabilities</th><th scope="col">Version</th>${geo ? html`<th scope="col">Country</th><th scope="col">Position</th>` : ""}<th scope="col">State</th><th scope="col">Last seen, to the hour</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>${nodes.length > 500 ? html`<p class="t-caption">Showing the first 500 of ${fmtInt(nodes.length)}.</p>` : ""}
+    ${geo ? "" : html`<p class="t-caption">This observer publishes no country and no position for any DNA, so the table has no such columns.</p>`}`;
 }
 
 /* ---- the 2D / 3D / Table switch ---- */
@@ -128,33 +139,43 @@ if (box) {
   show(can ? "3d" : "2d");
 }
 
+let down = false;
+
 async function load(first) {
   if (first) { setHTML(healthEl, loading); setHTML(tableEl, loading); }
   const [h, m] = await Promise.all([get("/v1/health", { maxAge: 20000 }), get("/v1/netmap", { maxAge: 20000 })]);
+  down = h.state !== "ok" || m.state !== "ok";
   setHTML(healthEl, h.state === "ok" ? healthBody(h.data) : unavailable("network health"));
   if (m.state === "ok") {
     const nodes = listOf(m.data, "nodes").items;
     const on = nodes.filter((n) => low(n.state) === "connected").length;
     lastGrouped = groupNodes(nodes);
-    setHTML(mapEl, world(lastGrouped));
+    const placed = lastGrouped.placed.length, nowhere = lastGrouped.nowhere.n;
+    // nothing can be placed: say so in the map itself, never leave an unexplained empty picture
+    setHTML(mapEl, html`${nodes.length && !placed ? html`<p class="map-empty" role="status" data-map-empty><b>No DNA can be placed on the map.</b> This observer knows ${fmtInt(nowhere)} DNA and a position for none:
+      the DNA software publishes no location. Every DNA is listed in the table and drawn on the outer ring of the globe.</p>` : ""}${world(lastGrouped)}`);
     setHTML(tableEl, table(nodes));
     if (globe) globe.setNodes(globeMarks(lastGrouped));
     const obs = m.data.observer;
     const text = typeof obs === "string" ? obs : obs && typeof obs.note === "string" ? obs.note : "";
-    const where = lastGrouped.nowhere.n ? html` ${fmtInt(lastGrouped.nowhere.n)} have no known location: the flat map leaves them out, and the globe draws them on its outer ring.` : "";
-    setHTML(noteEl, html`<b>${fmtInt(nodes.length)} DNA observed, ${fmtInt(on)} connected.</b>${where} ${text ? html`Observer's note: ${text.slice(0, 300)}` : ""}`);
+    const total = Number.isSafeInteger(m.data.nodes_total) && m.data.nodes_total > nodes.length ? m.data.nodes_total : nodes.length;
+    const where = nowhere ? html` ${nowhere === nodes.length ? (nowhere === 1 ? "Its location is not known" : "None has a known location") : fmtInt(nowhere) + (nowhere === 1 ? " has" : " have") + " no known location"}: the flat map leaves ${nowhere === 1 ? "it" : "them"} out, and the globe draws ${nowhere === 1 ? "it" : "them"} on its outer ring.` : "";
+    setHTML(noteEl, html`<b>${fmtInt(total)} DNA observed, ${fmtInt(on)} connected.</b>${where} ${text ? html`Observer's note: ${text.slice(0, 300)}` : ""}`);
     if (globeNote) globeNote.textContent = "Drag, or use the arrow keys, to turn the globe.";
   } else {
+    const gone = whyUnavailable() === "no_answer";
     lastGrouped = groupNodes([]);
     setHTML(mapEl, world(lastGrouped));
     setHTML(tableEl, unavailable("DNA Map", true));
     if (globe) globe.setNodes([]);
-    setHTML(noteEl, html`No DNA is drawn: ${config.launched ? "the observer did not answer." : "the network has not launched."}`);
-    if (globeNote) globeNote.textContent = (config.launched ? "The observer did not answer, so the globe is empty." : "The network has not launched, so the globe is empty.") + " Drag, or use the arrow keys, to turn it.";
+    setHTML(noteEl, html`No DNA is drawn: ${gone ? "the observer did not answer." : "the network has not launched."}`);
+    if (globeNote) globeNote.textContent = (gone ? "The observer did not answer, so the globe is empty." : "The network has not launched, so the globe is empty.") + " Drag, or use the arrow keys, to turn it.";
   }
 }
 
 if (healthEl && mapEl) {
   load(true);
   setInterval(() => { if (!document.hidden) load(false); }, 60000);
+  // when the header's status check sees the DNA again, or loses it, this page follows at once
+  window.addEventListener("qbq-info", (e) => { if (!!e.detail === down) { resume(); load(false); } });
 }

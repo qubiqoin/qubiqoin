@@ -1,0 +1,148 @@
+--> {"jsonrpc": "2.0", "id": 23, "method": "getnewaddress", "params": ["mining"]}
+<-- HTTP 200
+{
+  "result": "dqbq1qgtfwzg5l0p8ph64tpgmszu6dum62ng0dhy4dr7yv0rqh56ytka3sa6e02p",
+  "error": null,
+  "id": 23
+}
+
+(the miner is now started with --address dqbq1qgtfwzg5l0p8ph64tpgmszu6dum62ng0dhy4dr7yv0rqh56ytka3sa6e02p)
+
+--> {"jsonrpc": "2.0", "id": 82, "method": "listsinceblock", "params": ["e1f94a5eebd32a864f25e416e4ecec58a3325ec86fb212bf0443303da7bfdc0c", 1]}
+<-- HTTP 200
+{
+  "result": {
+    "transactions": [
+      {
+        "address": "dqbq1qtjw7uzzxyracadnpvxdjx5zrmx60vvdxsjhqvsx0lrf8pxfsq5yscphxte",
+        "category": "send",
+        "amount": -1.00000000,
+        "label": "",
+        "vout": 0,
+        "fee": -0.00037244,
+        "confirmations": 7,
+        "blockhash": "1b0eb87e9d837f33712e615f8f72d411014f39e585e606d82d101774f38694ca",
+        "blockheight": 128,
+        "blocktime": 1796402312,
+        "txid": "06bc6e59bec0d67226f103fc4255b50049626496af69cf435caf128d511318cb",
+        "time": 1796402192,
+        "timereceived": 1796402192,
+        "abandoned": false
+      },
+      {
+        "address": "dqbq1qgtfwzg5l0p8ph64tpgmszu6dum62ng0dhy4dr7yv0rqh56ytka3sa6e02p",
+        "category": "immature",
+        "amount": 30.09194470,
+        "label": "mining",
+        "vout": 0,
+        "confirmations": 1,
+        "generated": true,
+        "blockhash": "87974feaf53644c45cddbb2daf625e30b6ac979b930a0b89cfcf5ce34b19d631",
+        "blockheight": 134,
+        "blocktime": 1796402646,
+        "txid": "7df75b1bedd7247e3d7046ad659245905173013dc81155fae0ce0982ebc7682a",
+        "time": 1796402646,
+        "timereceived": 1796402646
+      }
+    ],
+    "removed": [],
+    "lastblock": "87974feaf53644c45cddbb2daf625e30b6ac979b930a0b89cfcf5ce34b19d631"
+  },
+  "error": null,
+  "id": 82
+}
+(the first payout: category immature, generated true; its txid is the id of the payout outpoint, not of a transaction)
+
+--> {"jsonrpc": "2.0", "id": 83, "method": "gettransaction", "params": ["7df75b1bedd7247e3d7046ad659245905173013dc81155fae0ce0982ebc7682a"]}
+<-- HTTP 200
+{
+  "result": {
+    "amount": 30.09194470,
+    "confirmations": 1,
+    "generated": true,
+    "blockhash": "87974feaf53644c45cddbb2daf625e30b6ac979b930a0b89cfcf5ce34b19d631",
+    "blockheight": 134,
+    "blocktime": 1796402646,
+    "txid": "7df75b1bedd7247e3d7046ad659245905173013dc81155fae0ce0982ebc7682a",
+    "time": 1796402646,
+    "timereceived": 1796402646,
+    "details": [
+      {
+        "address": "dqbq1qgtfwzg5l0p8ph64tpgmszu6dum62ng0dhy4dr7yv0rqh56ytka3sa6e02p",
+        "category": "immature",
+        "amount": 30.09194470,
+        "label": "mining",
+        "vout": 0
+      }
+    ]
+  },
+  "error": null,
+  "id": 83
+}
+(no `hex`: there is no transaction to show)
+
+--> {"jsonrpc": "2.0", "id": 84, "method": "getbalances", "params": []}
+<-- HTTP 200
+{
+  "result": {
+    "mine": {
+      "trusted": 1.49962756,
+      "untrusted_pending": 0.00000000,
+      "immature": 30.09194470,
+      "names": 0.00000000
+    },
+    "lastprocessedblock": {
+      "hash": "87974feaf53644c45cddbb2daf625e30b6ac979b930a0b89cfcf5ce34b19d631",
+      "height": 134
+    }
+  },
+  "error": null,
+  "id": 84
+}
+
+--> {"jsonrpc": "2.0", "id": 155, "method": "gettransaction", "params": ["7df75b1bedd7247e3d7046ad659245905173013dc81155fae0ce0982ebc7682a"]}
+<-- HTTP 200
+{
+  "result": {
+    "amount": 30.09194470,
+    "confirmations": 2,
+    "generated": true,
+    "blockhash": "87974feaf53644c45cddbb2daf625e30b6ac979b930a0b89cfcf5ce34b19d631",
+    "blockheight": 134,
+    "blocktime": 1796402646,
+    "txid": "7df75b1bedd7247e3d7046ad659245905173013dc81155fae0ce0982ebc7682a",
+    "time": 1796402646,
+    "timereceived": 1796402646,
+    "details": [
+      {
+        "address": "dqbq1qgtfwzg5l0p8ph64tpgmszu6dum62ng0dhy4dr7yv0rqh56ytka3sa6e02p",
+        "category": "generate",
+        "amount": 30.09194470,
+        "label": "mining",
+        "vout": 0
+      }
+    ]
+  },
+  "error": null,
+  "id": 155
+}
+(after the maturity of the network, 2 blocks on devnet and 100 on mainnet: category generate, spendable)
+
+--> {"jsonrpc": "2.0", "id": 156, "method": "getbalances", "params": []}
+<-- HTTP 200
+{
+  "result": {
+    "mine": {
+      "trusted": 31.59157226,
+      "untrusted_pending": 0.00000000,
+      "immature": 0.00000000,
+      "names": 0.00000000
+    },
+    "lastprocessedblock": {
+      "hash": "4df9e54bbd49f4ed1c4c2a4558b86d818f29f73307774a38fc012dd650bec54a",
+      "height": 135
+    }
+  },
+  "error": null,
+  "id": 156
+}

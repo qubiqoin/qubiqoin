@@ -69,12 +69,13 @@
         <a class="more" href="{{com}}/mining/">Mining and calculator{{ic:arrow}}</a>
       </article>
       <article class="glass feature">
-        <span class="tile">{{ic:nodes}}</span>
+        <span class="tile">{{ic:node}}</span>
         <h3 class="t-h3">DNA (full node)</h3>
         <p>Verifies every block and signature, serves light wallets, and exposes a REST API and a Bitcoin-Core-style JSON-RPC for integrators.</p>
-        <a class="more" href="/docs/dna/">DNA (full node) types{{ic:arrow}}</a>
+        <a class="more" href="/docs/dna/run-a-full-dna/">Run a Full DNA{{ic:arrow}}</a>
       </article>
     </div>
+    <p class="t-small">The DNA software, the miner, the command-line wallet and the wallet daemon for exchanges exist as source code and are documented from the programs themselves: <a href="/docs/dna/run-a-full-dna/">run a Full DNA</a>, <a href="/docs/mining/run-the-miner/">run the miner</a>, <a href="/docs/wallets/command-line-wallet/">the command-line wallet</a>, <a href="/docs/integration/">exchanges and integrators</a>. No signed release has been published, so there is nothing to download yet.</p>
   </div>
 </section>
 
@@ -97,15 +98,15 @@
     <div class="section-head">
       <p class="eyebrow">Documentation</p>
       <h2 class="t-h2" id="docs-h">Read the rules before you trust them</h2>
-      <p>More than a hundred pages in fourteen collections, from a ten-minute introduction to the consensus specification rendered in full. Guides that depend on the released software are published with it.</p>
+      <p>More than a hundred pages, from a ten-minute introduction to the consensus specification rendered in full. The guides to the programs show recorded runs on a development network. The desktop wallet handbook and the Linux packages are published with the release they describe.</p>
     </div>
     <div class="grid cols-4 reveal">
       <a class="glass doc-card" href="/docs/start-here/"><span class="tile">{{ic:flag}}</span><h3 class="t-h3">Start here</h3><p>The coin, the ledger, the signatures, mining and names, in ten minutes.</p></a>
       <a class="glass doc-card" href="/docs/post-quantum-security/"><span class="tile">{{ic:shield}}</span><h3 class="t-h3">Post-quantum security</h3><p>PQ-DUAL-v1 exactly: what it protects and what it does not.</p></a>
-      <a class="glass doc-card" href="/docs/mining/reward-economics/"><span class="tile">{{ic:pickaxe}}</span><h3 class="t-h3">Measured reward economics</h3><p>What honest mining, timing and hoarding earn, as simulated.</p></a>
+      <a class="glass doc-card" href="/docs/mining/reward-economics/"><span class="tile">{{ic:pickaxe}}</span><h3 class="t-h3">Measured reward economics</h3><p>What honest mining and share timing earn with the 4-block window, as simulated.</p></a>
       <a class="glass doc-card" href="/docs/protocol/"><span class="tile">{{ic:layers}}</span><h3 class="t-h3">Protocol reference</h3><p>The consensus specification, page by page, with permanent anchors.</p></a>
       <a class="glass doc-card" href="/docs/contracts/"><span class="tile">{{ic:key}}</span><h3 class="t-h3">Contracts</h3><p>Multisig, timelocks, inheritance, escrow and hash locks, one page each.</p></a>
-      <a class="glass doc-card" href="/docs/integration/exchanges/"><span class="tile">{{ic:code}}</span><h3 class="t-h3">Exchange integration</h3><p>RPC methods and the three differences to plan for.</p></a>
+      <a class="glass doc-card" href="/docs/integration/"><span class="tile">{{ic:swap}}</span><h3 class="t-h3">Exchanges and integrators</h3><p>From zero to a deposit and withdrawal loop, recorded step by step.</p></a>
       <a class="glass doc-card" href="/docs/dna/"><span class="tile">{{ic:nodes}}</span><h3 class="t-h3">DNA and network</h3><p>DNA (full node) types, peer discovery, the DNA Map and the no-IP rule.</p></a>
       <a class="glass doc-card" href="/docs/releases/"><span class="tile">{{ic:download}}</span><h3 class="t-h3">Releases and updates</h3><p>How a download is verified, and what the release key cannot do.</p></a>
     </div>
@@ -119,7 +120,7 @@
       <h2 class="t-h3" id="honest-h">Before you install anything</h2>
       <p><b>Internally reviewed, not independently audited.</b> No outside party has audited the software. Start with amounts you can afford to lose to a bug.</p>
       <p>Download only from the <a href="/download/">download page</a> and check the SHA-256 checksum it lists. No maintainer will ever ask for your recovery phrase, password or wallet file.</p>
-      <p class="btn-row"><a class="btn" href="/security/">{{ic:shield}}Security</a><a class="btn" href="/community/">{{ic:people}}Community</a></p>
+      <p class="btn-row"><a class="btn" href="/security/">{{ic:lock}}Security</a><a class="btn" href="/community/">{{ic:people}}Community</a></p>
     </div>
   </div>
 </section>

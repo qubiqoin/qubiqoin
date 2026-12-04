@@ -39,7 +39,7 @@ DNA is what QUBIQOIN Network calls a node.
 
 ## What is known to be open
 
-- Two reward findings: timing shares pays about 18 percent more, and about a quarter of the hashrate can take the whole pool in one block. Disclosed; a rule change is being evaluated and is not decided. See [measured reward economics]({{doc:mining-economics}}).
+- The reward rule is not strategy-proof. After the change to a share inclusion window of {{spec:share_window}} blocks, the best timing strategy found in simulation earns about {{spec:measured_timing_pct}} percent more than its share. That is a lower bound from heuristic strategies, not measured on a live network. See [measured reward economics]({{doc:mining-economics}}).
 - The findings inherited from the upstream project, with the decision for each: [inherited findings]({{doc:sec-findings}}).
 - The limits each specification lists for itself: collected on the [roadmap]({{doc:roadmap}}).
 

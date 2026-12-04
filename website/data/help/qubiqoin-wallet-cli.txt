@@ -1,0 +1,46 @@
+QUBIQOIN command-line wallet
+
+Usage: qubiqoin-wallet-cli [OPTIONS] <COMMAND>
+
+Commands:
+  new             Create a wallet. Shows the recovery phrase once: on the terminal, or in the file given by --phrase-out (never both)
+  restore         Restore a wallet from its recovery phrase (typed on the terminal, or read from --phrase-file)
+  address         A new receiving address
+  mining-address  The address mining rewards are credited to
+  balance         Synchronise and show the balance
+  sync            Synchronise with the node
+  history         The wallet's transactions, newest first
+  send            Pay an address or a Q-ID name (name.q)
+  send-many       Pay several addresses in one transaction
+  bump-fee        Replace an unconfirmed payment of this wallet by one with a higher fee
+  utxos           The wallet's unspent outputs
+  backup          Write an encrypted copy of the wallet to a new file
+  descriptor      Contracts by descriptor: multisig, time locks, inheritance, escrow
+  psqt            Partially signed transactions
+  name            Q-ID names
+  sign-message    Sign a login or ownership message with an address of the wallet
+  verify-message  Verify a signed message (needs no wallet)
+  info            The wallet, the node and how far the node's answers are verified
+  help            Print this message or the help of the given subcommand(s)
+
+Options:
+      --network <NETWORK>  mainnet, testnet or devnet [env: QUBIQOIN_NETWORK=] [default: mainnet]
+      --wallet <WALLET>    The wallet file (default: wallet.qbq in the user's QUBIQOIN directory for the network) [env: QUBIQOIN_WALLET=]
+      --node <NODES>       Node API URL, repeatable (default: the network's API port on this computer)
+      --light              Verify the node as a light client does even if it is one node on this computer. Several nodes, or a node elsewhere, are always verified so
+      --offline            Do not contact a node (for a signing computer that is never online)
+      --json               Print the result as JSON
+  -h, --help               Print help
+  -V, --version            Print version
+
+The wallet's password is asked for on the terminal. For automation it can be
+given in the environment variable QUBIQOIN_WALLET_PASSWORD instead; that is
+less safe: other programs of the same user can read a process's environment,
+and it stays in a shell's history if it is set on the command line.
+
+The recovery phrase is shown once, by `new`, and only on a terminal or in a
+file only you can read (--phrase-out). It is never accepted as an argument or
+from the environment.
+
+Amounts are decimal QBQ with up to 8 fractional digits (1 qubit is
+0.00000001 QBQ). Fee rates are QBQ per 1000 bytes.

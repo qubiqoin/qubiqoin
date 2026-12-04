@@ -1,0 +1,13 @@
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/hot.qbq --node http://127.0.0.1:42701 --json new --phrase-out devnet/wallets/hot.phrase --birthday 0
+{
+  "address": "dqbq1qtv57zznszmsjnpml09we6mazk9k5jqa3atn2gqp0vh6e0p58r0vqyhzd48",
+  "birthday": 0,
+  "network": "devnet",
+  "note": null,
+  "phrase_file": "devnet/wallets/hot.phrase",
+  "wallet": "devnet/wallets/hot.qbq",
+  "wallet_id": "41e91576db85e07f5090ed6d3163c9cd44a2f0c38ea1da883e95e28a6cbe8b0c"
+}
+
+$ qubiqoin-walletd --network devnet --datadir devnet/walletd --wallet devnet/wallets/hot.qbq --node http://127.0.0.1:42701 --rpcport 42715 --stdin-control
+qubiqoin-walletd ready rpc=127.0.0.1:42715 auth=cookie

@@ -1,0 +1,2 @@
+stop
+(exit status 0; the cookie file is removed: True)

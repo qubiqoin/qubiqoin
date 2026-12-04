@@ -180,7 +180,7 @@ NAV_GROUPS = [
         ("Explorer", "com", "/explorer/", "explorer", "blocks", "Blocks, transactions, addresses, names"),
         ("Network and DNA Map", "com", "/network/", "network", "nodes", "Health indicators and the map of DNA"),
         ("Mining", "com", "/mining/", "mining", "chip", "How to mine QBQ, and the calculator"),
-        ("Q-ID", "com", "/q-id/", "q-id", "q", "Readable names such as alex.q"),
+        ("Q-ID", "com", "/q-id/", "q-id", "at", "Readable names such as alex.q"),
         ("Market", "com", "/market/", "market", "chart", "BTC/QBQ reference price and name market"),
     ]},
     {"id": "learn", "title": "Learn", "icon": "book", "home": ("org", "/docs/"), "items": [
@@ -189,7 +189,7 @@ NAV_GROUPS = [
         ("Why QUBIQOIN", "com", "/why-qubiqoin/", "why", "scale", "The choices and their costs"),
         ("FAQ", "com", "/faq/", "faq", "help", "Short, direct answers"),
     ]},
-    {"id": "project", "title": "Project", "icon": "q", "home": ("com", "/about/"), "items": [
+    {"id": "project", "title": "Project", "icon": "landmark", "home": ("com", "/about/"), "items": [
         ("About", "com", "/about/", "about", "info", "Founder, derivation, licences"),
         ("Brand", "com", "/brand/", "brand", "image", "Logo downloads and usage rules"),
         ("Community", "org", "/community/", "community", "people", "Repository, issues, advisories"),

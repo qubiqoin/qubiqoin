@@ -1,0 +1,70 @@
+--> {"jsonrpc": "2.0", "id": 20, "method": "sendtoaddress", "params": ["dqbq1qtjw7uzzxyracadnpvxdjx5zrmx60vvdxsjhqvsx0lrf8pxfsq5yscphxte", "1.00000000"]}
+<-- HTTP 200
+{
+  "result": "06bc6e59bec0d67226f103fc4255b50049626496af69cf435caf128d511318cb",
+  "error": null,
+  "id": 20
+}
+(request to response: 3.67 s on this machine, one input, with a miner running on six cores)
+
+--> {"jsonrpc": "2.0", "id": 21, "method": "gettransaction", "params": ["06bc6e59bec0d67226f103fc4255b50049626496af69cf435caf128d511318cb"]}
+<-- HTTP 200
+{
+  "result": {
+    "amount": -1.00000000,
+    "fee": -0.00037244,
+    "confirmations": 0,
+    "txid": "06bc6e59bec0d67226f103fc4255b50049626496af69cf435caf128d511318cb",
+    "time": 1796402192,
+    "timereceived": 1796402192,
+    "details": [
+      {
+        "address": "dqbq1qtjw7uzzxyracadnpvxdjx5zrmx60vvdxsjhqvsx0lrf8pxfsq5yscphxte",
+        "category": "send",
+        "amount": -1.00000000,
+        "label": "",
+        "vout": 0,
+        "fee": -0.00037244,
+        "abandoned": false
+      }
+    ],
+    "size": 37244,
+    "inputs": 1,
+    "hex": "0100010093640583308c85074da32ae5c96025edb06b4df581d3fe10276ce14a... (74,488 hexadecimal characters in all; shortened here)"
+  },
+  "error": null,
+  "id": 21
+}
+
+--> {"jsonrpc": "2.0", "id": 22, "method": "gettransaction", "params": ["06bc6e59bec0d67226f103fc4255b50049626496af69cf435caf128d511318cb"]}
+<-- HTTP 200
+{
+  "result": {
+    "amount": -1.00000000,
+    "fee": -0.00037244,
+    "confirmations": 1,
+    "blockhash": "1b0eb87e9d837f33712e615f8f72d411014f39e585e606d82d101774f38694ca",
+    "blockheight": 128,
+    "blocktime": 1796402312,
+    "txid": "06bc6e59bec0d67226f103fc4255b50049626496af69cf435caf128d511318cb",
+    "time": 1796402192,
+    "timereceived": 1796402192,
+    "details": [
+      {
+        "address": "dqbq1qtjw7uzzxyracadnpvxdjx5zrmx60vvdxsjhqvsx0lrf8pxfsq5yscphxte",
+        "category": "send",
+        "amount": -1.00000000,
+        "label": "",
+        "vout": 0,
+        "fee": -0.00037244,
+        "abandoned": false
+      }
+    ],
+    "size": 37244,
+    "inputs": 1,
+    "hex": "0100010093640583308c85074da32ae5c96025edb06b4df581d3fe10276ce14a... (74,488 hexadecimal characters in all; shortened here)"
+  },
+  "error": null,
+  "id": 22
+}
+(two blocks later)

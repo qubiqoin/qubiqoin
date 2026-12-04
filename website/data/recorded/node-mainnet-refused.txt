@@ -1,0 +1,3 @@
+$ qubiqoind --network mainnet --data-dir devnet/mainnet-refusal --no-seeds
+qubiqoind: QUBIQOIN has not been launched: its genesis block is not frozen yet, so this software refuses to run it. Use --network testnet or --network devnet.
+(exit status 2)

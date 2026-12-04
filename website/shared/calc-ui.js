@@ -5,7 +5,7 @@
    unavailable. A BTC or USD value is shown only while the price card is in its "sufficient"
    state with at least moderate confidence; otherwise only QBQ. The device list is filled
    from /data/devices.json, which holds measured entries only (and is empty until there are any). */
-import { config, get, listOf, html, setHTML, fmtInt, fmtHashrate, fmtDifficulty, fmtDuration, fmtBTC, fmtQBQ, qbq, num } from "./api.js";
+import { config, get, listOf, whyUnavailable, html, setHTML, fmtInt, fmtHashrate, fmtDifficulty, fmtDuration, fmtBTC, fmtQBQ, qbq, num } from "./api.js";
 import { estimate, electricity, toHashrate, subsidyAt, nextHalvingHeight, HASH_UNITS, PERIODS } from "./calc.js";
 import { onPrice, fmtUsd } from "./price.js";
 
@@ -41,7 +41,8 @@ if (form) {
     }
     if (live.state !== "ok") {
       ["height", "difficulty", "hashrate", "block_time", "subsidy", "fees"].forEach((k) => set(k, "unavailable"));
-      if (pill) { pill.textContent = config.launched ? "Live data unavailable" : "Pre-launch: no live data"; pill.className = "pill"; }
+      if (pill) { pill.textContent = whyUnavailable() === "no_answer" ? "Live data unavailable" : "Pre-launch: no live data"; pill.className = "pill"; }
+      if (hint && netTouched === false && $("cNet").dataset.live === "1") { $("cNet").value = ""; delete $("cNet").dataset.live; }
       if (hint && !netTouched) hint.textContent = "The live network hashrate is unavailable. Enter one by hand to calculate.";
       return;
     }
@@ -58,7 +59,8 @@ if (form) {
       const unit = bestUnit(h);
       $("cNetUnit").value = unit;
       $("cNet").value = String(Number((h / HASH_UNITS[unit]).toPrecision(6)));
-      if (hint) hint.textContent = "Live estimate from the network: " + fmtHashrate(h) + ". You can replace it.";
+      $("cNet").dataset.live = "1";
+      if (hint) hint.textContent = "Live estimate from " + (i.network === "mainnet" ? "the network" : "this " + (i.network === "testnet" ? "testnet" : i.network === "devnet" ? "devnet" : "network")) + ": " + fmtHashrate(h) + ". You can replace it.";
     }
   }
 
@@ -149,8 +151,13 @@ if (form) {
     if (info.state === "ok" && Number.isSafeInteger(info.data.height)) {
       live.state = "ok"; live.info = info.data; live.fees = null;
       if (stats.state === "ok") {
-        const pts = listOf(stats.data, "points").items.filter((p) => p && Number.isSafeInteger(p.fees) && p.fees >= 0);
-        if (pts.length) live.fees = Math.floor(pts.reduce((a, p) => a + p.fees, 0) / pts.length);
+        // a point is a group of blocks and its `fees` is the sum over the group: divide by the blocks covered
+        const pts = listOf(stats.data, "points").items.filter((p) => p && Number.isSafeInteger(p.fees) && p.fees >= 0 && Number.isSafeInteger(p.height));
+        if (pts.length) {
+          const first = pts.length > 1 ? Math.max(1, pts[1].height - pts[0].height) : 1;
+          const blocks = first + (pts[pts.length - 1].height - pts[0].height);
+          live.fees = Math.floor(pts.reduce((a, p) => a + p.fees, 0) / Math.max(1, blocks));
+        }
       }
     } else { live.state = "unavailable"; live.info = null; live.fees = null; }
     paintLive();
@@ -197,4 +204,6 @@ if (form) {
   loadDevices();
   loadLive();
   setInterval(() => { if (!document.hidden) loadLive(); }, 60000);
+  // follow the header's status check at once when the DNA goes away or comes back
+  window.addEventListener("qbq-info", (e) => { if ((live.state === "ok") !== !!e.detail) loadLive(); });
 }

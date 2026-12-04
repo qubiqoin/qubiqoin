@@ -26,7 +26,37 @@ No single sign is proof. They are reasons to look for peers elsewhere.
 
 When the signs appear, the DNA starts a discovery round: it looks for peers outside the set it has, including from sources it normally leaves for last. It keeps the peers it has. The aim is to add independent connections, not to replace the existing ones.
 
-If the new peers know a chain with more work, the DNA validates it and reorganizes to it like to any better chain. Healing a partition is therefore nothing special: it is ordinary fork choice once the two sides can talk again.
+If the new peers know a chain with more work, the DNA has to fetch it, verify it and reorganize to it. The rule that decides is ordinary fork choice: the valid chain with the most cumulative work the DNA has verified itself, strictly greater, at any depth. Getting there is less ordinary than it sounds, and the first version of the software got it wrong in one case. The next two sections say how it works now and what was wrong.
+
+## How a heavier branch is fetched and adopted
+
+A DNA never believes what a peer says about work. A peer's height and tip decide only what the DNA asks for. The steps, quoted from the synchronization specification:
+
+{{include:docs/spec/sync.md#5. A partition that heals}}
+
+The proof by headers mentioned in step 3 is what lets a DNA adopt a branch whose single blocks look cheap next to its own tip:
+
+{{include:docs/spec/sync.md#4. Proof by headers and admission}}
+
+## A defect that was found and fixed: QBQ-N-1
+
+Before this was built, a DNA on the lighter side of a partition could stay on its own chain for ever, although it was connected to honest peers on a chain with more work, and it banned those peers locally. The project found this in its own long test run, not on a public network: there is none. It is recorded as finding QBQ-N-1 in `docs/audit/2026-12-04-internal-findings.md`, rated critical and launch-blocking, and fixed.
+
+The cause was a storage rule, not fork choice. A block of a side branch is stored only if its own difficulty is at least one sixteenth of the tip's, so that nobody can fill a disk with branches mined at a low difficulty. The rule compares one block with the tip and says nothing about the block's branch. On a young chain the lighter side had mined a few blocks quickly, its difficulty had climbed, and every block of the heavier branch then looked too cheap to keep.
+
+The smallest failing case and its control, as the findings record them:
+
+{{include:docs/audit/2026-12-04-internal-findings.md#Reproduction and the smallest failing case|table:1}}
+
+What the regression tests measure after the fix. Times run from the moment the two sides are connected until all four DNA report the same tip and the same state digest, on the development machine, first with two tests at a time and in brackets inside the whole test suite:
+
+{{include:docs/audit/2026-12-04-internal-findings.md#Regression tests|table:1}}
+
+What these tests do not cover is stated with them:
+
+{{include:docs/audit/2026-12-04-internal-findings.md#Not covered}}
+
+The full description is in the [chain synchronization specification]({{doc:spec-sync}}) and in the [internal findings]({{doc:sec-internal}}).
 
 ## What it tells the operator
 
@@ -52,10 +82,12 @@ A wallet that runs on such a DNA should show that state plainly, and should not 
 - **A DNA cannot prove that it is not partitioned.** It can only fail to find evidence that it is.
 - **An attacker who controls the network path** can keep a DNA isolated for as long as they control it. Detection tells the operator; it does not break through.
 - **The thresholds are heuristics.** They are constants in the specification and have not been tuned on a real network.
-- **Not tested beyond loopback.**
+- **Not tested beyond loopback.** Healing was tested with in-process DNA over TCP on one machine, with the development network's proof-of-work parameters. The long run in a four-container network that found the defect has not been repeated with the fixed software.
 
 ## Related
 
 - [How DNA find each other]({{doc:dna-peers}})
 - [Reconnection and backoff]({{doc:dna-reconnect}})
+- [Chain synchronization and branch switching]({{doc:spec-sync}})
+- [Internal findings of 2026-12-04]({{doc:sec-internal}})
 - [Threat model]({{doc:sec-threat}})

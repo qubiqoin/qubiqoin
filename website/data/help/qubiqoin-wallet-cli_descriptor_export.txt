@@ -1,0 +1,15 @@
+The descriptor of a contract of the wallet, by its address
+
+Usage: qubiqoin-wallet-cli descriptor export [OPTIONS] <ADDRESS>
+
+Arguments:
+  <ADDRESS>  
+
+Options:
+      --network <NETWORK>  mainnet, testnet or devnet [env: QUBIQOIN_NETWORK=] [default: mainnet]
+      --wallet <WALLET>    The wallet file (default: wallet.qbq in the user's QUBIQOIN directory for the network) [env: QUBIQOIN_WALLET=]
+      --node <NODES>       Node API URL, repeatable (default: the network's API port on this computer)
+      --light              Verify the node as a light client does even if it is one node on this computer. Several nodes, or a node elsewhere, are always verified so
+      --offline            Do not contact a node (for a signing computer that is never online)
+      --json               Print the result as JSON
+  -h, --help               Print help

@@ -36,7 +36,7 @@ The upstream source was taken at commit `fe3748300b4f80e9ab0d369c65218b70843aac4
 | Field arithmetic and the proof system | Remove | Used only by private spends |
 | Proof of work | Keep | Algorithm, parameters and the CPU, CUDA and OpenCL backends unchanged. The chain seed is QUBIQOIN's genesis hash |
 | Encoding, emission, difficulty, MMR | Keep | Tags renamed |
-| Rewards | Adapt | Pool, credits, scaling, queue and rounding kept bit for bit. Payouts are public reward outputs. Name fees flow into the same pool |
+| Rewards | Adapt | Pool, credits, scaling, queue and rounding kept bit for bit. One constant changed: the share inclusion window is 4 blocks, not 32. Payouts are public reward outputs. Name fees flow into the same pool |
 | Network parameters | Adapt | New chain ids, ports, address prefixes and genesis. No inherited checkpoint |
 | Header and transaction types | Adapt | The header keeps its proof-of-work, share, payout and MMR fields. Commitments to private notes are replaced by transaction, witness and filter commitments |
 | Consensus checks | Adapt | Header, share, proof-of-work, time and reward checks kept. Proof verification is replaced by validation of outputs, policies and paired signatures |
@@ -76,7 +76,7 @@ The upstream source was taken at commit `fe3748300b4f80e9ab0d369c65218b70843aac4
 
 ## What else came with the code
 
-Every known weakness of the upstream code at the baseline came too. They are listed with the decision for each on [known findings inherited from the reference]({{doc:sec-findings}}). Two of them, about the reward rule, were measured and are still open.
+Every known weakness of the upstream code at the baseline came too. They are listed with the decision for each on [known findings inherited from the reference]({{doc:sec-findings}}). Two of them, about the reward rule, were measured and led to the one deliberate change of that rule: a share inclusion window of 4 blocks.
 
 ## Licensing
 
@@ -84,7 +84,7 @@ Every known weakness of the upstream code at the baseline came too. They are lis
 
 ## Why derive at all
 
-Starting from working, tested code for proof of work, difficulty, storage and networking let the project spend its effort where QUBIQOIN differs: the transparent transaction layer, PQ-DUAL-v1, policies and names. The price is that the upstream project's design choices, including the reward rule, are inherited until they are deliberately changed.
+Starting from working, tested code for proof of work, difficulty, storage and networking let the project spend its effort where QUBIQOIN differs: the transparent transaction layer, PQ-DUAL-v1, policies and names. The price is that the upstream project's design choices are inherited until they are deliberately changed, as the share window of the reward rule was.
 
 ## A plan of record
 

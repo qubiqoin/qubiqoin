@@ -73,15 +73,60 @@ def name_ok(name):
             and not name.endswith(".") and ".." not in name and not _DEVICE.match(name))
 
 
+def _host_ok(host):
+    """Lower-case letters, digits and hyphens in dot-separated labels; no label is empty or starts or ends with a hyphen."""
+    return (0 < len(host) <= 253 and
+            all(0 < len(label) <= 63 and not label.startswith("-") and not label.endswith("-")
+                and re.fullmatch(r"[a-z0-9-]+", label) is not None for label in host.split(".")))
+
+
+def _path_ok(path):
+    """No segment is empty, "." or ".."; a percent escape is two hexadecimal digits and hides no dot, slash,
+    backslash or control character."""
+    if path == "/":
+        return True
+    if not path.startswith("/"):
+        return False
+    for segment in path[1:].split("/"):
+        if segment in ("", ".", ".."):
+            return False
+        i = 0
+        while i < len(segment):
+            if segment[i] == "%":
+                pair = segment[i + 1:i + 3]
+                if len(pair) != 2 or re.fullmatch(r"[0-9A-Fa-f]{2}", pair) is None:
+                    return False
+                value = int(pair, 16)
+                if value < 0x20 or value == 0x7F or value in (0x2E, 0x2F, 0x5C):
+                    return False
+                i += 3
+            else:
+                i += 1
+    return True
+
+
 def url_ok(url):
-    """The URL rules of section 6, as far as they apply to a stored address."""
-    if not isinstance(url, str) or not 1 <= len(url.encode("utf-8")) <= 512 or not url.isascii():
+    """The URL rule of the updater, HttpsUrl::parse in crates/qubiqoin-update/src/url.rs, step for step, with the
+    512-byte limit of the notes_url field. The two must accept exactly the same texts: a manifest has one meaning
+    only if every parser reads it alike (website/tests/audit_release_parity.py compares them, finding QBQ-S-17)."""
+    if not isinstance(url, str) or not 1 <= len(url.encode("utf-8")) <= 512:
         return False
-    m = re.fullmatch(r"https://([a-z0-9.-]+)(/[^\s\\#]*)?", url)
-    if not m or "@" in url or "%2e" in url.lower() or "%2f" in url.lower() or "%5c" in url.lower():
+    if not all(0x21 <= ord(ch) <= 0x7E for ch in url) or "\\" in url or "#" in url:
         return False
-    path = m.group(2) or ""
-    return all(seg not in ("", ".", "..") for seg in (path.split("/")[1:] if path else []))
+    if not url.startswith("https://"):
+        return False
+    rest = url[len("https://"):]
+    cut = min((i for i in (rest.find("/"), rest.find("?")) if i >= 0), default=len(rest))
+    authority, tail = rest[:cut], rest[cut:]
+    if "@" in authority:
+        return False
+    host, colon, port = authority.partition(":")
+    if not _host_ok(host):
+        return False
+    if colon and (re.fullmatch(r"[1-9][0-9]{0,4}", port) is None or int(port) > 65535):
+        return False
+    path = tail.partition("?")[0]       # the query is not interpreted: only the character rule above applies to it
+    return _path_ok(path or "/")
 
 
 class _Reader:

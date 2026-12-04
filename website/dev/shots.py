@@ -80,6 +80,8 @@ FIXTURE_RELEASE = {
     ],
 }
 API_PORT = 8787
+# Ports of further API hosts whose failed requests are expected (live.py adds the devnet nodes).
+API_PORTS_ALSO = []
 PORTS = {"com": 8801, "org": 8802, "org-release": 8803}
 VIEWPORTS = {360: 800, 390: 844, 768: 1024, 1280: 800, 1920: 1080}
 FULL_WIDTHS = (390, 1280)
@@ -268,7 +270,8 @@ AUDIT_JS = r"""(async () => {
     loading: de.classList.contains('qbq-loading') || !!document.querySelector('[data-qbq-loader="overlay"]'),
     busy: document.querySelectorAll('.skel, [aria-busy="true"]').length,
     h1: h1.length, h1Text: h1.length ? h1[0].textContent.trim().slice(0, 80) : '',
-    theme: de.getAttribute('data-theme'), live: de.classList.contains('is-live'),
+    theme: de.getAttribute('data-theme'), live: de.classList.contains('is-live'), hasData: de.classList.contains('has-data'), network: de.getAttribute('data-network'),
+    bandTest: [...document.querySelectorAll('[data-band-test]')].filter((e) => !e.hidden).map((e) => e.textContent).join(' '),
     preShown: [...document.querySelectorAll('.when-pre, [data-prelaunch]')].filter((e) => getComputedStyle(e).display !== 'none').length,
     liveShown: [...document.querySelectorAll('.when-live')].filter((e) => getComputedStyle(e).display !== 'none').length,
     saysPrelaunch: /has not launched|Pre-launch/.test(document.body.innerText),
@@ -348,7 +351,7 @@ class Worker:
             probe["raf_in_window"] = probe.get("raf", 0) - first.get("raf", 0)
         audit = self.call("Runtime.evaluate", {"expression": AUDIT_JS, "returnByValue": True, "awaitPromise": True}).get("result", {}).get("value") or {}
         errors = []
-        api = f"127.0.0.1:{API_PORT}"
+        apis = [f"127.0.0.1:{p}" for p in [API_PORT, *API_PORTS_ALSO]]
         for e in self.cdp.events:
             if e.get("method") == "Runtime.exceptionThrown":
                 d = e["params"]["exceptionDetails"]
@@ -357,7 +360,7 @@ class Worker:
                 entry = e["params"]["entry"]
                 text = entry.get("text", "")
                 # an API that does not answer, or answers 4xx/5xx, is what several scenarios are about
-                expected = api in (entry.get("url") or "") or api in text
+                expected = any(a in (entry.get("url") or "") or a in text for a in apis)
                 if entry.get("level") == "error" and not expected:
                     errors.append(f"{entry.get('source')}: {text[:300]} {entry.get('url') or ''}")
             elif e.get("method") == "Runtime.consoleAPICalled" and e["params"].get("type") == "error":
@@ -396,10 +399,19 @@ class Worker:
                     problems.append(name + " not found on the landing page")
                 elif b["bottom"] > height:
                     problems.append(f"{name} ends at {b['bottom']} px, below the first screen ({height} px)")
-        if job.get("expect_live") is not None and bool(audit.get("live")) != job["expect_live"]:
+        # "live" is: the API answered (html.has-data). The launched wording (html.is-live) belongs to mainnet alone:
+        # a development or test network fills the widgets, is named in the band, and leaves every pre-launch statement.
+        if job.get("expect_live") is not None and bool(audit.get("hasData")) != job["expect_live"]:
             problems.append("live data " + ("expected but the page shows none" if job["expect_live"] else "shown although the API should not answer"))
-        if job.get("expect_live") is True and (audit.get("preShown") or audit.get("saysPrelaunch")):
-            problems.append(f"the page still says pre-launch although the API answers ({audit.get('preShown')} pre-launch blocks shown)")
+        if job.get("expect_live") is True:
+            if audit.get("network") == "mainnet":
+                if audit.get("preShown") or audit.get("saysPrelaunch") or not audit.get("live"):
+                    problems.append(f"the page still says pre-launch although a mainnet API answers ({audit.get('preShown')} pre-launch blocks shown)")
+            else:
+                if audit.get("live") or audit.get("liveShown"):
+                    problems.append(f"launched wording is shown although the API is {audit.get('network')}, not mainnet")
+                if not audit.get("saysPrelaunch") or not audit.get("bandTest"):
+                    problems.append(f"the API is {audit.get('network')}: the page must still say pre-launch and name the network in the band")
         if job.get("expect_live") is False and (audit.get("liveShown") or not audit.get("saysPrelaunch")):
             problems.append(f"pre-launch is not stated, or launched text is shown, although the API does not answer ({audit.get('liveShown')} launched blocks shown)")
         if probe is not None:

@@ -5,12 +5,14 @@
    state instead of throwing:
 
      { state: "ok", data }                    the API answered
-     { state: "unavailable", reason }         no answer, a timeout, a 5xx or not JSON
+     { state: "unavailable", reason }         no answer, a timeout, a 5xx, not JSON, or "busy" (429, 408)
      { state: "not_found", code }             404
      { state: "unsupported", code }           501: this DNA does not keep that index
      { state: "invalid", code }               another 4xx
 
-   The UI starts in "loading" and must leave it: every request has a timeout. There is no
+   The UI starts in "loading" and must leave it: every request has a timeout that runs until
+   the whole body has been read (a server that sends headers and then stalls is cut off like
+   one that never answers), and a body larger than 4 MiB is refused unread. There is no
    retry storm: identical requests share one flight, answers are cached for a few seconds,
    a failed path is not asked again for a while, and when the API host itself does not answer
    all requests stop for a growing pause (10 s doubling to 5 min).
@@ -23,6 +25,7 @@ import CONFIG from "../config.js";
 export const config = CONFIG;
 
 const TIMEOUT_MS = 8000;
+const MAX_BODY_BYTES = 4 * 1024 * 1024;     // the largest answer a page reads; a list of 200 entries is well under 1 MiB
 const CACHE_MS = 4000;
 const PATH_PAUSE_MS = 15000;
 const HOST_PAUSE_MIN_MS = 10000;
@@ -33,15 +36,54 @@ const cache = new Map();
 const pathPause = new Map();
 let hostFailures = 0;
 let hostPauseUntil = 0;
+let answered = false;
 
+/* Why there is no data, in the page's own words. Before launch, silence means that the
+   network does not exist yet. Once the API has answered in this page (a development or test
+   network, or mainnet after launch), silence means that the DNA stopped answering, and the
+   page must not go back to saying that there is nothing to measure. */
+export function whyUnavailable() { return config.launched || answered ? "no_answer" : "prelaunch"; }
+
+/* One round of failures lengthens the pause once. A page asks several paths at the same time;
+   when the host is down they all fail together, and counting each of them would jump to the
+   longest pause after a single round (and delay the recovery by minutes). */
 function hostFailed() {
+  const now = Date.now();
+  if (now < hostPauseUntil) return;
   hostFailures += 1;
-  hostPauseUntil = Date.now() + Math.min(HOST_PAUSE_MAX_MS, HOST_PAUSE_MIN_MS * Math.pow(2, hostFailures - 1));
+  hostPauseUntil = now + Math.min(HOST_PAUSE_MAX_MS, HOST_PAUSE_MIN_MS * Math.pow(2, hostFailures - 1));
+}
+
+/* The JSON body of a response, read under the request's own timer and size limit. Rejects
+   when the timer fires first, when the body is too large or when it is not JSON. */
+function readJson(res, signal) {
+  const aborted = new Promise((resolve, reject) => {
+    if (signal.aborted) reject(new Error("timeout"));
+    else signal.addEventListener("abort", () => reject(new Error("timeout")), { once: true });
+  });
+  const read = (async () => {
+    if (!res.body || typeof res.body.getReader !== "function" || typeof TextDecoder !== "function") return res.json();
+    const reader = res.body.getReader();
+    const chunks = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY_BYTES) { try { reader.cancel(); } catch (e) { /* already closed */ } throw new Error("too large"); }
+      chunks.push(value);
+    }
+    const all = new Uint8Array(size);
+    let at = 0;
+    for (const c of chunks) { all.set(c, at); at += c.byteLength; }
+    return JSON.parse(new TextDecoder().decode(all));
+  })();
+  return Promise.race([read, aborted]);
 }
 
 async function request(path, timeout) {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), timeout);
+  const timer = setTimeout(() => ctl.abort(), timeout);      // cleared only when the body has been read
   let res;
   try {
     res = await fetch(CONFIG.api + path, { headers: { accept: "application/json" }, signal: ctl.signal, credentials: "omit", cache: "no-store" });
@@ -50,17 +92,23 @@ async function request(path, timeout) {
     hostFailed();
     return { state: "unavailable", reason: ctl.signal.aborted ? "timeout" : "network" };
   }
-  clearTimeout(timer);
   hostFailures = 0;
   hostPauseUntil = 0;
   let body = null;
-  try { body = await res.json(); } catch (e) { body = null; }
+  try { body = await readJson(res, ctl.signal); } catch (e) { body = null; }
+  clearTimeout(timer);
+  // the host answered with headers and then stalled: this path is unavailable, the host is not paused
+  if (ctl.signal.aborted) return { state: "unavailable", reason: "timeout" };
   const code = body && body.error && typeof body.error.code === "string" ? body.error.code : "";
+  // 429: the DNA's own request budget for this client (it sends Retry-After: 10). 408: its 30 s request limit.
+  // Both mean "not now", not "this request is wrong".
+  if (res.status === 429 || res.status === 408) return { state: "unavailable", reason: "busy", status: res.status };
   if (res.status === 404) return { state: "not_found", status: 404, code };
   if (res.status === 501) return { state: "unsupported", status: 501, code };
   if (res.status >= 500) return { state: "unavailable", reason: "http", status: res.status };
   if (res.status >= 400) return { state: "invalid", status: res.status, code };
   if (body === null || typeof body !== "object") return { state: "unavailable", reason: "format" };
+  answered = true;
   return { state: "ok", data: body, at: Date.now() };
 }
 
@@ -84,16 +132,27 @@ export function get(path, opts = {}) {
 }
 
 /* The visitor asked to try again: forget the pauses, so the next request really goes out. */
-export function resume() { hostPauseUntil = 0; pathPause.clear(); }
+export function resume() { hostPauseUntil = 0; hostFailures = 0; pathPause.clear(); }
 
-/* Lists are paginated: { items, next } per the API conventions. Some list answers are bare
-   arrays or name their array differently; this accepts each and returns { items, next }. */
+/* Lists are paginated. The node names the array after what it holds ({ blocks, next },
+   { entries, next }, { utxos, next } ...) and the cursor is a string, or for /v1/blocks the
+   number to pass as `before`. This returns { items, next } with next as a string or null. */
 export function listOf(data, ...names) {
-  if (Array.isArray(data)) return { items: data, next: null };
+  if (Array.isArray(data)) return { items: data.filter(isRecord), next: null };
   if (data && typeof data === "object") {
-    for (const k of ["items", ...names]) if (Array.isArray(data[k])) return { items: data[k], next: typeof data.next === "string" ? data.next : null };
+    const next = typeof data.next === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(data.next) ? data.next
+      : Number.isSafeInteger(data.next) && data.next >= 0 ? String(data.next) : null;
+    for (const k of [...names, "items"]) if (Array.isArray(data[k])) return { items: data[k].filter(isRecord), next };
   }
   return { items: [], next: null };
+}
+/* Every list of the API is a list of records. Anything else in it (null, a number, a string) is dropped, not read. */
+function isRecord(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
+
+/* A value of a fixed table of this code, by a key that came from the API. Keys such as
+   "constructor" or "__proto__" find nothing instead of something inherited. */
+export function pick(table, key) {
+  return (typeof key === "string" || typeof key === "number") && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
 }
 
 /* ------------------------------------------------------------------ escaping */
@@ -215,6 +274,20 @@ export function utc(unix) {
   const t = num(unix);
   if (t === null || t <= 0 || t > 4e10) return "\u2014";
   return new Date(t * 1000).toISOString().replace("T", " ").slice(0, 19) + " UTC";
+}
+/* A time the node rounded to the hour (peers, the DNA Map): shown as that hour, not as minutes ago. */
+export function utcHour(unix) {
+  const t = num(unix);
+  if (t === null || t <= 0 || t > 4e10) return "\u2014";
+  return new Date(t * 1000).toISOString().replace("T", " ").slice(0, 13) + ":00 UTC";
+}
+/* The nonce of a block, exact, from its raw 300-byte header (the last 8 bytes, little-endian).
+   The JSON field is a number above 2^53 for most blocks, which a browser cannot read exactly. */
+export function nonceOfHeader(hex) {
+  if (!isHex(hex, 600)) return null;
+  let v = 0n;
+  for (let i = 598; i >= 584; i -= 2) v = (v << 8n) | BigInt(parseInt(hex.slice(i, i + 2), 16));
+  return v;
 }
 export function shortHash(h) { return typeof h === "string" && h.length > 20 ? h.slice(0, 10) + "\u2026" + h.slice(-8) : String(h ?? ""); }
 

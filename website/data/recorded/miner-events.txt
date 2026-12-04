@@ -1,0 +1,10 @@
+$ qubiqoin-miner --node http://127.0.0.1:42701 --address dqbq1qlkakepcq7r2h3gvc22a5y84p7dp22kfzq4vk22ysznslwnf9ywsqmpxxas --backend cpu --threads 6 --json --stdin-control
+{"address":"dqbq1qlkakepcq7r2h3gvc22a5y84p7dp22kfzq4vk22ysznslwnf9ywsqmpxxas","backend":"cpu","event":"started","network":"devnet","node":"http://127.0.0.1:42701","pid":6580,"version":"0.1.0"}
+{"backend":"cpu","event":"device","index":0,"memory_mib":null,"name":"32 logical cores","threads":6}
+{"attempt":0,"event":"state","node":"http://127.0.0.1:42701","state":"checking_node"}
+{"backend":"cpu","epoch":0,"event":"state","state":"preparing_dataset"}
+{"backend":"cpu","dataset_bytes":8388608,"epoch":0,"event":"dataset","seconds":0.0243942}
+{"difficulty":"112031688","epoch":0,"event":"state","height":105,"job_id":2832052930152021,"share_difficulty":"3500990","state":"mining"}
+{"event":"share","hash":"3f7d494c14b52f941f0273af369a7b4e64b94057a06255eecf35f55b6b11d34c","height":105,"result":"accepted"}
+{"accepted_shares":7,"blocks":0,"device":"CPU x6 threads","event":"hashrate","hashes":31722256,"hashrate_hs":3197471.234129066,"height":105,"interval_hashes":31722256,"interval_mining_secs":9.921045,"interval_secs":10.0002669,"last_share_at":1796400802,"mining_secs":9.921045,"network_fraction":1.0,"network_hashrate_hs":2449769.149880668,"rejected_shares":0,"stale_shares":0,"unpaid":3289352239,"uptime_secs":10}
+{"event":"block","hash":"af4116a0ec06e19348adbbe8061f7a662f16e44364d8540653a1381cf6526458","height":105}

@@ -47,7 +47,7 @@ None of this is a rule of the protocol, and all of it can be replaced by anyone:
 ## How decisions are recorded
 
 - **Design decisions** are records in `docs/decisions/`: context, decision, reasons, consequences, and what the decision is not.
-- **Findings** are published before they are fixed, with a status. The reward rule is the current example: measured, disclosed, and not yet decided. See [measured reward economics]({{doc:mining-economics}}).
+- **Findings** are published before they are fixed, with a status. The reward rule is the example so far: measured, disclosed, and then decided. The share inclusion window is {{spec:share_window}} blocks instead of the upstream {{spec:share_window_upstream}}, recorded as decision 0002 in the repository. See [measured reward economics]({{doc:mining-economics}}).
 - **Progress** is recorded with the evidence for each line, and nothing is called done because it compiles.
 
 ## What the project is not

@@ -1,0 +1,4 @@
+qubiqoind 0.1.0
+qubiqoin-miner 0.1.0
+qubiqoin-walletd 0.1.0
+qubiqoin-wallet-cli 0.1.0

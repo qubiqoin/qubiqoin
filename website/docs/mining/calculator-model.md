@@ -31,7 +31,8 @@ DNA is what QUBIQOIN Network calls a node. Before launch no live input exists. T
 
 ## What the model assumes
 
-- **Every miner follows the reference software.** Only then are rewards proportional to hashrate. If other miners time or hoard their shares, a miner on the reference software earns less than the calculator says: by about 15 percent if half of the hashrate times its shares, in the project's simulation. See [measured reward economics]({{doc:mining-economics}}).
+- **Every miner follows the reference software.** Only then are rewards proportional to hashrate. With the share inclusion window of {{spec:share_window}} blocks, the best timing strategy found in simulation is paid about {{spec:measured_timing_pct}} percent more than its share, and the miners on the reference software pay for it, so they can receive slightly less than the calculator says. See [measured reward economics]({{doc:mining-economics}}).
+- **Your shares arrive in time.** A share that no block records within {{spec:share_window}} blocks is lost. A miner whose connection lags by {{spec:measured_slow_link_seconds}} seconds loses about {{spec:measured_slow_link_loss_pct}} percent of its income; the calculator assumes no such loss.
 - **The network hashrate stays what it is now.** It will not.
 - **One block every {{spec:target_spacing}} seconds.** Difficulty steers towards that; real spacing varies.
 - **Fees stay at the recent average.**

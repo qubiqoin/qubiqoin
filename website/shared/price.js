@@ -3,7 +3,7 @@
    It draws the state derived by price-state.js and nothing more. A best bid or ask is always
    labelled as such and never shown as "the price". Every value from the API is escaped by the
    html tag. Other modules (the calculator) read the same state through onPrice(). */
-import { config, get, html, setHTML, fmtBTC, fmtInt, fmtDuration, utc } from "./api.js";
+import { config, get, whyUnavailable, html, setHTML, fmtBTC, fmtInt, fmtDuration, utc } from "./api.js";
 import { derivePrice, CONFIDENCE_LABEL } from "./price-state.js";
 
 const POLL_MS = 60000;
@@ -99,9 +99,13 @@ function draw() {
 async function load(first) {
   if (first) { current = { state: "loading" }; draw(); }
   const [market, fx] = await Promise.all([get("/v1/swap/market", { maxAge: 15000 }), get("/v1/btc-price", { maxAge: 60000 })]);
-  current = derivePrice(market, fx, { launched: config.launched });
+  // silence means "pre-launch" only while nothing has ever answered; after that it means the market is unavailable
+  current = derivePrice(market, fx, { launched: whyUnavailable() === "no_answer" });
   draw();
 }
 
 load(true);
 setInterval(() => { if (!document.hidden) load(false); }, POLL_MS);
+// follow the header's status check at once when the DNA goes away or comes back
+let up = null;
+window.addEventListener("qbq-info", (e) => { const now = !!e.detail; if (up !== null && now !== up) load(false); up = now; });

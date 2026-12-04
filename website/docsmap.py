@@ -12,6 +12,8 @@ src is one of
   "@repo:<path>#<heading>"   one second-level section of such a document, after its preamble
   "@protocol-index"          the generated index of the protocol reference
   "@stub"                    a guide that cannot be accurate before the first release
+Hand-written guides to the programs include recorded files of website/data/recorded and website/data/help
+(written by website/dev/record.py from real runs) with {{recorded:NAME}} and {{help:NAME}}.
 A stub is noindex, is left out of the sitemap, the search index and llms.txt, and is listed
 on the hub under "Published with the first release".
 """
@@ -139,7 +141,7 @@ COLLECTIONS = [
            "small block capacity implies for fees, and what nobody can promise.",
            "An open question every capped proof-of-work coin shares, discussed without a conclusion that is not known."),
      ]},
-    {"id": "tx", "title": "Transactions and contracts", "icon": "layers",
+    {"id": "tx", "title": "Transactions and contracts", "icon": "key",
      "blurb": "Transaction anatomy, the typed policy language and one page per contract template.",
      "pages": [
          D("tx", "/docs/transactions/", "tx/transactions.md", "Transaction anatomy", "Transaction anatomy",
@@ -208,7 +210,7 @@ COLLECTIONS = [
            "no oracles, no tokens, and the decision record that explains why.",
            "The list of things that cannot be written is the security argument."),
      ]},
-    {"id": "qid", "title": "Q-ID names", "icon": "tag",
+    {"id": "qid", "title": "Q-ID names", "icon": "at",
      "blurb": "Readable names in consensus: rules, registration, fees, expiry, sales.",
      "pages": [
          D("qid", "/docs/q-id/", "qid/q-id.md", "What a name is", "Q-ID names",
@@ -257,6 +259,19 @@ COLLECTIONS = [
            "name_list, name_register, name_update, name_transfer and name_renew.",
            "Every method that reads or changes a name, and which program answers it."),
      ]},
+    {"id": "wallet", "title": "Wallets", "icon": "wallet",
+     "blurb": "The command-line wallet today; the desktop wallet handbook with its first release.",
+     "pages": [
+         D("cli-wallet", "/docs/wallets/command-line-wallet/", "wallet/command-line-wallet.md", "Command-line wallet", "The command-line wallet: qubiqoin-wallet-cli",
+           "qubiqoin-wallet-cli: Create, Receive, Send, Names, Backup",
+           "The QUBIQOIN command-line wallet from its own help text and a recorded development-network session: create and restore, "
+           "addresses, balance, sending, Q-ID names, backup, contracts by descriptor, PSQT and signed messages.",
+           "Every command on this page was run; the outputs are what the program printed."),
+         D("wallet-handbook", "/docs/wallet-handbook/", "@stub", "Desktop wallet handbook", "Desktop wallet handbook",
+           "QUBIQOIN Wallet Handbook",
+           "Every screen of the QUBIQOIN desktop wallet, explained. " + STUB_NOTE,
+           "A handbook describes screens and buttons, so it is written against the released wallet.", stub=True),
+     ]},
     {"id": "mining", "title": "Mining", "icon": "chip",
      "blurb": "KryptoHash, shares and the reward pool, payout timing and the measured economics.",
      "pages": [
@@ -273,7 +288,7 @@ COLLECTIONS = [
          D("mining-shares", "/docs/mining/shares-and-reward-pool/", "mining/shares-and-reward-pool.md", "Shares and the reward pool", "Shares and the reward pool, with worked numbers",
            "QBQ Shares and Reward Pool: Worked Numeric Examples",
            "Worked examples of the QUBIQOIN reward rule: what one share is credited, how the pool settles near eight "
-           "subsidies, a block with 32 shares, a block at the 256-share limit, and late shares.",
+           "subsidies, a block with 32 credits, a block at the 256-share limit, and the 4 blocks a share has to be recorded.",
            "The credit formula applied to real numbers, one block at a time."),
          D("mining-timeline", "/docs/mining/payout-timeline/", "mining/payout-timeline.md", "Payout timeline", "Eligibility, payout queue and maturity",
            "QBQ Payout Timeline: Eligibility, Queue and Maturity",
@@ -285,16 +300,21 @@ COLLECTIONS = [
            "How the QBQ mining calculator computes an expected amount and a 90 percent range from a Poisson model of shares, "
            "which inputs are live, and everything the model leaves out.",
            "An estimate is arithmetic plus assumptions. These are both."),
-         D("mining-economics", "/docs/mining/reward-economics/", "mining/reward-economics.md", "Measured reward economics", "Measured reward economics: what timing and hoarding earn",
-           "QBQ Reward Economics: Measured Share-Timing Advantage",
-           "Simulation of QUBIQOIN's reward rules: reward is proportional when all miners follow the reference software; a "
-           "miner timing share release earns about 18 percent more; about a quarter of the hashrate can take the whole pool.",
-           "The reward rule is fair between miners that follow the reference software. It is not strategy-proof. Both are measured."),
+         D("mining-economics", "/docs/mining/reward-economics/", "mining/reward-economics.md", "Measured reward economics", "Measured reward economics: what share timing earns with a 4-block window",
+           "QBQ Reward Economics: Share Timing With a 4-Block Window",
+           "Simulation of QUBIQOIN's reward rules: rewards are proportional when all miners follow the reference software. With the "
+           "4-block share window the best timing strategy found earns about 3 percent more; the upstream 32 blocks allowed 26 to 28.",
+           "The reward rule is proportional between miners that follow the reference software. It is not strategy-proof. Both are measured."),
          D("mining-hardware", "/docs/mining/hardware/", "mining/hardware.md", "Hardware and drivers", "Hardware and drivers",
            "QBQ Mining Hardware: CPU, CUDA and OpenCL, What Is Measured",
            "What is specified and measured about QBQ mining hardware: CPU, CUDA and OpenCL backends, the memory a miner "
            "needs per epoch, and the single-machine measurements published so far with their limits.",
            "Only what has been specified or measured. The measurements are single runs on one machine, not a prediction for yours."),
+         D("mining-run", "/docs/mining/run-the-miner/", "mining/run-the-miner.md", "Run the miner", "Run the miner: qubiqoin-miner against your own DNA",
+           "Run qubiqoin-miner: Devices, Payout Address, Events, Stop",
+           "Starting qubiqoin-miner against your own DNA (full node): listing devices, the payout address, the JSON events of a "
+           "recorded development-network run, stopping cleanly, and what the 4-block share window means for a miner.",
+           "The miner needs a DNA and a payout address, never a key. This is a recorded run, step by step."),
          D("miner-reference", "/docs/mining/miner-reference/", "@repo:docs/mining/README.md", "Miner reference", "Miner reference: qubiqoin-miner",
            "QUBIQOIN Miner Reference: Command Line, Devices, States",
            "The reference of qubiqoin-miner rendered from the repository: every command-line option, device listing, backend "
@@ -354,10 +374,11 @@ COLLECTIONS = [
            "The chain store of a DNA (full node): full, archive and pruned modes, one atomic transaction per block or "
            "reorganization, the supply check before every commit, corruption handling and crash behaviour.",
            "What is on disk, what survives a crash, and what a pruned DNA can no longer do."),
-         D("run-dna", "/docs/dna/run-a-full-dna/", "@stub", "Run a Full DNA", "Run a Full DNA (full node)",
-           "Run a Full DNA (Full Node): Setup Guide",
-           "Setting up a Full DNA (full node) for the QUBIQOIN Network. " + STUB_NOTE,
-           "Ports, storage figures and commands are taken from the released software, not estimated in advance.", stub=True),
+         D("run-dna", "/docs/dna/run-a-full-dna/", "dna/run-a-full-dna.md", "Run a Full DNA", "Run a Full DNA (full node): qubiqoind",
+           "Run a Full DNA (Full Node): qubiqoind Options and a Real Run",
+           "Running qubiqoind, the QUBIQOIN DNA (full node): every command-line option from its own help text, a recorded start, "
+           "synchronization and clean stop on a development network, modes, ports, the API and a reverse proxy.",
+           "Every option below is copied from the program's own help text, and every output from a run on a development network."),
      ]},
     {"id": "light", "title": "Light clients", "icon": "feather",
      "blurb": "What a Light DNA verifies itself, compact filters and verification levels.",
@@ -378,7 +399,7 @@ COLLECTIONS = [
            "what they check themselves and what they take on trust.",
            "A table of who checks what, from everything to nothing."),
      ]},
-    {"id": "protocol", "title": "Protocol reference", "icon": "book",
+    {"id": "protocol", "title": "Protocol reference", "icon": "layers",
      "blurb": "The consensus specification in full, test vectors and the tag registry.",
      "pages": [
          D("protocol", "/docs/protocol/", "@protocol-index", "Specification index", "Protocol reference",
@@ -438,7 +459,7 @@ COLLECTIONS = [
            "The difficulty of every block, recomputed from the last 90."),
          D("spec-shares", "/docs/protocol/shares/", "@spec:8.6", "8.6 Shares", "Consensus specification: shares",
            "Consensus Spec Section 8.6: Share Validity and Weight",
-           "Section 8.6 of the QUBIQOIN consensus specification: when a block may credit a share, the 32-block window, the "
+           "Section 8.6 of the QUBIQOIN consensus specification: when a block may credit a share, the 4-block inclusion window, the "
            "share target of one thirty-second of the difficulty, and the weight of a share.",
            "Which headers count as shares and in which blocks."),
          D("spec-qid", "/docs/protocol/q-id/", "@spec:9", "9. Q-ID names", "Consensus specification: Q-ID names",
@@ -496,6 +517,11 @@ COLLECTIONS = [
            "The node record specification of QUBIQOIN rendered in full: node identity, signed records, the routing table, "
            "FindNode lookups, verification cost, and the network map that never publishes an address.",
            "Signed records, the lookup that spreads them, and the rule that no address is ever published."),
+         D("spec-sync", "/docs/protocol/chain-synchronization/", "@repo:docs/spec/sync.md", "Chain synchronization", "Chain synchronization and branch switching",
+           "QUBIQOIN Chain Synchronization: Proof by Headers, Reorgs",
+           "The synchronization specification of the QUBIQOIN DNA rendered in full: hash-first download, the side-branch storage "
+           "rule, proof of a heavier branch by headers, how a partition heals, the bounds and the scoring of peers.",
+           "How a DNA follows the chain of its peers and moves from one branch to another, without believing a peer's claim about work."),
          D("spec-store", "/docs/protocol/store/", "@repo:docs/spec/store.md", "Chain store", "Chain store",
            "QUBIQOIN Chain Store Specification: Tables, Atomicity, Modes",
            "The storage specification of the QUBIQOIN DNA rendered in full: files and tables, one transaction per block, "
@@ -533,7 +559,7 @@ COLLECTIONS = [
            "The normative text behind the Releases and updates collection."),
      ]},
     {"id": "api", "title": "API and integration", "icon": "code",
-     "blurb": "REST and JSON-RPC references and the guide for exchanges.",
+     "blurb": "REST and JSON-RPC references of the DNA (full node), with recorded examples.",
      "pages": [
          D("api", "/docs/api/", "@api:overview", "API overview", "API reference: DNA (full node) and wallet daemon",
            "QUBIQOIN API Reference: DNA (Full Node) REST and JSON-RPC",
@@ -550,6 +576,25 @@ COLLECTIONS = [
            "One section per JSON-RPC method of the QUBIQOIN DNA (full node) and of the wallet daemon, following Bitcoin Core "
            "names and parameters wherever the meaning is the same.",
            "Every method of POST /rpc and of the loopback-only wallet daemon."),
+         D("rest-examples", "/docs/integration/rest-examples/", "@repo:docs/integration/rpc-examples.md#REST", "REST examples", "REST examples: recorded requests and responses",
+           "QUBIQOIN REST API Examples Recorded From a Devnet DNA",
+           "Requests and responses of every REST endpoint, recorded by a test from a running development-network DNA (full "
+           "node): nothing typed by hand, long hex strings and arrays shortened where marked.",
+           "Every response on this page is what a development-network DNA (full node) returned to the test that wrote the file."),
+         D("rpc-examples", "/docs/integration/rpc-examples/", "@repo:docs/integration/rpc-examples.md#JSON-RPC", "JSON-RPC examples", "JSON-RPC examples: recorded requests and responses",
+           "QUBIQOIN JSON-RPC Examples Recorded From a Devnet DNA",
+           "Requests and responses of the JSON-RPC methods, recorded by a test from a running development-network DNA (full "
+           "node): amounts with exactly eight fractional digits, nothing typed by hand.",
+           "Every response on this page is what a development-network DNA (full node) returned to the test that wrote the file."),
+     ]},
+    {"id": "integrate", "title": "Exchanges and integrators", "icon": "swap",
+     "blurb": "From an empty machine to a working deposit and withdrawal loop, with the wallet daemon.",
+     "pages": [
+         D("int-start", "/docs/integration/", "integrate/zero-to-deposits.md", "From zero to deposits and withdrawals", "Exchanges and integrators: from zero to a deposit and withdrawal loop",
+           "Integrate QBQ: Deposits and Withdrawals From Zero, Step by Step",
+           "A recorded walk from nothing to a working QBQ deposit and withdrawal loop: a DNA (full node), the wallet daemon, deposit "
+           "addresses, confirmations, reorganizations, mining payouts that are not transactions, and signing time.",
+           "Every request and response on this page was recorded from the real programs on a development network."),
          D("exchanges", "/docs/integration/exchanges/", "@repo:docs/integration/exchanges.md", "Exchange integration", "Exchange integration: DNA (full node) and wallet daemon RPC",
            "Exchange Integration: DNA (Full Node) RPC for QBQ",
            "The integration guide for exchanges, custodians and payment processors, rendered from the repository: running a "
@@ -565,16 +610,21 @@ COLLECTIONS = [
            "Handling QBQ amounts without loss: integers in qubit on REST, 8-digit decimals on JSON-RPC, never binary floats. "
            "Plus confirmation guidance, marked as guidance, and the one maturity rule consensus fixes.",
            "Money arithmetic and how long to wait. The first is exact; the second is a judgment."),
-         D("rest-examples", "/docs/integration/rest-examples/", "@repo:docs/integration/rpc-examples.md#REST", "REST examples", "REST examples: recorded requests and responses",
-           "QUBIQOIN REST API Examples Recorded From a Devnet DNA",
-           "Requests and responses of every REST endpoint, recorded by a test from a running development-network DNA (full "
-           "node): nothing typed by hand, long hex strings and arrays shortened where marked.",
-           "Every response on this page is what a development-network DNA (full node) returned to the test that wrote the file."),
-         D("rpc-examples", "/docs/integration/rpc-examples/", "@repo:docs/integration/rpc-examples.md#JSON-RPC", "JSON-RPC examples", "JSON-RPC examples: recorded requests and responses",
-           "QUBIQOIN JSON-RPC Examples Recorded From a Devnet DNA",
-           "Requests and responses of the JSON-RPC methods, recorded by a test from a running development-network DNA (full "
-           "node): amounts with exactly eight fractional digits, nothing typed by hand.",
-           "Every response on this page is what a development-network DNA (full node) returned to the test that wrote the file."),
+         D("walletd", "/docs/integration/wallet-daemon/", "@repo:docs/integration/walletd.md", "Wallet daemon", "The wallet daemon: qubiqoin-walletd",
+           "qubiqoin-walletd: Wallet Daemon Setup, Methods, Error Codes",
+           "The wallet daemon for exchanges rendered from the repository: setup, configuration, cookie authentication, amounts, every "
+           "JSON-RPC method, error codes, latency, deposits and reorganizations, locking, backup, hot and cold storage.",
+           "One daemon, one wallet, Bitcoin Core's method names. Locked by default, loopback only."),
+         D("walletd-examples", "/docs/integration/wallet-daemon-examples/", "@repo:docs/integration/walletd-rpc-examples.md", "Wallet daemon examples", "Wallet daemon examples: recorded requests and responses",
+           "qubiqoin-walletd JSON-RPC Examples Recorded on a Devnet",
+           "Request and response pairs of every wallet daemon method, recorded by its test suite from a running daemon on a "
+           "development network: unlock, addresses, deposits, balances, fees, sending, locking, PSQT, names, errors.",
+           "Written by the daemon's tests while they ran. Amounts keep their eight fractional digits."),
+         D("exchange-sim", "/docs/integration/exchange-simulation/", "@repo:docs/evidence/exchange-simulation.md", "Exchange simulation", "Evidence: an exchange simulated against a real devnet",
+           "QBQ Exchange Simulation: Deposits, Withdrawals, a Reorg",
+           "The record of the exchange simulator run against real programs on a development network: five users, deposits credited at "
+           "two confirmations, withdrawals with 1, 2 and 5 inputs, and a reorganization with a double spend that is reversed.",
+           "A scripted exchange, its own ledger, and a reorganization that takes two credited deposits away again."),
      ]},
     {"id": "releases", "title": "Releases and updates", "icon": "download",
      "blurb": "How a release is signed, verified and protected against rollback.",
@@ -623,6 +673,11 @@ COLLECTIONS = [
            "Every finding observed in the upstream project at the pinned baseline, with QUBIQOIN's decision: the two reward "
            "findings that remain open, the protocol weaknesses that were fixed, and arithmetic kept exactly.",
            "What was found in the code QUBIQOIN is derived from, and what was decided about each item."),
+         D("sec-internal", "/docs/security/internal-findings/", "@repo:docs/audit/2026-12-04-internal-findings.md", "Internal findings, 2026-12-04", "Internal findings of 2026-12-04: QBQ-N-1 and QBQ-N-2",
+           "QUBIQOIN Internal Findings QBQ-N-1 and QBQ-N-2, With Fixes",
+           "Two defects the project found in its own DNA software by testing, rendered from the repository: a partition that did not "
+           "heal (critical, fixed) and an advertised address that kept changing (low, fixed), with causes, fixes and tests.",
+           "Found by the project's own long test run, not by an outside audit. What was wrong, why, what changed and what the tests measure."),
          D("sec-report", "/docs/security/reporting/", "security/reporting.md", "Reporting and safety", "How to report, and never share your phrase",
            "Report a QUBIQOIN Vulnerability; Never Share Your Phrase",
            "How to report a security problem in QUBIQOIN privately through a GitHub advisory, what to include, what is "
@@ -653,7 +708,7 @@ COLLECTIONS = [
            "licences, the third-party crates and what the names and logos are not covered by.",
            "Two licences, at your option, and the notices that must travel with the code."),
      ]},
-    {"id": "project", "title": "Project", "icon": "q",
+    {"id": "project", "title": "Project", "icon": "landmark",
      "blurb": "Who started QUBIQOIN, what it is derived from, brand and community.",
      "pages": [
          D("proj-about", "/docs/project/about/", "project/about.md", "About and founder", "About the project and its founder",
@@ -675,18 +730,18 @@ COLLECTIONS = [
            "Install QUBIQOIN on Windows, Linux and Hive OS",
            "Step-by-step installation of the QUBIQOIN wallet, miner and DNA. " + STUB_NOTE,
            "Installation steps depend on the exact files of a release, so they are written against one.", stub=True),
-         D("wallet-handbook", "/docs/wallet-handbook/", "@stub", "Wallet handbook", "Wallet handbook",
-           "QUBIQOIN Wallet Handbook",
-           "Every screen of the QUBIQOIN desktop wallet, explained. " + STUB_NOTE,
-           "A handbook describes screens and buttons, so it is written against the released wallet.", stub=True),
+         D("linux-docker", "/docs/install/linux-packages-and-docker/", "@stub", "Linux packages and Docker", "Linux packages and Docker",
+           "QUBIQOIN on Linux: Packages and Docker Image",
+           "The .deb package, the archive, the Hive OS package and the Docker image of QUBIQOIN for Linux. " + STUB_NOTE,
+           "Packages and an image are being built and checked; a guide is published with files that exist and are signed.", stub=True),
      ]},
 ]
 
 # Where a stub sends its readers today: (label, site, path).
 STUB_RELATED = {
-    "doc-install": [("Download", "org", "/download/"), ("Get started", "org", "/start/"), ("Verifying a download by hand", "org", "/docs/releases/verify-a-download/")],
-    "doc-wallet-handbook": [("Wallet", "org", "/wallet/"), ("Post-quantum security", "org", "/docs/post-quantum-security/"), ("Sending to a name safely", "org", "/docs/q-id/sending-to-a-name/")],
-    "doc-run-dna": [("DNA (full node) types", "org", "/docs/dna/"), ("Ports and firewall", "org", "/docs/dna/ports-and-firewall/"), ("How a DNA stores the chain", "org", "/docs/dna/storage/")],
+    "doc-install": [("Download", "org", "/download/"), ("Building from source", "org", "/docs/developers/build-and-test/"), ("Run a Full DNA (full node)", "org", "/docs/dna/run-a-full-dna/"), ("Verifying a download by hand", "org", "/docs/releases/verify-a-download/")],
+    "doc-wallet-handbook": [("Wallet", "org", "/wallet/"), ("The command-line wallet", "org", "/docs/wallets/command-line-wallet/"), ("Sending to a name safely", "org", "/docs/q-id/sending-to-a-name/")],
+    "doc-linux-docker": [("Run a Full DNA (full node)", "org", "/docs/dna/run-a-full-dna/"), ("Run the miner", "org", "/docs/mining/run-the-miner/"), ("Building from source", "org", "/docs/developers/build-and-test/")],
 }
 
 

@@ -137,13 +137,15 @@ def render(text, link=None, base_level=1, skip_title=True, toc=None, anchors=Fal
             out.append("\n".join(raw))
             continue
         if line.startswith("```"):
+            # "```recorded": a recorded session or help text. Its long lines wrap instead of scrolling out of sight.
+            cls = "code-block wrap" if line[3:].strip() == "recorded" else "code-block"
             i += 1
             code = []
             while i < n and not lines[i].startswith("```"):
                 code.append(lines[i])
                 i += 1
             i += 1
-            out.append('<pre class="code-block"><code>' + html.escape("\n".join(code), quote=False) + "</code></pre>")
+            out.append(f'<pre class="{cls}"><code>' + html.escape("\n".join(code), quote=False) + "</code></pre>")
             continue
         if line.startswith("    ") and (i == 0 or not lines[i - 1].strip()):
             code = []

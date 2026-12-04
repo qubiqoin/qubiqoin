@@ -36,6 +36,8 @@ Options
   --allow-unverified-manifest
                           PREVIEW ONLY: list a manifest without checking its signature, on any network. The
                           download page then carries a visible notice that it is an unverified preview.
+  --write-spec-js         rewrite website/shared/spec.js (consensus constants for the scripts) from the
+                          specification. Without it the build stops when that file is out of date.
 
 Release manifest
   The canonical binary manifest of docs/spec/releases-and-upgrades.md, written by
@@ -86,6 +88,8 @@ DESIGN_REQUIRED = ["tokens.css", "fx.css", "fx.js", "theme-init.js", "loader/qbq
                    "loader/loader.html", "brand/qubiqoin-wordmark-light.svg", "brand/qubiqoin-wordmark-dark.svg",
                    "brand/qubiqoin-mark-blue.svg", "icons/favicon.ico", "icons/favicon-32.png", "icons/apple-touch-icon.png",
                    "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/og-image.png"]
+
+NO_RELEASE_NOTE = ('<p><b>Today none of this can be downloaded.</b> No release has been signed, so this page offers no file for any platform. The Linux packages and the container image are still being built and checked; their page says what exists: <a href="/docs/install/linux-packages-and-docker/">Linux packages and Docker</a>. The DNA software, the miner, the command-line wallet and the wallet daemon can be built from the source code: <a href="/docs/developers/build-and-test/">building from source</a>.</p>')
 
 PLATFORMS = R.OS_NAMES
 SOON = ["macOS", "iOS"]
@@ -527,6 +531,9 @@ class Build:
             extra["downloads"] = downloads_html(self.release)
         if "{{docs_index}}" in text:
             extra["docs_index"] = self.docs.hub(site)
+        if "{{no_release_note}}" in text:
+            # shown while no release manifest exists; with one, the page lists its files instead
+            extra["no_release_note"] = "" if self.release else self.fill(NO_RELEASE_NOTE, site)
         if "{{release_line}}" in text:
             extra["release_line"] = (f'Current release: <b class="tnum">{html.escape(self.release["version"])}</b>.' if self.release
                                      else "No release has been published yet.")
@@ -567,7 +574,8 @@ class Build:
                             for f in ("space-grotesk-700.woff2", "inter-400.woff2") if (DESIGN / "fonts" / f).is_file())
         prelaunch_band = ("" if self.launched or page["hidden"] else
                           '<div class="prelaunch-band" data-prelaunch role="status"><div class="wrap">' + ic("info") +
-                          '<span><b>Pre-launch.</b> The QUBIQOIN Network has not launched yet.<span class="band-more"> Nothing can be mined, bought or sold today.</span></span></div></div>')
+                          '<span><b>Pre-launch.</b> The QUBIQOIN Network has not launched yet.<span class="band-more"> Nothing can be mined, bought or sold today.</span>'
+                          '<span class="band-test" data-band-test hidden></span></span></div></div>')
         out = self.base
         for k, v in {
             "csp": html.escape(self.csp(), quote=True), "title": html.escape(page["title"]),
@@ -587,12 +595,32 @@ class Build:
         shutil.copytree(DESIGN, dest / "assets")
         shutil.copytree(ROOT / "shared", dest / "s")
         (dest / "s" / "icons.svg").write_text(icons.sprite(), encoding="utf-8", newline="\n")
+        # shared/spec.js is a tracked file, so the scripts load from the source tree too (the tests import them
+        # there). It must be exactly what the specification gives today; the built copy is written from the specification.
+        tracked = ROOT / "shared" / "spec.js"
+        if not tracked.is_file() or tracked.read_text(encoding="utf-8") != self.spec_js():
+            if not self.args.write_spec_js:
+                fail("website/shared/spec.js does not match docs/spec/consensus-v1.md. Regenerate it: python website/build.py --write-spec-js")
+            tracked.write_text(self.spec_js(), encoding="utf-8", newline="\n")
+            print("wrote", tracked)
+        (dest / "s" / "spec.js").write_text(self.spec_js(), encoding="utf-8", newline="\n")
         (dest / "data").mkdir()
         shutil.copy(ROOT / "data" / "devices.json", dest / "data" / "devices.json")
         shutil.copy(DESIGN / "icons" / "favicon.ico", dest / "favicon.ico")
         if site == "com" and BRAND_KIT.is_file():
             (dest / "brand").mkdir(exist_ok=True)
             shutil.copy(BRAND_KIT, dest / "brand" / "qubiqoin-brand-kit.zip")
+
+    def spec_js(self):
+        """shared/spec.js: the consensus constants the pages' scripts quote, generated from the
+        specification (specdata.py), so a script never carries a hand-typed copy. The build stops
+        if the tracked file differs from what the specification gives."""
+        c = self.docs.c
+        keys = ("ml_sig_bytes", "slh_sig_bytes", "key_bundle_bytes", "auth_bytes", "header_bytes", "share_window", "share_ratio",
+                "shares_per_block", "payouts_per_block", "target_spacing", "maturity", "payout_interval", "qid_open", "qid_period", "qid_grace")
+        return ("// Generated by `python website/build.py --write-spec-js` from docs/spec/consensus-v1.md (website/specdata.py).\n"
+                "// Do not edit: the build stops when this file and the specification disagree.\n"
+                "export default " + json.dumps({k: c[k] for k in keys}, indent=2) + ";\n")
 
     def config_js(self, site, version):
         cfg = {"api": self.api, "launched": self.launched, "site": site, "sites": self.links,
@@ -689,6 +717,7 @@ def main(argv=None):
     ap.add_argument("--release-sig", default=None)
     ap.add_argument("--release-key", default=None)
     ap.add_argument("--allow-unverified-manifest", action="store_true")
+    ap.add_argument("--write-spec-js", action="store_true", help="rewrite website/shared/spec.js from the specification when it is out of date")
     args = ap.parse_args(argv)
     if args.indexnow and not re.fullmatch(r"[A-Za-z0-9-]{8,128}", args.indexnow):
         fail("--indexnow: the key must be 8 to 128 letters, digits or dashes")

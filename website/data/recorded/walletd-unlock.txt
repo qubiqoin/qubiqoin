@@ -1,0 +1,42 @@
+--> {"jsonrpc": "2.0", "id": 1, "method": "getwalletinfo", "params": []}
+<-- HTTP 200
+{
+  "result": {
+    "walletname": "hot.qbq",
+    "walletversion": 1,
+    "format": "qubiqoin-wallet",
+    "network": "devnet",
+    "txcount": 0,
+    "keypoolsize": 0,
+    "keypoolsize_hd_internal": 0,
+    "unlocked_until": 0,
+    "paytxfee": 0.00000000,
+    "private_keys_enabled": true,
+    "avoid_reuse": false,
+    "scanning": false,
+    "descriptors": false,
+    "initialized": false,
+    "lastprocessedblock": null,
+    "mode": "local_full_node",
+    "verified_height": 125,
+    "nodes": [
+      {
+        "url": "http://127.0.0.1:42701",
+        "state": "in_use",
+        "reason": null
+      }
+    ],
+    "nodes_agreeing": 1,
+    "last_error": null
+  },
+  "error": null,
+  "id": 1
+}
+
+--> {"jsonrpc": "2.0", "id": 2, "method": "walletpassphrase", "params": ["<the wallet's passphrase>", 3600]}
+<-- HTTP 200
+{
+  "result": null,
+  "error": null,
+  "id": 2
+}

@@ -23,7 +23,7 @@ The subsidy halves every {{spec:halving_interval}} blocks, about four years at t
 - **A higher value of the coin.** If one QBQ is worth more, the same number of coins pays for more hashrate. Nobody can promise this, and these sites do not predict it.
 - **Fees.** Every fee goes to the reward pool, including Q-ID name fees. But block space is small: at most {{spec:max_auths_per_block}} authorizations per block. A fee market on a chain with this little capacity means that fees per transaction must be high for fees per block to matter.
 
-Neither is guaranteed. A chain whose blocks are mostly empty and whose subsidy has halved several times is cheaper to attack than it was.
+Neither is certain. A chain whose blocks are mostly empty and whose subsidy has halved several times is cheaper to attack than it was.
 
 ## What is specific to QUBIQOIN
 

@@ -1,0 +1,7 @@
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 backup devnet/wallets/carol-backup.qbq
+backup: devnet/wallets/carol-backup.qbq
+opens_with: the wallet's password
+
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 backup devnet/wallets/carol-backup.qbq
+qubiqoin-wallet-cli: wallet file: the destination exists already
+(a backup never overwrites a file)

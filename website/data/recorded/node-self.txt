@@ -1,0 +1,23 @@
+$ curl http://127.0.0.1:42713/v1/node/self
+{
+  "advertised_endpoints": 1,
+  "dht_nodes": 5,
+  "inbound": 0,
+  "listen_port": 42712,
+  "listening": true,
+  "local_bans": 0,
+  "mode": "full",
+  "outbound": 2,
+  "partition_suspected_since": null,
+  "peer_book": {
+    "fixed": 1,
+    "new": 1,
+    "saves": 0,
+    "tried": 1
+  },
+  "portmap": null,
+  "prune_keep": null,
+  "state": "Connected",
+  "uptime": 3,
+  "user_agent": "qubiqoind/0.1.0"
+}

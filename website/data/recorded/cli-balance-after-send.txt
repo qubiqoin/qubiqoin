@@ -1,0 +1,10 @@
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 balance
+balance:
+  available: 0.00000000
+  immature: 0.00000000
+  locked_in_contracts: 0.00000000
+  names: 0.00000000
+  total: 4.74962756
+  unconfirmed: 4.74962756
+  watched: 0.00000000
+height: 138

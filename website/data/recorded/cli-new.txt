@@ -1,0 +1,10 @@
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 --json new --phrase-out devnet/wallets/carol.phrase --birthday 0
+{
+  "address": "dqbq1qcux5ekgx0yvr88a8x0t2muztn4559dhz6z2dgd4yh9dvj8kz9hlsu5qent",
+  "birthday": 0,
+  "network": "devnet",
+  "note": null,
+  "phrase_file": "devnet/wallets/carol.phrase",
+  "wallet": "devnet/wallets/carol.qbq",
+  "wallet_id": "64ebbe17611af6ef2d351d494ad66647615890f0862e872998bf75dcf015a846"
+}

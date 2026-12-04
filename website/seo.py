@@ -220,9 +220,10 @@ def llms(site, launched, release):
         "- Supply: 21,000,000 QBQ nominal cap (exact issuance 20,999,999.727 QBQ); 5 QBQ per block; halving every "
         "2,100,000 blocks; 60-second block target; no premine and no founder allocation.",
         "- Mining: KryptoHash proof of work on CPU and GPU. Rewards come from a shared reward pool credited by shares; "
-        "they are proportional to hashrate when miners follow the reference software. Measured exceptions, disclosed: a "
-        "miner that times the release of its shares earns about 18 percent more, and a miner with about a quarter of the "
-        "hashrate can take the whole pool in one block. A rule change is being evaluated and is not decided. A payout becomes "
+        "they are proportional to hashrate when miners follow the reference software. Measured exception, disclosed: the share "
+        "inclusion window is 4 blocks; with the upstream 32-block window a miner running modified software could earn about 26 to 28 "
+        "percent more than its share, and with 4 blocks the best strategy found earns about 3 percent more (a lower bound from "
+        "simulation, not measured on a live network). A miner whose connection lags by 30 seconds loses about 3 percent. A payout becomes "
         "eligible 360 blocks after an account's first credit, is then paid from a queue, and matures after 100 blocks. "
         "These are eligibility and maturity rules, not a promise of payment at fixed intervals.",
         "- Ledger: transparent. Amounts and addresses are public and permanent.",

@@ -36,7 +36,7 @@ Report these at once, even with incomplete information:
 
 Before reporting, check that it is not on these lists. If it is, more evidence is still welcome.
 
-- [Measured reward economics]({{doc:mining-economics}}): timing and hoarding of shares.
+- [Measured reward economics]({{doc:mining-economics}}): what timing the release of shares earns.
 - [Known findings inherited from the reference]({{doc:sec-findings}}).
 - [What PQ-DUAL does not protect]({{doc:pq-limits}}).
 - [What peers can still see]({{doc:dna-privacy}}): the unauthenticated transport.

@@ -1,0 +1,18 @@
+Sign a login or ownership message with an address of the wallet
+
+Usage: qubiqoin-wallet-cli sign-message [OPTIONS] --domain <DOMAIN> --nonce <NONCE>
+
+Options:
+      --domain <DOMAIN>        The domain of the service that asks, for example example.com
+      --network <NETWORK>      mainnet, testnet or devnet [env: QUBIQOIN_NETWORK=] [default: mainnet]
+      --nonce <NONCE>          The nonce the service issued (8 to 64 letters and digits)
+      --wallet <WALLET>        The wallet file (default: wallet.qbq in the user's QUBIQOIN directory for the network) [env: QUBIQOIN_WALLET=]
+      --node <NODES>           Node API URL, repeatable (default: the network's API port on this computer)
+      --statement <STATEMENT>  What you agree to, in one line [default: ""]
+      --address <ADDRESS>      The address to sign with (default: the wallet's identity address)
+      --light                  Verify the node as a light client does even if it is one node on this computer. Several nodes, or a node elsewhere, are always verified so
+      --offline                Do not contact a node (for a signing computer that is never online)
+      --ttl <TTL>              Seconds the signature stays valid [default: 600]
+      --json                   Print the result as JSON
+      --out <OUT>              Write the signed message (about 50,000 characters) to this file instead of printing it
+  -h, --help                   Print help

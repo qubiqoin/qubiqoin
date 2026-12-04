@@ -1,0 +1,33 @@
+GET http://127.0.0.1:42713/v1/supply
+Origin: http://127.0.0.1:8802
+
+HTTP/1.1 200 OK
+content-type: application/json
+vary: origin, access-control-request-method, access-control-request-headers
+access-control-allow-origin: *
+content-length: 206
+
+{"height":124,"immature_rewards":0,"issued":62000000000,"max_supply":2100000000000000,"next_halving_height":2100001,"pool":3864714085,"subsidy":500000000,"unpaid_credits":941655979,"utxo_total":57193629936}
+
+GET http://127.0.0.1:42713/v1/supply
+Origin: https://example.org
+
+HTTP/1.1 403 Forbidden
+content-type: application/json
+vary: origin, access-control-request-method, access-control-request-headers
+access-control-allow-origin: *
+content-length: 101
+
+{"error":{"code":"forbidden","message":"this node answers only programs and pages of this computer"}}
+
+GET http://127.0.0.1:42713/v1/supply
+Origin: https://example.org
+X-Real-IP: 203.0.113.7
+
+HTTP/1.1 200 OK
+content-type: application/json
+vary: origin, access-control-request-method, access-control-request-headers
+access-control-allow-origin: *
+content-length: 206
+
+{"height":124,"immature_rewards":0,"issued":62000000000,"max_supply":2100000000000000,"next_halving_height":2100001,"pool":3864714085,"subsidy":500000000,"unpaid_credits":941655979,"utxo_total":57193629936}

@@ -1,0 +1,27 @@
+--> {"jsonrpc": "2.0", "id": 157, "method": "walletlock", "params": []}
+<-- HTTP 200
+{
+  "result": null,
+  "error": null,
+  "id": 157
+}
+
+--> {"jsonrpc": "2.0", "id": 158, "method": "sendtoaddress", "params": ["dqbq1qtjw7uzzxyracadnpvxdjx5zrmx60vvdxsjhqvsx0lrf8pxfsq5yscphxte", "0.50000000"]}
+<-- HTTP 500
+{
+  "result": null,
+  "error": {
+    "code": -13,
+    "message": "Error: Please enter the wallet passphrase with walletpassphrase first."
+  },
+  "id": 158
+}
+(locked: the daemon holds no key and refuses to send)
+
+--> {"jsonrpc": "2.0", "id": 159, "method": "getbalance", "params": []}
+<-- HTTP 200
+{
+  "result": 31.59157226,
+  "error": null,
+  "id": 159
+}

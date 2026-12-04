@@ -1,0 +1,19 @@
+$ qubiqoin-wallet-cli --network devnet --wallet devnet/wallets/carol.qbq --node http://127.0.0.1:42701 history --limit 3
+height: 138
+transactions:
+  -
+    confirmations: 0
+    fee: 0.00037244
+    status: unconfirmed
+    txid: 72c3669f1b63393520e8102fa28431241f2a3aee32310bb035eaed4c95d4ca8d
+  -
+    confirmations: 2
+    fee: -
+    height: 137
+    kind: received
+    received: 6.00000000
+    recipients: (none)
+    spent: 0.00000000
+    status: confirmed
+    time: 1796403112
+    txid: c9bf7453145fefee14af2b1888b1cc8f0e68630b8823054791e923fdddec5918

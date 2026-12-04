@@ -1,0 +1,5 @@
+$ qubiqoin-miner --list-devices
+CPU: 32 logical cores
+CUDA 0: NVIDIA GeForce RTX 4090 (24563 MiB) - usable
+OpenCL 0: NVIDIA GeForce RTX 4090 (24563 MiB) - usable
+OpenCL 1: Intel(R) UHD Graphics 770 (30207 MiB) - usable

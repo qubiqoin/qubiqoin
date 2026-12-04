@@ -1,0 +1,7 @@
+--> {"jsonrpc": "2.0", "id": 3, "method": "getnewaddress", "params": ["customer-1"]}
+<-- HTTP 200
+{
+  "result": "dqbq1qtv57zznszmsjnpml09we6mazk9k5jqa3atn2gqp0vh6e0p58r0vqyhzd48",
+  "error": null,
+  "id": 3
+}

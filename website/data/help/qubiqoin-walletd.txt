@@ -1,0 +1,59 @@
+QUBIQOIN wallet daemon. Serves a JSON-RPC interface with Bitcoin Core's method names on this computer only, follows a node, and signs only while it is unlocked with walletpassphrase. Never publish its port.
+
+Usage: qubiqoin-walletd [OPTIONS] --datadir <DATADIR>
+
+Options:
+      --network <NETWORK>
+          mainnet, testnet or devnet
+          
+          [env: QUBIQOIN_NETWORK=]
+
+      --datadir <DATADIR>
+          Data directory: state, cookie file and walletd.conf
+          
+          [env: QUBIQOIN_WALLETD_DATADIR=]
+
+      --wallet <WALLET>
+          The encrypted wallet file (made with `qubiqoin-wallet-cli new`)
+
+      --node <NODES>
+          Node API URL, repeatable
+
+      --conf <CONF>
+          Configuration file (default: walletd.conf in the data directory)
+
+      --rpcbind <RPCBIND>
+          Address to serve JSON-RPC on (default 127.0.0.1)
+
+      --rpcport <RPCPORT>
+          Port to serve JSON-RPC on (default 40335, testnet 41335, devnet 42335)
+
+      --keypool <KEYPOOL>
+          Addresses kept ready for getnewaddress while the wallet is locked
+
+      --poll-interval-ms <POLL_INTERVAL_MS>
+          Milliseconds between two looks at the node
+
+      --mode <MODE>
+          local (the node is your own full node on this computer) or light (verify the node as a light client does). Default: local for one node on a loopback address, else light
+
+      --maxtxfee <MAXTXFEE>
+          The most one transaction may pay in fees, in QBQ
+
+      --i-understand-the-risk-bind
+          Allow --rpcbind to be an address that is not this computer. The interface can move all funds; anyone who reaches it and has the credentials can. Use a private network and a firewall
+
+      --stdin-control
+          Stop cleanly when a line `stop` arrives on standard input
+
+      --log-level <LOG_LEVEL>
+          error, warn, info, debug or trace
+          
+          [env: QUBIQOIN_LOG_LEVEL=]
+          [default: info]
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

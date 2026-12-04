@@ -5,8 +5,12 @@
     python website/dev/mock_api.py --scenario running --market stale
 
 EVERYTHING THIS SERVER RETURNS IS A FIXTURE. No block, transaction, address, name, peer, price
-or hashrate below exists anywhere. The data is generated from a fixed seed in the shape of
-docs/spec/api.md so that every state of the pages can be seen before the network exists. Every
+or hashrate below exists anywhere. The data is generated from a fixed seed in the shapes the real
+node answers with (qubiqoind 0.1.0, checked field by field against a development network; see
+docs/evidence/website-live-node.md), so that every state of the pages can be seen without a node. Two
+things are deliberately NOT what the reference node does, to exercise code paths it never reaches:
+some fixture DNA carry a country and a rounded position (the node always sends null), and
+/v1/btc-price exists (the node has no such route). Every
 response carries the header "X-QBQ-Fixture: 1", the software version reads "0.0.0-fixture",
 and the chains call themselves devnet or testnet, never mainnet. Python standard library only.
 
@@ -31,7 +35,7 @@ the swap board routes are provisional, see website/shared/price-state.js
   stale         a reference price whose newest trade is two days old (default for stale)
   nofx          a reference price, and /v1/btc-price answers 503
   unavailable   /v1/swap/* answers 503
-  noboard       /v1/swap/* answers 404: this node has no swap board (default for fresh)
+  noboard       /v1/swap/* answers 501, as the real node does: no swap board (default for fresh)
 
 Other options: --port, --host, --delay-ms (answer slowly, to see loading states).
 GET /__fixture lists a few identifiers of the chosen scenario (used by shots.py).
@@ -165,7 +169,7 @@ class Chain:
             spent = self.utxo.pop(k)
             spent["spent_by"] = txid
             inputs.append({"txid": k[0], "index": k[1], "value": spent["value"], "address": self.addr(spent["commitment"]),
-                           "kind": "reward" if spent.get("reward") else spent["kind"], "branch": 0, "signers": 1})
+                           "kind": spent["kind"], "reward": bool(spent.get("reward")), "branch": 0, "signers": 1})
             self._hist(spent["commitment"], txid, h, age, 0, spent["value"])
         outputs = []
         for i, o in enumerate(outs):
@@ -264,7 +268,7 @@ class Chain:
             header = {"version": 1, "height": h, "prev": prev, "mmr_root": H("fixture/mmr", h), "tx_root": H("fixture/txroot", h, len(txs)),
                       "witness_root": H("fixture/wroot", h, len(txs)), "share_root": H("fixture/shares", h, n_shares),
                       "filter_hash": H("fixture/filter", h), "payout_digest": H("fixture/payouts", h, len(payouts)), "miner": finder,
-                      "difficulty": diff, "nonce": rng.getrandbits(48)}
+                      "difficulty": diff, "nonce": rng.getrandbits(64)}
             block_hash = H("fixture/block", self.network, h, prev)
             size = 300 + 4 + 300 * n_shares + 4 + sum(4 + x["size"] for x in txs)
             for x in txs:
@@ -283,7 +287,7 @@ class Chain:
                     fee = 37_300 * (2 - i)
                     self.mempool.append({"txid": H("fixture/mempool", i), "wtxid": H("fixture/mempool/w", i), "size": 37_247, "fee": fee,
                                          "inputs": [{"txid": keys[0][0], "index": keys[0][1], "value": value, "address": self.addr(sender),
-                                                     "kind": "reward", "branch": 0, "signers": 1}],
+                                                     "kind": "pay", "reward": True, "branch": 0, "signers": 1}],
                                          "outputs": [{"index": 0, "kind": "pay", "value": value - fee, "commitment": self.users[i], "spent_by": None}]})
 
     def _plan(self, n):
@@ -400,8 +404,8 @@ class Api:
         return {"txid": x["txid"], "fee": x["fee"], "size": x["size"], "inputs": len(x["inputs"]), "outputs": len(x["outputs"])}
 
     def block_summary(self, b):
-        return {"height": b["height"], "hash": b["hash"], "timestamp": self.t(b["age"]), "shares": b["shares"], "share_miners": b["share_miners"],
-                "txs": len(b["txs"]), "size": b["size"], "fees": b["fees"], "subsidy": b["subsidy"], "difficulty": b["difficulty"]}
+        return {"height": b["height"], "hash": b["hash"], "time": self.t(b["age"]), "difficulty": str(b["difficulty"]), "miner": self.chain.addr(b["miner"]),
+                "txs": len(b["txs"]), "shares": b["shares"], "size": b["size"], "fees": b["fees"], "subsidy": b["subsidy"]}
 
     # -- endpoints
 
@@ -412,7 +416,7 @@ class Api:
         mtp = sorted(b["age"] for b in c.blocks[-11:])[len(c.blocks[-11:]) // 2]
         return {"network": c.network, "chain_id": c.net["chain_id"], "version": FIXTURE_VERSION,
                 "capabilities": ["full", "archive"] if self.archive else ["full"], "height": c.height, "tip": tip["hash"],
-                "genesis": c.genesis, "median_time": self.t(mtp), "difficulty": tip["difficulty"], "hashrate": tip["difficulty"] // 60,
+                "genesis": c.genesis, "median_time": self.t(mtp), "difficulty": str(tip["difficulty"]), "hashrate": float(tip["difficulty"] // 60),
                 "block_time_avg": round(sum(spans) / len(spans), 1) if spans else 60, "peers": len(PEERS) if self.scenario != "fresh" else 2,
                 "mempool": {"count": len(c.mempool), "bytes": sum(x["size"] for x in c.mempool)}, "pool": c.pool, "issued": c.issued,
                 "subsidy": 5 * QUBIT, "qid_open_height": c.net["qid_open"], "synced": self.scenario != "stale",
@@ -432,9 +436,10 @@ class Api:
         b = c.block(int(ident) if ident.isdigit() else ident)
         if not b:
             return None
-        pay = [{"index": p["index"], "address": c.addr(p["commitment"]), "value": p["value"], "outpoint": {"txid": p["txid"], "index": p["index"]}} for p in b["payouts"]]
-        head = {k: b[k] for k in ("version", "height", "prev", "mmr_root", "tx_root", "witness_root", "share_root", "filter_hash", "payout_digest", "miner", "difficulty", "nonce")}
-        return {**head, "timestamp": self.t(b["age"]), "hash": b["hash"], "size": b["size"], "confirmations": c.height - b["height"] + 1,
+        pay = [{"index": p["index"], "address": c.addr(p["commitment"]), "value": p["value"], "outpoint": f"{p['txid']}:{p['index']}"} for p in b["payouts"]]
+        head = {k: b[k] for k in ("version", "height", "prev", "mmr_root", "tx_root", "witness_root", "share_root", "filter_hash", "payout_digest", "miner", "nonce")}
+        return {**head, "difficulty": str(b["difficulty"]), "work": str(b["difficulty"] * b["height"]), "miner_address": c.addr(b["miner"]),
+                "timestamp": self.t(b["age"]), "hash": b["hash"], "size": b["size"], "confirmations": c.height - b["height"] + 1,
                 "shares": b["shares"], "share_miners": b["share_miners"], "txs": [self.tx_summary(x) for x in b["txs"]], "payouts": pay,
                 "fees": b["fees"], "subsidy": b["subsidy"], "pool_after": b["pool_after"]}
 
@@ -474,8 +479,9 @@ class Api:
         window = c.credit_log[-720:]
         mine = sum(row.count(com) for row in window)
         total = sum(len(row) for row in window) or 1
-        return {"unpaid": acct[0], "since": acct[1], "next_payout_height": acct[1] + c.net["interval"] if acct[1] else None,
-                "recent_shares": mine, "recent_blocks": sum(1 for b in c.blocks[-720:] if b["miner"] == com), "estimated_share_ppm": mine * 1_000_000 // total}
+        return {"address": addr, "unpaid": acct[0], "since": acct[1], "next_payout_height": acct[1] + c.net["interval"] if acct[1] else None,
+                "recent_shares": mine, "recent_blocks": sum(1 for b in c.blocks[-720:] if b["miner"] == com), "estimated_share_ppm": mine * 1_000_000 // total,
+                "window": 720}
 
     def name(self, name):
         c = self.chain
@@ -486,7 +492,7 @@ class Api:
         if not r or c.height > r["expiry"] + c.net["grace"]:
             return {"name": name, "state": "available", "owner": None, "target": None, "outpoint": None, "registered": None, "expiry": None, "fee_to_register": fee}
         return {"name": name, "state": "active" if c.height <= r["expiry"] else "grace", "owner": c.addr(r["owner"]), "target": c.addr(r["target"]),
-                "outpoint": {"txid": r["outpoint"][0], "index": r["outpoint"][1]}, "registered": r["registered"], "expiry": r["expiry"], "fee_to_register": fee}
+                "outpoint": f"{r['outpoint'][0]}:{r['outpoint'][1]}", "registered": r["registered"], "expiry": r["expiry"], "fee_to_register": fee}
 
     def richlist(self):
         c = self.chain
@@ -501,28 +507,31 @@ class Api:
         bal = {}
         for o in c.utxo.values():
             bal[o["commitment"]] = bal.get(o["commitment"], 0) + o["value"]
-        edges = [0, 1, 10, 100, 1000, 10000, None]
+        edges = [0] + [QUBIT // 100 * 10 ** i for i in range(9)]
         bands = []
-        for lo, hi in zip(edges, edges[1:]):
-            members = [v for v in bal.values() if v >= lo * QUBIT and (hi is None or v < hi * QUBIT)]
-            bands.append({"min": lo * QUBIT, "max": hi * QUBIT if hi is not None else None, "addresses": len(members), "total": sum(members)})
-        return {"height": c.height, "bands": bands, "pool": s["pool"], "unpaid_credits": s["unpaid_credits"], "immature_rewards": s["immature_rewards"]}
+        for i, lo in enumerate(edges):
+            hi = edges[i + 1] - 1 if i + 1 < len(edges) else 21_000_000 * QUBIT
+            members = [v for v in bal.values() if lo <= v <= hi]
+            bands.append({"min": lo, "max": hi, "addresses": len(members), "total": sum(members)})
+        return {"bands": bands, "pool": s["pool"], "unpaid_credits": s["unpaid_credits"], "immature_rewards": s["immature_rewards"]}
 
     def stats(self, rng):
         c = self.chain
         count = {"1h": 60, "24h": 1440, "7d": 10080, "30d": 43200, "all": 10 ** 9}.get(rng, 1440)
         blocks = c.blocks[-count:]
-        step = max(1, len(blocks) // 96)
+        step = max(1, -(-len(blocks) // 240))
         points = []
         for i in range(0, len(blocks), step):
             group = blocks[i:i + step]
             last, n = group[-1], len(group)
             first_age = c.blocks[group[0]["height"] - 2]["age"] if group[0]["height"] > 1 else group[0]["age"] + 60
-            points.append({"height": last["height"], "time": self.t(last["age"]), "difficulty": sum(b["difficulty"] for b in group) // n,
-                           "hashrate": sum(b["difficulty"] for b in group) // n // 60, "block_time": round((first_age - last["age"]) / n, 1),
-                           "issued": last["issued"], "pool": last["pool_after"], "shares": round(sum(b["shares"] for b in group) / n, 1),
-                           "miners": round(sum(b["share_miners"] for b in group) / n, 1), "txs": round(sum(len(b["txs"]) for b in group) / n, 2),
-                           "fees": sum(b["fees"] for b in group) // n})
+            credited = set()
+            for b in group:
+                credited.update(c.credit_log[b["height"] - 1])
+            points.append({"height": last["height"], "time": self.t(last["age"]), "difficulty": str(sum(b["difficulty"] for b in group) // n),
+                           "hashrate": float(sum(b["difficulty"] for b in group) // n // 60), "block_time": round((first_age - last["age"]) / n, 1),
+                           "issued": last["issued"], "pool": last["pool_after"], "shares": sum(b["shares"] + 1 for b in group),
+                           "miners": len(credited), "txs": sum(len(b["txs"]) for b in group), "fees": sum(b["fees"] for b in group)})
         return {"range": rng, "points": points}
 
     def health(self):
@@ -537,31 +546,37 @@ class Api:
         top1, top3 = top[0] * 1_000_000 // total, sum(top[:3]) * 1_000_000 // total
         now_d = c.blocks[-1]["difficulty"]
         then_d = c.blocks[-1441]["difficulty"] if c.height > 1441 else c.blocks[0]["difficulty"]
-        thresholds = {"top1_share_warn_ppm": 330_000, "top1_share_alert_ppm": 500_000, "top3_share_warn_ppm": 660_000, "top3_share_alert_ppm": 800_000,
-                      "reorg_depth_warn": 2, "reorg_depth_alert": 6, "block_time_avg_warn_low": 30, "block_time_avg_warn_high": 120,
-                      "nodes_observed_warn_below": 8}
+        thresholds = {"block_time_max": 120.0, "block_time_min": 30.0, "concentration_window_blocks": 720, "hashrate_change_24h_degraded_ppm": -500_000,
+                      "hashrate_window_blocks": 60, "peers_min": 1, "reorg_degraded_depth": 3, "reorg_warning_depth": 6,
+                      "top1_share_degraded_ppm": 333_334, "top1_share_warning_ppm": 500_000, "top3_share_degraded_ppm": 750_000}
         nodes = NODES if self.scenario != "fresh" else NODES[:2]
-        if top1 >= thresholds["top1_share_alert_ppm"] or top3 >= thresholds["top3_share_alert_ppm"]:
-            status = "concentrated"
-        elif top1 >= thresholds["top1_share_warn_ppm"] or top3 >= thresholds["top3_share_warn_ppm"] or len(nodes) < thresholds["nodes_observed_warn_below"]:
-            status = "attention"
-        else:
-            status = "ok"
+        warning, degraded = [], []
+        if c.height >= 20:
+            if top1 >= thresholds["top1_share_warning_ppm"]:
+                warning.append(f"one payout address was credited with {top1} ppm of the work of the last 720 blocks")
+            elif top1 >= thresholds["top1_share_degraded_ppm"]:
+                degraded.append(f"one payout address was credited with {top1} ppm of the work of the last 720 blocks")
+            if top3 >= thresholds["top3_share_degraded_ppm"] and top1 < thresholds["top1_share_warning_ppm"]:
+                degraded.append(f"three payout addresses were credited with {top3} ppm of the work of the last 720 blocks")
+        status, reasons = ("warning", warning + degraded) if warning else ("degraded", degraded) if degraded else ("ok", [])
         versions = {}
         for n in nodes:
             versions[n["version"]] = versions.get(n["version"], 0) + 1
         info = self.info()
-        return {"hashrate": info["hashrate"], "hashrate_change_24h_ppm": (now_d - then_d) * 1_000_000 // then_d, "block_time_avg": info["block_time_avg"],
+        return {"height": c.height, "hashrate": info["hashrate"], "hashrate_change_24h_ppm": (now_d - then_d) * 1_000_000 // then_d if c.height > 1500 else None,
+                "block_time_avg": info["block_time_avg"], "peers": info["peers"], "reasons": reasons, "seed_resolutions": 2,
                 "top1_share_ppm": top1, "top3_share_ppm": top3, "reorgs_24h": {"count": 0 if self.scenario == "fresh" else 1, "max_depth": 0 if self.scenario == "fresh" else 1},
                 "nodes_observed": len(nodes), "versions": versions,
-                "seeds": [{"id": "fixture-seed-1", "state": "online"}, {"id": "fixture-seed-2", "state": "online" if self.scenario != "stale" else "unreachable"}],
+                "seeds": [{"seed": "seed1.fixture.example", "state": "configured"}, {"seed": "seed2.fixture.example", "state": "configured"}],
                 "status": status, "thresholds": thresholds}
 
     def netmap(self):
         nodes = NODES if self.scenario != "fresh" else NODES[:2]
         now = int(time.time())
-        return {"observer": "FIXTURE DATA. One observer's view; it does not see the whole network.",
-                "nodes": [{**n, "last_seen": now - n["last_seen"] - self.tip_age} for n in nodes]}
+        hour = lambda t: t - t % 3600        # noqa: E731  the node rounds every time of the map to the hour
+        return {"at": hour(now), "every_secs": 60, "network": self.chain.network,
+                "observer": "FIXTURE DATA. One observer's view; it does not see the whole network.",
+                "nodes": [{**n, "last_seen": hour(now - n["last_seen"] - self.tip_age)} for n in nodes], "nodes_total": len(nodes)}
 
     def fixture(self):
         c = self.chain
@@ -580,28 +595,29 @@ def _nodes():
     places = [("DE", 51, 10), ("DE", 51, 10), ("US", 38, -97), ("US", 41, -74), ("US", 37, -122), ("GE", 42, 45), ("GE", 42, 45), ("JP", 36, 138),
               ("BR", -10, -52), ("AU", -25, 134), ("ZA", -29, 24), ("IN", 21, 78), ("GB", 54, -2), ("FR", 46, 2), ("CA", 56, -106), ("SG", 1, 104),
               ("NL", 52, 5), ("FI", 62, 26), ("PL", 52, 19), (None, None, None), (None, None, None), ("KR", 36, 128), ("AR", -34, -64)]
-    kinds = ["full"] * 11 + ["light"] * 6 + ["archive"] * 2 + ["seed"] * 2 + ["relay"] * 2
+    kinds = ["full"] * 13 + ["light"] * 6 + ["archive"] * 2 + ["relay"] * 2
     out = []
     for i, (country, lat, lon) in enumerate(places):
         state = "connected" if i % 7 not in (5, 6) else ("stale" if i % 7 == 5 else "offline")
-        out.append({"id": H("fixture/node", i)[:12], "kind": kinds[i], "version": FIXTURE_VERSION if i % 9 else "0.0.0-fixture-old",
+        out.append({"id": H("fixture/node", i)[:32], "kind": kinds[i], "capabilities": ["full", "archive"] if kinds[i] == "archive" else [kinds[i] if kinds[i] in ("full", "light", "relay") else "full"],
+                    "version": FIXTURE_VERSION if i % 9 else "0.0.0-fixture-old",
                     "country": country, "lat": lat, "lon": lon, "state": state,
                     "last_seen": rng.randint(5, 50) if state == "connected" else rng.randint(900, 5000) if state == "stale" else rng.randint(20000, 90000)})
     return out
 
 
 NODES = _nodes()
-PEERS = [{"id": H("fixture/peer", i)[:12], "direction": "outbound" if i % 3 else "inbound", "height_lag": i % 4 // 3,
+PEERS = [{"id": H("fixture/peer", i)[:8], "direction": "outbound" if i % 3 else "inbound", "height_lag": i % 4 // 3,
           "user_agent": "/qubiqoind:%s/" % FIXTURE_VERSION if i != 5 else "/fixture-agent:<b>markup is escaped</b>/",
           "capabilities": ["full", "archive"] if i % 4 == 0 else ["full"] if i % 4 != 3 else ["full", "pruned"],
-          "connected_for": 600 + i * 4211, "latency_ms": 18 + i * 23} for i in range(8)]
+          "connected_for": (600 + i * 4211) // 3600 * 3600, "latency_ms": None} for i in range(8)]
 
 
 def market(state, api):
     """The provisional swap-board answers for one market state. Returns (status, body)."""
     now = int(time.time())
     if state == "noboard":
-        return 404, err("not_found", "this node has no swap board")
+        return 501, err("not_available_in_this_mode", "the swap board is not part of this node yet")
     if state == "unavailable":
         return 503, err("unavailable", "swap board unavailable (fixture)")
     base = {"market_status": "reliable", "reference_price": 2150, "confidence_score": 81, "price_time": now - 240, "freshness_secs": 240,
@@ -631,7 +647,7 @@ def market(state, api):
 def offers(state):
     now = int(time.time())
     if state == "noboard":
-        return 404, err("not_found", "this node has no swap board")
+        return 501, err("not_available_in_this_mode", "the swap board is not part of this node yet")
     if state == "unavailable":
         return 503, err("unavailable", "swap board unavailable (fixture)")
     if state in ("insufficient", "none", "stale"):
@@ -645,14 +661,15 @@ def err(code, message):
     return {"error": {"code": code, "message": message}}
 
 
-def page(items, query, default=50):
+def page(items, query, key, default=50):
+    """A page as the node gives it: the array under the name of what it holds, and `next` as a cursor string or null."""
     try:
         limit = max(1, min(200, int(query.get("limit", [default])[0])))
         start = int(query.get("cursor", ["0"])[0])
     except ValueError:
         limit, start = default, 0
     chunk = items[start:start + limit]
-    return {"items": chunk, "next": str(start + limit) if start + limit < len(items) else None}
+    return {key: chunk, "next": str(start + limit) if start + limit < len(items) else None}
 
 
 APIS = {}
@@ -691,12 +708,24 @@ def route(path, query, scenario, market_state):
         except ValueError:
             limit = 50
         rows = [api.block_summary(b) for b in reversed(c.blocks[max(0, end - limit):end])]
-        return 200, {"items": rows, "next": str(rows[-1]["height"]) if rows and rows[-1]["height"] > 1 else None}
+        return 200, {"blocks": rows, "next": rows[-1]["height"] if rows and rows[-1]["height"] > 1 else None}
     if len(p) == 2 and p[0] in ("block", "header"):
         if not (p[1].isdigit() or hexid(p[1])):
-            return 400, err("bad_request", "a block is named by its height or its hash")
+            return 400, err("bad_request", "expected a height or a 64-character block hash")
         b = api.block(p[1])
         return (200, b) if b else (404, err("not_found", "no such block"))
+    if p == ["headers"]:
+        # raw 300-byte headers; in the fixture only the nonce (the last 8 bytes, little-endian) carries real content
+        try:
+            start = int(query.get("from", ["0"])[0])
+            count = max(0, min(2000, int(query.get("count", ["2000"])[0])))
+        except ValueError:
+            return 400, err("bad_request", "from and count are numbers")
+        rows = [("00" * 292) + b["nonce"].to_bytes(8, "little").hex() for b in c.blocks[max(0, start - 1):max(0, start - 1) + count]] if start >= 1 else []
+        return 200, {"from": start, "count": len(rows), "headers": rows}
+    if len(p) == 3 and p[0] == "utxo":
+        o = c.utxo.get((p[1], int(p[2]) if p[2].isdigit() else -1))
+        return (200, {**api.out_json(o, with_spent=False), "txid": o["txid"], "height": o["height"]}) if o else (404, err("not_found", "no such unspent output"))
     if len(p) == 2 and p[0] == "tx":
         if not hexid(p[1]):
             return 400, err("bad_request", "a transaction id is 64 hex digits")
@@ -704,9 +733,11 @@ def route(path, query, scenario, market_state):
         return (200, x) if x else (404, err("not_found", "no such transaction"))
     if p == ["mempool"]:
         txs = sorted(c.mempool, key=lambda x: -x["fee"] / x["size"])
-        return 200, {"count": len(txs), "bytes": sum(x["size"] for x in txs), "txs": [api.tx_summary(x) for x in txs]}
+        return 200, {"count": len(txs), "bytes": sum(x["size"] for x in txs),
+                     "txs": [{"txid": x["txid"], "fee": x["fee"], "size": x["size"], "fee_per_kb": x["fee"] * 1000 // x["size"], "added": int(time.time()) - 40 - 75 * i, "depth": 0}
+                             for i, x in enumerate(txs)]}
     if p == ["fee"]:
-        return 200, {"min_relay": 1000, "estimates": {"next": 1400, "six": 1100, "day": 1000}}
+        return 200, {"min_relay": 1000, "estimates": {"next": 1400, "six": 1100, "day": 1000}, "dust_threshold": 1000}
     if len(p) == 2 and p[0] == "validate":
         com = decode_address(p[1], c.net["hrp"])
         return 200, {"valid": com is not None, "network": c.network if com else None, "commitment": com}
@@ -715,43 +746,49 @@ def route(path, query, scenario, market_state):
             return archive_missing
         a = api.address(p[1])
         if a is None:
-            return 400, err("bad_address", "not an address of this network")
+            return 400, err("bad_request", "address: not an address of this network")
         if len(p) == 2:
             return 200, a
         com = a["commitment"]
         if p[2] == "utxos":
-            rows = [{"txid": o["txid"], "index": o["index"], "value": o["value"], "kind": o["kind"], "height": o["height"], "reward": bool(o.get("reward")),
-                     "spendable_height": o["height"] + c.net["maturity"] if o.get("reward") else o["height"]}
+            rows = [{**api.out_json(o, with_spent=False), "txid": o["txid"], "height": o["height"], "confirmations": c.height - o["height"] + 1,
+                     "reward": bool(o.get("reward")), "spendable_height": o["height"] + c.net["maturity"] if o.get("reward") else o["height"]}
                     for o in sorted(c.utxo.values(), key=lambda o: -o["height"]) if o["commitment"] == com]
-            return 200, page(rows, query)
+            for r in rows:
+                r.pop("spent_by", None)
+            return 200, page(rows, query, "utxos")
         if p[2] == "txs":
-            rows = [{"txid": r["txid"], "height": r["height"], "time": api.t(r["age"]), "received": r["received"], "sent": r["sent"]}
-                    for r in reversed(c.addr_hist.get(com, []))]
-            return 200, page(rows, query)
+            # transactions and, as on the real node, the mining payouts of the address (kind "reward": not a transaction)
+            rows = [{"height": r["height"], "txid": r["txid"], "received": r["received"], "sent": r["sent"], "kind": "tx", "confirmations": c.height - r["height"] + 1}
+                    for r in c.addr_hist.get(com, [])]
+            rows += [{"height": b["height"], "txid": p_["txid"], "received": p_["value"], "sent": 0, "kind": "reward", "confirmations": c.height - b["height"] + 1}
+                     for b in c.blocks for p_ in b["payouts"] if p_["commitment"] == com]
+            rows.sort(key=lambda r: -r["height"])
+            return 200, page(rows, query, "txs")
     if p == ["richlist"]:
-        return (200, page(api.richlist(), query)) if api.archive else archive_missing
+        return (200, page(api.richlist(), query, "entries")) if api.archive else archive_missing
     if p == ["distribution"]:
         return (200, api.distribution()) if api.archive else archive_missing
     if p == ["names", "market"]:
         if c.height < c.net["qid_open"] or not c.names:
-            return 200, {"items": [], "next": None}
+            return 200, {"listings": []}
         now = int(time.time())
-        return 200, {"items": [{"name": "devnet-name", "kind": "ask", "price": 120 * QUBIT, "expires": now + 86400, "psqt": "70737174ff" + "00" * 24},
-                               {"name": "alex", "kind": "bid", "price": 55 * QUBIT, "expires": now + 7200, "psqt": "70737174ff" + "11" * 24}], "next": None}
+        return 200, {"listings": [{"id": H("fixture/listing", 0), "name": "devnet-name", "kind": "ask", "price": 120 * QUBIT, "expires": now + 86400, "psqt": "70737174ff" + "00" * 24, "verified": False},
+                                  {"id": H("fixture/listing", 1), "name": "alex", "kind": "bid", "price": 55 * QUBIT, "expires": now + 7200, "psqt": "70737174ff" + "11" * 24, "verified": False}]}
     if p == ["names", "sales"]:
         if not api.archive:
             return archive_missing
-        return 200, {"items": [c.sale] if getattr(c, "sale", None) else [], "next": None}
+        return 200, {"sales": [c.sale] if getattr(c, "sale", None) else [], "next": None}
     if p == ["names"]:
         if not api.archive:
             return archive_missing
         owner = decode_address(query.get("owner", [""])[0], c.net["hrp"])
-        return 200, page([api.name(n) for n, r in sorted(c.names.items()) if owner is None or r["owner"] == owner], query)
+        return 200, page([api.name(n) for n, r in sorted(c.names.items()) if (owner is None or r["owner"] == owner) and api.name(n)["state"] != "available"], query, "names")
     if len(p) >= 2 and p[0] == "name":
         name = p[1]
         ok = 3 <= len(name) <= 32 and all(ch in "abcdefghijklmnopqrstuvwxyz0123456789-" for ch in name) and name[0] != "-" and name[-1] != "-" and "--" not in name
         if not ok:
-            return 400, err("bad_name", "not a well-formed name")
+            return 400, err("bad_request", "a name is 3 to 32 characters of a-z, 0-9 and single hyphens inside")
         if len(p) == 2:
             return 200, api.name(name)
         if p[2] == "history":
@@ -759,17 +796,19 @@ def route(path, query, scenario, market_state):
                 return archive_missing
             rows = [{"height": r["height"], "txid": r["txid"], "op": r["op"], "owner": c.addr(r["owner"]), "target": c.addr(r["target"])}
                     for r in reversed(c.name_history.get(name, []))]
-            return 200, {"items": rows, "next": None}
+            return 200, {"name": name, "history": rows}
     if len(p) == 2 and p[0] == "miner":
         m = api.miner(p[1])
-        return (200, m) if m is not None else (400, err("bad_address", "not an address of this network"))
+        return (200, m) if m is not None else (400, err("bad_request", "address: not an address of this network"))
     if p == ["shares"]:
-        last = c.blocks[-60:]
-        return 200, {"pending": 21 if scenario != "fresh" else 3, "shares_last_60_blocks": sum(b["shares"] for b in last),
-                     "share_difficulty": c.blocks[-1]["difficulty"] // 32, "blocks_counted": len(last)}
+        last = c.credit_log[-60:]
+        return 200, {"pending": 21 if scenario != "fresh" else 3, "accepted_since_start": 4318 if scenario != "fresh" else 40,
+                     "share_difficulty": str(c.blocks[-1]["difficulty"] // 32), "share_window": 4,
+                     "recent": [{"hash": H("fixture/share", i), "height": c.height + 1, "miner": c.addr(c.miners[i % len(c.miners)][0])} for i in range(6)],
+                     "miners_last_blocks": len({m for row in last for m in row}), "window": 60}
     if p == ["peers"]:
         peers = PEERS if scenario != "fresh" else PEERS[:2]
-        return 200, {"items": [{k: v for k, v in {**x, "height": c.height - x["height_lag"]}.items() if k != "height_lag"} for x in peers], "next": None}
+        return 200, {"peers": [{k: v for k, v in {**x, "height": c.height - x["height_lag"]}.items() if k != "height_lag"} for x in peers]}
     if p == ["netmap"]:
         return 200, api.netmap()
     if p == ["stats"]:

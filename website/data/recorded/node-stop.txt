@@ -1,0 +1,4 @@
+stop
+2026-12-04T16:35:27.451860Z  INFO qubiqoind::cli: shutting down
+qubiqoind stopped
+(exit status 0, 0.1 s after the line `stop`)

@@ -1,0 +1,72 @@
+QUBIQOIN miner (CPU or GPU). Needs a node and a payout address; never a key.
+
+Usage: qubiqoin-miner [OPTIONS]
+
+Options:
+      --node <NODE>
+          Node API URL
+          
+          [env: QUBIQOIN_NODE=]
+          [default: http://127.0.0.1:40334]
+
+      --address <ADDRESS>
+          Payout address: a QUBIQOIN address (qbq1... on mainnet, tqbq1... on testnet, dqbq1... on devnet). Not a Q-ID name
+          
+          [env: QUBIQOIN_MINER_ADDRESS=]
+
+      --address-file <ADDRESS_FILE>
+          Read the payout address from a file (one address, nothing else)
+
+      --backend <BACKEND>
+          Where to mine. With `auto` a GPU that cannot be used is skipped and the CPU is the last resort; with `cuda` or `opencl` the miner stops with an error instead of using the CPU
+
+          Possible values:
+          - auto:   Use every NVIDIA GPU (CUDA), else OpenCL GPUs, else the CPU
+          - cpu:    Mine on the CPU only
+          - cuda:   Mine on NVIDIA GPUs through CUDA only; never fall back to the CPU
+          - opencl: Mine on GPUs through OpenCL only; never fall back to the CPU
+          
+          [default: auto]
+
+      --threads <THREADS>
+          CPU threads (default: from --max-cpu)
+
+      --max-cpu <MAX_CPU>
+          Upper bound on CPU usage in percent when mining on the CPU
+          
+          [default: 100]
+
+      --devices <DEVICES>
+          GPU device indices (default: all)
+
+      --batch <BATCH>
+          Nonces per GPU launch, at least 256 (auto-tuned on CUDA when omitted)
+
+      --json
+          Print machine-readable JSON event lines on standard output
+
+      --list-devices
+          List devices and exit
+
+      --stdin-control
+          End cleanly when the line `stop` arrives on standard input: the search ends after the launch that is running and the graphics card is released in order (the wallet stops its miner this way). `pause` and `resume` are understood too
+
+      --report-interval <SECONDS>
+          Seconds between hashrate reports
+          
+          [default: 10]
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+The miner never needs, reads or accepts a private key or a recovery phrase.
+It is given a payout address and nothing else: there is no flag, environment
+variable or file for a key, and a miner that asks for one is not this program.
+A Q-ID name (name.q) is not accepted as a payout address either: a name can
+change owner. Pass the address itself.
+
+With --stdin-control the lines `stop`, `pause` and `resume` on standard input
+control the miner; `stop` ends it in order with exit status 0.
