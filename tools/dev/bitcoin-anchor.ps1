@@ -18,8 +18,9 @@
 # fields), hashes it with double SHA-256 and requires that hash to be the
 # reported one, the header's previous-block field and time and bits to be the
 # reported ones, and the hash to meet the proof-of-work target of its bits.
-# Every source that answered must agree on everything, and at least two must
-# have answered.
+# Every source that gave a hash must agree on everything, and at least two
+# must have given one and passed the header check. A source that cannot be
+# reached (a timeout) is left out with a warning; it never counts as agreeing.
 #
 # Usage (Windows PowerShell 5.1 or PowerShell 7):
 #   tools\dev\bitcoin-anchor.ps1                         choose by the rule, now
@@ -233,8 +234,12 @@ foreach ($s in $answered) {
     try {
         $s.HashHere = ([string] (& $s.HashAt $s $Height)).Trim()
     } catch {
+        # A source that cannot be reached for this one request is left out,
+        # like a source that did not answer at all: the result still needs
+        # two sources that give the same hash and pass the header check
+        # below. A source that answers with another hash is a failure.
         $s.HashHere = $null
-        Fail "$($s.Name): no hash at height $($Height): $($_.Exception.Message)"
+        Write-Output "WARN  $($s.Name): no hash at height $($Height), left out: $($_.Exception.Message)"
     }
     $confs = $s.TipHeight - $Height + 1
     Write-Output ('{0,-18} {1,8} {2,6}  {3}' -f $s.Name, $s.TipHeight, $confs, $s.HashHere)
