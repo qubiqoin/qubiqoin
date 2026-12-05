@@ -8,6 +8,11 @@ use clap::Parser;
 
 fn main() -> std::process::ExitCode {
     let args = qubiqoind::cli::Args::parse();
+    // `self-update` makes blocking HTTPS requests and must not run on the
+    // async runtime: it runs before one exists.
+    if let Some(qubiqoind::cli::Command::SelfUpdate(a)) = args.command {
+        return std::process::ExitCode::from(qubiqoind::selfupdate::command::run(a));
+    }
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()

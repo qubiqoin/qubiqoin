@@ -16,6 +16,14 @@ path = "src/lib.rs"
 name = "qubiqoind"
 path = "src/main.rs"
 
+[features]
+# TEST ONLY. Passes the feature of the same name on to `qubiqoin-update`, so
+# that the unit tests of `selfupdate` can run the whole update path with a
+# release signed by the public TEST key. Never enabled by default; a node
+# built with it replaces no program outside its own unit tests
+# (`selfupdate::key_permits`).
+test-trust-root = ["qubiqoin-update/test-trust-root"]
+
 [dependencies]
 qubiqoin-crypto.workspace = true
 qubiqoin-pow.workspace = true
@@ -42,6 +50,14 @@ rand.workspace = true
 # address for NAT-PMP. The versions are upstream kryptond's.
 igd-next = { version = "0.18", default-features = false, features = ["aio_tokio"] }
 netdev = { version = "0.48", default-features = false, features = ["gateway"] }
+# Automatic update (`selfupdate`): signed manifests and verified downloads,
+# and the .tar.gz of a Linux release.
+qubiqoin-update = { path = "../../crates/qubiqoin-update" }
+flate2 = "1"
+
+[target.'cfg(windows)'.dependencies]
+# The .zip of a portable Windows release (version and features as qubiqoin-setup).
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 # Deterministic wallets, signed-transaction builders and the devnet miner.

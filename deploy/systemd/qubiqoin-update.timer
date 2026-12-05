@@ -1,0 +1,22 @@
+# Starts qubiqoin-update.service 2 minutes after boot, and then 15 minutes
+# after each run plus a random delay of up to 5 minutes, drawn anew for
+# every run (the schedule of the node's own updater). After failed runs the
+# command itself waits longer: 15, 30, 60, 120, then 240 minutes.
+#
+# Enabled by the qubiqoin package and by deploy/server/04-node.sh. To check
+# less often: `systemctl edit qubiqoin-update.timer` with
+# [Timer] OnUnitActiveSec=, then OnUnitActiveSec=60min. To stop checking:
+# `systemctl disable --now qubiqoin-update.timer`.
+
+[Unit]
+Description=QUBIQOIN automatic update check (every 15 minutes)
+Documentation=man:qubiqoind(1)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+RandomizedDelaySec=5min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,83 @@
+# QUBIQOIN full node (DNA). Installed by the qubiqoin package; not enabled
+# and not started on installation.
+#
+# Mainnet has not launched: with the default QUBIQOIN_NETWORK=mainnet the node
+# refuses to start (exit status 2), and this unit then stays stopped instead
+# of restarting in a loop. Until launch, set the network in
+# /etc/qubiqoin/qubiqoind.env.
+
+[Unit]
+Description=QUBIQOIN full node (DNA)
+Documentation=man:qubiqoind(1) https://qubiqoin.org/docs/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=qubiqoin
+Group=qubiqoin
+
+# The network and extra arguments. The file is a conffile of the package.
+# NO_COLOR keeps terminal colour codes out of the journal.
+Environment=NO_COLOR=1
+Environment=QUBIQOIN_NETWORK=mainnet
+EnvironmentFile=-/etc/qubiqoin/qubiqoind.env
+
+# One data directory per network below /var/lib/qubiqoin. The API stays on
+# 127.0.0.1 (the node's default) unless QUBIQOIN_EXTRA_ARGS says otherwise.
+ExecStart=/usr/bin/qubiqoind --data-dir /var/lib/qubiqoin/${QUBIQOIN_NETWORK} $QUBIQOIN_EXTRA_ARGS
+
+# qubiqoind handles SIGTERM: it saves the peer book, closes the chain
+# database and exits with status 0.
+KillSignal=SIGTERM
+KillMode=mixed
+TimeoutStopSec=90
+
+Restart=on-failure
+RestartSec=5
+# Status 2 is a refused configuration (an unknown flag, a network that has
+# not launched). Starting again cannot help.
+RestartPreventExitStatus=2
+# Status 75 is a clean stop for an update: a node that may replace its own
+# program has done so and is started again in the new version. On this
+# unit's own installations the program belongs to root and is replaced by
+# qubiqoin-update.service instead, which restarts this unit.
+SuccessExitStatus=75
+RestartForceExitStatus=75
+
+# /var/lib/qubiqoin, created and owned by systemd for the service user.
+StateDirectory=qubiqoin
+StateDirectoryMode=0750
+WorkingDirectory=/var/lib/qubiqoin
+UMask=0077
+LimitNOFILE=65536
+
+# Hardening. The node needs: its state directory, TCP/UDP sockets, and
+# netlink (to read the routing table for --portmap).
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

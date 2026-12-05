@@ -1,0 +1,49 @@
+#!/bin/sh
+# postrm of the qubiqoin package.
+#
+# remove: the chain data in /var/lib/qubiqoin and the settings in
+#         /etc/qubiqoin are KEPT. Nothing is deleted.
+# purge:  the data directory is deleted, together with what is left of
+#         /etc/qubiqoin (dpkg removes the conffiles itself). No question is
+#         asked: that is what purge means. The system user `qubiqoin` is
+#         kept, as Debian packages do, so that its id is never reused for
+#         files that may have been copied elsewhere.
+set -e
+
+case "$1" in
+remove)
+	if command -v deb-systemd-helper >/dev/null; then
+		deb-systemd-helper mask qubiqoin-update.timer >/dev/null || true
+	fi
+	# What the automatic update leaves next to the programs: the previous
+	# programs and an interrupted staging folder.
+	rm -f /usr/bin/qubiqoind.previous /usr/bin/qubiqoin-miner.previous
+	rm -rf /usr/bin/.qubiqoind-update-*
+	if [ -d /run/systemd/system ]; then
+		systemctl --system daemon-reload >/dev/null || true
+	fi
+	;;
+purge)
+	if command -v deb-systemd-helper >/dev/null; then
+		deb-systemd-helper purge qubiqoin-update.timer >/dev/null || true
+		deb-systemd-helper unmask qubiqoin-update.timer >/dev/null || true
+	fi
+	rm -rf /var/lib/qubiqoin /var/lib/qubiqoin-update
+	# Links left by `systemctl enable`, which now point at nothing.
+	rm -f /etc/systemd/system/multi-user.target.wants/qubiqoind.service \
+		/etc/systemd/system/multi-user.target.wants/qubiqoin-miner.service
+	if [ -d /etc/qubiqoin ]; then
+		rmdir --ignore-fail-on-non-empty /etc/qubiqoin || true
+	fi
+	if [ -d /run/systemd/system ]; then
+		systemctl --system daemon-reload >/dev/null || true
+	fi
+	;;
+upgrade | failed-upgrade | abort-install | abort-upgrade | disappear) ;;
+*)
+	echo "postrm called with unknown argument '$1'" >&2
+	exit 1
+	;;
+esac
+
+exit 0

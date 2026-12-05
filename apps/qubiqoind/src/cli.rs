@@ -103,6 +103,31 @@ pub struct Args {
     /// The credit the source of the --geo-db file asks for; shown with the network map.
     #[arg(long, env = "QUBIQOIN_GEO_ATTRIBUTION")]
     pub geo_attribution: Option<String>,
+    /// Automatic update: install (check, download, verify, install and restart), notify (check
+    /// and log only) or off. Only releases signed by the project's release key are accepted.
+    /// A node that cannot write its own program's folder (a Linux package) leaves installing
+    /// to qubiqoin-update.timer
+    #[arg(
+        long,
+        value_enum,
+        default_value = "install",
+        env = "QUBIQOIN_AUTO_UPDATE"
+    )]
+    pub auto_update: crate::selfupdate::Mode,
+    /// Minutes between checks for an update, at least 15 (plus up to 5 at random), or off
+    #[arg(long, default_value = "15", env = "QUBIQOIN_UPDATE_INTERVAL")]
+    pub update_interval: String,
+    #[command(subcommand)]
+    pub command: Option<Command>,
+}
+
+/// Commands other than running the node.
+#[derive(clap::Subcommand, Debug, Clone)]
+pub enum Command {
+    /// Check for a release signed by the project's release key and install it: replace this
+    /// program (and qubiqoin-miner next to it), restart the services and check that the node
+    /// answers, or put the previous programs back. What qubiqoin-update.timer runs
+    SelfUpdate(crate::selfupdate::command::SelfUpdateArgs),
 }
 
 pub fn default_data_dir(network: Network) -> PathBuf {
@@ -122,6 +147,8 @@ pub enum ArgError {
     Mode(String),
     #[error("unknown log level {0:?}: use error, warn, info, debug or trace")]
     LogLevel(String),
+    #[error("{0}")]
+    UpdateInterval(String),
     #[error("{0}")]
     Refused(#[from] StartError),
 }
@@ -149,6 +176,7 @@ pub fn config(a: &Args) -> Result<NodeConfig, ArgError> {
         other => return Err(ArgError::Mode(other.to_string())),
     };
     log_level(&a.log_level)?;
+    crate::selfupdate::parse_interval(&a.update_interval).map_err(ArgError::UpdateInterval)?;
     let mut cfg = NodeConfig::new(network);
     cfg.data_dir = Some(
         a.data_dir
@@ -282,7 +310,7 @@ pub async fn run(a: Args) -> i32 {
             .unwrap_or_default()
     );
     let stdin_control = a.stdin_control;
-    let running = match crate::service::start(cfg).await {
+    let mut running = match crate::service::start(cfg.clone()).await {
         Ok(r) => r,
         Err(e) => {
             eprintln!("qubiqoind: {e}");
@@ -299,24 +327,107 @@ pub async fn run(a: Args) -> i32 {
             .map(|a| a.to_string())
             .unwrap_or_else(|| "none".into())
     );
-    if stdin_control {
-        let line = stdin_stop();
-        tokio::select! {
-            _ = stop_signal() => {}
-            r = line => {
-                if r.is_err() {
-                    // The reader ended without a stop: wait for the signal.
-                    stop_signal().await;
+    let agent = agent_config(&a, &cfg);
+    let mut updates = agent.clone().and_then(crate::selfupdate::agent::start);
+    let mut stdin_line = stdin_control.then(stdin_stop);
+    loop {
+        let event = tokio::select! {
+            _ = stop_signal() => Event::Stop,
+            r = next(&mut stdin_line) => match r {
+                Ok(()) => Event::Stop,
+                // The reader ended without a stop: wait for the signal.
+                Err(_) => Event::InputClosed,
+            },
+            u = next(&mut updates) => match u {
+                Ok(staged) => Event::Update(Box::new(staged)),
+                Err(_) => Event::UpdaterEnded,
+            },
+        };
+        match event {
+            Event::Stop => break,
+            Event::InputClosed => stdin_line = None,
+            Event::UpdaterEnded => updates = None,
+            Event::Update(staged) => {
+                tracing::info!(
+                    "automatic update: stopping the node to install {}",
+                    staged.version
+                );
+                drop(updates.take());
+                running.stop().await;
+                let Some(state_dir) = agent.as_ref().map(|c| c.state_dir()) else {
+                    return 1;
+                };
+                let api = cfg.rpc;
+                let finished = tokio::task::spawn_blocking(move || {
+                    crate::selfupdate::agent::finish(
+                        *staged,
+                        &crate::selfupdate::agent::FinishContext {
+                            state_dir: &state_dir,
+                            api,
+                            args: std::env::args_os().skip(1).collect(),
+                            under_systemd: std::env::var_os("INVOCATION_ID").is_some(),
+                            launcher: &crate::selfupdate::agent::OsLauncher,
+                            ready: &crate::selfupdate::agent::api_ready,
+                        },
+                    )
+                })
+                .await;
+                match finished {
+                    Ok(crate::selfupdate::agent::Finished::Exit(code)) => {
+                        println!("qubiqoind stopped for an update");
+                        return code;
+                    }
+                    Ok(crate::selfupdate::agent::Finished::Resume(why)) => {
+                        tracing::warn!("automatic update: {why}; starting again");
+                    }
+                    Err(e) => tracing::error!("automatic update: {e}; starting again"),
                 }
+                running = match crate::service::start(cfg.clone()).await {
+                    Ok(r) => r,
+                    Err(e) => {
+                        eprintln!("qubiqoind: {e}");
+                        return 1;
+                    }
+                };
+                updates = agent.clone().and_then(crate::selfupdate::agent::start);
             }
         }
-    } else {
-        stop_signal().await;
     }
     tracing::info!("shutting down");
     running.stop().await;
     println!("qubiqoind stopped");
     0
+}
+
+/// What ends the wait of a running node.
+enum Event {
+    Stop,
+    InputClosed,
+    UpdaterEnded,
+    Update(Box<crate::selfupdate::Staged>),
+}
+
+/// The next value of an optional one-shot channel; never, when there is
+/// none. The caller drops the channel after it yielded.
+async fn next<T>(
+    rx: &mut Option<tokio::sync::oneshot::Receiver<T>>,
+) -> Result<T, tokio::sync::oneshot::error::RecvError> {
+    match rx {
+        Some(rx) => rx.await,
+        None => std::future::pending().await,
+    }
+}
+
+/// The node's own updater for these arguments: `None` for a node without a
+/// data directory or a known program.
+pub fn agent_config(a: &Args, cfg: &NodeConfig) -> Option<crate::selfupdate::agent::AgentConfig> {
+    Some(crate::selfupdate::agent::AgentConfig {
+        mode: a.auto_update,
+        interval: crate::selfupdate::parse_interval(&a.update_interval).ok()?,
+        network: cfg.network,
+        data_dir: cfg.data_dir.clone()?,
+        program: std::env::current_exe().ok()?,
+    })
 }
 
 #[cfg(test)]
@@ -459,6 +570,49 @@ mod tests {
         assert!(
             Args::try_parse_from(["qubiqoind", "--trusted-proxy", "proxy.example.org"]).is_err()
         );
+    }
+
+    #[test]
+    fn automatic_update_is_on_by_default_and_can_be_lengthened_or_turned_off() {
+        use crate::selfupdate::Mode;
+        let a = args(&["--network", "devnet"]);
+        assert_eq!(a.auto_update, Mode::Install);
+        assert_eq!(a.update_interval, "15");
+        assert!(a.command.is_none());
+        let a = args(&["--auto-update", "notify", "--update-interval", "60"]);
+        assert_eq!(a.auto_update, Mode::Notify);
+        assert_eq!(args(&["--auto-update", "off"]).auto_update, Mode::Off);
+        assert!(Args::try_parse_from(["qubiqoind", "--auto-update", "sometimes"]).is_err());
+        assert!(matches!(
+            config(&args(&["--network", "devnet", "--update-interval", "5"])),
+            Err(ArgError::UpdateInterval(_))
+        ));
+        assert!(config(&args(&["--network", "devnet", "--update-interval", "off"])).is_ok());
+        let cfg = config(&args(&["--network", "devnet", "--data-dir", "d"])).unwrap();
+        let agent = agent_config(&args(&["--network", "devnet", "--data-dir", "d"]), &cfg).unwrap();
+        assert_eq!(agent.mode, Mode::Install);
+        assert_eq!(
+            agent.interval,
+            Some(qubiqoin_update::schedule::CHECK_INTERVAL)
+        );
+        assert_eq!(agent.state_dir(), PathBuf::from("d").join("update"));
+        // The command the root timer runs.
+        let a = Args::parse_from([
+            "qubiqoind",
+            "self-update",
+            "--service",
+            "qubiqoind.service",
+            "--miner-service",
+            "qubiqoin-miner.service",
+        ]);
+        match a.command {
+            Some(Command::SelfUpdate(s)) => {
+                assert_eq!(s.service.as_deref(), Some("qubiqoind.service"));
+                assert_eq!(s.miner_service.as_deref(), Some("qubiqoin-miner.service"));
+                assert!(!s.check_only);
+            }
+            None => panic!("no command"),
+        }
     }
 
     #[test]

@@ -18,10 +18,14 @@
 //! * [`portmap`], [`reach`]: opening the port on a home router, and
 //!   answering whether a node can be reached.
 //! * [`service`], [`cli`]: starting, stopping and the command line.
+//! * [`selfupdate`]: automatic update to releases signed by the project's
+//!   release key (on by default; `--auto-update`).
 //!
 //! There is no remote control anywhere in this crate: no endpoint, message,
 //! flag or file lets anyone else stop the node, change its rules or make
-//! it ban a peer, and no key or address is privileged.
+//! it ban a peer, and no key or address is privileged on the network. The
+//! one exception is the release key of [`selfupdate`]: a release it signs
+//! is installed automatically unless the operator turned that off.
 
 #![forbid(unsafe_code)]
 
@@ -44,6 +48,7 @@ pub mod powgate;
 pub mod reach;
 pub mod rest;
 pub mod rpc;
+pub mod selfupdate;
 pub mod service;
 pub mod stats;
 pub mod store;

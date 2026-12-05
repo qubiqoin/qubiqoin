@@ -1,0 +1,86 @@
+QUBIQOIN for Debian and Ubuntu
+==============================
+
+This package installs two programs and four systemd units:
+
+  /usr/bin/qubiqoind          the full node (a "DNA")
+  /usr/bin/qubiqoin-miner     the miner (CPU, CUDA, OpenCL)
+  qubiqoind.service           the node as a service
+  qubiqoin-miner.service      the miner as a service (optional)
+  qubiqoin-update.timer       the automatic update, every 15 minutes
+  qubiqoin-update.service     what the timer runs
+
+The node and the miner are not enabled or started when the package is
+installed. The update timer is enabled and started.
+
+Automatic update
+----------------
+
+qubiqoin-update.service runs, as root, `qubiqoind self-update`: it accepts
+only a release whose manifest is signed by the project's release key, for
+the network set in /etc/qubiqoin/qubiqoind.env, newer than the installed
+version. The new node must start in a scratch folder first; then
+/usr/bin/qubiqoind and /usr/bin/qubiqoin-miner are replaced (the previous
+programs are kept as /usr/bin/*.previous), the services that were running are
+restarted, and the node must answer with the new version within 3 minutes,
+or the previous programs are put back. `dpkg --verify qubiqoin` then reports
+the two programs as changed; installing a newer .deb by hand is always
+possible.
+
+  journalctl -u qubiqoin-update             what each run did
+  systemctl list-timers qubiqoin-update     when it runs next
+  qubiqoind self-update --check-only        check now, change nothing
+
+To be told only (in the journal), set QUBIQOIN_AUTO_UPDATE=notify in
+/etc/qubiqoin/qubiqoind.env. To turn it off:
+
+  systemctl disable --now qubiqoin-update.timer
+
+Mainnet has not launched
+------------------------
+
+Until the mainnet genesis block is frozen, qubiqoind refuses to run mainnet
+and exits with status 2. The service then stays stopped; it does not restart
+in a loop. To run a private development network on one machine, set in
+/etc/qubiqoin/qubiqoind.env:
+
+  QUBIQOIN_NETWORK=devnet
+  QUBIQOIN_EXTRA_ARGS=--no-seeds --allow-private-peers
+
+and then:
+
+  systemctl start qubiqoind
+  journalctl -u qubiqoind -f
+
+Where things are
+----------------
+
+  /etc/qubiqoin/qubiqoind.env    network and extra arguments of the node
+  /etc/qubiqoin/miner.env        node URL, payout address, miner arguments
+  /var/lib/qubiqoin/<network>/   chain database, peer book, node identity
+
+The node's API listens on 127.0.0.1 only unless you change it. Its P2P port
+(mainnet 40333, testnet 41333, devnet 42333) is the only port other machines
+need to reach.
+
+The miner
+---------
+
+Put a payout address in /etc/qubiqoin/miner.env, then:
+
+  systemctl enable --now qubiqoin-miner
+
+The miner takes an address and nothing else. It never needs a private key or
+a recovery phrase; do not put one in any file of this package.
+
+Removing
+--------
+
+  apt remove qubiqoin     keeps /var/lib/qubiqoin and /etc/qubiqoin
+  apt purge qubiqoin      deletes both, and /var/lib/qubiqoin-update,
+                          without asking
+
+The system user `qubiqoin` is kept in both cases.
+
+Full documentation: docs/operations/running-a-dna.md in the source
+repository, https://github.com/qubiqoin/qubiqoin

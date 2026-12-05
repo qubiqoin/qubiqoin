@@ -1,0 +1,59 @@
+# Automatic update of the QUBIQOIN node (DNA) and miner. Started by
+# qubiqoin-update.timer; installed and enabled by the qubiqoin package and by
+# deploy/server/04-node.sh.
+#
+# Runs as root because the programs in /usr/bin (or /usr/local/bin) belong
+# to root; the node itself runs unprivileged and cannot replace them. It
+# accepts only a release whose manifest is signed by the project's release
+# key compiled into qubiqoind, for the network in /etc/qubiqoin/qubiqoind.env,
+# newer than the installed version; the new node must start in a scratch
+# folder before it replaces the old one, and must answer after the restart,
+# or the previous programs are put back.
+#
+# QUBIQOIN_AUTO_UPDATE=notify in /etc/qubiqoin/qubiqoind.env: check and log
+# only. QUBIQOIN_AUTO_UPDATE=off, or `systemctl disable --now
+# qubiqoin-update.timer`: no checks at all.
+
+[Unit]
+Description=QUBIQOIN automatic update of the node (DNA) and miner
+Documentation=man:qubiqoind(1) https://qubiqoin.org/docs/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=NO_COLOR=1
+Environment=QUBIQOIN_NETWORK=mainnet
+EnvironmentFile=-/etc/qubiqoin/qubiqoind.env
+ExecStart=/usr/bin/qubiqoind self-update --service qubiqoind.service --miner-service qubiqoin-miner.service
+# The update record, the back-off state, downloads and the scratch folder of
+# the check of a new node: /var/lib/qubiqoin-update, root only.
+StateDirectory=qubiqoin-update
+StateDirectoryMode=0700
+UMask=0022
+# A download may take up to 30 minutes, the new node up to 3 minutes to
+# answer after the restart.
+TimeoutStartSec=45min
+
+# Hardening. It needs: HTTPS, the local socket of systemd (to restart the
+# services), write access to the folder of the programs, and its state.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=-/usr/bin -/usr/local/bin
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

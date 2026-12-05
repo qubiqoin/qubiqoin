@@ -94,6 +94,19 @@ package reports nothing rather than old numbers.
 - There is no developer fee and no hidden address: the miner refuses work
   from a node that does not pay your own address.
 
+## Updates
+
+Nothing in this package updates itself. Hive OS installs the miner from the
+Flight Sheet's Installation URL, and `h-run.sh` refuses a miner whose
+checksum or version differs from the package's, so a program replaced
+behind Hive OS's back would not run. To update, put the URL of the new
+release's `qubiqoin-<version>-hiveos-x64.tar.gz` into the Flight Sheet; Hive
+OS downloads and installs it. Check its SHA-256 against the release's
+published checksums first. Whether a release is mandatory (a consensus
+upgrade) is said in its release notes. A QUBIQOIN node on the rig, installed from
+the .deb or the .tar.gz, updates itself as described in
+`docs/operations/running-a-dna.md`, section "Automatic updates".
+
 ## Building and testing
 
 ```sh

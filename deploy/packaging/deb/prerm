@@ -1,0 +1,20 @@
+#!/bin/sh
+# prerm of the qubiqoin package: stops the services before their programs
+# are removed. On an upgrade they keep running until postinst restarts them.
+set -e
+
+case "$1" in
+remove | deconfigure)
+	if [ -d /run/systemd/system ]; then
+		deb-systemd-invoke stop qubiqoin-update.timer qubiqoin-update.service \
+			qubiqoin-miner.service qubiqoind.service >/dev/null || true
+	fi
+	;;
+upgrade | failed-upgrade) ;;
+*)
+	echo "prerm called with unknown argument '$1'" >&2
+	exit 1
+	;;
+esac
+
+exit 0

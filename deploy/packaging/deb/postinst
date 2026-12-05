@@ -1,0 +1,56 @@
+#!/bin/sh
+# postinst of the qubiqoin package.
+#
+# Creates the system user and the data directory. It does NOT enable or
+# start the node or the miner: starting a node is the operator's decision.
+# It enables and starts qubiqoin-update.timer, the automatic update of the
+# programs (an operator who disabled it keeps it disabled across upgrades).
+# On an upgrade, a service that was running is restarted so that it runs the
+# new program.
+set -e
+
+case "$1" in
+configure)
+	if ! getent passwd qubiqoin >/dev/null; then
+		adduser --system --group --quiet \
+			--home /var/lib/qubiqoin --no-create-home qubiqoin
+	fi
+	# The data directory is created once and never touched again: not its
+	# owner, not its mode, not its contents.
+	if [ ! -d /var/lib/qubiqoin ]; then
+		install -d -o qubiqoin -g qubiqoin -m 0750 /var/lib/qubiqoin
+	fi
+	;;
+esac
+
+if [ "$1" = configure ] || [ "$1" = abort-upgrade ] || [ "$1" = abort-deconfigure ] || [ "$1" = abort-remove ]; then
+	if command -v deb-systemd-helper >/dev/null; then
+		# was-enabled is true on a first installation, and false after the
+		# operator disabled the timer.
+		deb-systemd-helper unmask qubiqoin-update.timer >/dev/null || true
+		if deb-systemd-helper --quiet was-enabled qubiqoin-update.timer; then
+			deb-systemd-helper enable qubiqoin-update.timer >/dev/null || true
+		else
+			deb-systemd-helper update-state qubiqoin-update.timer >/dev/null || true
+		fi
+	fi
+	if [ -d /run/systemd/system ]; then
+		systemctl --system daemon-reload >/dev/null || true
+		if [ -n "$2" ]; then
+			deb-systemd-invoke try-restart qubiqoind.service qubiqoin-miner.service >/dev/null || true
+		fi
+		if command -v deb-systemd-helper >/dev/null && deb-systemd-helper --quiet is-enabled qubiqoin-update.timer; then
+			deb-systemd-invoke start qubiqoin-update.timer >/dev/null || true
+		fi
+	fi
+fi
+
+case "$1" in
+configure | abort-upgrade | abort-remove | abort-deconfigure) ;;
+*)
+	echo "postinst called with unknown argument '$1'" >&2
+	exit 1
+	;;
+esac
+
+exit 0

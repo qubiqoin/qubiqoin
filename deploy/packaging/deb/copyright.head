@@ -1,0 +1,18 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: QUBIQOIN
+Upstream-Contact: https://github.com/qubiqoin/qubiqoin
+Source: https://github.com/qubiqoin/qubiqoin
+Comment:
+ QUBIQOIN is derived from Genoryn Krypton (https://github.com/genoryn/genoryn);
+ see /usr/share/doc/qubiqoin/NOTICE.
+ .
+ The two programs are built from Rust source and contain, statically linked,
+ the third-party crates named in the Cargo.lock file of the source
+ repository. Each of those crates carries its own license; the repository's
+ Cargo.lock and the crates' own sources are the reference for them.
+
+Files: *
+Copyright: 2026 QUBIQOIN contributors
+           2026 Genoryn Krypton contributors
+License: Expat or Apache-2.0
+

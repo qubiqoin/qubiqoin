@@ -1,0 +1,8 @@
+qubiqoin (0.1.0) unstable; urgency=medium
+
+  * First package for Debian and Ubuntu: qubiqoind (the full node) and
+    qubiqoin-miner, with a hardened systemd unit for each.
+  * Pre-launch software. Mainnet does not exist yet and the node refuses
+    to run it; no service is enabled or started on installation.
+
+ -- QUBIQOIN contributors <qubiqoin@users.noreply.github.com>  Fri, 04 Dec 2026 06:00:00 +0400

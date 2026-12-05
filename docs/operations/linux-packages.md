@@ -5,7 +5,7 @@ What is produced for Linux (x86_64), from one build:
 | Artifact | What it is |
 |---|---|
 | container image | `qubiqoind`, `qubiqoin-miner` and a health probe on Debian 12 slim |
-| `qubiqoin_<version>_amd64.deb` | the two programs, two systemd units, for Debian and Ubuntu |
+| `qubiqoin_<version>_amd64.deb` | the two programs, the node and miner units, and the automatic update (`qubiqoin-update.service` and `.timer`), for Debian and Ubuntu |
 | `qubiqoin-<version>-linux-x86_64.tar.gz` | the two programs, licenses, a README, the unit files |
 | `qubiqoin-<version>.tar.gz` (Hive OS) | the miner built for older systems, with the Hive OS scripts |
 
@@ -151,11 +151,16 @@ AF_NETLINK`, a system-call filter, `StateDirectory=qubiqoin`,
 `LimitNOFILE=65536`, `Restart=on-failure` (but not on exit status 2, a
 refused configuration), and stops on SIGTERM, which the node handles.
 `qubiqoin-miner.service` is disabled, uses `DynamicUser`, and needs an
-address in `/etc/qubiqoin/miner.env`.
+address in `/etc/qubiqoin/miner.env`. `qubiqoind.service` also restarts on
+exit status 75, a clean stop for an update. `qubiqoin-update.timer` is
+enabled and started by `postinst` (kept disabled on upgrades if the
+operator disabled it; masked on `remove`, purged on `purge`) and runs
+`qubiqoin-update.service`, as root, `qubiqoind self-update`
+([running-a-dna.md](running-a-dna.md), "Automatic updates").
 
 The .tar.gz holds a directory `qubiqoin-0.1.0-linux-x86_64/` with the two
 programs, `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`, `README.txt`,
-`SHA256SUMS` and `systemd/` (the two unit files).
+`SHA256SUMS` and `systemd/` (the four unit files).
 
 ### 4. The Hive OS package
 

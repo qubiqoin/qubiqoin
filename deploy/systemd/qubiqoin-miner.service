@@ -1,0 +1,63 @@
+# QUBIQOIN miner. Optional: installed by the qubiqoin package, disabled by
+# default, and of no use until /etc/qubiqoin/miner.env names a payout address.
+#
+# The miner needs a node's API URL and an address to pay. It never needs,
+# reads or accepts a private key or a recovery phrase.
+
+[Unit]
+Description=QUBIQOIN miner
+Documentation=man:qubiqoin-miner(1) https://qubiqoin.org/docs/
+# Ordered after a node on this machine when there is one. Not required: the
+# miner may use a node elsewhere (QUBIQOIN_NODE).
+After=network-online.target qubiqoind.service
+Wants=network-online.target
+
+[Service]
+Type=exec
+# No state and no files of its own: a user that exists only while it runs.
+DynamicUser=yes
+
+# QUBIQOIN_NODE, QUBIQOIN_MINER_ADDRESS (both read by the miner itself) and
+# QUBIQOIN_MINER_ARGS. Without this file the unit does not start.
+EnvironmentFile=/etc/qubiqoin/miner.env
+ExecStart=/usr/bin/qubiqoin-miner --json $QUBIQOIN_MINER_ARGS
+
+# The miner has no signal handler; SIGTERM ends it. Nothing is lost: shares
+# are submitted as they are found.
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+Restart=on-failure
+RestartSec=15
+# Status 2: no address, a name instead of an address, a mainnet address
+# before launch, an unknown flag. Starting again cannot help.
+RestartPreventExitStatus=2
+
+Nice=10
+CPUSchedulingPolicy=batch
+
+# Hardening. Devices stay visible (no PrivateDevices) and writable-and-
+# executable memory stays allowed, because GPU drivers need both.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+# The miner reads nothing of the node's.
+InaccessiblePaths=-/var/lib/qubiqoin
+
+[Install]
+WantedBy=multi-user.target
