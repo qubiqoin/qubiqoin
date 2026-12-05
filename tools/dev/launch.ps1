@@ -937,8 +937,14 @@ $Step['publish'] = {
         $va = @('verify', '--public', (Join-Path $Src 'release-keys\production.pub'), '--expect-fingerprint', $FP_RELEASE, '--manifest', (Join-Path $back $ManifestName), '--sig', (Join-Path $back "$ManifestName.sig"))
         foreach ($x in $Assets) { $va += '--asset', (Join-Path $back $x) }
         Run -Exe $Qr -Arguments $va | Out-Null
-        $rel = @(Invoke-RestMethod "https://api.github.com/repos/$Repo/releases?per_page=5")[0]
-        if ($rel.tag_name -ne "v$V" -or $rel.draft -or (@($rel.assets.name) -notcontains $ManifestName)) { throw "the GitHub API does not show v$V as the newest published release with its manifest" }
+        # The API's list lags the publication by up to a minute or so.
+        $seen = $false
+        for ($try = 0; $try -lt 12 -and -not $seen; $try++) {
+            if ($try) { Start-Sleep -Seconds 10 }
+            $rel = @(Invoke-RestMethod "https://api.github.com/repos/$Repo/releases?per_page=5")[0]
+            $seen = $rel.tag_name -eq "v$V" -and -not $rel.draft -and (@($rel.assets.name) -contains $ManifestName)
+        }
+        if (-not $seen) { throw "the GitHub API does not show v$V as the newest published release with its manifest" }
         Say "  published $($S.PublishedUtc); downloaded back and verified; the updater's API sees v$V"
     }
 }
