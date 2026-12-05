@@ -82,6 +82,12 @@ far more blocks. Computed with the reference implementation
 tip from 200 to 3,246 (178,888 of work), and the heavier side needs 895
 blocks of difficulty 200 (179,000) to carry more; 3,246 / 16 = 202 is
 above 200. With 159 fast blocks (tip 3,191, 3,191 / 16 = 199) no proof is
+needed. Cases that long were too slow for the CI runners, so the regression
+tests let the fork lie at the difficulty floor of 1 (one common block dated
+1,000,000 seconds after its parent), from where each fast block raises the
+difficulty by exactly 1: 32 fast blocks take the lighter tip to 32
+(528 of work, 32 / 16 = 2 above the heavier side's 1), and the heavier side
+needs 529 blocks; with 31 fast blocks (tip 31, 31 / 16 = 1) no proof is
 needed. The regression tests below use these counts.
 
 ### Root cause
@@ -177,21 +183,21 @@ The HTTP API is unchanged.
 `cargo test --release -p qubiqoind -p qubiqoin-p2p -p qubiqoin-store`. Times
 are from the moment the sides are connected until all four nodes report the
 same tip and the same state digest, on the development machine, with the
-ten tests of the module running on their own (60 seconds in all, most of it
+ten tests of the module running on their own (37 seconds in all, most of it
 mining the branches; run of 2026-12-05 under the difficulty rule of
 decision 0004).
 
 | | Test | Result |
 |---|---|---|
-| (a) | `a_heavier_branch_of_much_lower_difficulty_is_adopted` | control 159/879 (tip difficulty 3,191) heals without a proof in 9.9 s; 160/895 (tip difficulty 3,246) heals in 3.4 s by a proof; reorganization depth 160; no bans |
-| (b) | `a_hundred_and_sixty_blocks_against_a_thousand` | lighter tip difficulty 3,246 against 200: 12.0 s; equal difficulty: 4.9 s; no bans |
-| (c) | `a_hundred_and_eighty_blocks_against_twelve_hundred_and_fifty` | 160 fast and 20 paced blocks, lighter tip difficulty 3,302 against 200: 12.2 s; depth 180; no bans |
-| (c) | `a_reorganization_deeper_than_a_thousand_blocks` | 1,001 own blocks against 1,010: one reorganization of depth 1,001; 8.7 s |
-| (c) | `one_reorganization_connects_more_than_a_thousand_blocks` | 167 fast blocks (tip difficulty 3,652) against 1,042: 10.9 s |
-| (d) | `the_sides_meet_while_the_heavier_one_is_still_mining` | 161 fast blocks against 916, then 150 more mined on the heavier side while the lighter side proves and fetches; 35.6 s |
+| (a) | `a_heavier_branch_of_much_lower_difficulty_is_adopted` | from a fork at difficulty 1: control 31/497 (tip difficulty 31) heals without a proof in 4.6 s; 32/529 (tip difficulty 32) heals in 4.1 s by a proof; reorganization depth 32; no bans |
+| (b) | `thirty_two_blocks_against_six_hundred` | lighter tip difficulty 32 against 1: 5.9 s; equal difficulty (200): 3.4 s; no bans |
+| (c) | `forty_blocks_against_twelve_hundred` | 32 fast and 8 paced blocks, lighter tip difficulty 33 against 1: 8.9 s; depth 40; no bans |
+| (c) | `a_reorganization_deeper_than_a_thousand_blocks` | 1,001 own blocks against 1,010: one reorganization of depth 1,001; 4.3 s |
+| (c) | `one_reorganization_connects_more_than_a_thousand_blocks` | 45 fast blocks (tip difficulty 45) against 1,061: 7.8 s |
+| (d) | `the_sides_meet_while_the_heavier_one_is_still_mining` | 33 fast blocks against 567, then 150 more mined on the heavier side while the lighter side proves and fetches; 7.7 s |
 | (e) | `transactions_of_the_abandoned_branch_return_to_the_mempool` | two still-valid transactions return and are mined on the new chain; the conflicting one is dropped |
-| (f) | `a_long_branch_without_more_work_is_not_stored` | against a tip of difficulty 3,246, 200 headers verified once; no body, no header record; nobody banned for offering it; a peer that pushes the blocks unasked is banned locally, the honest peer is not |
-| (f) | `invalid_headers_are_penalised` | headers claiming 16 times their work, behind 190 honest headers of a branch below 1/16 of the tip's difficulty: banned locally |
+| (f) | `a_long_branch_without_more_work_is_not_stored` | against a tip of difficulty 32 (fork at 1), 60 headers verified once; no body, no header record; nobody banned for offering it; a peer that pushes the blocks unasked is banned locally, the honest peer is not |
+| (f) | `invalid_headers_are_penalised` | headers claiming 16 times their work, behind 30 honest headers of a branch below 1/16 of the tip's difficulty: banned locally |
 | (g) | `uncreditable_shares_are_not_held_against_a_peer` | 900 shares of another branch, from ahead and from outside the window: score 0, still connected; a share without work: banned |
 
 `crates/qubiqoin-store/src/tests/admit.rs`: `a_cheap_branch_is_declined_until_it_is_admitted`,

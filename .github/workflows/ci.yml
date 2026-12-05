@@ -239,6 +239,14 @@ jobs:
           rustc -V
           cargo -V
 
+      # The process tests listen on fixed loopback ports (42333 to 42799).
+      # Linux hands out ephemeral ports from 32768 to 60999, so an outgoing
+      # connection or a port-0 listener of another test can hold one of
+      # them; Windows starts at 49152. The same range here keeps them apart.
+      - name: Ephemeral ports above the test ports (Linux)
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w net.ipv4.ip_local_port_range="49152 65535"
+
       - name: Format
         run: cargo fmt --all --check
 
