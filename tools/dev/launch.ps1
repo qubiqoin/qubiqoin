@@ -802,14 +802,23 @@ $Step['publish'] = {
         $existing = Run -Exe gh -Arguments @('release', 'view', "v$V", '--repo', $Repo, '--json', 'tagName') -AllowFail
         if ($script:LastCode -eq 0) { throw "GitHub already has a release v$V" }
         Say "  GitHub has no release v$V yet (good)"
+    } else {
+        # A resumed launch: a draft left by an earlier attempt is made again; a published release is never touched.
+        $draft = Run -Exe gh -Arguments @('release', 'view', "v$V", '--repo', $Repo, '--json', 'isDraft', '--jq', '.isDraft') -AllowFail
+        if ($script:LastCode -eq 0) {
+            if ($draft.Trim() -ne 'true') { throw "GitHub already has a published release v$V" }
+            Run -Exe gh -Arguments @('release', 'delete', "v$V", '--repo', $Repo, '--yes') | Out-Null
+            Say "  the draft release v$V of an earlier attempt was deleted (the tag stays)"
+        }
     }
     Public gh ([string[]] $S.GhCreate) | Out-Null
     Public gh ([string[]] $S.GhUpload) | Out-Null
     if ($Mode -eq 'launch') {
-        $assets = Run -Exe gh -Arguments @('release', 'view', "v$V", '--repo', $Repo, '--json', 'assets', '--jq', '.assets[] | [.name, .size] | @tsv')
-        foreach ($x in $Assets + 'SHA256SUMS', $ManifestName, "$ManifestName.sig") {
+        # PowerShell names ignore case: this must not be called $assets, which is $Assets.
+        $listed = Run -Exe gh -Arguments @('release', 'view', "v$V", '--repo', $Repo, '--json', 'assets', '--jq', '.assets[] | [.name, .size] | @tsv')
+        foreach ($x in @($Assets) + @('SHA256SUMS', $ManifestName, "$ManifestName.sig")) {
             $size = (Get-Item (Join-Path $Dist $x)).Length
-            if ($assets -notmatch "(?m)^$([regex]::Escape($x))\t$size\s*$") { throw "the draft release has no $x of $size bytes" }
+            if ($listed -notmatch "(?m)^$([regex]::Escape($x))\t$size\s*$") { throw "the draft release has no $x of $size bytes" }
         }
     }
     Public gh ([string[]] $S.GhPublish) | Out-Null
@@ -837,7 +846,8 @@ $Step['seed'] = {
         Say "  seed host now (read-only): $(($now -split "`n" | ForEach-Object { $_.Trim() }) -join ', ')"
     }
     Public scp @($deb, (Join-Path $Src 'deploy\server\04-node.sh'), "${SshHost}:/root/") | Out-Null
-    $out = Public ssh @('-n', $SshHost, "tr -d '\r' < /root/04-node.sh > /root/04-node.lf.sh && PUBLIC_API=on bash /root/04-node.lf.sh /root/qubiqoin_${V}_amd64.deb mainnet $sha")
+    # Public also emits its "RUN:" line: one string, so -match and -notmatch answer true or false.
+    $out = (Public ssh @('-n', $SshHost, "tr -d '\r' < /root/04-node.sh > /root/04-node.lf.sh && PUBLIC_API=on bash /root/04-node.lf.sh /root/qubiqoin_${V}_amd64.deb mainnet $sha")) -join "`n"
     if ($Mode -eq 'launch') {
         if ($out -match '(?m)^FAIL ') { throw '04-node.sh reported a FAIL line' }
         if ($out -notmatch 'public API mode: --public-api --trusted-proxy 127.0.0.1') { throw '04-node.sh did not run in public API mode' }
@@ -853,7 +863,7 @@ $Step['mirror'] = {
     $dir = "/var/www/qubiqoin-updates/mainnet/$V"
     Public ssh @('-n', $SshHost, "install -d -m 755 $dir") | Out-Null
     Public scp (@($Assets | ForEach-Object { Join-Path $Dist $_ }) + "${SshHost}:$dir/") | Out-Null
-    $sums = Public ssh @('-n', $SshHost, "cd $dir && chmod 644 * && sha256sum *")
+    $sums = (Public ssh @('-n', $SshHost, "cd $dir && chmod 644 * && sha256sum *")) -join "`n"
     if ($Mode -eq 'launch') {
         foreach ($line in $S.Sums) { if ($sums -notmatch [regex]::Escape($line)) { throw "the mirror's file differs: $line" } }
     }
