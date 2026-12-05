@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Status: pre-launch" src="https://img.shields.io/badge/status-pre--launch-b45309?style=flat-square">
+  <img alt="Status: mainnet launched" src="https://img.shields.io/badge/status-mainnet%20launched-15803d?style=flat-square">
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-2563eb?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-0b1222?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -36,11 +36,8 @@ no premine, and readable Q-ID names such as `alex.q` stand for addresses. The
 ledger is public: amounts and addresses are visible to everyone.
 
 > [!IMPORTANT]
-> **Status: pre-launch.** <!-- LAUNCH: replace this sentence at mainnet launch. --> **The QUBIQOIN mainnet has not launched yet: no QBQ exists, nothing can be mined, bought or sold, and no signed release has been published.**
-> The node, miner, wallets and both websites are implemented and run on a
-> development network today; the software refuses to start mainnet until its
-> genesis block is frozen. QUBIQOIN is **internally reviewed, not
-> independently audited**.
+> **Status: mainnet launched on 2026-12-05 16:42 UTC.** Genesis block `35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d`, anchored to Bitcoin block 978903 (`00000000000000000000f64a8cb7cd7e138008a84e5fcaa2dfbbe04d28d3526c`). Release [v1.0.0](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.0.0). Release key fingerprint `1de4acaa6d0d2c0021239f66c3c65b699470834459faf6b05b3ed4a7e5040009`, root key fingerprint `ac231b944eeeb45f7aa67b7f74c8b4c94fa7fd97b5f4dde700950d025fc06f94`.
+> QUBIQOIN is **internally reviewed, not independently audited**.
 
 ## Contents
 
