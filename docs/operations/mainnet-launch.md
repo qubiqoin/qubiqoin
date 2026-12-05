@@ -62,7 +62,7 @@ How it differs from the hand procedure below, on purpose:
   SHA-256.
 
 Measured in the dry run of 2026-12-05 (complete run, exit status 0; HEAD
-`ba0ab62d`, 32 threads, warm caches). In the dry run the public steps only
+`0e27cc83`, 32 threads, warm caches). In the dry run the public steps only
 print their commands; their times for real are estimates:
 
 | Step | What | Dry run | Launch |

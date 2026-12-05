@@ -1,4 +1,4 @@
-# A copy of deploy/docker/compose.devnet.yml (at commit fd6672f3) for the soak test's
+# A copy of deploy/docker/compose.devnet.yml (at commit cff51e70) for the soak test's
 # rerun of tools/devnet/docker_net.py on a shared host: each node gets one CPU instead of
 # two, so that the run stays within the 8 CPUs the soak test may use. Nothing else differs.
 

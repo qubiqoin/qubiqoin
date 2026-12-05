@@ -5,7 +5,7 @@ Independent review of everything changed after the four audits of
 
 ## 1. Scope
 
-- **Commit range:** `428f6b2b..db0f01fa` (17 commits, `git log --oneline
+- **Commit range:** `428f6b2b..24712db8` (17 commits, `git log --oneline
   428f6b2b..HEAD`), read in the working tree of 2026-12-05 morning. The
   working tree also held uncommitted changes by another engineer (CI, tests,
   `docs/progress.md`, `docs/spec/sync.md`, the internal-findings file). They

@@ -7,7 +7,7 @@ left open, with the update trust chain first.
 
 ## 1. Scope
 
-- **Commit range:** `428f6b2b..db0f01fa` (HEAD), read in the working tree
+- **Commit range:** `428f6b2b..24712db8` (HEAD), read in the working tree
   between 08:46 and 09:20 (UTC+4) on 2026-12-05.
 - **Concurrent work.** Other engineers changed files during the review:
   - `crates/qubiqoin-update`: between 09:07 and 09:14 a staged rollout was

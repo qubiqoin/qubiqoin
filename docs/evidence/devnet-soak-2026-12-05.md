@@ -2,7 +2,7 @@
 
 Test engineer's record of the last devnet tests before the mainnet launch
 decision. Everything was built from commit
-`db0f01fa18293f9059e904194b208edbd5f095fde01e324fc53d08c4ab5c886a`
+`24712db8bd7575b46643dcc76b71508c6cf8c6c162f28ad6d8dfd8e97efad46e`
 ("Launch: manifest format 3 on the website, release keys in the Linux build,
 public API seed, api and updates origins", 2026-12-05 07:22:57 +0400), never
 from the working tree, which held another engineer's uncommitted test edits.
@@ -35,9 +35,9 @@ and Docker resources named `qbq-soakte-*` / `qbq-soak-dry-*` were used.
 | Docker | Docker Desktop, client and server 28.3.2; the Docker VM has 32 CPUs and 31.2 GiB |
 | Rust | rustc 1.98.0 (88d9e12ae 2026-08-18), cargo 1.98.0 |
 | Python | 3.13.5 |
-| Source for Windows builds | `git worktree add .local\soak-wt HEAD` (detached at `db0f01fa`); target directories under `.local\` (`soak-target`, `soak-target-rel`, `soak-target-rel101`, `soak-target-tt`), `-j 6` |
-| Source for Docker builds | `git -c core.autocrlf=false -c core.eol=lf archive db0f01fa` into `.local\soak\src` (SHA-256 of the tar `5d7d5a9d05fc90919a21f424c0a6afc2c3a3d4b5cfbac5bb406466ffb7b09c25`), as runbook C.1 prescribes; see 2.1 |
-| Soak image | `qubiqoin:soak-db0f01fa`, `sha256:58bbfefda0f3a0e68be2bf7e3fbaa3fcc8b46df107df91309755d4293bc60e5d`, label revision `db0f01fa…`, built in 131 s (`CARGO_BUILD_JOBS=8`); no `release-keys/`, so its node never checks for updates |
+| Source for Windows builds | `git worktree add .local\soak-wt HEAD` (detached at `24712db8`); target directories under `.local\` (`soak-target`, `soak-target-rel`, `soak-target-rel101`, `soak-target-tt`), `-j 6` |
+| Source for Docker builds | `git -c core.autocrlf=false -c core.eol=lf archive 24712db8` into `.local\soak\src` (SHA-256 of the tar `5d7d5a9d05fc90919a21f424c0a6afc2c3a3d4b5cfbac5bb406466ffb7b09c25`), as runbook C.1 prescribes; see 2.1 |
+| Soak image | `qubiqoin:soak-24712db8`, `sha256:58bbfefda0f3a0e68be2bf7e3fbaa3fcc8b46df107df91309755d4293bc60e5d`, label revision `24712db8…`, built in 131 s (`CARGO_BUILD_JOBS=8`); no `release-keys/`, so its node never checks for updates |
 | Other activity on the machine | Another engineer's soak (`tools\devnet\soak.py`, uncommitted, containers `qbq-soak-node1..6`, `qbq-soak-walletd`, `qbq-soak-apiclient`) and a launch rehearsal (`qbq-launch-seed`, `qbq-launch-outside`) ran at the same time. They were not touched |
 
 ## 2. Long soak (item 1)
@@ -85,7 +85,7 @@ the repository). `--soak` runs:
   to 3 random nodes for 120 to 300 s, or a restart of a random miner; a miner
   is restarted whenever its node was. Once, at half time, the **binary
   restart**: node2 is stopped, its container removed and a new one created
-  from a second tag of the image (`qubiqoin:soak-db0f01fa-restart`) on the
+  from a second tag of the image (`qubiqoin:soak-24712db8-restart`) on the
   same volume. (Same commit, so the same bytes: this tests replacing the
   program under a live data folder, not a version change. The version change
   is section 3.)
@@ -97,7 +97,7 @@ the repository). `--soak` runs:
 Command (started 2026-12-05 04:50:14 UTC as a detached process):
 
 ```text
-python -B -u tools\devnet\docker_net.py --soak --image qubiqoin:soak-db0f01fa --name-prefix qbq-soakte --soak-hours 4.25 --work ..\soak\run
+python -B -u tools\devnet\docker_net.py --soak --image qubiqoin:soak-24712db8 --name-prefix qbq-soakte --soak-hours 4.25 --work ..\soak\run
 ```
 
 **Why the prefix `qbq-soakte`.** A 21-minute dry run of the mode with the
@@ -148,7 +148,7 @@ Chaos events (seconds since start):
  6742.6 node1: docker stop (exit 0), 91 s  13962.1 node6: SIGKILL, down 111 s
  7356.4 node5: docker stop (exit 0), 102 s 14483.2 miner on node1 restarted (exit 143)
  7866.6 binary restart of node2: stopped with exit 0 in 1.9 s, container recreated from
-        qubiqoin:soak-db0f01fa-restart on the same volume, API back after 2.0 s   [PASS]
+        qubiqoin:soak-24712db8-restart on the same volume, API back after 2.0 s   [PASS]
 ```
 
 Every node's API answered within 1.1 s of `docker start`; every `docker

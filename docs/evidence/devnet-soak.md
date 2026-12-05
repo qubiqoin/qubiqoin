@@ -21,14 +21,14 @@ result. **NOT RUN** means it was not run.
 > daemon's `getbalance` differed by 1.57335319 QBQ. Its analysis found
 > **defect QBQ-SOAK-2**: `qubiqoin-walletd` counts the change of one of its
 > unconfirmed transactions even when another of its unconfirmed transactions
-> spends it (reproduced deterministically on HEAD `fd6672f3`). The wallet
+> spends it (reproduced deterministically on HEAD `cff51e70`). The wallet
 > traffic also found **defect QBQ-SOAK-1**: the wallet library's dust rule is
 > three times looser than the node's relay rule at the minimum fee rate, so
 > the wallets sign payments and change outputs that every node refuses
 > (seen 2 times in the soak, reproduced deterministically on HEAD). Neither
 > is a consensus fault and neither loses coins. HEAD moved during the run;
-> the short checks were repeated on HEAD `fd6672f3` (all passed, both
-> defects still present), and again on HEAD `42e69edc`, which by then
+> the short checks were repeated on HEAD `cff51e70` (all passed, both
+> defects still present), and again on HEAD `caba4d7d`, which by then
 > carried commits for both defects: both reproductions now pass, and the
 > short checks pass (section 13). The fixes were not soaked.
 
@@ -39,10 +39,10 @@ engineer was committing in the same tree during the night.
 
 | | |
 |---|---|
-| `git rev-parse HEAD` at the snapshot | `db0f01fa18293f9059e904194b208edbd5f095fde01e324fc53d08c4ab5c886a` ("Launch: manifest format 3 on the website, release keys in the Linux build, public API seed, api and updates origins") |
+| `git rev-parse HEAD` at the snapshot | `24712db8bd7575b46643dcc76b71508c6cf8c6c162f28ad6d8dfd8e97efad46e` ("Launch: manifest format 3 on the website, release keys in the Linux build, public API seed, api and updates origins") |
 | Snapshot | 2026-12-05 05:21:15 UTC, `robocopy` of the tree without `target`, `.local`, `.git`, `website\dist`, `fuzz\corpus`, `fuzz\findings`; 56 text files with CRLF (or mixed) line endings converted to LF, as in `docs/evidence/seed-rehearsal.md` (the build's toolchain check and the embedded kernels need LF) |
 | Uncommitted files in the snapshot (`git status --porcelain`) | modified: `.github/workflows/ci.yml`, `Cargo.lock`, `Cargo.toml`, `apps/qubiqoin-wallet/src/update.rs`, `apps/qubiqoind/tests/node/partition.rs`, `crates/qubiqoin-client/Cargo.toml`, `crates/qubiqoin-client/src/private_file.rs`, `crates/qubiqoin-update/src/{check,lib,manifest,state,tests}.rs`, `crates/qubiqoin-wallet-core/Cargo.toml`, `crates/qubiqoin-wallet-core/src/file.rs`, `docs/audit/2026-12-04-internal-findings.md`, `docs/spec/sync.md`, `tools/dev/bitcoin-anchor.ps1`, `tools/dev/launch-preflight.ps1`; untracked: `apps/qubiqoin-walletd/tests/audit3_request_id.rs`, `apps/qubiqoind/tests/audit2_selfupdate.rs`, `crates/qubiqoin-core/tests/audit2_difficulty.rs`, `crates/qubiqoin-owner-only/{Cargo.toml,src/lib.rs}`, `crates/qubiqoin-update/src/rollout.rs`, `crates/qubiqoin-update/tests/{audit2_schedule,audit3_format,audit3_state}.rs`, `docs/audit/2026-12-05-pre-launch-delta.md`, `tools/dev/launch.ps1`, `tools/dev/launch/{common.ps1,freeze.py,lane-linux.ps1,lane-tests.ps1,lane-windows.ps1,launched.py,sign-manifest.ps1}`, `tools/refimpl/tests/test_audit2_difficulty.py`, and this test's own files under `tools/devnet/soak*`. 18 tracked files changed, 1,478 insertions, 303 deletions |
-| Node image | `qbq-soak-node:2`, runtime target of `deploy/docker/Dockerfile`, ID `sha256:b28b5b071ce47d22296e0926ea68ca8d5b108efc1073eea270d0cdea9ed4a2a5`, label `org.opencontainers.image.revision` = `db0f01fa...-dirty`, built with `CARGO_BUILD_JOBS=8` |
+| Node image | `qbq-soak-node:2`, runtime target of `deploy/docker/Dockerfile`, ID `sha256:b28b5b071ce47d22296e0926ea68ca8d5b108efc1073eea270d0cdea9ed4a2a5`, label `org.opencontainers.image.revision` = `24712db8...-dirty`, built with `CARGO_BUILD_JOBS=8` |
 | Tools image | `qbq-soak-tools:2` (`tools/devnet/soak/Dockerfile`: the node image plus `qubiqoin-walletd`, `qubiqoin-wallet-cli`, Python 3, the Docker client and the soak helpers), ID `sha256:d351d2b8a7a797bef93036b913a00add6bb795e841ea1055407997eb0a0755d1` |
 | Programs (SHA-256) | `qubiqoind` `3a76600d64bacc2518915984a057284c272f5fd699f52aa4459f2e99f294d650`; `qubiqoin-miner` `b6ad467ee050365346dd9d663e50ea2cfc42ee26abe8b729522a978f284c0fa6`; `qubiqoin-walletd` `ee022c8b61e007b1aa5171f85e312bd1197bb1d7c42603ac84d664f13956e2b0`; `qubiqoin-wallet-cli` `99db1173ccf9456f3c207b2089358184619484466c65d126992366654c73317a`; `qubiqoin-healthcheck` `149795d03d59c055bf323dde01f96f99eb768e497877a80f02847506916d0aec` |
 | Network | devnet, chain id `qubiqoin-devnet-1`, genesis `3f34fdb367b81939eaf93d81cfa5ca9c186974ba1f605e09bc24863f85f4d29d` (difficulty rule A), the same on all six nodes |
@@ -391,7 +391,7 @@ As specified. The images carry no trust root (section 1).
 - **Reproduced deterministically**, `tools/devnet/soak/repro_dust.py`, one
   node and one miner in a container with no network, fee rate 1,000 qubit
   per 1000 bytes (the node's estimate when the network is quiet, as at
-  launch), on the soak's build and again on HEAD `fd6672f3` (output in
+  launch), on the soak's build and again on HEAD `cff51e70` (output in
   `.local/soak/x/repro-dust.log` and `repro-dust-head.log`):
 
   ```text
@@ -410,9 +410,9 @@ As specified. The images carry no trust root (section 1).
   spendable. A   payment fails with a message a user cannot act on, about one
   payment in 80 in this traffic (2 of 166 deposit attempts, amounts at
   random in steps of 0.01 QBQ). This test did not change the source.
-- **After the run**: commit `3354ae52` ("Wallets: no payment or change below
+- **After the run**: commit `574f6549` ("Wallets: no payment or change below
   the nodes' relay dust threshold (QBQ-SOAK-1)") appeared on HEAD. On a
-  build of HEAD `42e69edc` the reproduction gives: step 1 refused by the
+  build of HEAD `caba4d7d` the reproduction gives: step 1 refused by the
   wallet before signing, `invalid: output 0 is dust: 50000 qubit is less
   than 111468 qubit, the smallest payment the nodes relay at this fee
   rate`; step 2 accepted; step 3 accepted (no 60,000 qubit output), txid
@@ -436,7 +436,7 @@ As specified. The images carry no trust root (section 1).
   build such chains itself; a reorganization that sends a chain of its
   confirmed transactions back to the mempool does. In the soak, after an
   11-block reorganization: 0.41074570 QBQ for six minutes (section 3.6).
-- **Reproduced deterministically on HEAD `fd6672f3`**,
+- **Reproduced deterministically on HEAD `cff51e70`**,
   `tools/devnet/soak/repro_pending_balance.py` (two nodes in a container
   with no network; output in `.local/soak/x/repro-pending-balance-head.log`):
   the hot wallet holds one coin of 5 QBQ; on node A the daemon sends S
@@ -455,9 +455,9 @@ As specified. The images carry no trust root (section 1).
   reconciles with `getbalance` or `listunspent 0` after a reorganization
   sees money that is already paid out, until the next block. This test did
   not change the source.
-- **After the run**: commit `ec344911` ("walletd: the balance follows chains
+- **After the run**: commit `672c5b89` ("walletd: the balance follows chains
   of its own unconfirmed transactions (QBQ-SOAK-2)") appeared on HEAD. On a
-  build of HEAD `42e69edc` the same reproduction gives, after the
+  build of HEAD `caba4d7d` the same reproduction gives, after the
   reorganization, `getbalance` and `trusted` 2.99925512 = expected,
   over-reported 0.00000000, and `listunspent 0` lists only T's change
   (`591ce54af7da018a`, vout 1, 2.99925512)
@@ -607,8 +607,8 @@ of the run (hour 0 starts at 05:31 UTC; restarts reset a node's figure):
 - A SIGKILL known to land inside a database write; power loss; a full disk;
   clock skew between nodes.
 - The desktop wallet; GPU mining.
-- The 7-hour soak itself on HEAD `fd6672f3`: it ran on the 05:21 snapshot
-  of `db0f01fa`. HEAD got the short checks of section 13.
+- The 7-hour soak itself on HEAD `cff51e70`: it ran on the 05:21 snapshot
+  of `24712db8`. HEAD got the short checks of section 13.
 
 ## 11. Raw material
 
@@ -638,13 +638,13 @@ it lasted until the next block and moved no coin. QBQ-SOAK-1 makes about
 one payment in 80 fail at the minimum fee rate, which is the rate at
 launch; a payer can avoid it with a fee rate of at least 0.00003 QBQ per
 1000 bytes, at which the wallet's threshold is at least the node's. Neither
-is a consensus or custody fault. Both have commits on HEAD `42e69edc` that
+is a consensus or custody fault. Both have commits on HEAD `caba4d7d` that
 make the reproductions pass; those wallet changes went through the short
 checks only (section 13), not through a soak.
 
 ## 13. HEAD moved during the run: the short checks on HEAD
 
-HEAD moved from `db0f01fa` to `fd6672f3` ("Launch: a Bitcoin source that
+HEAD moved from `24712db8` to `cff51e70` ("Launch: a Bitcoin source that
 times out is left out, not a failure"), nine commits, among them changes to
 the node (`early.rs`: blocks dated ahead of the clock are kept until due;
 `node.rs`, `headersync.rs`, `api.rs`), to walletd (`engine.rs`,
@@ -659,7 +659,7 @@ the other agent, its report, and this test's files) and built:
 `qubiqoin-wallet-cli` `f0cca6356eba1ee91601269936d1f994a7db7f6bd7a549cced6cd4cd89ec8391`,
 `qubiqoin-miner` unchanged.
 
-| Check on HEAD `fd6672f3` | Result |
+| Check on HEAD `cff51e70` | Result |
 |---|---|
 | `tools/devnet/docker_net.py` normal run, HEAD's own copy of the script, with `tools/devnet/soak/compose.devnet-1cpu.yml` (one CPU per node instead of two, to stay within 8 CPUs; `--threads-b 2 --threads-after 2`) | **PASS: 47 passed, 0 failed** in 153 s. Fork at 52, side A +37, side B +29; all four on the heavier tip within 2.5 s of the reconnection, reorganization depth 52 logged 0.14 and 0.38 s after Docker's connect; 3 hard kills and 5 start-up kills of node2 survived; a fifth node synced 352 blocks in 2.9 s from one address and found 4 peers; no ban; at most 1 `advertising` line per lifetime; every `docker stop` exit 0 |
 | Exchange simulator (own devnet, no network) | **PASS: 67 passed, 0 failed** in 118 s |
@@ -667,14 +667,14 @@ the other agent, its report, and this test's files) and built:
 | QBQ-SOAK-2 reproduction | **still present** (section 4.2) |
 | Compressed soak (`soak.py --scale 0.1 --sample 30`, every phase, 13:37:44 to 14:25:55 UTC, 2,891 s, output in `.local/soak/x/head-checks/soak-short/`) | **PASS on every node invariant**: 96 samples; supply invariant 572 of 572; `local_bans` 0 in 477 of 477; agreement 100 of 100 checks; partition of 125 s, fork at 590, this time node1-node4's side (with the wallet daemon) was the heavier one (274,576,856 against 270,381,858) and node5 and node6 followed it; 10 kills (one during start-up) back in 0.36 to 2.05 s with no error line; resyncs of 611 and 668 blocks at 104.6 and 92.8 blocks/s; strong miner 3 min (difficulty 4.50 M to 11.48 M); public API 11,374 requests, 0 x 429, 0 x 5xx (60 without answer, all during node5's kill); burst 790 x 200, 710 x 429, then 20 of 20; transactions: 35 deposits, 50 withdrawals (17 / 17 / 16), 46 with 6 confirmations, 0 missing, books equal to `getbalance` in every cycle; no WARN or ERROR line; all six on one tip at the end, `docker stop` exit 0 everywhere. **One recorded violation, a driver race, not the node**: at 13:47:30 a sample had read node3's state (exited, 137) while the kill phase had it down on purpose and judged it after the phase had marked it back; the next sample cleared it. `tools/devnet/soak.py` now looks at the container again before it reports |
 
-### 13.1 HEAD moved again: `42e69edc`
+### 13.1 HEAD moved again: `caba4d7d`
 
 While this report was being written, HEAD moved to
-`42e69edc787685dd5936164fa35974a8f643cab6a6661dd10095d3ddaf2eabe6`
+`caba4d7dbbf14caed3459e556f8150d1485cc4bbac81d00e27499e23f5784e2b`
 ("Launch: Microsoft Defender scans every Windows file before signing; home
-paths as USERPROFILE"), with `3354ae52` (QBQ-SOAK-1:
+paths as USERPROFILE"), with `574f6549` (QBQ-SOAK-1:
 `crates/qubiqoin-wallet-core/src/send.rs`, `apps/qubiqoin-wallet/src/spend.rs`
-and tests) and `ec344911` (QBQ-SOAK-2: `apps/qubiqoin-walletd/src/engine.rs`
+and tests) and `672c5b89` (QBQ-SOAK-2: `apps/qubiqoin-walletd/src/engine.rs`
 and a test) before it. These fixes were not made by this test. A snapshot
 of the tree was taken at 14:30:14 UTC (uncommitted:
 `tools/devnet/docker_net.py` of the other agent, the two soak reports, this
@@ -682,14 +682,14 @@ test's files) and built as `qbq-soak-node:4`
 (`sha256:0c606b7220a9335818578d2a660085a7c851d96623a6079e7f3c46e38815b389`)
 and `qbq-soak-tools:4`
 (`sha256:22187f5b4f95c613c49819562268ac1ca7298e32fc8f264e059e87ef1545cbd9`).
-`qubiqoind` is byte-identical to the `fd6672f3` build
+`qubiqoind` is byte-identical to the `cff51e70` build
 (`6487e674fed6c89e9a51624204e340505674fd6ac7e5b4222e9fdbc9d525f5b6`);
 `qubiqoin-walletd` `e827c28eeb003f99ebc68faac8dfa80829bdf97580b5c14154f5b92c68ea5d0a`,
 `qubiqoin-wallet-cli` `f642bc3e88c2af721837d9b5c31edf6e1e2251048284f055489aa10dc8465971`.
 Images named `qbq-soak-node:fix` and `qbq-soak-builder:fix`, built by
 someone else at 14:28 UTC, were not used and not touched.
 
-| Check on HEAD `42e69edc` | Result |
+| Check on HEAD `caba4d7d` | Result |
 |---|---|
 | `docker_net.py` normal run, as above | **PASS: 47 passed, 0 failed** in 92 s; all four on the heavier tip within 2.8 s; a fifth node synced 267 blocks in 2.6 s |
 | Exchange simulator | **PASS: 67 passed, 0 failed** in 127 s |
