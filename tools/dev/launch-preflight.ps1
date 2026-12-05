@@ -10,6 +10,9 @@
 # Usage, from the repository root, in a normal PowerShell window:
 #   tools\dev\launch-preflight.ps1
 #   tools\dev\launch-preflight.ps1 -SkipBuild     skip building the release tool
+#   tools\dev\launch-preflight.ps1 -DryRun        for the dry run of tools\dev\launch.ps1:
+#                                                 the secrets folder is not looked at at all
+#   tools\dev\launch-preflight.ps1 -Version 1.0.0 the release version (default 1.0.0)
 #
 # The release tool is built in a scratch directory under %TEMP%, never in the
 # repository's target directory (other builds may be running there).
@@ -17,6 +20,8 @@
 # Exit status: 0 when every [freeze] item passes, 1 otherwise.
 param(
     [switch] $SkipBuild,
+    [switch] $DryRun,
+    [string] $Version = '1.0.0',
     [string] $SshHost = 'qbq-seed1',
     [string] $Repo = 'qubiqoin/qubiqoin',
     [int] $MinLocalFreeGB = 40,
@@ -145,16 +150,35 @@ Test-Item 'freeze' 'no gate marked BLOCKED in docs\progress.md' {
     return $false, ("$($blocked.Count) BLOCKED: " + ($blocked -join '; '))
 }
 
+Test-Item 'freeze' "tag v$Version exists neither here nor on origin" {
+    $local = (Invoke-Native git @('tag', '--list', "v$Version")).Text
+    $r = Invoke-Native git @('ls-remote', '--tags', 'origin', "refs/tags/v$Version")
+    if ($r.Code -ne 0) { return $false, "git ls-remote failed: $($r.Text)" }
+    if ($local -or $r.Text) { return $false, "v$Version exists (local: '$local', origin: '$($r.Text)'): a release of this version was made already" }
+    return $true, "v$Version is free"
+}
+
+Test-Item 'freeze' 'the Python reference implementation loads' {
+    $r = Invoke-Native python @('-B', '-c', "import sys; sys.path.insert(0, r'$root\tools\refimpl'); import qbqref.genesis, qbqref.params; print(sys.version.split()[0])")
+    return ($r.Code -eq 0), $(if ($r.Code -eq 0) { "Python $($r.Text), tools\refimpl\qbqref" } else { $r.Text })
+}
+
 # ---------------------------------------------------------------- keys (existence only)
-Test-Item 'freeze' 'public keys in the secrets folder' {
-    $missing = @('production.pub', 'root.pub' | Where-Object { -not (Test-Path -LiteralPath (Join-Path $secretsKeys $_) -PathType Leaf) })
-    if ($missing.Count -eq 0) { return $true, "$secretsKeys\production.pub and root.pub exist" }
-    return $false, ("missing in ${secretsKeys}: " + ($missing -join ', '))
+if ($DryRun) {
+    Add-Result 'freeze' 'public keys in the secrets folder' $true 'dry run: the secrets folder is not looked at; launch.ps1 makes TEST keys'
+} else {
+    Test-Item 'freeze' 'public keys in the secrets folder' {
+        $missing = @('production.pub', 'root.pub' | Where-Object { -not (Test-Path -LiteralPath (Join-Path $secretsKeys $_) -PathType Leaf) })
+        if ($missing.Count -eq 0) { return $true, "$secretsKeys\production.pub and root.pub exist" }
+        return $false, ("missing in ${secretsKeys}: " + ($missing -join ', '))
+    }
 }
 
 Test-Item 'freeze' 'public keys committed in release-keys\' {
     $missing = @('production.pub', 'root.pub' | Where-Object { -not (Test-Path -LiteralPath (Join-Path $root "release-keys\$_") -PathType Leaf) })
-    if ($missing.Count -gt 0) { return $false, ('not copied yet (runbook step D.1): ' + ($missing -join ', ')) }
+    if ($missing.Count -eq 2 -and $DryRun) { return $true, 'dry run: TEST public keys go into the freeze commit' }
+    if ($missing.Count -eq 2) { return $true, 'not committed yet: tools\dev\launch.ps1 copies the two public files into the freeze commit and checks their fingerprints (runbook step D.1)' }
+    if ($missing.Count -gt 0) { return $false, ('only one of the two is present (runbook step D.1): missing ' + ($missing -join ', ')) }
     $tracked = (Invoke-Native git @('ls-files', '--', 'release-keys/production.pub', 'release-keys/root.pub')).Text
     $n = @($tracked -split "`n" | Where-Object { $_.Trim() }).Count
     if ($n -ne 2) { return $false, "present but $n of 2 tracked by git: commit them (runbook step D.1)" }

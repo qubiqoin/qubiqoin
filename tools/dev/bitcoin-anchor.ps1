@@ -31,6 +31,9 @@
 #                                                        re-check a recorded anchor
 #   tools\dev\bitcoin-anchor.ps1 -FromParams             re-check the anchor frozen in
 #                                                        crates\qubiqoin-core\src\params.rs
+#   tools\dev\bitcoin-anchor.ps1 -FromParams -ParamsFile C:\qbq-release\wt\crates\qubiqoin-core\src\params.rs
+#                                                        the same for another checkout (the
+#                                                        freeze worktree of tools\dev\launch.ps1)
 #
 # Exit status: 0 the sources agree and every check passed; 1 a disagreement
 # or a failed check (do not freeze: docs/operations/mainnet-launch.md, A.5);
@@ -41,7 +44,8 @@ param(
     [long] $Height = -1,
     [string] $Hash = '',
     [string] $NotBefore = '',
-    [switch] $FromParams
+    [switch] $FromParams,
+    [string] $ParamsFile = ''
 )
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -174,7 +178,7 @@ $now = [DateTimeOffset]::UtcNow
 Write-Output "QUBIQOIN Bitcoin anchor check (read-only), $($now.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
 
 if ($FromParams) {
-    $paramsFile = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'crates\qubiqoin-core\src\params.rs'
+    $paramsFile = if ($ParamsFile) { $ParamsFile } else { Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'crates\qubiqoin-core\src\params.rs' }
     $text = [IO.File]::ReadAllText($paramsFile)
     $m = [regex]::Match($text, 'pub const MAINNET_LAUNCH_ANCHOR\s*:\s*LaunchAnchor\s*=\s*LaunchAnchor\s*\{\s*bitcoin_height:\s*([0-9_]+),\s*bitcoin_hash:\s*"([^"]*)"')
     if (-not $m.Success) {

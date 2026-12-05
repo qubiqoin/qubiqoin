@@ -1,5 +1,100 @@
 # Mainnet launch: the runbook
 
+## One-command launch
+
+`tools\dev\launch.ps1` runs this runbook from the preflight (0.4) to a
+running seed (G), the published release (F), the launched website (F.9,
+F.10) and the README (F.11), in order, timed, and stops at the first
+failed check. Every step logs to `.local\launch\<timestamp>-<mode>\` (no
+secret is ever written there) and a stopped run resumes with `-From <step>`.
+
+```powershell
+tools\dev\launch.ps1 -DryRun                                   # rehearsal: publishes nothing, changes nothing on the server, commits nothing
+tools\dev\launch.ps1 -Launch -Confirm I-LAUNCH-QUBIQOIN-MAINNET -NotBefore <announcement, UTC>
+tools\dev\launch.ps1 -Launch -Confirm I-LAUNCH-QUBIQOIN-MAINNET -From <step>    # resume
+tools\dev\launch.ps1 -Prewarm                                  # warm the build caches from HEAD (evening before; again if Cargo.lock changed)
+```
+
+`-Launch` refuses to run (exit status 3) without exactly
+`-Confirm I-LAUNCH-QUBIQOIN-MAINNET`, given only after the owner's explicit
+confirmation. `-WaitForCi` waits for CI on the freeze commit before
+publishing (about an hour more); `-FullTestGate` waits for the whole test
+suite before publishing (about 20 minutes more).
+
+How it differs from the hand procedure below, on purpose:
+
+- The tree is a worktree of `origin/main` with LF line endings in
+  `C:\qbq-release\src` (dry run: `C:\qbq-launch-dry\src`, removed at the
+  end), never the engineers' working tree. The freeze edits are
+  `tools\dev\launch\freeze.py`: B.3 exactly, B.4, the version `1.0.0`
+  (workspace, `Cargo.lock`, .deb changelog, maintainer
+  `QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>`), and fifteen
+  more tests that B.4 missed (they asserted the pre-launch state, the
+  placeholder genesis time or a build without release keys). If `release-keys\` is not committed yet, the two
+  public keys go into the freeze commit (D.1).
+- The commit time is fixed at the freeze, so the three build lanes start at
+  once (Windows; Linux and Hive OS in Docker) and the commit and
+  tag carry that time, which is the builds' `SOURCE_DATE_EPOCH`. Beside the
+  builds the commit is gated on the genesis test (Rust genesis equals the
+  reference implementation's, B.2 and B.6), the vectors and every test the
+  freeze edits (test profile, `C:\qbq-cache\target-dev`). Clippy and the
+  whole workspace suite (release) run in the background and must pass
+  before the README says "launched".
+- Build caches: `C:\qbq-cache` (`target-win`, `target-test`,
+  `target-dev`). Do not delete it. Docker rebuilds the Linux programs from
+  nothing every time (the Dockerfile has no cache mounts; adding them is not
+  worth the change on launch day).
+- Signing (E.4, way 2) is `tools\dev\launch\sign-manifest.ps1` in a console
+  window of its own: it reads the release key's passphrase from
+  `passphrases.txt` and types it into its own console input, as
+  `key-ceremony.ps1` did. The dry run signs with the real key, with a
+  signing log of its own, a lifetime of one day, and deletes the signature
+  at the end; the owner's signing log is not touched, so the launch signs
+  sequence 1.
+- Released files: `QUBIQOIN-1.0.0-windows-x64-setup.exe` and
+  `-portable.zip` (with `THIRD-PARTY-LICENSES.md`), `qubiqoin_1.0.0_amd64.deb`,
+  `qubiqoin-1.0.0-linux-x86_64.tar.gz`, `qubiqoin-1.0.0-hiveos-x64.tar.gz`
+  (no clash with GitHub's source archive), `SHA256SUMS`, the manifest and
+  its signature. They go to GitHub and to the mirror
+  (`/var/www/qubiqoin-updates/mainnet/1.0.0/`, then `latest.manifest` and
+  `.sig`, which is where the updater fetches them, `source.rs`). The seed
+  gets the .deb downloaded back from GitHub, with `PUBLIC_API=on` and its
+  SHA-256.
+
+Measured in the dry run of 2026-12-05 (complete run, exit status 0; HEAD
+`ba0ab62d`, 32 threads, warm caches). In the dry run the public steps only
+print their commands; their times for real are estimates:
+
+| Step | What | Dry run | Launch |
+|---|---|---:|---:|
+| preflight | 0.4 (warns in the dry run; `-Launch` stops on a `[freeze]` FAIL) | 73 s | 73 s |
+| anchor | A.1 and A.2 | 35 s | 35 s |
+| worktree, keys | worktree of `origin/main`, D.1 fingerprints | 22 s | 22 s |
+| freeze | B.2, `freeze.py`, fmt, reference tests, `-FromParams` | 78 s | 78 s |
+| start, commit, wait | C.2 to C.6 in parallel (Windows 294 s, Linux 285 s, Hive OS 215 s) beside the commit gate; B.8 | 322 s | 330 s |
+| verify | D.2: keys embedded, fingerprints, genesis from the Windows and the Linux node | 4 s | 4 s |
+| manifest, sign | E.2 to E.5 | 11 s | 11 s |
+| notes, gate | F.1; Windows lane checks; clippy | 0 s | 0 s |
+| publish | F.2 to F.5 (uploads about 62 MB, downloads them back) | 12 s | about 90 s |
+| seed | G.3, G.4 | 1 s | about 60 s |
+| mirror | F.8 | 0 s | about 45 s |
+| website | F.9 build and `check.py`; F.10 | 39 s | about 70 s |
+| readme | waits for the whole suite (1,487 s from "start"); F.11 | 1,099 s | about 1,100 s |
+
+From "go" to a published release and a running seed: about 12 minutes;
+sites and mirror switched: about 14 minutes; README commit: about 29
+minutes. The reproducibility rebuild (C.5) runs in the background (375 s)
+and its result goes into `docs/evidence/mainnet-launch-record.md`.
+
+What stays manual: before "go", the snapshot of the seed host (G.1, in
+hPanel, with the owner's confirmation), the announcement time for
+`-NotBefore`, and telling the team that nobody pushes to `main` until the
+tag is pushed; after the script, the first block (H): the owner installs
+the released wallet, creates the mining wallet in a console of their own,
+starts the node and the miner (the script prints the commands and the
+checks), then I; and `docs/progress.md`, the fingerprints in the other
+channels (`key-ceremony.md`, section 7) and the packaging test texts of B.4.
+
 The exact procedure that turns the prepared repository into QUBIQOIN
 mainnet: choose the Bitcoin anchor, freeze the genesis block, build and sign
 the release, publish it, start the seed DNA and mine the first block, then
@@ -660,10 +755,15 @@ three ways.
 
 ## E. The manifest and its signature
 
-The format is manifest format 3 (`releases-and-upgrades.md`, section 3):
+The format is manifest format 4 (`releases-and-upgrades.md`, section 3):
 product `wallet` (the only one; the tool writes it), channel `stable`
-(derived from a version without a pre-release part), an issue time and a
-lifetime.
+(derived from a version without a pre-release part), an issue time, a
+lifetime and a staged rollout (section 20 of the specification). The
+command line of E.2 is unchanged: without `--rollout` the tool writes the
+default rollout from the issue time (for a release that is not mandatory
+1 % at once, everybody after 12 hours). For this first release it has no
+effect (no installation runs an older version), and it prints no warning.
+`sign` refuses a format-3 manifest.
 
 E.1 The sequence number: one above the last mainnet line of the signing log,
 or 1 if there is none. The log is not secret; the owner reads it:
@@ -698,7 +798,8 @@ $LASTEXITCODE                                   # 0
 E.3 Read what it printed, and compare: network `mainnet`; version `0.1.0`;
 product `wallet`; channel `stable`; min_supported `0.1.0`; mandatory
 `false`; sequence as in E.1; created within a minute of now; expires 30 days
-later; five files, one per platform 1 to 5, with the names and sizes of
+later; `format 4`; `rollout staged from` the issue time, six `step` lines
+from `1 %` at 0 s to `100 %` after 12 h; five files, one per platform 1 to 5, with the names and sizes of
 `dist`. Any `qubiqoin-release: warning:` line is read and understood before
 going on. Record the expiry date and put "re-issue the mainnet manifest"
 into the calendar for 20 days from now (`release-signing.md`, section 8).
@@ -1208,6 +1309,49 @@ pushed).
 I.5 **After the first block: never rewrite.** No new genesis, no
 replacement of blocks, no checkpoint against honest blocks.
 
+I.6 **Rollouts of later releases: start, ramp, halt** (specification,
+section 20). Every manifest the tool writes carries a signed rollout; the
+release key holder decides it with three options of `qubiqoin-release
+manifest`, the rest of the command line is that of E.2 (next sequence number,
+the new version and its files):
+
+- **Start.** Default (`--rollout default`, nothing to type): not mandatory,
+  1 % at once, 5 % after 1 h, 10 % after 2 h, 25 % after 4 h, 50 % after
+  8 h, everybody after 12 h; with `--mandatory true`, 5 % at once, 10 %
+  after 15 min, 25 % after 30 min, 50 % after 1 h, everybody after 2 h. The
+  start is the issue time: publish the manifest (F) right after signing it.
+  The project's own nodes take each rollout at its first step if they run
+  with `QUBIQOIN_UPDATE_FIRST=1` in `/etc/qubiqoin/qubiqoind.env` (the seed
+  host: add it once). Watch them and the first share for the first hour
+  (I.2), before 5 % have it.
+- **Ramp differently.** `--rollout 0=1,30m=10,3h=50,6h=100` (offsets in s,
+  m, h or d; percentages with up to two decimals; both strictly ascending;
+  at most 8 steps). `--rollout immediate` sends a release to everybody at
+  once: only for an emergency fix whose risk of not shipping is larger.
+  `--rollout-start <unix seconds>` moves the start (a scheduled release, or
+  a re-issue that continues a ramp: keep the original start). A list that
+  ends below 100 holds the rollout there.
+- **Halt.** The same version and files, the next sequence number, and
+  `--halt` instead of `--rollout`:
+
+  ```powershell
+  & $qr manifest --version $V --network mainnet --mandatory false `
+    --notes-url "https://github.com/qubiqoin/qubiqoin/releases/tag/v$V" `
+    --min-supported $Vmin --sequence $NEXT --lifetime-days 30 --halt `
+    --out "$R\dist\qubiqoin-mainnet.manifest" <the same five files as the release>
+  ```
+
+  Sign (E.4), verify (E.5), and publish manifest and signature to both
+  sources (F.3, F.8) at once. Within 20 minutes every installation that has
+  not installed `$V` stops wanting it; those that run it keep running it,
+  say that it was halted, and take the corrected release. Resume with a
+  further manifest of `$V` (next sequence number, `--rollout-start` of the
+  original start to continue the ramp), or publish the fix as a new version
+  with its own rollout.
+- A node or wallet that failed to start a release here retries it after
+  1 h and 6 h and then holds it for 7 days; any newer manifest (also a
+  re-issue) ends that at once.
+
 - A defect that does not touch consensus (wallet, node behaviour, API,
   installer): fix it, release `0.1.x` through the update mechanism: next
   sequence number, `--mandatory false` unless old versions misbehave on the
@@ -1447,6 +1591,14 @@ try {
 ### 12.2 Patch for `website/release.py` and `website/tests/test_release.py` (format 3)
 
 Applied and committed on 2026-12-05 (F.9, step 1). Kept here as the record.
+
+Later on 2026-12-05 `website/release.py` was extended to read format 4 as
+well (the staged rollout; `FORMAT_VERSIONS = (3, 4)`, the rollout in the
+returned dict under `rollout`, `format` 3 or 4), with the format-4 example
+of the specification in `website/tests/test_release.py`. The check
+"website\release.py reads manifest format 3" of
+`tools\dev\launch-preflight.ps1` looks for the text `r.u16() != 3`, which is
+no longer in the file; it must look for `FORMAT_VERSIONS = (3, 4)` instead.
 
 `website/release.py`:
 
