@@ -1,0 +1,17 @@
+# Used automatically for builds with -f tools/devnet/soak/Dockerfile.
+.git
+.local
+target
+**/target
+**/node_modules
+**/__pycache__
+website/dist
+design/dist
+design/preview
+*.log
+.env
+.env.*
+*.key
+*.pem
+*.secret
+*.wallet

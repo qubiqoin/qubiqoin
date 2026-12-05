@@ -272,11 +272,13 @@ class Test:
         return run(["docker", "compose", "-f", self.compose, "-p", PROJECT, *args],
                    timeout=timeout, env=env)
 
-    def start_miner(self, name: str, node: int, address: str, threads: int) -> None:
+    def start_miner(self, name: str, node: int, address: str, threads: int,
+                    cpus: float | None = None) -> None:
         docker("rm", "-f", "-v", name)
         # --no-healthcheck: the image's health check asks a node, and this is a miner.
         docker("run", "-d", "--name", name, "--network", f"container:{NODES[node]}",
-               "--init", "--no-healthcheck", "--cpus", str(threads), "--memory", "512m", *HARDEN,
+               "--init", "--no-healthcheck", "--cpus", str(threads if cpus is None else cpus),
+               "--memory", "512m", *HARDEN,
                "--entrypoint", "qubiqoin-miner", self.image,
                "--node", "http://127.0.0.1:42334", "--address", address,
                "--backend", "cpu", "--threads", str(threads), "--json", check=True)
@@ -996,6 +998,346 @@ class Test:
         self.log_checks([1, 2, 3, 4], [1, 2, 3, 4])
         self.stop_all([1, 2, 3, 4], range(1, 5))
 
+    # -- the timed soak with chaos ---------------------------------------------
+
+    def soak_ids(self) -> list[int]:
+        return list(range(1, self.a.soak_nodes + 1))
+
+    def soak_miner(self, node: int) -> str:
+        return f"{PREFIX}-miner{node}"
+
+    def soak_containers(self) -> list[str]:
+        return ([NODES[i] for i in self.soak_ids()] + [self.soak_miner(i) for i in self.a.soak_miner_nodes]
+                + [f"{PREFIX}-miner-w"])
+
+    def soak_cleanup(self) -> None:
+        """Removes exactly what the soak creates, by name."""
+        for name in self.soak_containers():
+            docker("rm", "-f", "-v", name, timeout=120)
+        for i in self.soak_ids():
+            docker("volume", "rm", f"{PREFIX}-node{i}")
+        docker("network", "rm", ISLAND)
+        docker("network", "rm", NET)
+
+    def soak_run_node(self, i: int, image: str | None = None) -> None:
+        a = self.a
+        peers = [] if i == 1 else ["--peer", "node1:42333"] + ([] if i == 2 else ["--peer", f"node{i - 1}:42333"])
+        docker("run", "-d", "--name", NODES[i], "--hostname", f"node{i}", "--network", NET,
+               "--network-alias", f"node{i}", "--cpus", str(a.node_cpus), "--memory", a.node_memory,
+               "--stop-timeout", "30", *HARDEN, "-v", f"{PREFIX}-node{i}:/var/lib/qubiqoin",
+               image or self.image, "--network", "devnet", "--no-seeds", "--allow-private-peers", *peers,
+               check=True)
+
+    def soak_restart_miner(self, node: int) -> None:
+        """A miner shares its node's network namespace, so it is started anew
+        whenever its node was (re)started."""
+        self.start_miner(self.soak_miner(node), node, self.addr_a if node != 5 else self.addr_b,
+                         self.a.miner_threads)
+
+    def soak_cut(self, ids: list[int]) -> None:
+        for i in ids:
+            docker("network", "connect", "--alias", f"node{i}", ISLAND, NODES[i], check=True)
+        for i in ids:
+            docker("network", "disconnect", NET, NODES[i], check=True)
+
+    def soak_heal(self, ids: list[int]) -> None:
+        for i in ids:
+            docker("network", "connect", "--alias", f"node{i}", NET, NODES[i], check=True)
+        for i in ids:
+            docker("network", "disconnect", ISLAND, NODES[i])
+
+    def soak_event(self, text: str) -> None:
+        self.events.append({"t": round(time.time() - self.t_start, 1), "event": text})
+        self.note("chaos: " + text)
+
+    def soak_measure(self) -> dict:
+        """Memory of every container and disk use of every node's data folder."""
+        p = docker("stats", "--no-stream", "--format", "{{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}",
+                   *[c for c in self.soak_containers() if inspect(c, "{{.State.Running}}") == "true"],
+                   timeout=120)
+        mem = {}
+        for ln in p.stdout.splitlines():
+            parts = ln.split("\t")
+            if len(parts) == 3:
+                mem[parts[0].replace(PREFIX + "-", "")] = {"mem": parts[1].split(" / ")[0], "cpu": parts[2]}
+        disk = {}
+        for i in self.soak_ids():
+            d = docker("exec", NODES[i], "du", "-sk", "/var/lib/qubiqoin", timeout=60)
+            disk[f"node{i}"] = int(d.stdout.split()[0]) if d.returncode == 0 and d.stdout.split() else None
+        return {"mem": mem, "disk_kib": disk}
+
+    def soak_logs_since(self, i: int, since: float) -> list[str]:
+        p = docker("logs", "--since", str(int(since)), NODES[i], timeout=300)
+        return (p.stdout + p.stderr).splitlines()
+
+    def soak_check(self, n: int) -> None:
+        """The periodic check: one tip everywhere, the supply invariant on
+        every node, nobody banned, no error or panic logged since the last
+        check; memory and disk recorded."""
+        ids = self.soak_ids()
+        since = self.last_check
+        self.last_check = t_check = time.time()
+        ok_agree, d_agree, took = self.wait_agree(ids, self.a.agree_timeout)
+        sup = {i: self.supply(i) for i in ids}
+        selves = {i: api(NODES[i], "/v1/node/self") for i in ids}
+        bans = {i: (s.get("local_bans") if s else None) for i, s in selves.items()}
+        errors: dict[int, list[str]] = {}
+        ban_lines: dict[int, list[str]] = {}
+        warns: dict[int, int] = {}
+        for i in ids:
+            lines = self.soak_logs_since(i, since)
+            errors[i] = [ln.strip()[:240] for ln in lines if "ERROR" in ln or "panicked" in ln]
+            ban_lines[i] = [ln.strip()[:240] for ln in lines if "locally banned peer" in ln]
+            warns[i] = sum(1 for ln in lines if "WARN" in ln)
+        meas = self.soak_measure()
+        infos = self.infos(ids)
+        row = {
+            "check": n, "t": round(time.time() - self.t_start, 1),
+            "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "agree": ok_agree, "agree_detail": d_agree, "agree_seconds": round(took, 1),
+            "heights": {f"node{i}": (x["height"] if x else None) for i, x in infos.items()},
+            "peers": {f"node{i}": (x["peers"] if x else None) for i, x in infos.items()},
+            "difficulty": infos[1]["difficulty"] if infos.get(1) else None,
+            "supply_ok": {f"node{i}": v[0] for i, v in sup.items()},
+            "supply": sup[1][1],
+            "local_bans": {f"node{i}": v for i, v in bans.items()},
+            "ban_log_lines": sum(len(v) for v in ban_lines.values()),
+            "error_lines": {f"node{i}": len(v) for i, v in errors.items()},
+            "warn_lines": {f"node{i}": v for i, v in warns.items()},
+            **meas,
+            "check_seconds": round(time.time() - t_check, 1),
+        }
+        with open(self.a.work / "timeseries.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\n")
+        self.series.append(row)
+        self.check(f"soak check {n}: all {len(ids)} nodes agree on the tip", ok_agree, f"{d_agree} (within {took:.1f} s)")
+        self.check(f"soak check {n}: supply invariant on every node", all(v[0] for v in sup.values()),
+                   "; ".join(f"node{i}: {v[1]}" for i, v in sup.items() if not v[0]) or sup[1][1])
+        self.check(f"soak check {n}: no honest peer banned", all(v == 0 for v in bans.values())
+                   and not any(ban_lines.values()),
+                   "local_bans " + ", ".join(f"node{i}: {v}" for i, v in bans.items())
+                   + "; " + "; ".join(f"node{i}: {v[0]}" for i, v in ban_lines.items() if v))
+        self.check(f"soak check {n}: no ERROR or panic logged since the last check",
+                   not any(errors.values()),
+                   "; ".join(f"node{i}: {len(v)}, first: {v[0]}" for i, v in errors.items() if v) or "none")
+        self.note(f"check {n}: mem " + ", ".join(f"{k} {v['mem']}" for k, v in sorted(meas["mem"].items()))
+                  + "; disk KiB " + ", ".join(f"{k} {v}" for k, v in meas["disk_kib"].items()))
+
+    def soak_long_partition(self) -> None:
+        """The long partition at the start of the chain, while difficulty is
+        low: the island mines until its tip is more than
+        --min-difficulty-ratio times as difficult as the first block of the
+        heavier chain after the fork (the condition of rule A's 1/16 side
+        branch limit, which needs about --light-blocks blocks under the
+        3600/3540 per-block bound), then the network heals with every miner
+        still running and every node must reach the heavier chain."""
+        a = self.a
+        island = a.soak_island
+        main = [i for i in self.soak_ids() if i not in island]
+        self.start_miner(f"{PREFIX}-miner-w", 1, self.addr_a, 1, cpus=a.warmup_cpus)
+        ok = self.wait_height(1, a.blocks, 1800)
+        self.check(f"warm-up: {a.blocks} blocks at low difficulty", ok, f"node1 at {self.info(1)['height']}")
+        self.stop_container(f"{PREFIX}-miner-w", 10)
+        docker("rm", "-f", f"{PREFIX}-miner-w")
+        ok, d, _ = self.wait_agree(self.soak_ids(), 120)
+        self.check("all nodes agree before the long partition", ok, d)
+        t_part = time.time()
+        self.soak_cut(island)
+        self.soak_event(f"long partition: nodes {island} cut off at height {self.info(1)['height']}")
+        for m in a.soak_miner_nodes:
+            self.soak_restart_miner(m)
+        fork = None
+        ratio = 0.0
+        first_d = 0
+        work_main = work_isl = 0
+        deadline = t_part + a.partition_timeout
+        last_print = 0.0
+        while time.time() < deadline:
+            infos = self.infos([main[0], island[0]])
+            x, y = infos[main[0]], infos[island[0]]
+            if x and y:
+                if fork is None and x["tip"] != y["tip"]:
+                    f = self.fork_height(main[0], island[0], min(x["height"], y["height"]))
+                    if x["height"] > f and y["height"] > f:
+                        fork = f
+                if fork is not None:
+                    first = self.header(main[0], fork + 1)
+                    first_d = int(first["difficulty"]) if first else 0
+                    ratio = int(y["difficulty"]) / first_d if first_d else 0.0
+                    hx, hy = self.header(main[0], x["tip"]), self.header(island[0], y["tip"])
+                    work_main = int(hx["work"]) if hx else 0
+                    work_isl = int(hy["work"]) if hy else 0
+                    own = y["height"] - fork
+                    if (own >= a.light_blocks and ratio > a.min_difficulty_ratio and work_main > work_isl
+                            and time.time() - t_part >= 60 * a.long_partition_minutes):
+                        break
+                if time.time() - last_print > 120:
+                    last_print = time.time()
+                    self.note(f"long partition: main node{main[0]}@{x['height']}, island node{island[0]}@{y['height']}"
+                              f", fork {fork}, ratio {ratio:.1f}, work main {work_main} island {work_isl}")
+            time.sleep(5)
+        infos = self.infos(self.soak_ids())
+        tip_main, tip_isl = infos[main[0]], infos[island[0]]
+        self.check(f"rule A condition: the island's tip is more than {a.min_difficulty_ratio:g} times as difficult "
+                   "as the heavier chain's first block after the fork", ratio > a.min_difficulty_ratio,
+                   f"fork at {fork}; island tip {tip_isl['height']} difficulty {tip_isl['difficulty']}; "
+                   f"heavier chain's block {(fork or 0) + 1} difficulty {first_d}; ratio {ratio:.1f}; "
+                   f"island +{tip_isl['height'] - (fork or 0)} blocks")
+        self.check("the main side has more work than the island", work_main > work_isl,
+                   f"main {tip_main['height']} work {work_main}; island {tip_isl['height']} work {work_isl}; "
+                   f"partitioned {time.time() - t_part:.0f} s")
+        self.facts["long_partition"] = {"fork": fork, "ratio": round(ratio, 1), "first_difficulty": first_d,
+                                        "island_tip": tip_isl, "main_tip": tip_main,
+                                        "seconds": round(time.time() - t_part)}
+        t_heal = time.time()
+        self.soak_heal(island)
+        self.soak_event(f"long partition healed after {t_heal - t_part:.0f} s")
+        ok, d, took = self.wait_agree(self.soak_ids(), a.converge_timeout)
+        old = self.header(island[0], tip_isl["height"])
+        self.check(f"after the long partition all {len(self.soak_ids())} nodes agree within "
+                   f"{a.converge_timeout:.0f} s, on the heavier chain", ok and bool(old)
+                   and old["hash"] != tip_isl["tip"], f"{d}; {took:.1f} s after the heal; island's old tip "
+                   f"{tip_isl['tip'][:16]} at {tip_isl['height']} is now {old['hash'][:16] if old else None}")
+        for i in self.soak_ids():
+            ok, d = self.supply(i)
+            self.check(f"supply invariant on node{i} after the long partition", ok, d)
+
+    def soak_chaos(self, cycle: int, mid_done: bool) -> bool:
+        """One chaos event, finished well before the next check."""
+        a = self.a
+        rng = self.rng
+        ids = self.soak_ids()
+        if not mid_done and time.time() - self.t_start >= a.soak_hours * 3600 / 2:
+            # The mid-run binary restart: node2's container is replaced by a
+            # new one from a second tag of the image, on the same volume.
+            i = 2
+            code, took = self.stop_container(NODES[i], 30)
+            p = docker("logs", "--timestamps", NODES[i], timeout=300)
+            (self.a.work / "logs").mkdir(parents=True, exist_ok=True)
+            (self.a.work / "logs" / f"node{i}-before-binary-restart.log").write_text(p.stdout + p.stderr,
+                                                                                    encoding="utf-8")
+            docker("rm", NODES[i], check=True)
+            docker("tag", self.image, a.restart_image, check=True)
+            self.soak_run_node(i, a.restart_image)
+            t_api = self.wait_api(i, 120)
+            self.soak_event(f"binary restart of node{i}: stopped with exit {code} in {took:.1f} s, container "
+                            f"recreated from {a.restart_image} on the same volume, API back after {t_api}")
+            self.check("mid-run binary restart: node2 stops cleanly and comes back", code == 0 and t_api is not None,
+                       f"exit {code}, API after {t_api}")
+            return True
+        kind = rng.choices(["kill", "stop", "partition", "miner"], weights=[3, 2, 3, 2])[0]
+        if kind in ("kill", "stop"):
+            i = rng.choice(ids)
+            down = rng.randint(30, 120)
+            if kind == "kill":
+                docker("kill", NODES[i], check=True)
+                how = "SIGKILL"
+            else:
+                code, took = self.stop_container(NODES[i], 30)
+                how = f"docker stop (exit {code} in {took:.1f} s)"
+                if code != 0:
+                    self.check(f"node{i} stops cleanly on docker stop", False, how)
+            time.sleep(down)
+            docker("start", NODES[i], check=True)
+            t_api = self.wait_api(i, 120)
+            if i in a.soak_miner_nodes:
+                self.soak_restart_miner(i)
+            self.soak_event(f"node{i}: {how}, down {down} s, API back after {t_api}")
+        elif kind == "partition":
+            k = rng.choice([1, 2, 2, 3])
+            cut = sorted(rng.sample(ids, k))
+            dur = rng.randint(120, 300)
+            self.soak_cut(cut)
+            time.sleep(dur)
+            self.soak_heal(cut)
+            self.soak_event(f"partition of nodes {cut} for {dur} s, healed")
+        else:
+            m = rng.choice(a.soak_miner_nodes)
+            code, _ = self.stop_container(self.soak_miner(m), 10)
+            time.sleep(rng.randint(10, 60))
+            self.soak_restart_miner(m)
+            self.soak_event(f"miner on node{m} restarted (exit {code})")
+        return mid_done
+
+    def soak(self) -> None:
+        import random
+        a = self.a
+        global NODES
+        NODES = {i: f"{PREFIX}-node{i}" for i in range(1, a.soak_nodes + 1)}
+        self.rng = random.Random(a.chaos_seed)
+        self.events: list[dict] = []
+        self.series: list[dict] = []
+        (a.work / "timeseries.jsonl").write_text("", encoding="utf-8")
+        self.addresses()
+        self.soak_cleanup()
+        docker("network", "create", "--internal", NET, check=True)
+        docker("network", "create", "--internal", ISLAND, check=True)
+        for i in self.soak_ids():
+            docker("volume", "create", f"{PREFIX}-node{i}", check=True)
+            self.soak_run_node(i)
+        for i in self.soak_ids():
+            if self.wait_api(i, 120) is None:
+                raise RuntimeError(f"node{i} did not answer on its API")
+        infos = self.infos(self.soak_ids())
+        self.check(f"{a.soak_nodes} nodes answer on devnet with one genesis",
+                   all(x and x["network"] == "devnet" for x in infos.values())
+                   and len({x["genesis"] for x in infos.values()}) == 1,
+                   f"version {infos[1].get('version')}, genesis {infos[1]['genesis'][:16]}")
+        cpus = a.soak_nodes * a.node_cpus + len(a.soak_miner_nodes) * a.miner_threads
+        self.note(f"CPU limits: {a.soak_nodes} nodes x {a.node_cpus} + {len(a.soak_miner_nodes)} miners x "
+                  f"{a.miner_threads} = {cpus:g} CPUs")
+        self.last_check = time.time()
+        self.soak_long_partition()
+        n = 0
+        mid_done = False
+        end = self.t_start + a.soak_hours * 3600
+        while True:
+            cycle_start = time.time()
+            n += 1
+            self.soak_check(n)
+            if time.time() + a.check_interval > end:
+                break
+            mid_done = self.soak_chaos(n, mid_done)
+            time.sleep(max(0.0, cycle_start + a.check_interval - time.time()))
+        while time.time() < end:
+            time.sleep(min(30.0, end - time.time()))
+        n += 1
+        self.soak_check(n)
+        for m in a.soak_miner_nodes:
+            self.stop_container(self.soak_miner(m), 10)
+        # Whole-run summaries.
+        ser = self.series
+        self.facts["events"] = self.events
+        self.facts["checks"] = len(ser)
+        if ser:
+            first, last = ser[0], ser[-1]
+            self.facts["height_first_last"] = [first["heights"], last["heights"]]
+            self.facts["disk_kib_first_last"] = [first["disk_kib"], last["disk_kib"]]
+            self.facts["mem_first_last"] = [first["mem"], last["mem"]]
+        stop = {}
+        for i in self.soak_ids():
+            code, took = self.stop_container(NODES[i], 30)
+            stop[f"node{i}"] = (code, round(took, 1))
+        self.check("every node stops cleanly at the end (SIGTERM, exit status 0)",
+                   all(c == 0 for c, _ in stop.values()),
+                   ", ".join(f"{k}: exit {c} in {t} s" for k, (c, t) in stop.items()))
+
+    def soak_save_logs(self) -> None:
+        """Small evidence: per container the WARN/ERROR lines and the last 100 lines."""
+        logs = self.a.work / "logs"
+        logs.mkdir(parents=True, exist_ok=True)
+        for name in self.soak_containers():
+            p = docker("logs", "--timestamps", name, timeout=300)
+            if p.returncode != 0:
+                continue
+            lines = (p.stdout + p.stderr).splitlines()
+            keep = [ln for ln in lines if "WARN" in ln or "ERROR" in ln or "panicked" in ln
+                    or "reorganized" in ln or "starting, data in" in ln]
+            (logs / f"{name}.summary.log").write_text(
+                f"total lines {len(lines)}\n--- WARN/ERROR/panic/reorganized/start lines ({len(keep)}) ---\n"
+                + "\n".join(keep[-400:]) + "\n--- last 100 lines ---\n" + "\n".join(lines[-100:]) + "\n",
+                encoding="utf-8")
+
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -1052,7 +1394,39 @@ def main() -> int:
     ap.add_argument("--partition-timeout", type=float, default=3600)
     ap.add_argument("--heal-timeout", type=float, default=900)
     ap.add_argument("--keep", action="store_true", help="leave the containers for inspection")
+    soak = ap.add_argument_group(
+        "timed soak (--soak)",
+        "--soak runs --soak-nodes nodes (default 6) and a miner on each of --soak-miner-nodes for "
+        "--soak-hours. It starts with a long partition of --soak-island, cut while difficulty is low and "
+        "healed only once the island's tip is more than --min-difficulty-ratio times as difficult as the "
+        "heavier chain's first block after the fork (rule A's 1/16 condition; --light-blocks blocks at "
+        "least) and the other side has more work. Then every --check-interval seconds it checks that all "
+        "nodes agree on the tip, the supply invariant holds on each, nobody is banned and no ERROR or panic "
+        "was logged, records memory and disk of every container (timeseries.jsonl), and runs one chaos "
+        "event: SIGKILL or docker stop of a random node, a partition of 1 to 3 random nodes for 2 to 5 "
+        "minutes, or a miner restart; once, at half time, node2's container is replaced on its volume "
+        "(binary restart). Default prefix qbq-soak.")
+    soak.add_argument("--soak", action="store_true", help="run the timed soak with chaos")
+    soak.add_argument("--soak-hours", type=float, default=4.0)
+    soak.add_argument("--soak-nodes", type=int, default=6)
+    soak.add_argument("--soak-miner-nodes", type=int, nargs="+", default=[1, 3, 5])
+    soak.add_argument("--soak-island", type=int, nargs="+", default=[5, 6])
+    soak.add_argument("--check-interval", type=float, default=600)
+    soak.add_argument("--agree-timeout", type=float, default=180,
+                      help="soak: seconds all nodes have to show one tip at a check")
+    soak.add_argument("--chaos-seed", type=int, default=20261205)
+    soak.add_argument("--node-cpus", type=float, default=0.75)
+    soak.add_argument("--node-memory", default="1g")
+    soak.add_argument("--miner-threads", type=int, default=1)
+    soak.add_argument("--long-partition-minutes", type=float, default=20,
+                      help="soak: the long partition lasts at least this long")
+    soak.add_argument("--restart-image", default=None,
+                      help="soak: tag given to the image for the binary restart (default <image>-restart)")
     a = ap.parse_args()
+    if a.soak and a.name_prefix == DEFAULT_PREFIX:
+        a.name_prefix = "qbq-soak"
+    if a.soak and a.restart_image is None:
+        a.restart_image = a.image + "-restart"
     set_names(a.name_prefix)
     if a.threads_a is None:
         a.threads_a = 4 if a.long_partition else 2
@@ -1063,7 +1437,8 @@ def main() -> int:
     if a.ahead_timeout is None:
         a.ahead_timeout = 180.0 * a.ahead_blocks + 3600
     if a.work is None:
-        a.work = REPO / ".local" / "devnet" / ("docker-net-long" if a.long_partition else "docker-net")
+        a.work = REPO / ".local" / "devnet" / (
+            "docker-net-soak" if a.soak else "docker-net-long" if a.long_partition else "docker-net")
     a.work = a.work.resolve()
     a.work.mkdir(parents=True, exist_ok=True)
 
@@ -1073,7 +1448,9 @@ def main() -> int:
         '{{.Id}}, source revision {{index .Config.Labels "org.opencontainers.image.revision"}}',
         a.image).stdout.strip())
     try:
-        if a.long_partition:
+        if a.soak:
+            t.soak()
+        elif a.long_partition:
             t.long_partition()
         else:
             t.main()
@@ -1081,10 +1458,10 @@ def main() -> int:
         t.check("run completed without an exception", False, repr(e))
     finally:
         try:
-            t.save_logs()
+            t.soak_save_logs() if a.soak else t.save_logs()
         finally:
             if not a.keep:
-                t.cleanup()
+                t.soak_cleanup() if a.soak else t.cleanup()
 
     failed = [r for r in t.results if not r[1]]
     print(f"\n{len(t.results) - len(failed)} passed, {len(failed)} failed "
@@ -1092,7 +1469,7 @@ def main() -> int:
     (a.work / "result.json").write_text(json.dumps({
         "image": a.image,
         "image_id": docker("image", "inspect", "-f", "{{.Id}}", a.image).stdout.strip(),
-        "scenario": "long-partition" if a.long_partition else "normal",
+        "scenario": "soak" if a.soak else "long-partition" if a.long_partition else "normal",
         "arguments": {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(a).items()},
         "checks": [{"check": n, "pass": ok, "detail": d} for n, ok, d in t.results],
         "facts": t.facts,
