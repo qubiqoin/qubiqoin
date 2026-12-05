@@ -1003,28 +1003,59 @@ impl Core {
     /// counts, as in Bitcoin Core: an unconfirmed payment funded by
     /// somebody else (a cold-storage refill broadcast through
     /// `finalizepsqt`, for one) can still be replaced by its senders and is
-    /// not part of the balance before a block holds it.
+    /// not part of the balance before a block holds it. An input may also
+    /// be such an output of another one (a reorganization returns a chain
+    /// of the wallet's transactions to the pool). An output that another
+    /// unconfirmed transaction of the wallet spends is not listed.
     pub fn pending_own_outputs(&self) -> Vec<(Hash32, u32, Hash32, u64)> {
         let Some(w) = &self.wallet else {
             return Vec::new();
         };
         let outputs = &w.state().outputs;
+        let pending: Vec<_> = w
+            .pending()
+            .iter()
+            .filter(|p| p.status == PendingStatus::Broadcast)
+            .collect();
+        let mut own: HashSet<Hash32> = HashSet::new();
+        loop {
+            let before = own.len();
+            for p in &pending {
+                if own.contains(&p.txid) {
+                    continue;
+                }
+                let own_funds = p.tx.inputs.iter().all(|i| {
+                    outputs
+                        .get(i)
+                        .is_some_and(|o| matches!(o.owner, Owner::Key(_)))
+                        || (own.contains(&i.txid)
+                            && pending.iter().any(|q| {
+                                q.txid == i.txid
+                                    && matches!(
+                                        q.tx.outputs.get(i.index as usize),
+                                        Some(TxOut::Pay { commitment, .. })
+                                            if w.is_own_key_address(commitment)
+                                    )
+                            }))
+                });
+                if own_funds {
+                    own.insert(p.txid);
+                }
+            }
+            if own.len() == before {
+                break;
+            }
+        }
+        let spent = self.spent_by_pending();
         let mut out = Vec::new();
-        for p in w.pending() {
-            if p.status != PendingStatus::Broadcast {
-                continue;
-            }
-            let own_funds = p.tx.inputs.iter().all(|i| {
-                outputs
-                    .get(i)
-                    .is_some_and(|o| matches!(o.owner, Owner::Key(_)))
-            });
-            if !own_funds {
-                continue;
-            }
+        for p in pending.iter().filter(|p| own.contains(&p.txid)) {
             for (i, o) in p.tx.outputs.iter().enumerate() {
                 if let TxOut::Pay { value, commitment } = o
                     && w.is_own_key_address(commitment)
+                    && !spent.contains(&OutPoint {
+                        txid: p.txid,
+                        index: i as u32,
+                    })
                 {
                     out.push((p.txid, i as u32, *commitment, *value));
                 }

@@ -903,9 +903,18 @@ fn run_story() -> Outcome {
         node.stop();
         node = Node::start(&work, "node", p2p, node_api, &[]);
         let step = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            // Thirteen poll intervals for the daemon to notice.
-            std::thread::sleep(Duration::from_secs(4));
-            let in_pool_after = node.client().tx(&id).ok().flatten().is_some();
+            // The daemon asks every RESUBMIT_EVERY (5 s); a loaded machine
+            // needs a few rounds.
+            let deadline = Instant::now() + Duration::from_secs(30);
+            let in_pool_after = loop {
+                if node.client().tx(&id).ok().flatten().is_some() {
+                    break true;
+                }
+                if Instant::now() >= deadline {
+                    break false;
+                }
+                std::thread::sleep(Duration::from_millis(300));
+            };
             let mut miner2 =
                 Miner::start_pair(&work, "miner2", &node.url(), &mining_a, &mining_b, 3);
             miner2.mine(&node, 3);
@@ -1104,7 +1113,7 @@ fn a_transaction_the_node_forgot_is_sent_again() {
     );
     assert!(
         o.restart_confirmations >= 1,
-        "the node restarted with the daemon's transaction in its pool. Four seconds (thirteen poll intervals) later the node had it again: {}. \
+        "the node restarted with the daemon's transaction in its pool. Within thirty seconds the node had it again: {}. \
          Three blocks later the daemon reports {} confirmations, the node knows the transaction: {}, and {} output(s) of the wallet are listed as not spendable.",
         o.restart_in_pool_after,
         o.restart_confirmations,
