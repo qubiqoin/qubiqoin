@@ -394,10 +394,10 @@ mod tests {
         for phrase in ["coming soon", "data-tab=\"swap\"", "data-tab=\"market\""] {
             assert!(!html.contains(phrase) && !js.contains(phrase), "{phrase}");
         }
-        // No fiat value anywhere; the price is said to be forming.
+        // No fiat value and no price anywhere: there is no market.
         for sign in ["usd", "eur", "$ "] {
             assert!(!js.contains(&format!("\"{sign}")), "{sign}");
         }
-        assert!(js.contains("price forming"));
+        assert!(js.contains("in qbq only") && !js.contains("price forming"));
     }
 }

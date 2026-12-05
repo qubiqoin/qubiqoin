@@ -155,7 +155,7 @@ export function buildViews(c) {
       h("div", null,
         h("span", { class: "t-label", text: "Available to spend" }),
         h("p", { class: "figure lg" }, h("span", { id: "ovAvail", text: "0.00" }), h("span", { class: "unit", text: "QBQ" })),
-        h("div", { class: "hero-sub" }, h("span", { class: "tag accent", text: "Price forming" }), h("span", { class: "faint", id: "ovPrice", text: "There is no reference price yet, so no value in any other currency is shown." })),
+        h("div", { class: "hero-sub" }, h("span", { class: "faint", id: "ovPrice", text: "Amounts are in QBQ only; the wallet shows no value in any other currency." })),
         h("div", { class: "hero-acts" }, button("Send", { kind: "btn-primary", icon: "send", on: () => go("send") }), button("Receive", { icon: "receive", on: () => go("receive") }), button("History", { icon: "history", on: () => go("history") }))),
       c.emblem("lg"))),
     h("div", { class: "grid-4" },
@@ -597,7 +597,7 @@ export function buildViews(c) {
         h("div", { class: "table-wrap" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Period" }), h("th", { class: "num", text: "Expected QBQ" }), h("th", { class: "num", text: "9 times in 10" }), h("th", { class: "num", text: "Shares" }))),
           h("tbody", null, line("Day", e.periods.day), line("Week", e.periods.week), line("Month", e.periods.month)))),
         h("p", { class: "faint", text: "A statistical expectation at today's difficulty and reward, not a promise: your hashrate, the network's hashrate and fees all change. The same calculator as on qubiqoin.com." + (s.app.devnet ? " On Devnet these are test coins without value, and one computer is the whole network." : "") }),
-        h("p", { class: "faint", text: "Price forming: no value in another currency is shown until a reference price exists." })];
+        h("p", { class: "faint", text: "Amounts are in QBQ only; no value in another currency is shown." })];
     });
   };
 
