@@ -1,0 +1,88 @@
+# One QUBIQOIN full node (a DNA), the way a server would run it.
+#
+#   docker compose -f deploy/docker/compose.node.yml up -d
+#   docker compose -f deploy/docker/compose.node.yml logs -f
+#   docker compose -f deploy/docker/compose.node.yml down      # keeps the data
+#
+# MAINNET HAS NOT LAUNCHED. With the defaults below the node is told to run
+# mainnet, refuses ("QUBIQOIN has not been launched", exit status 2), and
+# Docker starts it again and again, each time with the same refusal. Until
+# launch, run it only on a development network:
+#
+#   QUBIQOIN_NETWORK=devnet QUBIQOIN_P2P_PORT=42333 QUBIQOIN_API_PORT=42334 \
+#   QUBIQOIN_EXTRA_ARGS="--no-seeds --allow-private-peers" \
+#   QUBIQOIN_P2P_BIND=127.0.0.1 \
+#   docker compose -f deploy/docker/compose.node.yml up -d
+#
+# What is reachable:
+#   * P2P (40333/tcp on mainnet) on every address of the host: other nodes
+#     connect here. Open it in the firewall.
+#   * The API (40334/tcp on mainnet) on 127.0.0.1 of the host ONLY. Do not
+#     change that binding to 0.0.0.0: put a reverse proxy in front of it if
+#     the API must be public.
+#
+# About the API through the published port: inside the container the node
+# listens on 0.0.0.0 (Docker cannot forward to a container's loopback), so a
+# request from the host arrives from the Docker bridge address, not from
+# loopback. The node then treats it as a remote client: the per-client rate
+# limits apply and /v1/node/self answers 404. `docker exec <container>
+# qubiqoin-healthcheck --print /v1/node/self` asks from inside.
+#
+# Settings (environment variables or an env file given with --env-file):
+#   QUBIQOIN_IMAGE      image to run                  qubiqoin:0.1.0
+#   QUBIQOIN_NETWORK    mainnet | testnet | devnet    mainnet
+#   QUBIQOIN_P2P_PORT   P2P port                      40333
+#   QUBIQOIN_API_PORT   API port                      40334
+#   QUBIQOIN_P2P_BIND   host address for P2P          0.0.0.0
+#   QUBIQOIN_MODE       full | archive | pruned       full
+#   QUBIQOIN_EXTRA_ARGS further qubiqoind arguments   (none)
+#   QUBIQOIN_CPUS       CPU limit                     4
+#   QUBIQOIN_MEMORY     memory limit                  4g
+#   QUBIQOIN_NAME       container name; the volume
+#                       is <name>-data                qubiqoin-node
+
+name: ${QUBIQOIN_NAME:-qubiqoin-node}
+
+services:
+  node:
+    image: ${QUBIQOIN_IMAGE:-qubiqoin:0.1.0}
+    container_name: ${QUBIQOIN_NAME:-qubiqoin-node}
+    restart: unless-stopped
+    # One string: Compose splits it into words, so QUBIQOIN_EXTRA_ARGS may
+    # hold several arguments or none.
+    command: >-
+      --network ${QUBIQOIN_NETWORK:-mainnet}
+      --listen 0.0.0.0:${QUBIQOIN_P2P_PORT:-40333}
+      --rpc 0.0.0.0:${QUBIQOIN_API_PORT:-40334}
+      --mode ${QUBIQOIN_MODE:-full}
+      ${QUBIQOIN_EXTRA_ARGS:-}
+    ports:
+      - "${QUBIQOIN_P2P_BIND:-0.0.0.0}:${QUBIQOIN_P2P_PORT:-40333}:${QUBIQOIN_P2P_PORT:-40333}/tcp"
+      - "127.0.0.1:${QUBIQOIN_API_PORT:-40334}:${QUBIQOIN_API_PORT:-40334}/tcp"
+    volumes:
+      - data:/var/lib/qubiqoin
+    # The node writes to its volume and nowhere else.
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # SIGTERM: the node saves its peer book, closes the database, exits 0.
+    stop_signal: SIGTERM
+    stop_grace_period: 90s
+    cpus: ${QUBIQOIN_CPUS:-4}
+    mem_limit: ${QUBIQOIN_MEMORY:-4g}
+    pids_limit: 512
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+volumes:
+  data:
+    name: ${QUBIQOIN_NAME:-qubiqoin-node}-data

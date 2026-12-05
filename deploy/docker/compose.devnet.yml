@@ -1,0 +1,126 @@
+# A private four-node QUBIQOIN development network with one CPU miner, for
+# testing on one machine. Devnet coins have no value.
+#
+#   docker build -f deploy/docker/Dockerfile -t qubiqoin:0.1.0 .
+#   docker compose -f deploy/docker/compose.devnet.yml up -d
+#   docker exec qbq-dn-node1 qubiqoin-healthcheck --print /v1/info
+#   docker compose -f deploy/docker/compose.devnet.yml logs -f miner
+#   docker compose -f deploy/docker/compose.devnet.yml down -v
+#
+# Nothing here touches a public network:
+#   * the network is `internal`: no route to the host's network or beyond;
+#   * every node runs with --no-seeds;
+#   * no port is published on the host. Each node's API stays on the
+#     loopback of its own container; talk to it with `docker exec`.
+#
+# node1 is the node the others are given. node3 and node4 also name a second
+# peer, so the network survives the loss of node1.
+#
+# The miner shares node1's network namespace, so it reaches the node's API
+# on 127.0.0.1 exactly as a miner on the same computer does. Its payout
+# address is derived from a public label and has no key: what it mines can
+# never be spent. Put your own devnet address in QUBIQOIN_MINER_ADDRESS to
+# change that.
+#
+# tools/devnet/docker_net.py drives this file through a partition, a hard
+# kill and the loss of node1; see docs/evidence/linux-devnet.md.
+#
+# A second devnet beside the first: give it other names with
+# QUBIQOIN_DEVNET_PREFIX (containers and volumes, default qbq-dn) and
+# QUBIQOIN_DEVNET_NETWORK (default qbq-devnet), and another project name
+# (docker compose -p).
+
+name: qbq-devnet
+
+x-node: &node
+  image: ${QUBIQOIN_IMAGE:-qubiqoin:0.1.0}
+  restart: "no"
+  networks: [devnet]
+  cpus: 2
+  mem_limit: 1g
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  stop_grace_period: 30s
+  healthcheck:
+    test: ["CMD", "qubiqoin-healthcheck"]
+    interval: 5s
+    timeout: 5s
+    retries: 3
+    start_period: 10s
+
+services:
+  node1:
+    <<: *node
+    container_name: ${QUBIQOIN_DEVNET_PREFIX:-qbq-dn}-node1
+    hostname: node1
+    command: ["--network", "devnet", "--no-seeds", "--allow-private-peers"]
+    volumes: ["node1:/var/lib/qubiqoin"]
+
+  node2:
+    <<: *node
+    container_name: ${QUBIQOIN_DEVNET_PREFIX:-qbq-dn}-node2
+    hostname: node2
+    command: ["--network", "devnet", "--no-seeds", "--allow-private-peers",
+              "--peer", "node1:42333"]
+    volumes: ["node2:/var/lib/qubiqoin"]
+    depends_on: [node1]
+
+  node3:
+    <<: *node
+    container_name: ${QUBIQOIN_DEVNET_PREFIX:-qbq-dn}-node3
+    hostname: node3
+    command: ["--network", "devnet", "--no-seeds", "--allow-private-peers",
+              "--peer", "node1:42333", "--peer", "node2:42333"]
+    volumes: ["node3:/var/lib/qubiqoin"]
+    depends_on: [node1]
+
+  node4:
+    <<: *node
+    container_name: ${QUBIQOIN_DEVNET_PREFIX:-qbq-dn}-node4
+    hostname: node4
+    command: ["--network", "devnet", "--no-seeds", "--allow-private-peers",
+              "--peer", "node1:42333", "--peer", "node3:42333"]
+    volumes: ["node4:/var/lib/qubiqoin"]
+    depends_on: [node1]
+
+  miner:
+    image: ${QUBIQOIN_IMAGE:-qubiqoin:0.1.0}
+    container_name: ${QUBIQOIN_DEVNET_PREFIX:-qbq-dn}-miner
+    restart: "no"
+    # node1's network namespace: the node's API is this container's 127.0.0.1.
+    network_mode: "service:node1"
+    depends_on:
+      node1:
+        condition: service_healthy
+    # The miner has no signal handler, and process 1 of a container ignores
+    # signals it does not handle. With an init process in front, `docker
+    # stop` ends the miner at once (exit status 143) instead of after the
+    # grace period.
+    init: true
+    entrypoint: ["qubiqoin-miner"]
+    command: ["--node", "http://127.0.0.1:42334",
+              "--address", "${QUBIQOIN_MINER_ADDRESS:-dqbq1qvqdvzn2xfdn9ya5l3f2ewkadhlgwy0txhwxgz2s79js8fz2r25gs7ck39s}",
+              "--backend", "cpu", "--threads", "${QUBIQOIN_MINER_THREADS:-2}", "--json"]
+    cpus: ${QUBIQOIN_MINER_CPUS:-2}
+    mem_limit: 512m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    healthcheck:
+      disable: true
+
+networks:
+  devnet:
+    name: ${QUBIQOIN_DEVNET_NETWORK:-qbq-devnet}
+    internal: true
+
+volumes:
+  node1:
+    name: ${QUBIQOIN_DEVNET_PREFIX:-qbq-dn}-node1
+  node2:
+    name: ${QUBIQOIN_DEVNET_PREFIX:-qbq-dn}-node2
+  node3:
+    name: ${QUBIQOIN_DEVNET_PREFIX:-qbq-dn}-node3
+  node4:
+    name: ${QUBIQOIN_DEVNET_PREFIX:-qbq-dn}-node4
