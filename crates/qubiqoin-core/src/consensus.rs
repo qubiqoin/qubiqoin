@@ -73,7 +73,8 @@ pub trait StateView: RewardView {
 pub struct ParentContext<'a> {
     pub parent: &'a BlockHeader,
     /// (timestamp, difficulty) of recent blocks ending with the parent, oldest first.
-    /// It must hold the last 91 blocks (or all of them on a shorter chain).
+    /// It must hold at least the last 11 blocks (or all of them on a shorter
+    /// chain); nodes hand in the last `WINDOW + 1` (`difficulty::WINDOW`).
     pub history: &'a [(u64, u128)],
     /// MMR root over all blocks up to and including the parent.
     pub mmr_root: Hash32,
@@ -138,6 +139,9 @@ pub fn check_header(
     now: u64,
 ) -> Result<()> {
     let bad = |m| Err(CoreError::Invalid(m));
+    // Specification section 2: no header is valid under parameters that are
+    // not a QUBIQOIN network (an initial difficulty below the minimum).
+    p.validate()?;
     if !h.version_is_valid() {
         return bad("unsupported header version");
     }
@@ -147,11 +151,14 @@ pub fn check_header(
     if h.timestamp <= median_time_past(ctx.history) {
         return bad("timestamp not after median time past");
     }
-    // Specification section 8.4: a history in which making the timestamps
-    // strictly increasing overflows u64 is invalid (it cannot occur on a
-    // valid chain); it is rejected rather than wrapped.
+    // Rule 2a (decision 0004): without it timestamps could lower the difficulty.
+    if h.timestamp < ctx.parent.timestamp {
+        return bad("timestamp below the parent's");
+    }
+    // Specification section 8.4: a history whose parent is dated before the
+    // grandparent is invalid (rule 2a); it is rejected rather than wrapped.
     let Some(difficulty) = checked_next_difficulty(ctx.history, p.initial_difficulty) else {
-        return bad("timestamp overflow in the difficulty history");
+        return bad("difficulty history goes back in time");
     };
     if h.difficulty != difficulty {
         return bad("wrong difficulty");
@@ -1018,7 +1025,9 @@ pub fn build_template(
         filter_hash: [0; 32],
         payout_digest: [0; 32],
         miner,
-        timestamp: timestamp.max(mtp.saturating_add(1)),
+        timestamp: timestamp
+            .max(mtp.saturating_add(1))
+            .max(ctx.parent.timestamp),
         difficulty,
         nonce: 0,
     };
@@ -1063,9 +1072,13 @@ mod tests {
     fn expected_difficulty_uses_the_network_initial_difficulty() {
         let p = Network::Devnet.params();
         assert_eq!(expected_difficulty(&p, &[]), 200);
-        assert_eq!(expected_difficulty(&p, &[(0, 200); 6]), 200);
+        assert_eq!(expected_difficulty(&p, &[(0, 5); 2]), 200);
+        // From block 3: ceil(200 * 3600 / 3540) after a solve time of 0.
+        assert_eq!(expected_difficulty(&p, &[(0, 200); 6]), 204);
         let t = Network::Testnet.params();
-        assert_eq!(expected_difficulty(&t, &[(0, 5); 3]), 20_000_000);
+        assert_eq!(expected_difficulty(&t, &[(0, 5); 2]), 20_000_000);
+        // The floor: min(20,000,000, 1,000,000).
+        assert_eq!(expected_difficulty(&t, &[(0, 5); 3]), 1_000_000);
         let regular: Vec<(u64, u128)> = (0..50u64).map(|i| (i * 60, 777)).collect();
         assert_eq!(expected_difficulty(&p, &regular), 777);
     }

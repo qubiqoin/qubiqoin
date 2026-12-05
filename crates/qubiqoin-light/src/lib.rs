@@ -12,7 +12,7 @@
 //! 1. **Headers** ([`headers`]). Every header after the trusted starting
 //!    point (the genesis block, which the client computes itself) is checked
 //!    as a full node checks it: version, linkage, timestamp, the difficulty
-//!    the LWMA rule sets, proof of work, and the header MMR root. A sampled
+//!    the rule of section 8.4 sets, proof of work, and the header MMR root. A sampled
 //!    proof alone is never enough for a header the client relies on.
 //! 2. **Work claims** ([`flyclient`]). FlyClient-style sampled MMR proofs
 //!    are used only to compare the total work candidate chains claim before

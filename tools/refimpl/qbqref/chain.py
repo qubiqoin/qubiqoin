@@ -14,7 +14,7 @@ NOT checked here, by design:
 - post-quantum signatures: delegated to the ``verify_auth`` callback of
   ``validate.py``.
 
-Written from the specification text; LWMA, the reward rule and the MMR are the
+Written from the specification text; the reward rule and the MMR are the
 upstream-derived modules described in the README.
 """
 
@@ -32,7 +32,7 @@ from .header import Header, median_time_past, version_ok
 from .merkle import filter_hash, payout_digest, share_root, tx_root, witness_root
 from .mmr import mmr_root
 from .names import NameRecord
-from .params import SHARE_WINDOW, NetworkParams
+from .params import SHARE_WINDOW, NetworkParams, initial_difficulty_is_valid, min_initial_difficulty
 from .rewards import (
     Payout,
     RewardEffects,
@@ -142,7 +142,16 @@ def genesis_state(
     initial_difficulty: int,
     anchor: bytes = b"",
 ) -> ChainState:
-    """Section 13: the state after the genesis block (no coins, no names, empty pool)."""
+    """Section 13: the state after the genesis block (no coins, no names, empty pool).
+
+    Section 2: an initial difficulty below the network's minimum is refused;
+    no chain exists under such parameters.
+    """
+    if not initial_difficulty_is_valid(params, initial_difficulty):
+        raise ValidationError(
+            "params-initial-difficulty-below-minimum",
+            f"{params.name}: initial difficulty {initial_difficulty}, minimum {min_initial_difficulty(params)}",
+        )
     return ChainState(
         params=params,
         initial_difficulty=initial_difficulty,
@@ -204,6 +213,13 @@ def evaluate_block(
     their reward outputs created (section 10.1); the filter is built from the
     spent and created outputs and the payout owners (section 11).
     """
+    # Section 2: no header is valid under parameters below the minimum
+    # initial difficulty (a state can be built by hand without genesis_state).
+    if not initial_difficulty_is_valid(state.params, state.initial_difficulty):
+        raise ValidationError(
+            "params-initial-difficulty-below-minimum",
+            f"{state.params.name}: initial difficulty {state.initial_difficulty}",
+        )
     h = state.height + 1
     parent_hash = state.tip.block_hash()
     history = state.history()
@@ -298,7 +314,7 @@ def connect_block(
 ) -> Tuple[ChainState, BlockEffects]:
     """Validate ``block`` as the next block of ``state`` and return the new state.
 
-    Checks section 8.2 rules 1, 2, 4 and 5, the body rules of section 8.5, the
+    Checks section 8.2 rules 1, 2, 2a, 4 and 5, the body rules of section 8.5, the
     share rules of 8.6 except proof of work, every transaction (5.1, 5.2, 9),
     the reward and payout commitments (10), the filter commitment (11) and the
     supply invariant (10.2). Does not check rule 3 or rule 6 of 8.2.
@@ -316,6 +332,8 @@ def connect_block(
     fx = evaluate_block(state, header.miner, block.shares, block.txs, verify_auth, check_witnesses)
     if not header.timestamp > fx.mtp:
         raise ValidationError("header-timestamp-not-after-mtp", f"timestamp {header.timestamp}, mtp {fx.mtp}")
+    if header.timestamp < state.tip.timestamp:
+        raise ValidationError("header-timestamp-below-parent", f"timestamp {header.timestamp}, parent {state.tip.timestamp}")
     if header.difficulty != fx.difficulty:
         raise ValidationError("header-bad-difficulty", "difficulty must equal next_difficulty(history)")
     if bytes(header.mmr_root) != fx.mmr_root:

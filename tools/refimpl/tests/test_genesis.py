@@ -1,4 +1,4 @@
-"""Section 13 (37-part genesis commitment, genesis header) and the genesis messages of section 2."""
+"""Section 13 (38-part genesis commitment, genesis header) and the genesis messages of section 2."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from qbqref.sighash import domain
 from .util import RefTestCase, hand_h, hand_hp, le
 
 STRING = (
-    b"KryptoHash-v1|PQ-DUAL-v1:ML-DSA-87+SLH-DSA-SHAKE-256s|Policy-v1|Sighash-v1|LWMA-90|Shares-v1|QID-v1|Filter-v1"
+    b"KryptoHash-v1|PQ-DUAL-v1:ML-DSA-87+SLH-DSA-SHAKE-256s|Policy-v1|Sighash-v1|EMA-60|Shares-v1|QID-v1|Filter-v1"
 )
 
 
@@ -55,7 +55,8 @@ class GenesisPrev(RefTestCase):
             le(256, 8),  # shares per block
             le(64, 8),  # payouts per block
             le(60, 8),  # target spacing
-            le(90, 8),  # LWMA window
+            le(60, 8),  # averaging constant N
+            le(1_000_000, 16),  # minimum difficulty bound
             le(11, 8),  # median-time window
             le(300, 8),  # maximum future drift
             le(4_194_304, 8),
@@ -99,7 +100,8 @@ class GenesisPrev(RefTestCase):
             le(256, 8),
             le(64, 8),
             le(60, 8),
-            le(90, 8),
+            le(60, 8),
+            le(1_000_000, 16),
             le(11, 8),
             le(300, 8),
             le(4_194_304, 8),
@@ -126,18 +128,19 @@ class GenesisPrev(RefTestCase):
         test = genesis_parts(TESTNET, 1)
         differing = [i for i, (a, b) in enumerate(zip(main, test)) if a != b]
         # chain_id, message, network id, maturity, QID_OPEN_HEIGHT, COMMIT_MIN, PERIOD, GRACE
-        self.assertEqual(differing, [0, 1, 3, 9, 26, 27, 29, 30])
+        self.assertEqual(differing, [0, 1, 3, 9, 27, 28, 30, 31])
 
     def test_part_count_lengths_and_string(self) -> None:
         parts = genesis_parts(DEVNET, 200)
-        self.assertEqual(len(parts), 37)
-        self.assertEqual(GENESIS_PART_COUNT, 37)
-        self.assertEqual(len(labelled_genesis_parts(DEVNET, 200)), 37)
+        self.assertEqual(len(parts), 38)
+        self.assertEqual(GENESIS_PART_COUNT, 38)
+        self.assertEqual(len(labelled_genesis_parts(DEVNET, 200)), 38)
         self.assertEqual(len(parts[3]), 1)  # u8(network id)
         self.assertEqual(len(parts[5]), 16)  # u128(initial_difficulty)
         self.assertEqual([len(p) for p in parts[11:15]], [16, 8, 16, 16])
-        self.assertTrue(all(len(p) == 8 for p in parts[6:11] + parts[15:36]))
-        self.assertEqual(parts[36], STRING)
+        self.assertEqual(len(parts[19]), 16)  # u128 minimum difficulty bound
+        self.assertTrue(all(len(p) == 8 for p in parts[6:11] + parts[15:19] + parts[20:37]))
+        self.assertEqual(parts[37], STRING)
         self.assertEqual(PROTOCOL_STRING.encode("ascii"), STRING)
 
     def test_every_input_changes_the_hash(self) -> None:

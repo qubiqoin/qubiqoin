@@ -1,7 +1,7 @@
 {
   "spec": "consensus-v1",
   "generator": "tools/refimpl",
-  "description": "Section 13: genesis. genesis_prev = HP('Qubiqoin/genesis/v1', parts...) with the 37 parts listed in 'parts' in order ('part_labels' names each one). 'genesis_header' is the full 300-byte genesis header (version 1, height 0, prev = genesis_prev, mmr_root of the empty MMR, tx_root and witness_root of no leaves, share_root of no shares, filter_hash of the filter u32(0), payout_digest of no payouts, miner 0^32, nonce 0, the genesis time and the initial difficulty); 'genesis_block_hash' is its block hash, which is also chain_seed (section 8.3); 'domain' = HP('Qubiqoin/domain/v1', chain_id, genesis_block_hash). The genesis messages are those of section 2. The initial difficulty and genesis time of the 'devnet' and 'testnet' entries were given by the specification author for these vectors; the specification text itself does not state them yet (tools/refimpl/SPEC-QUESTIONS.md, Q28), so these two entries are final only if those values are. The third entry is a PLACEHOLDER ('placeholder': true): its anchor, initial difficulty and genesis time are made up and it is NOT the mainnet genesis. Conventions: byte strings are lower-case hex; u64 and u128 quantities are decimal strings; u8, u16, u32 and counts are JSON numbers.",
+  "description": "Section 13: genesis. genesis_prev = HP('Qubiqoin/genesis/v1', parts...) with the 38 parts listed in 'parts' in order ('part_labels' names each one). 'genesis_header' is the full 300-byte genesis header (version 1, height 0, prev = genesis_prev, mmr_root of the empty MMR, tx_root and witness_root of no leaves, share_root of no shares, filter_hash of the filter u32(0), payout_digest of no payouts, miner 0^32, nonce 0, the genesis time and the initial difficulty); 'genesis_block_hash' is its block hash, which is also chain_seed (section 8.3); 'domain' = HP('Qubiqoin/domain/v1', chain_id, genesis_block_hash). The genesis messages are those of section 2. The initial difficulty and genesis time of the 'devnet' and 'testnet' entries were given by the specification author for these vectors; the specification text itself does not state them yet (tools/refimpl/SPEC-QUESTIONS.md, Q28), so these two entries are final only if those values are. The third entry is a PLACEHOLDER ('placeholder': true): its anchor, initial difficulty and genesis time are made up and it is NOT the mainnet genesis. Conventions: byte strings are lower-case hex; u64 and u128 quantities are decimal strings; u8, u16, u32 and counts are JSON numbers.",
   "vectors": [
     {
       "name": "devnet",
@@ -46,7 +46,8 @@
         "u64 shares per block",
         "u64 payouts per block",
         "u64 target spacing",
-        "u64 LWMA window",
+        "u64 averaging constant N",
+        "u128 minimum difficulty bound",
         "u64 median-time window",
         "u64 maximum future drift",
         "u64 block bytes",
@@ -85,7 +86,8 @@
         "0001000000000000",
         "4000000000000000",
         "3c00000000000000",
-        "5a00000000000000",
+        "3c00000000000000",
+        "40420f00000000000000000000000000",
         "0b00000000000000",
         "2c01000000000000",
         "0000400000000000",
@@ -103,13 +105,13 @@
         "00f2052a01000000",
         "00ca9a3b00000000",
         "00e1f50500000000",
-        "4b727970746f486173682d76317c50512d4455414c2d76313a4d4c2d4453412d38372b534c482d4453412d5348414b452d323536737c506f6c6963792d76317c536967686173682d76317c4c574d412d39307c5368617265732d76317c5149442d76317c46696c7465722d7631"
+        "4b727970746f486173682d76317c50512d4455414c2d76313a4d4c2d4453412d38372b534c482d4453412d5348414b452d323536737c506f6c6963792d76317c536967686173682d76317c454d412d36307c5368617265732d76317c5149442d76317c46696c7465722d7631"
       ],
-      "genesis_prev": "627f5f07e905338f4860d906aaab89592e60485034c6b85e3534e081cdc76e13",
+      "genesis_prev": "e404a2480d8a0ccc3622831eb3248660d8729b6be34b16379f4a44c9056dbd8c",
       "genesis_header_fields": {
         "version": 1,
         "height": "0",
-        "prev": "627f5f07e905338f4860d906aaab89592e60485034c6b85e3534e081cdc76e13",
+        "prev": "e404a2480d8a0ccc3622831eb3248660d8729b6be34b16379f4a44c9056dbd8c",
         "mmr_root": "27ac109f88d292f2365d4ebd996d65ec0015503a9b2ffe9faf927352f0a309c7",
         "tx_root": "716e8a5958bd9c63c4fd08756ee7ea2c76d52be269a17047d3d7c3a6068f3018",
         "witness_root": "5369da054023b6278aaa0a4f804a4253783ddd69f478f775cf7af21888573a46",
@@ -121,10 +123,10 @@
         "difficulty": "200",
         "nonce": "0"
       },
-      "genesis_header": "010000000000000000000000627f5f07e905338f4860d906aaab89592e60485034c6b85e3534e081cdc76e1327ac109f88d292f2365d4ebd996d65ec0015503a9b2ffe9faf927352f0a309c7716e8a5958bd9c63c4fd08756ee7ea2c76d52be269a17047d3d7c3a6068f30185369da054023b6278aaa0a4f804a4253783ddd69f478f775cf7af21888573a46c92dffa28383f2b9dd424a4cff39eecd6e0a62d45378dbacb23ab09a3079d7b2f994a53b38fea7be05ed4dbbf19aa7a196f8219c2310331d279add006d97f4a9ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db00000000000000000000000000000000000000000000000000000000000000008002126b00000000c80000000000000000000000000000000000000000000000",
-      "genesis_block_hash": "fabd4908f16cc2b3d5c8003eab493f0db74f630f09eadb3539448a9a01609a37",
-      "chain_seed": "fabd4908f16cc2b3d5c8003eab493f0db74f630f09eadb3539448a9a01609a37",
-      "domain": "529767265c3c8660c5ec478db33766216649f8dc4c9468fd6440bb17c308ed5c"
+      "genesis_header": "010000000000000000000000e404a2480d8a0ccc3622831eb3248660d8729b6be34b16379f4a44c9056dbd8c27ac109f88d292f2365d4ebd996d65ec0015503a9b2ffe9faf927352f0a309c7716e8a5958bd9c63c4fd08756ee7ea2c76d52be269a17047d3d7c3a6068f30185369da054023b6278aaa0a4f804a4253783ddd69f478f775cf7af21888573a46c92dffa28383f2b9dd424a4cff39eecd6e0a62d45378dbacb23ab09a3079d7b2f994a53b38fea7be05ed4dbbf19aa7a196f8219c2310331d279add006d97f4a9ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db00000000000000000000000000000000000000000000000000000000000000008002126b00000000c80000000000000000000000000000000000000000000000",
+      "genesis_block_hash": "3f34fdb367b81939eaf93d81cfa5ca9c186974ba1f605e09bc24863f85f4d29d",
+      "chain_seed": "3f34fdb367b81939eaf93d81cfa5ca9c186974ba1f605e09bc24863f85f4d29d",
+      "domain": "593b7d7a25baa3ea15fabc855e7f39c69674b448b6d1a9d343ef60bc3ed3fbb1"
     },
     {
       "name": "testnet",
@@ -169,7 +171,8 @@
         "u64 shares per block",
         "u64 payouts per block",
         "u64 target spacing",
-        "u64 LWMA window",
+        "u64 averaging constant N",
+        "u128 minimum difficulty bound",
         "u64 median-time window",
         "u64 maximum future drift",
         "u64 block bytes",
@@ -208,7 +211,8 @@
         "0001000000000000",
         "4000000000000000",
         "3c00000000000000",
-        "5a00000000000000",
+        "3c00000000000000",
+        "40420f00000000000000000000000000",
         "0b00000000000000",
         "2c01000000000000",
         "0000400000000000",
@@ -226,13 +230,13 @@
         "00f2052a01000000",
         "00ca9a3b00000000",
         "00e1f50500000000",
-        "4b727970746f486173682d76317c50512d4455414c2d76313a4d4c2d4453412d38372b534c482d4453412d5348414b452d323536737c506f6c6963792d76317c536967686173682d76317c4c574d412d39307c5368617265732d76317c5149442d76317c46696c7465722d7631"
+        "4b727970746f486173682d76317c50512d4455414c2d76313a4d4c2d4453412d38372b534c482d4453412d5348414b452d323536737c506f6c6963792d76317c536967686173682d76317c454d412d36307c5368617265732d76317c5149442d76317c46696c7465722d7631"
       ],
-      "genesis_prev": "a4049c2b3c5c557fc8309a974435bf7af338d43e4fb8441795703e3fa1853345",
+      "genesis_prev": "2f2cb4e6adb3e8b540ff789c4886c81d020d2b7ace7565e156e5f9e994e473c0",
       "genesis_header_fields": {
         "version": 1,
         "height": "0",
-        "prev": "a4049c2b3c5c557fc8309a974435bf7af338d43e4fb8441795703e3fa1853345",
+        "prev": "2f2cb4e6adb3e8b540ff789c4886c81d020d2b7ace7565e156e5f9e994e473c0",
         "mmr_root": "27ac109f88d292f2365d4ebd996d65ec0015503a9b2ffe9faf927352f0a309c7",
         "tx_root": "716e8a5958bd9c63c4fd08756ee7ea2c76d52be269a17047d3d7c3a6068f3018",
         "witness_root": "5369da054023b6278aaa0a4f804a4253783ddd69f478f775cf7af21888573a46",
@@ -244,10 +248,10 @@
         "difficulty": "20000000",
         "nonce": "0"
       },
-      "genesis_header": "010000000000000000000000a4049c2b3c5c557fc8309a974435bf7af338d43e4fb8441795703e3fa185334527ac109f88d292f2365d4ebd996d65ec0015503a9b2ffe9faf927352f0a309c7716e8a5958bd9c63c4fd08756ee7ea2c76d52be269a17047d3d7c3a6068f30185369da054023b6278aaa0a4f804a4253783ddd69f478f775cf7af21888573a46c92dffa28383f2b9dd424a4cff39eecd6e0a62d45378dbacb23ab09a3079d7b2f994a53b38fea7be05ed4dbbf19aa7a196f8219c2310331d279add006d97f4a9ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db00000000000000000000000000000000000000000000000000000000000000008002126b00000000002d31010000000000000000000000000000000000000000",
-      "genesis_block_hash": "3170adebb44bb0474c6b9f7fa6733a80113d4920f4bbeea30ef36c6f346c79be",
-      "chain_seed": "3170adebb44bb0474c6b9f7fa6733a80113d4920f4bbeea30ef36c6f346c79be",
-      "domain": "c4a7270138f634dc30c27aceed812c25b47814ccb80cc74ad9986610d96ffb16"
+      "genesis_header": "0100000000000000000000002f2cb4e6adb3e8b540ff789c4886c81d020d2b7ace7565e156e5f9e994e473c027ac109f88d292f2365d4ebd996d65ec0015503a9b2ffe9faf927352f0a309c7716e8a5958bd9c63c4fd08756ee7ea2c76d52be269a17047d3d7c3a6068f30185369da054023b6278aaa0a4f804a4253783ddd69f478f775cf7af21888573a46c92dffa28383f2b9dd424a4cff39eecd6e0a62d45378dbacb23ab09a3079d7b2f994a53b38fea7be05ed4dbbf19aa7a196f8219c2310331d279add006d97f4a9ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db00000000000000000000000000000000000000000000000000000000000000008002126b00000000002d31010000000000000000000000000000000000000000",
+      "genesis_block_hash": "4071a209c93c03e0ab93a730e29e0e33fedddc4650fa0c7cd8ad728c74ec57f2",
+      "chain_seed": "4071a209c93c03e0ab93a730e29e0e33fedddc4650fa0c7cd8ad728c74ec57f2",
+      "domain": "523dc1fbbbbebc74cfde5661e5cd4ac03e8952d96d124f0fe131e57550046170"
     },
     {
       "name": "mainnet-like-PLACEHOLDER-made-up-anchor",
@@ -292,7 +296,8 @@
         "u64 shares per block",
         "u64 payouts per block",
         "u64 target spacing",
-        "u64 LWMA window",
+        "u64 averaging constant N",
+        "u128 minimum difficulty bound",
         "u64 median-time window",
         "u64 maximum future drift",
         "u64 block bytes",
@@ -331,7 +336,8 @@
         "0001000000000000",
         "4000000000000000",
         "3c00000000000000",
-        "5a00000000000000",
+        "3c00000000000000",
+        "40420f00000000000000000000000000",
         "0b00000000000000",
         "2c01000000000000",
         "0000400000000000",
@@ -349,13 +355,13 @@
         "00f2052a01000000",
         "00ca9a3b00000000",
         "00e1f50500000000",
-        "4b727970746f486173682d76317c50512d4455414c2d76313a4d4c2d4453412d38372b534c482d4453412d5348414b452d323536737c506f6c6963792d76317c536967686173682d76317c4c574d412d39307c5368617265732d76317c5149442d76317c46696c7465722d7631"
+        "4b727970746f486173682d76317c50512d4455414c2d76313a4d4c2d4453412d38372b534c482d4453412d5348414b452d323536737c506f6c6963792d76317c536967686173682d76317c454d412d36307c5368617265732d76317c5149442d76317c46696c7465722d7631"
       ],
-      "genesis_prev": "747f6062abba6049c6bee876e6ed23b70ed0744dd01489ff1051bce4f8eee6cf",
+      "genesis_prev": "b956f5a1869de27947c3e49459548e823efb3f621830f71ae80eef9044125292",
       "genesis_header_fields": {
         "version": 1,
         "height": "0",
-        "prev": "747f6062abba6049c6bee876e6ed23b70ed0744dd01489ff1051bce4f8eee6cf",
+        "prev": "b956f5a1869de27947c3e49459548e823efb3f621830f71ae80eef9044125292",
         "mmr_root": "27ac109f88d292f2365d4ebd996d65ec0015503a9b2ffe9faf927352f0a309c7",
         "tx_root": "716e8a5958bd9c63c4fd08756ee7ea2c76d52be269a17047d3d7c3a6068f3018",
         "witness_root": "5369da054023b6278aaa0a4f804a4253783ddd69f478f775cf7af21888573a46",
@@ -367,10 +373,10 @@
         "difficulty": "1000000000",
         "nonce": "0"
       },
-      "genesis_header": "010000000000000000000000747f6062abba6049c6bee876e6ed23b70ed0744dd01489ff1051bce4f8eee6cf27ac109f88d292f2365d4ebd996d65ec0015503a9b2ffe9faf927352f0a309c7716e8a5958bd9c63c4fd08756ee7ea2c76d52be269a17047d3d7c3a6068f30185369da054023b6278aaa0a4f804a4253783ddd69f478f775cf7af21888573a46c92dffa28383f2b9dd424a4cff39eecd6e0a62d45378dbacb23ab09a3079d7b2f994a53b38fea7be05ed4dbbf19aa7a196f8219c2310331d279add006d97f4a9ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db000000000000000000000000000000000000000000000000000000000000000000d2496b0000000000ca9a3b0000000000000000000000000000000000000000",
-      "genesis_block_hash": "d85ce577f9ec6ab9ab6ca71bfcab09fc2374c052d09a7cb5dde87a030e428727",
-      "chain_seed": "d85ce577f9ec6ab9ab6ca71bfcab09fc2374c052d09a7cb5dde87a030e428727",
-      "domain": "12bfc9151649b86e834c1e4812ac10716d367ad426989c51d5e15667380dce7f"
+      "genesis_header": "010000000000000000000000b956f5a1869de27947c3e49459548e823efb3f621830f71ae80eef904412529227ac109f88d292f2365d4ebd996d65ec0015503a9b2ffe9faf927352f0a309c7716e8a5958bd9c63c4fd08756ee7ea2c76d52be269a17047d3d7c3a6068f30185369da054023b6278aaa0a4f804a4253783ddd69f478f775cf7af21888573a46c92dffa28383f2b9dd424a4cff39eecd6e0a62d45378dbacb23ab09a3079d7b2f994a53b38fea7be05ed4dbbf19aa7a196f8219c2310331d279add006d97f4a9ad27aa2b0bf1f129ff68613d3345e2e50fafa96998df782a4545501f257ea3db000000000000000000000000000000000000000000000000000000000000000000d2496b0000000000ca9a3b0000000000000000000000000000000000000000",
+      "genesis_block_hash": "f82788fc59b96d245de1eec783f1d4bac2f07f644be0cbd0bc4e6bb728159cef",
+      "chain_seed": "f82788fc59b96d245de1eec783f1d4bac2f07f644be0cbd0bc4e6bb728159cef",
+      "domain": "4308b72e5e1b0d550866b0a1fbe3c531b18b519121f2835a477df35b198250e2"
     }
   ]
 }

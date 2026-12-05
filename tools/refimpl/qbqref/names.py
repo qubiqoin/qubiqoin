@@ -35,15 +35,19 @@ __all__ = [
 ]
 
 
-def commit_hash(name: bytes, salt: bytes, commitment: bytes) -> bytes:
-    """Section 9.3: ``HP("Qubiqoin/qid/commit/v1", name, salt, commitment)``.
+def commit_hash(name: bytes, salt: bytes, owner: bytes, target: bytes, committer: bytes) -> bytes:
+    """Section 9.3: ``HP("Qubiqoin/qid/commit/v1", name, salt, owner, target, committer)``.
 
-    ``salt`` and ``commitment`` are those of the NAME output that will register
-    the name; ``commitment`` is the owner's policy commitment.
+    The pre-commitment of one registration. ``name``, ``salt``, ``owner`` and
+    ``target`` are the name, the salt, the ``commitment`` and the ``target`` of
+    the NAME output that will register the name. ``committer`` is the
+    ``commitment`` of the NAME_COMMIT output that publishes this hash: the
+    policy that controls that output.
     """
-    if len(salt) != 32 or len(commitment) != 32:
-        raise SpecError("bad-field", "salt and commitment must be 32 bytes")
-    return HP(TAG_QID_COMMIT, bytes(name), bytes(salt), bytes(commitment))
+    for label, value in (("salt", salt), ("owner", owner), ("target", target), ("committer", committer)):
+        if len(value) != 32:
+            raise SpecError("bad-field", f"{label} must be 32 bytes")
+    return HP(TAG_QID_COMMIT, bytes(name), bytes(salt), bytes(owner), bytes(target), bytes(committer))
 
 
 def name_fee_for_length(name_len: int) -> int:
@@ -155,11 +159,15 @@ def apply_name_rules(
             raise ValidationError("register-spends-live-record", repr(live_spent[0]))
         if out.salt is None:
             raise ValidationError("name-salt-mismatch", "REGISTER carries a salt")
-        expected = commit_hash(name, out.salt, out.commitment)
+        # A spent NAME_COMMIT output C matches when it committed to exactly
+        # this registration under its own controlling commitment:
+        # C.commit_hash == HP(tag, name, salt, commitment, target, C.commitment).
         ages = [
             height - s.created_height
             for s in spent
-            if isinstance(s.output, NameCommitOut) and bytes(s.output.commit_hash) == expected
+            if isinstance(s.output, NameCommitOut)
+            and bytes(s.output.commit_hash)
+            == commit_hash(name, out.salt, out.commitment, out.target, s.output.commitment)
         ]
         if not ages:
             raise ValidationError("register-no-matching-commit", "no input spends a matching NAME_COMMIT")

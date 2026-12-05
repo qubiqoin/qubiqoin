@@ -34,10 +34,10 @@ tools/refimpl/
     namesyntax.py    name syntax (section 9.1)
     names.py         commit hash, name fees, state-transition rules (section 9)
     rewards.py       subsidy, issued, mul_div, reward application, payout outpoints (section 10)
-    difficulty.py    LWMA-1 (section 8.4)
+    difficulty.py    relative EMA, written from the text (section 8.4, decision 0004)
     mmr.py           header MMR (section 8.2.1)
     filter.py        SipHash-2-4, Golomb-Rice, compact block filter (section 11)
-    genesis.py       37-part genesis prev and genesis header (section 13)
+    genesis.py       38-part genesis prev and genesis header (section 13)
     validate.py      transaction validation against an in-memory UTXO map (5.1, 5.2, with 9)
     synthetic.py     TEST-ONLY deterministic keys, hashes and stub "signatures"
     errors.py        DecodeError / ValidationError with stable rejection codes
@@ -67,11 +67,14 @@ epoch seeds and verify results as known answers for `HP` and for the
 little-endian target comparison of section 8.3; without the file those two
 tests are skipped.
 
-The two upstream-derived parts that the specification now writes out in
-full are also checked against the **text**: `tests/test_mmr.py` has a second
-MMR written sentence by sentence from section 8.2.1, and
-`tests/test_difficulty.py` a second LWMA written step by step from section
-8.4. Both agree with the ported code.
+The upstream-derived MMR, which the specification now writes out in full,
+is also checked against the **text**: `tests/test_mmr.py` has a second MMR
+written sentence by sentence from section 8.2.1. The difficulty rule of
+section 8.4 is not upstream's (decision 0004); `difficulty.py` was written
+from the text alone, `tests/test_difficulty.py` checks it against a second
+formulation with exact fractions and against every proposal-A vector of
+`docs/research/difficulty-adjustment-vectors.json`, and `gen_vectors.py`
+repeats that cross-check before it writes `ref-difficulty.json`.
 
 ## Regenerating the vectors
 
@@ -143,7 +146,6 @@ upstream" and does not give the integer behaviour in full:
 
 | Part | Module | Upstream file consulted |
 |---|---|---|
-| LWMA-1 difficulty (8.4) | `difficulty.py` | `krypton-core/src/difficulty.rs` |
 | subsidy, issued, `mul_div`, reward application (10) | `rewards.py` | `emission.rs`, `reward.rs` |
 | header MMR (8.2 rule 5) | `mmr.py` | `mmr.rs` |
 | integer coding conventions | `codec.py` | `codec.rs` (read; the module was written from section 1) |

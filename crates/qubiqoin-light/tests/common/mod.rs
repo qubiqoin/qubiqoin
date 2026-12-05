@@ -19,7 +19,7 @@
 #![allow(dead_code)]
 
 use qubiqoin_core::consensus::expected_difficulty;
-use qubiqoin_core::names::commit_hash;
+use qubiqoin_core::names::registration_commit_hash;
 use qubiqoin_core::params::{ChainParams, Checkpoint};
 use qubiqoin_core::testutil::{SpendInput, build_signed_tx, pay, unsigned_tx, wallet};
 use qubiqoin_core::tx::{NameOp, OutPoint, Transaction, TxOut};
@@ -44,7 +44,7 @@ pub const EXPIRY: u64 = REGISTER_HEIGHT + 60;
 pub const LAST_LIVE: u64 = EXPIRY + 20;
 pub const TIP: u64 = 100;
 /// Every block of the fixture has the devnet initial difficulty (blocks are
-/// dated 60 seconds apart, so the LWMA rule keeps it).
+/// dated 60 seconds apart, so the rule of section 8.4 keeps it).
 pub const DIFFICULTY: u128 = 200;
 
 pub struct Fixture {
@@ -141,7 +141,7 @@ fn build() -> Fixture {
         TxOut::NameCommit {
             value: 3 * COIN,
             commitment: a,
-            commit_hash: commit_hash(NAME, &SALT, &a),
+            commit_hash: registration_commit_hash(NAME, &SALT, &a, &TARGET_1, &a),
         },
         pay(COIN, b),
         pay(total - 4 * COIN - FEE, m),
@@ -269,7 +269,7 @@ pub enum Fake {
     /// mined.
     Unworked,
     /// Difficulty 1 (so any nonce is "proof of work"); the tip has the
-    /// difficulty the LWMA rule gives after the made-up headers, and is
+    /// difficulty the rule of section 8.4 gives after the made-up headers, and is
     /// mined for it.
     Cheap,
 }

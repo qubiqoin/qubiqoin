@@ -8,7 +8,7 @@
 use crate::chain::Chain;
 use crate::tables::{BytesDef, U64Def};
 use crate::types::*;
-use qubiqoin_core::names::commit_hash;
+use qubiqoin_core::names::registration_commit_hash;
 use qubiqoin_core::testutil::{MemChain, SpendInput, build_signed_tx, pay, unsigned_tx, wallet};
 use qubiqoin_core::tx::NameOp;
 use qubiqoin_core::{Block, BlockHeader, Hash32, Network, OutPoint, Transaction, TxOut};
@@ -103,8 +103,8 @@ pub fn mine_next(c: &Chain, ts_offset: u64) -> Block {
     mine_with(c, owner(1), vec![], vec![], ts_offset)
 }
 
-/// Mines `n` blocks on `c` with `spacing` seconds between them (360 s lowers the
-/// difficulty as fast as the difficulty rule allows).
+/// Mines `n` blocks on `c` with `spacing` seconds between them (3,660 s halves the
+/// difficulty with every block, section 8.4).
 pub fn mine_run(c: &Chain, n: usize, spacing: u64) -> Vec<Block> {
     (0..n)
         .map(|_| {
@@ -245,7 +245,7 @@ fn build_scenario() -> Scenario {
     let commit = |value: u64, salt: &[u8; 32], who: &Hash32| TxOut::NameCommit {
         value,
         commitment: m,
-        commit_hash: commit_hash(NAME, salt, who),
+        commit_hash: registration_commit_hash(NAME, salt, who, who, &m),
     };
     let register = |value_in: u64, salt: [u8; 32], who: Hash32| {
         vec![

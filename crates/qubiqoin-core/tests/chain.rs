@@ -1320,13 +1320,26 @@ fn header_rules() {
         remined(&|b| b.header.prev[5] ^= 1).map(|_| ()),
         inv("header does not extend its parent")
     );
-    // Timestamp: strictly after the median of the last eleven.
+    // Timestamp: strictly after the median of the last eleven (rule 2) and
+    // not below the parent's (rule 2a).
     let mtp = chain.mtp();
+    let parent = chain.tip().timestamp;
+    assert!(parent > mtp + 1);
     assert_eq!(
         remined(&|b| b.header.timestamp = mtp).map(|_| ()),
         inv("timestamp not after median time past")
     );
-    assert!(remined(&|b| b.header.timestamp = mtp + 1).is_ok());
+    assert_eq!(
+        remined(&|b| b.header.timestamp = mtp + 1).map(|_| ()),
+        inv("timestamp below the parent's")
+    );
+    assert_eq!(
+        remined(&|b| b.header.timestamp = parent - 1).map(|_| ()),
+        inv("timestamp below the parent's")
+    );
+    // The same timestamp as the parent's is valid (with the difficulty that
+    // solve time of 0 gives the following block).
+    assert!(remined(&|b| b.header.timestamp = parent).is_ok());
     // The largest timestamp is "too early" like any other future one, at any
     // realistic clock; with the clock at the end of time it is a valid block.
     let mut last = good.clone();
@@ -1343,23 +1356,18 @@ fn header_rules() {
     let mut end = chain.clone();
     let fx = end.check_at(&last, u64::MAX - 300).unwrap();
     end.apply(&last.header, &fx).unwrap();
-    // Its child is still fine (the maximum is the newest history entry) ...
-    let mut child = end
-        .template(a, vec![], vec![], good.header.timestamp + 60)
-        .unwrap();
-    end.mine(&mut child.header);
-    let fx = end.check_at(&child, u64::MAX).unwrap();
-    end.apply(&child.header, &fx).unwrap();
-    // ... but for the grandchild `t + 1` overflows inside the difficulty
-    // calculation: such a history is invalid, not wrapped around.
-    let mut grandchild = end
-        .template(a, vec![], vec![], good.header.timestamp + 120)
-        .unwrap();
-    end.mine(&mut grandchild.header);
-    assert_eq!(
-        end.check_at(&grandchild, u64::MAX).map(|_| ()),
-        inv("timestamp overflow in the difficulty history")
-    );
+    // Its descendants can only repeat that timestamp (rule 2a; the template
+    // raises the requested one), and they are valid: the difficulty reads
+    // a solve time of 0, nothing overflows.
+    for _ in 0..2 {
+        let mut child = end
+            .template(a, vec![], vec![], good.header.timestamp + 60)
+            .unwrap();
+        assert_eq!(child.header.timestamp, u64::MAX);
+        end.mine(&mut child.header);
+        let fx = end.check_at(&child, u64::MAX).unwrap();
+        end.apply(&child.header, &fx).unwrap();
+    }
     // Difficulty.
     assert_eq!(
         remined(&|b| b.header.difficulty -= 1).map(|_| ()),

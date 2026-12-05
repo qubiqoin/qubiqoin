@@ -285,6 +285,13 @@ pub fn verify_flyclient(
             if h.prev != pr_hash || pr.height.checked_add(1) != Some(h.height) {
                 return bad("recent headers do not link".into());
             }
+            // Rule 2a of section 8.2.
+            if h.timestamp < pr.timestamp {
+                return bad(format!(
+                    "recent header {} is dated before its parent",
+                    h.height
+                ));
+            }
             if (complete || history.len() > WINDOW)
                 && h.difficulty != expected_difficulty(params, &history)
             {

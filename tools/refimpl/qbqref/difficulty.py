@@ -1,72 +1,92 @@
-"""LWMA-1 difficulty adjustment (section 8.4).
+"""Difficulty (section 8.4): a relative exponential moving average.
 
-INDEPENDENCE NOTE: this module was first written as a port of the upstream
-source (krypton-core ``difficulty.rs``), read-only, because the first draft
-of section 8.4 did not give the integer behaviour in full. The revised
-section 8.4 writes it out step by step (sum over ``i = 1..n``, saturating sum
-and products, rejection of a timestamp overflow); the code was checked
-against that text (tests/test_difficulty.py ``by_the_text``) and matches it.
+Written from the text of section 8.4 (decision 0004), not from the simulator
+or the Rust code. Target spacing ``T = 60``, averaging constant ``N = 60``:
 
-Target spacing ``T = 60``, window ``N = 90``, minimum difficulty 1.
+- blocks 1 and 2 (a history of fewer than 3 entries): the initial difficulty;
+- otherwise ``next = ceil(D * 3600 / (3540 + s))`` limited to
+  ``[F, 2^128 - 1]``, with ``D`` the parent's difficulty,
+  ``s = parent.timestamp - grandparent.timestamp`` and
+  ``F = MIN_INITIAL_DIFFICULTY`` if ``initial >= MIN_INITIAL_DIFFICULTY``, else 1.
+
+A history with ``s < 0`` is invalid (rule 2a of section 8.2 rules it out on a
+valid chain). ``next_difficulty_u128`` performs the split division of the
+text in arithmetic that never exceeds 128 bits; ``next_difficulty`` uses
+unbounded integers and is the definition. The tests require both to agree.
 """
 
 from __future__ import annotations
 
-from typing import Sequence, Tuple
+from typing import Optional, Sequence, Tuple
 
 from .codec import U64_MAX, U128_MAX
 from .errors import SpecError
-from .params import LWMA_WINDOW as WINDOW
-from .params import TARGET_SPACING
+from .params import EMA_N, MIN_INITIAL_DIFFICULTY, TARGET_SPACING
 
 MIN_DIFFICULTY = 1
-MIN_HISTORY = 7
-MAX_SOLVE_TIME = 6 * TARGET_SPACING  # 360
+MIN_HISTORY = 3
+NT = EMA_N * TARGET_SPACING  # 3600
+BASE = (EMA_N - 1) * TARGET_SPACING  # 3540
 
 
-def next_difficulty(history: Sequence[Tuple[int, int]], initial: int) -> int:
-    """Section 8.4: difficulty of the block that follows ``history``.
+def difficulty_floor(initial: int) -> int:
+    """Section 8.4: ``F = MIN_INITIAL_DIFFICULTY`` if ``initial >= MIN_INITIAL_DIFFICULTY``,
+    otherwise 1 (by section 2: 1,000,000 on mainnet and testnet, 1 on devnet)."""
+    return MIN_INITIAL_DIFFICULTY if initial >= MIN_INITIAL_DIFFICULTY else MIN_DIFFICULTY
 
-    ``history`` holds ``(timestamp, difficulty)`` of recent blocks, oldest
-    first, ending with the parent. With fewer than 7 entries the result is
-    ``initial``. Otherwise, over the last ``n + 1`` entries with
-    ``n = min(len - 1, 90)``, entries indexed ``0 .. n``:
 
-    - timestamps are made strictly increasing: ``t_i = max(t_i, t_{i-1} + 1)``;
-    - ``solve_i = min(t_i - t_{i-1}, 360)`` for ``i = 1 .. n``;
-    - ``weighted = max(sum(solve_i * i), n*n*T/20, 1)``;
-    - ``sum_d`` = sum of ``difficulty_i`` for ``i = 1 .. n`` (entry 0 excluded),
-      saturating at ``2^128 - 1`` as upstream;
-    - ``next = max(1, sum_d * T * (n + 1) / (2 * weighted))`` with saturating
-      128-bit multiplications as upstream.
-    """
+def _inputs(history: Sequence[Tuple[int, int]], initial: int) -> Optional[Tuple[int, int]]:
+    """``(D, s)``, or ``None`` for blocks 1 and 2. Raises on an invalid history."""
+    if not 0 <= initial <= U128_MAX:
+        raise SpecError("int-out-of-range", "initial difficulty must be u128")
     for ts, d in history:
         if not 0 <= ts <= U64_MAX:
             raise SpecError("int-out-of-range", "timestamp must be u64")
         if not 0 <= d <= U128_MAX:
             raise SpecError("int-out-of-range", "difficulty must be u128")
     if len(history) < MIN_HISTORY:
+        return None
+    (t_grandparent, _), (t_parent, d) = history[-2], history[-1]
+    s = t_parent - t_grandparent
+    if s < 0:
+        raise SpecError("history-goes-back", "parent timestamp below the grandparent's")
+    return d, s
+
+
+def next_difficulty(history: Sequence[Tuple[int, int]], initial: int, floor: Optional[int] = None) -> int:
+    """Section 8.4: the difficulty of the block that follows ``history``.
+
+    ``history`` holds ``(timestamp, difficulty)`` of recent blocks, oldest
+    first, ending with the parent; the genesis block is an entry like any
+    other. ``floor`` overrides ``F`` (the research vectors use 1); ``None``
+    is the rule.
+    """
+    inputs = _inputs(history, initial)
+    if inputs is None:
         return initial
-    n = min(len(history) - 1, WINDOW)
-    h = history[len(history) - n - 1 :]
-    t = TARGET_SPACING
-    weighted = 0
-    sum_d = 0
-    prev_ts = h[0][0]
-    for i in range(1, len(h)):
-        ts, d = h[i]
-        if prev_ts + 1 > U64_MAX:
-            # Section 8.4: an implementation must reject this rather than wrap or
-            # panic. The condition is "t_{i-1} + 1 does not fit in u64", which a
-            # raw timestamp within n of 2^64 - 1 can reach (SPEC-QUESTIONS.md Q29).
-            raise SpecError("overflow", "timestamp + 1 exceeds u64")
-        this_ts = max(ts, prev_ts + 1)
-        solve = min(this_ts - prev_ts, MAX_SOLVE_TIME)
-        prev_ts = this_ts
-        weighted += solve * i
-        sum_d = min(sum_d + d, U128_MAX)
-    floor = n * n * t // 20
-    weighted = max(weighted, floor, 1)
-    num = min(sum_d * t, U128_MAX)
-    num = min(num * (n + 1), U128_MAX)
-    return max(num // (2 * weighted), MIN_DIFFICULTY)
+    d, s = inputs
+    f = difficulty_floor(initial) if floor is None else floor
+    quotient = -((-d * NT) // (BASE + s))  # exact quotient rounded up
+    return max(f, min(quotient, U128_MAX))
+
+
+def next_difficulty_u128(history: Sequence[Tuple[int, int]], initial: int, floor: Optional[int] = None) -> int:
+    """The procedure of section 8.4 in 128-bit arithmetic: ``den = 3540 + s``,
+    ``q = D / den``, ``r = D mod den``, ``tail = ceil(r * 3600 / den)``; if
+    ``q > (2^128 - 1 - tail) / 3600`` the result is ``2^128 - 1``, otherwise
+    ``max(F, q * 3600 + tail)``."""
+    inputs = _inputs(history, initial)
+    if inputs is None:
+        return initial
+    d, s = inputs
+    f = difficulty_floor(initial) if floor is None else floor
+    den = BASE + s
+    assert den < 2**65
+    q, r = d // den, d % den
+    part = r * NT
+    assert part < 2**77
+    tail = part // den + (1 if part % den else 0)
+    assert tail <= NT
+    if q > (U128_MAX - tail) // NT:
+        return U128_MAX
+    return max(f, q * NT + tail)

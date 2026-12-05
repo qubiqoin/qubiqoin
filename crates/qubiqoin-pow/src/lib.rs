@@ -11,7 +11,8 @@
 //!   Throughput is bound by random memory bandwidth, which GPUs have in abundance
 //!   (hundreds of GB/s) and CPUs less so.
 //! * **Verification** recomputes only the 128 dataset items touched (from the cache):
-//!   well under a millisecond, which keeps light clients fast.
+//!   about a millisecond once the epoch's cache is built (about 0.2 s, once
+//!   per epoch; see [`Verifier`]), which keeps light clients fast.
 //!
 //! QUBIQOIN keeps the algorithm, every constant and the epoch-seed tag
 //! `KryptoHash/v1/epoch-seed` exactly as upstream, so the output is
@@ -33,7 +34,7 @@ pub mod opencl;
 
 use parking_lot::Mutex;
 use rayon::prelude::*;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 pub const EPOCH_LENGTH: u64 = 16_384;
 pub const ACCESSES: usize = 64;
@@ -321,11 +322,61 @@ pub fn work(difficulty: u128) -> u128 {
     difficulty
 }
 
-/// Thread-safe cache of the most recent epoch caches for verification.
+/// How many epoch caches a [`Verifier`] holds: 48 MiB with the STANDARD
+/// parameters. A chain needs the epoch of its tip and, around an epoch
+/// change, the one before it (shares may be up to three blocks old).
+pub const VERIFIER_EPOCHS: usize = 3;
+
+/// One epoch of a [`Verifier`]: the cache, built at most once.
+struct EpochSlot {
+    epoch: u64,
+    /// Filled by the first caller that needs the epoch. Callers that arrive
+    /// while it is being built wait for it and get the same cache.
+    cache: Arc<OnceLock<Arc<Cache>>>,
+    /// Value of [`Slots::clock`] at the last use; the lowest is evicted.
+    last_used: u64,
+}
+
+#[derive(Default)]
+struct Slots {
+    slots: Vec<EpochSlot>,
+    /// Counts the calls of [`Verifier::cache`]; orders the slots by last use.
+    clock: u64,
+}
+
+impl Slots {
+    /// The slot to drop when another epoch is needed: the one used least
+    /// recently. A slot whose cell a caller holds right now (it is building
+    /// the cache or about to read it) goes last, so that an epoch in the
+    /// middle of a build is not built a second time.
+    fn victim(&self) -> Option<usize> {
+        self.slots
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, s)| (Arc::strong_count(&s.cache) > 1, s.last_used))
+            .map(|(i, _)| i)
+    }
+}
+
+/// Thread-safe holder of the epoch caches needed for verification.
+///
+/// * An epoch's cache is built once, however many threads ask for it at the
+///   same time: the first builds it, the others wait and share it (audit
+///   finding QBQ-C-3; `check_block` verifies up to 256 shares in parallel).
+/// * At most [`VERIFIER_EPOCHS`] epochs are held. When another is needed the
+///   one used least recently is dropped, so the epochs in use stay.
+/// * Memory is bounded by `VERIFIER_EPOCHS` caches held here plus the caches
+///   callers still hold or are still building for epochs that were dropped
+///   meanwhile, at most one per calling thread.
+///
+/// Building a cache costs about 0.2 s with the STANDARD parameters, a cached
+/// verification about 1 ms. The verifier builds whatever epoch it is asked
+/// for, so the caller decides which heights are worth asking about: see
+/// [`Verifier::has_cache`].
 pub struct Verifier {
     params: PowParams,
     chain_seed: [u8; 32],
-    caches: Mutex<Vec<Arc<Cache>>>,
+    caches: Mutex<Slots>,
 }
 
 impl Verifier {
@@ -333,7 +384,7 @@ impl Verifier {
         Self {
             params,
             chain_seed,
-            caches: Mutex::new(Vec::new()),
+            caches: Mutex::new(Slots::default()),
         }
     }
     pub fn params(&self) -> &PowParams {
@@ -342,19 +393,53 @@ impl Verifier {
     pub fn chain_seed(&self) -> &[u8; 32] {
         &self.chain_seed
     }
+    /// Whether the cache of `epoch` is held and built, so that a
+    /// verification in that epoch costs about a millisecond and not a cache
+    /// build. Does not count as a use.
+    ///
+    /// A caller that takes headers from untrusted peers can use this to
+    /// limit how often one peer makes it build a cache: a header whose epoch
+    /// is neither held nor the epoch of the caller's tip or next to it comes
+    /// from far away in the chain and should first pass every check that
+    /// needs no proof of work, and be charged to the peer if it then fails.
+    pub fn has_cache(&self, epoch: u64) -> bool {
+        self.caches
+            .lock()
+            .slots
+            .iter()
+            .any(|s| s.epoch == epoch && s.cache.get().is_some())
+    }
+    /// The cache of `epoch`, built on first use.
     pub fn cache(&self, epoch: u64) -> Arc<Cache> {
-        if let Some(c) = self.caches.lock().iter().find(|c| c.epoch == epoch) {
-            return c.clone();
-        }
-        let c = Arc::new(Cache::new(&self.params, &self.chain_seed, epoch));
-        let mut g = self.caches.lock();
-        if !g.iter().any(|x| x.epoch == epoch) {
-            g.push(c.clone());
-            if g.len() > 3 {
-                g.remove(0);
+        // Find or make the epoch's slot under the lock; build outside it, so
+        // that other epochs stay usable while this one is built.
+        let cell = {
+            let mut g = self.caches.lock();
+            g.clock += 1;
+            let now = g.clock;
+            if let Some(slot) = g.slots.iter_mut().find(|s| s.epoch == epoch) {
+                slot.last_used = now;
+                slot.cache.clone()
+            } else {
+                if g.slots.len() >= VERIFIER_EPOCHS
+                    && let Some(victim) = g.victim()
+                {
+                    g.slots.swap_remove(victim);
+                }
+                let cache = Arc::new(OnceLock::new());
+                g.slots.push(EpochSlot {
+                    epoch,
+                    cache: cache.clone(),
+                    last_used: now,
+                });
+                cache
             }
-        }
-        c
+        };
+        // `get_or_init` runs the closure in one thread; the others block
+        // until the value is there. If the build panics the cell stays
+        // empty and the next caller builds.
+        cell.get_or_init(|| Arc::new(Cache::new(&self.params, &self.chain_seed, epoch)))
+            .clone()
     }
     /// Returns the PoW hash for a header at `height`.
     pub fn pow_hash(&self, height: u64, header_hash: &[u8; 32], nonce: u64) -> [u8; 32] {
@@ -502,6 +587,125 @@ mod tests {
                 "hash {hash:02x?} difficulty {d}"
             );
         }
+    }
+
+    // ---- The verifier's epoch caches (audit finding QBQ-C-3) ----
+
+    #[test]
+    fn verifier_builds_one_cache_per_epoch_for_concurrent_callers() {
+        const THREADS: usize = 16;
+        let v = Verifier::new(PowParams::DEVNET, [7; 32]);
+        assert!(!v.has_cache(5));
+        let barrier = std::sync::Barrier::new(THREADS);
+        let caches: Vec<Arc<Cache>> = std::thread::scope(|sc| {
+            let handles: Vec<_> = (0..THREADS)
+                .map(|i| {
+                    let (v, barrier) = (&v, &barrier);
+                    sc.spawn(move || {
+                        barrier.wait();
+                        // Two epochs at once, each asked for by half of the threads.
+                        v.cache(5 + (i % 2) as u64)
+                    })
+                })
+                .collect();
+            handles.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        for (i, c) in caches.iter().enumerate() {
+            assert_eq!(c.epoch, 5 + (i % 2) as u64);
+            assert!(Arc::ptr_eq(c, &caches[i % 2]), "thread {i} got a copy");
+        }
+        assert!(!Arc::ptr_eq(&caches[0], &caches[1]));
+        assert!(v.has_cache(5) && v.has_cache(6) && !v.has_cache(7));
+        // Later callers get the same caches, and the cache is the right one.
+        assert!(Arc::ptr_eq(&v.cache(5), &caches[0]));
+        let fresh = Cache::new(&PowParams::DEVNET, &[7; 32], 5);
+        assert_eq!(caches[0].seed, fresh.seed);
+        assert_eq!(caches[0].items, fresh.items);
+    }
+
+    #[test]
+    fn verifier_evicts_the_epoch_used_least_recently() {
+        let v = Verifier::new(PowParams::DEVNET, [8; 32]);
+        let held = |v: &Verifier| -> Vec<u64> { (0..8).filter(|e| v.has_cache(*e)).collect() };
+        let (c0, c1, c2) = (v.cache(0), v.cache(1), v.cache(2));
+        assert_eq!(held(&v), [0, 1, 2]);
+        drop((c1, c2));
+        // Epoch 0 is the oldest entry but was used again: epoch 1 goes.
+        assert!(Arc::ptr_eq(&v.cache(0), &c0));
+        let _ = v.cache(3);
+        assert_eq!(held(&v), [0, 2, 3]);
+        assert!(Arc::ptr_eq(&v.cache(0), &c0), "the epoch in use was kept");
+        // Never more than VERIFIER_EPOCHS, whatever is asked for.
+        for e in [4u64, 5, 6, 7, 4, 0, 5] {
+            let _ = v.cache(e);
+            assert!(held(&v).len() <= VERIFIER_EPOCHS, "{:?}", held(&v));
+        }
+        assert_eq!(held(&v), [0, 4, 5]);
+        // `has_cache` is not a use: epoch 4 was used least recently, and
+        // asking about it does not keep it.
+        assert!(v.has_cache(4));
+        let _ = v.cache(6);
+        assert_eq!(held(&v), [0, 5, 6]);
+        // Epoch 0 was evicted in the loop above and built again: another
+        // cache with the same content, which gives the same hashes.
+        let header = [3u8; 32];
+        let before = hash_light(
+            &c0,
+            PowParams::DEVNET.dataset_pairs(0),
+            &header_words(&header),
+            9,
+        );
+        assert_eq!(v.pow_hash(0, &header, 9), before);
+        assert!(v.verify(0, &header, 9, 1));
+        assert!(!Arc::ptr_eq(&v.cache(0), &c0));
+    }
+
+    #[test]
+    fn an_evicted_cache_stays_valid_for_whoever_holds_it() {
+        let v = Verifier::new(PowParams::DEVNET, [9; 32]);
+        // A cache handed out earlier does not keep its epoch in the
+        // verifier: the last use decides.
+        let c0 = v.cache(0);
+        let _ = (v.cache(1), v.cache(2));
+        let _ = v.cache(3);
+        assert!(!v.has_cache(0));
+        assert_eq!(c0.epoch, 0);
+        assert_eq!(c0.items.len(), PowParams::DEVNET.cache_items as usize);
+        let header = header_words(&[4u8; 32]);
+        let pairs = PowParams::DEVNET.dataset_pairs(0);
+        assert_eq!(
+            hash_light(&c0, pairs, &header, 1),
+            hash_light(&v.cache(0), pairs, &header, 1)
+        );
+    }
+
+    /// The choice of the slot to drop, without threads: an epoch whose cell
+    /// a caller holds (a build under way) is dropped only when every slot
+    /// is in that state.
+    #[test]
+    fn an_epoch_under_construction_is_evicted_last() {
+        let slot = |epoch: u64, last_used: u64| EpochSlot {
+            epoch,
+            cache: Arc::new(OnceLock::new()),
+            last_used,
+        };
+        let mut s = Slots {
+            slots: vec![slot(10, 1), slot(11, 2), slot(12, 3)],
+            clock: 3,
+        };
+        assert_eq!(s.victim(), Some(0), "the least recently used");
+        // A caller holds the cell of epoch 10: it is building the cache.
+        let building_10 = s.slots[0].cache.clone();
+        assert_eq!(s.victim(), Some(1));
+        let building_11 = s.slots[1].cache.clone();
+        assert_eq!(s.victim(), Some(2), "the only idle slot, although newest");
+        // Everything is under construction: last use decides again.
+        let building_12 = s.slots[2].cache.clone();
+        assert_eq!(s.victim(), Some(0));
+        drop((building_10, building_11, building_12));
+        s.slots[0].last_used = 9;
+        assert_eq!(s.victim(), Some(1));
+        assert_eq!(Slots::default().victim(), None);
     }
 
     #[test]

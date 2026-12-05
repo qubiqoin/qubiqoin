@@ -122,7 +122,10 @@ domain_tags! {
     /// Sections 8.5 and 11: `filter_hash = H(tag, filter)`.
     FILTER = "Qubiqoin/filter/v1";
 
-    /// Section 9.3: `commit_hash = HP(tag, name, salt, commitment)`.
+    /// Section 9.3: `commit_hash = HP(tag, name, salt, owner, target, committer)`,
+    /// the pre-commitment of a name registration. The tag is the one of the
+    /// earlier draft, which hashed three parts (name, salt, owner); a hash
+    /// over five parts never equals one over three (decision 0003).
     QID_COMMIT = "Qubiqoin/qid/commit/v1";
 
     /// Section 10.1: reward outpoint id, `HP(tag, parent_hash, u64(height))`.

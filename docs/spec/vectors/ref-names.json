@@ -1,7 +1,7 @@
 {
   "spec": "consensus-v1",
   "generator": "tools/refimpl",
-  "description": "Section 9: Q-ID names. 'syntax' entries: accept/reject table for section 9.1. 'commit_hash' entries: HP('Qubiqoin/qid/commit/v1', name, salt, commitment). 'filter_name_element' entries: H('Qubiqoin/qid/name/v1', name) (section 11). 'fee' entries: name_fee by name length and op (section 9.4). The single 'scenario' entry is a scripted state-transition sequence on devnet parameters with the expected accept/reject per step. Synthetic bytes are synth(label, n) = SHAKE256('qbqref/synthetic/v1/' || label)[:n]; a synthetic key bundle is 0x01 || synth(label + '/ml_pk', 2592) || synth(label + '/slh_pk', 64). Synthetic keys and signatures are opaque test bytes, not valid ML-DSA / SLH-DSA material. Conventions: byte strings are lower-case hex; u64 and u128 quantities are decimal strings; u8, u16, u32 and counts are JSON numbers.",
+  "description": "Section 9: Q-ID names. 'syntax' entries: accept/reject table for section 9.1. 'commit_hash' entries: HP('Qubiqoin/qid/commit/v1', name, salt, owner, target, committer) of section 9.3, where owner and target are the commitment and the target of the future NAME output and committer is the commitment of the NAME_COMMIT output that publishes the hash. 'filter_name_element' entries: H('Qubiqoin/qid/name/v1', name) (section 11). 'fee' entries: name_fee by name length and op (section 9.4). The single 'scenario' entry is a scripted state-transition sequence on devnet parameters with the expected accept/reject per step. Synthetic bytes are synth(label, n) = SHAKE256('qbqref/synthetic/v1/' || label)[:n]; a synthetic key bundle is 0x01 || synth(label + '/ml_pk', 2592) || synth(label + '/slh_pk', 64). Synthetic keys and signatures are opaque test bytes, not valid ML-DSA / SLH-DSA material. Conventions: byte strings are lower-case hex; u64 and u128 quantities are decimal strings; u8, u16, u32 and counts are JSON numbers.",
   "vectors": [
     {
       "type": "syntax",
@@ -256,40 +256,120 @@
       "name": "616c696365",
       "name_text": "alice",
       "salt": "f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57",
-      "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-      "commit_hash": "21b66f01d1aa190102e67e08bdb5169c9e40afda4c1beabdf3a64d53b242afa8"
+      "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "target": "7706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05",
+      "committer": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "commit_hash": "780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab"
     },
     {
       "type": "commit_hash",
-      "name": "616c696365",
-      "name_text": "alice",
+      "name": "616c696366",
+      "name_text": "alicf",
       "salt": "f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57",
-      "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-      "commit_hash": "9156219666480e9030bf603d4a21e32cde11d48a378178775e7a4bcae05d5611"
+      "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "target": "7706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05",
+      "committer": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "commit_hash": "ab37897748125650c3fd6d86a57717d3229685fc3183c0796930a2ba805c78cf"
     },
     {
       "type": "commit_hash",
       "name": "616c696365",
       "name_text": "alice",
       "salt": "385fa83be37c508ac7ec3335a70b3e83aeadae7c4c369bbe97caf3999bf24b14",
-      "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-      "commit_hash": "b915eb0d2e96371fb03fd93b139ad46ad0a85f31b1b6a59f3b169432181a53ba"
+      "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "target": "7706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05",
+      "committer": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "commit_hash": "d547f56d67a58d3b3cfc5858dc197df608bc3c2eab66bba531ed553e314a130e"
+    },
+    {
+      "type": "commit_hash",
+      "name": "616c696365",
+      "name_text": "alice",
+      "salt": "f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57",
+      "owner": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+      "target": "7706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05",
+      "committer": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "commit_hash": "197f1590967559b9ddf5796119f58176a907137b33940dd48c75fdf4f716e22b"
+    },
+    {
+      "type": "commit_hash",
+      "name": "616c696365",
+      "name_text": "alice",
+      "salt": "f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57",
+      "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "target": "c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
+      "committer": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "commit_hash": "0c9eaa0e6e43d0429d77d5e5d7182750878afd60b5e3ad1589391e57f05a9f47"
+    },
+    {
+      "type": "commit_hash",
+      "name": "616c696365",
+      "name_text": "alice",
+      "salt": "f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57",
+      "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "target": "7706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05",
+      "committer": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+      "commit_hash": "31c3e8ed531fda3a29f4526861f155e3a66cd50a3cf40c7e8242ac51f8b3ee56"
+    },
+    {
+      "type": "commit_hash",
+      "name": "616c696365",
+      "name_text": "alice",
+      "salt": "f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57",
+      "owner": "7706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05",
+      "target": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "committer": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "commit_hash": "43ebc8719bbaab55efc29107d8b2166b3d0ecb65556417767db711f1efc025ba"
+    },
+    {
+      "type": "commit_hash",
+      "name": "616c696365",
+      "name_text": "alice",
+      "salt": "f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57",
+      "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "target": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "committer": "7706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05",
+      "commit_hash": "b3488bf3ed6a87403b489f65c9f30a8f4e58fa2b56ce2622d365ed6d3f06308e"
+    },
+    {
+      "type": "commit_hash",
+      "name": "616c696365",
+      "name_text": "alice",
+      "salt": "f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57",
+      "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "target": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "committer": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "commit_hash": "5686c5394a8e59e2268a1e728af535d5b794df8512783e4eb3ca8eaa52fdbcc4"
     },
     {
       "type": "commit_hash",
       "name": "616263",
       "name_text": "abc",
       "salt": "f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57",
-      "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-      "commit_hash": "3f1bca63dd5e11d50b6f67c23137c699eab16cdbd9414b9862f0a62b4fb22f69"
+      "owner": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+      "target": "7706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05",
+      "committer": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+      "commit_hash": "622fcddb9596d7c94f1c462a3d48d7e408a7b615792dbc39e94d14580a16ab68"
     },
     {
       "type": "commit_hash",
       "name": "6132333435363738392d3132333435363738392d3132333435363738392d3132",
       "name_text": "a23456789-123456789-123456789-12",
       "salt": "0000000000000000000000000000000000000000000000000000000000000000",
-      "commitment": "0000000000000000000000000000000000000000000000000000000000000000",
-      "commit_hash": "acb16b9cc8a7640d9893902cf44d979047792dfe5bd64faf9f04fef680202471"
+      "owner": "0000000000000000000000000000000000000000000000000000000000000000",
+      "target": "0000000000000000000000000000000000000000000000000000000000000000",
+      "committer": "0000000000000000000000000000000000000000000000000000000000000000",
+      "commit_hash": "b6ed85e6c5020ec759ce7dc68d7f8ee925ccfc4da8ff90b877b5c7c341f96e4c"
+    },
+    {
+      "type": "commit_hash",
+      "name": "6132333435363738392d3132333435363738392d3132333435363738392d3132",
+      "name_text": "a23456789-123456789-123456789-12",
+      "salt": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "owner": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "target": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "committer": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "commit_hash": "8919916d87207b0a50431475ca0159f5b54554df2d8ab89a758fd22333a76205"
     },
     {
       "type": "filter_name_element",
@@ -509,8 +589,8 @@
           "step": 1,
           "description": "alice commits to 'alice' (owner alice)",
           "height": "2",
-          "base": "01000100a783efdfaacf1789ba294cfd0c9c81a644230ebd25060e8ec31be78bbd3bcc960000000002000200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd721b66f01d1aa190102e67e08bdb5169c9e40afda4c1beabdf3a64d53b242afa800f0db154e02000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "8bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b6",
+          "base": "01000100a783efdfaacf1789ba294cfd0c9c81a644230ebd25060e8ec31be78bbd3bcc960000000002000200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab00f0db154e02000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b70",
           "spends": [
             {
               "txid": "a783efdfaacf1789ba294cfd0c9c81a644230ebd25060e8ec31be78bbd3bcc96",
@@ -525,8 +605,8 @@
               "kind_name": "NAME_COMMIT",
               "value": "100000000",
               "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-              "commit_hash": "21b66f01d1aa190102e67e08bdb5169c9e40afda4c1beabdf3a64d53b242afa8",
-              "encoding": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd721b66f01d1aa190102e67e08bdb5169c9e40afda4c1beabdf3a64d53b242afa8"
+              "commit_hash": "780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab",
+              "encoding": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab"
             },
             {
               "kind": 0,
@@ -543,13 +623,13 @@
         },
         {
           "step": 2,
-          "description": "bob commits to 'alice' (owner bob)",
+          "description": "bob copies the 32 bytes of alice's commit_hash into a NAME_COMMIT output he controls",
           "height": "2",
-          "base": "01000100ff720ef2d98752fc2deacb7c78cccdd7aaa9569389a03afa36eb6a6b9cd4f0df0000000002000200e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc03da2861737e7e287bd6dec5cb1704a4edecad555c79c91a1e3322b761fb0669b00f0db154e020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-          "txid": "a4718c0f70552288ab346b96d057bfecdfe9d2e20e434d35e1990a1d2598adb2",
+          "base": "010001009367859ed2da879a1ca1bedf0989c43ddafb6942e2f5b9336f5f00206c34471c0000000002000200e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab00f0db154e020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "01b0d9fad8c37ceefbe6747f60fe01961a1cfbe972bfaee6ee2d4c659426da0e",
           "spends": [
             {
-              "txid": "ff720ef2d98752fc2deacb7c78cccdd7aaa9569389a03afa36eb6a6b9cd4f0df",
+              "txid": "9367859ed2da879a1ca1bedf0989c43ddafb6942e2f5b9336f5f00206c34471c",
               "index": 0,
               "created_height": "1",
               "output": "0000e40b54020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
@@ -561,8 +641,8 @@
               "kind_name": "NAME_COMMIT",
               "value": "100000000",
               "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-              "commit_hash": "3da2861737e7e287bd6dec5cb1704a4edecad555c79c91a1e3322b761fb0669b",
-              "encoding": "0200e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc03da2861737e7e287bd6dec5cb1704a4edecad555c79c91a1e3322b761fb0669b"
+              "commit_hash": "780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab",
+              "encoding": "0200e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab"
             },
             {
               "kind": 0,
@@ -579,10 +659,46 @@
         },
         {
           "step": 3,
+          "description": "bob commits to 'alice' (owner bob)",
+          "height": "2",
+          "base": "01000100ff720ef2d98752fc2deacb7c78cccdd7aaa9569389a03afa36eb6a6b9cd4f0df0000000002000200e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0c178d8d1d51618caa8ed69092aa84856edb5257da6ffc0272f79c1e7d9fce2f100f0db154e020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "e5753869ecd159993e00456c589ec20bdfbdfb4991c770c90a7a5be8f17c8e62",
+          "spends": [
+            {
+              "txid": "ff720ef2d98752fc2deacb7c78cccdd7aaa9569389a03afa36eb6a6b9cd4f0df",
+              "index": 0,
+              "created_height": "1",
+              "output": "0000e40b54020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
+            }
+          ],
+          "outputs": [
+            {
+              "kind": 2,
+              "kind_name": "NAME_COMMIT",
+              "value": "100000000",
+              "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+              "commit_hash": "c178d8d1d51618caa8ed69092aa84856edb5257da6ffc0272f79c1e7d9fce2f1",
+              "encoding": "0200e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0c178d8d1d51618caa8ed69092aa84856edb5257da6ffc0272f79c1e7d9fce2f1"
+            },
+            {
+              "kind": 0,
+              "kind_name": "PAY",
+              "value": "9899990000",
+              "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+              "encoding": "00f0db154e020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
+            }
+          ],
+          "expect": "accept",
+          "reason": null,
+          "fee": "10000",
+          "records_after": []
+        },
+        {
+          "step": 4,
           "description": "carol commits to 'alice' (owner carol)",
           "height": "2",
-          "base": "01000100ce60f9f4c96c10700fd2e0bb51965e14a4b5536922c04981a24a2a7bea5e2c8c0000000002000200e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36bf5765f0371011f7863182d64ec99c25c2bc8afcd953fe3409983987455f847500f0db154e02000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
-          "txid": "239e6ec63d869f0900a53a904ebf7a19ab1e2403591eba83492fcef3a2be83c4",
+          "base": "01000100ce60f9f4c96c10700fd2e0bb51965e14a4b5536922c04981a24a2a7bea5e2c8c0000000002000200e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc361188ec3296826813342e0ee1ef91ee5c5f9fc67de2e0dd2d52f69e857b2043e900f0db154e02000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "txid": "c0715572d54f966cd0fe1d0dbf68d7d70eb05159f3160c436f8ca4c99a3049c4",
           "spends": [
             {
               "txid": "ce60f9f4c96c10700fd2e0bb51965e14a4b5536922c04981a24a2a7bea5e2c8c",
@@ -597,8 +713,8 @@
               "kind_name": "NAME_COMMIT",
               "value": "100000000",
               "commitment": "df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
-              "commit_hash": "bf5765f0371011f7863182d64ec99c25c2bc8afcd953fe3409983987455f8475",
-              "encoding": "0200e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36bf5765f0371011f7863182d64ec99c25c2bc8afcd953fe3409983987455f8475"
+              "commit_hash": "1188ec3296826813342e0ee1ef91ee5c5f9fc67de2e0dd2d52f69e857b2043e9",
+              "encoding": "0200e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc361188ec3296826813342e0ee1ef91ee5c5f9fc67de2e0dd2d52f69e857b2043e9"
             },
             {
               "kind": 0,
@@ -614,11 +730,11 @@
           "records_after": []
         },
         {
-          "step": 4,
+          "step": 5,
           "description": "alice commits to 'abc' (owner alice)",
           "height": "3",
-          "base": "010001009f141b020f4b7c0d64994ecdaf150c78fdec26e01e532e0ed03b7cfbadf2e1100000000002000200bca06501000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd76dc026ad1f4877efe00b429082f91c608e6b18c1fd201808bd6c9187099036b500f0006bee00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "a4755c685a0951a707dd052af874e8fe286665c7d99f8954a4676945d2e52f5d",
+          "base": "010001009f141b020f4b7c0d64994ecdaf150c78fdec26e01e532e0ed03b7cfbadf2e1100000000002000200bca06501000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7ebf117f944c16f610e6bea2e607e7ce01141dd8eed33e8e6c0ebf5d90db4295e00f0006bee00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "40ba0deb37fe071b45e8fc9a3e257578bbfe5c4063ed43ba0278d6fd285a3a4c",
           "spends": [
             {
               "txid": "9f141b020f4b7c0d64994ecdaf150c78fdec26e01e532e0ed03b7cfbadf2e110",
@@ -633,8 +749,8 @@
               "kind_name": "NAME_COMMIT",
               "value": "6000000000",
               "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-              "commit_hash": "6dc026ad1f4877efe00b429082f91c608e6b18c1fd201808bd6c9187099036b5",
-              "encoding": "0200bca06501000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd76dc026ad1f4877efe00b429082f91c608e6b18c1fd201808bd6c9187099036b5"
+              "commit_hash": "ebf117f944c16f610e6bea2e607e7ce01141dd8eed33e8e6c0ebf5d90db4295e",
+              "encoding": "0200bca06501000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7ebf117f944c16f610e6bea2e607e7ce01141dd8eed33e8e6c0ebf5d90db4295e"
             },
             {
               "kind": 0,
@@ -650,20 +766,20 @@
           "records_after": []
         },
         {
-          "step": 5,
+          "step": 6,
           "description": "register before QID_OPEN_HEIGHT (h = 4 < 5), commit age 2",
           "height": "4",
-          "base": "010002008bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b6000000008bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b60100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c6963657706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "c68b495b8e32dff05345e1b08ad33edd3679ba070d08be047cd603dc9cf5940c",
+          "base": "01000200059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b7000000000059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b700100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c6963657706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "c6c2cf42ef4a8e51fafc7f8b492fff9a2e512fe52a7f1c0b307897d834ff6c28",
           "spends": [
             {
-              "txid": "8bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b6",
+              "txid": "059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b70",
               "index": 0,
               "created_height": "2",
-              "output": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd721b66f01d1aa190102e67e08bdb5169c9e40afda4c1beabdf3a64d53b242afa8"
+              "output": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab"
             },
             {
-              "txid": "8bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b6",
+              "txid": "059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b70",
               "index": 1,
               "created_height": "2",
               "output": "00f0db154e02000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7"
@@ -696,14 +812,14 @@
           "records_after": []
         },
         {
-          "step": 6,
+          "step": 7,
           "description": "register without spending any NAME_COMMIT",
           "height": "5",
-          "base": "010001008bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b60100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c6963657706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f0192a4202000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "49cc9ce991560a278bc75b5a4bb9c2496edc4d3c414161d3bec173df71d53132",
+          "base": "01000100059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b700100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c6963657706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f0192a4202000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "27d9e4962db719df9b200050dad89a7d02d64cdc26c32b989945c74565c833bf",
           "spends": [
             {
-              "txid": "8bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b6",
+              "txid": "059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b70",
               "index": 1,
               "created_height": "2",
               "output": "00f0db154e02000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7"
@@ -736,20 +852,20 @@
           "records_after": []
         },
         {
-          "step": 7,
+          "step": 8,
           "description": "register for owner bob using the commit made for owner alice",
           "height": "5",
-          "base": "010002008bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b6000000008bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b60100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00005616c6963657706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "edb29755ee0d7884addcb4f0b3c5253f9ca4038d76ec4c42d8b72e9ac744c46c",
+          "base": "01000200059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b7000000000059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b700100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00005616c6963657706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "27958f7c5c188d3501d6f5b651425d770040742303005e1b37d777dd22b8f839",
           "spends": [
             {
-              "txid": "8bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b6",
+              "txid": "059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b70",
               "index": 0,
               "created_height": "2",
-              "output": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd721b66f01d1aa190102e67e08bdb5169c9e40afda4c1beabdf3a64d53b242afa8"
+              "output": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab"
             },
             {
-              "txid": "8bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b6",
+              "txid": "059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b70",
               "index": 1,
               "created_height": "2",
               "output": "00f0db154e02000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7"
@@ -782,20 +898,250 @@
           "records_after": []
         },
         {
-          "step": 8,
-          "description": "register with a fee one qubit below the 1 QBQ name fee",
+          "step": 9,
+          "description": "register with target t2 using the commit made for target t1",
           "height": "5",
-          "base": "010002008bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b6000000008bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b60100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c6963657706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f1fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "83e588afc8e88d79377c0b18c2ae942bb2b8eae631f53aecafbe6ba391c97fbe",
+          "base": "01000200059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b7000000000059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b700100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefaf795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "2808bdc841b5e46b778b9f865dbcae0e86631a7bb1d9da948e2b4d7bd751332f",
           "spends": [
             {
-              "txid": "8bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b6",
+              "txid": "059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b70",
               "index": 0,
               "created_height": "2",
-              "output": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd721b66f01d1aa190102e67e08bdb5169c9e40afda4c1beabdf3a64d53b242afa8"
+              "output": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab"
             },
             {
-              "txid": "8bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b6",
+              "txid": "059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b70",
+              "index": 1,
+              "created_height": "2",
+              "output": "00f0db154e02000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7"
+            }
+          ],
+          "outputs": [
+            {
+              "kind": 3,
+              "kind_name": "NAME",
+              "value": "100000000",
+              "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+              "op": 0,
+              "name": "616c696365",
+              "name_ascii": "alice",
+              "target": "c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
+              "salt": "f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57",
+              "encoding": "0300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefaf795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57"
+            },
+            {
+              "kind": 0,
+              "kind_name": "PAY",
+              "value": "9799990000",
+              "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+              "encoding": "00f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7"
+            }
+          ],
+          "expect": "reject",
+          "reason": "register-no-matching-commit",
+          "fee": null,
+          "records_after": []
+        },
+        {
+          "step": 10,
+          "description": "register with owner and target exchanged",
+          "height": "5",
+          "base": "01000200059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b7000000000059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b700100000002000300e1f505000000007706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee050005616c696365edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "03f5558afb62ad6896811634270c62144f9e10a2378650c9a5d221ad22780902",
+          "spends": [
+            {
+              "txid": "059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b70",
+              "index": 0,
+              "created_height": "2",
+              "output": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab"
+            },
+            {
+              "txid": "059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b70",
+              "index": 1,
+              "created_height": "2",
+              "output": "00f0db154e02000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7"
+            }
+          ],
+          "outputs": [
+            {
+              "kind": 3,
+              "kind_name": "NAME",
+              "value": "100000000",
+              "commitment": "7706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05",
+              "op": 0,
+              "name": "616c696365",
+              "name_ascii": "alice",
+              "target": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+              "salt": "f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57",
+              "encoding": "0300e1f505000000007706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee050005616c696365edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57"
+            },
+            {
+              "kind": 0,
+              "kind_name": "PAY",
+              "value": "9799990000",
+              "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+              "encoding": "00f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7"
+            }
+          ],
+          "expect": "reject",
+          "reason": "register-no-matching-commit",
+          "fee": null,
+          "records_after": []
+        },
+        {
+          "step": 11,
+          "description": "bob registers 'alice' for owner alice with his own target from his copy of the commit_hash",
+          "height": "5",
+          "base": "0100020001b0d9fad8c37ceefbe6747f60fe01961a1cfbe972bfaee6ee2d4c659426da0e0000000001b0d9fad8c37ceefbe6747f60fe01961a1cfbe972bfaee6ee2d4c659426da0e0100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefaf795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "c17f49447dacce89242c873038cd104759cc4fd893a079df6fd03e1cc224e3a9",
+          "spends": [
+            {
+              "txid": "01b0d9fad8c37ceefbe6747f60fe01961a1cfbe972bfaee6ee2d4c659426da0e",
+              "index": 0,
+              "created_height": "2",
+              "output": "0200e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab"
+            },
+            {
+              "txid": "01b0d9fad8c37ceefbe6747f60fe01961a1cfbe972bfaee6ee2d4c659426da0e",
+              "index": 1,
+              "created_height": "2",
+              "output": "00f0db154e020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
+            }
+          ],
+          "outputs": [
+            {
+              "kind": 3,
+              "kind_name": "NAME",
+              "value": "100000000",
+              "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+              "op": 0,
+              "name": "616c696365",
+              "name_ascii": "alice",
+              "target": "c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
+              "salt": "f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57",
+              "encoding": "0300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefaf795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57"
+            },
+            {
+              "kind": 0,
+              "kind_name": "PAY",
+              "value": "9799990000",
+              "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+              "encoding": "00f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
+            }
+          ],
+          "expect": "reject",
+          "reason": "register-no-matching-commit",
+          "fee": null,
+          "records_after": []
+        },
+        {
+          "step": 12,
+          "description": "bob registers exactly alice's registration from his copy of the commit_hash",
+          "height": "5",
+          "base": "0100020001b0d9fad8c37ceefbe6747f60fe01961a1cfbe972bfaee6ee2d4c659426da0e0000000001b0d9fad8c37ceefbe6747f60fe01961a1cfbe972bfaee6ee2d4c659426da0e0100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c6963657706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "57170f96a2a9ef521173496d8833cc92037f100e0634f01decaff286312e09dc",
+          "spends": [
+            {
+              "txid": "01b0d9fad8c37ceefbe6747f60fe01961a1cfbe972bfaee6ee2d4c659426da0e",
+              "index": 0,
+              "created_height": "2",
+              "output": "0200e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab"
+            },
+            {
+              "txid": "01b0d9fad8c37ceefbe6747f60fe01961a1cfbe972bfaee6ee2d4c659426da0e",
+              "index": 1,
+              "created_height": "2",
+              "output": "00f0db154e020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
+            }
+          ],
+          "outputs": [
+            {
+              "kind": 3,
+              "kind_name": "NAME",
+              "value": "100000000",
+              "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+              "op": 0,
+              "name": "616c696365",
+              "name_ascii": "alice",
+              "target": "7706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05",
+              "salt": "f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57",
+              "encoding": "0300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c6963657706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57"
+            },
+            {
+              "kind": 0,
+              "kind_name": "PAY",
+              "value": "9799990000",
+              "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+              "encoding": "00f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
+            }
+          ],
+          "expect": "reject",
+          "reason": "register-no-matching-commit",
+          "fee": null,
+          "records_after": []
+        },
+        {
+          "step": 13,
+          "description": "bob registers 'alice' for himself from his copy of the commit_hash",
+          "height": "5",
+          "base": "0100020001b0d9fad8c37ceefbe6747f60fe01961a1cfbe972bfaee6ee2d4c659426da0e0000000001b0d9fad8c37ceefbe6747f60fe01961a1cfbe972bfaee6ee2d4c659426da0e0100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00005616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefaf795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "653c5b4c5a7dda931f3b468909fa9e2a078326ac7aa90a99c29c65d3f764af51",
+          "spends": [
+            {
+              "txid": "01b0d9fad8c37ceefbe6747f60fe01961a1cfbe972bfaee6ee2d4c659426da0e",
+              "index": 0,
+              "created_height": "2",
+              "output": "0200e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab"
+            },
+            {
+              "txid": "01b0d9fad8c37ceefbe6747f60fe01961a1cfbe972bfaee6ee2d4c659426da0e",
+              "index": 1,
+              "created_height": "2",
+              "output": "00f0db154e020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
+            }
+          ],
+          "outputs": [
+            {
+              "kind": 3,
+              "kind_name": "NAME",
+              "value": "100000000",
+              "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+              "op": 0,
+              "name": "616c696365",
+              "name_ascii": "alice",
+              "target": "c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
+              "salt": "f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57",
+              "encoding": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00005616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefaf795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57"
+            },
+            {
+              "kind": 0,
+              "kind_name": "PAY",
+              "value": "9799990000",
+              "commitment": "4a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+              "encoding": "00f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
+            }
+          ],
+          "expect": "reject",
+          "reason": "register-no-matching-commit",
+          "fee": null,
+          "records_after": []
+        },
+        {
+          "step": 14,
+          "description": "register with a fee one qubit below the 1 QBQ name fee",
+          "height": "5",
+          "base": "01000200059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b7000000000059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b700100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c6963657706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f1fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "e4e05c8ab187d8c6e9dc4de95bd625cb587719171b39e292bc584fa0c8566396",
+          "spends": [
+            {
+              "txid": "059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b70",
+              "index": 0,
+              "created_height": "2",
+              "output": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab"
+            },
+            {
+              "txid": "059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b70",
               "index": 1,
               "created_height": "2",
               "output": "00f0db154e02000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7"
@@ -828,20 +1174,20 @@
           "records_after": []
         },
         {
-          "step": 9,
+          "step": 15,
           "description": "register 'alice' at h = 5 (commit age 3, fee exactly 1 QBQ): expiry 65",
           "height": "5",
-          "base": "010002008bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b6000000008bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b60100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c6963657706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "c68b495b8e32dff05345e1b08ad33edd3679ba070d08be047cd603dc9cf5940c",
+          "base": "01000200059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b7000000000059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b700100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c6963657706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a5700f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "c6c2cf42ef4a8e51fafc7f8b492fff9a2e512fe52a7f1c0b307897d834ff6c28",
           "spends": [
             {
-              "txid": "8bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b6",
+              "txid": "059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b70",
               "index": 0,
               "created_height": "2",
-              "output": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd721b66f01d1aa190102e67e08bdb5169c9e40afda4c1beabdf3a64d53b242afa8"
+              "output": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7780092381b71e1c7e2969e4679cab0829359ce6bceae0bfadbbe40b310b939ab"
             },
             {
-              "txid": "8bbbe0a032c2c7179ce27afa83b688c7bc4213019361abeeabebdc05fa12f0b6",
+              "txid": "059583a716cd7f162aaef6b845db0c507577f21e9068f532843d1bd682c32b70",
               "index": 1,
               "created_height": "2",
               "output": "00f0db154e02000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7"
@@ -875,7 +1221,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "c68b495b8e32dff05345e1b08ad33edd3679ba070d08be047cd603dc9cf5940c",
+              "outpoint_txid": "c6c2cf42ef4a8e51fafc7f8b492fff9a2e512fe52a7f1c0b307897d834ff6c28",
               "outpoint_index": 0,
               "expiry": "65",
               "registered": "5",
@@ -885,14 +1231,14 @@
           ]
         },
         {
-          "step": 10,
+          "step": 16,
           "description": "alice commits to 'bobby' at h = 5",
           "height": "5",
-          "base": "01000100c68b495b8e32dff05345e1b08ad33edd3679ba070d08be047cd603dc9cf5940c0100000002000200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7d4ed3cc65f355b748e8346ac2d5bee8d32a0d0ab0d068aa86ba16c430b494fa500e0f2294202000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "e9dc655f7cbb7d5b74e0c125edbb9e8dc803eea24103bbb12308fdbc05f90f7f",
+          "base": "01000100c6c2cf42ef4a8e51fafc7f8b492fff9a2e512fe52a7f1c0b307897d834ff6c280100000002000200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7920b49f878823ff370fda9ded8f3058bad256d04ab2159bd5dcb79b3d7c7973600e0f2294202000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "411ab6e6027f1729e93698f70f9048ea4f8f078e07ba057c3722682777fb200e",
           "spends": [
             {
-              "txid": "c68b495b8e32dff05345e1b08ad33edd3679ba070d08be047cd603dc9cf5940c",
+              "txid": "c6c2cf42ef4a8e51fafc7f8b492fff9a2e512fe52a7f1c0b307897d834ff6c28",
               "index": 1,
               "created_height": "5",
               "output": "00f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7"
@@ -904,8 +1250,8 @@
               "kind_name": "NAME_COMMIT",
               "value": "100000000",
               "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-              "commit_hash": "d4ed3cc65f355b748e8346ac2d5bee8d32a0d0ab0d068aa86ba16c430b494fa5",
-              "encoding": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7d4ed3cc65f355b748e8346ac2d5bee8d32a0d0ab0d068aa86ba16c430b494fa5"
+              "commit_hash": "920b49f878823ff370fda9ded8f3058bad256d04ab2159bd5dcb79b3d7c79736",
+              "encoding": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7920b49f878823ff370fda9ded8f3058bad256d04ab2159bd5dcb79b3d7c79736"
             },
             {
               "kind": 0,
@@ -922,7 +1268,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "c68b495b8e32dff05345e1b08ad33edd3679ba070d08be047cd603dc9cf5940c",
+              "outpoint_txid": "c6c2cf42ef4a8e51fafc7f8b492fff9a2e512fe52a7f1c0b307897d834ff6c28",
               "outpoint_index": 0,
               "expiry": "65",
               "registered": "5",
@@ -932,20 +1278,20 @@
           ]
         },
         {
-          "step": 11,
+          "step": 17,
           "description": "bob registers 'alice' while it has a live record",
           "height": "6",
-          "base": "01000200a4718c0f70552288ab346b96d057bfecdfe9d2e20e434d35e1990a1d2598adb200000000a4718c0f70552288ab346b96d057bfecdfe9d2e20e434d35e1990a1d2598adb20100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00005616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa385fa83be37c508ac7ec3335a70b3e83aeadae7c4c369bbe97caf3999bf24b1400f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-          "txid": "e754f1b9245209968e84e27a13417d5aeaff62ee17c51b9fc93a8d539d63e693",
+          "base": "01000200e5753869ecd159993e00456c589ec20bdfbdfb4991c770c90a7a5be8f17c8e6200000000e5753869ecd159993e00456c589ec20bdfbdfb4991c770c90a7a5be8f17c8e620100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00005616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa385fa83be37c508ac7ec3335a70b3e83aeadae7c4c369bbe97caf3999bf24b1400f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "0232065a2e01fbd7eaa3c2f1b5165234166fc33bd6eeffe1e9b0a8a082e5750a",
           "spends": [
             {
-              "txid": "a4718c0f70552288ab346b96d057bfecdfe9d2e20e434d35e1990a1d2598adb2",
+              "txid": "e5753869ecd159993e00456c589ec20bdfbdfb4991c770c90a7a5be8f17c8e62",
               "index": 0,
               "created_height": "2",
-              "output": "0200e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc03da2861737e7e287bd6dec5cb1704a4edecad555c79c91a1e3322b761fb0669b"
+              "output": "0200e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0c178d8d1d51618caa8ed69092aa84856edb5257da6ffc0272f79c1e7d9fce2f1"
             },
             {
-              "txid": "a4718c0f70552288ab346b96d057bfecdfe9d2e20e434d35e1990a1d2598adb2",
+              "txid": "e5753869ecd159993e00456c589ec20bdfbdfb4991c770c90a7a5be8f17c8e62",
               "index": 1,
               "created_height": "2",
               "output": "00f0db154e020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
@@ -979,7 +1325,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "c68b495b8e32dff05345e1b08ad33edd3679ba070d08be047cd603dc9cf5940c",
+              "outpoint_txid": "c6c2cf42ef4a8e51fafc7f8b492fff9a2e512fe52a7f1c0b307897d834ff6c28",
               "outpoint_index": 0,
               "expiry": "65",
               "registered": "5",
@@ -989,20 +1335,20 @@
           ]
         },
         {
-          "step": 12,
+          "step": 18,
           "description": "register 'bobby' with a commit of age 1 (COMMIT_MIN = 2)",
           "height": "6",
-          "base": "01000200e9dc655f7cbb7d5b74e0c125edbb9e8dc803eea24103bbb12308fdbc05f90f7f00000000e9dc655f7cbb7d5b74e0c125edbb9e8dc803eea24103bbb12308fdbc05f90f7f0100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005626f6262797706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee0522c247e13cbde355c720a29a1f89530df3cefa5840ab0535b3c96e564dca35e000e011343c02000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+          "base": "01000200411ab6e6027f1729e93698f70f9048ea4f8f078e07ba057c3722682777fb200e00000000411ab6e6027f1729e93698f70f9048ea4f8f078e07ba057c3722682777fb200e0100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005626f6262797706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee0522c247e13cbde355c720a29a1f89530df3cefa5840ab0535b3c96e564dca35e000e011343c02000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
           "spends": [
             {
-              "txid": "e9dc655f7cbb7d5b74e0c125edbb9e8dc803eea24103bbb12308fdbc05f90f7f",
+              "txid": "411ab6e6027f1729e93698f70f9048ea4f8f078e07ba057c3722682777fb200e",
               "index": 0,
               "created_height": "5",
-              "output": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7d4ed3cc65f355b748e8346ac2d5bee8d32a0d0ab0d068aa86ba16c430b494fa5"
+              "output": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7920b49f878823ff370fda9ded8f3058bad256d04ab2159bd5dcb79b3d7c79736"
             },
             {
-              "txid": "e9dc655f7cbb7d5b74e0c125edbb9e8dc803eea24103bbb12308fdbc05f90f7f",
+              "txid": "411ab6e6027f1729e93698f70f9048ea4f8f078e07ba057c3722682777fb200e",
               "index": 1,
               "created_height": "5",
               "output": "00e0f2294202000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7"
@@ -1036,7 +1382,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "c68b495b8e32dff05345e1b08ad33edd3679ba070d08be047cd603dc9cf5940c",
+              "outpoint_txid": "c6c2cf42ef4a8e51fafc7f8b492fff9a2e512fe52a7f1c0b307897d834ff6c28",
               "outpoint_index": 0,
               "expiry": "65",
               "registered": "5",
@@ -1046,20 +1392,20 @@
           ]
         },
         {
-          "step": 13,
+          "step": 19,
           "description": "register 'bobby' with a commit of age 2",
           "height": "7",
-          "base": "01000200e9dc655f7cbb7d5b74e0c125edbb9e8dc803eea24103bbb12308fdbc05f90f7f00000000e9dc655f7cbb7d5b74e0c125edbb9e8dc803eea24103bbb12308fdbc05f90f7f0100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005626f6262797706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee0522c247e13cbde355c720a29a1f89530df3cefa5840ab0535b3c96e564dca35e000e011343c02000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+          "base": "01000200411ab6e6027f1729e93698f70f9048ea4f8f078e07ba057c3722682777fb200e00000000411ab6e6027f1729e93698f70f9048ea4f8f078e07ba057c3722682777fb200e0100000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005626f6262797706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee0522c247e13cbde355c720a29a1f89530df3cefa5840ab0535b3c96e564dca35e000e011343c02000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
           "spends": [
             {
-              "txid": "e9dc655f7cbb7d5b74e0c125edbb9e8dc803eea24103bbb12308fdbc05f90f7f",
+              "txid": "411ab6e6027f1729e93698f70f9048ea4f8f078e07ba057c3722682777fb200e",
               "index": 0,
               "created_height": "5",
-              "output": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7d4ed3cc65f355b748e8346ac2d5bee8d32a0d0ab0d068aa86ba16c430b494fa5"
+              "output": "0200e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7920b49f878823ff370fda9ded8f3058bad256d04ab2159bd5dcb79b3d7c79736"
             },
             {
-              "txid": "e9dc655f7cbb7d5b74e0c125edbb9e8dc803eea24103bbb12308fdbc05f90f7f",
+              "txid": "411ab6e6027f1729e93698f70f9048ea4f8f078e07ba057c3722682777fb200e",
               "index": 1,
               "created_height": "5",
               "output": "00e0f2294202000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7"
@@ -1093,7 +1439,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "c68b495b8e32dff05345e1b08ad33edd3679ba070d08be047cd603dc9cf5940c",
+              "outpoint_txid": "c6c2cf42ef4a8e51fafc7f8b492fff9a2e512fe52a7f1c0b307897d834ff6c28",
               "outpoint_index": 0,
               "expiry": "65",
               "registered": "5",
@@ -1103,7 +1449,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1113,14 +1459,14 @@
           ]
         },
         {
-          "step": 14,
+          "step": 20,
           "description": "update 'alice' by spending its record: new owner bob, new target; expiry stays 65",
           "height": "10",
-          "base": "01000100c68b495b8e32dff05345e1b08ad33edd3679ba070d08be047cd603dc9cf5940c0000000001000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
-          "txid": "9a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e",
+          "base": "01000100c6c2cf42ef4a8e51fafc7f8b492fff9a2e512fe52a7f1c0b307897d834ff6c280000000001000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
+          "txid": "0f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc037657891",
           "spends": [
             {
-              "txid": "c68b495b8e32dff05345e1b08ad33edd3679ba070d08be047cd603dc9cf5940c",
+              "txid": "c6c2cf42ef4a8e51fafc7f8b492fff9a2e512fe52a7f1c0b307897d834ff6c28",
               "index": 0,
               "created_height": "5",
               "output": "0300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70005616c6963657706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05f795c57e29e5df6298b38dc45268561d0c701b50259ccf006db2d8652d855a57"
@@ -1147,7 +1493,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "9a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e",
+              "outpoint_txid": "0f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc037657891",
               "outpoint_index": 0,
               "expiry": "65",
               "registered": "5",
@@ -1157,7 +1503,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1167,14 +1513,14 @@
           ]
         },
         {
-          "step": 15,
+          "step": 21,
           "description": "spend the live record without a NAME output",
           "height": "11",
-          "base": "010001009a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e0000000001000000e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-          "txid": "793aae1339ddff56df37470d05f99a5e2c08b3969503163f710aa7785e355ff3",
+          "base": "010001000f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc0376578910000000001000000e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "2d0e800da663c40e2c1bb7c05826b79658a70bbae955d92ce655001712610a39",
           "spends": [
             {
-              "txid": "9a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e",
+              "txid": "0f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc037657891",
               "index": 0,
               "created_height": "10",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
@@ -1196,7 +1542,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "9a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e",
+              "outpoint_txid": "0f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc037657891",
               "outpoint_index": 0,
               "expiry": "65",
               "registered": "5",
@@ -1206,7 +1552,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1216,20 +1562,20 @@
           ]
         },
         {
-          "step": 16,
+          "step": 22,
           "description": "two NAME outputs in one transaction",
           "height": "11",
-          "base": "010002009a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e00000000a4718c0f70552288ab346b96d057bfecdfe9d2e20e434d35e1990a1d2598adb20100000003000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa0300e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc360105616c69636578a1b723717752e93a14ec5c7af4f00d73630841bfedbcc77f6478754630079c00f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-          "txid": "b7e53230e4c2e671a8c1a9d814c2b7e74c4d0ff68d9cf20b417cfe78636cc935",
+          "base": "010002000f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc03765789100000000e5753869ecd159993e00456c589ec20bdfbdfb4991c770c90a7a5be8f17c8e620100000003000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa0300e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc360105616c69636578a1b723717752e93a14ec5c7af4f00d73630841bfedbcc77f6478754630079c00f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "efa8102481e9ff46bee41b5fa28dba68cb781abd6c6333644f9fdb7be3626228",
           "spends": [
             {
-              "txid": "9a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e",
+              "txid": "0f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc037657891",
               "index": 0,
               "created_height": "10",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
             },
             {
-              "txid": "a4718c0f70552288ab346b96d057bfecdfe9d2e20e434d35e1990a1d2598adb2",
+              "txid": "e5753869ecd159993e00456c589ec20bdfbdfb4991c770c90a7a5be8f17c8e62",
               "index": 1,
               "created_height": "2",
               "output": "00f0db154e020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
@@ -1275,7 +1621,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "9a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e",
+              "outpoint_txid": "0f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc037657891",
               "outpoint_index": 0,
               "expiry": "65",
               "registered": "5",
@@ -1285,7 +1631,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1295,14 +1641,14 @@
           ]
         },
         {
-          "step": 17,
+          "step": 23,
           "description": "op = 1 without spending the record",
           "height": "11",
-          "base": "01000100a4718c0f70552288ab346b96d057bfecdfe9d2e20e434d35e1990a1d2598adb20100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa00f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-          "txid": "9849f40919429f3153057bf23836224015d48f699b301b2dd0f8c9108d868bd4",
+          "base": "01000100e5753869ecd159993e00456c589ec20bdfbdfb4991c770c90a7a5be8f17c8e620100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa00f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "3f1510934780dbfb9a8f8209b111587caca7ae22599cb3e4e9e3913718acb6cd",
           "spends": [
             {
-              "txid": "a4718c0f70552288ab346b96d057bfecdfe9d2e20e434d35e1990a1d2598adb2",
+              "txid": "e5753869ecd159993e00456c589ec20bdfbdfb4991c770c90a7a5be8f17c8e62",
               "index": 1,
               "created_height": "2",
               "output": "00f0db154e020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
@@ -1336,7 +1682,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "9a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e",
+              "outpoint_txid": "0f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc037657891",
               "outpoint_index": 0,
               "expiry": "65",
               "registered": "5",
@@ -1346,7 +1692,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1356,14 +1702,14 @@
           ]
         },
         {
-          "step": 18,
+          "step": 24,
           "description": "op = 1 for a different name than the spent record",
           "height": "11",
-          "base": "010001009a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e0000000001000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00106616c69636961c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
-          "txid": "50358f3aee86a1886d9a27d141f3291409e5f24af6dc70882e73905ec51386ec",
+          "base": "010001000f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc0376578910000000001000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00106616c69636961c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
+          "txid": "523e8d0defb29dc2657c8b7d2909779423a31ef17f33ee90f474cfa5943098ff",
           "spends": [
             {
-              "txid": "9a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e",
+              "txid": "0f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc037657891",
               "index": 0,
               "created_height": "10",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
@@ -1390,7 +1736,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "9a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e",
+              "outpoint_txid": "0f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc037657891",
               "outpoint_index": 0,
               "expiry": "65",
               "registered": "5",
@@ -1400,7 +1746,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1410,14 +1756,14 @@
           ]
         },
         {
-          "step": 19,
+          "step": 25,
           "description": "op = 1 spending the previous (already spent) record outpoint",
           "height": "11",
-          "base": "01000100c68b495b8e32dff05345e1b08ad33edd3679ba070d08be047cd603dc9cf5940c0000000001000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
-          "txid": "9a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e",
+          "base": "01000100c6c2cf42ef4a8e51fafc7f8b492fff9a2e512fe52a7f1c0b307897d834ff6c280000000001000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
+          "txid": "0f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc037657891",
           "spends": [
             {
-              "txid": "c68b495b8e32dff05345e1b08ad33edd3679ba070d08be047cd603dc9cf5940c",
+              "txid": "c6c2cf42ef4a8e51fafc7f8b492fff9a2e512fe52a7f1c0b307897d834ff6c28",
               "index": 0,
               "created_height": null,
               "output": null
@@ -1444,7 +1790,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "9a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e",
+              "outpoint_txid": "0f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc037657891",
               "outpoint_index": 0,
               "expiry": "65",
               "registered": "5",
@@ -1454,7 +1800,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1464,20 +1810,20 @@
           ]
         },
         {
-          "step": 20,
+          "step": 26,
           "description": "renew 'alice' at h = 12: new_expiry = 65 + 60 = 125, 125 - 12 = 113 <= 120",
           "height": "12",
-          "base": "010002009a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e00000000a4718c0f70552288ab346b96d057bfecdfe9d2e20e434d35e1990a1d2598adb20100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa00f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-          "txid": "9f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f",
+          "base": "010002000f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc03765789100000000e5753869ecd159993e00456c589ec20bdfbdfb4991c770c90a7a5be8f17c8e620100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa00f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf55",
           "spends": [
             {
-              "txid": "9a5f692dd6ef2db3ebe64009dbbd3d583f2e14f13a1f99fffec4a044a727f14e",
+              "txid": "0f83a1f9397c6af1c4f5a720e0f86cba7ef3b706457c7c6d96277cc037657891",
               "index": 0,
               "created_height": "10",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
             },
             {
-              "txid": "a4718c0f70552288ab346b96d057bfecdfe9d2e20e434d35e1990a1d2598adb2",
+              "txid": "e5753869ecd159993e00456c589ec20bdfbdfb4991c770c90a7a5be8f17c8e62",
               "index": 1,
               "created_height": "2",
               "output": "00f0db154e020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
@@ -1511,7 +1857,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "9f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f",
+              "outpoint_txid": "db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf55",
               "outpoint_index": 0,
               "expiry": "125",
               "registered": "5",
@@ -1521,7 +1867,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1531,20 +1877,20 @@
           ]
         },
         {
-          "step": 21,
+          "step": 27,
           "description": "renew again at h = 13: new_expiry 185, 185 - 13 = 172 > 120",
           "height": "13",
-          "base": "010002009f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f000000009f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f0100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa00f0192a42020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-          "txid": "4fa11e476892fce794b622104e765e2592b90d91519f9c950fedef93fd4d9296",
+          "base": "01000200db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf5500000000db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf550100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa00f0192a42020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "2c3d46c0785f18921720c522ba6ea3f9d211133ae01ae18b88bb87d08ae52db2",
           "spends": [
             {
-              "txid": "9f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f",
+              "txid": "db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf55",
               "index": 0,
               "created_height": "12",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
             },
             {
-              "txid": "9f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f",
+              "txid": "db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf55",
               "index": 1,
               "created_height": "12",
               "output": "00f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
@@ -1578,7 +1924,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "9f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f",
+              "outpoint_txid": "db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf55",
               "outpoint_index": 0,
               "expiry": "125",
               "registered": "5",
@@ -1588,7 +1934,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1598,20 +1944,20 @@
           ]
         },
         {
-          "step": 22,
+          "step": 28,
           "description": "renew again at h = 64: 185 - 64 = 121 > 120",
           "height": "64",
-          "base": "010002009f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f000000009f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f0100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa00f0192a42020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-          "txid": "4fa11e476892fce794b622104e765e2592b90d91519f9c950fedef93fd4d9296",
+          "base": "01000200db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf5500000000db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf550100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa00f0192a42020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "2c3d46c0785f18921720c522ba6ea3f9d211133ae01ae18b88bb87d08ae52db2",
           "spends": [
             {
-              "txid": "9f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f",
+              "txid": "db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf55",
               "index": 0,
               "created_height": "12",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
             },
             {
-              "txid": "9f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f",
+              "txid": "db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf55",
               "index": 1,
               "created_height": "12",
               "output": "00f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
@@ -1645,7 +1991,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "9f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f",
+              "outpoint_txid": "db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf55",
               "outpoint_index": 0,
               "expiry": "125",
               "registered": "5",
@@ -1655,7 +2001,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1665,20 +2011,20 @@
           ]
         },
         {
-          "step": 23,
+          "step": 29,
           "description": "renew again at h = 65: 185 - 65 = 120 <= 120; expiry 185",
           "height": "65",
-          "base": "010002009f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f000000009f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f0100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa00f0192a42020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-          "txid": "4fa11e476892fce794b622104e765e2592b90d91519f9c950fedef93fd4d9296",
+          "base": "01000200db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf5500000000db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf550100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa00f0192a42020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "2c3d46c0785f18921720c522ba6ea3f9d211133ae01ae18b88bb87d08ae52db2",
           "spends": [
             {
-              "txid": "9f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f",
+              "txid": "db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf55",
               "index": 0,
               "created_height": "12",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
             },
             {
-              "txid": "9f166386eb3852c5db873c867b557c331a434d8f84e4e61235d529f688bce22f",
+              "txid": "db5d017a9fc0912812f92ac2f3f30a92f952eeb9120c044a6406644354f2cf55",
               "index": 1,
               "created_height": "12",
               "output": "00f0fa1f48020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
@@ -1712,7 +2058,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "4fa11e476892fce794b622104e765e2592b90d91519f9c950fedef93fd4d9296",
+              "outpoint_txid": "2c3d46c0785f18921720c522ba6ea3f9d211133ae01ae18b88bb87d08ae52db2",
               "outpoint_index": 0,
               "expiry": "185",
               "registered": "5",
@@ -1722,7 +2068,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1732,14 +2078,14 @@
           ]
         },
         {
-          "step": 24,
+          "step": 30,
           "description": "update during grace (h = 186 > expiry 185)",
           "height": "186",
-          "base": "010001004fa11e476892fce794b622104e765e2592b90d91519f9c950fedef93fd4d92960000000001000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c69636578a1b723717752e93a14ec5c7af4f00d73630841bfedbcc77f6478754630079c",
-          "txid": "01fa847619d2631e6972065905250d2a6d18dc5dec7197dcea0dd367a99d53ac",
+          "base": "010001002c3d46c0785f18921720c522ba6ea3f9d211133ae01ae18b88bb87d08ae52db20000000001000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c69636578a1b723717752e93a14ec5c7af4f00d73630841bfedbcc77f6478754630079c",
+          "txid": "c0308f7d73e5740c057c96fe7751b14863b403481902d8d812b870f900e8b911",
           "spends": [
             {
-              "txid": "4fa11e476892fce794b622104e765e2592b90d91519f9c950fedef93fd4d9296",
+              "txid": "2c3d46c0785f18921720c522ba6ea3f9d211133ae01ae18b88bb87d08ae52db2",
               "index": 0,
               "created_height": "65",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
@@ -1766,7 +2112,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "4fa11e476892fce794b622104e765e2592b90d91519f9c950fedef93fd4d9296",
+              "outpoint_txid": "2c3d46c0785f18921720c522ba6ea3f9d211133ae01ae18b88bb87d08ae52db2",
               "outpoint_index": 0,
               "expiry": "185",
               "registered": "5",
@@ -1776,7 +2122,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1786,14 +2132,14 @@
           ]
         },
         {
-          "step": 25,
+          "step": 31,
           "description": "renew during grace with zero fee",
           "height": "186",
-          "base": "010001004fa11e476892fce794b622104e765e2592b90d91519f9c950fedef93fd4d92960000000001000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
-          "txid": "8977707828c646201a01298f2ffecd0aa2096b03586d056baf9b280777df6a81",
+          "base": "010001002c3d46c0785f18921720c522ba6ea3f9d211133ae01ae18b88bb87d08ae52db20000000001000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
+          "txid": "c9c76ad031a29e59e5cf9364124a218ad489e178486a05379002d76525a19f84",
           "spends": [
             {
-              "txid": "4fa11e476892fce794b622104e765e2592b90d91519f9c950fedef93fd4d9296",
+              "txid": "2c3d46c0785f18921720c522ba6ea3f9d211133ae01ae18b88bb87d08ae52db2",
               "index": 0,
               "created_height": "65",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
@@ -1820,7 +2166,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "4fa11e476892fce794b622104e765e2592b90d91519f9c950fedef93fd4d9296",
+              "outpoint_txid": "2c3d46c0785f18921720c522ba6ea3f9d211133ae01ae18b88bb87d08ae52db2",
               "outpoint_index": 0,
               "expiry": "185",
               "registered": "5",
@@ -1830,7 +2176,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1840,20 +2186,20 @@
           ]
         },
         {
-          "step": 26,
+          "step": 32,
           "description": "renew during grace at h = 186: new_expiry = max(185, 186) + 60 = 246",
           "height": "186",
-          "base": "010002004fa11e476892fce794b622104e765e2592b90d91519f9c950fedef93fd4d9296000000004fa11e476892fce794b622104e765e2592b90d91519f9c950fedef93fd4d92960100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa00f038343c020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-          "txid": "c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b3521",
+          "base": "010002002c3d46c0785f18921720c522ba6ea3f9d211133ae01ae18b88bb87d08ae52db2000000002c3d46c0785f18921720c522ba6ea3f9d211133ae01ae18b88bb87d08ae52db20100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa00f038343c020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f60290",
           "spends": [
             {
-              "txid": "4fa11e476892fce794b622104e765e2592b90d91519f9c950fedef93fd4d9296",
+              "txid": "2c3d46c0785f18921720c522ba6ea3f9d211133ae01ae18b88bb87d08ae52db2",
               "index": 0,
               "created_height": "65",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
             },
             {
-              "txid": "4fa11e476892fce794b622104e765e2592b90d91519f9c950fedef93fd4d9296",
+              "txid": "2c3d46c0785f18921720c522ba6ea3f9d211133ae01ae18b88bb87d08ae52db2",
               "index": 1,
               "created_height": "65",
               "output": "00f0192a42020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
@@ -1887,7 +2233,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b3521",
+              "outpoint_txid": "ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f60290",
               "outpoint_index": 0,
               "expiry": "246",
               "registered": "5",
@@ -1897,7 +2243,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1907,14 +2253,14 @@
           ]
         },
         {
-          "step": 27,
+          "step": 33,
           "description": "spend the record without a NAME output at the last live height 266",
           "height": "266",
-          "base": "01000100c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b35210000000001000000e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-          "txid": "b2986b58f670d10536a6a88a578300d221a6f256e0df503cfce9e9150a64af50",
+          "base": "01000100ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f602900000000001000000e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "63ac81a62f0e7284dc61bfc9fa2aceb5a86a1b799d630d6fc441b9eec38f8ba1",
           "spends": [
             {
-              "txid": "c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b3521",
+              "txid": "ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f60290",
               "index": 0,
               "created_height": "186",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
@@ -1936,7 +2282,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b3521",
+              "outpoint_txid": "ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f60290",
               "outpoint_index": 0,
               "expiry": "246",
               "registered": "5",
@@ -1946,7 +2292,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -1956,20 +2302,20 @@
           ]
         },
         {
-          "step": 28,
+          "step": 34,
           "description": "carol registers 'alice' at the last live height 266",
           "height": "266",
-          "base": "01000200239e6ec63d869f0900a53a904ebf7a19ab1e2403591eba83492fcef3a2be83c400000000239e6ec63d869f0900a53a904ebf7a19ab1e2403591eba83492fcef3a2be83c40100000002000300e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc360005616c69636578a1b723717752e93a14ec5c7af4f00d73630841bfedbcc77f6478754630079cd93c22fb152bd59f09ff152d23911eb64db9f1973857c75794cab539f53e186a00f0fa1f4802000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
-          "txid": "7e0c836cfcbfe5e06eaafdf0a1bc802d8d75af8c717e84206c2abe365b144861",
+          "base": "01000200c0715572d54f966cd0fe1d0dbf68d7d70eb05159f3160c436f8ca4c99a3049c400000000c0715572d54f966cd0fe1d0dbf68d7d70eb05159f3160c436f8ca4c99a3049c40100000002000300e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc360005616c69636578a1b723717752e93a14ec5c7af4f00d73630841bfedbcc77f6478754630079cd93c22fb152bd59f09ff152d23911eb64db9f1973857c75794cab539f53e186a00f0fa1f4802000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "txid": "350fba02a58a44db4552c1d87603472b57e91b65b4406842f4086be7b53e170f",
           "spends": [
             {
-              "txid": "239e6ec63d869f0900a53a904ebf7a19ab1e2403591eba83492fcef3a2be83c4",
+              "txid": "c0715572d54f966cd0fe1d0dbf68d7d70eb05159f3160c436f8ca4c99a3049c4",
               "index": 0,
               "created_height": "2",
-              "output": "0200e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36bf5765f0371011f7863182d64ec99c25c2bc8afcd953fe3409983987455f8475"
+              "output": "0200e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc361188ec3296826813342e0ee1ef91ee5c5f9fc67de2e0dd2d52f69e857b2043e9"
             },
             {
-              "txid": "239e6ec63d869f0900a53a904ebf7a19ab1e2403591eba83492fcef3a2be83c4",
+              "txid": "c0715572d54f966cd0fe1d0dbf68d7d70eb05159f3160c436f8ca4c99a3049c4",
               "index": 1,
               "created_height": "2",
               "output": "00f0db154e02000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36"
@@ -2003,7 +2349,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b3521",
+              "outpoint_txid": "ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f60290",
               "outpoint_index": 0,
               "expiry": "246",
               "registered": "5",
@@ -2013,7 +2359,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2023,14 +2369,14 @@
           ]
         },
         {
-          "step": 29,
+          "step": 35,
           "description": "update after grace (h = 267)",
           "height": "267",
-          "base": "01000100c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b35210000000001000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
-          "txid": "9dc1a3ca84beafc4755cca0ee5f2ee84b967a04f50a1ddd28987f5aa47a51457",
+          "base": "01000100ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f602900000000001000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
+          "txid": "bd22cf7d529702a3d23f5750a164fb8d3c38237fbb099706d3f05f45c946f491",
           "spends": [
             {
-              "txid": "c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b3521",
+              "txid": "ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f60290",
               "index": 0,
               "created_height": "186",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
@@ -2057,7 +2403,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b3521",
+              "outpoint_txid": "ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f60290",
               "outpoint_index": 0,
               "expiry": "246",
               "registered": "5",
@@ -2067,7 +2413,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2077,20 +2423,20 @@
           ]
         },
         {
-          "step": 30,
+          "step": 36,
           "description": "renew after grace (h = 267)",
           "height": "267",
-          "base": "01000200c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b352100000000c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b35210100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa00f0573e36020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-          "txid": "9e03cbafc82fd67c8ebb34a9f840eb69629b0f59ad2f3580feed70bb6d4b138b",
+          "base": "01000200ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f6029000000000ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f602900100000002000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa00f0573e36020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "bd9d68e94d009411ac45b7c363353cd7f0a0a356922f527b2fafe5de25896259",
           "spends": [
             {
-              "txid": "c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b3521",
+              "txid": "ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f60290",
               "index": 0,
               "created_height": "186",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
             },
             {
-              "txid": "c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b3521",
+              "txid": "ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f60290",
               "index": 1,
               "created_height": "186",
               "output": "00f038343c020000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0"
@@ -2124,7 +2470,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b3521",
+              "outpoint_txid": "ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f60290",
               "outpoint_index": 0,
               "expiry": "246",
               "registered": "5",
@@ -2134,7 +2480,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2144,20 +2490,20 @@
           ]
         },
         {
-          "step": 31,
+          "step": 37,
           "description": "carol registers 'alice' at h = 267 (commit age 265): expiry 327",
           "height": "267",
-          "base": "01000200239e6ec63d869f0900a53a904ebf7a19ab1e2403591eba83492fcef3a2be83c400000000239e6ec63d869f0900a53a904ebf7a19ab1e2403591eba83492fcef3a2be83c40100000002000300e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc360005616c69636578a1b723717752e93a14ec5c7af4f00d73630841bfedbcc77f6478754630079cd93c22fb152bd59f09ff152d23911eb64db9f1973857c75794cab539f53e186a00f0fa1f4802000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
-          "txid": "7e0c836cfcbfe5e06eaafdf0a1bc802d8d75af8c717e84206c2abe365b144861",
+          "base": "01000200c0715572d54f966cd0fe1d0dbf68d7d70eb05159f3160c436f8ca4c99a3049c400000000c0715572d54f966cd0fe1d0dbf68d7d70eb05159f3160c436f8ca4c99a3049c40100000002000300e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc360005616c69636578a1b723717752e93a14ec5c7af4f00d73630841bfedbcc77f6478754630079cd93c22fb152bd59f09ff152d23911eb64db9f1973857c75794cab539f53e186a00f0fa1f4802000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36",
+          "txid": "350fba02a58a44db4552c1d87603472b57e91b65b4406842f4086be7b53e170f",
           "spends": [
             {
-              "txid": "239e6ec63d869f0900a53a904ebf7a19ab1e2403591eba83492fcef3a2be83c4",
+              "txid": "c0715572d54f966cd0fe1d0dbf68d7d70eb05159f3160c436f8ca4c99a3049c4",
               "index": 0,
               "created_height": "2",
-              "output": "0200e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36bf5765f0371011f7863182d64ec99c25c2bc8afcd953fe3409983987455f8475"
+              "output": "0200e1f50500000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc361188ec3296826813342e0ee1ef91ee5c5f9fc67de2e0dd2d52f69e857b2043e9"
             },
             {
-              "txid": "239e6ec63d869f0900a53a904ebf7a19ab1e2403591eba83492fcef3a2be83c4",
+              "txid": "c0715572d54f966cd0fe1d0dbf68d7d70eb05159f3160c436f8ca4c99a3049c4",
               "index": 1,
               "created_height": "2",
               "output": "00f0db154e02000000df35019ced2f23a3f733f9e4cb48900daf52881852711246e44329862efbbc36"
@@ -2191,7 +2537,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "7e0c836cfcbfe5e06eaafdf0a1bc802d8d75af8c717e84206c2abe365b144861",
+              "outpoint_txid": "350fba02a58a44db4552c1d87603472b57e91b65b4406842f4086be7b53e170f",
               "outpoint_index": 0,
               "expiry": "327",
               "registered": "267",
@@ -2201,7 +2547,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2211,14 +2557,14 @@
           ]
         },
         {
-          "step": 32,
+          "step": 38,
           "description": "op = 1 spending the old output, which is no longer the record's outpoint",
           "height": "267",
-          "base": "01000100c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b35210000000001000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
-          "txid": "9dc1a3ca84beafc4755cca0ee5f2ee84b967a04f50a1ddd28987f5aa47a51457",
+          "base": "01000100ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f602900000000001000300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00105616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa",
+          "txid": "bd22cf7d529702a3d23f5750a164fb8d3c38237fbb099706d3f05f45c946f491",
           "spends": [
             {
-              "txid": "c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b3521",
+              "txid": "ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f60290",
               "index": 0,
               "created_height": "186",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
@@ -2245,7 +2591,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "7e0c836cfcbfe5e06eaafdf0a1bc802d8d75af8c717e84206c2abe365b144861",
+              "outpoint_txid": "350fba02a58a44db4552c1d87603472b57e91b65b4406842f4086be7b53e170f",
               "outpoint_index": 0,
               "expiry": "327",
               "registered": "267",
@@ -2255,7 +2601,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2265,14 +2611,14 @@
           ]
         },
         {
-          "step": 33,
+          "step": 39,
           "description": "the old NAME output is spent as an ordinary coin",
           "height": "268",
-          "base": "01000100c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b35210000000001000000e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
-          "txid": "b2986b58f670d10536a6a88a578300d221a6f256e0df503cfce9e9150a64af50",
+          "base": "01000100ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f602900000000001000000e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc0",
+          "txid": "63ac81a62f0e7284dc61bfc9fa2aceb5a86a1b799d630d6fc441b9eec38f8ba1",
           "spends": [
             {
-              "txid": "c10ad9b2a8594a3d2c5234a28e18a35fb0f8f18e2d89b533679c2ecdf39b3521",
+              "txid": "ed9139e40a17d8aafb4e88966b5c2eafd6e769c3c9f672c3b6e3f3fb86f60290",
               "index": 0,
               "created_height": "186",
               "output": "0300e1f505000000004a4fbd3947061c3c699703840641192a378cf3c569dedb78f03137d85c701bc00205616c696365c42d3ce9b7f9e02c7283a2726f4bc36fb9654c9e88a088ccf314f64d3483aefa"
@@ -2294,7 +2640,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "7e0c836cfcbfe5e06eaafdf0a1bc802d8d75af8c717e84206c2abe365b144861",
+              "outpoint_txid": "350fba02a58a44db4552c1d87603472b57e91b65b4406842f4086be7b53e170f",
               "outpoint_index": 0,
               "expiry": "327",
               "registered": "267",
@@ -2304,7 +2650,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2314,17 +2660,17 @@
           ]
         },
         {
-          "step": 34,
+          "step": 40,
           "description": "register 'abc' (length 3) with a fee one qubit below 50 QBQ",
           "height": "268",
-          "base": "01000100a4755c685a0951a707dd052af874e8fe286665c7d99f8954a4676945d2e52f5d0000000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd700036162637706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05c6deaa021c3804b0871fb3710178ce4149814a82665931bcd5c80c5019d4efa40001e9a43500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "2d2fd3bcd3d4be117f1c6381c0d31c0901cc912fbd32e8d20d5f9654f86ff70d",
+          "base": "0100010040ba0deb37fe071b45e8fc9a3e257578bbfe5c4063ed43ba0278d6fd285a3a4c0000000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd700036162637706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05c6deaa021c3804b0871fb3710178ce4149814a82665931bcd5c80c5019d4efa40001e9a43500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "d9c40316ca0b7a9c3041f3342efa287b23e7d6c1835c6e4b69c63873334aaa28",
           "spends": [
             {
-              "txid": "a4755c685a0951a707dd052af874e8fe286665c7d99f8954a4676945d2e52f5d",
+              "txid": "40ba0deb37fe071b45e8fc9a3e257578bbfe5c4063ed43ba0278d6fd285a3a4c",
               "index": 0,
               "created_height": "3",
-              "output": "0200bca06501000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd76dc026ad1f4877efe00b429082f91c608e6b18c1fd201808bd6c9187099036b5"
+              "output": "0200bca06501000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7ebf117f944c16f610e6bea2e607e7ce01141dd8eed33e8e6c0ebf5d90db4295e"
             }
           ],
           "outputs": [
@@ -2355,7 +2701,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "7e0c836cfcbfe5e06eaafdf0a1bc802d8d75af8c717e84206c2abe365b144861",
+              "outpoint_txid": "350fba02a58a44db4552c1d87603472b57e91b65b4406842f4086be7b53e170f",
               "outpoint_index": 0,
               "expiry": "327",
               "registered": "267",
@@ -2365,7 +2711,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2375,17 +2721,17 @@
           ]
         },
         {
-          "step": 35,
+          "step": 41,
           "description": "register 'abc' with a fee of exactly 50 QBQ",
           "height": "268",
-          "base": "01000100a4755c685a0951a707dd052af874e8fe286665c7d99f8954a4676945d2e52f5d0000000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd700036162637706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05c6deaa021c3804b0871fb3710178ce4149814a82665931bcd5c80c5019d4efa40000e9a43500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "dd981f4352f56d68af1cb137f41a474e67459a1381e3895ea4a1b7441a8bc334",
+          "base": "0100010040ba0deb37fe071b45e8fc9a3e257578bbfe5c4063ed43ba0278d6fd285a3a4c0000000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd700036162637706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05c6deaa021c3804b0871fb3710178ce4149814a82665931bcd5c80c5019d4efa40000e9a43500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "ce73593eb58b36882536fe54cf6c976ce4f9998515ff030eaee512f264b5c90c",
           "spends": [
             {
-              "txid": "a4755c685a0951a707dd052af874e8fe286665c7d99f8954a4676945d2e52f5d",
+              "txid": "40ba0deb37fe071b45e8fc9a3e257578bbfe5c4063ed43ba0278d6fd285a3a4c",
               "index": 0,
               "created_height": "3",
-              "output": "0200bca06501000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd76dc026ad1f4877efe00b429082f91c608e6b18c1fd201808bd6c9187099036b5"
+              "output": "0200bca06501000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7ebf117f944c16f610e6bea2e607e7ce01141dd8eed33e8e6c0ebf5d90db4295e"
             }
           ],
           "outputs": [
@@ -2416,7 +2762,7 @@
             {
               "name": "616263",
               "name_ascii": "abc",
-              "outpoint_txid": "dd981f4352f56d68af1cb137f41a474e67459a1381e3895ea4a1b7441a8bc334",
+              "outpoint_txid": "ce73593eb58b36882536fe54cf6c976ce4f9998515ff030eaee512f264b5c90c",
               "outpoint_index": 0,
               "expiry": "328",
               "registered": "268",
@@ -2426,7 +2772,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "7e0c836cfcbfe5e06eaafdf0a1bc802d8d75af8c717e84206c2abe365b144861",
+              "outpoint_txid": "350fba02a58a44db4552c1d87603472b57e91b65b4406842f4086be7b53e170f",
               "outpoint_index": 0,
               "expiry": "327",
               "registered": "267",
@@ -2436,7 +2782,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2446,11 +2792,11 @@
           ]
         },
         {
-          "step": 36,
+          "step": 42,
           "description": "alice commits to 'abcd'",
           "height": "268",
-          "base": "010001007e4b055dae1ff6449764251cb30ff03ac9eeccbb734eb801de9581fe40f8ea53000000000200020094357700000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7bb32e2d6520d6a4aa36a4fb606d71554e5167952fdb7721c2b866ea2ffc3db6f00f028d6dc01000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "cf10dfd1bffe36b503fa6ee5cd146155e58e54f412f65a4747028622046a33de",
+          "base": "010001007e4b055dae1ff6449764251cb30ff03ac9eeccbb734eb801de9581fe40f8ea53000000000200020094357700000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd71529f8a3c64e114f82dd10cbf6c25cf817f6affeb2a7d8fa411a7babc3ab1b0f00f028d6dc01000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "85df2ecfa116c26be41164846ba6694f5ebde47b3769fdaf8ae636d58bcef88f",
           "spends": [
             {
               "txid": "7e4b055dae1ff6449764251cb30ff03ac9eeccbb734eb801de9581fe40f8ea53",
@@ -2465,8 +2811,8 @@
               "kind_name": "NAME_COMMIT",
               "value": "2000000000",
               "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-              "commit_hash": "bb32e2d6520d6a4aa36a4fb606d71554e5167952fdb7721c2b866ea2ffc3db6f",
-              "encoding": "020094357700000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7bb32e2d6520d6a4aa36a4fb606d71554e5167952fdb7721c2b866ea2ffc3db6f"
+              "commit_hash": "1529f8a3c64e114f82dd10cbf6c25cf817f6affeb2a7d8fa411a7babc3ab1b0f",
+              "encoding": "020094357700000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd71529f8a3c64e114f82dd10cbf6c25cf817f6affeb2a7d8fa411a7babc3ab1b0f"
             },
             {
               "kind": 0,
@@ -2483,7 +2829,7 @@
             {
               "name": "616263",
               "name_ascii": "abc",
-              "outpoint_txid": "dd981f4352f56d68af1cb137f41a474e67459a1381e3895ea4a1b7441a8bc334",
+              "outpoint_txid": "ce73593eb58b36882536fe54cf6c976ce4f9998515ff030eaee512f264b5c90c",
               "outpoint_index": 0,
               "expiry": "328",
               "registered": "268",
@@ -2493,7 +2839,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "7e0c836cfcbfe5e06eaafdf0a1bc802d8d75af8c717e84206c2abe365b144861",
+              "outpoint_txid": "350fba02a58a44db4552c1d87603472b57e91b65b4406842f4086be7b53e170f",
               "outpoint_index": 0,
               "expiry": "327",
               "registered": "267",
@@ -2503,7 +2849,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2513,17 +2859,17 @@
           ]
         },
         {
-          "step": 37,
+          "step": 43,
           "description": "register 'abcd' (length 4) with a fee one qubit below 10 QBQ",
           "height": "270",
-          "base": "01000100cf10dfd1bffe36b503fa6ee5cd146155e58e54f412f65a4747028622046a33de0000000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70004616263647706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05d40752a4c0b81bff56b1f7b5be561c5e18f1175396d8241939e6aac1a503f9940001e9a43500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "71953528e601f74159fd6dbe895407281fde135119d3121dd57c47527ea913b3",
+          "base": "0100010085df2ecfa116c26be41164846ba6694f5ebde47b3769fdaf8ae636d58bcef88f0000000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70004616263647706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05d40752a4c0b81bff56b1f7b5be561c5e18f1175396d8241939e6aac1a503f9940001e9a43500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "927c0ddb41a78dbc85c650fbda785f135967de6b43dc6e9106035848d81151f2",
           "spends": [
             {
-              "txid": "cf10dfd1bffe36b503fa6ee5cd146155e58e54f412f65a4747028622046a33de",
+              "txid": "85df2ecfa116c26be41164846ba6694f5ebde47b3769fdaf8ae636d58bcef88f",
               "index": 0,
               "created_height": "268",
-              "output": "020094357700000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7bb32e2d6520d6a4aa36a4fb606d71554e5167952fdb7721c2b866ea2ffc3db6f"
+              "output": "020094357700000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd71529f8a3c64e114f82dd10cbf6c25cf817f6affeb2a7d8fa411a7babc3ab1b0f"
             }
           ],
           "outputs": [
@@ -2554,7 +2900,7 @@
             {
               "name": "616263",
               "name_ascii": "abc",
-              "outpoint_txid": "dd981f4352f56d68af1cb137f41a474e67459a1381e3895ea4a1b7441a8bc334",
+              "outpoint_txid": "ce73593eb58b36882536fe54cf6c976ce4f9998515ff030eaee512f264b5c90c",
               "outpoint_index": 0,
               "expiry": "328",
               "registered": "268",
@@ -2564,7 +2910,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "7e0c836cfcbfe5e06eaafdf0a1bc802d8d75af8c717e84206c2abe365b144861",
+              "outpoint_txid": "350fba02a58a44db4552c1d87603472b57e91b65b4406842f4086be7b53e170f",
               "outpoint_index": 0,
               "expiry": "327",
               "registered": "267",
@@ -2574,7 +2920,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2584,17 +2930,17 @@
           ]
         },
         {
-          "step": 38,
+          "step": 44,
           "description": "register 'abcd' with a fee of exactly 10 QBQ",
           "height": "270",
-          "base": "01000100cf10dfd1bffe36b503fa6ee5cd146155e58e54f412f65a4747028622046a33de0000000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70004616263647706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05d40752a4c0b81bff56b1f7b5be561c5e18f1175396d8241939e6aac1a503f9940000e9a43500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "9c91f83162494c3c985e2376d8de1b4d48479ab09d666e3edc529c8838ff4307",
+          "base": "0100010085df2ecfa116c26be41164846ba6694f5ebde47b3769fdaf8ae636d58bcef88f0000000002000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd70004616263647706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05d40752a4c0b81bff56b1f7b5be561c5e18f1175396d8241939e6aac1a503f9940000e9a43500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "165bdbd1458d7c8b174f916887f80d9f3a46e0d6b7475431cb1b208e7ffe9a2d",
           "spends": [
             {
-              "txid": "cf10dfd1bffe36b503fa6ee5cd146155e58e54f412f65a4747028622046a33de",
+              "txid": "85df2ecfa116c26be41164846ba6694f5ebde47b3769fdaf8ae636d58bcef88f",
               "index": 0,
               "created_height": "268",
-              "output": "020094357700000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7bb32e2d6520d6a4aa36a4fb606d71554e5167952fdb7721c2b866ea2ffc3db6f"
+              "output": "020094357700000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd71529f8a3c64e114f82dd10cbf6c25cf817f6affeb2a7d8fa411a7babc3ab1b0f"
             }
           ],
           "outputs": [
@@ -2625,7 +2971,7 @@
             {
               "name": "616263",
               "name_ascii": "abc",
-              "outpoint_txid": "dd981f4352f56d68af1cb137f41a474e67459a1381e3895ea4a1b7441a8bc334",
+              "outpoint_txid": "ce73593eb58b36882536fe54cf6c976ce4f9998515ff030eaee512f264b5c90c",
               "outpoint_index": 0,
               "expiry": "328",
               "registered": "268",
@@ -2635,7 +2981,7 @@
             {
               "name": "61626364",
               "name_ascii": "abcd",
-              "outpoint_txid": "9c91f83162494c3c985e2376d8de1b4d48479ab09d666e3edc529c8838ff4307",
+              "outpoint_txid": "165bdbd1458d7c8b174f916887f80d9f3a46e0d6b7475431cb1b208e7ffe9a2d",
               "outpoint_index": 0,
               "expiry": "330",
               "registered": "270",
@@ -2645,7 +2991,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "7e0c836cfcbfe5e06eaafdf0a1bc802d8d75af8c717e84206c2abe365b144861",
+              "outpoint_txid": "350fba02a58a44db4552c1d87603472b57e91b65b4406842f4086be7b53e170f",
               "outpoint_index": 0,
               "expiry": "327",
               "registered": "267",
@@ -2655,7 +3001,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2665,11 +3011,11 @@
           ]
         },
         {
-          "step": 39,
+          "step": 45,
           "description": "alice commits to 'old-name-1' at h = 300",
           "height": "300",
-          "base": "0100010092a48d6be0362cbbf610a6edda21188554689e3344a933bb95addbbd86b80fe70000000002000200c2eb0b00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7bb33cb0de79fed5624d7850ab79357e52e427dd27640ea1b8863cac64472c60b00f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "3662029cf892b1be3d97795d49abf4f745532b4dcd316b392183b248001350a0",
+          "base": "0100010092a48d6be0362cbbf610a6edda21188554689e3344a933bb95addbbd86b80fe70000000002000200c2eb0b00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7d940e481e06289914d719ac8e9babfd948ec6e62ebe4d32ec20a961a146b10a400f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "7570b52814d2ed03c47105e39417381106cc45bb8ca18affceac75cc45c65de9",
           "spends": [
             {
               "txid": "92a48d6be0362cbbf610a6edda21188554689e3344a933bb95addbbd86b80fe7",
@@ -2684,8 +3030,8 @@
               "kind_name": "NAME_COMMIT",
               "value": "200000000",
               "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-              "commit_hash": "bb33cb0de79fed5624d7850ab79357e52e427dd27640ea1b8863cac64472c60b",
-              "encoding": "0200c2eb0b00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7bb33cb0de79fed5624d7850ab79357e52e427dd27640ea1b8863cac64472c60b"
+              "commit_hash": "d940e481e06289914d719ac8e9babfd948ec6e62ebe4d32ec20a961a146b10a4",
+              "encoding": "0200c2eb0b00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7d940e481e06289914d719ac8e9babfd948ec6e62ebe4d32ec20a961a146b10a4"
             },
             {
               "kind": 0,
@@ -2702,7 +3048,7 @@
             {
               "name": "616263",
               "name_ascii": "abc",
-              "outpoint_txid": "dd981f4352f56d68af1cb137f41a474e67459a1381e3895ea4a1b7441a8bc334",
+              "outpoint_txid": "ce73593eb58b36882536fe54cf6c976ce4f9998515ff030eaee512f264b5c90c",
               "outpoint_index": 0,
               "expiry": "328",
               "registered": "268",
@@ -2712,7 +3058,7 @@
             {
               "name": "61626364",
               "name_ascii": "abcd",
-              "outpoint_txid": "9c91f83162494c3c985e2376d8de1b4d48479ab09d666e3edc529c8838ff4307",
+              "outpoint_txid": "165bdbd1458d7c8b174f916887f80d9f3a46e0d6b7475431cb1b208e7ffe9a2d",
               "outpoint_index": 0,
               "expiry": "330",
               "registered": "270",
@@ -2722,7 +3068,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "7e0c836cfcbfe5e06eaafdf0a1bc802d8d75af8c717e84206c2abe365b144861",
+              "outpoint_txid": "350fba02a58a44db4552c1d87603472b57e91b65b4406842f4086be7b53e170f",
               "outpoint_index": 0,
               "expiry": "327",
               "registered": "267",
@@ -2732,7 +3078,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2742,11 +3088,11 @@
           ]
         },
         {
-          "step": 40,
+          "step": 46,
           "description": "alice commits to 'old-name-2' at h = 300",
           "height": "300",
-          "base": "0100010050edf5153cece231c509234d45aa0c9798ae5c34541d317d1f2063da49667b680000000002000200c2eb0b00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd796ffee801ad1a17104925e0339ae3df1f1d034206941eb705dc2089db3c0091300f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-          "txid": "e0261fde79e7f204be38a1634eed2dfade3813418b3b11ef63447255274b918b",
+          "base": "0100010050edf5153cece231c509234d45aa0c9798ae5c34541d317d1f2063da49667b680000000002000200c2eb0b00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7e8fe17b2bc502ccef06772c811a18775baf167fadc9ca4ed828d8e4dc792b71b00f0fa1f4802000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
+          "txid": "cbd7881e1be0fdd628354ebc5431765acc33ac7e94da4219df39664472176d05",
           "spends": [
             {
               "txid": "50edf5153cece231c509234d45aa0c9798ae5c34541d317d1f2063da49667b68",
@@ -2761,8 +3107,8 @@
               "kind_name": "NAME_COMMIT",
               "value": "200000000",
               "commitment": "edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7",
-              "commit_hash": "96ffee801ad1a17104925e0339ae3df1f1d034206941eb705dc2089db3c00913",
-              "encoding": "0200c2eb0b00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd796ffee801ad1a17104925e0339ae3df1f1d034206941eb705dc2089db3c00913"
+              "commit_hash": "e8fe17b2bc502ccef06772c811a18775baf167fadc9ca4ed828d8e4dc792b71b",
+              "encoding": "0200c2eb0b00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7e8fe17b2bc502ccef06772c811a18775baf167fadc9ca4ed828d8e4dc792b71b"
             },
             {
               "kind": 0,
@@ -2779,7 +3125,7 @@
             {
               "name": "616263",
               "name_ascii": "abc",
-              "outpoint_txid": "dd981f4352f56d68af1cb137f41a474e67459a1381e3895ea4a1b7441a8bc334",
+              "outpoint_txid": "ce73593eb58b36882536fe54cf6c976ce4f9998515ff030eaee512f264b5c90c",
               "outpoint_index": 0,
               "expiry": "328",
               "registered": "268",
@@ -2789,7 +3135,7 @@
             {
               "name": "61626364",
               "name_ascii": "abcd",
-              "outpoint_txid": "9c91f83162494c3c985e2376d8de1b4d48479ab09d666e3edc529c8838ff4307",
+              "outpoint_txid": "165bdbd1458d7c8b174f916887f80d9f3a46e0d6b7475431cb1b208e7ffe9a2d",
               "outpoint_index": 0,
               "expiry": "330",
               "registered": "270",
@@ -2799,7 +3145,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "7e0c836cfcbfe5e06eaafdf0a1bc802d8d75af8c717e84206c2abe365b144861",
+              "outpoint_txid": "350fba02a58a44db4552c1d87603472b57e91b65b4406842f4086be7b53e170f",
               "outpoint_index": 0,
               "expiry": "327",
               "registered": "267",
@@ -2809,7 +3155,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2819,17 +3165,17 @@
           ]
         },
         {
-          "step": 41,
+          "step": 47,
           "description": "register 'old-name-1' with a commit of age exactly 4320",
           "height": "4620",
-          "base": "010001003662029cf892b1be3d97795d49abf4f745532b4dcd316b392183b248001350a00000000001000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7000a6f6c642d6e616d652d317706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05e3c123c19bfc7332c866168042e275a3e6d419690ab9c0072f81bdc9e76253b5",
-          "txid": "e8dfedf9c9d6dde006448a519e5f7f093634242cd535e4e2f7db197b6d3d1f8d",
+          "base": "010001007570b52814d2ed03c47105e39417381106cc45bb8ca18affceac75cc45c65de90000000001000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7000a6f6c642d6e616d652d317706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05e3c123c19bfc7332c866168042e275a3e6d419690ab9c0072f81bdc9e76253b5",
+          "txid": "ab72df732144fec702672577b38ae8e4601d095ad3c2feef4275f53d90905f62",
           "spends": [
             {
-              "txid": "3662029cf892b1be3d97795d49abf4f745532b4dcd316b392183b248001350a0",
+              "txid": "7570b52814d2ed03c47105e39417381106cc45bb8ca18affceac75cc45c65de9",
               "index": 0,
               "created_height": "300",
-              "output": "0200c2eb0b00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7bb33cb0de79fed5624d7850ab79357e52e427dd27640ea1b8863cac64472c60b"
+              "output": "0200c2eb0b00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7d940e481e06289914d719ac8e9babfd948ec6e62ebe4d32ec20a961a146b10a4"
             }
           ],
           "outputs": [
@@ -2853,7 +3199,7 @@
             {
               "name": "616263",
               "name_ascii": "abc",
-              "outpoint_txid": "dd981f4352f56d68af1cb137f41a474e67459a1381e3895ea4a1b7441a8bc334",
+              "outpoint_txid": "ce73593eb58b36882536fe54cf6c976ce4f9998515ff030eaee512f264b5c90c",
               "outpoint_index": 0,
               "expiry": "328",
               "registered": "268",
@@ -2863,7 +3209,7 @@
             {
               "name": "61626364",
               "name_ascii": "abcd",
-              "outpoint_txid": "9c91f83162494c3c985e2376d8de1b4d48479ab09d666e3edc529c8838ff4307",
+              "outpoint_txid": "165bdbd1458d7c8b174f916887f80d9f3a46e0d6b7475431cb1b208e7ffe9a2d",
               "outpoint_index": 0,
               "expiry": "330",
               "registered": "270",
@@ -2873,7 +3219,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "7e0c836cfcbfe5e06eaafdf0a1bc802d8d75af8c717e84206c2abe365b144861",
+              "outpoint_txid": "350fba02a58a44db4552c1d87603472b57e91b65b4406842f4086be7b53e170f",
               "outpoint_index": 0,
               "expiry": "327",
               "registered": "267",
@@ -2883,7 +3229,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2893,7 +3239,7 @@
             {
               "name": "6f6c642d6e616d652d31",
               "name_ascii": "old-name-1",
-              "outpoint_txid": "e8dfedf9c9d6dde006448a519e5f7f093634242cd535e4e2f7db197b6d3d1f8d",
+              "outpoint_txid": "ab72df732144fec702672577b38ae8e4601d095ad3c2feef4275f53d90905f62",
               "outpoint_index": 0,
               "expiry": "4680",
               "registered": "4620",
@@ -2903,17 +3249,17 @@
           ]
         },
         {
-          "step": 42,
+          "step": 48,
           "description": "register 'old-name-2' with a commit of age 4321",
           "height": "4621",
-          "base": "01000100e0261fde79e7f204be38a1634eed2dfade3813418b3b11ef63447255274b918b0000000001000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7000a6f6c642d6e616d652d327706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05678e620a012c3a2c35a12c63bae057116bbf1c1e25618e7521b9ee2e16999d6a",
-          "txid": "369096d0d924c59fb96055436be5c22428b0547225b1e145bb27e4ddea3123ab",
+          "base": "01000100cbd7881e1be0fdd628354ebc5431765acc33ac7e94da4219df39664472176d050000000001000300e1f50500000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7000a6f6c642d6e616d652d327706a7c32294e7cbf18cf43fb53ba0774c9bb8c445b694480a26d7cadfa4ee05678e620a012c3a2c35a12c63bae057116bbf1c1e25618e7521b9ee2e16999d6a",
+          "txid": "c88c583aaec6aa8b22ff27892a17e1730af83dffbf1c06717494fa792eb74f55",
           "spends": [
             {
-              "txid": "e0261fde79e7f204be38a1634eed2dfade3813418b3b11ef63447255274b918b",
+              "txid": "cbd7881e1be0fdd628354ebc5431765acc33ac7e94da4219df39664472176d05",
               "index": 0,
               "created_height": "300",
-              "output": "0200c2eb0b00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd796ffee801ad1a17104925e0339ae3df1f1d034206941eb705dc2089db3c00913"
+              "output": "0200c2eb0b00000000edb38b563efacc8d3e947e779934950eb4b941130caf9afc75fc73f60ae23dd7e8fe17b2bc502ccef06772c811a18775baf167fadc9ca4ed828d8e4dc792b71b"
             }
           ],
           "outputs": [
@@ -2937,7 +3283,7 @@
             {
               "name": "616263",
               "name_ascii": "abc",
-              "outpoint_txid": "dd981f4352f56d68af1cb137f41a474e67459a1381e3895ea4a1b7441a8bc334",
+              "outpoint_txid": "ce73593eb58b36882536fe54cf6c976ce4f9998515ff030eaee512f264b5c90c",
               "outpoint_index": 0,
               "expiry": "328",
               "registered": "268",
@@ -2947,7 +3293,7 @@
             {
               "name": "61626364",
               "name_ascii": "abcd",
-              "outpoint_txid": "9c91f83162494c3c985e2376d8de1b4d48479ab09d666e3edc529c8838ff4307",
+              "outpoint_txid": "165bdbd1458d7c8b174f916887f80d9f3a46e0d6b7475431cb1b208e7ffe9a2d",
               "outpoint_index": 0,
               "expiry": "330",
               "registered": "270",
@@ -2957,7 +3303,7 @@
             {
               "name": "616c696365",
               "name_ascii": "alice",
-              "outpoint_txid": "7e0c836cfcbfe5e06eaafdf0a1bc802d8d75af8c717e84206c2abe365b144861",
+              "outpoint_txid": "350fba02a58a44db4552c1d87603472b57e91b65b4406842f4086be7b53e170f",
               "outpoint_index": 0,
               "expiry": "327",
               "registered": "267",
@@ -2967,7 +3313,7 @@
             {
               "name": "626f626279",
               "name_ascii": "bobby",
-              "outpoint_txid": "7f249b39d446a52694155c538bcde3f2809db8283c1da36f184c8bdfa63fcae7",
+              "outpoint_txid": "cfe74384bdf8f6c3b00f27f024b0403a6f8a07af5a67a37ca2fcd9ddd28bf4bf",
               "outpoint_index": 0,
               "expiry": "67",
               "registered": "7",
@@ -2977,7 +3323,7 @@
             {
               "name": "6f6c642d6e616d652d31",
               "name_ascii": "old-name-1",
-              "outpoint_txid": "e8dfedf9c9d6dde006448a519e5f7f093634242cd535e4e2f7db197b6d3d1f8d",
+              "outpoint_txid": "ab72df732144fec702672577b38ae8e4601d095ad3c2feef4275f53d90905f62",
               "outpoint_index": 0,
               "expiry": "4680",
               "registered": "4620",

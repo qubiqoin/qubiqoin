@@ -1,6 +1,6 @@
 """Genesis (section 13).
 
-``genesis.prev`` commits to the consensus parameters as 37 length-prefixed
+``genesis.prev`` commits to the consensus parameters as 38 length-prefixed
 parts, in this order:
 
     genesis.prev = HP("Qubiqoin/genesis/v1",
@@ -9,12 +9,12 @@ parts, in this order:
         u64(500,000,000), u64(2,100,000), u64(MAX_SUPPLY),
         u64(maturity), u64(payout_interval),
         u128(32), u64(32), u128(8), u128(4),
-        u64(256), u64(64), u64(60), u64(90), u64(11), u64(300),
+        u64(256), u64(64), u64(60), u64(60), u128(1,000,000), u64(11), u64(300),
         u64(4,194,304), u64(1,048,576), u64(8), u64(16), u64(80),
         u64(QID_OPEN_HEIGHT), u64(COMMIT_MIN), u64(COMMIT_MAX), u64(PERIOD), u64(GRACE),
         u64(3), u64(32),
         u64(5,000,000,000), u64(1,000,000,000), u64(100,000,000),
-        "KryptoHash-v1|PQ-DUAL-v1:ML-DSA-87+SLH-DSA-SHAKE-256s|Policy-v1|Sighash-v1|LWMA-90|Shares-v1|QID-v1|Filter-v1")
+        "KryptoHash-v1|PQ-DUAL-v1:ML-DSA-87+SLH-DSA-SHAKE-256s|Policy-v1|Sighash-v1|EMA-60|Shares-v1|QID-v1|Filter-v1")
 
 Written from the specification text only. The genesis message of each network
 is in section 2 (``NetworkParams.genesis_message``). The initial difficulty,
@@ -33,9 +33,9 @@ from .header import HEADER_VERSION, Header
 from .merkle import filter_hash, payout_digest, share_root, tx_root, witness_root
 from .mmr import empty_root
 from .params import (
+    EMA_N,
     HALVING_INTERVAL,
     INITIAL_SUBSIDY,
-    LWMA_WINDOW,
     MAX_BLOCK_BYTES,
     MAX_BRANCHES,
     MAX_DATA_BYTES,
@@ -46,6 +46,7 @@ from .params import (
     MAX_SHARES_PER_BLOCK,
     MAX_SUPPLY,
     MAX_TX_BYTES,
+    MIN_INITIAL_DIFFICULTY,
     MTP_WINDOW,
     NAME_FEE_LEN3,
     NAME_FEE_LEN4,
@@ -62,9 +63,9 @@ from .params import (
 TAG_GENESIS = "Qubiqoin/genesis/v1"
 PROTOCOL_STRING = (
     "KryptoHash-v1|PQ-DUAL-v1:ML-DSA-87+SLH-DSA-SHAKE-256s|Policy-v1|Sighash-v1"
-    "|LWMA-90|Shares-v1|QID-v1|Filter-v1"
+    "|EMA-60|Shares-v1|QID-v1|Filter-v1"
 )
-GENESIS_PART_COUNT = 37
+GENESIS_PART_COUNT = 38
 
 _HEX = frozenset("0123456789abcdef")
 
@@ -88,7 +89,7 @@ def labelled_genesis_parts(
     anchor: bytes = b"",
     message: Optional[bytes] = None,
 ) -> List[Tuple[str, bytes]]:
-    """The 37 parts of ``genesis.prev`` in order, each with the label the specification gives it.
+    """The 38 parts of ``genesis.prev`` in order, each with the label the specification gives it.
 
     ``message`` defaults to the network's genesis message of section 2;
     ``anchor`` is ``anchor_bytes(...)`` or empty on networks without one.
@@ -113,7 +114,8 @@ def labelled_genesis_parts(
         ("u64 shares per block", u64(MAX_SHARES_PER_BLOCK)),
         ("u64 payouts per block", u64(MAX_PAYOUTS_PER_BLOCK)),
         ("u64 target spacing", u64(TARGET_SPACING)),
-        ("u64 LWMA window", u64(LWMA_WINDOW)),
+        ("u64 averaging constant N", u64(EMA_N)),
+        ("u128 minimum difficulty bound", u128(MIN_INITIAL_DIFFICULTY)),
         ("u64 median-time window", u64(MTP_WINDOW)),
         ("u64 maximum future drift", u64(MAX_FUTURE_DRIFT)),
         ("u64 block bytes", u64(MAX_BLOCK_BYTES)),
@@ -143,7 +145,7 @@ def genesis_parts(
     anchor: bytes = b"",
     message: Optional[bytes] = None,
 ) -> List[bytes]:
-    """The 37 ordered parts hashed into ``genesis.prev`` (section 13)."""
+    """The 38 ordered parts hashed into ``genesis.prev`` (section 13)."""
     return [part for _, part in labelled_genesis_parts(params, initial_difficulty, anchor, message)]
 
 

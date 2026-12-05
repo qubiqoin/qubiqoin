@@ -209,8 +209,8 @@ class GeneratedVectors(RefTestCase):
         vectors = {v["name"]: v for v in self.docs["ref-genesis.json"]["vectors"]}
         self.assertEqual(len(vectors), 3)
         for name, v in vectors.items():
-            self.assertEqual(len(v["parts"]), 37)
-            self.assertEqual(len(v["part_labels"]), 37)
+            self.assertEqual(len(v["parts"]), 38)
+            self.assertEqual(len(v["part_labels"]), 38)
             # Recompute genesis_prev, the block hash and DOMAIN from the listed bytes with hashlib only.
             tag = b"Qubiqoin/genesis/v1"
             buf = len(tag).to_bytes(2, "little") + tag

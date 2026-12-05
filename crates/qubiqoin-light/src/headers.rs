@@ -5,9 +5,9 @@
 //!
 //! **Every header after the trusted starting point is checked as a full node
 //! checks it** (specification section 8.2): version, linkage to its parent,
-//! timestamp after the median of the last eleven blocks and not in the
-//! future, the difficulty the LWMA rule sets after the preceding verified
-//! headers, and its KryptoHash proof of work. This is the rule upstream
+//! timestamp after the median of the last eleven blocks, not before its
+//! parent's and not in the future, the difficulty the rule of section 8.4
+//! sets after the preceding verified headers, and its KryptoHash proof of work. This is the rule upstream
 //! introduced in 1.0.53 (audit finding L-1): before it, a light wallet
 //! checked a sampled proof of the tip and then applied blocks whose proof of
 //! work nobody had checked, so a server could show it a chain of cheap

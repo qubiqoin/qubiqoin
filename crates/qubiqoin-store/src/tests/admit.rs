@@ -45,7 +45,9 @@ fn sides() -> Sides {
     let mut light = Vec::new();
     while l.tip().header.difficulty / 16 <= base {
         light.push(mine_at(&l, owner(1), 1));
-        assert!(light.len() < 60, "the difficulty did not climb");
+        // One block raises the difficulty by at most 3600 / 3540 (section
+        // 8.4): about 168 blocks one second apart for a factor of 16.
+        assert!(light.len() < 200, "the difficulty did not climb");
     }
     let mut heavy = Vec::new();
     while h.tip().work <= l.tip().work {

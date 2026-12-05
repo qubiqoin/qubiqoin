@@ -534,7 +534,10 @@ fn timestamps_violating_median_time_past_are_rejected() {
         .template(fx.miner, vec![], vec![], mtp + 1)
         .unwrap()
         .header;
-    assert_eq!(template.timestamp, mtp + 1);
+    // The template raises the timestamp to the parent's (rule 2a).
+    let parent = fx.headers()[TIP as usize].timestamp;
+    assert!(parent > mtp + 1);
+    assert_eq!(template.timestamp, parent);
     for bad in [mtp, mtp - 1, mtp - 3600, 0] {
         let mut h = template.clone();
         h.timestamp = bad;
@@ -546,7 +549,19 @@ fn timestamps_violating_median_time_past_are_rejected() {
             "timestamp {bad}"
         );
     }
-    // One second after the median is enough.
+    // One second after the median is not enough when the parent is later.
+    for bad in [mtp + 1, parent - 1] {
+        let mut h = template.clone();
+        h.timestamp = bad;
+        mine(fx.pow(), &mut h);
+        let e = chain.check_next(&h, fx.now).unwrap_err();
+        assert_eq!(
+            e,
+            LightError::Invalid("header 101: invalid: timestamp below the parent's".into()),
+            "timestamp {bad}"
+        );
+    }
+    // The parent's timestamp is enough.
     let mut ok = template.clone();
     mine(fx.pow(), &mut ok);
     chain.check_next(&ok, fx.now).unwrap();
@@ -2092,20 +2107,33 @@ fn a_served_name_record_is_proven_by_inclusion_and_kept_current_by_filters() {
         assert_eq!((full.state, full.record), (state, record), "tip {tip}");
     }
     // The history of a transferred record is followed back to its
-    // registration; without inclusion proofs the expiry stays the node's
-    // claim, and the answer says so.
+    // registration. Without inclusion proofs that cannot be done, and the
+    // expiry would be the node's claim: the answer is then derived from the
+    // blocks alone and never rests on the claim (QBQ-W-6).
     for (tip, state) in [(30u64, NameState::Active), (80, NameState::Grace)] {
         let mut c = LightClient::new(fx.params.clone()).unwrap();
         c.add_source(Evil::boxed(fx.source_at(tip), Trick::NoProofs));
         c.sync_with(fx.options());
         let r = c.resolve_name(NAME, ResolveMode::Current).unwrap();
+        assert_eq!(
+            (r.state, r.record),
+            (state, Some(transferred_record(fx))),
+            "tip {tip}"
+        );
+        assert!(r.record.is_some_and(|x| x.expiry_derived));
+        assert_eq!(r.level, NameLevel::FullScan);
+        // The quick mode stops at the served record; there the expiry is
+        // the node's claim, and the record says so.
+        let q = c.resolve_name(NAME, ResolveMode::Quick).unwrap();
         let claimed = VerifiedRecord {
             expiry_derived: false,
             ..transferred_record(fx)
         };
-        assert_eq!((r.state, r.record), (state, Some(claimed)), "tip {tip}");
-        assert_eq!(r.level, NameLevel::CurrentSinceRecord);
-        // The full scan derives it without any proof served.
+        assert_eq!(
+            (q.record, q.level),
+            (Some(claimed), NameLevel::RecordIncluded)
+        );
+        // The full scan gives what the current mode gave.
         let full = c.resolve_name(NAME, ResolveMode::Full).unwrap();
         assert_eq!(full.record, Some(transferred_record(fx)));
     }

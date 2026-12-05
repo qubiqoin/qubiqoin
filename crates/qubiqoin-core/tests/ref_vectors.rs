@@ -8,8 +8,8 @@
 //! `every_reference_file_has_a_test`.
 
 use qubiqoin_core::address::Address;
-use qubiqoin_core::consensus::{StateView, TxContext, TxOverlay, Utxo, check_tx};
-use qubiqoin_core::difficulty::{checked_next_difficulty, next_difficulty};
+use qubiqoin_core::consensus::{StateView, TxContext, TxOverlay, Utxo, check_tx, median_time_past};
+use qubiqoin_core::difficulty::{self, checked_next_difficulty, next_difficulty};
 use qubiqoin_core::emission;
 use qubiqoin_core::filter::{self, Filter};
 use qubiqoin_core::mmr::{self, MemMmr, MmrNode, MmrProof};
@@ -863,23 +863,71 @@ fn ref_difficulty() {
     let Some(vs) = load("ref-difficulty.json") else {
         return;
     };
+    let (mut next, mut chains, mut stamps, mut research) = (0, 0, 0, 0);
     for v in &vs {
-        let history: Vec<(u64, u128)> = arr(&v["history"])
-            .iter()
-            .map(|e| (d64(&e[0]), d128(&e[1])))
-            .collect();
-        assert_eq!(history.len() as u64, num(&v["history_len"]));
-        let initial = d128(&v["initial"]);
-        let want = d128(&v["next"]);
-        assert_eq!(next_difficulty(&history, initial), want, "{}", label(v));
-        assert_eq!(
-            checked_next_difficulty(&history, initial),
-            Some(want),
-            "{}",
-            label(v)
-        );
+        let what = label(v);
+        research += usize::from(what.starts_with("research: "));
+        match v["kind"].as_str().unwrap() {
+            "next" => {
+                next += 1;
+                let history: Vec<(u64, u128)> = arr(&v["history"])
+                    .iter()
+                    .map(|e| (d64(&e[0]), d128(&e[1])))
+                    .collect();
+                assert_eq!(history.len() as u64, num(&v["history_len"]));
+                let initial = d128(&v["initial"]);
+                assert_eq!(difficulty::floor(initial), d128(&v["floor"]), "{what}");
+                if v["next"] == "invalid" {
+                    assert_eq!(checked_next_difficulty(&history, initial), None, "{what}");
+                    assert!(next_difficulty(&history, initial) >= 1, "{what}");
+                } else {
+                    let want = d128(&v["next"]);
+                    assert_eq!(next_difficulty(&history, initial), want, "{what}");
+                    assert_eq!(
+                        checked_next_difficulty(&history, initial),
+                        Some(want),
+                        "{what}"
+                    );
+                }
+            }
+            "chain" => {
+                chains += 1;
+                let initial = d128(&v["initial"]);
+                let mut history = vec![(d64(&v["genesis_timestamp"]), initial)];
+                for (t, d) in arr(&v["timestamps"]).iter().zip(arr(&v["difficulties"])) {
+                    let got = checked_next_difficulty(&history, initial);
+                    assert_eq!(got, Some(d128(d)), "{what}: block {}", history.len());
+                    history.push((d64(t), d128(d)));
+                }
+                assert_eq!(arr(&v["timestamps"]).len(), arr(&v["difficulties"]).len());
+                assert_eq!(
+                    checked_next_difficulty(&history, initial),
+                    Some(d128(&v["next"])),
+                    "{what}: next"
+                );
+            }
+            "timestamp" => {
+                stamps += 1;
+                let history: Vec<(u64, u128)> =
+                    arr(&v["timestamps"]).iter().map(|t| (d64(t), 1)).collect();
+                let mtp = median_time_past(&history);
+                let parent = history.last().unwrap().0;
+                let lowest = mtp.checked_add(1).unwrap().max(parent);
+                assert_eq!(lowest, d64(&v["min_valid"]), "{what}");
+                for c in arr(&v["checks"]) {
+                    let t = d64(&c["timestamp"]);
+                    // Rules 2 and 2a of section 8.2.
+                    let valid = t > mtp && t >= parent;
+                    assert_eq!(valid, c["valid"].as_bool().unwrap(), "{what}: {t}");
+                }
+            }
+            k => panic!("unknown kind {k}"),
+        }
     }
-    assert!(vs.len() >= 20);
+    // The proposal-A vectors of docs/research/difficulty-adjustment-vectors.json:
+    // 89 histories, 4 chains, 9 timestamp cases.
+    assert_eq!(research, 102);
+    assert!(next >= 120 && chains >= 4 && stamps >= 9);
 }
 
 // ---------------------------------------------------------------------------
@@ -925,7 +973,7 @@ fn ref_genesis() {
             });
         assert_eq!(p.anchor_bytes(), hx(&v["anchor"]), "{}", label(v));
         let parts: Vec<Vec<u8>> = arr(&v["parts"]).iter().map(hx).collect();
-        assert_eq!(parts.len(), 37);
+        assert_eq!(parts.len(), 38);
         for (i, (mine, theirs)) in p.genesis_parts().iter().zip(&parts).enumerate() {
             assert_eq!(
                 mine,
@@ -1082,7 +1130,13 @@ fn ref_names() {
             }
             "commit_hash" => {
                 assert_eq!(
-                    names::commit_hash(&hx(&v["name"]), &h32(&v["salt"]), &h32(&v["commitment"])),
+                    names::registration_commit_hash(
+                        &hx(&v["name"]),
+                        &h32(&v["salt"]),
+                        &h32(&v["owner"]),
+                        &h32(&v["target"]),
+                        &h32(&v["committer"])
+                    ),
                     h32(&v["commit_hash"]),
                     "{}",
                     v["name_text"]
@@ -1576,10 +1630,7 @@ fn ref_chain() {
             d64(&v["parent_mtp"]),
             "{what}: median time past"
         );
-        assert_eq!(
-            chain.history().len() as u64,
-            num(&v["lwma_history_len"]).min(91)
-        );
+        assert_eq!(chain.history().len() as u64, num(&v["history_len"]).min(91));
         let ctx = chain.context();
         assert_eq!(
             checked_next_difficulty(&ctx.history, chain.params.initial_difficulty),

@@ -21,7 +21,7 @@
 
 use qubiqoin_core::consensus::Utxo;
 use qubiqoin_core::emission;
-use qubiqoin_core::names::commit_hash;
+use qubiqoin_core::names::registration_commit_hash;
 use qubiqoin_core::policy::Policy;
 use qubiqoin_core::testutil::{
     MemChain, SpendInput, TestRng, TestWallet, build_signed_tx, pay, unsigned_tx, wallet,
@@ -76,6 +76,9 @@ struct Plan {
 struct Commit {
     name: Vec<u8>,
     salt: [u8; 32],
+    /// What the name will resolve to: fixed when the commitment is made,
+    /// because the pre-commitment binds it.
+    target: Hash32,
     used: bool,
 }
 
@@ -156,6 +159,7 @@ impl Driver {
                 }
                 let name = c.name.clone();
                 let salt = c.salt;
+                let target = c.target;
                 let free = self
                     .chain
                     .names
@@ -164,7 +168,6 @@ impl Driver {
                 if !free || value < 2 * COIN {
                     return None;
                 }
-                let target = self.rng.bytes32();
                 Some(Plan {
                     kind: Kind::Register,
                     inputs: input,
@@ -250,12 +253,13 @@ impl Driver {
                         .map(|i| NAMES[(start + i) % NAMES.len()].to_vec())
                         .find(|n| self.name_is_free(n, tip + 1))?;
                     let salt = self.rng.bytes32();
+                    let target = self.rng.bytes32();
                     self.busy_names.insert(name.clone());
                     let outputs = vec![
                         TxOut::NameCommit {
                             value: 4 * COIN,
                             commitment: me,
-                            commit_hash: commit_hash(&name, &salt, &me),
+                            commit_hash: registration_commit_hash(&name, &salt, &me, &target, &me),
                         },
                         pay(value - 4 * COIN - fee, me),
                     ];
@@ -265,6 +269,7 @@ impl Driver {
                         Commit {
                             name: name.clone(),
                             salt,
+                            target,
                             used: false,
                         },
                     );

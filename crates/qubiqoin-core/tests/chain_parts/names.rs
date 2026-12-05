@@ -3,7 +3,7 @@
 
 use crate::common::*;
 use qubiqoin_core::filter::{self, Filter};
-use qubiqoin_core::names::{NameChange, NameRecord, commit_hash};
+use qubiqoin_core::names::{NameChange, NameRecord, registration_commit_hash};
 use qubiqoin_core::sighash::SighashFlag;
 use qubiqoin_core::testutil::{
     MemChain, SpendInput, build_signed_tx, pay, sign_witness, unsigned_tx,
@@ -93,7 +93,7 @@ fn build_names() -> Names {
         TxOut::NameCommit {
             value: 6 * COIN,
             commitment: a,
-            commit_hash: commit_hash(NAME, &SALT_A, &a),
+            commit_hash: registration_commit_hash(NAME, &SALT_A, &a, &TARGET_1, &a),
         },
         pay(24 * COIN - FEE, a),
     ];
@@ -101,7 +101,7 @@ fn build_names() -> Names {
         TxOut::NameCommit {
             value: 6 * COIN,
             commitment: b,
-            commit_hash: commit_hash(NAME, &SALT_B, &b),
+            commit_hash: registration_commit_hash(NAME, &SALT_B, &b, &b, &b),
         },
         pay(14 * COIN - FEE, b),
     ];
@@ -450,7 +450,7 @@ fn f_register_before_the_open_height() {
         vec![TxOut::NameCommit {
             value: value - FEE,
             commitment: m,
-            commit_hash: commit_hash(&name, &salt, &m),
+            commit_hash: registration_commit_hash(&name, &salt, &m, &m, &m),
         }],
     );
     accept(&mut c, vec![commit.clone()]);
@@ -528,13 +528,38 @@ fn f_register_with_a_commit_made_for_another_owner() {
         vec![tx],
         CoreError::Invalid("registration without a matching name commitment"),
     );
-    // The target is not bound by the commitment: alice may choose another one
-    // at registration, but then her signature must cover it.
+    // The target is bound by the commitment too (QBQ-C-1; until that fix it
+    // was free and only alice's signature protected it). Another target is
+    // refused by the name rule, before any signature is looked at ...
+    let missing = CoreError::Invalid("registration without a matching name commitment");
     let mut tx = n.reg_a.clone();
     if let TxOut::Name { target, .. } = &mut tx.outputs[0] {
         *target = TARGET_2;
     }
-    reject(&c, vec![tx], BAD_AUTH);
+    reject(&c, vec![tx], missing.clone());
+    // ... so alice herself cannot register with another target either,
+    // with a valid signature over the changed transaction. Changing the
+    // target is an UPDATE of the registered name.
+    let policy = alice().policy();
+    let commit_out = first_output(&n.commit_a);
+    let other_target = build_signed_tx(
+        &fixture().domain,
+        &[SpendInput::simple(
+            commit_out.0,
+            commit_out.1,
+            &policy,
+            &[alice()],
+        )],
+        vec![name_output(
+            5 * COIN,
+            alice().commitment(),
+            NameOp::Register { salt: SALT_A },
+            TARGET_2,
+        )],
+    );
+    reject(&c, vec![other_target], missing);
+    let mut ok = c.clone();
+    accept(&mut ok, vec![n.reg_a.clone()]);
 }
 
 #[test]

@@ -416,7 +416,7 @@ fn a_cheap_chain_seen_first_does_not_strand_the_node() {
     let attacker = open(d2.path());
     let victim = open(d3.path());
     let good = mine_run(&honest, 150, 60);
-    let cheap = mine_run(&attacker, 120, 360);
+    let cheap = mine_run(&attacker, 120, 3_660);
     assert!(attacker.tip().header.difficulty * 16 < honest.tip().header.difficulty);
     assert!(attacker.tip().work < honest.tip().work);
     for b in &cheap {
@@ -438,7 +438,7 @@ fn a_cheap_chain_seen_first_does_not_strand_the_node() {
     assert_eq!(victim.tip().hash, honest.tip().hash);
     // Nor can more cheap blocks: far below the tip's difficulty, they are not even stored
     // (and what builds on them has no parent here).
-    let more = mine_run(&attacker, 5, 360);
+    let more = mine_run(&attacker, 5, 3_660);
     for (k, b) in more.iter().enumerate() {
         let out = victim.process_block(b, NOW).unwrap();
         if k == 0 {

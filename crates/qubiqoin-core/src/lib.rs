@@ -9,9 +9,10 @@
 //!
 //! * [`codec`]: canonical, bounded binary encoding.
 //! * [`params`]: networks, chain parameters and consensus limits.
-//! * [`emission`], [`difficulty`], [`mmr`], [`reward`]: issuance, LWMA-1,
-//!   the header Merkle Mountain Range and proportional rewards, unchanged in
-//!   behaviour from upstream.
+//! * [`emission`], [`mmr`], [`reward`]: issuance, the header Merkle Mountain
+//!   Range and proportional rewards, unchanged in behaviour from upstream.
+//! * [`difficulty`]: a relative exponential moving average (section 8.4),
+//!   which replaced upstream's LWMA-1 before genesis (decision 0004).
 //! * [`policy`]: QScript v1, a typed spending policy (specification section 4).
 //! * [`tx`]: transactions (section 5).
 //! * [`sighash`]: signature hash (section 6).

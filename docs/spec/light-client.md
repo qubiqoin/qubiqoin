@@ -79,9 +79,10 @@ full node does (`consensus-v1.md` section 8.2), with the code the node uses
 
 1. `version & 0xFFFF == 1`;
 2. `height == parent.height + 1` and `prev == block_hash(parent)`;
-3. `timestamp > mtp`, the median of the last eleven verified timestamps;
-4. `difficulty == next_difficulty(history)`: the LWMA value computed from
-   the up to 91 preceding **verified** headers;
+3. `timestamp > mtp`, the median of the last eleven verified timestamps,
+   and `timestamp >= parent.timestamp` (rule 2a);
+4. `difficulty == next_difficulty(history)`: the value section 8.4 computes
+   from the two preceding **verified** headers (the client keeps 91);
 5. `mmr_root` equals the header MMR root over all verified blocks before it
    (the client keeps the MMR peaks, so this costs two hashes per header);
 6. KryptoHash: `verify(height, pow_hash, nonce, difficulty)`;
@@ -239,9 +240,10 @@ and the client checks, rejecting on the first failure:
    the difficulty floor;
 6. every requested height was proven, the genesis block included;
 7. `recent` followed by the tip link by hash and height and each has valid
-   proof of work; a header with the 91 headers before it inside the window
-   has the LWMA difficulty, and one with 11 before it is dated after their
-   median (both for every header when the window starts at genesis);
+   proof of work, and none is dated before its parent; a header with the 91
+   headers before it inside the window has the difficulty of section 8.4,
+   and one with 11 before it is dated after their median (both for every
+   header when the window starts at genesis);
 8. with a checkpoint: the work between it and the tip, as the MMR states it,
    is at least `blocks * difficulty / 16`.
 
@@ -252,12 +254,13 @@ tip's difficulty.
 
 A sample is checked for proof of work **at the difficulty its own header
 states**. Whether that difficulty is the one the rule demands can only be
-known from the 91 headers before it, which a sample does not come with.
+known from the headers before it, which a sample does not come with.
 
 So this chain passes every check of 5.2, for any choice of samples: an honest
 prefix, then headers with correct links, correct MMR roots, difficulty 1 and
 any nonce (every hash meets difficulty 1), ending in a tip whose difficulty is
-what LWMA gives after 91 such headers, which is 1. It costs nothing to
+what section 8.4 gives after such headers (1 on devnet when they are 60
+seconds apart). It costs next to nothing to
 produce. It is rejected at its first made-up header by rule 4 of section 3.1
 ("wrong difficulty"), and that is why every header is verified.
 

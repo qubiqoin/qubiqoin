@@ -1,138 +1,178 @@
-// Derived from Genoryn Krypton (krypton-core/src/difficulty.rs); see NOTICE.
-
-//! LWMA-1 difficulty adjustment (linearly weighted moving average), retargeted
-//! every block over the last 90 blocks, integer arithmetic only.
+//! Difficulty adjustment (specification section 8.4): a relative exponential
+//! moving average with target spacing `T = 60` and averaging constant
+//! `N = 60`, retargeted every block from the parent and the grandparent.
 //!
-//! Unchanged from upstream (specification section 8.4), except for one case
-//! that no valid chain can contain: making the timestamps strictly increasing
-//! (`t_i = max(t_i, t_{i-1} + 1)`) overflows when a timestamp is `u64::MAX`.
-//! Upstream would wrap (or panic in a build with overflow checks). Here
-//! [`checked_next_difficulty`] reports it, so header validation rejects it,
-//! and [`next_difficulty`] saturates.
+//! ```text
+//! blocks 1 and 2:  the initial difficulty
+//! otherwise:       next = ceil( D * 3600 / (3540 + s) ), limited to [F, 2^128 - 1]
+//!                  D = parent.difficulty, s = parent.timestamp - grandparent.timestamp
+//!                  F = MIN_INITIAL_DIFFICULTY if initial >= MIN_INITIAL_DIFFICULTY, else 1
+//! ```
+//!
+//! It replaced upstream's LWMA-1 before genesis (audit finding QBQ-C-2,
+//! decision 0004). `s < 0` cannot occur on a valid chain (rule 2a of section
+//! 8.2); [`checked_next_difficulty`] reports it so header validation rejects
+//! the history, and [`next_difficulty`] treats it as `s = 0`.
+
+use crate::params::MIN_INITIAL_DIFFICULTY;
 
 pub const TARGET_SPACING: u64 = 60;
+/// The averaging constant `N` of section 8.4 (committed by the genesis).
+pub const AVERAGING_BLOCKS: u64 = 60;
+/// Blocks before the parent that a node keeps and hands in as history
+/// (`WINDOW + 1` entries with the parent). The rule reads the last two
+/// entries and rule 2 of section 8.2 the last eleven; the depth is not a
+/// consensus parameter.
 pub const WINDOW: usize = 90;
+/// No history yields a difficulty below this.
 pub const MIN_DIFFICULTY: u128 = 1;
 
-/// `history` holds (timestamp, difficulty) of the most recent blocks, oldest first,
-/// ending with the parent of the block being created.
+/// `N * T`.
+const NT: u128 = (AVERAGING_BLOCKS * TARGET_SPACING) as u128;
+/// `(N - 1) * T`.
+const BASE: u128 = ((AVERAGING_BLOCKS - 1) * TARGET_SPACING) as u128;
+
+/// The floor `F` of section 8.4 for a network with this initial difficulty:
+/// `MIN_INITIAL_DIFFICULTY` if the initial difficulty is at least that,
+/// otherwise 1. By section 2 that is `MIN_INITIAL_DIFFICULTY` on every
+/// network except devnet, and 1 on devnet (initial difficulty 200).
+pub fn floor(initial: u128) -> u128 {
+    if initial >= MIN_INITIAL_DIFFICULTY {
+        MIN_INITIAL_DIFFICULTY
+    } else {
+        MIN_DIFFICULTY
+    }
+}
+
+/// `history` holds (timestamp, difficulty) of the most recent blocks, oldest
+/// first, ending with the parent of the block being created; the genesis
+/// block is an entry like any other.
 ///
-/// Total: for the impossible history in which `t_{i-1} + 1` overflows, the
-/// successor saturates at `u64::MAX`. Validation uses
-/// [`checked_next_difficulty`], which rejects that history.
+/// Total: a parent dated before the grandparent, which no valid chain
+/// contains, counts as `s = 0`. Validation uses [`checked_next_difficulty`],
+/// which rejects that history.
 pub fn next_difficulty(history: &[(u64, u128)], initial: u128) -> u128 {
-    lwma(history, initial, false).unwrap_or(initial)
+    match history {
+        [.., (t_gp, _), (t_p, d)] if history.len() >= 3 => {
+            step(*d, t_p.saturating_sub(*t_gp)).max(floor(initial))
+        }
+        _ => initial,
+    }
 }
 
-/// [`next_difficulty`], or `None` if making the timestamps strictly
-/// increasing overflows `u64` (a timestamp of `2^64 - 1` followed by another
-/// entry), which a valid chain cannot contain.
+/// [`next_difficulty`], or `None` if the parent's timestamp is below the
+/// grandparent's (`s < 0`), which a valid chain cannot contain.
 pub fn checked_next_difficulty(history: &[(u64, u128)], initial: u128) -> Option<u128> {
-    lwma(history, initial, true)
+    match history {
+        [.., (t_gp, _), (t_p, _)] if history.len() >= 3 && t_p < t_gp => None,
+        _ => Some(next_difficulty(history, initial)),
+    }
 }
 
-fn lwma(history: &[(u64, u128)], initial: u128, strict: bool) -> Option<u128> {
-    if history.len() < 7 {
-        return Some(initial);
+/// `ceil(d * 3600 / (3540 + s))`, saturating at `2^128 - 1`, in 128-bit
+/// arithmetic: `d = q * den + r`, so the quotient is `q * 3600 + ceil(r * 3600 / den)`
+/// with `den < 2^65`, `r * 3600 < 2^77` and the tail at most 3600.
+fn step(d: u128, s: u64) -> u128 {
+    let den = BASE + s as u128;
+    let (q, r) = (d / den, d % den);
+    let tail = (r * NT).div_ceil(den);
+    if q > (u128::MAX - tail) / NT {
+        u128::MAX
+    } else {
+        q * NT + tail
     }
-    let n = (history.len() - 1).min(WINDOW);
-    let h = history.get(history.len() - n - 1..)?;
-    let &(first_ts, _) = h.first()?;
-    let t = TARGET_SPACING as u128;
-    let mut weighted: u128 = 0;
-    let mut sum_d: u128 = 0;
-    let mut prev_ts = first_ts;
-    for (i, &(ts, d)) in h.iter().enumerate().skip(1) {
-        let successor = match prev_ts.checked_add(1) {
-            Some(s) => s,
-            None if strict => return None,
-            None => u64::MAX,
-        };
-        let this_ts = ts.max(successor);
-        let solve = (this_ts - prev_ts).min(6 * TARGET_SPACING) as u128;
-        prev_ts = this_ts;
-        weighted += solve * i as u128;
-        sum_d = sum_d.saturating_add(d);
-    }
-    let n = n as u128;
-    let floor = n * n * t / 20;
-    let weighted = weighted.max(floor).max(1);
-    // next = avg(D) * T * n(n+1)/2 / weighted  =  sum_d * T * (n+1) / (2 * weighted)
-    let next = sum_d.saturating_mul(t).saturating_mul(n + 1) / (2 * weighted);
-    Some(next.max(MIN_DIFFICULTY))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn simulate(hashrate: u128, start: u128, blocks: usize) -> Vec<(u64, u128)> {
-        let mut hist = vec![(0u64, start)];
-        let mut ts = 0u64;
-        for _ in 0..blocks {
-            let d = next_difficulty(&hist[hist.len().saturating_sub(WINDOW + 1)..], start);
-            ts += ((d / hashrate) as u64).max(1);
-            hist.push((ts, d));
-        }
-        hist
-    }
-    #[test]
-    fn converges_to_target_spacing() {
-        let hist = simulate(1_000_000, 1_000, 600);
-        let last = hist.last().unwrap().1;
-        let ideal = 60_000_000u128;
-        assert!(
-            last > ideal * 8 / 10 && last < ideal * 12 / 10,
-            "difficulty {last} vs {ideal}"
-        );
-    }
-    #[test]
-    fn stable_with_constant_hashrate() {
-        let hist = simulate(500, 30_000, 400);
-        for w in hist[300..].windows(2) {
-            let st = w[1].0 - w[0].0;
-            assert!((40..=80).contains(&st), "solve time {st}");
-        }
-    }
-    #[test]
-    fn future_and_out_of_order_timestamps_are_bounded() {
-        let mut hist: Vec<(u64, u128)> = (0..100).map(|i| (i * 60, 1000)).collect();
-        hist.push((10_000_000, 1000));
-        let d = next_difficulty(&hist, 1000);
-        assert!(
-            d > 850,
-            "one far-future timestamp must not collapse difficulty: {d}"
-        );
-        let mut hist: Vec<(u64, u128)> = (0..100).map(|i| (i * 60, 1000)).collect();
-        hist.push((0, 1000));
-        assert!(next_difficulty(&hist, 1000) <= 1100);
+
+    /// The definition, for inputs where `d * 3600` fits in u128.
+    fn small(d: u128, s: u64) -> u128 {
+        (d * NT).div_ceil(BASE + s as u128)
     }
 
-    // ---- QUBIQOIN additions ----
+    #[test]
+    fn constants() {
+        assert_eq!((NT, BASE), (3600, 3540));
+        assert_eq!(floor(0), 1);
+        assert_eq!(floor(200), 1);
+        assert_eq!(floor(999_999), 1);
+        assert_eq!(floor(1_000_000), 1_000_000);
+        assert_eq!(floor(20_000_000), 1_000_000);
+        assert_eq!(floor(6_000_000_000), 1_000_000);
+    }
 
-    /// The upstream function, copied verbatim (krypton-core/src/difficulty.rs at
-    /// the derivation baseline), as the reference of the differential test.
-    fn upstream_next_difficulty(history: &[(u64, u128)], initial: u128) -> u128 {
-        if history.len() < 7 {
-            return initial;
+    #[test]
+    fn blocks_one_and_two_have_the_initial_difficulty() {
+        for len in 0..3u64 {
+            let hist: Vec<(u64, u128)> = (0..len).map(|i| (i * 1000, 5)).collect();
+            assert_eq!(next_difficulty(&hist, 777), 777);
+            assert_eq!(checked_next_difficulty(&hist, 777), Some(777));
         }
-        let n = (history.len() - 1).min(WINDOW);
-        let h = &history[history.len() - n - 1..];
-        let t = TARGET_SPACING as u128;
-        let mut weighted: u128 = 0;
-        let mut sum_d: u128 = 0;
-        let mut prev_ts = h[0].0;
-        for (i, &(ts, d)) in h.iter().enumerate().skip(1) {
-            let this_ts = ts.max(prev_ts + 1);
-            let solve = (this_ts - prev_ts).min(6 * TARGET_SPACING) as u128;
-            prev_ts = this_ts;
-            weighted += solve * i as u128;
-            sum_d = sum_d.saturating_add(d);
-        }
-        let n = n as u128;
-        let floor = n * n * t / 20;
-        let weighted = weighted.max(floor).max(1);
-        let next = sum_d.saturating_mul(t).saturating_mul(n + 1) / (2 * weighted);
-        next.max(MIN_DIFFICULTY)
+        // Even with timestamps going backwards: they are not read.
+        assert_eq!(checked_next_difficulty(&[(9, 1), (3, 1)], 777), Some(777));
+    }
+
+    #[test]
+    fn hand_computed_steps() {
+        let h = |s: u64, d: u128| [(0u64, 1u128), (1_000, 1), (1_000 + s, d)];
+        // 60 s keeps the difficulty, 0 s raises it by 1/59 (rounded up),
+        // 3,660 s halves it.
+        assert_eq!(next_difficulty(&h(60, 6_000_000), 1), 6_000_000);
+        assert_eq!(next_difficulty(&h(0, 5_900_000), 1), 6_000_000);
+        assert_eq!(next_difficulty(&h(0, 5_900_001), 1), 6_000_002);
+        assert_eq!(next_difficulty(&h(3_660, 6_000_000), 1), 3_000_000);
+        // Rounding up: 1 rises to 2 after a solve time under 60 and stays at 1 after one of 60 or more.
+        assert_eq!(next_difficulty(&h(59, 1), 1), 2);
+        assert_eq!(next_difficulty(&h(60, 1), 1), 1);
+        assert_eq!(next_difficulty(&h(1_000_000, 1), 1), 1);
+        // Only the last two entries are read.
+        let mut long: Vec<(u64, u128)> = (0..300u64).map(|i| (i * 7, u128::MAX)).collect();
+        long.extend_from_slice(&h(120, 3_660_000)[1..]);
+        assert_eq!(next_difficulty(&long, 1), 3_600_000);
+    }
+
+    #[test]
+    fn the_floor_is_the_minimum_initial_difficulty_except_on_devnet() {
+        let h = |s: u64, d: u128| [(0u64, 1u128), (1_000, 1), (1_000 + s, d)];
+        // A long stall on a network that started at 20,000,000: no lower than 1,000,000.
+        assert_eq!(
+            next_difficulty(&h(1_000_000, 20_000_000), 20_000_000),
+            1_000_000
+        );
+        assert_eq!(next_difficulty(&h(60, 1_000_000), 20_000_000), 1_000_000);
+        // From the floor the rule rises again after a fast block (no trap).
+        assert_eq!(next_difficulty(&h(0, 1_000_000), 20_000_000), 1_016_950);
+        // Devnet (initial 200): the floor is 1, as in the research vectors.
+        assert_eq!(next_difficulty(&h(100_000, 2_000), 200), 70);
+        assert_eq!(next_difficulty(&h(1_000_000, 2_000), 200), 8);
+        assert_eq!(next_difficulty(&h(0, 200), 200), 204);
+    }
+
+    #[test]
+    fn extremes_neither_overflow_nor_wrap() {
+        let h = |s: u64, d: u128| [(0u64, 1u128), (0, 1), (s, d)];
+        assert_eq!(next_difficulty(&h(0, u128::MAX), 1), u128::MAX);
+        assert_eq!(next_difficulty(&h(60, u128::MAX), 1), u128::MAX);
+        // The largest solve time: a 65-bit denominator.
+        // (2^128 - 1) * 3600 / (2^64 + 3539) lies strictly between
+        // 3599 * 2^64 and 3600 * 2^64.
+        let d = next_difficulty(&h(u64::MAX, u128::MAX), 1);
+        assert!(d > 3599u128 << 64 && d < 3600u128 << 64, "{d}");
+        assert_eq!(next_difficulty(&h(u64::MAX, 1), 1), 1);
+    }
+
+    #[test]
+    fn a_parent_before_its_grandparent_is_reported_not_wrapped() {
+        let hist = [(0u64, 1u128), (1_000, 7), (999, 6_000)];
+        assert_eq!(checked_next_difficulty(&hist, 1), None);
+        assert_eq!(next_difficulty(&hist, 1), small(6_000, 0));
+        let hist = [(0u64, 1u128), (u64::MAX, 7), (0, 6_000)];
+        assert_eq!(checked_next_difficulty(&hist, 1), None);
+        // Equal timestamps are valid (s = 0).
+        let hist = [(0u64, 1u128), (1_000, 7), (1_000, 5_900)];
+        assert_eq!(checked_next_difficulty(&hist, 1), Some(6_000));
     }
 
     fn xorshift(s: &mut u64) -> u64 {
@@ -143,117 +183,20 @@ mod tests {
     }
 
     #[test]
-    fn identical_to_upstream_on_random_histories() {
-        let mut s = 0x243F_6A88_85A3_08D3u64;
-        for case in 0..20_000 {
-            let len = (xorshift(&mut s) % 200) as usize;
-            let style = xorshift(&mut s) % 5;
-            let mut ts = xorshift(&mut s) % 2_000_000_000;
-            let mut hist = Vec::with_capacity(len);
-            for _ in 0..len {
-                let step = match style {
-                    // Regular blocks.
-                    0 => 30 + xorshift(&mut s) % 60,
-                    // Bursts and stalls.
-                    1 => xorshift(&mut s) % 2000,
-                    // Equal timestamps.
-                    2 => 0,
-                    // Out-of-order timestamps.
-                    _ => xorshift(&mut s) % 400,
-                };
-                ts = if style >= 3 && xorshift(&mut s).is_multiple_of(3) {
-                    ts.saturating_sub(step)
-                } else {
-                    ts + step
-                };
-                let d = match xorshift(&mut s) % 4 {
-                    0 => 1,
-                    1 => (xorshift(&mut s) % 1_000_000) as u128,
-                    2 => xorshift(&mut s) as u128 * xorshift(&mut s) as u128,
-                    _ => u128::MAX >> (xorshift(&mut s) % 128),
-                };
-                hist.push((ts, d));
-            }
-            let initial = 1 + (xorshift(&mut s) % 1_000_000) as u128;
-            assert_eq!(
-                next_difficulty(&hist, initial),
-                upstream_next_difficulty(&hist, initial),
-                "case {case}, history of {len}"
-            );
+    fn split_division_equals_the_plain_quotient() {
+        let mut x = 0x243F_6A88_85A3_08D3u64;
+        for case in 0..200_000 {
+            let d = match xorshift(&mut x) % 3 {
+                0 => (xorshift(&mut x) % 1_000_000_000) as u128,
+                1 => xorshift(&mut x) as u128 * (xorshift(&mut x) % 1_000_000) as u128,
+                _ => (u128::MAX / NT) >> (xorshift(&mut x) % 128),
+            };
+            let s = match xorshift(&mut x) % 3 {
+                0 => xorshift(&mut x) % 200,
+                1 => xorshift(&mut x) % 100_000,
+                _ => xorshift(&mut x),
+            };
+            assert_eq!(step(d, s), small(d, s), "case {case}: d {d}, s {s}");
         }
-    }
-
-    #[test]
-    fn specification_rules() {
-        // Fewer than 7 entries: the initial difficulty.
-        for len in 0..7u64 {
-            let hist: Vec<(u64, u128)> = (0..len).map(|i| (i * 60, 5)).collect();
-            assert_eq!(next_difficulty(&hist, 777), 777);
-        }
-        // A perfectly regular chain keeps its difficulty.
-        for len in [7usize, 8, 50, 91, 92, 200] {
-            let hist: Vec<(u64, u128)> = (0..len as u64).map(|i| (i * 60, 1000)).collect();
-            assert_eq!(next_difficulty(&hist, 1), 1000, "history of {len}");
-        }
-        // Only the last 91 entries matter.
-        let mut hist: Vec<(u64, u128)> = (0..300u64).map(|i| (i * 60, 1000)).collect();
-        let want = next_difficulty(&hist[300 - 91..], 1);
-        for e in hist.iter_mut().take(300 - 91) {
-            *e = (0, u128::MAX);
-        }
-        assert_eq!(next_difficulty(&hist, 1), want);
-        // Hand-computed case, n = 6: solve times 60, 60, 120, 60, 360 (clamped
-        // from 1000), 1 (timestamp not after its predecessor).
-        let hist = [
-            (1000u64, 100u128),
-            (1060, 100),
-            (1120, 200),
-            (1240, 300),
-            (1300, 400),
-            (2300, 500),
-            (2000, 600),
-        ];
-        let weighted = 60 + 60 * 2 + 120 * 3 + 60 * 4 + 360 * 5 + 6;
-        let sum_d = 100 + 200 + 300 + 400 + 500 + 600u128;
-        assert_eq!(weighted, 2586);
-        assert_eq!(
-            next_difficulty(&hist, 1),
-            sum_d * 60 * 7 / (2 * weighted as u128)
-        );
-        assert_eq!(next_difficulty(&hist, 1), 170);
-        // The minimum is 1 and extreme inputs neither overflow nor panic.
-        let hist = [(0u64, 0u128); 7];
-        assert_eq!(next_difficulty(&hist, 9), 1);
-        let hist = [(u64::MAX, u128::MAX); 120];
-        assert!(next_difficulty(&hist, 9) >= 1);
-        let hist: Vec<(u64, u128)> = (0..120u64).map(|i| (u64::MAX - i, u128::MAX)).collect();
-        assert!(next_difficulty(&hist, 9) >= 1);
-    }
-
-    #[test]
-    fn timestamp_overflow_is_reported_not_wrapped() {
-        // Agrees with next_difficulty wherever nothing overflows.
-        let regular: Vec<(u64, u128)> = (0..100u64).map(|i| (i * 60, 1000)).collect();
-        assert_eq!(checked_next_difficulty(&regular, 1), Some(1000));
-        assert_eq!(checked_next_difficulty(&regular[..3], 5), Some(5));
-        // u64::MAX as the newest timestamp has no successor to compute: fine.
-        let mut hist = regular.clone();
-        hist.push((u64::MAX, 1000));
-        assert_eq!(
-            checked_next_difficulty(&hist, 1),
-            Some(next_difficulty(&hist, 1))
-        );
-        // u64::MAX followed by another entry: t + 1 overflows.
-        hist.push((5, 1000));
-        assert_eq!(checked_next_difficulty(&hist, 1), None);
-        assert!(next_difficulty(&hist, 1) >= 1);
-        // The same when the maximum is only reached by the strictly-increasing rule.
-        let mut hist: Vec<(u64, u128)> = (0..8u64).map(|i| (u64::MAX - 3 + i.min(2), 7)).collect();
-        assert_eq!(checked_next_difficulty(&hist, 1), None);
-        // Outside the window it does not matter.
-        hist.extend(regular.iter().copied());
-        assert_eq!(checked_next_difficulty(&hist, 1), Some(1000));
-        // With fewer than 7 entries the timestamps are not looked at.
-        assert_eq!(checked_next_difficulty(&[(u64::MAX, 1); 6], 3), Some(3));
     }
 }

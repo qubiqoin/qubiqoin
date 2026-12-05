@@ -113,7 +113,7 @@ pub const MAINNET_PLACEHOLDER_INITIAL_DIFFICULTY: u128 = 6_000_000_000;
 pub const TEST_NETWORKS_GENESIS_TIME: u64 = 1_796_342_400;
 
 /// The last part of the genesis commitment: the algorithms of this chain.
-pub const GENESIS_ALGORITHMS: &str = "KryptoHash-v1|PQ-DUAL-v1:ML-DSA-87+SLH-DSA-SHAKE-256s|Policy-v1|Sighash-v1|LWMA-90|Shares-v1|QID-v1|Filter-v1";
+pub const GENESIS_ALGORITHMS: &str = "KryptoHash-v1|PQ-DUAL-v1:ML-DSA-87+SLH-DSA-SHAKE-256s|Policy-v1|Sighash-v1|EMA-60|Shares-v1|QID-v1|Filter-v1";
 
 impl Network {
     pub const ALL: [Network; 3] = [Network::Mainnet, Network::Testnet, Network::Devnet];
@@ -236,6 +236,29 @@ impl ChainParams {
     pub fn is_launched(&self) -> bool {
         self.network != Network::Mainnet || self.launch_anchor.is_some()
     }
+    /// Whether these parameters describe a network the rules allow
+    /// (specification section 2): the initial difficulty is at least
+    /// [`MIN_INITIAL_DIFFICULTY`], or at least 1 on devnet.
+    ///
+    /// Below a block difficulty of 64 the share target is 1, which every
+    /// header meets, so shares cost no work and one block can take the whole
+    /// reward pool (audit finding QBQ-C-6). A network with value must start
+    /// far above that. Header validation refuses parameters that fail this
+    /// check ([`crate::consensus::check_header`]); node, miner and wallet
+    /// software should call it at start, next to [`Self::is_launched`], to
+    /// report the reason before any block is looked at.
+    pub fn validate(&self) -> crate::Result<()> {
+        let min = match self.network {
+            Network::Devnet => 1,
+            Network::Mainnet | Network::Testnet => MIN_INITIAL_DIFFICULTY,
+        };
+        if self.initial_difficulty < min {
+            return Err(crate::CoreError::Invalid(
+                "network parameters: the initial difficulty is below the minimum",
+            ));
+        }
+        Ok(())
+    }
     /// `u64(bitcoin_height) || bitcoin_block_hash_hex_ascii`, or empty on
     /// networks without an anchor.
     pub fn anchor_bytes(&self) -> Vec<u8> {
@@ -248,7 +271,7 @@ impl ChainParams {
             None => Vec::new(),
         }
     }
-    /// The 37 parts of the genesis commitment, in the order of specification
+    /// The 38 parts of the genesis commitment, in the order of specification
     /// section 13.
     pub fn genesis_parts(&self) -> Vec<Vec<u8>> {
         let u64le = |v: u64| v.to_le_bytes().to_vec();
@@ -272,7 +295,8 @@ impl ChainParams {
             u64le(MAX_SHARES_PER_BLOCK as u64),
             u64le(MAX_PAYOUTS_PER_BLOCK as u64),
             u64le(crate::difficulty::TARGET_SPACING),
-            u64le(crate::difficulty::WINDOW as u64),
+            u64le(crate::difficulty::AVERAGING_BLOCKS),
+            u128le(MIN_INITIAL_DIFFICULTY),
             u64le(MEDIAN_TIME_WINDOW as u64),
             u64le(MAX_FUTURE_DRIFT),
             u64le(MAX_BLOCK_BYTES as u64),
@@ -348,6 +372,18 @@ pub const SHARE_WINDOW: u64 = 4;
 pub const POOL_SPREAD: u128 = 8;
 /// A share weighs at most this many block difficulties (bounds old high-difficulty shares).
 pub const MAX_SHARE_WEIGHT: u128 = 4;
+/// The least initial difficulty of a network other than devnet
+/// (specification section 2, audit finding QBQ-C-6).
+///
+/// The share target is `max(1, difficulty / SHARE_RATIO)` in whole numbers.
+/// Below a difficulty of `2 * SHARE_RATIO = 64` it is 1 and shares are
+/// free; close above, the ratio between a block and a share is far from
+/// [`SHARE_RATIO`]. At this bound the ratio is within 0.004 percent of 32
+/// and the difficulty is more than 15,000 times the range of free shares.
+/// See [`ChainParams::validate`]. It also bounds the floor of the difficulty
+/// rule (section 8.4, [`crate::difficulty::floor`]), so the genesis commits
+/// to it (section 13).
+pub const MIN_INITIAL_DIFFICULTY: u128 = 1_000_000;
 
 // Q-ID fees for REGISTER and RENEW, by name length (specification section 9.4).
 pub const NAME_FEE_LEN_3: u64 = 50 * COIN;
@@ -519,6 +555,54 @@ mod tests {
         assert!(m.anchor_bytes().is_empty());
     }
 
+    /// Specification section 2, minimum initial difficulty (QBQ-C-6).
+    #[test]
+    fn initial_difficulty_has_a_minimum_except_on_devnet() {
+        assert_eq!(MIN_INITIAL_DIFFICULTY, 1_000_000);
+        // The share target is 1 below 64: the range the bound keeps a
+        // network with value away from.
+        assert_eq!(2 * SHARE_RATIO, 64);
+        const { assert!(MIN_INITIAL_DIFFICULTY > 15_000 * 2 * SHARE_RATIO) };
+        // The three networks as they are defined, the mainnet placeholder
+        // included: whoever freezes mainnet below the bound fails here.
+        for net in Network::ALL {
+            assert_eq!(net.params().validate(), Ok(()), "{net:?}");
+        }
+        assert!(Network::Mainnet.params().initial_difficulty >= MIN_INITIAL_DIFFICULTY);
+        assert!(Network::Testnet.params().initial_difficulty >= MIN_INITIAL_DIFFICULTY);
+        let refused = Err(crate::CoreError::Invalid(
+            "network parameters: the initial difficulty is below the minimum",
+        ));
+        for net in [Network::Mainnet, Network::Testnet] {
+            for (d, ok) in [
+                (0u128, false),
+                (1, false),
+                (40, false),
+                (63, false),
+                (64, false),
+                (200, false),
+                (MIN_INITIAL_DIFFICULTY - 1, false),
+                (MIN_INITIAL_DIFFICULTY, true),
+                (MIN_INITIAL_DIFFICULTY + 1, true),
+                (u128::MAX, true),
+            ] {
+                let mut p = net.params();
+                p.initial_difficulty = d;
+                assert_eq!(
+                    p.validate(),
+                    if ok { Ok(()) } else { refused.clone() },
+                    "{net:?} {d}"
+                );
+            }
+        }
+        // Devnet is the development network: any difficulty of at least 1.
+        for (d, ok) in [(0u128, false), (1, true), (40, true), (200, true)] {
+            let mut p = Network::Devnet.params();
+            p.initial_difficulty = d;
+            assert_eq!(p.validate().is_ok(), ok, "devnet {d}");
+        }
+    }
+
     #[test]
     fn test_network_values() {
         let d = Network::Devnet.params();
@@ -556,7 +640,8 @@ mod tests {
                 &256u64.to_le_bytes(),
                 &64u64.to_le_bytes(),
                 &60u64.to_le_bytes(),
-                &90u64.to_le_bytes(),
+                &60u64.to_le_bytes(),        // averaging constant N (decision 0004)
+                &1_000_000u128.to_le_bytes(), // minimum difficulty bound
                 &11u64.to_le_bytes(),
                 &300u64.to_le_bytes(),
                 &4_194_304u64.to_le_bytes(),
@@ -574,10 +659,10 @@ mod tests {
                 &5_000_000_000u64.to_le_bytes(),
                 &1_000_000_000u64.to_le_bytes(),
                 &100_000_000u64.to_le_bytes(),
-                b"KryptoHash-v1|PQ-DUAL-v1:ML-DSA-87+SLH-DSA-SHAKE-256s|Policy-v1|Sighash-v1|LWMA-90|Shares-v1|QID-v1|Filter-v1",
+                b"KryptoHash-v1|PQ-DUAL-v1:ML-DSA-87+SLH-DSA-SHAKE-256s|Policy-v1|Sighash-v1|EMA-60|Shares-v1|QID-v1|Filter-v1",
             ],
         );
-        assert_eq!(p.genesis_parts().len(), 37);
+        assert_eq!(p.genesis_parts().len(), 38);
         assert_eq!(p.genesis_prev(), want);
         // Every network, and every parameter, gives another commitment.
         let all: Vec<Hash32> = Network::ALL

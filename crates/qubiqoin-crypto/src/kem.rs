@@ -8,6 +8,40 @@
 //!
 //! QUBIQOIN payments are transparent and do not use this module; it is kept
 //! for sealed mailboxes (messages encrypted to a published key).
+//!
+//! # Secret material in memory
+//!
+//! What this module does (audit finding QBQ-C-7):
+//!
+//! * A [`SecretKey`] keeps its two halves on the heap, in the types of the
+//!   libraries that use them (`x25519_dalek::StaticSecret`,
+//!   `fips203::ml_kem_1024::DecapsKey`). Both wipe themselves when dropped,
+//!   moving a `SecretKey` copies two pointers and no key byte, and
+//!   decapsulation uses the keys in place: nothing is serialized and parsed
+//!   again per call.
+//! * Every secret this module names in a local variable (the parts of a
+//!   seed, an ephemeral scalar, a shared secret) is held in `Zeroizing` or
+//!   in a library type that wipes itself, and is read through a reference
+//!   where the library offers one.
+//!
+//! What it cannot do, in safe Rust or otherwise:
+//!
+//! * The libraries take keys and seeds **by value**
+//!   (`StaticSecret::from([u8; 32])`, `keygen_from_seed(d, z)`) and return
+//!   keys and secrets by value. Passing or returning an array is a copy
+//!   whose source this code cannot reach afterwards, and a moved-from value
+//!   is not dropped, so it is not wiped. Whether such a copy exists in the
+//!   compiled program is the optimizer's choice, not the language's.
+//! * The same holds for temporaries the compiler makes on its own, for
+//!   registers and for spilled registers, and for everything the libraries
+//!   do inside (the working state of ML-KEM key generation and
+//!   decapsulation is larger than the key).
+//! * Nothing here prevents the operating system from writing memory to
+//!   swap or to a crash dump.
+//!
+//! So the guarantee is: no copy of secret key material outlives the call
+//! that made it **in a place this module controls**. It is not: no residue
+//! on the stack.
 
 use crate::{CryptoError, Result, domains, hash};
 use fips203::ml_kem_1024;
@@ -26,10 +60,12 @@ pub struct PublicKey {
     pub mlkem: Box<[u8; MLKEM_EK_LEN]>,
 }
 
+/// The secret key. Both halves live on the heap in self-wiping types; see
+/// the module documentation for what that does and does not guarantee.
 #[derive(Zeroize, ZeroizeOnDrop)]
 pub struct SecretKey {
-    x25519: [u8; 32],
-    mlkem: Box<[u8; ml_kem_1024::DK_LEN]>,
+    x25519: Box<x25519_dalek::StaticSecret>,
+    mlkem: Box<ml_kem_1024::DecapsKey>,
     #[zeroize(skip)]
     public: PublicKey,
 }
@@ -69,17 +105,29 @@ impl PublicKey {
 impl SecretKey {
     /// Deterministic key generation from 96 bytes of seed material.
     pub fn from_seed(seed: &[u8; 96]) -> Self {
-        let x = x25519_dalek::StaticSecret::from(<[u8; 32]>::try_from(&seed[..32]).expect("32"));
-        let d: [u8; 32] = seed[32..64].try_into().expect("32");
-        let z: [u8; 32] = seed[64..96].try_into().expect("32");
-        let (ek, dk) = ml_kem_1024::KG::keygen_from_seed(d, z);
+        // The three parts of the seed, each in a buffer that is wiped when
+        // this function returns. The libraries take them by value: the
+        // copies made by those calls are theirs.
+        let part = |from: usize| {
+            let mut b = Zeroizing::new([0u8; 32]);
+            b.copy_from_slice(&seed[from..from + 32]);
+            b
+        };
+        let (x, d, z) = (part(0), part(32), part(64));
+        let x25519 = Box::new(x25519_dalek::StaticSecret::from(*x));
+        let (ek, mut dk) = ml_kem_1024::KG::keygen_from_seed(*d, *z);
         let public = PublicKey {
-            x25519: x25519_dalek::PublicKey::from(&x).to_bytes(),
+            x25519: x25519_dalek::PublicKey::from(x25519.as_ref()).to_bytes(),
             mlkem: Box::new(ek.into_bytes()),
         };
+        // The decapsulation key goes to the heap as a clone, and the value
+        // on this stack frame is wiped here: a plain move would leave its
+        // bytes behind, because a moved-from value is not dropped.
+        let mlkem = Box::new(dk.clone());
+        dk.zeroize();
         Self {
-            x25519: x.to_bytes(),
-            mlkem: Box::new(dk.into_bytes()),
+            x25519,
+            mlkem,
             public,
         }
     }
@@ -97,21 +145,20 @@ impl SecretKey {
             return Err(CryptoError::Encoding("hybrid KEM ciphertext length"));
         }
         let eph: [u8; 32] = ct[..32].try_into().expect("32");
-        let x = x25519_dalek::StaticSecret::from(self.x25519);
-        let ss_x = Zeroizing::new(
-            x.diffie_hellman(&x25519_dalek::PublicKey::from(eph))
-                .to_bytes(),
-        );
+        // Both keys are used where they are. The X25519 shared secret wipes
+        // itself when dropped and is read through a reference.
+        let ss_x = self
+            .x25519
+            .diffie_hellman(&x25519_dalek::PublicKey::from(eph));
         let ct_m = ml_kem_1024::CipherText::try_from_bytes(ct[32..].try_into().expect("len"))
             .map_err(|_| CryptoError::Encoding("ML-KEM ciphertext"))?;
-        let dk = ml_kem_1024::DecapsKey::try_from_bytes(*self.mlkem)
-            .map_err(|_| CryptoError::Failed("ML-KEM decapsulation key"))?;
         let ss_m = Zeroizing::new(
-            dk.try_decaps(&ct_m)
+            self.mlkem
+                .try_decaps(&ct_m)
                 .map_err(|_| CryptoError::Failed("decaps"))?
                 .into_bytes(),
         );
-        Ok(combine(&ss_x, &ss_m, ct, &self.public))
+        Ok(combine(ss_x.as_bytes(), &ss_m, ct, &self.public))
     }
 }
 
@@ -128,10 +175,8 @@ pub fn encapsulate_with_rng(
     rng.fill_bytes(e.as_mut());
     let eph = x25519_dalek::StaticSecret::from(*e);
     let eph_pub = x25519_dalek::PublicKey::from(&eph).to_bytes();
-    let ss_x = Zeroizing::new(
-        eph.diffie_hellman(&x25519_dalek::PublicKey::from(pk.x25519))
-            .to_bytes(),
-    );
+    // Wipes itself when dropped; read through a reference below.
+    let ss_x = eph.diffie_hellman(&x25519_dalek::PublicKey::from(pk.x25519));
     let ek = ml_kem_1024::EncapsKey::try_from_bytes(*pk.mlkem)
         .map_err(|_| CryptoError::Encoding("ML-KEM encapsulation key"))?;
     let (ss_m, ct_m) = ek
@@ -141,7 +186,7 @@ pub fn encapsulate_with_rng(
     let mut ct = Vec::with_capacity(CIPHERTEXT_LEN);
     ct.extend_from_slice(&eph_pub);
     ct.extend_from_slice(&ct_m.into_bytes());
-    let ss = combine(&ss_x, &ss_m, &ct, pk);
+    let ss = combine(ss_x.as_bytes(), &ss_m, &ct, pk);
     Ok((ct, ss))
 }
 
@@ -167,6 +212,88 @@ mod tests {
         assert_ne!(*other.decapsulate(&ct).unwrap(), *ss);
         let pk2 = PublicKey::from_bytes(&sk.public().to_bytes()).unwrap();
         assert_eq!(&pk2, sk.public());
+    }
+
+    /// A deterministic generator, for known answers only.
+    struct Counter(u64);
+
+    impl RngCore for Counter {
+        fn next_u32(&mut self) -> u32 {
+            self.next_u64() as u32
+        }
+        fn next_u64(&mut self) -> u64 {
+            let mut b = [0u8; 8];
+            self.fill_bytes(&mut b);
+            u64::from_le_bytes(b)
+        }
+        fn fill_bytes(&mut self, dest: &mut [u8]) {
+            for chunk in dest.chunks_mut(32) {
+                let block = hash::tagged("test/kem/counter", &self.0.to_le_bytes());
+                chunk.copy_from_slice(&block[..chunk.len()]);
+                self.0 += 1;
+            }
+        }
+        fn try_fill_bytes(
+            &mut self,
+            dest: &mut [u8],
+        ) -> core::result::Result<(), rand_core::Error> {
+            self.fill_bytes(dest);
+            Ok(())
+        }
+    }
+
+    impl rand_core::CryptoRng for Counter {}
+
+    /// Known answers, computed before the secret key was changed to hold its
+    /// two halves in the libraries' own self-wiping types (audit finding
+    /// QBQ-C-7): the keys derived from a seed, the ciphertext and the shared
+    /// secret are bit for bit what they were.
+    #[test]
+    fn key_generation_and_encapsulation_known_answers() {
+        let mut seed = [0u8; 96];
+        for (i, b) in seed.iter_mut().enumerate() {
+            *b = i as u8;
+        }
+        let sk = SecretKey::from_seed(&seed);
+        let fp = |b: &[u8]| hex::encode(hash::tagged("test/kem/fingerprint", b));
+        let (ct, ss) = encapsulate_with_rng(sk.public(), &mut Counter(1)).unwrap();
+        assert_eq!(
+            fp(&sk.public().to_bytes()),
+            "6a38f8516a0b130eaa2d7ca7c5b3bd3791ce17abd94741f7ed9b8790467fc2bf"
+        );
+        assert_eq!(
+            fp(&ct),
+            "67a7fff9336c73ef9d0e977b4388d69f024fd4a1325181cb73d85e40d3a91b72"
+        );
+        assert_eq!(
+            hex::encode(*ss),
+            "61940bea03a05160498bcaf28e34086b88571784ade7ee3e4bc4d093698354f0"
+        );
+        assert_eq!(*sk.decapsulate(&ct).unwrap(), *ss);
+        // A key that was moved (its two halves stay where they are on the
+        // heap) and a second key from the same seed give the same answers.
+        let moved = Box::new(sk);
+        assert_eq!(*moved.decapsulate(&ct).unwrap(), *ss);
+        let again = SecretKey::from_seed(&seed);
+        assert_eq!(again.public(), moved.public());
+        assert_eq!(*again.decapsulate(&ct).unwrap(), *ss);
+    }
+
+    /// Wiping a key by hand clears both halves: it no longer decapsulates
+    /// to the shared secret. (That the memory is cleared when a key is
+    /// dropped cannot be observed from safe code; the two key types derive
+    /// `ZeroizeOnDrop` in their crates.)
+    #[test]
+    fn a_wiped_key_no_longer_decapsulates() {
+        let mut sk = SecretKey::from_seed(&[6u8; 96]);
+        let (ct, ss) = encapsulate(sk.public()).unwrap();
+        assert_eq!(*sk.decapsulate(&ct).unwrap(), *ss);
+        sk.zeroize();
+        assert_eq!(sk.x25519.as_bytes(), &[0u8; 32]);
+        match sk.decapsulate(&ct) {
+            Ok(other) => assert_ne!(*other, *ss),
+            Err(e) => assert!(matches!(e, CryptoError::Failed(_))),
+        }
     }
 
     #[test]

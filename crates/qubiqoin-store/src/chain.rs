@@ -324,6 +324,14 @@ impl Chain {
             )));
         }
         validate_options(&options)?;
+        // Parameters that are not a QUBIQOIN network (specification section
+        // 2) open no store: every header would be refused under them anyway.
+        params.validate().map_err(|e| {
+            StoreError::Config(format!(
+                "the chain parameters of {} are not a valid network: {e}",
+                params.name
+            ))
+        })?;
         std::fs::create_dir_all(dir)?;
         // The database engine reads lengths and offsets from the file and
         // can panic on a file damaged below its own checksums (seen with a

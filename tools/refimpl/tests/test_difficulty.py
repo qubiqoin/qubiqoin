@@ -1,155 +1,159 @@
-"""Section 8.4: LWMA-1 difficulty."""
+"""Section 8.4: the difficulty (relative EMA, decision 0004), and rule 2a of 8.2."""
 
 from __future__ import annotations
 
+import json
 import random
+from fractions import Fraction
+from pathlib import Path
 from typing import List, Tuple
 
-from qbqref.difficulty import next_difficulty
+from qbqref.difficulty import difficulty_floor, next_difficulty, next_difficulty_u128
+from qbqref.header import median_time_past
 
 from .util import RefTestCase
 
 History = List[Tuple[int, int]]
+CAP = 2**128 - 1
+RESEARCH = Path(__file__).resolve().parents[3] / "docs" / "research" / "difficulty-adjustment-vectors.json"
 
 
-def spaced(count: int, spacing: int, difficulty: int, start: int = 1_000_000) -> History:
-    return [(start + i * spacing, difficulty) for i in range(count)]
+def step(d: int, s: int, start: int = 1_000_000) -> History:
+    """Three entries; the parent has difficulty ``d`` and solve time ``s``."""
+    return [(start - 60, 7), (start, 7), (start + s, d)]
 
 
-def by_the_text(history: History, initial: int) -> int:
-    """Section 8.4 computed step by step with explicit lists (a second formulation)."""
-    if len(history) < 7:
+def by_fractions(history: History, initial: int, floor: int) -> int:
+    """Section 8.4 with exact rationals (a second formulation)."""
+    if len(history) < 3:
         return initial
-    n = min(len(history) - 1, 90)
-    window = history[-(n + 1) :]
-    ts = [window[0][0]]
-    for i in range(1, n + 1):
-        ts.append(max(window[i][0], ts[i - 1] + 1))
-    solves = [min(ts[i] - ts[i - 1], 360) for i in range(1, n + 1)]
-    weighted = max(sum(s * (i + 1) for i, s in enumerate(solves)), n * n * 60 // 20, 1)
-    cap = 2**128 - 1
-    sum_d = 0
-    for i in range(1, n + 1):
-        sum_d = min(sum_d + window[i][1], cap)
-    num = min(min(sum_d * 60, cap) * (n + 1), cap)
-    return max(1, num // (2 * weighted))
+    s = history[-1][0] - history[-2][0]
+    q = Fraction(history[-1][1] * 3600, 3540 + s)
+    ceil = q.numerator // q.denominator + (1 if q.denominator != 1 else 0)
+    return min(max(ceil, floor), CAP)
 
 
-class Lwma(RefTestCase):
-    def test_fewer_than_seven_entries_returns_initial(self) -> None:
-        for count in range(0, 7):
-            self.assertEqual(next_difficulty(spaced(count, 60, 5000), 1234), 1234)
-        self.assertNotEqual(next_difficulty(spaced(7, 1, 5000), 1234), 1234)
+class Ema(RefTestCase):
+    def test_blocks_one_and_two_have_the_initial_difficulty(self) -> None:
+        for count in range(3):
+            h = [(1_000 * i, 5) for i in range(count)]
+            self.assertEqual(next_difficulty(h, 1234), 1234)
+            self.assertEqual(next_difficulty_u128(h, 1234), 1234)
+        self.assertNotEqual(next_difficulty(step(5000, 60), 1234), 1234)
 
-    def test_constant_target_spacing_keeps_difficulty(self) -> None:
-        for count in (7, 8, 20, 91, 92, 200):
-            with self.subTest(count=count):
-                self.assertEqual(next_difficulty(spaced(count, 60, 1_000_000), 1), 1_000_000)
+    def test_hand_computed(self) -> None:
+        self.assertEqual(next_difficulty(step(6_000_000, 60), 1), 6_000_000)  # 60 s keeps it
+        self.assertEqual(next_difficulty(step(5_900_000, 0), 1), 6_000_000)  # 0 s: + 1/59
+        self.assertEqual(next_difficulty(step(6_000_000, 3_660), 1), 3_000_000)  # halves
+        self.assertEqual(next_difficulty(step(1, 59), 1), 2)  # rounding up: no trap at 1
+        self.assertEqual(next_difficulty(step(1, 60), 1), 1)
+        self.assertEqual(next_difficulty(step(200, 77), 1), 200)
+        self.assertEqual(next_difficulty(step(200, 79), 1), 199)
 
-    def test_fast_blocks_raise_difficulty(self) -> None:
-        d = next_difficulty(spaced(91, 1, 1_000_000), 1)
-        # weighted = sum(i) = 4095 < floor = 90*90*60/20 = 24300, so the floor applies.
-        self.assertEqual(d, 90 * 1_000_000 * 60 * 91 // (2 * 24300))
-        self.assertGreater(d, 1_000_000)
+    def test_floor_is_the_minimum_initial_difficulty_except_on_devnet(self) -> None:
+        self.assertEqual(difficulty_floor(0), 1)
+        self.assertEqual(difficulty_floor(200), 1)
+        self.assertEqual(difficulty_floor(999_999), 1)
+        self.assertEqual(difficulty_floor(1_000_000), 1_000_000)
+        self.assertEqual(difficulty_floor(20_000_000), 1_000_000)
+        self.assertEqual(difficulty_floor(6_000_000_000), 1_000_000)
+        # 20,000,000 * 3600 / 1,003,540 = 71,746.02 -> 71,747: the floor holds it at 1,000,000.
+        self.assertEqual(next_difficulty(step(20_000_000, 10**6), 20_000_000), 1_000_000)
+        self.assertEqual(next_difficulty(step(1_000_000, 0), 20_000_000), 1_016_950)
+        # Devnet: 2,000 * 3600 / 103,540 = 69.5 -> 70.
+        self.assertEqual(next_difficulty(step(2_000, 10**5), 200), 70)
+        self.assertEqual(next_difficulty(step(200, 0), 200), 204)
+        # The override used for the research vectors.
+        self.assertEqual(next_difficulty(step(20_000_000, 10**6), 20_000_000, 1), 71_747)
 
-    def test_slow_blocks_lower_difficulty_with_clamp(self) -> None:
-        d = next_difficulty(spaced(91, 3600, 1_000_000), 1)
-        # Every solve time is clamped to 360: weighted = 360 * 4095.
-        self.assertEqual(d, 90 * 1_000_000 * 60 * 91 // (2 * 360 * 4095))
-        self.assertEqual(d, 166_666)
+    def test_only_the_last_two_entries_are_read(self) -> None:
+        older = [(i, CAP) for i in range(300)]
+        self.assertEqual(next_difficulty(older + step(3_660_000, 120)[1:], 1), 3_600_000)
 
-    def test_only_last_ninety_one_entries_matter(self) -> None:
-        recent = spaced(91, 45, 777_777)
-        older = [(i, 5) for i in range(300)]
-        self.assertEqual(next_difficulty(older + recent, 1), next_difficulty(recent, 1))
+    def test_parent_before_grandparent_is_rejected(self) -> None:
+        self.assertRejects("history-goes-back", next_difficulty, step(5, -1), 1)
+        self.assertRejects("history-goes-back", next_difficulty_u128, [(0, 1), (2**64 - 1, 1), (0, 5)], 1)
+        self.assertEqual(next_difficulty(step(5_900_000, 0), 1), 6_000_000)  # equal timestamps are fine
 
-    def test_oldest_window_entry_difficulty_is_not_summed(self) -> None:
-        h = spaced(91, 60, 1_000_000)
-        changed = [(h[0][0], 999_999_999)] + h[1:]
-        self.assertEqual(next_difficulty(changed, 1), next_difficulty(h, 1))
-        changed = h[:1] + [(h[1][0], 999_999_999)] + h[2:]
-        self.assertNotEqual(next_difficulty(changed, 1), next_difficulty(h, 1))
+    def test_out_of_range_inputs_are_rejected(self) -> None:
+        self.assertRejects("int-out-of-range", next_difficulty, step(2**128, 60), 1)
+        self.assertRejects("int-out-of-range", next_difficulty, [(0, 1), (0, 1), (2**64, 1)], 1)
 
-    def test_non_monotonic_timestamps(self) -> None:
-        h = spaced(100, 60, 1000) + [(0, 1000)]  # a timestamp far in the past
-        d = next_difficulty(h, 1000)
-        self.assertEqual(d, by_the_text(h, 1000))
-        self.assertLessEqual(d, 1100)
-        identical = [(500, 1000)] * 50
-        # All solve times become 1; the weighted floor n*n*T/20 applies.
-        self.assertEqual(next_difficulty(identical, 1), 49 * 1000 * 60 * 50 // (2 * (49 * 49 * 60 // 20)))
+    def test_saturation_and_wide_denominator(self) -> None:
+        self.assertEqual(next_difficulty(step(CAP, 0), 1), CAP)
+        self.assertEqual(next_difficulty(step(CAP, 60), 1), CAP)
+        h = [(0, 1), (0, 1), (2**64 - 1, CAP)]
+        self.assertEqual(next_difficulty(h, 1), next_difficulty_u128(h, 1))
+        self.assertEqual(next_difficulty(h, 1), by_fractions(h, 1, 1))
 
-    def test_far_future_timestamp_is_bounded(self) -> None:
-        h = spaced(100, 60, 1000) + [(10_000_000_000, 1000)]
-        d = next_difficulty(h, 1000)
-        self.assertGreater(d, 850)
-        self.assertEqual(d, by_the_text(h, 1000))
-
-    def test_minimum_difficulty_is_one(self) -> None:
-        self.assertEqual(next_difficulty(spaced(91, 3600, 1), 1), 1)
-        self.assertEqual(next_difficulty(spaced(91, 3600, 0), 1), 1)
-
-    def test_saturating_arithmetic(self) -> None:
-        big = 2**128 - 1
-        h = spaced(91, 60, big)
-        # sum_d saturates at 2^128 - 1, then the products saturate too.
-        self.assertEqual(next_difficulty(h, 1), big // (2 * 60 * 4095))
-        h = spaced(91, 60, 2**120)
-        self.assertEqual(next_difficulty(h, 1), by_the_text(h, 1))
-
-    def test_timestamp_overflow_is_refused(self) -> None:
-        """Section 8.4: t_{i-1} + 1 must not wrap or panic; the history is rejected."""
-        h = [(2**64 - 1, 1000)] * 7
-        self.assertRejects("overflow", next_difficulty, h, 1)
-        # No raw timestamp equals 2^64 - 1, yet the strictly-increasing rule climbs past it.
-        h = [(2**64 - 5, 1000)] + [(0, 1000)] * 8
-        self.assertRejects("overflow", next_difficulty, h, 1)
-        # Four steps of +1 stay in range: t = 2^64 - 5 .. 2^64 - 1 for i = 0..4, then i = 5 overflows.
-        h = [(0, 1000)] * 4 + [(2**64 - 5, 1000)] + [(0, 1000)] * 4
-        self.assertEqual(next_difficulty(h, 1), by_the_text(h, 1))
-        h = [(0, 1000)] * 3 + [(2**64 - 5, 1000)] + [(0, 1000)] * 5
-        self.assertRejects("overflow", next_difficulty, h, 1)
-
-    def test_maximal_timestamp_as_newest_entry_does_not_overflow(self) -> None:
-        """A newest timestamp of 2^64 - 1 needs no ``+ 1``, so the formula is still defined (Q29)."""
-        h = spaced(8, 60, 1000, start=1000) + [(2**64 - 1, 1000)]
-        self.assertEqual(next_difficulty(h, 1), by_the_text(h, 1))
-
-    def test_saturation_already_matters_near_2_109(self) -> None:
-        """Section 1 says saturation matters "near 2^120"; for LWMA it starts near 2^109 (Q31).
-
-        With n = 90 the numerator is 90 * d * 60 * 91 = 491,400 * d, which reaches
-        2^128 at d of about 2^109.1.
-        """
-        cap = 2**128 - 1
-        below = 2**109
-        self.assertLess(491_400 * below, cap)
-        self.assertEqual(next_difficulty(spaced(91, 60, below), 1), below)  # exact: no saturation
-        above = 2**110
-        self.assertGreater(491_400 * above, cap)
-        saturated = next_difficulty(spaced(91, 60, above), 1)
-        self.assertEqual(saturated, cap // (2 * 60 * 4095))
-        self.assertLess(saturated, above)  # constant target spacing no longer keeps the difficulty
-
-    def test_matches_second_formulation_on_random_histories(self) -> None:
+    def test_u128_procedure_and_fractions_agree_on_random_inputs(self) -> None:
         rng = random.Random(0x0804)
-        for _ in range(400):
-            count = rng.randint(0, 130)
-            ts = rng.randint(0, 2**40)
-            h: History = []
-            for _ in range(count):
-                ts = max(0, ts + rng.choice([-500, -1, 0, 1, 30, 60, 61, 120, 359, 360, 361, 5000]))
-                h.append((ts, rng.randint(0, 2 ** rng.choice([8, 32, 64, 100, 128]) - 1)))
-            self.assertEqual(next_difficulty(h, 4242), by_the_text(h, 4242))
+        for _ in range(20_000):
+            d = rng.choice([0, 1, rng.randrange(1, 10**9), rng.getrandbits(rng.choice([64, 100, 127, 128]))])
+            s = rng.choice([0, 1, 59, 60, 61, rng.randrange(10**6), rng.getrandbits(63)])
+            initial = rng.choice([1, 200, 20_000_000, rng.getrandbits(128)])
+            h = step(d, s, start=60 + rng.randrange(2**63))
+            want = by_fractions(h, initial, difficulty_floor(initial))
+            self.assertEqual(next_difficulty(h, initial), want)
+            self.assertEqual(next_difficulty_u128(h, initial), want)
 
     def test_simulation_converges_to_target_spacing(self) -> None:
-        """Port of the upstream convergence test: hashrate 1,000,000 gives difficulty near 60,000,000."""
+        """Hashrate 1,000,000 from difficulty 1,000 (60,000 times too low; about
+        60 * ln(60,000) = 660 blocks to catch up): settles near 60,000,000."""
         hashrate, start = 1_000_000, 1_000
         hist: History = [(0, start)]
         ts = 0
-        for _ in range(600):
+        for _ in range(1_500):
             d = next_difficulty(hist[-91:], start)
             ts += max(1, d // hashrate)
             hist.append((ts, d))
         last = hist[-1][1]
-        self.assertTrue(48_000_000 < last < 72_000_000, msg=str(last))
+        self.assertTrue(54_000_000 < last < 66_000_000, msg=str(last))
+
+
+class ResearchVectors(RefTestCase):
+    """docs/research/difficulty-adjustment-vectors.json, computed by
+    tools/sim/difficulty/diffsim/recommended.py with the floor 1: every
+    proposal-A value must be reproduced with the floor 1."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.v = json.loads(RESEARCH.read_text(encoding="utf-8"))
+
+    def test_cases(self) -> None:
+        cases = self.v["proposal_a_ema"]["cases"]
+        self.assertEqual(len(cases), 89)
+        for c in cases:
+            h = [(int(t), int(d)) for t, d in c["history"]]
+            initial = int(c["initial"])
+            with self.subTest(c["name"]):
+                if c["expected"] == "invalid":
+                    self.assertRejects("history-goes-back", next_difficulty, h, initial, 1)
+                    self.assertRejects("history-goes-back", next_difficulty_u128, h, initial, 1)
+                else:
+                    self.assertEqual(next_difficulty(h, initial, 1), int(c["expected"]))
+                    self.assertEqual(next_difficulty_u128(h, initial, 1), int(c["expected"]))
+                    # Under the floor of section 8.4 the result is the research value raised to the floor.
+                    if len(h) >= 3:
+                        self.assertEqual(next_difficulty(h, initial), max(int(c["expected"]), difficulty_floor(initial)))
+
+    def test_chains(self) -> None:
+        chains = self.v["proposal_a_ema"]["chains"]
+        self.assertEqual(len(chains), 4)
+        for c in chains:
+            initial = int(c["initial"])
+            h: History = [(int(c["genesis_timestamp"]), initial)]
+            for t, d in zip(c["timestamps"], c["difficulties"]):
+                self.assertEqual(next_difficulty(h, initial, 1), int(d), c["name"])
+                h.append((int(t), int(d)))
+            self.assertEqual(next_difficulty(h, initial, 1), int(c["next"]), c["name"])
+
+    def test_timestamp_rule(self) -> None:
+        cases = self.v["timestamp_rule"]["cases"]
+        self.assertEqual(len(cases), 9)
+        for c in cases:
+            ts = [int(t) for t in c["timestamps"]]
+            lowest = max(median_time_past(ts) + 1, ts[-1])
+            self.assertEqual(lowest, int(c["min_valid"]), c["name"])
+            for probe in c["checks"]:
+                self.assertEqual(int(probe["timestamp"]) >= lowest, probe["valid"], c["name"])

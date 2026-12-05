@@ -26,13 +26,17 @@ SHARE_WINDOW = 4
 POOL_SPREAD = 8
 MAX_SHARE_WEIGHT = 4
 
+# Section 2: the least initial difficulty of every network except devnet.
+# Section 8.4 bounds its floor by it; section 13 commits to it.
+MIN_INITIAL_DIFFICULTY = 1_000_000
+
 # Section 10 / 13
 INITIAL_SUBSIDY = 500_000_000
 HALVING_INTERVAL = 2_100_000
 
 # Sections 8.2, 8.3, 8.4 (also committed by section 13)
 TARGET_SPACING = 60
-LWMA_WINDOW = 90
+EMA_N = 60  # the averaging constant N of section 8.4
 MTP_WINDOW = 11
 MAX_FUTURE_DRIFT = 300
 EPOCH_LENGTH = 16_384
@@ -128,3 +132,17 @@ DEVNET = NetworkParams(
 )
 
 NETWORKS = {p.name: p for p in (MAINNET, TESTNET, DEVNET)}
+
+
+def min_initial_difficulty(params: NetworkParams) -> int:
+    """Section 2: 1 on devnet, ``MIN_INITIAL_DIFFICULTY`` on every other network."""
+    return 1 if params.network_id == DEVNET.network_id else MIN_INITIAL_DIFFICULTY
+
+
+def initial_difficulty_is_valid(params: NetworkParams, initial_difficulty: int) -> bool:
+    """Section 2: whether ``initial_difficulty`` makes ``params`` a network the rules allow.
+
+    A parameter set below the minimum is not a QUBIQOIN network and no header
+    is valid under it.
+    """
+    return initial_difficulty >= min_initial_difficulty(params)

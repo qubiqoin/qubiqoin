@@ -145,7 +145,7 @@ def check_header_context(
     expected_difficulty: int,
     expected_mmr_root: Optional[bytes] = None,
 ) -> None:
-    """Section 8.2 rules 1, 2, 4 and 5 (rule 5 only when ``expected_mmr_root`` is given).
+    """Section 8.2 rules 1, 2, 2a, 4 and 5 (rule 5 only when ``expected_mmr_root`` is given).
 
     ``history`` is ``(timestamp, difficulty)`` of recent blocks ending with the
     parent. ``expected_difficulty`` is ``next_difficulty(history)`` (section
@@ -161,6 +161,8 @@ def check_header_context(
     mtp = median_time_past([t for t, _ in history])
     if not header.timestamp > mtp:
         raise ValidationError("header-timestamp-not-after-mtp", f"timestamp {header.timestamp}, mtp {mtp}")
+    if header.timestamp < parent.timestamp:
+        raise ValidationError("header-timestamp-below-parent", f"timestamp {header.timestamp}, parent {parent.timestamp}")
     if header.difficulty != expected_difficulty:
         raise ValidationError("header-bad-difficulty", "difficulty must equal next_difficulty(history)")
     if expected_mmr_root is not None and bytes(header.mmr_root) != bytes(expected_mmr_root):

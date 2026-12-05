@@ -5,10 +5,11 @@ valid QUBIQOIN block is. Where this text and the implementation disagree, that
 is a bug to be reported, not something to resolve by convenience. Numbers
 marked *(frozen at genesis)* become immutable when the genesis block is built.
 
-Derived from Genoryn Krypton. Proof of work, share rewards, emission,
-difficulty and the header MMR follow the upstream rules exactly, with one
-changed constant (the share inclusion window, section 8.6); the upstream
-shielded transaction system is replaced by the transparent one defined here.
+Derived from Genoryn Krypton. Proof of work, share rewards, emission and
+the header MMR follow the upstream rules exactly, with one changed constant
+(the share inclusion window, section 8.6); the difficulty rule is not
+upstream's (section 8.4, decision 0004); the upstream shielded transaction
+system is replaced by the transparent one defined here.
 
 Everything here is consensus. Relay policy, wallet defaults and UI suggestions
 are specified elsewhere and never affect block validity.
@@ -22,11 +23,11 @@ are specified elsewhere and never affect block validity.
   outside its stated bound, any reserved bit that is set, any enum value not
   listed. There is exactly one valid encoding of every object.
 - No floating point anywhere. All arithmetic is checked and overflow is
-  invalid, with three exceptions kept from upstream where the result
-  saturates instead: the LWMA sums and products (8.4), the `4*d` and
-  `8*32*d` products of the reward rule (10), and MMR work sums (8.2). These
-  can only matter at difficulties far beyond anything reachable (the LWMA
-  products saturate from roughly `2^109`).
+  invalid, with three exceptions where the result saturates instead: the
+  result of the difficulty rule (8.4), and, kept from upstream, the `4*d`
+  and `8*32*d` products of the reward rule (10) and MMR work sums (8.2).
+  These can only matter at difficulties far beyond anything reachable (the
+  difficulty saturates only above about `0.983 * 2^128`).
 - Timestamps are Unix seconds.
 - An object that breaks any rule is invalid. Whether an implementation
   reports that from its decoder or from a later validation step is not a
@@ -79,8 +80,29 @@ changed.
 
 Mainnet's initial difficulty, genesis time and Bitcoin anchor are set when
 genesis is frozen; until then no mainnet genesis exists and software must
-refuse to run mainnet. The initial difficulty is at least 1. There is no
-checkpoint at launch.
+refuse to run mainnet. There is no checkpoint at launch.
+
+**Minimum initial difficulty.** On every network except devnet the initial
+difficulty is at least `MIN_INITIAL_DIFFICULTY = 1,000,000`. On devnet it is
+at least 1. A parameter set that breaks this is not a QUBIQOIN network:
+implementations refuse it (`ChainParams::validate` in the reference
+implementation), and no header is valid under it.
+
+The reason is the share rule of section 8.6, which divides in whole numbers
+(audit finding QBQ-C-6). A share must meet the block difficulty divided by
+32, rounded down, and at least 1. For a block difficulty below 64 that is 1,
+which every header meets: shares then cost no work, and one block can carry
+256 of them and be credited the whole reward pool. Close above 64 the ratio
+between a block and a share, `d / floor(d / 32)`, is still far from 32. At
+1,000,000 it is within 0.004 percent of 32, and the difficulty is more than
+15,000 times the range in which shares are free. Devnet is exempt because a
+test must be able to mine it in milliseconds; its coins have no value and
+its rewards are not expected to be proportional below a difficulty of 64.
+
+The bound also limits the difficulty later: on a network whose initial
+difficulty is at least `MIN_INITIAL_DIFFICULTY` the difficulty rule of
+section 8.4 never goes below it, so such a chain cannot fall back into the
+range where shares are nearly free. On devnet its floor is 1 (section 8.4).
 
 `DOMAIN = HP("Qubiqoin/domain/v1", chain_id, genesis_hash)` binds signatures
 to one network and one genesis. `chain_id` is its ASCII bytes and
@@ -345,12 +367,21 @@ Exactly 300 bytes.
 ### 8.2 Header validity
 
 Given the parent and `history` = (timestamp, difficulty) of recent blocks
-ending with the parent (the genesis block is a history entry like any other):
+ending with the parent (the genesis block is a history entry like any other;
+the rules read at most the last eleven entries):
 
 1. `height == parent.height + 1` and `prev == block_hash(parent)`.
 2. `timestamp > mtp`, where `mtp` is the median of the last
    `min(11, len(history))` timestamps (the upper median: sort ascending, take
-   index `len / 2`).
+   index `len / 2`); and
+
+   2a. `timestamp >= parent.timestamp`.
+
+   A miner whose clock is below `max(mtp + 1, parent.timestamp)` uses that
+   value. Rule 2a does not make rule 2 redundant: equal timestamps are
+   allowed by 2a, and rule 2 forces the timestamp forward by a second after
+   at most six blocks. Without 2a, timestamps stamped below the parent's
+   could make the difficulty of section 8.4 rise or fall at will.
 3. `timestamp <= now + 300`. A block failing only this rule is "too early",
    not invalid, and is reconsidered later.
 4. `difficulty == next_difficulty(history)` (section 8.4).
@@ -405,25 +436,71 @@ read as a little-endian 256-bit integer.
 
 ### 8.4 Difficulty
 
-LWMA-1, unchanged from upstream: target spacing `T = 60`, window `N = 90`,
-minimum difficulty 1. With fewer than 7 history entries the difficulty is the
-network's initial difficulty. Otherwise take the last `n + 1` entries,
-`n = min(len - 1, 90)`, numbered `0..n` from oldest to newest (a longer
-history is allowed; only these are used):
+A relative exponential moving average with target spacing `T = 60` and
+averaging constant `N = 60`, retargeted every block.
 
-- timestamps are made strictly increasing: `t_i = max(t_i, t_{i-1} + 1)` for
-  `i = 1..n`. If `t_{i-1} + 1` overflows `u64` the history is invalid; an
-  implementation must reject it rather than wrap or panic. This cannot
-  happen on a valid chain, because rule 3 of 8.2 keeps every timestamp near
-  the wall clock;
-- `solve_i = min(t_i - t_{i-1}, 360)` for `i = 1..n`;
-- `weighted = max( sum over i = 1..n of solve_i * i, n*n*T/20, 1 )`;
-- `sum_d = sum over i = 1..n of difficulty_i` (entry 0 contributes only its
-  timestamp);
-- `next = max(1, sum_d * T * (n + 1) / (2 * weighted))`,
+`history` holds (timestamp, difficulty) of the blocks before the one being
+validated, oldest first, ending with the parent; the genesis block is an
+entry like any other. Only its last two entries are used.
 
-in integer arithmetic, with the sum and the two multiplications saturating at
-`2^128 - 1`, exactly as upstream.
+- If `history` has fewer than 3 entries (blocks 1 and 2), the difficulty is
+  the network's initial difficulty.
+- Otherwise let `D` be the parent's difficulty and
+  `s = parent.timestamp - grandparent.timestamp`, where the grandparent is
+  the entry before the parent. By rule 2a of 8.2, `s >= 0` on a valid chain;
+  a history with `s < 0` is invalid and an implementation must reject it
+  rather than wrap. Then
+
+      next = ceil( D * 3600 / (3540 + s) )
+
+  limited to the range `[F, 2^128 - 1]`, where `F = MIN_INITIAL_DIFFICULTY`
+  (1,000,000, section 2) if the network's initial difficulty is at least
+  `MIN_INITIAL_DIFFICULTY`, and `F = 1` otherwise. By section 2 that is
+  1,000,000 on mainnet and testnet and 1 on devnet.
+
+`ceil` is the exact quotient rounded up. `D * 3600` can need 140 bits and
+`3540 + s` 65 bits. In 128-bit arithmetic: let `den = 3540 + s` (computed
+in at least 65 bits), `q = D / den` and `r = D mod den` (integer division);
+`tail = ceil(r * 3600 / den)`, where `r * 3600 < 2^77` and `tail <= 3600`;
+if `q > (2^128 - 1 - tail) / 3600` (integer division) the result is
+`2^128 - 1`; otherwise it is `max(F, q * 3600 + tail)`.
+
+There is no other case: no window, no clamp, no saturating sum. Neither the
+genesis timestamp nor (except through `F`) the initial difficulty is read
+after block 2. `3600 = N * T` and `3540 = (N - 1) * T`.
+
+Properties (not normative): a solve time of 60 leaves the difficulty
+unchanged; 0 raises it by 1/59; 3,660 halves it; the largest rise per block
+is the factor 3600/3540; there is no largest fall, but one block lowers the
+difficulty only in proportion to its own solve time. Rounding up means no
+difficulty is a trap: 1 rises to 2 after a solve time under 60. Test
+vectors: `docs/spec/vectors/ref-difficulty.json`.
+
+**The floor.** A floor below a network's minimum initial difficulty would
+let the difficulty fall back into the range where shares are nearly free
+(section 2, audit finding QBQ-C-6), so a network that starts at or above
+`MIN_INITIAL_DIFFICULTY` never goes below it. The floor binds only while the
+whole network's hashrate is below about 16,700 hashes per second
+(1,000,000 / 60); the chain then runs slow instead of cheap. It does not
+hinder recovery after a stall: the rule's fall per block is unchanged above
+the floor, and from the floor a block found in under 60 seconds raises the
+difficulty again. Devnet, which must be minable in milliseconds at its
+initial difficulty of 200 and is exempt from the bound of section 2, keeps
+the floor 1.
+
+**What changed and why.** Until decision 0004 this section was upstream's
+LWMA-1 (a window of 90 solve times made strictly increasing, each clamped at
+360 seconds, a floor `n*n*T/20` on the weighted sum), and section 8.2 had
+no rule 2a. Audit finding QBQ-C-2 showed that a miner with several times
+everybody else's hashrate could stamp its blocks "median plus one", make
+each count as solved in one second, and raise the difficulty far beyond the
+hashrate, while the clamp kept the chain slow for many hours after the miner
+left. Under this rule and rule 2a the same attack in the audit's model
+raises the difficulty to 1.19 times what true timestamps give (LWMA-1:
+6.01 times). See `docs/decisions/0004-difficulty-adjustment.md` and
+`docs/research/difficulty-adjustment.md`. The genesis commitment (section
+13) names the rule, so the change gave every network a new genesis hash and
+`DOMAIN` (section 2).
 
 ### 8.5 Body
 
@@ -447,6 +524,42 @@ in integer arithmetic, with the sum and the two multiplications saturating at
 In the body, `len` is exactly the length of the transaction that follows and
 at most 1,048,576. `share_root` covers the share headers of the body only; the
 block's own header is not, and cannot be, among them.
+
+**Why these commitments are unambiguous.** No inner node can stand for a leaf
+or a leaf for an inner node, and no two lists have one root:
+
+- In `tx_root` and `witness_root` there are four kinds of value and each has
+  a tag of its own: a leaf is a `txid` (`H("Qubiqoin/txid/v1", Base)`) or a
+  `wtxid`, an inner node is `HP(T + "/node", l, r)`, the root is
+  `HP(T, r, u64(leaf count))`, and the root of no leaves is
+  `H(T + "/empty", "")`. `H` and `HP` prefix the tag with its length, so no
+  tag is a prefix of another, and a value of one kind equals a value of
+  another kind only through a SHA3-256 collision. In particular a
+  transaction whose `Base` is 64 bytes long (one input and a DATA output of
+  20 bytes, for example) does not hash like an inner node over its two
+  halves, and an inner node is not the `txid` of any transaction.
+- The leaves are not hashed again under a leaf tag. That is safe because the
+  root commits to the leaf count and the count fixes the shape of the tree:
+  the number of levels, which nodes are promoted, and so the length and the
+  sides of the path of every index. With different counts the roots differ
+  in their last step. With the same count, equal roots force equal nodes at
+  every position, down to the leaves. An unpaired node is promoted, never
+  duplicated, so a list with its last element repeated is a list with one
+  more leaf and has another root.
+- A verifier of an inclusion proof MUST therefore take the shape of the path
+  from the leaf count and the index, MUST compute the root with that count,
+  and, when it is shown a transaction, MUST compute the leaf from the
+  transaction's bytes itself. A verifier that accepted a path of any length
+  for a bare 32-byte value would accept an inner node as a leaf; that would
+  be a defect of the verifier, not of the root.
+- `share_root` and `payout_digest` are not trees. Each is one hash over a
+  count followed by elements of a fixed size (32 and 40 bytes), which is an
+  injective encoding: there are no inner nodes, and another list, a repeated
+  last element included, has another count or other bytes.
+- In the header MMR (8.2.1) a leaf, an inner node, a bagging step and the
+  root each have a tag of their own; a leaf binds the block hash and its
+  difficulty, every node above it binds the work beneath it, and the root
+  binds the leaf count, which fixes the peaks and the path of every leaf.
 
 Transactions are applied in order. A transaction may spend outputs created by
 an earlier transaction in the same block.
@@ -481,6 +594,26 @@ A name is 3 to 32 bytes from `a-z`, `0-9` and `-`; the first and last byte are
 not `-`; `--` does not occur. Nothing else is a name: no upper case, no
 Unicode, no dots. The displayed form appends `.q`.
 
+Names that differ in one byte are different names, however alike they look.
+The character set leaves no room for non-ASCII look-alikes, upper case,
+punycode (it needs `--`) or invisible characters, but ASCII has look-alikes
+of its own: `paypal` and `paypa1`, `google` and `g00gle`, `microsoft` and
+`rnicrosoft`, `vv-bank` and `w-bank` are pairs of distinct valid names, each
+of which anyone can register (audit finding QBQ-C-5). Consensus does nothing
+about this and cannot: which names look alike depends on the typeface and
+on the reader. It is the wallet's task. A wallet MUST:
+
+- before a payment to a name is signed, show the name together with the
+  full address it resolves to, and sign for that address, never for the
+  name;
+- warn when the user pays a name for the first time, and when the target or
+  the owner of the name changed recently;
+- show names in a typeface in which `l`, `1` and `I`, `0` and `o`, and `rn`
+  and `m` can be told apart;
+- when a name the user enters differs from a name in the address book or in
+  the payment history only by such look-alike characters, say so and show
+  both names before anything is signed.
+
 ### 9.2 State
 
 For every name the chain state holds at most one record:
@@ -495,24 +628,113 @@ that is the outpoint of a live record.
 ### 9.3 Operations in a block at height h
 
 **Commit.** A NAME_COMMIT output is an ordinary spendable output that also
-publishes `commit_hash`.
+publishes `commit_hash`, the pre-commitment of one registration:
+
+    commit_hash = HP("Qubiqoin/qid/commit/v1", name, salt, owner, target, committer)
+
+    name       the name to be registered (its bytes, without ".q")
+    salt       32 bytes the registrant chooses at random for this commitment
+    owner      the `commitment` of the future NAME output: the policy that will own the name
+    target     the `target` of the future NAME output: what the name will resolve to
+    committer  the `commitment` of this NAME_COMMIT output: the policy that controls it
+
+`owner`, `target` and `committer` are 32 bytes each and may be equal or
+different. Nothing is checked when the output is created, because nothing is
+revealed: a NAME_COMMIT output with any other 32 bytes is a valid output that
+can never register a name.
 
 **REGISTER.** A NAME output with `op = 0` is valid when all hold:
 
 - `h >= QID_OPEN_HEIGHT`;
 - the name is well formed and has no live record;
-- at least one input of the transaction spends a NAME_COMMIT output created
-  at height `c` with `COMMIT_MIN <= h - c <= COMMIT_MAX` and
-  `commit_hash == HP("Qubiqoin/qid/commit/v1", name, salt, commitment)`
-  where `salt` and `commitment` are those of the NAME output (other inputs,
-  including other NAME_COMMIT outputs, are unconstrained);
+- at least one input of the transaction spends a NAME_COMMIT output `C`
+  created at height `c` with `COMMIT_MIN <= h - c <= COMMIT_MAX` and
+  `C.commit_hash == HP("Qubiqoin/qid/commit/v1", name, salt, commitment, target, C.commitment)`
+  where `name`, `salt`, `commitment` and `target` are those of the NAME
+  output and `C.commitment` is the controlling commitment of that
+  NAME_COMMIT output (other inputs, including other NAME_COMMIT outputs,
+  are unconstrained);
 - the transaction does not spend a live record.
 
 Result: record `{ this output, expiry = h + PERIOD, registered = h }`.
-Binding the owner's commitment into the pre-commitment means a revealed
-registration cannot be replayed for a different owner. The pre-commitment
-does not bind `target`, which is chosen at registration, and the NAME_COMMIT
-output's own controlling `commitment` need not be the future owner's.
+
+*What the pre-commitment binds, and why.* It binds everything the registrant
+chooses about the registration, and the output that carries it:
+
+- `name` and `salt`: the commitment hides the name until the registration,
+  and nobody can register another name with it.
+- `owner`: a revealed registration cannot be repeated for another owner.
+- `target`: it cannot be repeated with another target either. Without this
+  the owner would be the registrant and the name would resolve to an address
+  chosen by whoever completed the registration.
+- `committer`: the 32 bytes of `commit_hash` are public as soon as the
+  commitment is broadcast and anyone can write them into an output of their
+  own. Such a copy matches the rule only if its controlling commitment is
+  the registrant's `committer`, and then only that policy can spend it. So a
+  pre-commitment can be used by nobody but the policy that made it.
+
+The `value` of the NAME output is not bound. It is the registrant's own
+money under the owner's policy and no other party can set it. The NAME_COMMIT
+output's controlling commitment need not be the future owner's: a wallet may
+commit from one key for a name that another policy will own.
+
+*What a third party can still do.* The cases that were examined:
+
+- Copy the commitment. A copy under the copier's own commitment is an
+  ordinary coin of the copier and matches no registration. A copy under the
+  registrant's `committer` is a gift to the registrant.
+- Get the registrant's registration mined first, or pay for it: not
+  possible, the registration must spend an output only `committer` controls.
+  (With `owner` and `target` bound but not `committer`, a copier could have
+  had the identical registration mined at its own expense. That harms nobody
+  directly, but it invalidates the registrant's own transaction together
+  with anything else that transaction does, and it lets a registration the
+  registrant revealed and then gave up be forced through. Binding
+  `committer` removes the whole case and costs nothing: the value is read
+  from the spent output and a wallet has nothing more to remember.)
+- Fees and timing: a third party cannot make the registrant pay more, and
+  cannot move the height of the registration, which fixes the expiry.
+  What remains is what any transaction is exposed to: miners may leave it
+  out, and a commitment that is not registered within COMMIT_MAX blocks is
+  an ordinary coin again.
+- A reorganization. If the block holding the NAME_COMMIT is removed after
+  the registration was revealed, the name is public and everybody starts
+  again: the registrant's commitment can be mined again, anyone else can
+  commit to the same name, and after COMMIT_MIN blocks the first
+  registration mined wins. A registration is valid only when its commitment
+  is COMMIT_MIN blocks deep, so this needs a reorganization of at least
+  COMMIT_MIN blocks (6 on mainnet). That is what COMMIT_MIN is for, and no
+  choice of what the hash binds changes it. A wallet MUST NOT hand a
+  registration to anyone before it can be in the next block.
+- After the name has lapsed (expiry and grace over), `name`, `salt`,
+  `owner` and `target` of the old registration are long public. Nobody but
+  the old `committer` can use them again; everyone else registers the lapsed
+  name like any free name, with a commitment and a salt of their own.
+- On another network. `commit_hash` does not contain `DOMAIN`. A preimage
+  revealed on one network is useless to third parties on another for the
+  same reason, and the registration itself is signed for one network.
+
+What no commit-and-reveal scheme prevents: a majority of the hashrate that
+sees a registration can keep it out of blocks for COMMIT_MIN blocks and
+register the name itself.
+
+*What a wallet must do.* Choose owner and target before committing and store
+them with the salt; use a fresh random salt for every commitment; register
+with exactly the committed owner and target, and refuse any other target
+before anything is signed (a change of target after the registration is an
+UPDATE); treat NAME_COMMIT outputs it did not make as coins.
+
+*What changed and why.* Until 2026-12-04 this draft bound only the name, the
+salt and the owner, `HP("Qubiqoin/qid/commit/v1", name, salt, commitment)`,
+and stated that the target was not bound. The security audit of that date
+(finding QBQ-C-1, `docs/audit/2026-12-04-core-and-crypto.md`) showed that
+anyone could copy the 32 bytes of a pending commitment into a NAME_COMMIT
+output of their own and, once the registrant revealed name and salt,
+register the name for the registrant with a target of the copier's choosing:
+the registrant owned the name and payments to it went to the copier. The
+parts `target` and `committer` were added. The tag was kept and no genesis
+commitment changed, because no network has launched and a hash over five
+parts never equals a hash over three (decision 0003).
 
 **UPDATE** (change target and/or owner; this is also how a name is transferred
 or sold). A NAME output with `op = 1` is valid when the transaction spends the
@@ -566,6 +788,52 @@ record's outpoint is spent, so a seller withdraws an offer by spending the
 record (for example an UPDATE to themselves), which costs an ordinary
 transaction fee. Expiry shown in a market listing is relay policy, not
 consensus.
+
+**An open offer can be completed by anyone who sees it** (audit finding
+QBQ-C-4). The seller's `SINGLE | ANYONECANPAY` signature covers the seller's
+input and the output that pays the seller, and nothing else (section 6.3).
+It names no buyer. The completed transaction carries that signature in the
+open, so anyone who sees it, in the mempool or as a miner, can take the
+seller's input, output and witness, add funds and a NAME output of their
+own, and have that transaction mined instead of the first buyer's. The
+seller is paid the signed output in full either way. The first buyer's
+transaction becomes invalid, the first buyer's coins stay where they were,
+and the name goes to the other party. This follows from the construction;
+no rule of consensus prevents it and none is meant to.
+
+A wallet MUST tell
+
+- the seller, before the offer is signed: that the offer is open; that
+  whoever completes it first gets the name, for exactly this price paid to
+  exactly this address; that it cannot be addressed to one buyer; and that
+  every copy of it stays usable until the seller spends the record;
+- the buyer, before the completion is signed: that the purchase is final
+  only when it is confirmed; that until then anyone who sees the
+  transaction can complete the same offer and get the name instead; that in
+  this case the buyer pays nothing and gets nothing; and that the name is
+  not the buyer's, and nothing should be paid or promised outside this
+  transaction, before the confirmation.
+
+**Sale to a chosen buyer.** Two rounds, no consensus change:
+
+1. The buyer builds the whole transaction: the name record as an input, the
+   output that pays the seller the agreed price, the NAME output (`op = 1`)
+   that names the buyer as owner, the buyer's funding inputs and change.
+   The buyer signs the funding inputs with ALL and gives the partly signed
+   transaction to the seller.
+2. The seller checks that the transaction spends the record and nothing else
+   of the seller's, pays the agreed price to an address of the seller, and
+   contains exactly one NAME output, an UPDATE of this name; then signs the
+   record input with ALL and broadcasts.
+
+Every signature now commits to all inputs and all outputs. Nobody can put
+another buyer, another price or another destination into the transaction,
+and neither the buyer's coins nor the name can move without the other. The
+buyer's signatures are worth nothing without the seller's, so the seller
+decides whether the sale happens; until the transaction is confirmed the
+buyer withdraws by spending one of the funding inputs. The price of choosing
+the buyer is a round trip between the two parties, which an open offer does
+not need.
 
 ### 9.6 What a header does not commit
 
@@ -695,7 +963,7 @@ different rule has a different genesis. Numeric parameters are committed by
 value; fixed algorithms and their internal constants (the KryptoHash
 parameter sets and epoch length, the filter's P and M, the hash and signature
 algorithms) are committed by the versioned names in the final string and in
-`pow_parameters`. The parts, in order (37 parts):
+`pow_parameters`. The parts, in order (38 parts):
 
     genesis.prev = HP("Qubiqoin/genesis/v1",
         chain_id,                         ASCII bytes
@@ -716,7 +984,8 @@ algorithms) are committed by the versioned names in the final string and in
         u64(256),                         shares per block
         u64(64),                          payouts per block
         u64(60),                          target spacing
-        u64(90),                          LWMA window
+        u64(60),                          averaging constant N (8.4)
+        u128(1,000,000),                  MIN_INITIAL_DIFFICULTY (2, 8.4)
         u64(11),                          median-time window
         u64(300),                         maximum future drift
         u64(4,194,304),                   block bytes
@@ -734,7 +1003,12 @@ algorithms) are committed by the versioned names in the final string and in
         u64(5,000,000,000),               name fee, length 3
         u64(1,000,000,000),               name fee, length 4
         u64(100,000,000),                 name fee, length 5 and more
-        "KryptoHash-v1|PQ-DUAL-v1:ML-DSA-87+SLH-DSA-SHAKE-256s|Policy-v1|Sighash-v1|LWMA-90|Shares-v1|QID-v1|Filter-v1")
+        "KryptoHash-v1|PQ-DUAL-v1:ML-DSA-87+SLH-DSA-SHAKE-256s|Policy-v1|Sighash-v1|EMA-60|Shares-v1|QID-v1|Filter-v1")
+
+`EMA-60` names the difficulty rule of section 8.4 with timestamp rule 2a of
+section 8.2 (decision 0004); until then the string had `LWMA-90` and the
+part after the target spacing was the LWMA window `u64(90)`, and
+`MIN_INITIAL_DIFFICULTY` was not a part.
 
 `anchor` is `u64(bitcoin_height)` followed by the Bitcoin block hash as 64
 lower-case hexadecimal ASCII characters in the usual display order (as block

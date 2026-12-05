@@ -55,10 +55,20 @@ pub enum ResolveMode {
     /// Prove the served record's transaction is in a verified block and
     /// stop: [`NameLevel::RecordIncluded`], or
     /// [`NameLevel::AbsenceClaimed`] when no source serves a record.
+    ///
+    /// Not for paying: the record may have been superseded, and the expiry
+    /// of an updated or renewed record may be what the source claimed
+    /// ([`VerifiedRecord::expiry_derived`] says which).
     Quick,
     /// As `Quick`, then examine every filter from the record's block to the
     /// answer's height: [`NameLevel::CurrentSinceRecord`]. The default for
     /// paying to a name.
+    ///
+    /// The answer never rests on an expiry a source merely claimed. The
+    /// expiry of an updated or renewed record is derived by following its
+    /// history back to the registration (which needs sources that prove the
+    /// inclusion of a transaction); where that cannot be done the answer is
+    /// derived as in `Full` and is reported as [`NameLevel::FullScan`].
     Current,
     /// Ignore served records and derive the state from every filter since
     /// the Q-ID open height: [`NameLevel::FullScan`].
@@ -281,6 +291,20 @@ impl LightClient {
         };
         if mode == ResolveMode::Quick {
             return Ok(answer(Some(record), NameLevel::RecordIncluded, None));
+        }
+        // The expiry of an updated or renewed record follows from the
+        // operations before it. Where it could not be derived from the
+        // chain (no source proves the inclusion of those transactions) it
+        // is only what a source said, and a source that says "not expired"
+        // about a name that has expired would make the name resolve. A
+        // payment must not rest on that: the state is then derived from
+        // the blocks alone, as in the full mode, and the served record is
+        // not used at all.
+        if !record.expiry_derived {
+            let from = params.qid_open_height.max(self.chain().start_height());
+            let mut record = None;
+            self.scan_name(&params, name, from, as_of, &mut record)?;
+            return Ok(answer(record, NameLevel::FullScan, Some(from)));
         }
 
         // Everything after the record: first the rest of its own block (a

@@ -177,6 +177,16 @@ Resolution: answered by section 9.3: "at least one input", other inputs
 unconstrained, `target` not bound, the NAME_COMMIT's own commitment free.
 Already matched; no change.
 
+Superseded on 2026-12-04 (audit finding QBQ-C-1, decision 0003): section 9.3
+now binds `target` and the NAME_COMMIT output's own commitment into the
+pre-commitment, `HP(tag, name, salt, owner, target, committer)`. The
+NAME_COMMIT's commitment is still free to choose, but the hash names it.
+**Changed** `qbqref/names.py` (`commit_hash` takes the five parts;
+`apply_name_rules` computes the expected hash for each spent NAME_COMMIT
+output from that output's commitment); `test_target_is_not_bound_by_the_commit`
+was replaced by tests of the new rule. "At least one input" and "other
+inputs unconstrained" are unchanged.
+
 ## Q19. Section 9.2: what happens to records that are no longer live  [NOTE]
 
 Resolution: answered by section 9.3: not observable. The implementation keeps

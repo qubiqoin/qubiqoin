@@ -184,9 +184,9 @@
       "leaves": [
         "7a4ba293772fb66f3a27c032e03bab1ec84b5b6e4983f063c9038d24fe29466a",
         "fc2844b3d3794f4530dc8c77efe36ef7fdb42dcce4ed33f387e776a31148a356",
-        "5d7b543a5555cc89be2e9c6b957c1e49b390d0dd250e372b330b127b112fef50"
+        "7f6bcefecbadd22c8683f10c96808308e7e8688962e737ca553f0efca5a4c651"
       ],
-      "root": "ecea1fa777bbd9f74599a27551f7fb1f98f4ce7304756ce0ea3ea8f91147c567"
+      "root": "35eb5760ca1f16a9d6cd4124bbef762e2fc64821d42785a543e1dbb99ab4e57c"
     },
     {
       "type": "witness_root",
@@ -196,9 +196,9 @@
       "leaves": [
         "9fd59d25b90b9e5341e52c406ca0bb32916ca323ac2f17a6d2c176f4cb151615",
         "7e04cd1f7141ccae22bde037ae29ded6b7cf7abf298e3cf85902fbcd4bba8728",
-        "29c30fb8fa8eaf5f5808e21892912dc1498102ca5d4292cc6a2e6ef1d955ee46"
+        "85f4c94599a2e4a1a2fbc6cc011671c4fbcb06d52848c6d660e1442b73a0b828"
       ],
-      "root": "85f61c49db207fc287b580a63d61d5ec0353e3fc4c6e6a60d43f3547c8628b09"
+      "root": "5ed8ef466f5c4bc0aef91469756444d5357804e1658f66863c8fcfb5c53b874d"
     },
     {
       "type": "share_root",

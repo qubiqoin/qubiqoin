@@ -37,12 +37,32 @@ pub fn is_valid_name(name: &[u8]) -> bool {
     !name.windows(2).any(|w| w == b"--")
 }
 
-/// `commit_hash = HP("Qubiqoin/qid/commit/v1", name, salt, commitment)`:
-/// what a NAME_COMMIT output publishes before the registration. `commitment`
-/// is the owner commitment of the future NAME output, so a revealed
-/// registration cannot be replayed for a different owner.
-pub fn commit_hash(name: &[u8], salt: &[u8; 32], commitment: &Hash32) -> Hash32 {
-    tagged_parts(domains::QID_COMMIT, &[name, salt, commitment])
+/// The pre-commitment of one registration, which a NAME_COMMIT output
+/// publishes as its `commit_hash` (specification section 9.3):
+///
+/// `HP("Qubiqoin/qid/commit/v1", name, salt, owner, target, committer)`
+///
+/// * `owner`: the `commitment` of the future NAME output, the policy that
+///   will own the name;
+/// * `target`: the `target` of the future NAME output, what the name will
+///   resolve to;
+/// * `committer`: the `commitment` of the NAME_COMMIT output itself, the
+///   policy that controls it.
+///
+/// It binds everything the registrant chooses and the output that carries
+/// it. A third party can copy the 32 bytes into an output of its own, but a
+/// copy matches a registration only when its controlling commitment is
+/// `committer`, and then only that policy can spend it; and whoever spends
+/// it can only produce the registration with this owner and this target
+/// (audit finding QBQ-C-1, decision 0003).
+pub fn registration_commit_hash(
+    name: &[u8],
+    salt: &[u8; 32],
+    owner: &Hash32,
+    target: &Hash32,
+    committer: &Hash32,
+) -> Hash32 {
+    tagged_parts(domains::QID_COMMIT, &[name, salt, owner, target, committer])
 }
 
 /// Fee in qubit for registering or renewing a name of `len` bytes.
@@ -145,13 +165,14 @@ pub fn check_name_ops(
             commitment,
             op,
             name,
+            target,
             ..
         } = out
         {
             if name_output.is_some() {
                 return bad("more than one NAME output");
             }
-            name_output = Some((index, commitment, op, name));
+            name_output = Some((index, commitment, op, name, target));
         }
     }
 
@@ -172,7 +193,7 @@ pub fn check_name_ops(
         }
     }
 
-    let Some((index, commitment, op, name)) = name_output else {
+    let Some((index, commitment, op, name, target)) = name_output else {
         if live.is_some() {
             return bad("live name record spent without a NAME output for it");
         }
@@ -198,15 +219,24 @@ pub fn check_name_ops(
             if old.is_some_and(|r| r.is_live(height, p.qid_grace)) {
                 return bad("name is already registered");
             }
-            let want = commit_hash(name, salt, commitment);
+            // A NAME_COMMIT output matches when it committed to exactly this
+            // registration (name, salt, owner, target) under its own
+            // controlling commitment.
             let mut found = false;
             let mut too_young = false;
             let mut too_old = false;
             for utxo in spent {
-                let TxOut::NameCommit { commit_hash, .. } = &utxo.output else {
+                let TxOut::NameCommit {
+                    commitment: committer,
+                    commit_hash,
+                    ..
+                } = &utxo.output
+                else {
                     continue;
                 };
-                if *commit_hash != want {
+                if *commit_hash
+                    != registration_commit_hash(name, salt, commitment, target, committer)
+                {
                     continue;
                 }
                 match height.checked_sub(utxo.height) {
@@ -355,14 +385,31 @@ mod tests {
 
     #[test]
     fn commit_hash_and_fees() {
-        let h = commit_hash(b"alice", &[1; 32], &[2; 32]);
+        let tag = "Qubiqoin/qid/commit/v1";
+        let h = registration_commit_hash(b"alice", &[1; 32], &[2; 32], &[4; 32], &[5; 32]);
         assert_eq!(
             h,
-            tagged_parts("Qubiqoin/qid/commit/v1", &[b"alice", &[1; 32], &[2; 32]])
+            tagged_parts(tag, &[b"alice", &[1; 32], &[2; 32], &[4; 32], &[5; 32]])
         );
-        assert_ne!(h, commit_hash(b"alicf", &[1; 32], &[2; 32]));
-        assert_ne!(h, commit_hash(b"alice", &[3; 32], &[2; 32]));
-        assert_ne!(h, commit_hash(b"alice", &[1; 32], &[3; 32]));
+        // Every part is bound: name, salt, owner, target, committer.
+        let f = registration_commit_hash;
+        assert_ne!(h, f(b"alicf", &[1; 32], &[2; 32], &[4; 32], &[5; 32]));
+        assert_ne!(h, f(b"alice", &[3; 32], &[2; 32], &[4; 32], &[5; 32]));
+        assert_ne!(h, f(b"alice", &[1; 32], &[3; 32], &[4; 32], &[5; 32]));
+        assert_ne!(h, f(b"alice", &[1; 32], &[2; 32], &[3; 32], &[5; 32]));
+        assert_ne!(h, f(b"alice", &[1; 32], &[2; 32], &[4; 32], &[3; 32]));
+        // The parts have an order: owner, target and committer cannot be
+        // exchanged for one another.
+        assert_ne!(h, f(b"alice", &[1; 32], &[4; 32], &[2; 32], &[5; 32]));
+        assert_ne!(h, f(b"alice", &[1; 32], &[2; 32], &[5; 32], &[4; 32]));
+        assert_ne!(h, f(b"alice", &[1; 32], &[5; 32], &[4; 32], &[2; 32]));
+        // The rule before QBQ-C-1 hashed three parts under the same tag. A
+        // hash over three parts is never the hash over five.
+        assert_ne!(h, tagged_parts(tag, &[b"alice", &[1; 32], &[2; 32]]));
+        assert_ne!(
+            f(b"alice", &[1; 32], &[2; 32], &[2; 32], &[2; 32]),
+            tagged_parts(tag, &[b"alice", &[1; 32], &[2; 32]])
+        );
         assert_eq!(name_fee_for_len(3), 50 * COIN);
         assert_eq!(name_fee_for_len(4), 10 * COIN);
         assert_eq!(name_fee_for_len(5), COIN);
@@ -431,6 +478,11 @@ mod tests {
     const TXID: Hash32 = [0xee; 32];
     const OWNER: Hash32 = [0x0a; 32];
     const SALT: [u8; 32] = [0x5a; 32];
+    /// What the NAME outputs of these tests resolve to.
+    const TARGET: Hash32 = [0x77; 32];
+    /// The commitment that controls the NAME_COMMIT outputs of these tests.
+    /// It is neither the owner nor the target.
+    const COMMITTER: Hash32 = [0x0c; 32];
 
     fn op(i: u8) -> OutPoint {
         OutPoint {
@@ -439,16 +491,29 @@ mod tests {
         }
     }
 
-    fn commit_utxo(name: &[u8], owner: &Hash32, height: u64) -> Utxo {
+    /// A NAME_COMMIT output controlled by `committer` that commits to the
+    /// registration of `name` with `salt` for `owner`, resolving to `target`.
+    fn commit_utxo_for(
+        name: &[u8],
+        salt: &[u8; 32],
+        owner: &Hash32,
+        target: &Hash32,
+        committer: &Hash32,
+        height: u64,
+    ) -> Utxo {
         Utxo {
             output: TxOut::NameCommit {
                 value: 1,
-                commitment: [0x0c; 32],
-                commit_hash: commit_hash(name, &SALT, owner),
+                commitment: *committer,
+                commit_hash: registration_commit_hash(name, salt, owner, target, committer),
             },
             height,
             reward: false,
         }
+    }
+
+    fn commit_utxo(name: &[u8], owner: &Hash32, height: u64) -> Utxo {
+        commit_utxo_for(name, &SALT, owner, &TARGET, &COMMITTER, height)
     }
 
     fn name_out(op: NameOp, name: &[u8]) -> TxOut {
@@ -457,7 +522,7 @@ mod tests {
             commitment: OWNER,
             op,
             name: name.to_vec(),
-            target: [0x77; 32],
+            target: TARGET,
         }
     }
 
@@ -566,15 +631,11 @@ mod tests {
             with_input(commit_utxo(b"alice", &[0x0b; 32], 8)),
             inv(missing)
         );
-        let mut other_salt = commit_utxo(b"alice", &OWNER, 8);
-        other_salt.output = TxOut::NameCommit {
-            value: 1,
-            commitment: [0x0c; 32],
-            commit_hash: commit_hash(b"alice", &[0x5b; 32], &OWNER),
-        };
+        let other_salt = commit_utxo_for(b"alice", &[0x5b; 32], &OWNER, &TARGET, &COMMITTER, 8);
         assert_eq!(with_input(other_salt), inv(missing));
-        // The commit hash binds the owner of the NAME output, not the owner
-        // of the NAME_COMMIT output.
+        // The policy that controls the NAME_COMMIT output need not be the
+        // future owner: here it is a third commitment.
+        assert_ne!(COMMITTER, OWNER);
         assert!(with_input(commit_utxo(b"alice", &OWNER, 8)).is_ok());
         // A valid commit among several inputs is found; a too-young twin does not spoil it.
         assert!(
@@ -612,6 +673,105 @@ mod tests {
                 "{bad:?}"
             );
         }
+    }
+
+    /// QBQ-C-1: the pre-commitment binds the target and the commitment that
+    /// controls the NAME_COMMIT output, so a copy of the 32 bytes is of no
+    /// use to a third party.
+    #[test]
+    fn the_pre_commitment_binds_target_and_committer() {
+        let none = BTreeMap::new();
+        let missing = "registration without a matching name commitment";
+        let attacker: Hash32 = [0xa7; 32];
+        let register = |utxo: Utxo, owner: Hash32, target: Hash32| {
+            run(
+                10,
+                vec![(op(1), utxo)],
+                vec![TxOut::Name {
+                    value: 1,
+                    commitment: owner,
+                    op: REG,
+                    name: b"alice".to_vec(),
+                    target,
+                }],
+                &none,
+            )
+        };
+        // The registrant's own commitment registers what it committed to.
+        let honest = commit_utxo(b"alice", &OWNER, 8);
+        assert!(register(honest.clone(), OWNER, TARGET).is_ok());
+        // ... and nothing else: not another target (the defect of QBQ-C-1),
+        // not another owner, not owner and target exchanged.
+        assert_eq!(register(honest.clone(), OWNER, attacker), inv(missing));
+        assert_eq!(register(honest.clone(), attacker, TARGET), inv(missing));
+        assert_eq!(register(honest.clone(), TARGET, OWNER), inv(missing));
+        assert_eq!(register(honest.clone(), attacker, attacker), inv(missing));
+
+        // A copy: the same 32 bytes in an output the attacker controls.
+        let TxOut::NameCommit {
+            commit_hash: published,
+            ..
+        } = honest.output
+        else {
+            unreachable!()
+        };
+        let copy = Utxo {
+            output: TxOut::NameCommit {
+                value: 1,
+                commitment: attacker,
+                commit_hash: published,
+            },
+            height: 8,
+            reward: false,
+        };
+        // It registers nothing: not the victim's registration (which is
+        // what the registrant wanted, paid for by the copier), not one with
+        // the attacker's target, not one with the attacker as owner.
+        assert_eq!(register(copy.clone(), OWNER, TARGET), inv(missing));
+        assert_eq!(register(copy.clone(), OWNER, attacker), inv(missing));
+        assert_eq!(register(copy.clone(), attacker, attacker), inv(missing));
+        assert_eq!(register(copy, attacker, TARGET), inv(missing));
+        // The same bytes in an output under the registrant's committer are
+        // an output only the registrant can spend, and it registers exactly
+        // the committed registration.
+        let gift = Utxo {
+            output: TxOut::NameCommit {
+                value: 9,
+                commitment: COMMITTER,
+                commit_hash: published,
+            },
+            height: 8,
+            reward: false,
+        };
+        assert!(register(gift.clone(), OWNER, TARGET).is_ok());
+        assert_eq!(register(gift, OWNER, attacker), inv(missing));
+
+        // A commitment made with the rule before the fix (three parts)
+        // registers nothing, whatever the target.
+        let old_rule = Utxo {
+            output: TxOut::NameCommit {
+                value: 1,
+                commitment: COMMITTER,
+                commit_hash: tagged_parts(domains::QID_COMMIT, &[b"alice", &SALT, &OWNER]),
+            },
+            height: 8,
+            reward: false,
+        };
+        assert_eq!(register(old_rule.clone(), OWNER, TARGET), inv(missing));
+        assert_eq!(register(old_rule, OWNER, OWNER), inv(missing));
+
+        // Owner, target and committer may also all be one commitment.
+        let one = Utxo {
+            output: TxOut::NameCommit {
+                value: 1,
+                commitment: OWNER,
+                commit_hash: registration_commit_hash(b"alice", &SALT, &OWNER, &OWNER, &OWNER),
+            },
+            height: 8,
+            reward: false,
+        };
+        assert!(register(one.clone(), OWNER, OWNER).is_ok());
+        assert_eq!(register(one, OWNER, TARGET), inv(missing));
     }
 
     #[test]

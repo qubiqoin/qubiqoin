@@ -162,23 +162,30 @@ class Context(RefTestCase):
     def setUp(self) -> None:
         self.parent = sample_header(height=9, timestamp=1000)
         self.history = [(900 + 10 * i, 5) for i in range(11)]  # mtp = 950
-        self.child = sample_header(height=10, prev=self.parent.block_hash(), timestamp=951, difficulty=77)
+        self.child = sample_header(height=10, prev=self.parent.block_hash(), timestamp=1000, difficulty=77)
 
     def test_valid(self) -> None:
         check_header_context(self.child, self.parent, self.history, 77, self.child.mmr_root)
 
     def test_height(self) -> None:
-        bad = sample_header(height=11, prev=self.parent.block_hash(), timestamp=951, difficulty=77)
+        bad = sample_header(height=11, prev=self.parent.block_hash(), timestamp=1000, difficulty=77)
         self.assertRejects("header-bad-height", check_header_context, bad, self.parent, self.history, 77, exc=ValidationError)
 
     def test_prev(self) -> None:
-        bad = sample_header(height=10, prev=b"\x00" * 32, timestamp=951, difficulty=77)
+        bad = sample_header(height=10, prev=b"\x00" * 32, timestamp=1000, difficulty=77)
         self.assertRejects("header-bad-prev", check_header_context, bad, self.parent, self.history, 77, exc=ValidationError)
 
     def test_timestamp_must_exceed_mtp(self) -> None:
         bad = sample_header(height=10, prev=self.parent.block_hash(), timestamp=950, difficulty=77)
         self.assertRejects(
             "header-timestamp-not-after-mtp", check_header_context, bad, self.parent, self.history, 77, exc=ValidationError
+        )
+
+    def test_timestamp_not_below_parent(self) -> None:
+        """Rule 2a: above the median (950) is not enough; the parent's timestamp (1000) is the bound."""
+        bad = sample_header(height=10, prev=self.parent.block_hash(), timestamp=999, difficulty=77)
+        self.assertRejects(
+            "header-timestamp-below-parent", check_header_context, bad, self.parent, self.history, 77, exc=ValidationError
         )
 
     def test_difficulty_and_mmr_root(self) -> None:

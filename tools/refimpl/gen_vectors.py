@@ -37,7 +37,7 @@ from qbqref import SPEC_NAME  # noqa: E402
 from qbqref.address import bech32m_encode, convertbits, decode_address, encode_address  # noqa: E402
 from qbqref.block import Block, check_block_commitments, decode_block  # noqa: E402
 from qbqref.codec import u32, u64, u128  # noqa: E402
-from qbqref.difficulty import next_difficulty  # noqa: E402
+from qbqref.difficulty import difficulty_floor, next_difficulty  # noqa: E402
 from qbqref.errors import SpecError, ValidationError  # noqa: E402
 from qbqref.filter import (  # noqa: E402
     FILTER_M,
@@ -59,7 +59,7 @@ from qbqref.genesis import (  # noqa: E402
     labelled_genesis_parts,
 )
 from qbqref.hashes import H, HP, sha256  # noqa: E402
-from qbqref.header import Header, block_hash as header_block_hash, decode_header  # noqa: E402
+from qbqref.header import Header, block_hash as header_block_hash, decode_header, median_time_past  # noqa: E402
 from qbqref.keys import KEY_BUNDLE_LEN, decode_key_bundle, key_id  # noqa: E402
 from qbqref.merkle import filter_hash, payout_digest, share_root, tx_root, witness_root  # noqa: E402
 from qbqref.mmr import Mmr, leaf as mmr_leaf, verify as mmr_verify  # noqa: E402
@@ -205,7 +205,11 @@ def gen_hashes() -> Dict[str, Any]:
     hp_case("Qubiqoin/payout/v1", [bytes(32), u64(1)], "payout txid, zero parent hash, height 1")
     hp_case("Qubiqoin/mmr/root", [bytes(32), u128(0), u64(0)], "root of the empty MMR")
     hp_case("KryptoHash/v1/epoch-seed", [synth_hash("hashes/chain-seed"), u64(3)], "epoch seed layout (section 8.3), synthetic chain seed")
-    hp_case("Qubiqoin/qid/commit/v1", [b"alice", bytes(32), b"\xff" * 32], "name commit hash layout")
+    hp_case(
+        "Qubiqoin/qid/commit/v1",
+        [b"alice", bytes(32), b"\xff" * 32, b"\x11" * 32, b"\x22" * 32],
+        "name commit hash layout: name, salt, owner, target, committer (section 9.3)",
+    )
     hp_case("Qubiqoin/filter/key/v1", [synth("hashes/long-part", 5000), b"\x00"], "5000-byte part")
 
     for data, note in ((b"", "empty"), (b"abc", "abc"), (bytes(32), "32 zero bytes (a hash-lock preimage)"), (synth_hash("hashes/preimage"), "synthetic preimage")):
@@ -568,7 +572,11 @@ def valid_transactions() -> List[Tuple[str, str, Tx]]:
                 outputs=(
                     PayOut(1, alice.commitment()),
                     DataOut(b""),
-                    NameCommitOut(2 * COIN, bob.commitment(), commit_hash(b"future-name", salt, bob.commitment())),
+                    NameCommitOut(
+                        2 * COIN,
+                        bob.commitment(),
+                        commit_hash(b"future-name", salt, bob.commitment(), target, bob.commitment()),
+                    ),
                     NameOut(3 * COIN, carol.commitment(), 0, b"alice", target, salt),
                 ),
                 witnesses=(
@@ -1461,8 +1469,9 @@ def name_scenario() -> Dict[str, Any]:
     f = [s.fund(f"f{i}", 100 * q, owner, 1) for i, owner in enumerate([a, b, a, c, a, a, a, b])]
     small = 10_000  # an ordinary fee of 0.0001 QBQ
 
-    def commit(name: bytes, salt_: bytes, owner: bytes, value: int) -> NameCommitOut:
-        return NameCommitOut(value, owner, commit_hash(name, salt_, owner))
+    def commit(name: bytes, salt_: bytes, owner: bytes, target: bytes, value: int) -> NameCommitOut:
+        # The NAME_COMMIT output is controlled by the future owner: committer = owner.
+        return NameCommitOut(value, owner, commit_hash(name, salt_, owner, target, owner))
 
     def reg(name: bytes, owner: bytes, target: bytes, salt_: bytes, value: int = q) -> NameOut:
         return NameOut(value, owner, 0, name, target, salt_)
@@ -1474,23 +1483,37 @@ def name_scenario() -> Dict[str, Any]:
         return NameOut(value, owner, 2, name, target)
 
     # Height 2 and 3: commitments.
-    t = s.step("alice commits to 'alice' (owner alice)", 2, [f[0]], [commit(b"alice", salt[1], a, q), PayOut(99 * q - small, a)], "accept")
+    t = s.step("alice commits to 'alice' (owner alice)", 2, [f[0]], [commit(b"alice", salt[1], a, t1, q), PayOut(99 * q - small, a)], "accept")
     commit_a, ch_a = (t, 0), (t, 1)
-    t = s.step("bob commits to 'alice' (owner bob)", 2, [f[1]], [commit(b"alice", salt[2], b, q), PayOut(99 * q - small, b)], "accept")
+    copied = commit(b"alice", salt[1], a, t1, q).commit_hash
+    t = s.step(
+        "bob copies the 32 bytes of alice's commit_hash into a NAME_COMMIT output he controls",
+        2,
+        [f[7]],
+        [NameCommitOut(q, b, copied), PayOut(99 * q - small, b)],
+        "accept",
+    )
+    copy_b, ch_copy = (t, 0), (t, 1)
+    t = s.step("bob commits to 'alice' (owner bob)", 2, [f[1]], [commit(b"alice", salt[2], b, t2, q), PayOut(99 * q - small, b)], "accept")
     commit_b, ch_b = (t, 0), (t, 1)
-    t = s.step("carol commits to 'alice' (owner carol)", 2, [f[3]], [commit(b"alice", salt[5], c, q), PayOut(99 * q - small, c)], "accept")
+    t = s.step("carol commits to 'alice' (owner carol)", 2, [f[3]], [commit(b"alice", salt[5], c, t3, q), PayOut(99 * q - small, c)], "accept")
     commit_c, ch_c = (t, 0), (t, 1)
-    t = s.step("alice commits to 'abc' (owner alice)", 3, [f[2]], [commit(b"abc", salt[3], a, 60 * q), PayOut(40 * q - small, a)], "accept")
+    t = s.step("alice commits to 'abc' (owner alice)", 3, [f[2]], [commit(b"abc", salt[3], a, t1, 60 * q), PayOut(40 * q - small, a)], "accept")
     commit_abc = (t, 0)
 
     # REGISTER rules.
     s.step("register before QID_OPEN_HEIGHT (h = 4 < 5), commit age 2", 4, [commit_a, ch_a], [reg(b"alice", a, t1, salt[1]), PayOut(98 * q - small, a)], "reject", "register-before-open-height")
     s.step("register without spending any NAME_COMMIT", 5, [ch_a], [reg(b"alice", a, t1, salt[1]), PayOut(97 * q - small, a)], "reject", "register-no-matching-commit")
     s.step("register for owner bob using the commit made for owner alice", 5, [commit_a, ch_a], [reg(b"alice", b, t1, salt[1]), PayOut(98 * q - small, a)], "reject", "register-no-matching-commit")
+    s.step("register with target t2 using the commit made for target t1", 5, [commit_a, ch_a], [reg(b"alice", a, t2, salt[1]), PayOut(98 * q - small, a)], "reject", "register-no-matching-commit")
+    s.step("register with owner and target exchanged", 5, [commit_a, ch_a], [reg(b"alice", t1, a, salt[1]), PayOut(98 * q - small, a)], "reject", "register-no-matching-commit")
+    s.step("bob registers 'alice' for owner alice with his own target from his copy of the commit_hash", 5, [copy_b, ch_copy], [reg(b"alice", a, t2, salt[1]), PayOut(98 * q - small, b)], "reject", "register-no-matching-commit")
+    s.step("bob registers exactly alice's registration from his copy of the commit_hash", 5, [copy_b, ch_copy], [reg(b"alice", a, t1, salt[1]), PayOut(98 * q - small, b)], "reject", "register-no-matching-commit")
+    s.step("bob registers 'alice' for himself from his copy of the commit_hash", 5, [copy_b, ch_copy], [reg(b"alice", b, t2, salt[1]), PayOut(98 * q - small, b)], "reject", "register-no-matching-commit")
     s.step("register with a fee one qubit below the 1 QBQ name fee", 5, [commit_a, ch_a], [reg(b"alice", a, t1, salt[1]), PayOut(98 * q - small + 1, a)], "reject", "fee-below-name-fee")
     t = s.step("register 'alice' at h = 5 (commit age 3, fee exactly 1 QBQ): expiry 65", 5, [commit_a, ch_a], [reg(b"alice", a, t1, salt[1]), PayOut(98 * q - small, a)], "accept")
     name_a1, ch_a8 = (t, 0), (t, 1)
-    t = s.step("alice commits to 'bobby' at h = 5", 5, [ch_a8], [commit(b"bobby", salt[4], a, q), PayOut(97 * q - 2 * small, a)], "accept")
+    t = s.step("alice commits to 'bobby' at h = 5", 5, [ch_a8], [commit(b"bobby", salt[4], a, t1, q), PayOut(97 * q - 2 * small, a)], "accept")
     commit_bobby, ch_a9 = (t, 0), (t, 1)
     s.step("bob registers 'alice' while it has a live record", 6, [commit_b, ch_b], [reg(b"alice", b, t2, salt[2]), PayOut(98 * q - small, b)], "reject", "register-name-live")
     s.step("register 'bobby' with a commit of age 1 (COMMIT_MIN = 2)", 6, [commit_bobby, ch_a9], [reg(b"bobby", a, t1, salt[4]), PayOut(96 * q - 2 * small, a)], "reject", "register-commit-too-young")
@@ -1531,15 +1554,15 @@ def name_scenario() -> Dict[str, Any]:
     # Fees by name length.
     s.step("register 'abc' (length 3) with a fee one qubit below 50 QBQ", 268, [commit_abc], [reg(b"abc", a, t1, salt[3]), PayOut(9 * q + 1, a)], "reject", "fee-below-name-fee")
     s.step("register 'abc' with a fee of exactly 50 QBQ", 268, [commit_abc], [reg(b"abc", a, t1, salt[3]), PayOut(9 * q, a)], "accept")
-    t = s.step("alice commits to 'abcd'", 268, [f[4]], [commit(b"abcd", salt[6], a, 20 * q), PayOut(80 * q - small, a)], "accept")
+    t = s.step("alice commits to 'abcd'", 268, [f[4]], [commit(b"abcd", salt[6], a, t1, 20 * q), PayOut(80 * q - small, a)], "accept")
     commit_abcd = (t, 0)
     s.step("register 'abcd' (length 4) with a fee one qubit below 10 QBQ", 270, [commit_abcd], [reg(b"abcd", a, t1, salt[6]), PayOut(9 * q + 1, a)], "reject", "fee-below-name-fee")
     s.step("register 'abcd' with a fee of exactly 10 QBQ", 270, [commit_abcd], [reg(b"abcd", a, t1, salt[6]), PayOut(9 * q, a)], "accept")
 
     # Commit age upper bound (COMMIT_MAX = 4320).
-    t = s.step("alice commits to 'old-name-1' at h = 300", 300, [f[5]], [commit(b"old-name-1", salt[7], a, 2 * q), PayOut(98 * q - small, a)], "accept")
+    t = s.step("alice commits to 'old-name-1' at h = 300", 300, [f[5]], [commit(b"old-name-1", salt[7], a, t1, 2 * q), PayOut(98 * q - small, a)], "accept")
     commit_old1 = (t, 0)
-    t = s.step("alice commits to 'old-name-2' at h = 300", 300, [f[6]], [commit(b"old-name-2", salt[8], a, 2 * q), PayOut(98 * q - small, a)], "accept")
+    t = s.step("alice commits to 'old-name-2' at h = 300", 300, [f[6]], [commit(b"old-name-2", salt[8], a, t1, 2 * q), PayOut(98 * q - small, a)], "accept")
     commit_old2 = (t, 0)
     s.step("register 'old-name-1' with a commit of age exactly 4320", 4620, [commit_old1], [reg(b"old-name-1", a, t1, salt[7])], "accept")
     s.step("register 'old-name-2' with a commit of age 4321", 4621, [commit_old2], [reg(b"old-name-2", a, t1, salt[8])], "reject", "register-commit-too-old")
@@ -1587,12 +1610,23 @@ def gen_names() -> Dict[str, Any]:
     owner_a = single_owner_policy("alice").commitment()
     owner_b = single_owner_policy("bob").commitment()
     salt = synth_hash("names/salt/1")
-    for name, s_, owner in (
-        (b"alice", salt, owner_a),
-        (b"alice", salt, owner_b),
-        (b"alice", synth_hash("names/salt/2"), owner_a),
-        (b"abc", salt, owner_a),
-        (b"a23456789-123456789-123456789-12", bytes(32), bytes(32)),
+    target_1 = synth_hash("names/target/1")
+    target_2 = synth_hash("names/target/2")
+    # Each entry after the first differs from it in exactly one part, then
+    # in the order of two parts; the last ones are edge cases.
+    for name, s_, owner, target, committer in (
+        (b"alice", salt, owner_a, target_1, owner_a),
+        (b"alicf", salt, owner_a, target_1, owner_a),
+        (b"alice", synth_hash("names/salt/2"), owner_a, target_1, owner_a),
+        (b"alice", salt, owner_b, target_1, owner_a),
+        (b"alice", salt, owner_a, target_2, owner_a),
+        (b"alice", salt, owner_a, target_1, owner_b),
+        (b"alice", salt, target_1, owner_a, owner_a),
+        (b"alice", salt, owner_a, owner_a, target_1),
+        (b"alice", salt, owner_a, owner_a, owner_a),
+        (b"abc", salt, owner_a, target_1, owner_b),
+        (b"a23456789-123456789-123456789-12", bytes(32), bytes(32), bytes(32), bytes(32)),
+        (b"a23456789-123456789-123456789-12", b"\xff" * 32, b"\xff" * 32, b"\xff" * 32, b"\xff" * 32),
     ):
         vectors.append(
             {
@@ -1600,8 +1634,10 @@ def gen_names() -> Dict[str, Any]:
                 "name": hx(name),
                 "name_text": name.decode("ascii"),
                 "salt": hx(s_),
-                "commitment": hx(owner),
-                "commit_hash": hx(commit_hash(name, s_, owner)),
+                "owner": hx(owner),
+                "target": hx(target),
+                "committer": hx(committer),
+                "commit_hash": hx(commit_hash(name, s_, owner, target, committer)),
             }
         )
     for name in (b"alice", b"abc", b"a23456789-123456789-123456789-12"):
@@ -1627,7 +1663,9 @@ def gen_names() -> Dict[str, Any]:
     vectors.append(name_scenario())
     return document(
         "Section 9: Q-ID names. 'syntax' entries: accept/reject table for section 9.1. 'commit_hash' entries: "
-        "HP('Qubiqoin/qid/commit/v1', name, salt, commitment). 'filter_name_element' entries: "
+        "HP('Qubiqoin/qid/commit/v1', name, salt, owner, target, committer) of section 9.3, where owner and target "
+        "are the commitment and the target of the future NAME output and committer is the commitment of the "
+        "NAME_COMMIT output that publishes the hash. 'filter_name_element' entries: "
         "H('Qubiqoin/qid/name/v1', name) (section 11). 'fee' entries: name_fee by name length and op (section "
         "9.4). The single 'scenario' entry is a scripted state-transition sequence on devnet parameters with the "
         "expected accept/reject per step."
@@ -1886,88 +1924,165 @@ def gen_rewards() -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+RESEARCH_VECTORS = Path(__file__).resolve().parents[2] / "docs" / "research" / "difficulty-adjustment-vectors.json"
+
+
+def lowest_valid_timestamp(timestamps: Sequence[int]) -> int:
+    """Section 8.2 rules 2 and 2a: ``max(mtp + 1, parent.timestamp)``."""
+    return max(median_time_past(timestamps) + 1, timestamps[-1])
+
+
 def gen_difficulty() -> Dict[str, Any]:
+    """Section 8.4 and rules 2 and 2a of section 8.2.
+
+    Three kinds of vector: ``next`` (one history), ``chain`` (a chain replayed
+    block by block) and ``timestamp`` (the lowest valid timestamp after a
+    history, with accept/reject probes). Besides the generator's own cases it
+    carries every proposal-A input of docs/research/difficulty-adjustment-vectors.json
+    (computed by an independent implementation, ``diffsim/recommended.py``, with
+    the floor 1). Each of those is first recomputed here with the floor 1 and
+    must equal the research value, or generation fails; the vector then records
+    the value under the floor of section 8.4.
+    """
     vectors: List[Dict[str, Any]] = []
+    research = json.loads(RESEARCH_VECTORS.read_text(encoding="utf-8"))
+
+    def outcome(history: Sequence[Tuple[int, int]], initial: int, floor: Optional[int] = None) -> str:
+        try:
+            return ds(next_difficulty(list(history), initial, floor))
+        except SpecError as exc:
+            assert exc.code == "history-goes-back", exc.code
+            return "invalid"
 
     def add(name: str, note: str, history: Sequence[Tuple[int, int]], initial: int) -> None:
         vectors.append(
             {
+                "kind": "next",
                 "name": name,
                 "note": note,
                 "initial": ds(initial),
+                "floor": ds(difficulty_floor(initial)),
                 "history_len": len(history),
                 "history": [[ds(t), ds(d)] for t, d in history],
-                "next": ds(next_difficulty(list(history), initial)),
+                "next": outcome(history, initial),
             }
         )
 
-    def spaced(count: int, spacing: int, difficulty: int, start: int = 1_800_000_000) -> List[Tuple[int, int]]:
-        return [(start + i * spacing, difficulty) for i in range(count)]
+    def step(d: int, s: int, start: int = 1_800_000_000) -> List[Tuple[int, int]]:
+        """A history of three entries whose parent has difficulty ``d`` and solve time ``s``."""
+        return [(start - 60, 1), (start, 1), (start + s, d)]
 
-    for count in (0, 1, 6):
-        add(f"short-history-{count}", "fewer than 7 entries: the initial difficulty", spaced(count, 60, 5000), 1234)
-    add("seven-entries-constant-60s", "7 entries (n = 6), exact target spacing", spaced(7, 60, 1_000_000), 1234)
-    add("seven-entries-fast", "7 entries, 1 s spacing", spaced(7, 1, 1_000_000), 1234)
-    for count in (10, 91, 92, 200):
-        add(f"constant-60s-{count}", "constant 60 s spacing keeps the difficulty", spaced(count, 60, 1_000_000), 1)
-    add("very-fast-1s-91", "1 s spacing: the weighted floor n*n*T/20 applies", spaced(91, 1, 1_000_000), 1)
-    add("fast-30s-91", "30 s spacing", spaced(91, 30, 1_000_000), 1)
-    add("slow-120s-91", "120 s spacing", spaced(91, 120, 1_000_000), 1)
-    add("very-slow-3600s-91", "3600 s spacing: every solve time is clamped to 360", spaced(91, 3600, 1_000_000), 1)
-    add("identical-timestamps-50", "all timestamps equal: each is bumped to previous + 1", [(1_800_000_000, 1000)] * 50, 1)
-    add("decreasing-timestamps-40", "strictly decreasing timestamps", [(1_800_000_000 - 60 * i, 1000) for i in range(40)], 1)
-    add("one-past-timestamp", "100 regular blocks then a timestamp of 0", spaced(100, 60, 1000) + [(0, 1000)], 1000)
-    add("one-far-future-timestamp", "100 regular blocks then a far-future timestamp", spaced(100, 60, 1000) + [(10_000_000_000, 1000)], 1000)
-    add("minimum-difficulty", "result is never below 1", spaced(91, 3600, 1), 1)
-    add("zero-difficulties", "history difficulties of 0 still give at least 1", spaced(91, 60, 0), 1)
-    add("oldest-entry-difficulty-ignored", "the difficulty of the oldest window entry is not part of the sum", [(1_800_000_000, 999_999_999)] + spaced(90, 60, 1_000_000, start=1_800_000_060), 1)
-    add("saturating-sum", "difficulties of 2^128 - 1: the sum and products saturate at 2^128 - 1 as upstream", spaced(91, 60, 2**128 - 1), 1)
-    add("large-difficulties", "difficulties of 2^120", spaced(91, 60, 2**120), 1)
-    add("timestamps-near-u64-max", "timestamps close to 2^64 - 1 without overflow", [(2**64 - 1000 + i * 5, 1000) for i in range(20)], 1)
+    # The generator's own cases.
+    for count in (0, 1, 2):
+        add(f"short-history-{count}", "fewer than 3 entries (blocks 1 and 2): the initial difficulty", [(1_800_000_000 + 60 * i, 5000) for i in range(count)], 1234)
+    add("block-3-reads-the-rule", "3 entries: the rule, not the initial difficulty", step(1_000_000, 60), 1234)
+    for s in (0, 1, 30, 59, 60, 61, 120, 360, 3_600, 3_660, 86_400):
+        add(f"solve-time-{s}", f"devnet-like floor (initial 1): D = 6,000,000,000, s = {s}", step(6_000_000_000, s), 1)
+    add("network-floor-testnet", "initial 20,000,000 (at least 1,000,000): the floor is 1,000,000", step(1_000_000, 86_400), 20_000_000)
+    add("network-floor-mainnet-placeholder", "initial 6,000,000,000: a day-long block from 1,200,000 stops at 1,000,000", step(1_200_000, 86_400), 6_000_000_000)
+    add("network-floor-rises-again", "from the floor a fast block raises the difficulty (no trap)", step(1_000_000, 0), 20_000_000)
+    add("network-floor-just-above", "a result just above the floor is not raised", step(1_017_000, 61), 20_000_000)
+    add("devnet-floor", "devnet initial 200 (below 1,000,000): the floor is 1", step(2_000, 1_000_000), DEVNET_INITIAL_DIFFICULTY)
+    add("devnet-floor-rises", "devnet: 200 after a solve time of 0 is 204", step(200, 0), DEVNET_INITIAL_DIFFICULTY)
+    add("floor-boundary-below", "initial 999,999: the floor is 1", step(1_000_000, 86_400), 999_999)
+    add("floor-boundary-at", "initial 1,000,000: the floor is 1,000,000", step(1_000_000, 86_400), 1_000_000)
+    add("equal-timestamps", "parent and grandparent share a timestamp (s = 0, allowed by rule 2a)", step(5_900_000, 0), 1)
+    add("parent-before-grandparent", "s < 0: not a valid chain (rule 2a); rejected, not wrapped", step(5_900_000, -1), 1)
+    add("parent-at-zero-after-max", "s = -(2^64 - 1): rejected", [(0, 1), (2**64 - 1, 1), (0, 5)], 1)
+    add("largest-solve-time", "s = 2^64 - 1: a 65-bit denominator", [(0, 1), (0, 1), (2**64 - 1, 2**128 - 1)], 1)
+    add("saturation", "2^128 - 1 after s = 0 saturates at 2^128 - 1", step(2**128 - 1, 0), 1)
+    add("only-last-two-read", "300 entries: only the last two are read", [(i, 2**128 - 1) for i in range(298)] + step(3_660_000, 120)[1:], 1)
 
     rng = DetRng("difficulty/random")
-    for case in range(8):
-        count = rng.randint(7, 130)
-        ts = 1_800_000_000
-        hist: List[Tuple[int, int]] = []
-        diff = rng.randint(1, 10**9)
-        for _ in range(count):
-            ts = max(0, ts + rng.choice([-500, -1, 0, 1, 30, 59, 60, 61, 120, 359, 360, 361, 5000]))
-            diff = max(1, diff + rng.randint(-diff // 10, diff // 10))
-            hist.append((ts, diff))
-        add(f"random-{case}", "pseudo-random history (DetRng label difficulty/random)", hist, 4242)
+    for case in range(12):
+        d = rng.randint(1, 2 ** rng.choice([20, 40, 64, 100, 127]))
+        s = rng.choice([0, 1, 59, 60, 61, 300, 3_600, rng.randint(0, 10**6)])
+        initial = rng.choice([1, DEVNET_INITIAL_DIFFICULTY, TESTNET_INITIAL_DIFFICULTY])
+        add(f"random-{case}", "pseudo-random parent difficulty, solve time and initial difficulty (DetRng label difficulty/random)", step(d, s), initial)
 
-    # A simulated chain: every block's difficulty is the LWMA output of the previous blocks.
-    hashrate, start = 1_000_000, 1_000
-    chain: List[Tuple[int, int]] = [(1_800_000_000, start)]
-    ts = 1_800_000_000
-    for _ in range(120):
-        dnext = next_difficulty(chain[-91:], start)
-        ts += max(1, dnext // hashrate)
-        chain.append((ts, dnext))
-    add("simulated-chain-121", "chain mined at a constant hashrate of 1,000,000 from initial difficulty 1000; history is the last 91 blocks", chain[-91:], start)
+    # A devnet-like chain from genesis, 30 s apart.
+    chain: List[Tuple[int, int]] = [(GENESIS_TIME, DEVNET_INITIAL_DIFFICULTY)]
+    for height in range(1, 8):
+        add(
+            f"chain-start-30s-block-{height}",
+            f"difficulty of block {height} of a devnet-like chain (genesis time 1796342400, initial difficulty 200, "
+            f"blocks 30 s apart): the history is the genesis block and the blocks before this one ({height} entries); "
+            "block 3 is the first with a computed difficulty",
+            chain,
+            DEVNET_INITIAL_DIFFICULTY,
+        )
+        chain.append((GENESIS_TIME + 30 * height, next_difficulty(chain, DEVNET_INITIAL_DIFFICULTY)))
 
-    # The start of a chain: the genesis block is history entry 0 (SPEC-QUESTIONS.md Q35).
-    fast: List[Tuple[int, int]] = [(GENESIS_TIME, DEVNET_INITIAL_DIFFICULTY)]
-    for height in range(1, 10):
-        dnext = next_difficulty(fast, DEVNET_INITIAL_DIFFICULTY)
-        if height in (1, 6, 7, 8, 9):
-            add(
-                f"chain-start-30s-block-{height}",
-                f"difficulty of block {height} of a devnet-like chain (genesis time 1796342400, initial difficulty 200, "
-                "blocks 30 s apart): history is the genesis block followed by the blocks before this one, so it has "
-                f"{height} entries; with the genesis block counted, block 7 is the first block with an LWMA difficulty",
-                fast,
-                DEVNET_INITIAL_DIFFICULTY,
-            )
-        fast.append((GENESIS_TIME + 30 * height, dnext))
+    # The research vectors (proposal A), cross-checked with the floor 1.
+    ema = research["proposal_a_ema"]
+    assert ema["N"] == 60
+    for c in ema["cases"]:
+        initial = int(c["initial"])
+        history = [(int(t), int(d)) for t, d in c["history"]]
+        if outcome(history, initial, 1) != c["expected"]:
+            raise AssertionError(f"research case {c['name']!r}: {outcome(history, initial, 1)} != {c['expected']}")
+        add("research: " + c["name"], "docs/research/difficulty-adjustment-vectors.json, proposal_a_ema", history, initial)
+    for c in ema["chains"]:
+        initial = int(c["initial"])
+        for floor, want_difficulties, want_next in ((1, c["difficulties"], c["next"]), (None, None, None)):
+            history = [(int(c["genesis_timestamp"]), initial)]
+            for t in c["timestamps"]:
+                history.append((int(t), next_difficulty(history, initial, floor)))
+            got = [ds(d) for _, d in history[1:]]
+            nxt = ds(next_difficulty(history, initial, floor))
+            if floor == 1:
+                if got != want_difficulties or nxt != want_next:
+                    raise AssertionError(f"research chain {c['name']!r} differs")
+        vectors.append(
+            {
+                "kind": "chain",
+                "name": "research: " + c["name"],
+                "note": "docs/research/difficulty-adjustment-vectors.json, proposal_a_ema.chains; 'difficulties' are those "
+                "of blocks 1 .. n with the floor of section 8.4, 'next' that of block n + 1",
+                "initial": ds(initial),
+                "floor": ds(difficulty_floor(initial)),
+                "genesis_timestamp": c["genesis_timestamp"],
+                "timestamps": c["timestamps"],
+                "difficulties": got,
+                "next": nxt,
+            }
+        )
+    for c in research["timestamp_rule"]["cases"]:
+        timestamps = [int(t) for t in c["timestamps"]]
+        lowest = lowest_valid_timestamp(timestamps)
+        if ds(lowest) != c["min_valid"]:
+            raise AssertionError(f"research timestamp case {c['name']!r}")
+        checks = []
+        for probe in c["checks"]:
+            ok = int(probe["timestamp"]) >= lowest
+            if ok != probe["valid"]:
+                raise AssertionError(f"research timestamp case {c['name']!r}, probe {probe['timestamp']}")
+            checks.append({"timestamp": probe["timestamp"], "valid": ok})
+        vectors.append(
+            {
+                "kind": "timestamp",
+                "name": "research: " + c["name"],
+                "note": "rules 2 and 2a of section 8.2: a timestamp is valid (apart from the wall clock) iff it is at "
+                "least max(mtp + 1, parent.timestamp); docs/research/difficulty-adjustment-vectors.json, timestamp_rule",
+                "timestamps": c["timestamps"],
+                "min_valid": ds(lowest),
+                "checks": checks,
+            }
+        )
 
     return document(
-        "Section 8.4: LWMA-1 next difficulty. 'history' is [timestamp, difficulty] of recent blocks, oldest "
-        "first, ending with the parent; 'initial' is the network's initial difficulty; 'next' is "
-        "next_difficulty(history). T = 60, N = 90, minimum 1. Integer behaviour follows the upstream source: the "
-        "difficulty sum covers window entries 1..n (the oldest entry is excluded) and saturates at 2^128 - 1, as "
-        "do the two multiplications."
+        "Section 8.4: the difficulty, and rules 2 and 2a of section 8.2. Kind 'next': 'history' is [timestamp, "
+        "difficulty] of recent blocks, oldest first, ending with the parent (the genesis block is an entry like any "
+        "other); 'initial' is the network's initial difficulty; 'floor' = 1,000,000 if initial >= 1,000,000, else 1; 'next' is "
+        "the difficulty of the following block, or 'invalid' when the parent's timestamp is below the grandparent's. "
+        "Fewer than 3 entries: initial; otherwise ceil(D * 3600 / (3540 + s)) limited to [floor, 2^128 - 1], D the "
+        "parent's difficulty, s the parent's timestamp minus the grandparent's. Kind 'chain': blocks 1 .. n with the "
+        "given timestamps after a genesis block with 'genesis_timestamp' and difficulty 'initial'; 'difficulties' "
+        "are theirs and 'next' that of block n + 1. Kind 'timestamp': 'min_valid' = max(mtp + 1, parent.timestamp) "
+        "after 'timestamps' (mtp: upper median of the last min(11, len)), and the accept/reject decision for each "
+        "probe. Vectors named 'research: ...' carry the proposal-A inputs of "
+        "docs/research/difficulty-adjustment-vectors.json; with the floor 1 this generator reproduces every one of "
+        "their values (checked at generation), and the values here are those under the floor of section 8.4."
         + CONVENTIONS,
         vectors,
     )
@@ -2136,7 +2251,7 @@ def gen_filter() -> Dict[str, Any]:
     salt = synth_hash("filter/salt")
     spent: List[TxOut] = [
         PayOut(10, alice),
-        NameCommitOut(20, bob, commit_hash(b"alice", salt, bob)),
+        NameCommitOut(20, bob, commit_hash(b"alice", salt, bob, target, bob)),
         NameOut(30, carol, 1, b"old-name", synth_hash("filter/old-target")),
     ]
     created: List[TxOut] = [
@@ -2243,7 +2358,7 @@ def gen_genesis() -> Dict[str, Any]:
         header = genesis_header(params, time_, difficulty, anchor)
         prev = genesis_prev(params, difficulty, anchor)
         labelled = labelled_genesis_parts(params, difficulty, anchor)
-        assert header.prev == prev and len(labelled) == 37
+        assert header.prev == prev and len(labelled) == 38
         block_hash_ = header.block_hash()
         vectors.append(
             {
@@ -2281,7 +2396,7 @@ def gen_genesis() -> Dict[str, Any]:
             }
         )
     return document(
-        "Section 13: genesis. genesis_prev = HP('Qubiqoin/genesis/v1', parts...) with the 37 parts listed in "
+        "Section 13: genesis. genesis_prev = HP('Qubiqoin/genesis/v1', parts...) with the 38 parts listed in "
         "'parts' in order ('part_labels' names each one). 'genesis_header' is the full 300-byte genesis header "
         "(version 1, height 0, prev = genesis_prev, mmr_root of the empty MMR, tx_root and witness_root of no "
         "leaves, share_root of no shares, filter_hash of the filter u32(0), payout_digest of no payouts, miner "
@@ -2376,7 +2491,7 @@ def gen_chain() -> Dict[str, Any]:
                 "timestamp": ds(header.timestamp),
                 "miner_label": label,
                 "miner": hx(miner),
-                "lwma_history_len": len(history),
+                "history_len": len(history),
                 "parent_mtp": ds(fx.mtp),
                 "difficulty": ds(header.difficulty),
                 "header_fields": header_json(header),
@@ -2421,15 +2536,15 @@ def gen_chain() -> Dict[str, Any]:
 
     return document(
         "A small synthetic devnet chain: the genesis block and 12 empty blocks, for checking header chaining "
-        "(8.2 rule 1), the header MMR (8.2.1), LWMA difficulty (8.4), rewards and payouts (10, 10.1, devnet "
+        "(8.2 rule 1), the header MMR (8.2.1), the difficulty (8.4), rewards and payouts (10, 10.1, devnet "
         "payout interval 4), the compact filter (11) and the supply invariant (10.2) step by step. NO PROOF OF "
         "WORK: every nonce is 0 and no KryptoHash was computed, so these headers do NOT satisfy rule 6 of 8.2 "
         "and would be rejected by a node; skip that rule (and the wall-clock rule 3) when replaying. NO REAL "
         "SIGNATURES and NO TRANSACTIONS: every block has an empty body (n_shares = 0, n_txs = 0), so tx_root "
         "and witness_root are the empty roots and share_root is the root of no shares. Built purely with "
         "tools/refimpl. Timestamps are genesis_time + 60 * height; difficulty is next_difficulty(history) with "
-        "the whole chain so far as history (initial difficulty for the first six blocks, LWMA from block 7, "
-        "which stays at the initial difficulty because the spacing equals the target). Miners alternate: "
+        "the whole chain so far as history (the initial difficulty for blocks 1 and 2, the rule from block 3, "
+        "which keeps the initial difficulty because the spacing equals the target). Miners alternate: "
         "alice mines odd heights, bob even heights; their commitments are single-owner policy commitments of "
         "synthetic key bundles. The only credited share of a block is its own header with weight = difficulty. "
         "Per block: 'header' is the 300-byte header, 'block' the full block encoding (header || u32(0) || "

@@ -126,13 +126,14 @@ class EmptyChain(RefTestCase):
             self.assertEqual(total, issued_through(state.height))
             self.assertEqual(state.issued(), 500_000_000 * state.height)
 
-    def test_lwma_takes_over_after_seven_entries(self) -> None:
-        """With 30 s spacing the first six blocks keep the initial difficulty, block 7 does not."""
-        state, blocks = mine(self.genesis, 9, spacing=30)
+    def test_the_rule_takes_over_at_block_three(self) -> None:
+        """With 30 s spacing blocks 1 and 2 keep the initial difficulty; from block 3
+        each is ceil(D * 3600 / 3570) of its parent's."""
+        state, blocks = mine(self.genesis, 6, spacing=30)
         difficulties = [b.header.difficulty for b, _ in blocks]
-        self.assertEqual(difficulties[:6], [INITIAL_DIFFICULTY] * 6)
-        self.assertGreater(difficulties[6], INITIAL_DIFFICULTY)
-        self.assertEqual(difficulties[6], 6 * 200 * 60 * 7 // (2 * 30 * 21))
+        self.assertEqual(difficulties[:2], [INITIAL_DIFFICULTY] * 2)
+        # 200 * 3600 / 3570 = 201.68 -> 202; 202 -> 203.70 -> 204; 204 -> 205.71 -> 206; 206 -> 207.73 -> 208
+        self.assertEqual(difficulties, [200, 200, 202, 204, 206, 208])
 
 
 class HeaderRejections(RefTestCase):
@@ -163,7 +164,10 @@ class HeaderRejections(RefTestCase):
     def test_timestamp_must_exceed_parent_mtp(self) -> None:
         # History timestamps are genesis + 0, 60, 120, 180, 240; the upper median is genesis + 120.
         self.reject("header-timestamp-not-after-mtp", timestamp=GENESIS_TIME + 120)
-        ok = replace(self.block, header=replace(self.block.header, timestamp=GENESIS_TIME + 121))
+        # Rule 2a: above the median is not enough, the parent's timestamp (genesis + 240) is the bound.
+        self.reject("header-timestamp-below-parent", timestamp=GENESIS_TIME + 121)
+        self.reject("header-timestamp-below-parent", timestamp=GENESIS_TIME + 239)
+        ok = replace(self.block, header=replace(self.block.header, timestamp=GENESIS_TIME + 240))
         connect_block(self.state, ok)
 
     def test_miner_is_committed_through_the_payout(self) -> None:
