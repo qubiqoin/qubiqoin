@@ -15,19 +15,66 @@
 <script src="/assets/loader/qbq-loader.js"></script>
 </head>
 <body>
-<div class="qbq-loader" data-qbq-loader="splash" role="status" aria-live="polite" id="splash">
+<!-- The start-up screen: a qubit on its Bloch sphere, the geometry of ui/coin.js (elevation 0.3,
+     polar angle 0.7), precessing while the wallet starts; when the DNA is ready it is measured
+     and settles on |0>. Drawn and moved by app.css alone (see "Start-up screen" there). -->
+<div class="qbq-loader splash" data-qbq-loader="splash" role="status" aria-live="polite" id="splash">
   <div class="qbq-loader__box">
-    <svg class="qbq-loader__mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-      <path class="qbq-loader__track" d="M24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10Z"/>
-      <path class="qbq-loader__track-tail" d="M36 36H44L60 52V60H52L36 44Z"/>
-      <path class="qbq-loader__ring" pathLength="100" d="M45.9 45.9A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 45.9 45.9"/>
-      <path class="qbq-loader__tail" d="M36 36H44L60 52V60H52L36 44Z"/>
-    </svg>
+    <div class="bloch" aria-hidden="true">
+      <svg class="bloch-svg" viewBox="0 0 200 200" focusable="false">
+        <defs>
+          <radialGradient id="blochBody" cx="40%" cy="34%" r="72%">
+            <stop class="bloch-body-hi" offset="0"/>
+            <stop class="bloch-body-mid" offset=".55"/>
+            <stop class="bloch-body-lo" offset="1"/>
+          </radialGradient>
+          <radialGradient id="blochRim" cx="50%" cy="50%" r="50%">
+            <stop class="bloch-rim-in" offset=".7"/>
+            <stop class="bloch-rim-out" offset="1"/>
+          </radialGradient>
+          <radialGradient id="blochHalo" cx="50%" cy="50%" r="50%">
+            <stop class="bloch-halo-in" offset="0"/>
+            <stop class="bloch-halo-out" offset="1"/>
+          </radialGradient>
+        </defs>
+        <circle class="bloch-orbit" cx="100" cy="100" r="84"/>
+        <circle class="bloch-comet" cx="100" cy="100" r="84" pathLength="100"/>
+        <circle class="bloch-progress" cx="100" cy="100" r="84" pathLength="100"/>
+        <circle class="bloch-body" cx="100" cy="100" r="62"/>
+        <path class="bloch-eq bloch-eq-back" d="M38 100A62 18.32 0 0 1 162 100"/>
+        <circle class="bloch-meridian" cx="100" cy="100" r="62"/>
+        <circle class="bloch-meridian bloch-meridian-b" cx="100" cy="100" r="62"/>
+        <path class="bloch-axis" d="M100 40.77V159.23"/>
+        <g class="bloch-qubit">
+          <ellipse class="bloch-cone" cx="100" cy="54.7" rx="39.94" ry="11.8"/>
+          <g class="bloch-trail">
+            <circle r="3"/><circle r="2.6"/><circle r="2.2"/><circle r="1.8"/><circle r="1.4"/>
+          </g>
+          <path class="bloch-vec" d="M100 100L100 66.5"/>
+          <g class="bloch-tip">
+            <circle class="bloch-halo" r="15"/>
+            <circle class="bloch-dot" r="5"/>
+            <circle class="bloch-core" r="1.7"/>
+          </g>
+        </g>
+        <path class="bloch-eq bloch-eq-front" d="M38 100A62 18.32 0 0 0 162 100"/>
+        <circle class="bloch-rim" cx="100" cy="100" r="62"/>
+        <circle class="bloch-centre" cx="100" cy="100" r="2.2"/>
+        <path class="bloch-measure" pathLength="1" d="M100 100V40.77"/>
+        <circle class="bloch-pulse" cx="100" cy="40.77" r="7"/>
+        <circle class="bloch-pole" cx="100" cy="40.77" r="2.4"/>
+        <circle class="bloch-pole bloch-pole-s" cx="100" cy="159.23" r="2.4"/>
+        <text class="bloch-ket" x="106" y="35">|0⟩</text>
+        <text class="bloch-ket" x="106" y="173">|1⟩</text>
+      </svg>
+    </div>
+    <p class="splash-word"><b>QUBIQOIN</b> <span>Wallet</span></p>
     <p class="qbq-loader__status">Starting the wallet</p>
     <div class="qbq-loader__bar" role="progressbar" aria-label="Start-up progress" aria-valuemin="0" aria-valuemax="100" hidden>
       <div class="qbq-loader__bar-fill"></div>
     </div>
     <ol class="splash-stages" id="splashStages" aria-label="Start-up stages"></ol>
+    <p class="splash-hint" id="splashHint" hidden>The first start can take a minute: your DNA looks for other DNAs and checks every header itself.</p>
   </div>
 </div>
 
@@ -91,7 +138,7 @@
       <svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><b id="walletChipName"></b><svg class="ic caret" aria-hidden="true"><use href="#i-chevron"/></svg>
     </button>
     <span class="spacer"></span>
-    <button class="pill sync-pill" id="syncPill" type="button" hidden title="Open the DNA tab"><span class="dot"></span><span id="syncText"></span></button>
+    <button class="pill sync-pill" id="syncPill" type="button" hidden title="Open the DNA tab"><span class="dot"></span><span class="sync-orbit" aria-hidden="true"></span><span id="syncText"></span></button>
     <button class="nav-search" id="cmdBtn" type="button" hidden aria-label="Search and commands" aria-keyshortcuts="Control+K">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span>Search</span><span class="kbd">Ctrl K</span>
     </button>
@@ -105,6 +152,9 @@
       <svg class="ic" aria-hidden="true"><use href="#i-power"/></svg><span class="lbl">Quit</span>
     </button>
   </header>
+  <!-- Data being refreshed while the wallet is open: a hairline under the top bar, never the
+       start-up screen (app.js, "Refresh indicator"). -->
+  <div class="refresh-bar" id="refreshBar" aria-hidden="true"><i></i></div>
 
   <div id="banners" class="banners" aria-live="polite"></div>
 

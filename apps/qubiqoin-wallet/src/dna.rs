@@ -14,7 +14,7 @@ use parking_lot::Mutex;
 use qubiqoin_core::Network;
 use serde::Serialize;
 use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -27,6 +27,23 @@ pub const RAN_LONG: Duration = Duration::from_secs(2 * 60);
 /// How long a DNA that was asked to stop may take (it flushes its store and
 /// writes its peer book) before it is killed.
 pub const STOP_PATIENCE: Duration = Duration::from_secs(20);
+
+/// The country table of the DNA Map, relative to the wallet's folder: the
+/// DB-IP "IP to Country Lite" table the Windows packages carry. The DNA
+/// reads it once at start and counts the DNAs it observes per country; it
+/// never asks anybody about an address.
+pub const GEO_TABLE: [&str; 2] = ["geo", "dbip-country-lite.csv"];
+/// The credit its licence (CC BY 4.0) asks for wherever its data is shown.
+pub const GEO_ATTRIBUTION: &str = "IP Geolocation by DB-IP (https://db-ip.com)";
+
+/// The country table in `dir` (the wallet's folder), if it is there. A
+/// development build has none, and its DNA's map then has no countries.
+pub fn geo_table(dir: &Path) -> Option<PathBuf> {
+    let path = GEO_TABLE
+        .iter()
+        .fold(dir.to_path_buf(), |p, part| p.join(part));
+    path.is_file().then_some(path)
+}
 
 /// How the DNA is started.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,6 +59,8 @@ pub struct DnaConfig {
     /// Ask the router to open the port. Only together with `allow_inbound`.
     pub upnp: bool,
     pub peers: Vec<String>,
+    /// The country table for the DNA Map ([`geo_table`]).
+    pub geo_db: Option<PathBuf>,
 }
 
 impl DnaConfig {
@@ -88,6 +107,12 @@ impl DnaConfig {
         for p in &self.peers {
             a.push("--peer".into());
             a.push(p.clone());
+        }
+        if let Some(db) = &self.geo_db {
+            a.push("--geo-db".into());
+            a.push(db.display().to_string());
+            a.push("--geo-attribution".into());
+            a.push(GEO_ATTRIBUTION.into());
         }
         a
     }
@@ -372,6 +397,7 @@ mod tests {
             allow_inbound: true,
             upnp: false,
             peers: vec![],
+            geo_db: None,
         }
     }
 
@@ -427,6 +453,59 @@ mod tests {
         let a = c.args().join(" ");
         assert!(a.contains("--listen 127.0.0.1:42700"));
         assert!(!a.contains("--portmap"), "no inbound, no port mapping");
+    }
+
+    #[test]
+    fn the_country_table_next_to_the_wallet_is_passed_with_its_credit() {
+        let dir = tempfile::tempdir().unwrap();
+        // A development build: no table, no geography, no flag.
+        assert_eq!(geo_table(dir.path()), None);
+        let mut c = cfg(dir.path(), Network::Testnet);
+        c.geo_db = geo_table(dir.path());
+        let a = c.args();
+        assert!(!a.iter().any(|x| x.starts_with("--geo")), "{a:?}");
+
+        // The installed layout: <wallet folder>\geo\dbip-country-lite.csv.
+        std::fs::create_dir_all(dir.path().join("geo")).unwrap();
+        // A folder of that name is not a table.
+        std::fs::create_dir_all(dir.path().join("geo").join("dbip-country-lite.csv")).unwrap();
+        assert_eq!(geo_table(dir.path()), None);
+        std::fs::remove_dir(dir.path().join("geo").join("dbip-country-lite.csv")).unwrap();
+        let table = dir.path().join("geo").join("dbip-country-lite.csv");
+        std::fs::write(&table, "1.0.0.0,1.0.0.255,AU\n").unwrap();
+        assert_eq!(geo_table(dir.path()), Some(table.clone()));
+        c.geo_db = geo_table(dir.path());
+        let a = c.args();
+        let at = a.iter().position(|x| x == "--geo-db").unwrap();
+        assert_eq!(a[at + 1], table.display().to_string());
+        assert_eq!(a[at + 2], "--geo-attribution");
+        assert_eq!(
+            a[at + 3],
+            "IP Geolocation by DB-IP (https://db-ip.com)",
+            "the credit CC BY 4.0 asks for, as one argument"
+        );
+        // On every network, the private one included: the table is local
+        // and the node asks no service about an address.
+        c.network = Network::Devnet;
+        assert!(c.args().iter().any(|x| x == "--geo-db"));
+    }
+
+    #[test]
+    fn a_table_that_appears_or_goes_restarts_the_dna_with_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let launcher = FakeLauncher::obedient();
+        let dna = Dna::with_patience(launcher.clone(), Duration::from_millis(200));
+        let mut c = cfg(dir.path(), Network::Devnet);
+        dna.start(c.clone());
+        c.geo_db = Some(dir.path().join("geo").join("dbip-country-lite.csv"));
+        dna.start(c.clone());
+        assert_eq!(launcher.count(), 2);
+        assert!(
+            launcher.launched.lock()[1]
+                .args
+                .iter()
+                .any(|x| x == "--geo-db")
+        );
     }
 
     #[test]

@@ -5,11 +5,15 @@
 #   qubiqoin-<version>-linux-x86_64.tar.gz
 #   SHA256SUMS
 #
-#   build-packages.sh <bin-dir> <src-dir> <out-dir>
+#   build-packages.sh <bin-dir> <src-dir> <out-dir> [<geo-dir>]
 #
 # <bin-dir>  holds qubiqoind and qubiqoin-miner
 # <src-dir>  holds Cargo.toml, LICENSE-MIT, LICENSE-APACHE, NOTICE,
 #            deploy/packaging and deploy/systemd
+# <geo-dir>  may hold dbip-country-lite.csv, the country table of the DNA Map
+#            (DB-IP "IP to Country Lite", CC BY 4.0). If it does, the .deb
+#            carries it as /usr/share/qubiqoin/geo/dbip-country-lite.csv and
+#            the .tar.gz as geo/dbip-country-lite.csv, unmodified.
 #
 # It runs in the `packager` stage of deploy/docker/Dockerfile (Debian 12
 # with dpkg-dev and help2man), never on the host. Every timestamp it writes
@@ -22,6 +26,9 @@ BIN=${1:?directory with qubiqoind and qubiqoin-miner}
 SRC=${2:?source directory}
 OUT=${3:?output directory}
 PK="$SRC/deploy/packaging"
+GEO=
+if [ -n "${4:-}" ] && [ -f "$4/dbip-country-lite.csv" ]; then GEO="$4/dbip-country-lite.csv"; fi
+GEO_ATTRIBUTION='IP Geolocation by DB-IP (https://db-ip.com)'
 
 : "${SOURCE_DATE_EPOCH:=0}"
 export SOURCE_DATE_EPOCH
@@ -77,6 +84,10 @@ install -m 0644 "$SRC/deploy/systemd/qubiqoind.service" \
 install -m 0644 "$PK/deb/qubiqoind.env" "$PK/deb/miner.env" "$ROOT/etc/qubiqoin/"
 install -m 0644 "$PK/deb/README.Debian" "$SRC/NOTICE" "$DOC/"
 gzip -9n <"$PK/deb/changelog" >"$DOC/changelog.gz"
+if [ -n "$GEO" ]; then
+	mkdir -p "$ROOT/usr/share/qubiqoin/geo"
+	install -m 0644 "$GEO" "$ROOT/usr/share/qubiqoin/geo/"
+fi
 
 # The copyright file: the project's two licenses. The MIT text is taken from
 # LICENSE-MIT; Apache-2.0 is in /usr/share/common-licenses on Debian.
@@ -102,6 +113,21 @@ License: Apache-2.0
  On Debian systems, the complete text of the Apache License, Version 2.0
  can be found in /usr/share/common-licenses/Apache-2.0.
 EOF
+	if [ -n "$GEO" ]; then
+		cat <<EOF
+
+Files: usr/share/qubiqoin/geo/dbip-country-lite.csv
+Copyright: DB-IP.com (https://db-ip.com)
+License: CC-BY-4.0
+Comment:
+ The DB-IP "IP to Country Lite" database, distributed unmodified. Where
+ its data is shown, the attribution is: $GEO_ATTRIBUTION
+
+License: CC-BY-4.0
+ Creative Commons Attribution 4.0 International. The licence text is at
+ https://creativecommons.org/licenses/by/4.0/legalcode
+EOF
+	fi
 } >"$DOC/copyright"
 chmod 0644 "$DOC/copyright" "$DOC/changelog.gz"
 
@@ -176,13 +202,22 @@ T="$WORK/tar/$NAME"
 mkdir -p "$T/systemd"
 install -m 0755 "$BIN/qubiqoind" "$BIN/qubiqoin-miner" "$T/"
 install -m 0644 "$SRC/LICENSE-MIT" "$SRC/LICENSE-APACHE" "$SRC/NOTICE" "$T/"
-sed "s/@VERSION@/$VERSION/g" "$PK/tarball/README.txt" >"$T/README.txt"
+# README.txt: lines that start with @GEO@ are for a package with the country
+# table, lines that start with @NOGEO@ for one without.
+if [ -n "$GEO" ]; then keep=GEO drop=NOGEO; else keep=NOGEO drop=GEO; fi
+sed -e "s/@VERSION@/$VERSION/g" -e "/^@$drop@/d" -e "s/^@$keep@//" "$PK/tarball/README.txt" >"$T/README.txt"
 chmod 0644 "$T/README.txt"
 install -m 0644 "$SRC/deploy/systemd/qubiqoind.service" \
 	"$SRC/deploy/systemd/qubiqoin-miner.service" \
 	"$SRC/deploy/systemd/qubiqoin-update.service" \
 	"$SRC/deploy/systemd/qubiqoin-update.timer" "$T/systemd/"
-(cd "$T" && sha256sum qubiqoind qubiqoin-miner >SHA256SUMS)
+if [ -n "$GEO" ]; then
+	mkdir -p "$T/geo"
+	install -m 0644 "$GEO" "$T/geo/"
+	(cd "$T" && sha256sum qubiqoind qubiqoin-miner geo/dbip-country-lite.csv >SHA256SUMS)
+else
+	(cd "$T" && sha256sum qubiqoind qubiqoin-miner >SHA256SUMS)
+fi
 TGZ="$OUT/$NAME.tar.gz"
 tar --sort=name --format=ustar --owner=0 --group=0 --numeric-owner \
 	--mtime="@$SOURCE_DATE_EPOCH" -C "$WORK/tar" -cf - "$NAME" | gzip -9n >"$TGZ"

@@ -109,8 +109,22 @@ pub fn key_permits(kind: TrustRootKind) -> Result<(), Refusal> {
 
 /// Step 2. The folder of the running wallet, if the installer put it there.
 pub fn installation_dir() -> Option<PathBuf> {
-    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    installation_dir_of(&std::env::current_exe().ok()?)
+}
+
+/// The folder of the wallet program `exe`, if the installer put it there:
+/// wherever the person chose to install, the update goes into that folder.
+pub fn installation_dir_of(exe: &Path) -> Option<PathBuf> {
+    let dir = exe.parent()?.to_path_buf();
     dir.join(INSTALLED_LIST).is_file().then_some(dir)
+}
+
+/// The installer's arguments for an update of the installation in `install_dir`.
+pub fn installer_args(install_dir: &Path) -> Vec<String> {
+    let mut args: Vec<String> = INSTALLER_ARGS.iter().map(|a| a.to_string()).collect();
+    args.push("--dir".into());
+    args.push(install_dir.display().to_string());
+    args
 }
 
 /// Step 3. Where release files are downloaded to.
@@ -210,11 +224,8 @@ pub fn start_installer(
         Err(UpdateError::ChangedOnDisk) => return Err(Refusal::Changed),
         Err(e) => return Err(Refusal::File(e.to_string())),
     };
-    let mut args: Vec<String> = INSTALLER_ARGS.iter().map(|a| a.to_string()).collect();
-    args.push("--dir".into());
-    args.push(install_dir.display().to_string());
     let started = starter
-        .start(held.path(), &args)
+        .start(held.path(), &installer_args(install_dir))
         .map_err(|e| Refusal::Start(e.to_string()));
     drop(held);
     started
@@ -315,6 +326,45 @@ mod tests {
         ] {
             assert!(r.text().ends_with("Nothing was started."), "{r:?}");
         }
+    }
+
+    /// The installer lets a person choose the folder. The update follows the
+    /// folder the running wallet is in, whichever it is, and hands exactly
+    /// that folder to the installer, which updates an installation of its
+    /// own in place.
+    #[test]
+    fn an_update_goes_into_the_folder_the_wallet_was_installed_in() {
+        let tmp = tempfile::tempdir().unwrap();
+        for chosen in [
+            tmp.path().join("Programs").join("QUBIQOIN"),
+            tmp.path()
+                .join("D drive")
+                .join("My Apps")
+                .join("QUBIQOIN Wallet"),
+            tmp.path().join("O'Brien & Co").join("wallet"),
+        ] {
+            std::fs::create_dir_all(&chosen).unwrap();
+            let exe = chosen.join("qubiqoin-wallet.exe");
+            std::fs::write(&exe, b"x").unwrap();
+            assert_eq!(
+                installation_dir_of(&exe),
+                None,
+                "not put there by the installer"
+            );
+            std::fs::write(chosen.join(INSTALLED_LIST), "qubiqoin-wallet.exe\n").unwrap();
+            assert_eq!(installation_dir_of(&exe), Some(chosen.clone()));
+            assert_eq!(
+                installer_args(&chosen),
+                [
+                    "--silent".to_string(),
+                    "--launch".to_string(),
+                    "--dir".to_string(),
+                    chosen.display().to_string()
+                ],
+                "one argument for the folder, spaces and all"
+            );
+        }
+        assert_eq!(installation_dir_of(Path::new("qubiqoin-wallet.exe")), None);
     }
 
     #[test]

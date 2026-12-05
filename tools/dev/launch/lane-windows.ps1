@@ -2,16 +2,24 @@
 # C.3 and D.2 step 1). Runs in a process of its own, so that its environment
 # (QUBIQOIN_BUILD_NETWORK, RUSTFLAGS, CARGO_TARGET_DIR) reaches no other build.
 #
-#   lane-windows.ps1 -Src <tree> -Dist <dir> -Payload <dir> -TargetDir <dir> -Version 1.0.0 [-NoTests]
+#   lane-windows.ps1 -Src <tree> -Dist <dir> -Payload <dir> -TargetDir <dir> -Version 1.0.0 [-GeoDb <file>] [-NoTests]
 #
 # Writes QUBIQOIN-<v>-windows-x64-portable.zip and QUBIQOIN-<v>-windows-x64-setup.exe
 # into -Dist. Exit status 0 only if every build and check passed.
+#
+# Both carry geo\dbip-country-lite.csv next to the programs: the country table
+# of the DNA Map (DB-IP "IP to Country Lite", CC BY 4.0), with which the
+# wallet starts its DNA. -GeoDb is a table geo-table.ps1 fetched already
+# (launch.ps1 fetches one for all lanes of a release); without it this lane
+# fetches the current one into <TargetDir>\geo. The line "geo table: ..." of
+# the log names its month and SHA-256 for the release notes.
 param(
     [Parameter(Mandatory)] [string] $Src,
     [Parameter(Mandatory)] [string] $Dist,
     [Parameter(Mandatory)] [string] $Payload,
     [Parameter(Mandatory)] [string] $TargetDir,
     [Parameter(Mandatory)] [string] $Version,
+    [string] $GeoDb = '',
     [switch] $NoTests,
     [switch] $NoSetup
 )
@@ -38,10 +46,22 @@ Step 'versions' {
 }
 if ($NoSetup) { Write-Output 'LANE OK'; exit 0 }
 
+$geoName = 'dbip-country-lite.csv'
+Step 'country table of the DNA Map (DB-IP IP to Country Lite, CC BY 4.0)' {
+    $tool = Join-Path $PSScriptRoot 'geo-table.ps1'
+    $lines = if ($GeoDb) { @(& $tool -Check $GeoDb) } else { @(& $tool -Out (Join-Path $TargetDir 'geo')) }
+    $lines | ForEach-Object { "$_" }
+    $m = [regex]::Match(($lines -join "`n"), '(?m)^geo table: \S+ sha256 ([0-9a-f]{64}), .*, (.+)$')
+    if (-not $m.Success) { throw 'geo-table.ps1 printed no "geo table:" line' }
+    $script:GeoSha = $m.Groups[1].Value
+    $script:GeoFile = $m.Groups[2].Value.Trim()
+}
+
 Step 'payload and portable archive' {
     if (Test-Path $Payload) { Remove-Item -Recurse -Force $Payload }
-    New-Item -ItemType Directory -Force $Payload, $Dist | Out-Null
+    New-Item -ItemType Directory -Force $Payload, $Dist, (Join-Path $Payload 'geo') | Out-Null
     foreach ($p in $programs) { Copy-Item (Join-Path $rel "$p.exe") $Payload }
+    Copy-Item -LiteralPath $script:GeoFile (Join-Path $Payload "geo\$geoName")
     Copy-Item (Join-Path $Src 'LICENSE-MIT'), (Join-Path $Src 'LICENSE-APACHE'), (Join-Path $Src 'NOTICE') $Payload
     # Third-party licences ship in the Windows package (owner's decision, QBQ-S-18).
     $third = Join-Path $Src 'docs\third-party-licenses.md'
@@ -49,17 +69,35 @@ Step 'payload and portable archive' {
     Copy-Item $third (Join-Path $Payload 'THIRD-PARTY-LICENSES.md')
     $zip = Join-Path $Dist "QUBIQOIN-$Version-windows-x64-portable.zip"
     if (Test-Path $zip) { Remove-Item -Force $zip }
-    # Flat archive, names without folders, in a fixed order.
+    # The programs at the top, the country table in geo/; names relative to
+    # the payload folder with '/', in a fixed order. The installer installs
+    # the folder and lists geo/dbip-country-lite.csv in installed-files.txt.
     Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $root = (Resolve-Path -LiteralPath $Payload).Path.TrimEnd('\') + '\'
+    $files = @(Get-ChildItem -File -Recurse $Payload | ForEach-Object { [pscustomobject] @{ Path = $_.FullName; Name = $_.FullName.Substring($root.Length).Replace('\', '/') } } |
+        Sort-Object { $_.Name.Contains('/') }, Name)
     $fs = [IO.File]::Open($zip, [IO.FileMode]::CreateNew)
     try {
         $za = New-Object IO.Compression.ZipArchive($fs, [IO.Compression.ZipArchiveMode]::Create)
         try {
-            foreach ($f in Get-ChildItem -File $Payload | Sort-Object Name) {
-                [void] [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($za, $f.FullName, $f.Name, [IO.Compression.CompressionLevel]::Optimal)
+            foreach ($f in $files) {
+                [void] [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($za, $f.Path, $f.Name, [IO.Compression.CompressionLevel]::Optimal)
             }
         } finally { $za.Dispose() }
     } finally { $fs.Dispose() }
+    # The table in the archive is the table that was checked, byte for byte.
+    $za = [IO.Compression.ZipFile]::OpenRead($zip)
+    try {
+        $entry = $za.GetEntry("geo/$geoName")
+        if (-not $entry) { throw "the portable archive has no geo/$geoName" }
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $s = $entry.Open()
+        try { $inZip = (-join ($sha.ComputeHash($s) | ForEach-Object { $_.ToString('x2') })) } finally { $s.Dispose(); $sha.Dispose() }
+        if ($inZip -ne $script:GeoSha) { throw "geo/$geoName in the archive has SHA-256 $inZip, not $($script:GeoSha)" }
+        $za.Entries | ForEach-Object { "  {0,-34} {1,12:n0} bytes" -f $_.FullName, $_.Length }
+    } finally { $za.Dispose() }
+    $installed = ($files | ForEach-Object { (Get-Item -LiteralPath $_.Path).Length } | Measure-Object -Sum).Sum
+    "installed size {0:n0} bytes, of which geo/{1} {2:n0} bytes (sha256 {3})" -f $installed, $geoName, (Get-Item -LiteralPath (Join-Path $Payload "geo\$geoName")).Length, $script:GeoSha
     Get-Item $zip | ForEach-Object { "{0} {1} bytes" -f $_.Name, $_.Length }
 }
 Step 'cargo build (installer with the payload)' {

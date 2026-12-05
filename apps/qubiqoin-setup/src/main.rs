@@ -3,7 +3,9 @@
 //! QUBIQOIN Wallet Setup: a per-user installer for Windows.
 //!
 //! * Installs into `%LOCALAPPDATA%\Programs\QUBIQOIN` by default, without
-//!   administrator rights.
+//!   administrator rights. The setup window offers an existing installation
+//!   first, lets the person choose another folder (Browse) and says in plain
+//!   words why a folder cannot be used (`install::check_choice`).
 //! * Never touches `%APPDATA%\QUBIQOIN`, where wallets and chain data live.
 //! * The programs come from a zip embedded at packaging time
 //!   (`QUBIQOIN_SETUP_PAYLOAD`). A build without it is a developer build: it
@@ -21,7 +23,7 @@ mod ui;
 mod windows;
 
 use install::{Options, Progress, System};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// The programs to install: a zip, or nothing in a developer build.
@@ -48,7 +50,6 @@ fn local_app_data() -> Option<PathBuf> {
 /// workspace builds, and has no shortcuts, registry or data folder to manage.
 #[cfg(not(windows))]
 fn system() -> Box<dyn System> {
-    use std::path::Path;
     struct Elsewhere;
     impl System for Elsewhere {
         fn desktop_dir(&self) -> Option<PathBuf> {
@@ -84,6 +85,26 @@ fn system() -> Box<dyn System> {
 #[cfg(not(windows))]
 fn local_app_data() -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+}
+
+#[cfg(windows)]
+fn registered_install_dir() -> Option<PathBuf> {
+    windows::registered_install_dir()
+}
+
+#[cfg(not(windows))]
+fn registered_install_dir() -> Option<PathBuf> {
+    None
+}
+
+/// The folder the setup window offers first: where the wallet is installed
+/// already (so that running a newer installer updates that installation,
+/// wherever it was put), otherwise the per-user programs folder.
+fn window_default_dir(registered: Option<&Path>, local_app_data: Option<PathBuf>) -> PathBuf {
+    registered
+        .filter(|dir| install::is_ours(dir))
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| install::default_dir(local_app_data))
 }
 
 /// The folder of the running program, if that folder is an installation: the
@@ -176,20 +197,23 @@ fn main() {
     if no_payload {
         eprintln!("qubiqoin-setup: {}", extract::ExtractError::NoPayload);
     }
+    let registered = registered_install_dir();
     let shown = ui::run(ui::Config {
         uninstall: args.uninstall,
         dir: match (&args.dir, args.uninstall) {
-            // The window lets the user edit the folder; `install_dir` is
-            // applied when Install is pressed.
+            // The window lets the user edit the folder; it is checked
+            // (`install::check_choice`) when Install is pressed.
             (Some(dir), _) => std::path::absolute(dir).unwrap_or_else(|_| dir.clone()),
             (None, true) => target_dir(&args),
-            (None, false) => install::default_dir(local_app_data()),
+            (None, false) => window_default_dir(registered.as_deref(), local_app_data()),
         },
         palette: if args.dark { theme::DARK } else { theme::LIGHT },
         payload: PAYLOAD,
         icon_file: ICON_FILE,
         icon_png: ICON_PNG,
         system,
+        system_folders: install::system_folders(|name| std::env::var_os(name)),
+        registered,
     });
     if let Err(e) = shown {
         eprintln!("qubiqoin-setup: the setup window could not be opened: {e}");
@@ -253,5 +277,43 @@ mod tests {
             "{}",
             default.display()
         );
+    }
+
+    /// The wallet updates itself with `--silent --launch --dir <the folder it
+    /// runs from>`. An installation in a folder the person chose, with files
+    /// of the person next to it, is updated right there.
+    #[test]
+    fn an_update_of_a_chosen_folder_stays_in_that_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let chosen = tmp.path().join("D").join("My Apps").join("QUBIQOIN");
+        std::fs::create_dir_all(&chosen).unwrap();
+        std::fs::write(chosen.join(install::FILE_LIST), "qubiqoin-wallet.exe\n").unwrap();
+        std::fs::write(chosen.join("notes.txt"), b"mine").unwrap();
+        let dir = chosen.to_str().unwrap();
+        assert_eq!(
+            target_dir(&parsed(&["--silent", "--launch", "--dir", dir])),
+            chosen
+        );
+        assert_eq!(
+            target_dir(&parsed(&["--silent", "--uninstall", "--dir", dir])),
+            chosen
+        );
+    }
+
+    #[test]
+    fn the_window_offers_the_existing_installation_first() {
+        let tmp = tempfile::tempdir().unwrap();
+        let local = tmp.path().join("Local");
+        let default = install::default_dir(Some(local.clone()));
+        assert_eq!(window_default_dir(None, Some(local.clone())), default);
+        // Windows lists an installation, but it is gone: the default.
+        let elsewhere = tmp.path().join("D").join("Apps").join("QUBIQOIN");
+        assert_eq!(
+            window_default_dir(Some(&elsewhere), Some(local.clone())),
+            default
+        );
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        std::fs::write(elsewhere.join(install::FILE_LIST), "").unwrap();
+        assert_eq!(window_default_dir(Some(&elsewhere), Some(local)), elsewhere);
     }
 }

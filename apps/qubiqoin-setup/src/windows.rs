@@ -17,6 +17,7 @@
 
 use crate::install::{self, PRODUCT_NAME, System, UninstallEntry};
 use anyhow::Result;
+use std::ffi::c_void;
 use std::os::windows::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 
@@ -29,6 +30,219 @@ unsafe extern "system" {
     fn SetDefaultDllDirectories(flags: u32) -> i32;
     fn GetSystemDirectoryW(buffer: *mut u16, size: u32) -> u32;
     fn AttachConsole(process_id: u32) -> i32;
+}
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn GetActiveWindow() -> isize;
+}
+
+#[link(name = "ole32")]
+unsafe extern "system" {
+    fn CoInitializeEx(reserved: *mut c_void, flags: u32) -> i32;
+    fn CoUninitialize();
+    fn CoCreateInstance(
+        class: *const Guid,
+        outer: *mut c_void,
+        context: u32,
+        interface: *const Guid,
+        object: *mut *mut c_void,
+    ) -> i32;
+    fn CoTaskMemFree(memory: *mut c_void);
+}
+
+#[link(name = "shell32")]
+unsafe extern "system" {
+    fn SHCreateItemFromParsingName(
+        path: *const u16,
+        bind: *mut c_void,
+        interface: *const Guid,
+        item: *mut *mut c_void,
+    ) -> i32;
+}
+
+#[repr(C)]
+struct Guid(u32, u16, u16, [u8; 8]);
+
+const CLSID_FILE_OPEN_DIALOG: Guid = Guid(
+    0xdc1c_5a9c,
+    0xe88a,
+    0x4dde,
+    [0xa5, 0xa1, 0x60, 0xf8, 0x2a, 0x20, 0xae, 0xf7],
+);
+const IID_FILE_OPEN_DIALOG: Guid = Guid(
+    0xd57c_7288,
+    0xd4ad,
+    0x4768,
+    [0xbe, 0x02, 0x9d, 0x96, 0x95, 0x32, 0xd9, 0x60],
+);
+const IID_SHELL_ITEM: Guid = Guid(
+    0x4382_6d1e,
+    0xe718,
+    0x42ee,
+    [0xbc, 0x55, 0xa1, 0xe2, 0x61, 0xc3, 0x7b, 0xfe],
+);
+
+/// The first entries of `IFileOpenDialog` (`IUnknown`, `IModalWindow`,
+/// `IFileDialog`), in the order of `shobjidl_core.h`; entries not called here
+/// are only placeholders of the right size.
+#[repr(C)]
+struct FileDialogVtbl {
+    _query_interface: usize,
+    _add_ref: usize,
+    release: unsafe extern "system" fn(*mut c_void) -> u32,
+    show: unsafe extern "system" fn(*mut c_void, isize) -> i32,
+    _set_file_types: usize,
+    _set_file_type_index: usize,
+    _get_file_type_index: usize,
+    _advise: usize,
+    _unadvise: usize,
+    set_options: unsafe extern "system" fn(*mut c_void, u32) -> i32,
+    get_options: unsafe extern "system" fn(*mut c_void, *mut u32) -> i32,
+    _set_default_folder: usize,
+    set_folder: unsafe extern "system" fn(*mut c_void, *mut c_void) -> i32,
+    _get_folder: usize,
+    _get_current_selection: usize,
+    _set_file_name: usize,
+    _get_file_name: usize,
+    set_title: unsafe extern "system" fn(*mut c_void, *const u16) -> i32,
+    set_ok_button_label: unsafe extern "system" fn(*mut c_void, *const u16) -> i32,
+    _set_file_name_label: usize,
+    get_result: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> i32,
+}
+
+/// The first entries of `IShellItem`.
+#[repr(C)]
+struct ShellItemVtbl {
+    _query_interface: usize,
+    _add_ref: usize,
+    release: unsafe extern "system" fn(*mut c_void) -> u32,
+    _bind_to_handler: usize,
+    _get_parent: usize,
+    get_display_name: unsafe extern "system" fn(*mut c_void, u32, *mut *mut u16) -> i32,
+}
+
+fn wide(text: &std::ffi::OsStr) -> Vec<u16> {
+    use std::os::windows::ffi::OsStrExt as _;
+    text.encode_wide().chain(std::iter::once(0)).collect()
+}
+
+/// The setup window, for a dialog that belongs to it. Called on the thread
+/// of the window, while it is active (a click on Browse).
+pub fn active_window() -> isize {
+    // SAFETY: a plain Win32 call without arguments.
+    unsafe { GetActiveWindow() }
+}
+
+/// Windows' own folder picker, opened at `start` (or the nearest folder above
+/// it that exists), modal to `owner`. Returns the chosen folder, or `None`
+/// when the person cancelled or the dialog could not be shown. Blocks until
+/// the dialog is closed: call it on a thread of its own, the setup window
+/// keeps drawing meanwhile.
+pub fn pick_folder(owner: isize, start: &Path) -> Option<PathBuf> {
+    const COINIT_APARTMENTTHREADED: u32 = 0x2;
+    const COINIT_DISABLE_OLE1DDE: u32 = 0x4;
+    const CLSCTX_INPROC_SERVER: u32 = 0x1;
+    const FOS_PICKFOLDERS: u32 = 0x20;
+    const FOS_FORCEFILESYSTEM: u32 = 0x40;
+    const FOS_PATHMUSTEXIST: u32 = 0x800;
+    const SIGDN_FILESYSPATH: u32 = 0x8005_8000;
+    // SAFETY: initialises COM for this thread; undone below when it succeeded.
+    let initialised = unsafe {
+        CoInitializeEx(
+            std::ptr::null_mut(),
+            COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE,
+        )
+    } >= 0;
+    let mut dialog: *mut c_void = std::ptr::null_mut();
+    // SAFETY: the GUIDs are those of the file open dialog and its interface;
+    // `dialog` receives an interface pointer, or stays null on failure.
+    let created = unsafe {
+        CoCreateInstance(
+            &CLSID_FILE_OPEN_DIALOG,
+            std::ptr::null_mut(),
+            CLSCTX_INPROC_SERVER,
+            &IID_FILE_OPEN_DIALOG,
+            &mut dialog,
+        )
+    };
+    let mut picked = None;
+    if created >= 0 && !dialog.is_null() {
+        // SAFETY: `dialog` is a live IFileOpenDialog: its first field points
+        // to its function table, laid out as `FileDialogVtbl`. Every pointer
+        // passed in is valid for the call; every interface received is
+        // released once, and the string from GetDisplayName is freed with
+        // CoTaskMemFree as its documentation requires.
+        unsafe {
+            let vtbl = &**(dialog as *const *const FileDialogVtbl);
+            let mut options = 0u32;
+            if (vtbl.get_options)(dialog, &mut options) >= 0 {
+                (vtbl.set_options)(
+                    dialog,
+                    options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST,
+                );
+            }
+            let title = wide(std::ffi::OsStr::new(
+                "Choose the folder for QUBIQOIN Wallet",
+            ));
+            (vtbl.set_title)(dialog, title.as_ptr());
+            let ok = wide(std::ffi::OsStr::new("Select folder"));
+            (vtbl.set_ok_button_label)(dialog, ok.as_ptr());
+            if let Some(folder) = start.ancestors().find(|a| a.is_dir()) {
+                let path = wide(folder.as_os_str());
+                let mut item: *mut c_void = std::ptr::null_mut();
+                if SHCreateItemFromParsingName(
+                    path.as_ptr(),
+                    std::ptr::null_mut(),
+                    &IID_SHELL_ITEM,
+                    &mut item,
+                ) >= 0
+                    && !item.is_null()
+                {
+                    (vtbl.set_folder)(dialog, item);
+                    ((**(item as *const *const ShellItemVtbl)).release)(item);
+                }
+            }
+            if (vtbl.show)(dialog, owner) >= 0 {
+                let mut item: *mut c_void = std::ptr::null_mut();
+                if (vtbl.get_result)(dialog, &mut item) >= 0 && !item.is_null() {
+                    let items = &**(item as *const *const ShellItemVtbl);
+                    let mut name: *mut u16 = std::ptr::null_mut();
+                    if (items.get_display_name)(item, SIGDN_FILESYSPATH, &mut name) >= 0
+                        && !name.is_null()
+                    {
+                        use std::os::windows::ffi::OsStringExt as _;
+                        let mut len = 0;
+                        while *name.add(len) != 0 {
+                            len += 1;
+                        }
+                        let text = std::slice::from_raw_parts(name, len);
+                        picked = Some(PathBuf::from(std::ffi::OsString::from_wide(text)));
+                        CoTaskMemFree(name.cast());
+                    }
+                    (items.release)(item);
+                }
+            }
+            (vtbl.release)(dialog);
+        }
+    }
+    if initialised {
+        // SAFETY: pairs the successful CoInitializeEx above, on this thread.
+        unsafe { CoUninitialize() };
+    }
+    picked.filter(|p| p.is_absolute())
+}
+
+/// Where Windows' list of installed apps says the wallet is installed, if
+/// there is such an entry (written by [`WindowsSystem::register`]).
+pub fn registered_install_dir() -> Option<PathBuf> {
+    use winreg::RegKey;
+    use winreg::enums::HKEY_CURRENT_USER;
+    let key = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(UNINSTALL_KEY)
+        .ok()?;
+    let dir: String = key.get_value("InstallLocation").ok()?;
+    Some(PathBuf::from(dir)).filter(|d| d.is_absolute())
 }
 
 /// DLLs that are loaded from now on come from the system folder only, not

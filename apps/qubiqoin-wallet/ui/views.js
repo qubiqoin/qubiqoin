@@ -637,10 +637,25 @@ export function buildViews(c) {
   upnpBox.addEventListener("change", saveInbound);
   function renderMapSeg() { mapSeg.replaceChildren(...[["map", "Map"], ["table", "Table"]].map(([k, t]) => h("button", { type: "button", "aria-pressed": mapMode === k ? "true" : "false", text: t, on: { click: () => { mapMode = k; renderMapSeg(); dnaMap._memo = null; dna.update(S()); } } }))); }
   renderMapSeg();
-  function drawMap(nodes) {
-    const svg = svgEl("svg", { viewBox: "0 0 " + MAP.width + " " + MAP.height, role: "img", "aria-label": "Map of the DNAs this node observes" });
+  /* The DNA Map draws counts, never DNAs: how many of the DNAs this node observes are in each
+     country, each count at the centre of its country in whole degrees (docs/spec/api.md,
+     section 8). Its DNA finds the country in a table on this computer and asks nobody. */
+  const countryName = (() => {
+    try { const names = new Intl.DisplayNames(["en"], { type: "region" }); return (code) => { try { return names.of(code) || code; } catch (e) { return code; } }; } catch (e) { return (code) => code; }
+  })();
+  function drawMap(counts) {
+    const svg = svgEl("svg", { viewBox: "0 0 " + MAP.width + " " + MAP.height, role: "img", "aria-label": counts.length ? "World map with the DNAs this node observes counted in " + counts.length + (counts.length === 1 ? " country" : " countries") + ", each count at the centre of its country. The same counts are in the table." : "World map of the DNAs this node observes" });
     for (const [x, y] of landDots(3)) svg.appendChild(svgEl("circle", { class: "map-land", cx: x.toFixed(1), cy: y.toFixed(1), r: "1.5" }));
-    for (const n of nodes) { if (n.lat === null || n.lon === null) continue; const [x, y] = project(n.lon, n.lat); svg.appendChild(svgEl("circle", { class: "map-node " + (n.state === "connected" ? "" : n.state || ""), cx: x.toFixed(1), cy: y.toFixed(1), r: "4" })); }
+    for (const k of counts) {
+      const [x, y] = project(k.lon, Math.max(MAP.latBottom, Math.min(MAP.latTop, k.lat)));
+      const r = Math.min(12, 5 + Math.sqrt(k.nodes) * 1.6);
+      const g = svgEl("g", { class: "map-count" });
+      const title = svgEl("title"), label = svgEl("text", { x: x.toFixed(1), y: (y + 3.2).toFixed(1), "text-anchor": "middle" });
+      title.textContent = int(k.nodes) + " DNA counted in " + countryName(k.country) + ". The mark is at the centre of the country, not at any DNA.";
+      label.textContent = String(k.nodes);
+      g.append(title, svgEl("circle", { class: "map-halo", cx: x.toFixed(1), cy: y.toFixed(1), r: (r + 4).toFixed(1) }), svgEl("circle", { class: "map-node", cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1) }), label);
+      svg.appendChild(g);
+    }
     return svg;
   }
   const dna = view("dna",
@@ -657,7 +672,7 @@ export function buildViews(c) {
       h("div", { class: "card" }, h("h3", null, icon("dna"), "Connected DNA"), dnaPeers),
       h("div", { class: "card" }, h("h3", null, icon("settings"), "Connections"),
         h("label", { class: "switch" }, inboundBox, h("span", null, h("b", { text: "Let other DNAs connect to mine" }), h("small", { id: "inboundNote", text: "" }))),
-        h("label", { class: "switch" }, upnpBox, h("span", null, h("b", { text: "Ask my router to open the port (UPnP)" }), h("small", { text: "Off until you allow it. Only used together with the switch above." }))),
+        h("label", { class: "switch" }, upnpBox, h("span", null, h("b", { text: "Ask my router to open the port (UPnP or NAT-PMP)" }), h("small", { text: "Off until you allow it: until then your router is never asked. Home routers turn incoming connections away; with this, your DNA asks the router to let them through on its one port. Only used together with the switch above." }))),
         h("div", { class: "field" }, h("label", { for: "peerIn", text: "Add a peer by hand" }),
           h("div", { class: "field-row" }, peerIn, button("Add", { on: async () => { await api("/api/dna/peer", { peer: peerIn.value.trim() }); peerIn.value = ""; toast("Added. Your DNA starts again to connect to it."); await refreshNow(); } })),
           h("div", { class: "field-hint", text: "The address of another DNA, as host:port. Your DNA finds peers by itself; this is for when you know one." })),
@@ -676,25 +691,49 @@ export function buildViews(c) {
     if (document.activeElement !== lightIn && !lightIn.value && st.light_nodes.length) lightIn.value = st.light_nodes[0];
     setText(dEl("lightHint"), "The address of a QUBIQOIN node's API you trust to be available, such as " + st.light_node_example + ". Used only in Light DNA mode." + (st.light_nodes.length ? "" : " None is set yet."));
     /* Two different facts, shown apart: what is verified, and how the node is connected. */
-    put(dnaConn, [ch.connection, ch.verification.title, ch.verification.level], () => {
+    /* Right after launch only the project's seed node accepts connections and most DNAs are at
+       home behind a router: one connection and nobody connecting in is the normal case. Said
+       calmly, with the opt-in that helps (the router is never asked unless the person allows it). */
+    const few = full && s.app.launched && !s.app.devnet && ch.dna.phase === "running" && ch.dna.net_state === "Degraded";
+    put(dnaConn, [ch.connection, ch.verification.title, ch.verification.level, few, st.allow_inbound, st.upnp, ch.dna.portmap, ch.dna.listen_port], () => {
       const lv = ch.verification.level, tone = ch.connection.tone;
-      const word = { ok: "Connected", info: "Connecting", warn: "Few connections", bad: "Not running" }[tone] || "Connecting";
+      const word = ch.connection.word || { ok: "Connected", info: "Connecting", warn: "Few connections", bad: "Not running" }[tone] || "Connecting";
+      const pm = ch.dna.portmap;
+      let help = "";
+      if (!st.allow_inbound) help = "You can help the network grow: turn on \u201cLet other DNAs connect to mine\u201d under Connections, and, if you like, \u201cAsk my router to open the port\u201d.";
+      else if (!st.upnp) help = "You can help the network grow: under Connections, let your DNA ask your router to open port " + (ch.dna.listen_port || "") + " (UPnP or NAT-PMP). It stays off until you allow it, and only that one port is asked for.";
+      else if (pm && pm.mapped) help = "Your router opened the port (" + pm.method + "). Other DNAs find yours over the coming hours.";
+      else if (pm && pm.note) help = "Your DNA asked your router to open the port, without success: " + pm.note + ".";
+      const showSetting = button("Show the setting", { small: true, on: () => { const box = st.allow_inbound ? upnpBox : inboundBox; box.closest(".card").scrollIntoView({ behavior: "smooth", block: "center" }); box.focus({ preventScroll: true }); } });
       return [h("div", { class: "stack-sm" },
         notice(lv === "full" || lv === "light" ? "ok" : lv === "none" ? "warn" : "info", ch.verification.title, ""),
-        h("div", { class: "cluster" }, pill(tone, word), h("span", { class: "muted", text: ch.connection.text })))];
+        h("div", { class: "cluster" }, pill(tone, word), h("span", { class: "muted", text: ch.connection.text })),
+        few ? notice("info", "Few connections right after launch are normal",
+          "For now mostly the project's seed node accepts connections; most DNAs run at home behind a router that turns incoming connections away. Your DNA stays in step, and more connections come as more DNAs open their port." + (help ? " " + help : ""),
+          !st.allow_inbound || !st.upnp ? h("div", { class: "cluster" }, showSetting) : null) : null)];
     });
     const d = ch.dna;
-    put(dnaStatus, [ch.mode, ch.height, ch.best_peer_height, d, ch.storage_bytes, ch.free_disk, ch.node_label, ch.stage_text, ch.node_version], () => [
+    /* The node's best_peer_height is what peers said when they connected, raised only when a
+       peer sends this node a block. A block this DNA had first (mined here, or from another
+       peer) does not raise it, so it can stay below the verified height: labelled as what it is. */
+    const anyPeer = (d.outbound ?? 0) + (d.inbound ?? 0) > 0, peerBehind = anyPeer && ch.height !== null && ch.best_peer_height < ch.height;
+    const listenWords = d.listening === null ? "-" : !d.listening ? "No"
+      : d.inbound > 0 ? "Yes, port " + d.listen_port + ": " + d.inbound + " connected"
+      : d.portmap && d.portmap.mapped ? "Port " + d.listen_port + ", opened on your router; none yet"
+      : s.app.devnet ? "Port " + d.listen_port + ", this computer only"
+      : "Port " + d.listen_port + "; none yet, a router usually blocks them";
+    put(dnaStatus, [ch.mode, ch.height, ch.best_peer_height, d, ch.storage_bytes, ch.free_disk, ch.node_label, ch.stage_text, ch.node_version, s.app.devnet], () => [
       row("Mode", full ? "Full DNA (own node)" : "Light DNA", true),
       row("State", ch.stage_text, true),
       row("Verified height", ch.height === null ? "-" : int(ch.height)),
-      full ? row("Highest height a peer reports", (d.outbound ?? 0) + (d.inbound ?? 0) > 0 ? int(ch.best_peer_height) : "no peer connected") : row("Reads from", ch.node_label || "-", true),
+      full ? row("Best height heard from peers", anyPeer ? int(ch.best_peer_height) + (peerBehind ? " (yours is newer)" : "") : "no peer connected") : row("Reads from", ch.node_label || "-", true),
       full ? row("Connected DNA", (d.outbound ?? 0) + " outgoing, " + (d.inbound ?? 0) + " incoming") : null,
-      full ? row("Accepts incoming connections", d.listening === null ? "-" : d.listening ? "Listening on port " + d.listen_port + (d.inbound > 0 ? "; reached by " + d.inbound : "; nobody has connected yet") : "No", true) : null,
+      full ? row("Accepts incoming connections", listenWords, true) : null,
       full ? row("Storage used by the chain", bytes(ch.storage_bytes)) : null,
       row("Free disk space", bytes(ch.free_disk)),
       full && d.uptime_secs !== null ? row("Running for", duration(d.uptime_secs), true) : null,
-      ch.node_version ? row("Node software", ch.node_version, true) : null]);
+      ch.node_version ? row("Node software", ch.node_version, true) : null,
+      full && peerBehind ? h("p", { class: "faint row-note", text: "A peer's height is what it said when it connected, updated when it sends your DNA a block. Blocks your DNA had first, from another peer or mined here, do not count, so this can be below your verified height." }) : null]);
     setText(dEl("inboundNote"), s.app.devnet ? "On Devnet the DNA always listens on this computer only." : "Your DNA shares blocks and transactions, which are public. It never shares anything of your wallet.");
     if (document.activeElement !== inboundBox) inboundBox.checked = st.allow_inbound;
     if (document.activeElement !== upnpBox) upnpBox.checked = st.upnp;
@@ -718,7 +757,7 @@ export function buildViews(c) {
     put(dnaPeers, details ? details.peers : null, (peers) => {
       if (peers === null) return [h("span", { class: "skel" }, "loading")];
       if (!peers || !peers.length) return [empty("dna", "No DNA connected", s.app.devnet ? "Devnet is a private chain on this computer. Add a peer by hand to connect two test DNAs." : "Your DNA is looking for peers.")];
-      return [h("div", { class: "table-wrap" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Direction" }), h("th", { text: "Software" }), h("th", { class: "num", text: "Height" }), h("th", { class: "num", text: "Connected" }))),
+      return [h("div", { class: "table-wrap" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Direction" }), h("th", { text: "Software" }), h("th", { class: "num", text: "Height when it connected" }), h("th", { class: "num", text: "Connected" }))),
         h("tbody", null, peers.map((p) => h("tr", null, h("td", { text: p.direction === "inbound" ? "Incoming" : "Outgoing" }), h("td", null, h("span", { class: "addr", text: p.user_agent || "unknown" })), h("td", { class: "num", text: int(p.height) }), h("td", { class: "num", text: p.connected_for ? "about " + duration(p.connected_for) : "under an hour" })))))),
         h("p", { class: "faint", text: "No address of a peer is shown or kept here." })];
     });
@@ -726,16 +765,30 @@ export function buildViews(c) {
       const nm = details ? details.netmap : null;
       if (!details) return [h("span", { class: "skel" }, "loading")];
       if (!nm) return [empty("globe", "The map is not available now", details.why || "")];
-      const placed = nm.nodes.filter((n) => n.lat !== null && n.lon !== null);
+      const geo = nm.geography === "country", counts = geo ? nm.countries : [];
+      const placed = counts.filter((k) => k.lat !== null && k.lon !== null);
+      const total = nm.nodes_total ?? nm.nodes.length, counted = counts.reduce((a, k) => a + k.nodes, 0);
+      // The credit the licence of the country table asks for, wherever its data is shown.
+      const credit = geo && nm.geography_attribution ? h("p", { class: "faint map-credit", text: "Countries: " + nm.geography_attribution }) : null;
       if (mapMode === "table") {
-        return nm.nodes.length ? [h("div", { class: "table-wrap" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Node" }), h("th", { text: "Kind" }), h("th", { text: "Software" }), h("th", { text: "Country" }), h("th", { text: "State" }), h("th", { text: "Last seen" }))),
-          h("tbody", null, nm.nodes.map((n) => h("tr", null, h("td", null, h("span", { class: "addr", text: n.id || "-" })), h("td", { text: n.kind || "-" }), h("td", null, h("span", { class: "addr", text: n.version || "-" })), h("td", { text: n.country || "not disclosed" }), h("td", { text: n.state || "-" }), h("td", { text: when(n.last_seen) })))))), h("p", { class: "faint", text: nm.observer })]
-          : [empty("globe", "No DNA observed yet", nm.observer)];
+        return [
+          geo ? h("div", { class: "table-wrap" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Country" }), h("th", { text: "On the map" }), h("th", { class: "num", text: "DNA counted" }))),
+            h("tbody", null, counts.length ? counts.map((k) => h("tr", null, h("td", { text: countryName(k.country) + " (" + k.country + ")" }), h("td", { text: k.lat !== null && k.lon !== null ? "at the centre of the country" : "not drawn: no centre known" }), h("td", { class: "num", text: int(k.nodes) })))
+              : h("tr", null, h("td", { colspan: "3", text: "No observed DNA has a known country yet." }))))) : null,
+          geo ? h("p", { class: "faint", text: int(Math.min(counted, total)) + " of " + int(total) + " observed DNA have a known country; the others are not counted. No count is tied to a DNA below." }) : null,
+          nm.nodes.length ? h("div", { class: "table-wrap" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Node" }), h("th", { text: "Kind" }), h("th", { text: "Software" }), h("th", { text: "State" }), h("th", { text: "Last seen" }))),
+            h("tbody", null, nm.nodes.map((n) => h("tr", null, h("td", null, h("span", { class: "addr", text: n.id || "-" })), h("td", { text: n.kind || "-" }), h("td", null, h("span", { class: "addr", text: n.version || "-" })), h("td", { text: n.state || "-" }), h("td", { text: when(n.last_seen) }))))))
+            : empty("globe", "No DNA observed yet", ""),
+          h("p", { class: "faint", text: (nm.observer || "") + " No DNA is listed with a country or a position." }),
+          credit];
       }
+      const why = !total ? ["No DNA observed yet", "This is what your own node observes from its connections, not a census. A node on a private Devnet observes nobody."]
+        : geo ? ["No count can be placed", "Your DNA knows the country of none of the " + int(total) + " DNA it observes; an address on this computer or in a private network has none. Every one is listed in the table."]
+        : ["No countries", "Your DNA runs without the country table that comes with the installed wallet, so nothing is placed on the map. " + (total === 1 ? "The DNA it observes is" : "The " + int(total) + " DNA it observes are") + " listed in the table."];
       return [h("div", { class: "map-box" }, drawMap(placed),
-        placed.length ? null : h("div", { class: "map-note" }, h("div", null, h("b", { text: nm.nodes.length ? "No observed DNA discloses a position" : "No DNA observed yet" }),
-          h("span", { text: nm.nodes.length ? nm.nodes.length + " observed; a position is shown only when a node publishes a rounded one. See the table." : "This is what your own node observes from its connections, not a census. A node on a private Devnet observes nobody." })))),
-        h("p", { class: "faint", text: (nm.observer || "") + " Positions are rounded and optional; addresses are never shown." })];
+        placed.length ? null : h("div", { class: "map-note" }, h("div", null, h("b", { text: why[0] }), h("span", { text: why[1] })))),
+        h("p", { class: "faint", text: (nm.observer || "") + (geo ? " Each mark counts the DNAs of one country and sits at the centre of that country, never at a DNA. Your DNA looks the countries up in a table on this computer and sends no address anywhere." : " No DNA is given a position, and addresses are never shown.") }),
+        credit];
     });
   };
 
@@ -809,7 +862,7 @@ export function buildViews(c) {
     put(setDna, [st.dna_mode, st.allow_inbound, st.upnp, st.manual_peers.length], () => [h("div", { class: "rows" },
       row("Mode", st.dna_mode === "full" ? "Full DNA (default)" : "Light DNA", true),
       row("Other DNAs may connect", st.allow_inbound ? "Yes" : "No", true),
-      row("Router port mapping (UPnP)", st.upnp ? "Allowed" : "Off", true),
+      row("Router port mapping (UPnP or NAT-PMP)", st.upnp ? "Allowed" : "Off", true),
       row("Peers added by hand", String(st.manual_peers.length), true)),
       h("div", { class: "cluster" }, button("Open the DNA tab to change these", { on: () => go("dna") }))]);
     put(setNet, [s.app.network, s.app.data_dir], () => [h("div", { class: "rows" }, row("Network", s.app.devnet ? "Devnet (private test chain on this computer)" : s.app.network_name, true), row("Data directory", s.app.data_dir, true)),

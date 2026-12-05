@@ -79,6 +79,29 @@ versions; the installer uses the file unmodified.
 `cargo deny` allows these two font licences for this one crate only (`deny.toml`,
 `[licenses] exceptions`).
 
+## Country table of the DNA Map (DB-IP IP to Country Lite)
+
+The release packages carry a table of IP address ranges by country, with which the DNA counts
+the DNAs it observes per country on its network map (`apps/qubiqoind/src/geo.rs`,
+`docs/spec/api.md` section 8). It is **not in this repository**: the release build fetches it
+(`tools/dev/launch/geo-table.ps1`) and the release notes name its month and SHA-256.
+
+| | |
+|---|---|
+| Data | DB-IP "IP to Country Lite" database, CSV, the release of the month the package was built (`dbip-country-lite-YYYY-MM.csv`) |
+| In the packages | Windows installer and portable archive: `geo\dbip-country-lite.csv` next to the programs. Linux: `/usr/share/qubiqoin/geo/dbip-country-lite.csv` in the `.deb`, `geo/dbip-country-lite.csv` in the `.tar.gz` |
+| Copyright | DB-IP.com (Eris Networks S.A.S., France), https://db-ip.com |
+| License | Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/ (legal code: https://creativecommons.org/licenses/by/4.0/legalcode) |
+| Attribution | **IP Geolocation by DB-IP** (https://db-ip.com) |
+| Source | https://db-ip.com/db/download/ip-to-country-lite, downloaded from `https://download.db-ip.com/free/dbip-country-lite-YYYY-MM.csv.gz` |
+| Changes | None. The file is distributed unmodified: it is only unzipped from the published `.csv.gz`, and its MD5 and SHA-1 are the ones DB-IP publishes for the CSV |
+
+DB-IP asks for attribution, with a link to DB-IP.com, wherever results from the database are
+displayed or used. The desktop wallet shows the line above under its DNA Map, and every DNA
+started with the table reports it as `geography_attribution` of `GET /v1/netmap` (the wallet
+starts its DNA with `--geo-attribution "IP Geolocation by DB-IP (https://db-ip.com)"`). The
+licence comes with no warranty: the data is approximate, and a country may be wrong.
+
 ## Rust crates
 
 Every QUBIQOIN program is a Rust program and contains code of crates from crates.io. The

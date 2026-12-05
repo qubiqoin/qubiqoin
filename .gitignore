@@ -12,6 +12,12 @@ __pycache__/
 # Never committed.
 /.local/
 
+# The DB-IP country table of the DNA Map (20+ MB, CC BY 4.0) is fetched by
+# the release build (tools/dev/launch/geo-table.ps1), never committed.
+dbip-country-lite*.csv
+dbip-country-lite*.csv.gz
+dbip-country-lite.source.txt
+
 # Secrets and wallet material must never be tracked. The real ones live
 # outside this repository; these rules are a second line of defence.
 *.wallet

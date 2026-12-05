@@ -155,6 +155,13 @@ ENTRYPOINT []
 CMD ["python3", "/opt/qubiqoin/tools/devnet/smoke.py", "--bin", "/usr/local/bin", "--work", "/work/smoke"]
 
 # --------------------------------------------------------------- packages --
+# The country table of the DNA Map (DB-IP "IP to Country Lite", CC BY 4.0),
+# which the release build passes as a named build context:
+#   --build-context geo=<directory with dbip-country-lite.csv>
+# It is never part of the repository. Without it this stage is empty and the
+# packages carry no table.
+FROM scratch AS geo
+
 # The .deb and the .tar.gz, made from the very same files as the image.
 FROM ${RUNTIME_IMAGE} AS packager
 ARG SOURCE_DATE_EPOCH=0
@@ -170,7 +177,9 @@ COPY --from=builder /build/Cargo.toml /pkg/src/Cargo.toml
 COPY LICENSE-MIT LICENSE-APACHE NOTICE /pkg/src/
 COPY deploy/packaging /pkg/src/deploy/packaging
 COPY deploy/systemd /pkg/src/deploy/systemd
-RUN sh /pkg/src/deploy/packaging/build-packages.sh /pkg/bin /pkg/src /dist
+# A wildcard, so that an empty `geo` copies nothing instead of failing.
+COPY --from=geo /dbip-country-lit[e].csv /pkg/geo/
+RUN sh /pkg/src/deploy/packaging/build-packages.sh /pkg/bin /pkg/src /dist /pkg/geo
 
 FROM scratch AS dist
 COPY --from=packager /dist/ /

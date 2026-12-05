@@ -23,3 +23,9 @@ Genoryn Krypton authors.
 
 Third-party fonts, icons and libraries are listed with their own licenses in
 docs/third-party-licenses.md as they are added.
+
+The release packages contain geo/dbip-country-lite.csv, the DB-IP "IP to
+Country Lite" database, distributed unmodified under the Creative Commons
+Attribution 4.0 International License
+(https://creativecommons.org/licenses/by/4.0/):
+IP Geolocation by DB-IP (https://db-ip.com)

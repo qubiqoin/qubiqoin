@@ -246,6 +246,9 @@ impl App {
             allow_inbound: s.allow_inbound,
             upnp: s.upnp,
             peers: s.manual_peers.clone(),
+            geo_db: std::env::current_exe()
+                .ok()
+                .and_then(|exe| exe.parent().and_then(crate::dna::geo_table)),
         }
     }
 

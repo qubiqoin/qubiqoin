@@ -63,6 +63,24 @@ The node's API listens on 127.0.0.1 only unless you change it. Its P2P port
 (mainnet 40333, testnet 41333, devnet 42333) is the only port other machines
 need to reach.
 
+Countries on the network map
+----------------------------
+
+/usr/share/qubiqoin/geo/dbip-country-lite.csv is the DB-IP "IP to Country
+Lite" table of the month the package was built, unmodified. It is licensed
+under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), with the
+attribution "IP Geolocation by DB-IP (https://db-ip.com)" wherever its data
+is shown. The node does not use it unless told to; with it, its network map
+(GET /v1/netmap) counts the nodes it observes per country. It reads the file
+once at start and never sends an address anywhere. Uncomment the two
+QUBIQOIN_GEO_* lines in /etc/qubiqoin/qubiqoind.env, then:
+
+  systemctl restart qubiqoind
+
+Each .deb carries the table of its release; the automatic update replaces
+the programs only, so install the newest .deb (or point QUBIQOIN_GEO_DB at
+a table you refresh yourself) to get a newer one.
+
 The miner
 ---------
 

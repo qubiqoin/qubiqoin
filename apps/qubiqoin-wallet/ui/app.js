@@ -132,16 +132,21 @@ export function when(unix) {
 export async function api(path, body) {
   const headers = { "x-qbq-token": token };
   if (body !== undefined) headers["content-type"] = "application/json";
-  let r;
+  let r, j = {};
+  // A request that does something (POST) shows the refresh indicator while it runs.
+  if (body !== undefined) setBusy(1);
   try {
-    r = await fetch(path, { method: body !== undefined ? "POST" : "GET", headers, body: body !== undefined ? JSON.stringify(body) : undefined, cache: "no-store", credentials: "omit", redirect: "error" });
-  } catch (e) {
-    const err = new Error("The wallet's own server does not answer. If the wallet was closed, start it again.");
-    err.offline = true;
-    throw err;
+    try {
+      r = await fetch(path, { method: body !== undefined ? "POST" : "GET", headers, body: body !== undefined ? JSON.stringify(body) : undefined, cache: "no-store", credentials: "omit", redirect: "error" });
+    } catch (e) {
+      const err = new Error("The wallet's own server does not answer. If the wallet was closed, start it again.");
+      err.offline = true;
+      throw err;
+    }
+    try { j = await r.json(); } catch (e) { j = {}; }
+  } finally {
+    if (body !== undefined) setBusy(-1);
   }
-  let j = {};
-  try { j = await r.json(); } catch (e) { j = {}; }
   if (!r.ok) {
     const err = new Error(typeof j.error === "string" && j.error ? j.error : "The request failed (" + r.status + ").");
     err.status = r.status; err.data = j;
@@ -268,19 +273,46 @@ async function refresh() {
     offline = true;
   }
   try { render(); } catch (e) { console.error(e); }
+  // After render: renderTop sets the pill's classes afresh.
+  showRefresh();
 }
 function schedule() {
   clearTimeout(pollTimer);
   const fast = S && S.signing && S.signing.active;
   pollTimer = setTimeout(async () => { await refresh(); schedule(); }, fast ? 350 : 1500);
 }
-export async function refreshNow() { await refresh(); schedule(); }
+export async function refreshNow() {
+  setBusy(1);
+  try { await refresh(); } finally { setBusy(-1); }
+  schedule();
+}
 
 function showFatal(text) {
   clearTimeout(pollTimer);
   $("splash").hidden = false;
+  $("splash").classList.remove("is-leaving");
+  $("splash").dataset.state = "error";
+  $("splashStages").replaceChildren();
   window.QbqLoader.set({ status: text, progress: null });
   $("shell").hidden = true;
+}
+
+// ------------------------------------------------------------------ refresh indicator
+
+/* After start-up, data that is being refreshed never brings the start-up screen back. Two
+   light signs instead (app.css, "Refresh indicator"): a hairline under the top bar while a
+   request the person started runs or the server does not answer, and a small orbit in the
+   sync pill while the DNA starts again or catches up. */
+let busy = 0;
+function setBusy(delta) { busy = Math.max(0, busy + delta); showRefresh(); }
+function showRefresh() {
+  const open = splashDone && !$("shell").hidden;
+  const c = S && S.chain;
+  const catching = open && !!c && S.app.launched && (c.stage === "starting" || c.stage === "checking" || c.stage === "verifying");
+  const on = open && (busy > 0 || offline);
+  $("refreshBar").classList.toggle("on", on);
+  $("stage").setAttribute("aria-busy", on || catching ? "true" : "false");
+  $("syncPill").classList.toggle("refreshing", catching);
 }
 
 // A person did something: the automatic lock starts counting again.
@@ -297,9 +329,12 @@ for (const ev of ["pointerdown", "keydown", "wheel"]) document.addEventListener(
 
 const STAGES = [["starting", "Starting the DNA"], ["checking", "Checking the network"], ["verifying", "Verifying headers"], ["ready", "Ready"]];
 let splashDone = false;
+const splashSince = Date.now();
 function renderSplash() {
   if (splashDone) return;
   const loader = window.QbqLoader, splash = $("splash");
+  // A first start that takes a while says why, once, calmly.
+  $("splashHint").hidden = Date.now() - splashSince < 12000;
   if (!S) { loader.set({ status: offline ? "Waiting for the wallet's server" : "Starting the wallet", progress: null }); return; }
   const c = S.chain;
   // Mainnet before launch and Light DNA without a node have nothing to wait for.
@@ -771,7 +806,7 @@ function maybeFirstRun() {
       h("p", { class: "muted", text: "This wallet runs its own DNA: a full node that downloads the chain and checks every block itself, so the wallet has to trust nobody. That is the default, and it is running now." }),
       dev ? notice("info", "Devnet stays on this computer", "On Devnet the DNA listens on this computer only and never asks your router for anything, whatever is chosen here.") : null,
       h("label", { class: "switch" }, inbound, h("span", null, h("b", { text: "Let other DNAs connect to mine" }), h("small", { text: "Your DNA then helps others join and stay in sync. It shares blocks and transactions, which are public anyway; it never shares anything of your wallet." }))),
-      h("label", { class: "switch" }, upnp, h("span", null, h("b", { text: "Ask my router to open the port (UPnP)" }), h("small", { text: "Off unless you turn it on. Most home routers block incoming connections; with this, the DNA asks the router to let them through to this computer on one port. Leave it off if you are not sure, or on a network that is not yours." }))),
+      h("label", { class: "switch" }, upnp, h("span", null, h("b", { text: "Ask my router to open the port (UPnP or NAT-PMP)" }), h("small", { text: "Off unless you turn it on. Most home routers block incoming connections; with this, the DNA asks the router to let them through to this computer on one port. Leave it off if you are not sure, or on a network that is not yours." }))),
       h("p", { class: "faint", text: "Both can be changed later on the DNA tab. If disk space is short, Light DNA is one switch away there." }),
     ],
     actions: [button("Continue", { kind: "btn-primary", on: async () => { await api("/api/dna/inbound", { allow_inbound: inbound.checked, upnp: upnp.checked && inbound.checked }); closeModal(); await refreshNow(); } })],

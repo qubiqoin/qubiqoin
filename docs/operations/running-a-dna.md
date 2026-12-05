@@ -29,6 +29,7 @@ and a `.deb` package for Debian and Ubuntu.
 - [With Docker](#with-docker)
 - [With the .deb package](#with-the-deb-package)
 - [On a server: `deploy/server/04-node.sh`](#on-a-server-deployserver04-nodesh)
+- [Countries on the DNA Map](#countries-on-the-dna-map)
 - [The data directory](#the-data-directory)
 - [Modes: full, archive, pruned](#modes-full-archive-pruned)
 - [Health check](#health-check)
@@ -412,6 +413,44 @@ launch, use `devnet` or `testnet`. **After launch**, `mainnet`.
 
 Not exercised: the real host; ssh; a host without ufw (the script's check
 "ufw is active" then fails, on purpose); IPv6.
+
+## Countries on the DNA Map
+
+The DNA Map (`GET /v1/netmap`, the map in the desktop wallet and on
+qubiqoin.com) shows **how many DNAs a node observes in each country**, each
+count drawn at the centre of its country. No single DNA is ever shown with a
+country or a position, and no address appears anywhere. A node knows
+countries only if it is started with a table of address ranges by country:
+`--geo-db <file>` (`QUBIQOIN_GEO_DB`) and the credit the table's licence asks
+for, `--geo-attribution <text>` (`QUBIQOIN_GEO_ATTRIBUTION`). Without them
+the map has no geography. The format is in
+[../spec/api.md](../spec/api.md), section 8.
+
+**Where the table comes from.** The DB-IP "IP to Country Lite" database
+(https://db-ip.com/db/download/ip-to-country-lite), free under the Creative
+Commons Attribution 4.0 licence, attribution "IP Geolocation by DB-IP
+(https://db-ip.com)" wherever its data is shown. It is not in the source
+repository. Every release fetches the table of its month at build time
+(`tools/dev/launch/geo-table.ps1`, with the checks of `05-geo.sh`), ships it
+unmodified and names its month and SHA-256 in the release notes; the licence
+entry is in [../third-party-licenses.md](../third-party-licenses.md).
+
+**Nothing is sent anywhere.** The node reads the file once at start. The
+lookup happens inside its network layer, on this computer; only the
+two-letter code of a peer leaves that layer, and only into the per-country
+counts. The node never asks a service about an address, since that would
+disclose the address to the service.
+
+| Where | The table | How it is used |
+|---|---|---|
+| Desktop wallet (Windows installer or portable archive) | `geo\dbip-country-lite.csv` next to the programs | The wallet starts its own DNA with `--geo-db` and the attribution whenever the file is there, and shows the attribution under its map. Each release brings that month's table; the installer replaces it and lists it in `installed-files.txt`, and uninstalling removes it. |
+| `.deb` | `/usr/share/qubiqoin/geo/dbip-country-lite.csv` | Off until you uncomment the two `QUBIQOIN_GEO_*` lines in `/etc/qubiqoin/qubiqoind.env`, then `systemctl restart qubiqoind`. The automatic update replaces only the programs: install the newest `.deb` for a newer table. |
+| `.tar.gz` | `geo/dbip-country-lite.csv` | `./qubiqoind --geo-db geo/dbip-country-lite.csv --geo-attribution "IP Geolocation by DB-IP (https://db-ip.com)"` |
+| A public node (seed host) | `/var/lib/qubiqoin/geo/dbip-country-lite.csv` | `deploy/server/05-geo.sh` downloads it, sets both variables and refreshes it monthly with a systemd timer. |
+
+A development build of the wallet has no `geo` folder; its DNA then runs
+without geography and the map says so. A table older than a few months
+still works but gets more countries wrong, as address blocks change hands.
 
 ## The data directory
 

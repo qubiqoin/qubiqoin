@@ -15,6 +15,13 @@
 #                                                if Cargo.lock changes)
 #   ... -From <step>                             resume a stopped run at that step (same mode)
 #
+# After the launch, a later release of the same mainnet (no freeze, no anchor):
+#   tools\dev\launch.ps1 -ReleaseDryRun -Version 1.0.1 -NotesFile <file>
+#   tools\dev\launch.ps1 -Release -Confirm I-RELEASE-QUBIQOIN-1.0.1 -Version 1.0.1 -NotesFile <file>
+#        [-Mandatory] [-Rollout immediate] [-MinSupported 1.0.0]
+#   Release steps: rpreflight worktree keys bump start commit wait verify manifest sign
+#        notes gate publish seed mirror website record handover
+#
 # Steps: preflight anchor worktree keys freeze start commit wait verify manifest
 #        sign notes gate publish seed mirror website readme handover
 # ("start" starts the build and test lanes; "commit" runs the commit gate
@@ -43,29 +50,43 @@ param(
     # Wait for the whole workspace test suite before publishing (adds about 15 minutes).
     [switch] $FullTestGate,
     # Do not rebuild the Linux packages a second time to compare them byte for byte.
-    [switch] $SkipReproCheck
+    [switch] $SkipReproCheck,
+    # A later release of the launched mainnet.
+    [switch] $Release,
+    [switch] $ReleaseDryRun,
+    # What changed, for the release notes (Markdown lines; required for a release).
+    [string] $NotesFile = '',
+    # Installations below -MinSupported must update; -Mandatory makes every installation update sooner.
+    [switch] $Mandatory,
+    [string] $MinSupported = '1.0.0',
+    # The staged rollout of the manifest: empty for the tool's default (1 % at once, everybody after 12 hours), or "immediate".
+    [ValidateSet('', 'immediate')] [string] $Rollout = ''
 )
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$Phrase = 'I-LAUNCH-QUBIQOIN-MAINNET'
-$modes = @($DryRun, $Launch, $Prewarm | Where-Object { $_ }).Count
+$modes = @($DryRun, $Launch, $Prewarm, $Release, $ReleaseDryRun | Where-Object { $_ }).Count
 if ($modes -ne 1) {
-    Write-Output 'usage: launch.ps1 -DryRun | -Launch -Confirm <phrase> | -Prewarm  [-From <step>] [-NotBefore <UTC>]'
+    Write-Output 'usage: launch.ps1 -DryRun | -Launch -Confirm <phrase> | -Prewarm | -ReleaseDryRun | -Release -Confirm <phrase>  [-From <step>]'
     exit 2
 }
-if ($Launch -and -not ($Confirm -ceq $Phrase)) {
-    Write-Output "REFUSED: -Launch publishes the QUBIQOIN mainnet. It runs only with -Confirm `"$Phrase`", given after the owner's explicit confirmation. Nothing was done."
+$Phrase = if ($Release) { "I-RELEASE-QUBIQOIN-$Version" } else { 'I-LAUNCH-QUBIQOIN-MAINNET' }
+if (($Launch -or $Release) -and -not ($Confirm -ceq $Phrase)) {
+    Write-Output "REFUSED: this publishes to the QUBIQOIN mainnet. It runs only with -Confirm `"$Phrase`", given after the owner's explicit confirmation. Nothing was done."
     exit 3
 }
-if (-not $Launch -and $Confirm) {
-    Write-Output 'REFUSED: -Confirm belongs to -Launch only. Nothing was done.'
+if (-not ($Launch -or $Release) -and $Confirm) {
+    Write-Output 'REFUSED: -Confirm belongs to -Launch and -Release only. Nothing was done.'
     exit 2
 }
 if ($Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { Write-Output "bad -Version $Version"; exit 2 }
+if (($Release -or $ReleaseDryRun) -and -not ($NotesFile -and (Test-Path -LiteralPath $NotesFile))) { Write-Output 'a release needs -NotesFile <file> with what changed'; exit 2 }
 
 # ------------------------------------------------------------------ constants
-$Mode = if ($Launch) { 'launch' } elseif ($DryRun) { 'dryrun' } else { 'prewarm' }
+$Mode = if ($Launch) { 'launch' } elseif ($DryRun) { 'dryrun' } elseif ($Release) { 'release' } elseif ($ReleaseDryRun) { 'releasedry' } else { 'prewarm' }
+# $Real: this run publishes; $IsRelease: a later release, not the launch.
+$Real = $Mode -in 'launch', 'release'
+$IsRelease = $Mode -in 'release', 'releasedry'
 $Q = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $LaneDir = Join-Path $PSScriptRoot 'launch'
 $SecretKeys = Join-Path $env:USERPROFILE 'QUBIQOIN-secrets\release-keys'
@@ -75,7 +96,7 @@ $Difficulty = 6000000000
 $Repo = 'qubiqoin/qubiqoin'
 $SshHost = 'qbq-seed1'
 $Cache = 'C:\qbq-cache'
-$W = switch ($Mode) { 'launch' { 'C:\qbq-release' } 'dryrun' { 'C:\qbq-launch-dry' } default { 'C:\qbq-cache\prewarm' } }
+$W = switch ($Mode) { 'launch' { 'C:\qbq-release' } 'dryrun' { 'C:\qbq-launch-dry' } 'release' { "C:\qbq-rel-$Version" } 'releasedry' { 'C:\qbq-rel-dry' } default { 'C:\qbq-cache\prewarm' } }
 $Src = Join-Path $W 'src'
 $Dist = Join-Path $W 'dist'
 $StateFile = Join-Path $W 'launch-state.json'
@@ -90,7 +111,10 @@ $Assets = @("QUBIQOIN-$V-windows-x64-setup.exe", "QUBIQOIN-$V-windows-x64-portab
 $Platforms = @('windows-x64-setup', 'windows-x64-portable', 'linux-x64-deb', 'linux-x64-tar', 'hiveos-x64')
 $ManifestName = 'qubiqoin-mainnet.manifest'
 
-$AllSteps = if ($Mode -eq 'prewarm') { @('worktree', 'keys', 'start', 'commit', 'wait', 'handover') } else {
+$AllSteps = if ($Mode -eq 'prewarm') { @('worktree', 'keys', 'start', 'commit', 'wait', 'handover') } elseif ($IsRelease) {
+    @('rpreflight', 'worktree', 'keys', 'bump', 'start', 'commit', 'wait', 'verify', 'manifest', 'sign',
+        'notes', 'gate', 'publish', 'seed', 'mirror', 'website', 'record', 'handover')
+} else {
     @('preflight', 'anchor', 'worktree', 'keys', 'freeze', 'start', 'commit', 'wait', 'verify', 'manifest', 'sign',
         'notes', 'gate', 'publish', 'seed', 'mirror', 'website', 'readme', 'handover')
 }
@@ -132,7 +156,7 @@ if ($From) {
     if ($S.Mode -ne $Mode) { Write-Output "the state in $StateFile is of a $($S.Mode) run, not $Mode"; exit 2 }
     if ($S.Version -ne $V) { Write-Output "the state is for version $($S.Version), not $V"; exit 2 }
 } else {
-    if ($Mode -eq 'launch' -and (Test-Path $StateFile)) {
+    if ($Real -and (Test-Path $StateFile)) {
         $old = ConvertTo-Hash (Get-Content $StateFile -Raw | ConvertFrom-Json)
         if ($old.Contains('Pushed') -and $old.Pushed) {
             Write-Output "A launch already pushed its freeze commit ($($old.Commit)). Resume it with -From <step>; never start a second launch over it."
@@ -150,7 +174,7 @@ if ($From) {
             }
         }
         if (Test-Worktree) { Quiet git @('-C', $Q, 'worktree', 'remove', '--force', $Src) | Out-Null }
-        if ($Mode -eq 'launch') { Rename-Item $W ("$W-old-" + $stamp) } else { Remove-Item -Recurse -Force $W }
+        if ($Real) { Rename-Item $W ("$W-old-" + $stamp) } else { Remove-Item -Recurse -Force $W }
     }
     Quiet git @('-C', $Q, 'worktree', 'prune') | Out-Null
     New-Item -ItemType Directory -Force $W, $Dist, (Join-Path $W 'check') | Out-Null
@@ -198,7 +222,7 @@ $script:Planned = New-Object System.Collections.Generic.List[string]
 function Public {
     param([Parameter(Mandatory)] [string] $Exe, [string[]] $Arguments = @(), [string] $Dir = '')
     $shown = (@($Exe) + ($Arguments | ForEach-Object { if ($_ -match '[\s"'']') { "'" + ($_ -replace "'", "''") + "'" } else { $_ } })) -join ' '
-    if ($Mode -ne 'launch') {
+    if (-not $Real) {
         $script:Planned.Add($shown)
         Add-Content -Path (Join-Path $LogDir 'planned-commands.txt') -Value $shown -Encoding utf8
         Say "  WOULD RUN: $shown"
@@ -335,11 +359,43 @@ $Step['preflight'] = {
     # The release keys are put into the freeze commit by this script when they are not committed yet.
     $blocking = @($fails | Where-Object { $_ -match '\[freeze\]' -and $_ -notmatch 'public keys committed in release-keys' })
     if ($blocking.Count -gt 0) {
-        if ($Mode -eq 'launch') { throw "$($blocking.Count) [freeze] item(s) failed: fix them first (runbook 0.4)" }
+        if ($Real) { throw "$($blocking.Count) [freeze] item(s) failed: fix them first (runbook 0.4)" }
         Say "  dry run: $($blocking.Count) [freeze] item(s) FAIL; the launch would stop here. Continuing."
         $S.PreflightBlocking = $blocking
     }
     $S.PublishWarnings = @($fails | Where-Object { $_ -match '\[publish\]' })
+}
+
+$Step['rpreflight'] = {
+    $params = [IO.File]::ReadAllText((Join-Path $Q 'crates\qubiqoin-core\src\params.rs'))
+    $m = [regex]::Match($params, 'pub const MAINNET_GENESIS_HASH: &str =\s*"([0-9a-f]{64})"')
+    if (-not $m.Success -or $params -notmatch 'pub const MAINNET_LAUNCH_ANCHOR') { throw 'params.rs has no frozen mainnet: a release comes after the launch' }
+    $S.Genesis = $m.Groups[1].Value
+    $S.GenesisTime = [long] ([regex]::Match($params, 'pub const MAINNET_GENESIS_TIME: u64 = ([0-9_]+);').Groups[1].Value -replace '_', '')
+    $tree = [regex]::Match((Get-Content (Join-Path $Q 'Cargo.toml') -Raw), '(?ms)^\[workspace\.package\]\s*^version = "([^"]+)"').Groups[1].Value
+    if ([version] $V -le [version] $tree) { throw "-Version $V is not above the tree's $tree" }
+    $published = @(Invoke-RestMethod "https://api.github.com/repos/$Repo/releases?per_page=20" | Where-Object { -not $_.draft } | ForEach-Object { $_.tag_name })
+    if ($published -contains "v$V") { throw "GitHub already has a published release v$V" }
+    $head = (Run -Exe git -Arguments @('-C', $Q, 'rev-parse', 'HEAD')).Trim()
+    $remote = ((Run -Exe git -Arguments @('-C', $Q, 'ls-remote', 'origin', 'refs/heads/main')) -split '\s+')[0]
+    $runs = @((Run -Exe gh -Arguments @('run', 'list', '--repo', $Repo, '--commit', $head, '--json', 'status,conclusion')) | ConvertFrom-Json)
+    $green = $runs.Count -gt 0 -and @($runs | Where-Object { $_.status -ne 'completed' -or $_.conclusion -notin 'success', 'skipped' }).Count -eq 0
+    $problems = @()
+    if ($head -ne $remote) { $problems += "HEAD $($head.Substring(0, 12)) is not origin/main $($remote.Substring(0, 12))" }
+    if (-not $green) { $problems += "CI is not green on HEAD $($head.Substring(0, 12))" }
+    foreach ($p in $problems) { Say "  FAIL  $p" }
+    if ($problems.Count -and $Real) { throw "$($problems.Count) release precondition(s) failed" }
+    if ($problems.Count) { Say "  dry run: $($problems.Count) precondition(s) FAIL; the release would stop here. Continuing." }
+    Say "  mainnet genesis $($S.Genesis); tree $tree -> $V; latest published: $(($published | Select-Object -First 1))"
+}
+
+$Step['bump'] = {
+    $S.Epoch = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $summary = "Release ${V}: " + (((Get-Content -LiteralPath $NotesFile | Where-Object { $_ -match '^\s*[-*] ' } | Select-Object -First 1) -replace '^\s*[-*]\s*', '').Trim())
+    $out = Run -Exe python -Arguments @('-B', (Join-Path $LaneDir 'bump.py'), '--root', $Src, '--version', $V, '--time', "$($S.Epoch)", '--summary', $summary)
+    $S.FreezeFiles = @(($out -split "`n" | Select-Object -Skip 1) | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    Run -Exe cargo -Arguments @('metadata', '--locked', '--offline', '--format-version', '1', '--no-deps') -Dir $Src | Out-Null
+    Say "  version $V in $($S.FreezeFiles -join ', '); commit time fixed at $($S.Epoch)"
 }
 
 $Step['anchor'] = {
@@ -368,7 +424,7 @@ $Step['worktree'] = {
     if (Test-Path $Src) { throw "$Src cannot be removed (a program holds a file in it)" }
     Quiet git @('-C', $Q, 'worktree', 'prune') | Out-Null
     $S.Base = (Run -Exe git -Arguments @('-C', $Q, 'rev-parse', 'HEAD')).Trim()
-    if ($Mode -eq 'launch') {
+    if ($Real) {
         $remote = ((Run -Exe git -Arguments @('-C', $Q, 'ls-remote', 'origin', 'refs/heads/main')) -split '\s+')[0]
         if ($remote -ne $S.Base) { throw "origin/main is $remote, HEAD is $($S.Base): the launch freezes what is on origin/main" }
         Say '  TELL THE TEAM NOW: nobody pushes to main until this script has pushed the tag (step commit, about 7 minutes)'
@@ -406,7 +462,7 @@ $Step['keys'] = {
 $Step['freeze'] = {
     Need @('AnchorHeight', 'AnchorHash', 'GenesisTime', 'AnchorAtUtc')
     $age = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long] $S.AnchorAtUtc
-    if ($Mode -eq 'launch' -and $age -gt 900) { throw "the anchor was chosen $([Math]::Round($age / 60)) minutes ago (more than 15, runbook A.4): resume with -From anchor" }
+    if ($Real -and $age -gt 900) { throw "the anchor was chosen $([Math]::Round($age / 60)) minutes ago (more than 15, runbook A.4): resume with -From anchor" }
     # B.2: the genesis hash from the reference implementation, before Rust is touched.
     $py = "from qbqref.params import MAINNET; from qbqref.genesis import genesis_header, anchor_bytes; print(genesis_header(MAINNET, $($S.GenesisTime), $Difficulty, anchor_bytes($($S.AnchorHeight), '$($S.AnchorHash)')).block_hash().hex())"
     $g = (Run -Exe python -Arguments @('-B', '-c', $py) -Dir (Join-Path $Src 'tools\refimpl')).Trim()
@@ -447,14 +503,21 @@ $Step['freeze'] = {
 $Step['start'] = {
     Need @('Epoch')
     Stop-Lanes @('windows', 'linux', 'hiveos', 'tests', 'repro')
-    foreach ($d in 'linux1', 'linux2', 'hiveos', 'payload') { $p = Join-Path $W $d; if (Test-Path $p) { Remove-Item -Recurse -Force $p } }
+    foreach ($d in 'linux1', 'linux2', 'hiveos', 'payload', 'geo') { $p = Join-Path $W $d; if (Test-Path $p) { Remove-Item -Recurse -Force $p } }
     Get-ChildItem $Dist -File -ErrorAction SilentlyContinue | Remove-Item -Force
     $S.Lanes = [ordered]@{}; $S.LaneSeconds = [ordered]@{}
+    # The country table of the DNA Map, fetched once: the Windows packages and
+    # both builds of the Linux packages carry the very same bytes.
+    $geo = Run -Exe powershell -Arguments @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $LaneDir 'geo-table.ps1'), '-Out', (Join-Path $W 'geo'))
+    $gm = [regex]::Match($geo, '(?m)^geo table: dbip-country-lite-([0-9]{4}-[0-9]{2}) sha256 ([0-9a-f]{64}), ([0-9]+) lines, ([0-9]+) bytes, (.+)$')
+    if (-not $gm.Success) { throw "geo-table.ps1 printed no 'geo table:' line" }
+    $S.GeoMonth = $gm.Groups[1].Value; $S.GeoSha256 = $gm.Groups[2].Value; $S.GeoBytes = [long] $gm.Groups[4].Value; $S.GeoDb = $gm.Groups[5].Value.Trim()
+    Say "  country table of the DNA Map: DB-IP IP to Country Lite $($S.GeoMonth), $($gm.Groups[3].Value) lines, $($S.GeoBytes) bytes, sha256 $($S.GeoSha256)"
     $ref = if ($S.Contains('Commit') -and $S.Commit) { $S.Commit } else { $S.Base }
     # Prewarm builds HEAD as it is; the launch builds the frozen tree, which carries $V.
     $bv = if ($Mode -eq 'prewarm') { $S.TreeVersion } else { $V }
-    Start-Lane 'windows' 'lane-windows.ps1' @('-Src', $Src, '-Dist', $Dist, '-Payload', (Join-Path $W 'payload'), '-TargetDir', $TargetWin, '-Version', $bv)
-    Start-Lane 'linux' 'lane-linux.ps1' @('-Kind', 'linux', '-Src', $Src, '-Out', (Join-Path $W 'linux1'), '-Epoch', "$($S.Epoch)", '-Commit', $ref)
+    Start-Lane 'windows' 'lane-windows.ps1' @('-Src', $Src, '-Dist', $Dist, '-Payload', (Join-Path $W 'payload'), '-TargetDir', $TargetWin, '-Version', $bv, '-GeoDb', $S.GeoDb)
+    Start-Lane 'linux' 'lane-linux.ps1' @('-Kind', 'linux', '-Src', $Src, '-Out', (Join-Path $W 'linux1'), '-Epoch', "$($S.Epoch)", '-Commit', $ref, '-GeoDb', $S.GeoDb)
     Start-Lane 'hiveos' 'lane-linux.ps1' @('-Kind', 'hiveos', '-Src', $Src, '-Out', (Join-Path $W 'hiveos'), '-Epoch', "$($S.Epoch)", '-Version', $bv)
     # The test lane runs beside the builds; the "gate" step waits for it.
     if ($Mode -eq 'prewarm') { Start-Lane 'tests' 'lane-tests.ps1' @('-Src', $Src, '-TargetDir', $TargetTest, '-NoRun') }
@@ -483,8 +546,9 @@ $Step['commit'] = {
         Run -Exe cargo -Arguments @('test', '--locked', '-p', 'qubiqoin-core', '--test', 'ref_vectors') -Dir $Src | Out-Null
         Say '  specification vectors: ok'
         # Every test that freeze.py changes, by name (the whole suite runs in the
-        # test lane and must pass before the README says "launched").
-        $edited = @(
+        # test lane and must pass before the README says "launched"). A later
+        # release changes no test: the test lane covers it.
+        $edited = if ($IsRelease) { @() } else { @(
             @('-p', 'qubiqoin-core', '--test', 'chain', '--', 'network::'),
             @('-p', 'qubiqoin-light', '--lib', '--', 'not_launched'),
             @('-p', 'qubiqoind', '--lib', '--', 'mainnet'),
@@ -497,25 +561,32 @@ $Step['commit'] = {
             @('-p', 'qubiqoin-wallet-core', '--test', 'wallet', '--', 'gap_limit'),
             @('-p', 'qubiqoin-store', '--lib', '--', 'upstream::'),
             @('-p', 'qubiqoin-client', '--lib', '--', 'source::')
-        )
-        # One build of all of them first: cargo then compiles the packages in
-        # parallel instead of one after the other.
-        Run -Exe cargo -Arguments @('test', '--locked', '--no-run', '-p', 'qubiqoin-core', '-p', 'qubiqoin-light', '-p', 'qubiqoind', '-p', 'qubiqoin-miner',
-            '-p', 'qubiqoin-wallet', '-p', 'qubiqoin-walletd', '-p', 'qubiqoin-wallet-core', '-p', 'qubiqoin-store', '-p', 'qubiqoin-client',
-            '--lib', '--test', 'chain', '--test', 'node', '--test', 'miner', '--test', 'server', '--test', 'wallet') -Dir $Src | Out-Null
-        $n = 0
-        foreach ($e in $edited) {
-            $r = Run -Exe cargo -Arguments (@('test', '--locked') + $e) -Dir $Src
-            $k = ([regex]::Matches($r, '(?m)^test .* \.\.\. ok\s*$')).Count
-            if ($k -eq 0) { throw "no test matched: cargo test $($e -join ' ')" }
-            $n += $k
+        ) }
+        if ($edited.Count) {
+            # One build of all of them first: cargo then compiles the packages in
+            # parallel instead of one after the other.
+            Run -Exe cargo -Arguments @('test', '--locked', '--no-run', '-p', 'qubiqoin-core', '-p', 'qubiqoin-light', '-p', 'qubiqoind', '-p', 'qubiqoin-miner',
+                '-p', 'qubiqoin-wallet', '-p', 'qubiqoin-walletd', '-p', 'qubiqoin-wallet-core', '-p', 'qubiqoin-store', '-p', 'qubiqoin-client',
+                '--lib', '--test', 'chain', '--test', 'node', '--test', 'miner', '--test', 'server', '--test', 'wallet') -Dir $Src | Out-Null
+            $n = 0
+            foreach ($e in $edited) {
+                $r = Run -Exe cargo -Arguments (@('test', '--locked') + $e) -Dir $Src
+                $k = ([regex]::Matches($r, '(?m)^test .* \.\.\. ok\s*$')).Count
+                if ($k -eq 0) { throw "no test matched: cargo test $($e -join ' ')" }
+                $n += $k
+            }
+            Say "  the $n tests in the packages freeze.py edits that match its test names: ok"
         }
-        Say "  the $n tests in the packages freeze.py edits that match its test names: ok"
     } finally { Remove-Item Env:\CARGO_TARGET_DIR -ErrorAction SilentlyContinue }
     $add = @($S.FreezeFiles)
     if ($S.KeysUntracked) { $add += 'release-keys/production.pub', 'release-keys/root.pub' }
-    $msg = "Mainnet genesis frozen: Bitcoin block $($S.AnchorHeight), genesis $($S.Genesis.Substring(0, 16))"
-    $tagMsg = "QUBIQOIN ${V}: mainnet. Genesis $($S.Genesis), Bitcoin anchor $($S.AnchorHeight) $($S.AnchorHash)."
+    if ($IsRelease) {
+        $msg = "Release v${V}"
+        $tagMsg = "QUBIQOIN ${V}: mainnet release. Genesis $($S.Genesis)."
+    } else {
+        $msg = "Mainnet genesis frozen: Bitcoin block $($S.AnchorHeight), genesis $($S.Genesis.Substring(0, 16))"
+        $tagMsg = "QUBIQOIN ${V}: mainnet. Genesis $($S.Genesis), Bitcoin anchor $($S.AnchorHeight) $($S.AnchorHash)."
+    }
     $gitA = @('-C', $Src, '-c', 'core.autocrlf=false', '-c', 'core.eol=lf')
     $date = "@$($S.Epoch) +0000"
     Say "  commit and tag dated $date (GIT_AUTHOR_DATE and GIT_COMMITTER_DATE), the SOURCE_DATE_EPOCH of the builds"
@@ -523,15 +594,15 @@ $Step['commit'] = {
     try {
         # Resumable: a commit or tag made by an earlier attempt is not made again.
         $head = (GitSrc @('rev-parse', 'HEAD')).Trim()
-        if ($Mode -ne 'launch' -or $head -eq $S.Base) {
+        if (-not $Real -or $head -eq $S.Base) {
             Public git ($gitA + @('add', '--') + $add) | Out-Null
             Public git ($gitA + @('commit', '-m', $msg)) | Out-Null
         } else { Say "  the freeze commit exists already: $head" }
-        if ($Mode -ne 'launch' -or -not (GitSrc @('tag', '--list', "v$V"))) {
+        if (-not $Real -or -not (GitSrc @('tag', '--list', "v$V"))) {
             Public git ($gitA + @('tag', '-a', "v$V", '-m', $tagMsg)) | Out-Null
         }
     } finally { Remove-Item Env:\GIT_AUTHOR_DATE, Env:\GIT_COMMITTER_DATE -ErrorAction SilentlyContinue }
-    if ($Mode -eq 'launch') {
+    if ($Real) {
         $S.Commit = (GitSrc @('rev-parse', 'HEAD')).Trim()
         $ct = (GitSrc @('log', '-1', '--format=%ct')).Trim()
         if ($ct -ne "$($S.Epoch)") { throw "the commit time is $ct, not the builds' SOURCE_DATE_EPOCH $($S.Epoch)" }
@@ -539,9 +610,9 @@ $Step['commit'] = {
         if ($staged) { throw "the worktree is not clean after the commit: $staged" }
     }
     Public git ($gitA + @('push', 'origin', 'HEAD:refs/heads/main')) | Out-Null
-    $S.Pushed = ($Mode -eq 'launch'); Save-State
+    $S.Pushed = ($Real); Save-State
     Public git ($gitA + @('push', 'origin', "v$V")) | Out-Null
-    if ($Mode -ne 'launch') {
+    if (-not $Real) {
         $S.Commit = $S.Base
         $tagged = Run -Exe git -Arguments @('-C', $Q, 'ls-remote', 'origin', "refs/tags/v$V")
         if ($tagged) { throw "origin already has a tag v$V" }
@@ -558,10 +629,11 @@ $Step['wait'] = {
     $have = @(Get-ChildItem -File $Dist | ForEach-Object { $_.Name } | Sort-Object)
     if ((Compare-Object $have ($Assets | Sort-Object))) { throw "dist holds $($have -join ', '), not the five release files" }
     foreach ($a in $Assets) { $f = Get-Item (Join-Path $Dist $a); Say ("  {0,-44} {1,12:n0} bytes" -f $a, $f.Length) }
-    if (-not $SkipReproCheck) {
+    if (-not $SkipReproCheck -and -not $IsRelease) {
         # C.5, in the background: the Linux packages again, from nothing, compared in "readme".
+        Need @('GeoDb')
         $ref = if ($S.Contains('Commit') -and $S.Commit) { $S.Commit } else { $S.Base }
-        Start-Lane 'repro' 'lane-linux.ps1' @('-Kind', 'linux', '-Src', $Src, '-Out', (Join-Path $W 'linux2'), '-Epoch', "$($S.Epoch)", '-Commit', $ref, '-NoCache')
+        Start-Lane 'repro' 'lane-linux.ps1' @('-Kind', 'linux', '-Src', $Src, '-Out', (Join-Path $W 'linux2'), '-Epoch', "$($S.Epoch)", '-Commit', $ref, '-GeoDb', $S.GeoDb, '-NoCache')
     }
 }
 
@@ -650,7 +722,7 @@ $Step['manifest'] = {
     foreach ($f in 'SHA256SUMS', $ManifestName, "$ManifestName.sig") { $p = Join-Path $Dist $f; if (Test-Path $p) { Remove-Item -Force $p } }
     Run -Exe $Qr -Arguments @('sums', $Dist) | Out-Null
     $S.Sums = @(Get-Content (Join-Path $Dist 'SHA256SUMS') | ForEach-Object { [string] $_ })
-    if ($Mode -eq 'launch') {
+    if ($Real) {
         $S.SigningLog = Join-Path $SecretKeys 'qubiqoin-release.secret.signing-log'
         $S.Lifetime = 30
     } else {
@@ -662,11 +734,14 @@ $Step['manifest'] = {
         $S.Lifetime = 1
     }
     $S.Sequence = Get-NextSequence $S.SigningLog
-    $a = @('manifest', '--version', $V, '--network', 'mainnet', '--mandatory', 'false', '--notes-url', "https://github.com/$Repo/releases/tag/v$V",
-        '--min-supported', $V, '--sequence', "$($S.Sequence)", '--lifetime-days', "$($S.Lifetime)", '--out', (Join-Path $Dist $ManifestName))
+    $mand = if ($IsRelease -and $Mandatory) { 'true' } else { 'false' }
+    $minSup = if ($IsRelease) { $MinSupported } else { $V }
+    $a = @('manifest', '--version', $V, '--network', 'mainnet', '--mandatory', $mand, '--notes-url', "https://github.com/$Repo/releases/tag/v$V",
+        '--min-supported', $minSup, '--sequence', "$($S.Sequence)", '--lifetime-days', "$($S.Lifetime)", '--out', (Join-Path $Dist $ManifestName))
+    if ($IsRelease -and $Rollout) { $a += '--rollout', $Rollout }
     for ($i = 0; $i -lt 5; $i++) { $a += "$($Platforms[$i])=$(Join-Path $Dist $Assets[$i])" }
     $out = Run -Exe $Qr -Arguments $a
-    foreach ($want in @('network', 'mainnet'), @('product', 'wallet'), @('channel', 'stable'), @('version', $V), @('sequence', "$($S.Sequence)"), @('mandatory', 'false'), @('min-supported', $V)) {
+    foreach ($want in @('network', 'mainnet'), @('product', 'wallet'), @('channel', 'stable'), @('version', $V), @('sequence', "$($S.Sequence)"), @('mandatory', $mand), @('min-supported', $minSup)) {
         if ($out -notmatch "(?m)^\s+$([regex]::Escape($want[0]))\s+$([regex]::Escape($want[1]))\s*$") { throw "the manifest does not say $($want[0]) $($want[1])" }
     }
     if (@($out -split "`n" | Where-Object { $_ -match '^\s+asset ' }).Count -ne 5) { throw 'the manifest does not list five files' }
@@ -684,7 +759,7 @@ $Step['sign'] = {
     $result = Join-Path $W 'sign-result.txt'
     foreach ($f in $sig, $result) { if (Test-Path $f) { Remove-Item -Force $f } }
     $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $LaneDir 'sign-manifest.ps1'), '-Tool', $Qr, '-Manifest', $manifest, '-Out', $sig, '-Result', $result)
-    if ($Mode -ne 'launch') { $a += '-Log', $S.SigningLog }
+    if (-not $Real) { $a += '-Log', $S.SigningLog }
     Say '  signing in a console window of its own (sign-manifest.ps1); the passphrase never leaves that process'
     $p = Start-Process powershell -PassThru -Wait -ArgumentList (($a | ForEach-Object { Quote-Arg $_ }) -join ' ')
     if (-not (Test-Path $result)) { throw "the signing window wrote no result (status $($p.ExitCode))" }
@@ -707,7 +782,17 @@ $Step['sign'] = {
 $Step['notes'] = {
     Need @('Genesis', 'Sums')
     $t = [DateTimeOffset]::FromUnixTimeSeconds([long] $S.GenesisTime).ToString('yyyy-MM-dd HH:mm:ss')
-    $commit = if ($Mode -eq 'launch') { $S.Commit } else { '<the freeze commit>' }
+    $commit = if ($Real) { $S.Commit } else { '<the freeze commit>' }
+    $geoNote = if ($S.Contains('GeoMonth') -and $S.GeoMonth) {
+        "`n`n" + @"
+Country table of the DNA Map
+- The Windows packages and the Linux packages carry geo/dbip-country-lite.csv: the DB-IP "IP to Country Lite"
+  table of $($S.GeoMonth), unmodified, SHA-256 $($S.GeoSha256). It is licensed under CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/): IP Geolocation by DB-IP (https://db-ip.com). The desktop
+  wallet's DNA reads it once at start to count the DNA it observes per country (on Linux the node uses it
+  only when QUBIQOIN_GEO_DB points at it); no address is sent anywhere.
+"@
+    } else { '' }
     $notes = @"
 QUBIQOIN ${V}: mainnet
 
@@ -732,7 +817,7 @@ Files
 - qubiqoin-$V-linux-x86_64.tar.gz       the same for other Linux systems
 - qubiqoin-$V-hiveos-x64.tar.gz         Hive OS custom miner package
 - qubiqoin-mainnet.manifest, .sig        the signed manifest: names, sizes, SHA-256 and SHA3-256 of every file
-- SHA256SUMS                             checksums for comparing by eye (not signed)
+- SHA256SUMS                             checksums for comparing by eye (not signed)$geoNote
 
 Verify a download
   qubiqoin-release verify --public release-keys/production.pub \
@@ -751,6 +836,28 @@ Known limits
 - The Windows programs are not reproducible builds. The Linux packages are built to be reproducible; the
   byte-for-byte rebuild check is recorded in docs/evidence/mainnet-launch-record.md.
 "@
+    if ($IsRelease) {
+        # A later release: what changed first; the files, the check and the limits as at the launch.
+        $changes = (Get-Content -LiteralPath $NotesFile -Raw).Trim()
+        $how = if ($Mandatory) { 'This release is mandatory: every wallet and DNA installs it soon.' } elseif ($Rollout -eq 'immediate') { 'Wallets and DNAs with automatic updates install it at their next check.' } else { 'Wallets and DNAs with automatic updates install it in stages over the next 12 hours.' }
+        $plain = $notes -replace "`r`n", "`n"
+        $at = $plain.IndexOf("`nKeys`n")
+        if ($at -lt 0) { throw 'the notes template has no Keys section' }
+        $tail = $plain.Substring($at + 1)
+        $notes = @"
+QUBIQOIN ${V}
+
+What changed
+$changes
+
+Updating
+- $how
+- Installations older than $MinSupported must update.
+- Network: mainnet, genesis $($S.Genesis). Source: tag v$V, commit $commit.
+
+$tail
+"@
+    }
     $nf = Join-Path $W 'RELEASE-NOTES.md'
     [IO.File]::WriteAllText($nf, ($notes -replace "`r`n", "`n"))
     Copy-Item $nf (Join-Path $LogDir 'RELEASE-NOTES.md')
@@ -779,7 +886,7 @@ $Step['gate'] = {
         if (Select-String -Path $log -Pattern 'LANE FAILED' -Quiet) { Wait-TestLane }
         Say '  clippy passed; the workspace test suite goes on beside the publication and must pass before the README step (-FullTestGate waits for it here)'
     }
-    if ($WaitForCi -and $Mode -eq 'launch') {
+    if ($WaitForCi -and $Real) {
         Say "  waiting for CI on $($S.Commit)"
         while ($true) {
             $r = Run -Exe gh -Arguments @('run', 'list', '--repo', $Repo, '--commit', $S.Commit, '--json', 'workflowName,status,conclusion')
@@ -791,14 +898,14 @@ $Step['gate'] = {
             Start-Sleep -Seconds 60
         }
         Say '  CI green on the freeze commit'
-    } elseif ($Mode -eq 'launch') {
+    } elseif ($Real) {
         Say '  CI on the freeze commit is not awaited (-WaitForCi not given): it runs while the release is published'
     }
 }
 
 $Step['publish'] = {
     Need @('GhCreate', 'GhUpload', 'GhPublish')
-    if ($Mode -ne 'launch') {
+    if (-not $Real) {
         $existing = Run -Exe gh -Arguments @('release', 'view', "v$V", '--repo', $Repo, '--json', 'tagName') -AllowFail
         if ($script:LastCode -eq 0) { throw "GitHub already has a release v$V" }
         Say "  GitHub has no release v$V yet (good)"
@@ -813,7 +920,7 @@ $Step['publish'] = {
     }
     Public gh ([string[]] $S.GhCreate) | Out-Null
     Public gh ([string[]] $S.GhUpload) | Out-Null
-    if ($Mode -eq 'launch') {
+    if ($Real) {
         # PowerShell names ignore case: this must not be called $assets, which is $Assets.
         $listed = Run -Exe gh -Arguments @('release', 'view', "v$V", '--repo', $Repo, '--json', 'assets', '--jq', '.assets[] | [.name, .size] | @tsv')
         foreach ($x in @($Assets) + @('SHA256SUMS', $ManifestName, "$ManifestName.sig")) {
@@ -826,7 +933,7 @@ $Step['publish'] = {
     # F.4 and F.5: back from GitHub, verified as a user would.
     $back = Join-Path $W 'check\github'
     Public gh @('release', 'download', "v$V", '--repo', $Repo, '--dir', $back) | Out-Null
-    if ($Mode -eq 'launch') {
+    if ($Real) {
         $va = @('verify', '--public', (Join-Path $Src 'release-keys\production.pub'), '--expect-fingerprint', $FP_RELEASE, '--manifest', (Join-Path $back $ManifestName), '--sig', (Join-Path $back "$ManifestName.sig"))
         foreach ($x in $Assets) { $va += '--asset', (Join-Path $back $x) }
         Run -Exe $Qr -Arguments $va | Out-Null
@@ -837,18 +944,18 @@ $Step['publish'] = {
 }
 
 $Step['seed'] = {
-    $deb = if ($Mode -eq 'launch') { Join-Path $W "check\github\qubiqoin_${V}_amd64.deb" } else { Join-Path $Dist "qubiqoin_${V}_amd64.deb" }
+    $deb = if ($Real) { Join-Path $W "check\github\qubiqoin_${V}_amd64.deb" } else { Join-Path $Dist "qubiqoin_${V}_amd64.deb" }
     $sha = Sha256 $deb
     if (-not ($S.Sums -match "^$sha  qubiqoin_${V}_amd64\.deb$")) { throw 'the .deb does not have the hash of SHA256SUMS' }
     $S.DebSha = $sha
-    if ($Mode -ne 'launch') {
+    if (-not $Real) {
         $now = Run -Exe ssh -Arguments @('-n', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', $SshHost, "systemctl is-active qubiqoind 2>/dev/null; ss -tlnH 'sport = :40333' | wc -l; test -d /var/www/qubiqoin-updates && echo mirror-dir-present || echo mirror-dir-missing") -AllowFail
         Say "  seed host now (read-only): $(($now -split "`n" | ForEach-Object { $_.Trim() }) -join ', ')"
     }
     Public scp @($deb, (Join-Path $Src 'deploy\server\04-node.sh'), "${SshHost}:/root/") | Out-Null
     # Public also emits its "RUN:" line: one string, so -match and -notmatch answer true or false.
     $out = (Public ssh @('-n', $SshHost, "tr -d '\r' < /root/04-node.sh > /root/04-node.lf.sh && PUBLIC_API=on bash /root/04-node.lf.sh /root/qubiqoin_${V}_amd64.deb mainnet $sha")) -join "`n"
-    if ($Mode -eq 'launch') {
+    if ($Real) {
         if ($out -match '(?m)^FAIL ') { throw '04-node.sh reported a FAIL line' }
         if ($out -notmatch 'public API mode: --public-api --trusted-proxy 127.0.0.1') { throw '04-node.sh did not run in public API mode' }
         $info = (Run -Exe ssh -Arguments @('-n', $SshHost, 'curl -s http://127.0.0.1:40334/v1/info')) | ConvertFrom-Json
@@ -857,6 +964,12 @@ $Step['seed'] = {
         $S.SeedUpUtc = [DateTimeOffset]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
         Say "  seed1 runs mainnet $($S.Genesis.Substring(0, 16))..., height $($info.height), public API on; P2P 40333 reachable"
     }
+    if ($IsRelease) {
+        # The network map's country table (05-geo.sh is idempotent; it restarts the node only if its settings lacked the table).
+        Public scp @((Join-Path $Src 'deploy\server\05-geo.sh'), "${SshHost}:/root/") | Out-Null
+        $geo = (Public ssh @('-n', $SshHost, "tr -d '\r' < /root/05-geo.sh > /root/05-geo.lf.sh && bash /root/05-geo.lf.sh")) -join "`n"
+        if ($Real -and $geo -notmatch '"geography":"country"') { throw "05-geo.sh did not leave the network map with countries: $geo" }
+    }
 }
 
 $Step['mirror'] = {
@@ -864,7 +977,7 @@ $Step['mirror'] = {
     Public ssh @('-n', $SshHost, "install -d -m 755 $dir") | Out-Null
     Public scp (@($Assets | ForEach-Object { Join-Path $Dist $_ }) + "${SshHost}:$dir/") | Out-Null
     $sums = (Public ssh @('-n', $SshHost, "cd $dir && chmod 644 * && sha256sum *")) -join "`n"
-    if ($Mode -eq 'launch') {
+    if ($Real) {
         foreach ($line in $S.Sums) { if ($sums -notmatch [regex]::Escape($line)) { throw "the mirror's file differs: $line" } }
     }
     Public scp @((Join-Path $Dist $ManifestName), "${SshHost}:/var/www/qubiqoin-updates/mainnet/latest.manifest.new") | Out-Null
@@ -900,7 +1013,7 @@ $Step['website'] = {
     Copy-Item (Join-Path $Dist $ManifestName), (Join-Path $Dist "$ManifestName.sig") $rd -Force
     Public scp @($tgz, $caddy, (Join-Path $Src 'deploy\server\03-web.sh'), "${SshHost}:/root/") | Out-Null
     Public ssh @('-n', $SshHost, "tr -d '\r' < /root/03-web.sh > /root/03-web.lf.sh && bash /root/03-web.lf.sh /root/qubiqoin-sites.tar.gz /root/Caddyfile") | Out-Null
-    if ($Mode -eq 'launch') {
+    if ($Real) {
         foreach ($u in 'https://qubiqoin.com/', 'https://qubiqoin.org/') { $code = (& curl.exe -s -o NUL -w '%{http_code}' $u); if ($code -ne '200') { throw "$u answers $code" } }
         $mm = Join-Path $W 'check\mirror.manifest'; $ms = "$mm.sig"; $mx = Join-Path $W 'check\mirror-setup.exe'
         Run -Exe curl.exe -Arguments @('-fsS', '-o', $mm, 'https://updates.qubiqoin.org/mainnet/latest.manifest') | Out-Null
@@ -943,7 +1056,7 @@ $Step['readme'] = {
     Public git ($gitA + @('add', '--', 'README.md', 'docs/evidence/mainnet-launch-record.md', "website/data/release/$ManifestName", "website/data/release/$ManifestName.sig")) | Out-Null
     Public git ($gitA + @('commit', '-m', "Mainnet launched: release v$V, genesis $($S.Genesis.Substring(0, 16))")) | Out-Null
     Public git ($gitA + @('push', 'origin', 'HEAD:refs/heads/main')) | Out-Null
-    if ($Mode -eq 'launch') {
+    if ($Real) {
         Run -Exe git -Arguments @('-C', $Q, 'fetch', 'origin') | Out-Null
         $dirty = Run -Exe git -Arguments @('-C', $Q, 'status', '--porcelain')
         if (-not $dirty) { Run -Exe git -Arguments @('-C', $Q, 'merge', '--ff-only', 'origin/main') | Out-Null; Say "  $Q fast-forwarded to origin/main" }
@@ -951,7 +1064,44 @@ $Step['readme'] = {
     }
 }
 
+$Step['record'] = {
+    if (Get-LaneProcess 'tests') { Say '  waiting for the workspace test suite of the release tree' }
+    Wait-TestLane
+    $gitA = @('-C', $Src, '-c', 'core.autocrlf=false', '-c', 'core.eol=lf')
+    # Others may have pushed since the release commit: the record goes on top of origin/main.
+    Public git ($gitA + @('fetch', 'origin', 'main')) | Out-Null
+    Public git ($gitA + @('merge', '--ff-only', 'origin/main')) | Out-Null
+    Public git ($gitA + @('add', '--', "website/data/release/$ManifestName", "website/data/release/$ManifestName.sig")) | Out-Null
+    Public git ($gitA + @('commit', '-m', "Release v$V published: manifest sequence $($S.Sequence)")) | Out-Null
+    Public git ($gitA + @('push', 'origin', 'HEAD:refs/heads/main')) | Out-Null
+    if ($Real) {
+        Run -Exe git -Arguments @('-C', $Q, 'fetch', 'origin') | Out-Null
+        $dirty = Run -Exe git -Arguments @('-C', $Q, 'status', '--porcelain', '--untracked-files=no')
+        if (-not $dirty) { Run -Exe git -Arguments @('-C', $Q, 'merge', '--ff-only', 'origin/main') | Out-Null; Say "  $Q fast-forwarded to origin/main" }
+        else { Say "  $Q has local changes: run 'git pull --ff-only' there when they are committed" }
+    }
+    Say "  the site's release data records v$V (sequence $($S.Sequence))"
+}
+
 $Step['handover'] = {
+    if ($IsRelease) {
+        if ($Mode -eq 'releasedry') {
+            $sig = Join-Path $Dist "$ManifestName.sig"
+            if (Test-Path $sig) { Remove-Item -Force $sig; Say "  dry-run signature deleted: $sig" }
+            foreach ($f in (Join-Path $Src "website\data\release\$ManifestName.sig")) { if (Test-Path $f) { Remove-Item -Force $f } }
+            if ($S.Contains('SigningLog') -and (Test-Path $S.SigningLog)) { Copy-Item $S.SigningLog (Join-Path $LogDir 'dryrun.signing-log') }
+            Stop-Lanes @($S.Lanes.Keys)
+            Run -Exe git -Arguments @('-C', $Q, 'worktree', 'remove', '--force', $Src) | Out-Null
+            Run -Exe git -Arguments @('-C', $Q, 'worktree', 'prune') | Out-Null
+            foreach ($d in 'linux1', 'hiveos', 'payload', 'site', 'check', 'dist') { $p = Join-Path $W $d; if (Test-Path $p) { Remove-Item -Recurse -Force $p } }
+            Say "  worktree $Src removed; build output in $W removed (caches in $Cache kept)"
+        } else {
+            $how = if ($Mandatory) { 'mandatory: every installation soon' } elseif ($Rollout -eq 'immediate') { 'every installation at its next check' } else { 'in stages: 1 % now, everybody after 12 hours' }
+            Say "  v$V is published on GitHub and the update mirror (sequence $($S.Sequence)); automatic updates: $how"
+            Say "  check later: https://api.github.com/repos/$Repo/releases/latest, https://updates.qubiqoin.org/mainnet/latest.manifest, and a wallet's Settings, updates"
+        }
+        return
+    }
     if ($Mode -eq 'prewarm') {
         Run -Exe git -Arguments @('-C', $Q, 'worktree', 'remove', '--force', $Src) | Out-Null
         Say "  caches warm in $Cache (target-win, target-test) and in Docker's build cache; worktree removed"
@@ -986,7 +1136,7 @@ CHECKS AFTER THE FIRST BLOCK (runbook H.6, H.7):
    Then the watch loop of runbook I.1 for 24 hours.
 "@
     $guide | Set-Content (Join-Path $LogDir 'first-block.txt') -Encoding utf8
-    if ($Mode -eq 'dryrun') {
+    if ($Mode -in 'dryrun', 'releasedry') {
         # Nothing of the dry run may be mistaken for a release.
         $sig = Join-Path $Dist "$ManifestName.sig"
         if (Test-Path $sig) {
@@ -1001,7 +1151,7 @@ CHECKS AFTER THE FIRST BLOCK (runbook H.6, H.7):
         Stop-Lanes @($S.Lanes.Keys)
         Run -Exe git -Arguments @('-C', $Q, 'worktree', 'remove', '--force', $Src) | Out-Null
         Run -Exe git -Arguments @('-C', $Q, 'worktree', 'prune') | Out-Null
-        foreach ($d in 'linux1', 'linux2', 'hiveos', 'payload', 'site', 'check', 'dist') { $p = Join-Path $W $d; if (Test-Path $p) { Remove-Item -Recurse -Force $p } }
+        foreach ($d in 'linux1', 'linux2', 'hiveos', 'payload', 'geo', 'site', 'check', 'dist') { $p = Join-Path $W $d; if (Test-Path $p) { Remove-Item -Recurse -Force $p } }
         Say "  worktree $Src removed; build output in $W removed (caches in $Cache kept)"
     } else {
         Write-Output ''
@@ -1012,7 +1162,8 @@ CHECKS AFTER THE FIRST BLOCK (runbook H.6, H.7):
 # ------------------------------------------------------------------ run
 $startAt = if ($From) { [array]::IndexOf($AllSteps, $From) } else { 0 }
 $total = [Diagnostics.Stopwatch]::StartNew()
-Say "QUBIQOIN launch.ps1 -$(if ($Launch) { 'Launch' } elseif ($DryRun) { 'DryRun' } else { 'Prewarm' }), version $V, $([DateTimeOffset]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')); logs: $LogDir"
+$modeFlag = switch ($Mode) { 'launch' { 'Launch' } 'dryrun' { 'DryRun' } 'release' { 'Release' } 'releasedry' { 'ReleaseDryRun' } default { 'Prewarm' } }
+Say "QUBIQOIN launch.ps1 -$modeFlag, version $V, $([DateTimeOffset]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')); logs: $LogDir"
 for ($i = $startAt; $i -lt $AllSteps.Count; $i++) {
     $name = $AllSteps[$i]
     $script:StepLog = Join-Path $LogDir ('{0:d2}-{1}.log' -f ($i + 1), $name)
@@ -1034,7 +1185,14 @@ for ($i = $startAt; $i -lt $AllSteps.Count; $i++) {
             $at = 'start'
         }
         Save-State
-        $resume = if ($Launch) { "tools\dev\launch.ps1 -Launch -Confirm $Phrase -From $at" } elseif ($DryRun) { "tools\dev\launch.ps1 -DryRun -From $at" } else { "tools\dev\launch.ps1 -Prewarm -From $at" }
+        $extra = if ($IsRelease) { " -Version $V -NotesFile `"$NotesFile`"$(if ($Mandatory) { ' -Mandatory' })$(if ($Rollout) { " -Rollout $Rollout" }) -MinSupported $MinSupported" } else { '' }
+        $resume = switch ($Mode) {
+            'launch' { "tools\dev\launch.ps1 -Launch -Confirm $Phrase -From $at" }
+            'release' { "tools\dev\launch.ps1 -Release -Confirm $Phrase$extra -From $at" }
+            'releasedry' { "tools\dev\launch.ps1 -ReleaseDryRun$extra -From $at" }
+            'dryrun' { "tools\dev\launch.ps1 -DryRun -From $at" }
+            default { "tools\dev\launch.ps1 -Prewarm -From $at" }
+        }
         Say ''
         Say "STOPPED at step '$name' after $secs s: $msg"
         Say "Log: $(Join-Path $LogDir ('{0:d2}-{1}.log' -f ($i + 1), $name))"

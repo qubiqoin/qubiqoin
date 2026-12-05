@@ -9,7 +9,7 @@ use eframe::egui::{
     self, Align2, Color32, FontId, Pos2, Rect, Rounding, Sense, Shape, Stroke, Vec2, pos2, vec2,
 };
 use std::f32::consts::TAU;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
@@ -29,7 +29,15 @@ pub struct Config {
     pub icon_png: &'static [u8],
     /// Creates the system interface on the worker thread.
     pub system: fn() -> Box<dyn System>,
+    /// Folders the window does not install into (`install::system_folders`).
+    pub system_folders: Vec<install::SystemFolder>,
+    /// Where Windows says the wallet is installed already, if anywhere.
+    pub registered: Option<PathBuf>,
 }
+
+/// The result of the folder picker, once it is closed: `Some(None)` when
+/// the person cancelled.
+type Picked = Arc<Mutex<Option<Option<PathBuf>>>>;
 
 #[derive(PartialEq, Clone, Copy)]
 enum Screen {
@@ -53,6 +61,14 @@ struct App {
     done_at: f64,
     logo: Option<egui::TextureHandle>,
     error: String,
+    /// The wallet data folder, never a program folder.
+    data_dir: Option<PathBuf>,
+    /// The last check of the folder in the field, and the text it checked.
+    choice: Option<Result<install::Choice, String>>,
+    checked: String,
+    edited_at: f64,
+    /// The folder picker while it is open.
+    picking: Option<Picked>,
 }
 
 /// Decodes a PNG to RGBA. `None` for anything that is not a usable picture,
@@ -145,14 +161,109 @@ impl App {
             done_at: 0.0,
             logo,
             error: String::new(),
+            data_dir: (config.system)().data_dir(),
+            choice: None,
+            checked: String::new(),
+            edited_at: 0.0,
+            picking: None,
             config,
+        }
+    }
+
+    /// Checks the folder in the field and keeps the answer for the window.
+    /// `try_write` only when the person acts (Install, a folder picked): it
+    /// creates and removes a small file.
+    fn check_folder(&mut self, try_write: bool) -> Option<install::Choice> {
+        let chosen = PathBuf::from(self.path_text.trim());
+        let result = install::check_choice(
+            &chosen,
+            self.data_dir.as_deref(),
+            &self.config.system_folders,
+            try_write,
+        );
+        self.checked = self.path_text.clone();
+        let accepted = result.as_ref().ok().cloned();
+        self.choice = Some(result);
+        accepted
+    }
+
+    /// What the window says under the folder, and whether it is a refusal.
+    fn folder_note(&self) -> Option<(String, bool)> {
+        let note = match self.choice.as_ref()? {
+            Err(why) => return Some((why.clone(), true)),
+            Ok(c) if c.existing => format!(
+                "{PRODUCT_NAME} is installed here: it is updated in place. Your wallets are \
+                 not in this folder and stay as they are."
+            ),
+            Ok(c) if c.dir != Path::new(self.path_text.trim()) => format!(
+                "That folder holds other files, so the programs go into a new folder inside \
+                 it: {}",
+                c.dir.display()
+            ),
+            Ok(_) => {
+                "The programs go into this folder; only your account can change them.".to_string()
+            }
+        };
+        let elsewhere = self.config.registered.as_ref().filter(|r| {
+            install::is_ours(r)
+                && self
+                    .choice
+                    .as_ref()
+                    .and_then(|c| c.as_ref().ok())
+                    .is_some_and(|c| !c.dir.as_os_str().eq_ignore_ascii_case(r.as_os_str()))
+        });
+        Some(match elsewhere {
+            Some(r) => (
+                format!(
+                    "{note} {PRODUCT_NAME} is also installed in {}; that copy stays, and \
+                     Windows will list the new one.",
+                    r.display()
+                ),
+                false,
+            ),
+            None => (note, false),
+        })
+    }
+
+    /// Opens Windows' folder picker on a thread of its own.
+    #[cfg(windows)]
+    fn browse(&mut self) {
+        if self.picking.is_some() {
+            return;
+        }
+        let owner = crate::windows::active_window();
+        let start = PathBuf::from(self.path_text.trim());
+        let slot: Picked = Arc::new(Mutex::new(None));
+        let done = slot.clone();
+        std::thread::spawn(move || {
+            let picked = crate::windows::pick_folder(owner, &start);
+            *done.lock().unwrap_or_else(|e| e.into_inner()) = Some(picked);
+        });
+        self.picking = Some(slot);
+    }
+
+    /// Takes the folder the picker returned, if it has been closed.
+    fn take_picked(&mut self) {
+        let Some(slot) = &self.picking else {
+            return;
+        };
+        let Some(picked) = slot.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+            return;
+        };
+        self.picking = None;
+        if let Some(dir) = picked {
+            self.path_text = dir.display().to_string();
+            self.check_folder(true);
         }
     }
 
     fn start(&mut self) {
         self.opts.dir = PathBuf::from(self.path_text.trim());
         if !self.config.uninstall {
-            self.opts.dir = install::install_dir(&self.opts.dir);
+            let Some(choice) = self.check_folder(true) else {
+                return;
+            };
+            self.opts.dir = choice.dir;
             self.path_text = self.opts.dir.display().to_string();
         }
         self.screen = Screen::Working;
@@ -435,7 +546,7 @@ impl eframe::App for App {
 
                 match self.screen {
                     Screen::Welcome => {
-                        let y = full.top() + 290.0;
+                        let y = full.top() + if uninstall { 290.0 } else { 280.0 };
                         if uninstall {
                             p.text(
                                 pos2(x, y),
@@ -459,49 +570,105 @@ impl eframe::App for App {
                                 FontId::proportional(13.0),
                                 rgb(pal.text_tertiary),
                             );
-                            let field = Rect::from_min_size(pos2(x, y + 20.0), vec2(400.0, 36.0));
+                            self.take_picked();
+                            // A folder that was typed is checked once typing pauses,
+                            // without writing anything.
+                            if self.path_text != self.checked
+                                && self.picking.is_none()
+                                && now - self.edited_at > 0.35
+                            {
+                                self.check_folder(false);
+                            }
+                            let refused = matches!(self.choice, Some(Err(_)));
+                            let browse_w = if cfg!(windows) { 100.0 } else { 0.0 };
+                            let field = Rect::from_min_size(
+                                pos2(x, y + 20.0),
+                                vec2(400.0 - browse_w, 36.0),
+                            );
                             p.rect_filled(field, Rounding::same(8.0), rgb(pal.bg_field));
                             p.rect_stroke(
                                 field,
                                 Rounding::same(8.0),
-                                st(1.0, rgb(pal.line_strong)),
+                                st(
+                                    1.0,
+                                    rgb(if refused {
+                                        pal.status_error
+                                    } else {
+                                        pal.line_strong
+                                    }),
+                                ),
                             );
-                            ui.put(
+                            let edit = ui.put(
                                 field.shrink2(vec2(10.0, 6.0)),
                                 egui::TextEdit::singleline(&mut self.path_text)
                                     .frame(false)
                                     .text_color(rgb(pal.text_primary))
                                     .font(FontId::proportional(14.0)),
                             );
+                            if edit.changed() {
+                                self.edited_at = now;
+                            }
+                            #[cfg(windows)]
+                            {
+                                let b = Rect::from_min_size(
+                                    pos2(field.right() + 8.0, y + 20.0),
+                                    vec2(browse_w - 8.0, 36.0),
+                                );
+                                let label = if self.picking.is_some() {
+                                    "Choosing"
+                                } else {
+                                    "Browse"
+                                };
+                                if button(ui, &pal, b, label, false) {
+                                    self.browse();
+                                }
+                            }
+                            if let Some((note, bad)) = self.folder_note() {
+                                let colour = if bad {
+                                    pal.status_error
+                                } else {
+                                    pal.text_tertiary
+                                };
+                                let galley = ui.fonts(|f| {
+                                    f.layout(note, FontId::proportional(12.5), rgb(colour), 400.0)
+                                });
+                                p.galley(pos2(x, y + 64.0), galley, rgb(colour));
+                            }
                             checkbox(
                                 ui,
                                 &pal,
-                                pos2(x, y + 70.0),
+                                pos2(x, y + 124.0),
                                 "Desktop shortcut",
                                 &mut self.opts.desktop,
                             );
                             checkbox(
                                 ui,
                                 &pal,
-                                pos2(x, y + 100.0),
+                                pos2(x, y + 152.0),
                                 "Start menu entry",
                                 &mut self.opts.start_menu,
                             );
                             checkbox(
                                 ui,
                                 &pal,
-                                pos2(x, y + 130.0),
+                                pos2(x, y + 180.0),
                                 "Launch the wallet when finished",
                                 &mut self.launch,
                             );
                         }
-                        let b = Rect::from_min_size(pos2(x, full.top() + 470.0), vec2(190.0, 48.0));
+                        let (button_y, footer_y) = if uninstall {
+                            (470.0, 540.0)
+                        } else {
+                            (500.0, 562.0)
+                        };
+                        let b =
+                            Rect::from_min_size(pos2(x, full.top() + button_y), vec2(190.0, 48.0));
                         let label = if uninstall { "Uninstall" } else { "Install" };
-                        if button(ui, &pal, b, label, true) {
+                        if button(ui, &pal, b, label, true) && self.picking.is_none() {
                             self.start();
                         }
                         p.text(
-                            pos2(x, full.top() + 540.0),
+                            pos2(x, full.top() + footer_y),
                             Align2::LEFT_TOP,
                             "Open source · MIT or Apache-2.0 · no account, no telemetry",
                             FontId::proportional(12.5),

@@ -221,27 +221,76 @@ async fn asset(req: Request) -> Response {
 // State
 // ---------------------------------------------------------------------------
 
-fn net_state_text(state: &str, inbound: u64, outbound: u64) -> (&'static str, String) {
+/// Tone, short word and sentence for the network state the DNA reports
+/// (`/v1/node/self`, `state`).
+fn net_state_text(
+    state: &str,
+    inbound: u64,
+    outbound: u64,
+) -> (&'static str, &'static str, String) {
     let n = inbound + outbound;
     match state {
         "Connected" => (
             "ok",
+            "Connected",
             format!("Connected: {n} DNA connected ({outbound} outgoing, {inbound} incoming)."),
         ),
+        // Fewer outgoing connections than a DNA aims for. In a young network
+        // that is the normal case: few DNAs accept connections yet (most run
+        // at home, behind a router), so a new DNA often has only the seed
+        // node. Nothing is wrong, and nothing is less verified.
         "Degraded" => (
-            "warn",
-            format!("Connected to {n} DNA; looking for more outgoing connections."),
+            "info",
+            "Connected, looking for more",
+            format!(
+                "Connected to {n} DNA and looking for more. That is normal while the network is \
+                 young: few DNAs accept connections yet, most run at home behind a router. Your \
+                 DNA checks every block itself."
+            ),
         ),
-        "Bootstrapping" => ("info", "Searching for peers: no other DNA found yet.".into()),
+        "Bootstrapping" => (
+            "info",
+            "Connecting",
+            "Searching for peers: no other DNA found yet.".into(),
+        ),
         "Isolated" => (
             "warn",
+            "No connection",
             "Every peer was lost. Searching for peers again.".into(),
         ),
         "PartitionSuspected" => (
             "bad",
+            "Possibly cut off",
             "Your DNA suspects it is cut off from part of the network: the chain has not advanced for longer than normal. It is looking for new peers.".into(),
         ),
-        _ => ("info", "The state of the network connection is not known yet.".into()),
+        _ => (
+            "info",
+            "Connecting",
+            "The state of the network connection is not known yet.".into(),
+        ),
+    }
+}
+
+#[cfg(test)]
+mod net_state_tests {
+    use super::net_state_text;
+
+    /// One outgoing connection, to the seed node, is how a new DNA starts on
+    /// a young network: said calmly, as information, not as a warning.
+    #[test]
+    fn few_connections_are_explained_calmly() {
+        let (tone, word, text) = net_state_text("Degraded", 0, 1);
+        assert_eq!((tone, word), ("info", "Connected, looking for more"));
+        assert!(
+            text.starts_with("Connected to 1 DNA and looking for more."),
+            "{text}"
+        );
+        for words in ["normal", "behind a router", "checks every block itself"] {
+            assert!(text.contains(words), "{words}: {text}");
+        }
+        assert_eq!(net_state_text("Connected", 2, 8).0, "ok");
+        assert_eq!(net_state_text("PartitionSuspected", 0, 3).0, "bad");
+        assert_eq!(net_state_text("", 0, 0).1, "Connecting");
     }
 }
 
@@ -337,12 +386,12 @@ fn chain_json(app: &App) -> Value {
                 "text": format!("Reconnecting to your DNA (attempt {}).", c.failures.max(1)),
             }),
             DnaPhase::Running => {
-                let (tone, text) = net_state_text(
+                let (tone, word, text) = net_state_text(
                     c.node_self["state"].as_str().unwrap_or(""),
                     c.node_self["inbound"].as_u64().unwrap_or(0),
                     c.node_self["outbound"].as_u64().unwrap_or(0),
                 );
-                json!({"tone": tone, "text": text})
+                json!({"tone": tone, "word": word, "text": text})
             }
         }
     } else if c.reachable {
@@ -1700,6 +1749,11 @@ fn clean_peers(v: &Value) -> Vec<Value> {
         .collect()
 }
 
+/// The DNA Map for the page. Geography is never per node: a node entry
+/// carries no country and no position, whatever the DNA sends. Only counts
+/// per country leave here, each at the centre of its country in whole
+/// degrees (docs/spec/api.md, section 8), with the credit of the source of
+/// the country table.
 fn clean_netmap(v: &Value) -> Value {
     let c = |x: &Value, n: usize| x.as_str().map(|s| crate::chain::clean_text(s, n));
     let nodes: Vec<Value> = v["nodes"]
@@ -1714,19 +1768,42 @@ fn clean_netmap(v: &Value) -> Value {
                 "id": c(&n["id"], 12),
                 "kind": c(&n["kind"], 12),
                 "version": c(&n["version"], 40),
-                "country": c(&n["country"], 3),
-                "lat": n["lat"].as_f64().filter(|x| (-90.0..=90.0).contains(x)),
-                "lon": n["lon"].as_f64().filter(|x| (-180.0..=180.0).contains(x)),
                 "state": c(&n["state"], 12),
                 "last_seen": n["last_seen"].as_u64(),
             })
         })
         .collect();
+    let geo = v["geography"].as_str() == Some("country");
+    let countries: Vec<Value> = if geo {
+        v["countries"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+            .iter()
+            .filter_map(|x| {
+                let code = x["country"]
+                    .as_str()
+                    .filter(|s| s.len() == 2 && s.bytes().all(|b| b.is_ascii_uppercase()))?;
+                let nodes = x["nodes"].as_u64().filter(|&n| n > 0)?;
+                // Whole degrees on the globe, or no position at all.
+                let lat = x["lat"].as_i64().filter(|d| (-90..=90).contains(d));
+                let lon = x["lon"].as_i64().filter(|d| (-180..=180).contains(d));
+                let (lat, lon) = lat.zip(lon).unzip();
+                Some(json!({"country": code, "lat": lat, "lon": lon, "nodes": nodes}))
+            })
+            .take(300)
+            .collect()
+    } else {
+        Vec::new()
+    };
     json!({
         "nodes": nodes,
         "nodes_total": v["nodes_total"].as_u64(),
         "observer": c(&v["observer"], 400),
         "at": v["at"].as_u64(),
+        "geography": if geo { "country" } else { "none" },
+        "geography_attribution": if geo { c(&v["geography_attribution"], 200) } else { None },
+        "countries": countries,
     })
 }
 
@@ -2108,4 +2185,65 @@ pub fn router(app: Arc<App>) -> Router {
 pub fn same_origin(app: &App, url: &str) -> bool {
     let origin = app.origin.lock().clone();
     !origin.is_empty() && (url == origin || url.starts_with(&format!("{origin}/")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_map_carries_country_counts_and_their_credit_never_a_place_of_a_node() {
+        let from_dna = json!({
+            "at": 1_765_000_800u64,
+            "nodes_total": 5,
+            "observer": "What one node observes.",
+            "geography": "country",
+            "geography_attribution": "IP Geolocation by DB-IP (https://db-ip.com)\u{7}",
+            "nodes": [
+                // Whatever a DNA sends, a node keeps no country and no position.
+                {"id": "0011223344556677", "kind": "full", "version": "qubiqoind/1.0.1",
+                 "country": "DE", "lat": 51.2, "lon": 10.4, "state": "connected", "last_seen": 1_765_000_800u64},
+            ],
+            "countries": [
+                {"country": "DE", "lat": 51, "lon": 10, "nodes": 3},
+                {"country": "XK", "lat": null, "lon": null, "nodes": 1},
+                {"country": "US", "lat": 37, "lon": 500, "nodes": 1},
+                {"country": "de", "lat": 1, "lon": 1, "nodes": 1},
+                {"country": "FR", "lat": 46, "lon": 2, "nodes": 0},
+                {"country": "NL", "lat": 52.4, "lon": 5, "nodes": 2},
+            ],
+        });
+        let m = clean_netmap(&from_dna);
+        assert_eq!(m["geography"], "country");
+        assert_eq!(
+            m["geography_attribution"],
+            "IP Geolocation by DB-IP (https://db-ip.com)"
+        );
+        let node = m["nodes"][0].as_object().unwrap();
+        for gone in ["country", "lat", "lon"] {
+            assert!(!node.contains_key(gone), "{gone}");
+        }
+        assert_eq!(node["id"], "001122334455");
+        assert_eq!(
+            m["countries"],
+            json!([
+                {"country": "DE", "lat": 51, "lon": 10, "nodes": 3},
+                {"country": "XK", "lat": null, "lon": null, "nodes": 1},
+                // A centre off the globe, or not in whole degrees, is no centre.
+                {"country": "US", "lat": null, "lon": null, "nodes": 1},
+                {"country": "NL", "lat": null, "lon": null, "nodes": 2},
+            ])
+        );
+
+        // A DNA without a table: no geography, whatever else it sends.
+        let mut none = from_dna.clone();
+        none["geography"] = json!("none");
+        let m = clean_netmap(&none);
+        assert_eq!(m["geography"], "none");
+        assert_eq!(m["geography_attribution"], Value::Null);
+        assert_eq!(m["countries"], json!([]));
+        let m = clean_netmap(&json!({"nodes": []}));
+        assert_eq!(m["geography"], "none");
+        assert_eq!(m["countries"], json!([]));
+    }
 }

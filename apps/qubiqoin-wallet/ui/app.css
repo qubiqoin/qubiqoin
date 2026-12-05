@@ -269,6 +269,9 @@ tr.clickable:hover td { background: var(--bg-hover); }
 .map-node { fill: var(--accent); stroke: var(--bg-card); stroke-width: 1.5; }
 .map-node.stale { fill: var(--status-warning); }
 .map-node.offline { fill: var(--text-tertiary); }
+.map-halo { fill: var(--accent); opacity: .18; }
+.map-count text { fill: var(--bg-card); font-size: 9px; font-weight: 700; pointer-events: none; }
+.map-credit { margin-top: 4px; }
 .map-note { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-5); text-align: center; pointer-events: none; }
 .map-note div { max-width: 44ch; padding: 12px 16px; border-radius: var(--radius); background: var(--bg-pop); border: 1px solid var(--line-mid); box-shadow: var(--shadow-card); display: grid; gap: 4px; font-size: var(--fs-md); color: var(--text-secondary); }
 .map-note b { color: var(--text-primary); }
@@ -310,17 +313,208 @@ html[data-fx="low"] .modal-card, html[data-fx="low"] .modal-backdrop { animation
 .toast.ok .ic { color: var(--status-success); }
 .toast .ic { flex: none; margin-top: 1px; }
 
-/* ---- Splash stages ---- */
-.splash-stages { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; width: 100%; text-align: left; font: 500 13px/1.4 var(--font-sans); color: var(--text-tertiary); }
-.splash-stages li { display: flex; align-items: center; gap: 8px; }
-.splash-stages li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--line-strong); flex: none; }
+/* ---- Start-up screen ----
+   The wallet's own splash on top of the shared loader (qbq-loader.css keeps placement, status
+   line, bar and the QbqLoader API). A qubit on its Bloch sphere, the numbers of ui/coin.js:
+   viewBox 200, centre 100, radius 62, elevation 0.3, polar angle 0.7. The tip precesses on
+   the cone ellipse (centre 100 54.7, radii 39.94 and 11.8); the keyframes below are that
+   ellipse sampled every 15 degrees, with depth carried by size and opacity. Pure SVG and CSS:
+   nothing is loaded, nothing runs in script. Only this screen moves like this; data refreshed
+   later in an open wallet uses the hairline of .refresh-bar.
+
+   Cost: one SVG of 208 px repaints while the screen is shown and nothing at all once it is
+   hidden. With reduced motion (system or Settings) every loop is paused on a still frame. */
+.splash { --splash-sphere: 208px; overflow: hidden; isolation: isolate; }
+@media (max-height: 620px) { .splash { --splash-sphere: 150px; } }
+.splash::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px); background-size: 44px 44px; background-position: center;
+  -webkit-mask-image: radial-gradient(circle at 50% 42%, var(--brand-black), transparent 62%); mask-image: radial-gradient(circle at 50% 42%, var(--brand-black), transparent 62%); }
+.splash .qbq-loader__box { width: min(340px, 100%); gap: 10px; padding: 24px 16px; }
+.splash .qbq-loader__box > * { animation: splash-in .6s var(--ease) both; }
+.splash .qbq-loader__box > :nth-child(2) { animation-delay: .08s; }
+.splash .qbq-loader__box > :nth-child(3) { animation-delay: .14s; }
+.splash .qbq-loader__box > :nth-child(n + 4) { animation-delay: .2s; }
+@keyframes splash-in { from { opacity: 0; transform: translateY(10px); } }
+.splash.is-leaving .qbq-loader__box { transform: scale(1.015); transition: transform .22s var(--ease-out); }
+
+.bloch { position: relative; width: var(--splash-sphere); height: var(--splash-sphere); margin-bottom: 4px; }
+.bloch::before { content: ""; position: absolute; inset: -18%; border-radius: 50%; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, var(--neon-soft), transparent); animation: bloch-breathe 4.8s ease-in-out infinite; }
+@keyframes bloch-breathe { 50% { opacity: .55; transform: scale(.94); } }
+.bloch-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.bloch-body { fill: url(#blochBody); }
+.bloch-body-hi { stop-color: var(--brand-blue-light); stop-opacity: .16; }
+.bloch-body-mid { stop-color: var(--accent); stop-opacity: .03; }
+.bloch-body-lo { stop-color: var(--accent); stop-opacity: .1; }
+.bloch-rim { fill: url(#blochRim); stroke: var(--accent); stroke-width: 1.1; stroke-opacity: .55; }
+.bloch-rim-in { stop-color: var(--accent); stop-opacity: 0; }
+.bloch-rim-out { stop-color: var(--accent); stop-opacity: .18; }
+[data-theme="dark"] .bloch-body-hi { stop-opacity: .3; }
+[data-theme="dark"] .bloch-body-mid { stop-opacity: .1; }
+[data-theme="dark"] .bloch-body-lo { stop-opacity: .2; }
+[data-theme="dark"] .bloch-rim-out { stop-opacity: .26; }
+.bloch-eq { fill: none; stroke: var(--accent); stroke-width: 1.3; }
+.bloch-eq-back { stroke-opacity: .28; stroke-dasharray: 2 3; }
+.bloch-eq-front { stroke-opacity: .7; }
+.bloch-meridian { fill: none; stroke: var(--accent); stroke-width: .9; stroke-opacity: .3; transform-origin: 100px 100px; animation: bloch-turn 3.4s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+.bloch-meridian-b { animation-delay: -1.7s; stroke-opacity: .18; }
+@keyframes bloch-turn { from { transform: scaleX(1); } to { transform: scaleX(-1); } }
+.bloch-axis { stroke: var(--text-tertiary); stroke-width: .9; stroke-opacity: .6; stroke-dasharray: 3 3; }
+.bloch-cone { fill: none; stroke: var(--accent); stroke-width: .9; stroke-opacity: .32; stroke-dasharray: 1.5 3.5; }
+.bloch-centre, .bloch-pole { fill: var(--text-tertiary); }
+.bloch-pole-s { opacity: .5; }
+.bloch-ket { font: 600 10px var(--font-mono); fill: var(--text-tertiary); }
+.bloch-orbit { fill: none; stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 1 5; stroke-linecap: round; transform-origin: 100px 100px; animation: bloch-spin 40s linear infinite; }
+.bloch-comet { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 9px 91px; transform-origin: 100px 100px; animation: bloch-spin 2.6s cubic-bezier(.45, .05, .55, .95) infinite; transition: opacity .18s ease-out; }
+@keyframes bloch-spin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+/* Determinate: the orbit becomes the progress ring, the comet stops. */
+.bloch-progress { display: none; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 100px 100px;
+  stroke-dashoffset: calc(100px - var(--qbq-loader-progress, 0) * 100px); transform: rotate(-90deg); transform-origin: 100px 100px; transition: stroke-dashoffset .35s var(--ease-out); }
+.splash[data-progress] .bloch-progress { display: inline; }
+.splash[data-progress] .bloch-comet { display: none; }
+
+/* The qubit: tip, vector and a fading trail, all on the one precession clock. */
+.bloch-vec { fill: none; stroke: var(--text-primary); stroke-width: 1.8; stroke-linecap: round; animation: qbq-bloch-vec 3.6s linear infinite; }
+.bloch-tip { animation: qbq-bloch-tip 3.6s linear infinite; }
+.bloch-halo { fill: url(#blochHalo); }
+.bloch-halo-in { stop-color: var(--accent); stop-opacity: .55; }
+.bloch-halo-out { stop-color: var(--accent); stop-opacity: 0; }
+.bloch-dot { fill: var(--accent); stroke: var(--bg-app); stroke-width: 1.5; }
+.bloch-core { fill: var(--brand-white); opacity: .9; }
+.bloch-trail circle { fill: var(--accent); animation: qbq-bloch-tip 3.6s linear infinite; }
+.bloch-trail circle:nth-child(1) { animation-delay: -3.48s; fill-opacity: .55; }
+.bloch-trail circle:nth-child(2) { animation-delay: -3.36s; fill-opacity: .42; }
+.bloch-trail circle:nth-child(3) { animation-delay: -3.24s; fill-opacity: .3; }
+.bloch-trail circle:nth-child(4) { animation-delay: -3.12s; fill-opacity: .2; }
+.bloch-trail circle:nth-child(5) { animation-delay: -3s; fill-opacity: .12; }
+@keyframes qbq-bloch-tip {
+  0% { transform: translate(100px, 66.5px) scale(1.10); opacity: 1; }
+  4.17% { transform: translate(110.3px, 66.1px) scale(1.09); opacity: .99; }
+  8.33% { transform: translate(120px, 64.9px) scale(1.08); opacity: .96; }
+  12.5% { transform: translate(128.2px, 63px) scale(1.05); opacity: .91; }
+  16.67% { transform: translate(134.6px, 60.6px) scale(1.02); opacity: .85; }
+  20.83% { transform: translate(138.6px, 57.8px) scale(.98); opacity: .77; }
+  25% { transform: translate(139.9px, 54.7px) scale(.94); opacity: .69; }
+  29.17% { transform: translate(138.6px, 51.6px) scale(.9); opacity: .61; }
+  33.33% { transform: translate(134.6px, 48.8px) scale(.86); opacity: .54; }
+  37.5% { transform: translate(128.2px, 46.4px) scale(.83); opacity: .47; }
+  41.67% { transform: translate(120px, 44.5px) scale(.8); opacity: .42; }
+  45.83% { transform: translate(110.3px, 43.3px) scale(.79); opacity: .39; }
+  50% { transform: translate(100px, 42.9px) scale(.78); opacity: .38; }
+  54.17% { transform: translate(89.7px, 43.3px) scale(.79); opacity: .39; }
+  58.33% { transform: translate(80px, 44.5px) scale(.8); opacity: .42; }
+  62.5% { transform: translate(71.8px, 46.4px) scale(.83); opacity: .47; }
+  66.67% { transform: translate(65.4px, 48.8px) scale(.86); opacity: .54; }
+  70.83% { transform: translate(61.4px, 51.6px) scale(.9); opacity: .61; }
+  75% { transform: translate(60.1px, 54.7px) scale(.94); opacity: .69; }
+  79.17% { transform: translate(61.4px, 57.8px) scale(.98); opacity: .77; }
+  83.33% { transform: translate(65.4px, 60.6px) scale(1.02); opacity: .85; }
+  87.5% { transform: translate(71.8px, 63px) scale(1.05); opacity: .91; }
+  91.67% { transform: translate(80px, 64.9px) scale(1.08); opacity: .96; }
+  95.83% { transform: translate(89.7px, 66.1px) scale(1.09); opacity: .99; }
+  100% { transform: translate(100px, 66.5px) scale(1.10); opacity: 1; }
+}
+@keyframes qbq-bloch-vec {
+  0% { d: path("M100 100L100 66.5"); opacity: 1; }
+  4.17% { d: path("M100 100L110.3 66.1"); opacity: .99; }
+  8.33% { d: path("M100 100L120 64.9"); opacity: .96; }
+  12.5% { d: path("M100 100L128.2 63"); opacity: .92; }
+  16.67% { d: path("M100 100L134.6 60.6"); opacity: .86; }
+  20.83% { d: path("M100 100L138.6 57.8"); opacity: .8; }
+  25% { d: path("M100 100L139.9 54.7"); opacity: .73; }
+  29.17% { d: path("M100 100L138.6 51.6"); opacity: .65; }
+  33.33% { d: path("M100 100L134.6 48.8"); opacity: .59; }
+  37.5% { d: path("M100 100L128.2 46.4"); opacity: .53; }
+  41.67% { d: path("M100 100L120 44.5"); opacity: .49; }
+  45.83% { d: path("M100 100L110.3 43.3"); opacity: .46; }
+  50% { d: path("M100 100L100 42.9"); opacity: .45; }
+  54.17% { d: path("M100 100L89.7 43.3"); opacity: .46; }
+  58.33% { d: path("M100 100L80 44.5"); opacity: .49; }
+  62.5% { d: path("M100 100L71.8 46.4"); opacity: .53; }
+  66.67% { d: path("M100 100L65.4 48.8"); opacity: .59; }
+  70.83% { d: path("M100 100L61.4 51.6"); opacity: .65; }
+  75% { d: path("M100 100L60.1 54.7"); opacity: .73; }
+  79.17% { d: path("M100 100L61.4 57.8"); opacity: .8; }
+  83.33% { d: path("M100 100L65.4 60.6"); opacity: .86; }
+  87.5% { d: path("M100 100L71.8 63"); opacity: .92; }
+  91.67% { d: path("M100 100L80 64.9"); opacity: .96; }
+  95.83% { d: path("M100 100L89.7 66.1"); opacity: .99; }
+  100% { d: path("M100 100L100 66.5"); opacity: 1; }
+}
+
+/* Ready: the qubit is measured and settles on |0>. */
+.bloch-qubit { transition: opacity .18s ease-out; }
+.bloch-measure { fill: none; stroke: var(--status-success); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1px 1px; stroke-dashoffset: 1px; opacity: 0; }
+.bloch-pulse { fill: none; stroke: var(--status-success); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.splash[data-state="done"] .bloch-qubit, .splash[data-state="done"] .bloch-comet { opacity: 0; }
+.splash[data-state="done"] .bloch-qubit * { animation-play-state: paused; }
+.splash[data-state="done"] .bloch-measure { opacity: 1; animation: bloch-measure .42s var(--ease-out) forwards; }
+.splash[data-state="done"] .bloch-pulse { animation: bloch-pulse .9s var(--ease-out) .2s both; }
+.splash[data-state="done"] .bloch-pole:not(.bloch-pole-s) { fill: var(--status-success); }
+.splash[data-state="done"] .bloch-progress { stroke: var(--status-success); }
+@keyframes bloch-measure { to { stroke-dashoffset: 0px; } }
+@keyframes bloch-pulse { from { opacity: .9; transform: scale(.4); } to { opacity: 0; transform: scale(2.4); } }
+/* A start that cannot go on (showFatal): everything stands still. */
+.splash[data-state="error"] .bloch-svg * { animation-play-state: paused; }
+.splash[data-state="error"] .bloch-comet, .splash[data-state="error"] .bloch::before { display: none; }
+.splash[data-state="error"] .bloch-dot { fill: var(--status-error); }
+
+.splash-word { margin: 0; font: var(--fw-bold) 15px/1.2 var(--font-display); letter-spacing: .16em; color: var(--text-primary); }
+.splash-word span { font: var(--fw-semibold) 13px var(--font-sans); letter-spacing: .02em; color: var(--text-secondary); margin-left: 4px; }
+.splash .qbq-loader__status { font-size: 14.5px; color: var(--text-primary); }
+.splash .qbq-loader__bar { max-width: 240px; height: 3px; }
+.splash-hint { margin: 2px 0 0; max-width: 34ch; font: 13px/1.5 var(--font-sans); color: var(--text-tertiary); }
+
+/* The stages: a quiet stepper. */
+.splash-stages { position: relative; list-style: none; margin: 8px 0 0; padding: 12px 16px; display: grid; gap: 9px; width: min(260px, 100%); text-align: left; font: 500 13px/1.4 var(--font-sans); color: var(--text-tertiary);
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-card); box-shadow: var(--shadow-card); }
+.splash-stages::before { content: ""; position: absolute; left: 22px; top: 22px; bottom: 22px; width: 1px; background: var(--line-mid); }
+.splash-stages li { position: relative; display: flex; align-items: center; gap: 10px; }
+.splash-stages li::before { content: ""; position: relative; width: 13px; height: 13px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--line-strong); background: var(--bg-card); flex: none; }
+.splash-stages li::after { content: ""; position: absolute; left: 4.5px; top: 50%; width: 3px; height: 6px; margin-top: -4.5px; border: solid transparent; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .splash-stages li.done { color: var(--text-secondary); }
 .splash-stages li.done::before { background: var(--status-success); border-color: var(--status-success); }
+.splash-stages li.done::after { border-color: var(--bg-card); }
 .splash-stages li.now { color: var(--text-primary); font-weight: 600; }
-.splash-stages li.now::before { background: var(--accent); border-color: var(--accent); }
+.splash-stages li.now::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); animation: stage-beat 1.8s ease-in-out infinite; }
+@keyframes stage-beat { 50% { box-shadow: 0 0 0 7px transparent; } }
 .splash-stages li.bad { color: var(--status-error); font-weight: 600; }
 .splash-stages li.bad::before { background: var(--status-error); border-color: var(--status-error); }
 .splash-stages:empty { display: none; }
+
+html[data-fx="low"] .splash *, html[data-fx="low"] .splash *::before, html[data-fx="low"] .splash::before { animation-play-state: paused !important; }
+html[data-fx="low"] .splash .qbq-loader__box > * { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .splash *, .splash *::before { animation-play-state: paused !important; }
+  .splash .qbq-loader__box > * { animation: none; }
+  .splash[data-state="done"] .bloch-measure { animation: none; stroke-dashoffset: 0; }
+  .splash[data-state="done"] .bloch-pulse { animation: none; }
+}
+html[data-fx="low"] .splash[data-state="done"] .bloch-measure { animation: none; stroke-dashoffset: 0; }
+html[data-fx="low"] .splash[data-state="done"] .bloch-pulse { animation: none; }
+
+.rows .row-note { padding-top: 9px; font-size: var(--fs-sm); line-height: 1.45; }
+
+/* ---- Refresh indicator ----
+   An open wallet that is refreshing (a request after a click, the DNA starting again or
+   catching up, the server not answering) shows a 2 px line under the top bar and a small
+   orbit in the sync pill: light, and nothing like the start-up screen. */
+.refresh-bar { position: relative; z-index: 5; height: 2px; margin-bottom: -2px; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .3s ease-out; }
+.refresh-bar.on { opacity: 1; transition-delay: .25s; background: var(--accent-soft); }
+.refresh-bar i { position: absolute; top: 0; bottom: 0; left: 0; width: 34%; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); transform: translateX(-100%); }
+.refresh-bar.on i { animation: refresh-sweep 1.4s cubic-bezier(.45, .05, .55, .95) infinite; }
+@keyframes refresh-sweep { to { transform: translateX(300%); } }
+.sync-orbit { display: none; position: relative; width: 11px; height: 11px; flex: none; border-radius: 50%; border: 1.5px solid currentColor; opacity: .85; box-sizing: border-box; }
+.sync-orbit::after { content: ""; position: absolute; top: -3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; transform-origin: 2px 7px; animation: sync-orbit 1.1s linear infinite; }
+@keyframes sync-orbit { to { transform: rotate(360deg); } }
+.sync-pill.refreshing .dot { display: none; }
+.sync-pill.refreshing .sync-orbit { display: inline-block; }
+html[data-fx="low"] .refresh-bar.on i, html[data-fx="low"] .sync-orbit::after { animation: none; }
+html[data-fx="low"] .refresh-bar.on i { transform: none; width: 100%; opacity: .5; }
+@media (prefers-reduced-motion: reduce) {
+  .refresh-bar.on i, .sync-orbit::after { animation: none; }
+  .refresh-bar.on i { transform: none; width: 100%; opacity: .5; }
+}
 
 /* ---- Pre-launch ---- */
 .prelaunch-top { display: flex; align-items: center; gap: var(--space-6); flex-wrap: wrap; }

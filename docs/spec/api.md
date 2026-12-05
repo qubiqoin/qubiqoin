@@ -714,12 +714,15 @@ published monthly at `https://db-ip.com/db/download/ip-to-country-lite`).
 It is licensed under Creative Commons Attribution 4.0 International, which
 requires attribution wherever the data is shown: start the node with
 `--geo-attribution "IP Geolocation by DB-IP (https://db-ip.com)"` and show
-that text next to the map. No database is bundled with this software: the
-operator downloads the file, checks the licence in force on the day, and
-replaces the file when it ages (addresses change hands). The name, layout
-and licence are stated here from DB-IP's published terms and were not
-re-checked by downloading the file when this was written; the parser is
-tested against the layout above.
+that text next to the map. The table is not part of the source tree. From
+release 1.0.1 the release packages carry the table of the month they were
+built, unmodified, as `geo/dbip-country-lite.csv` (Windows, next to the
+programs; the `.tar.gz`), or `/usr/share/qubiqoin/geo/dbip-country-lite.csv`
+(the `.deb`), and the desktop wallet starts its DNA with it and the
+attribution above (`docs/operations/running-a-dna.md`, "Countries on the DNA
+Map"). Anyone else downloads the file, checks the licence in force on the
+day, and replaces the file when it ages (addresses change hands). The
+layout was checked against the release of December 2026 (711,243 ranges).
 
 The country centres are a table inside the node (about 230 codes); a code
 it does not know gives a country without a position.

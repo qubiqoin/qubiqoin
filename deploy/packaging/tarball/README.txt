@@ -4,7 +4,9 @@ QUBIQOIN @VERSION@ for Linux (x86_64)
   qubiqoind         the full node of the QUBIQOIN Network (a "DNA")
   qubiqoin-miner    the miner: CPU, NVIDIA (CUDA) or any GPU (OpenCL)
   systemd/          unit files for both, as the .deb package installs them
-  SHA256SUMS        checksums of the two programs
+@GEO@  geo/              the country table of the DNA Map (see below)
+@NOGEO@  SHA256SUMS        checksums of the two programs
+@GEO@  SHA256SUMS        checksums of the two programs and the country table
   LICENSE-MIT, LICENSE-APACHE, NOTICE
 
 The programs need glibc 2.34 or later (Debian 12, Ubuntu 22.04 and later)
@@ -29,6 +31,15 @@ only; its P2P port is 40333 (mainnet), 41333 (testnet) or 42333 (devnet).
 The miner needs a payout address and nothing else. It never needs, reads or
 accepts a private key or a recovery phrase.
 
+@GEO@geo/dbip-country-lite.csv is the DB-IP "IP to Country Lite" table of the
+@GEO@month this release was built, unmodified (CC BY 4.0, IP Geolocation by
+@GEO@DB-IP, https://db-ip.com). With it the node counts the nodes it observes
+@GEO@per country on its network map (GET /v1/netmap); it reads the file once at
+@GEO@start and never sends an address anywhere:
+@GEO@
+@GEO@  ./qubiqoind --geo-db geo/dbip-country-lite.csv \
+@GEO@      --geo-attribution "IP Geolocation by DB-IP (https://db-ip.com)"
+@GEO@
 Check the download:
 
   sha256sum -c SHA256SUMS
@@ -36,3 +47,4 @@ Check the download:
 Documentation: https://qubiqoin.org/docs/
 Source:        https://github.com/qubiqoin/qubiqoin
 License:       MIT or Apache-2.0, at your option
+@GEO@               (geo/: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/)

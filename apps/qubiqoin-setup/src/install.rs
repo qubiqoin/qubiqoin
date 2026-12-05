@@ -200,6 +200,194 @@ pub fn install_dir(chosen: &Path) -> PathBuf {
     }
 }
 
+/// A folder of the computer that the setup window does not install into, and
+/// why, in words for the person choosing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SystemFolder {
+    pub dir: PathBuf,
+    pub why: &'static str,
+}
+
+/// The system folders, from the variables Windows sets for every process
+/// (`var` is `std::env::var_os`; the tests pass their own).
+pub fn system_folders(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Vec<SystemFolder> {
+    const WINDOWS: &str = "is part of Windows itself";
+    const ALL_USERS: &str = "is for programs of all accounts and needs administrator rights; \
+                             this setup installs for your account only";
+    const SHARED_DATA: &str = "holds data that programs share between all accounts";
+    const TEMPORARY: &str = "is a temporary folder that Windows and cleanup tools empty";
+    let mut out: Vec<SystemFolder> = Vec::new();
+    for (name, why) in [
+        ("SystemRoot", WINDOWS),
+        ("windir", WINDOWS),
+        ("ProgramFiles", ALL_USERS),
+        ("ProgramFiles(x86)", ALL_USERS),
+        ("ProgramW6432", ALL_USERS),
+        ("ProgramData", SHARED_DATA),
+        ("TEMP", TEMPORARY),
+        ("TMP", TEMPORARY),
+    ] {
+        let Some(dir) = var(name).map(PathBuf::from).filter(|d| d.is_absolute()) else {
+            continue;
+        };
+        if !out
+            .iter()
+            .any(|f| is_same_or_inside(&f.dir, &dir) && is_same_or_inside(&dir, &f.dir))
+        {
+            out.push(SystemFolder { dir, why });
+        }
+    }
+    out
+}
+
+/// Folder names that Windows keeps for itself on every drive.
+const MANAGED_NAMES: [&str; 2] = ["$Recycle.Bin", "System Volume Information"];
+
+/// A folder the setup window accepted: where the programs go, and whether an
+/// installation is there already (then it is updated in place).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Choice {
+    pub dir: PathBuf,
+    pub existing: bool,
+}
+
+/// Checks a folder the person chose in the setup window and says, in plain
+/// words, why it cannot be used. The folder the programs go into is the one
+/// [`install_dir`] makes of the choice (a folder with other files gets a
+/// folder of its own inside it); that folder must be new, empty or an
+/// installation of ours, outside the wallet data folder and the system
+/// folders, and this account must be able to write there. `try_write` makes
+/// the last check real by creating and removing a small file; without it the
+/// check runs on every edit and changes nothing on the disk.
+///
+/// The unattended mode (`--silent --dir`) does not use this: it keeps its
+/// own, older rules, which the wallet's automatic update relies on.
+pub fn check_choice(
+    chosen: &Path,
+    data_dir: Option<&Path>,
+    system: &[SystemFolder],
+    try_write: bool,
+) -> std::result::Result<Choice, String> {
+    if chosen.as_os_str().is_empty() {
+        return Err("Choose a folder for the programs.".to_string());
+    }
+    if !chosen.is_absolute() {
+        return Err(format!(
+            "\"{}\" is not a complete path. Use Browse, or type the whole path, starting with \
+             the drive, such as D:\\Apps\\{INSTALL_FOLDER}.",
+            chosen.display()
+        ));
+    }
+    if chosen.is_file() {
+        return Err(format!(
+            "{} is a file, not a folder. Choose a folder.",
+            chosen.display()
+        ));
+    }
+    let dir = install_dir(chosen);
+    if check_not_data_dir(&dir, data_dir).is_err() {
+        return Err(format!(
+            "Your wallets are kept in {}. Programs are never installed there, or around it, so \
+             that removing them can never touch a wallet. Choose another folder.",
+            data_dir.map_or_else(String::new, |d| d.display().to_string())
+        ));
+    }
+    let real = resolved(&dir);
+    for f in system {
+        if is_same_or_inside(&dir, &f.dir) || is_same_or_inside(&real, &resolved(&f.dir)) {
+            return Err(format!(
+                "{} {}. Choose a folder of your own, such as one on another drive.",
+                f.dir.display(),
+                f.why
+            ));
+        }
+    }
+    let managed = |p: &Path| {
+        p.components().any(|c| {
+            MANAGED_NAMES
+                .iter()
+                .any(|m| c.as_os_str().to_string_lossy().eq_ignore_ascii_case(m))
+        })
+    };
+    if managed(&dir) || managed(&real) {
+        return Err(format!(
+            "{} is inside a folder that Windows manages itself. Choose another folder.",
+            dir.display()
+        ));
+    }
+    let existing = is_ours(&dir);
+    match std::fs::symlink_metadata(&dir) {
+        Ok(meta) if meta.file_type().is_symlink() => {
+            return Err(format!(
+                "{} is a link to another place. Choose the folder itself.",
+                dir.display()
+            ));
+        }
+        Ok(meta) if !meta.is_dir() => {
+            return Err(format!(
+                "{} is a file, not a folder. Choose another folder.",
+                dir.display()
+            ));
+        }
+        Ok(_) if !existing => {
+            let empty = std::fs::read_dir(&dir).map_or(true, |mut rd| rd.next().is_none());
+            if !empty {
+                return Err(format!(
+                    "{} already holds other files. Choose an empty folder, a new one, or the \
+                     folder of an existing {PRODUCT_NAME} installation.",
+                    dir.display()
+                ));
+            }
+        }
+        _ => {}
+    }
+    if try_write {
+        check_writable(&dir)?;
+    }
+    Ok(Choice { dir, existing })
+}
+
+/// Whether this account can create `dir` and files in it: done for real, and
+/// undone. What did not exist before is removed again, so nothing is left.
+fn check_writable(dir: &Path) -> std::result::Result<(), String> {
+    let Some(existing) = dir.ancestors().find(|a| a.is_dir()) else {
+        return Err(format!(
+            "The drive of {} cannot be found. Choose a folder on a drive of this computer.",
+            dir.display()
+        ));
+    };
+    let refused = |at: &Path, e: std::io::Error| {
+        format!(
+            "Windows does not let this account write to {} ({e}). Choose a folder you can write \
+             to, such as one in your user folder.",
+            at.display()
+        )
+    };
+    let made: Vec<PathBuf> = dir
+        .ancestors()
+        .take_while(|a| *a != existing)
+        .map(Path::to_path_buf)
+        .collect();
+    let undo = || {
+        for d in &made {
+            let _ = std::fs::remove_dir(d);
+        }
+    };
+    if let Err(e) = std::fs::create_dir_all(dir) {
+        undo();
+        return Err(refused(existing, e));
+    }
+    let probe = dir.join(format!(".qubiqoin-setup-write-test-{}", std::process::id()));
+    let written = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)
+        .map(drop);
+    let _ = std::fs::remove_file(&probe);
+    undo();
+    written.map_err(|e| refused(dir, e))
+}
+
 /// A relative path that stays inside the install folder.
 fn inside(rel: &Path) -> bool {
     !rel.as_os_str().is_empty() && rel.components().all(|c| matches!(c, Component::Normal(_)))
@@ -1407,6 +1595,58 @@ mod tests {
         assert!(d.join("photo.jpg").exists());
     }
 
+    /// The release payload carries the DNA Map's country table in a folder
+    /// of its own (lane-windows.ps1): it is installed, listed, upgraded and
+    /// removed like every other file, and its folder goes with it.
+    #[test]
+    fn the_country_table_folder_is_installed_listed_and_removed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sys = FakeSystem::new(tmp.path());
+        let dir = tmp.path().join("app");
+        let table = "geo/dbip-country-lite.csv";
+        let v1 = payload(&[
+            (WALLET_EXE, b"wallet v1"),
+            ("qubiqoind.exe", b"node v1"),
+            (table, b"1.0.0.0,1.0.0.255,AU\n"),
+        ]);
+        install(&options(&dir), &v1, b"", &sys, &progress()).unwrap();
+        assert_eq!(
+            std::fs::read(dir.join("geo").join("dbip-country-lite.csv")).unwrap(),
+            b"1.0.0.0,1.0.0.255,AU\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join(FILE_LIST)).unwrap(),
+            "qubiqoin-wallet.exe\nqubiqoind.exe\ngeo/dbip-country-lite.csv\n\
+             Uninstall QUBIQOIN Wallet.exe\n"
+        );
+        // The next release brings the next month's table.
+        let v2 = payload(&[
+            (WALLET_EXE, b"wallet v2"),
+            ("qubiqoind.exe", b"node v2"),
+            (table, b"1.0.0.0,1.0.0.255,AU\n1.0.1.0,1.0.3.255,CN\n"),
+        ]);
+        install(&options(&dir), &v2, b"", &sys, &progress()).unwrap();
+        assert_eq!(
+            std::fs::read(dir.join("geo").join("dbip-country-lite.csv")).unwrap(),
+            b"1.0.0.0,1.0.0.255,AU\n1.0.1.0,1.0.3.255,CN\n"
+        );
+        assert_eq!(read_file_list(&dir).len(), 4, "nothing listed twice");
+        assert_eq!(
+            tree(&dir),
+            [
+                "Uninstall QUBIQOIN Wallet.exe",
+                "geo/dbip-country-lite.csv",
+                "installed-files.txt",
+                "qubiqoin-wallet.exe",
+                "qubiqoind.exe",
+            ],
+            "no staged copy or backup of the table is left"
+        );
+        uninstall(&dir, &v2, &sys, &progress()).unwrap();
+        assert_eq!(tree(&dir), ["Uninstall QUBIQOIN Wallet.exe"]);
+        assert!(!dir.join("geo").exists(), "the emptied folder goes too");
+    }
+
     /// Regression test for upstream audit finding R-1, through the whole
     /// uninstall: a folder that held other things before keeps them.
     #[test]
@@ -2059,5 +2299,247 @@ mod tests {
         assert!(!dir.join(WALLET_EXE).exists());
         assert!(!dir.join("qubiqoind.exe").exists());
         assert!(std::fs::symlink_metadata(&link).is_ok());
+    }
+
+    // ------------------------------------- the folder chosen in the window
+
+    fn choose(chosen: &Path, sys: &FakeSystem) -> std::result::Result<Choice, String> {
+        check_choice(chosen, sys.data_dir().as_deref(), &[], true)
+    }
+
+    #[test]
+    fn the_window_accepts_a_new_an_empty_and_an_installed_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sys = FakeSystem::new(tmp.path());
+        // A folder that does not exist yet: checked by really creating it,
+        // and gone again afterwards.
+        let new = tmp.path().join("D").join("Apps").join("Wallet");
+        assert_eq!(
+            choose(&new, &sys),
+            Ok(Choice {
+                dir: new.clone(),
+                existing: false
+            })
+        );
+        assert!(
+            !tmp.path().join("D").exists(),
+            "the check left nothing behind"
+        );
+        // An empty folder stays empty.
+        let empty = tmp.path().join("empty");
+        std::fs::create_dir_all(&empty).unwrap();
+        assert_eq!(choose(&empty, &sys).unwrap().dir, empty);
+        assert!(tree(&empty).is_empty());
+        // A folder with other files gets a folder of its own inside, which
+        // is not created by the check.
+        let busy = tmp.path().join("Documents");
+        std::fs::create_dir_all(&busy).unwrap();
+        std::fs::write(busy.join("thesis.docx"), b"mine").unwrap();
+        assert_eq!(
+            choose(&busy, &sys),
+            Ok(Choice {
+                dir: busy.join(PRODUCT_NAME),
+                existing: false
+            })
+        );
+        assert_eq!(tree(&busy), ["thesis.docx"]);
+        // An installation of ours is updated where it is.
+        let installed = tmp.path().join("Apps").join("QUBIQOIN");
+        install(&options(&installed), &v1(), b"", &sys, &progress()).unwrap();
+        assert_eq!(
+            choose(&installed, &sys),
+            Ok(Choice {
+                dir: installed.clone(),
+                existing: true
+            })
+        );
+        assert_is_v1(&installed);
+    }
+
+    #[test]
+    fn the_window_says_in_plain_words_why_a_folder_cannot_be_used() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sys = FakeSystem::new(tmp.path());
+        let refused = |chosen: &Path, words: &str| {
+            let why = choose(chosen, &sys).unwrap_err();
+            assert!(why.contains(words), "{}: {why}", chosen.display());
+            assert!(why.ends_with('.'), "a sentence: {why}");
+        };
+        refused(Path::new(""), "Choose a folder");
+        refused(Path::new("Apps\\QUBIQOIN"), "not a complete path");
+        std::fs::write(tmp.path().join("a-file"), b"x").unwrap();
+        refused(&tmp.path().join("a-file"), "is a file");
+        // The subfolder the installer would use is taken by something else.
+        let busy = tmp.path().join("busy");
+        std::fs::create_dir_all(busy.join(PRODUCT_NAME)).unwrap();
+        std::fs::write(busy.join("mine.txt"), b"mine").unwrap();
+        std::fs::write(busy.join(PRODUCT_NAME).join("other.txt"), b"mine").unwrap();
+        refused(&busy, "already holds other files");
+        std::fs::remove_file(busy.join(PRODUCT_NAME).join("other.txt")).unwrap();
+        std::fs::remove_dir(busy.join(PRODUCT_NAME)).unwrap();
+        std::fs::write(busy.join(PRODUCT_NAME), b"a file with that name").unwrap();
+        refused(&busy, "is a file");
+        // The wallet data folder, inside it and around it.
+        let data = sys.data_dir().unwrap();
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("main.wallet"), b"keys").unwrap();
+        for dir in [
+            data.clone(),
+            data.join("programs"),
+            data.join("a").join("b"),
+        ] {
+            refused(&dir, "Your wallets are kept in");
+        }
+        assert_eq!(tree(&data), ["main.wallet"]);
+        // Folders that Windows manages itself, on any drive.
+        refused(
+            &tmp.path().join("$RECYCLE.BIN").join("x"),
+            "Windows manages",
+        );
+        refused(
+            &tmp.path().join("System Volume Information"),
+            "Windows manages",
+        );
+        // A drive that does not exist.
+        if let Some(letter) = (b'D'..=b'Z')
+            .rev()
+            .map(|l| format!("{}:\\", l as char))
+            .find(|d| cfg!(windows) && !Path::new(d).exists())
+        {
+            refused(&Path::new(&letter).join("QUBIQOIN"), "cannot be found");
+        }
+        // Nothing of the checks is left anywhere.
+        assert!(!tmp.path().join("$RECYCLE.BIN").exists());
+    }
+
+    #[test]
+    fn system_folders_come_from_the_environment_and_are_refused() {
+        let tmp = tempfile::tempdir().unwrap();
+        let windows = tmp.path().join("Windows");
+        let programs = tmp.path().join("Program Files");
+        let vars = |name: &str| -> Option<std::ffi::OsString> {
+            match name {
+                "SystemRoot" => Some(windows.clone().into()),
+                // The same folder again, in other letters: listed once.
+                "windir" => Some(windows.display().to_string().to_uppercase().into()),
+                "ProgramFiles" => Some(programs.clone().into()),
+                // Not a full path: ignored.
+                "TEMP" => Some("relative\\temp".into()),
+                _ => None,
+            }
+        };
+        let system = system_folders(vars);
+        assert_eq!(
+            system.iter().map(|f| f.dir.clone()).collect::<Vec<_>>(),
+            [windows.clone(), programs.clone()]
+        );
+        let sys = FakeSystem::new(tmp.path());
+        let check = |p: &Path| check_choice(p, sys.data_dir().as_deref(), &system, true);
+        let why = check(&windows.join("QUBIQOIN")).unwrap_err();
+        assert!(why.contains("part of Windows itself"), "{why}");
+        std::fs::create_dir_all(&programs).unwrap();
+        std::fs::write(programs.join("other.exe"), b"x").unwrap();
+        // A folder with other files: the subfolder would be inside it too.
+        let why = check(&programs).unwrap_err();
+        assert!(why.contains("administrator rights"), "{why}");
+        assert!(check(&tmp.path().join("Program Files (mine)")).is_ok());
+        // The real environment of this computer has at least the Windows folder.
+        if cfg!(windows) {
+            let real = system_folders(|n| std::env::var_os(n));
+            assert!(real.iter().any(|f| f.why.contains("Windows")), "{real:?}");
+            let default = default_dir(std::env::var_os("LOCALAPPDATA").map(PathBuf::from));
+            for f in &real {
+                assert!(
+                    !is_same_or_inside(&default, &f.dir),
+                    "the default folder {} is inside {}",
+                    default.display(),
+                    f.dir.display()
+                );
+            }
+        }
+    }
+
+    /// A folder this account may not write to. The access list is changed
+    /// with `icacls` for the test and put back afterwards.
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_this_account_cannot_write_to_is_refused() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sys = FakeSystem::new(tmp.path());
+        let locked = tmp.path().join("locked");
+        std::fs::create_dir_all(&locked).unwrap();
+        let icacls = |args: &[&str]| {
+            let system = PathBuf::from(
+                std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into()),
+            );
+            let out = std::process::Command::new(system.join("System32\\icacls.exe"))
+                .arg(&locked)
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{out:?}");
+        };
+        // Everyone, this account included, may not add files or folders.
+        icacls(&["/deny", "*S-1-1-0:(WD,AD)", "/Q"]);
+        let result = choose(&locked, &sys);
+        let without_writing = check_choice(&locked, sys.data_dir().as_deref(), &[], false);
+        icacls(&["/remove:d", "*S-1-1-0", "/Q"]);
+        let why = result.unwrap_err();
+        assert!(why.contains("does not let this account write"), "{why}");
+        assert!(
+            without_writing.is_ok(),
+            "the check while typing writes nothing"
+        );
+        assert!(tree(&locked).is_empty());
+    }
+
+    /// Wherever the programs were installed, the uninstall entry, the
+    /// uninstaller and every later update use that folder.
+    #[test]
+    fn a_chosen_folder_is_what_windows_and_later_updates_are_told() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sys = FakeSystem::new(tmp.path());
+        let chosen = tmp.path().join("Games & Apps").join("QUBIQOIN");
+        let choice = choose(&chosen, &sys).unwrap();
+        install(&options(&choice.dir), &v1(), b"", &sys, &progress()).unwrap();
+        let entry = sys.registered.lock().unwrap().clone().unwrap();
+        assert_eq!(entry.install_location, chosen);
+        assert_eq!(
+            entry.uninstall_string,
+            format!("\"{}\" --uninstall", chosen.join(UNINSTALLER).display())
+        );
+        assert!(
+            is_ours(&chosen),
+            "the uninstaller finds its folder by itself"
+        );
+        // The wallet's update runs `--silent --dir <its own folder>`: the
+        // installation is updated in place, even with a file of the user in
+        // it, and never moved into a subfolder.
+        std::fs::write(chosen.join("notes.txt"), b"mine").unwrap();
+        assert_eq!(install_dir(&chosen), chosen);
+        install(
+            &options(&install_dir(&chosen)),
+            &v2(),
+            b"",
+            &sys,
+            &progress(),
+        )
+        .unwrap();
+        assert_eq!(read(&chosen, WALLET_EXE), "wallet v2");
+        assert!(!chosen.join(PRODUCT_NAME).exists());
+        assert_eq!(
+            sys.registered
+                .lock()
+                .unwrap()
+                .clone()
+                .unwrap()
+                .install_location,
+            chosen
+        );
+        uninstall(&chosen, &v2(), &sys, &progress()).unwrap();
+        assert_eq!(
+            tree(&chosen),
+            ["Uninstall QUBIQOIN Wallet.exe", "notes.txt"]
+        );
     }
 }

@@ -36,7 +36,8 @@
 //! (`dbip-country-lite-YYYY-MM.csv`), which is free under the Creative
 //! Commons Attribution 4.0 licence and requires attribution where its data
 //! is shown; `docs/spec/api.md` says how to obtain it. No database is part
-//! of this software.
+//! of the source tree; the release packages carry the table of their month
+//! (`tools/dev/launch/geo-table.ps1`).
 //!
 //! A file that does not parse stops the node at start with the line that is
 //! wrong: a map that silently lacks half the world would be worse.
