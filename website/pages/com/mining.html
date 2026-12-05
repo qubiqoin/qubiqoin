@@ -17,7 +17,7 @@
       <article class="glass feature">
         <span class="tile">{{ic:chip}}</span>
         <h3 class="t-h3">CPU and GPU mining</h3>
-        <p>KryptoHash is a memory-hard proof of work. Each hash reads from a dataset that starts at 2 GiB and grows by 4 MiB per epoch of 16,384 blocks, up to 12 GiB. Blocks target 60 seconds; difficulty adjusts every block.</p>
+        <p>KryptoHash is a memory-hard proof of work. Each hash reads from a dataset that starts at 2 GiB and grows by 4 MiB per epoch of 16,384 blocks, up to 12 GiB. Blocks target 60 seconds. The difficulty of every block follows from its parent's difficulty and the parent's solve time: a moving average over roughly the last hour, with no window and no cap on how long a block may take to count (<a href="{{org}}/docs/mining/difficulty/">difficulty and block times</a>).</p>
       </article>
       <article class="glass feature">
         <span class="tile">{{ic:coins}}</span>

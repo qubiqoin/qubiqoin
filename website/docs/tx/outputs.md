@@ -25,7 +25,7 @@ Use it for a short public reference: an invoice number, a hash of a document. Do
 
 ## NAME_COMMIT
 
-The first half of a name registration. It commits to a hash of the name, a salt and the registrant's own policy, without revealing the name. After the waiting time it is spent by the transaction that creates the NAME output. See [commit and reveal]({{doc:qid-commit}}).
+The first half of a name registration. Its `commit_hash` is a hash of the name, a salt, the future owner, the target and the policy that controls this output, and reveals none of them. Only that policy can use it, and only for the registration it names. After the waiting time it is spent by the transaction that creates the NAME output. See [commit and reveal]({{doc:qid-commit}}).
 
 ## NAME
 

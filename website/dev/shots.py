@@ -85,6 +85,7 @@ API_PORTS_ALSO = []
 PORTS = {"com": 8801, "org": 8802, "org-release": 8803}
 VIEWPORTS = {360: 800, 390: 844, 768: 1024, 1280: 800, 1920: 1080}
 FULL_WIDTHS = (390, 1280)
+FULL_ALL = False            # --full-all: the whole page at every width
 THEMES = ("light", "dark")
 EDGE_PATHS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
               "/usr/bin/microsoft-edge", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"]
@@ -370,8 +371,13 @@ class Worker:
         shot = self.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": False})
         out.write_bytes(base64.b64decode(shot["data"]))
         if job.get("full"):
-            # from the top: a page opened at an anchor is scrolled, and a sticky header would be drawn mid-page
-            # and with everything revealed, as after scrolling through the page
+            # through the page once, so that what loads near the screen (lists, the globe, the emission bars) has
+            # loaded; then from the top: a page opened at an anchor is scrolled, and a sticky header would be drawn
+            # mid-page; and with everything revealed, as after scrolling through the page
+            self.call("Runtime.evaluate", {"expression": "(async () => { const h = document.documentElement.scrollHeight; "
+                                                         "for (let y = 0; y < h; y += innerHeight) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)); } "
+                                                         "await new Promise((r) => setTimeout(r, 900)); return true; })()",
+                                           "returnByValue": True, "awaitPromise": True}, timeout=90)
             self.call("Runtime.evaluate", {"expression": "window.scrollTo(0, 0); document.querySelectorAll('.reveal').forEach((e) => e.classList.add('in'))",
                                            "returnByValue": True})
             time.sleep(0.9)
@@ -499,7 +505,7 @@ def page_jobs(scenario, widths, themes, only, full, expect_live):
         for w in widths:
             for t in themes:
                 jobs.append({"url": site_url(p["site"]) + p["path"], "width": w, "theme": t, "landing": p["key"] == "home",
-                             "full": full and w in FULL_WIDTHS, "expect_live": None if p["hidden"] else expect_live,
+                             "full": full and (w in FULL_WIDTHS or FULL_ALL), "expect_live": None if p["hidden"] else expect_live,
                              "out": SHOTS / scenario / p["site"] / p["key"] / f"{w}-{t}.png"})
     return jobs
 
@@ -705,8 +711,11 @@ def main(argv=None):
     ap.add_argument("--extras", action="store_true", help="with --only: also the explorer views, calculator, price-card states and other scenarios")
     ap.add_argument("--no-build", action="store_true", help="use the existing website/dev/dist")
     ap.add_argument("--keep", action="store_true", help="do not empty website/dev/shots first")
+    ap.add_argument("--full-all", action="store_true", help="capture the whole page at every width, not only at 390 and 1280")
     args = ap.parse_args(argv)
     args.workers = max(1, min(4, args.workers))
+    global FULL_ALL
+    FULL_ALL = args.full_all
     if args.review:
         return review(args)
     widths = [int(w) for w in args.widths.split(",") if w]

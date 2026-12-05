@@ -43,7 +43,7 @@ DNA is what QUBIQOIN Network calls a node.
 
 The release key, its fingerprint and its signature contexts:
 
-{{include:docs/spec/releases-and-upgrades.md#2. Key, fingerprint and signature}}
+{{include:docs/spec/releases-and-upgrades.md#2. Keys, fingerprints, signatures and domain separation}}
 
 ## Other tags
 

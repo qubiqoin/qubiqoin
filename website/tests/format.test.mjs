@@ -1,7 +1,7 @@
 // Escaping, validators and amount formatting of the shared data layer. Run: node --test "website/tests/*.test.mjs"
 import test from "node:test";
 import assert from "node:assert/strict";
-import { esc, html, raw, fmtQBQ, qbq, fmtBTC, fmtPpm, fmtInt, toBig, isHash, isAddress, isName, bareName, isHeight, addressOf, hrpFor, dataText, listOf, fmtHashrate, pick, nonceOfHeader, utcHour } from "../shared/api.js";
+import { esc, html, raw, fmtQBQ, qbq, fmtBTC, fmtPpm, fmtInt, toBig, isHash, isAddress, isName, bareName, isHeight, addressOf, hrpFor, dataText, listOf, fmtHashrate, pick, nonceOfHeader, utcHour, exactBig, fmtDifficulty, fmtLatency } from "../shared/api.js";
 
 test("amounts are formatted with integer arithmetic", () => {
   assert.equal(fmtQBQ(0), "0");
@@ -127,4 +127,22 @@ test("a time rounded to the hour is shown as that hour", () => {
   assert.equal(utcHour(1796392800), "2026-12-03 14:00 UTC".replace("03", new Date(1796392800 * 1000).toISOString().slice(8, 10)));
   assert.equal(utcHour(1e18), "\u2014");
   assert.equal(utcHour("x"), "\u2014");
+});
+
+test("64-bit and 128-bit integers of the API are read from their decimal strings, exactly", () => {
+  // docs/spec/api.md, section 1.1: nonce, difficulty, work and share_difficulty are decimal strings
+  assert.equal(exactBig("17770428986791297048"), 17770428986791297048n);
+  assert.equal(exactBig("340282366920938463463374607431768211455"), 2n ** 128n - 1n);
+  assert.equal(exactBig(200), 200n);
+  for (const v of [2 ** 64, 1.5, -1, "-5", "1e9", "", " 1", "0x10", null, undefined, {}]) assert.equal(exactBig(v), null, String(v));
+  assert.equal(fmtDifficulty("340282366920938463463374607431768211455"), "340,282,366,920,938,463,463,374,607,431,768,211,455");
+  assert.equal(fmtDifficulty("81764799"), "81,764,799");
+  assert.equal(fmtInt("17770428986791297048"), "17,770,428,986,791,297,048");
+});
+
+test("a peer's round trip is shown as the bound the node rounded it up to", () => {
+  assert.equal(fmtLatency(10), "10 ms or less");
+  assert.equal(fmtLatency(140), "at most 140 ms");
+  assert.equal(fmtLatency(null), "not measured yet");
+  assert.equal(fmtLatency("50"), "not measured yet");
 });

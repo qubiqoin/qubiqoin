@@ -42,6 +42,18 @@ document.addEventListener("click", (e) => {
   a.href = url.toString();
 }, true);
 
+/* ---- the explorer's search box on the landing pages: "/" puts the cursor in it ---- */
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName || ""))) return;
+  const box = document.querySelector("[data-find-input], #exQ");
+  if (!box) return;
+  e.preventDefault();
+  box.focus();
+  box.select();
+});
+
 /* ---- network status ---- */
 const NETWORKS = { mainnet: "Live", testnet: "Testnet", devnet: "Devnet" };
 
@@ -66,6 +78,7 @@ function paintCards(state, info, note) {
       el.classList.toggle("skel", state === "loading");
       if (state !== "ok" && state !== "stale") { if (state !== "loading") el.textContent = "\u2014"; return; }
       const k = el.getAttribute("data-net");
+      if (k === "dna") return;      // not in /v1/info: home.js fills it from /v1/netmap
       el.textContent =
         k === "height" ? fmtInt(info.height) :
         k === "hashrate" ? fmtHashrate(info.hashrate) :
@@ -73,6 +86,7 @@ function paintCards(state, info, note) {
         k === "issued" ? qbq(info.issued, { maxDecimals: 0 }) :
         k === "subsidy" ? qbq(info.subsidy) :
         k === "peers" ? fmtInt(info.peers) :
+        k === "mempool" ? (info.mempool && Number.isSafeInteger(info.mempool.count) ? fmtInt(info.mempool.count) : "\u2014") :
         k === "difficulty" ? fmtInt(info.difficulty) : "\u2014";
     });
     const pill = card.querySelector("[data-net-state]");

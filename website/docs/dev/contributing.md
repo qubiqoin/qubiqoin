@@ -60,7 +60,7 @@ Every length is checked before memory is allocated. Every message has a size lim
 
 A consensus change is a decision of the project owner before genesis, recorded in `docs/decisions/` with its context, the decision, the reasons and the consequences. After genesis, a rule changes only if the people who run DNA choose to run software with the new rule. DNA is what QUBIQOIN Network calls a node.
 
-The open question about the reward rule is being handled this way: measured first, options written down, decision pending. See [measured reward economics]({{doc:mining-economics}}).
+The reward rule was handled this way: measured first, options written down, then decided. The share inclusion window is {{spec:share_window}} blocks (decision 0002). See [measured reward economics]({{doc:mining-economics}}). The difficulty rule is going the same way: the audit finding, the measurements and a proposed decision (0004) are written down, and the owner decides.
 
 ## 10. Before opening a pull request
 

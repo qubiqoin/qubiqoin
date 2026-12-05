@@ -81,6 +81,19 @@ SUBJECT = re.compile(r"\b(?:rewards?|mining|income|payouts?)\b", re.I)
 CONDITION = re.compile(r"reference software|standard software|every miner|all miners|everybody|everyone|nobody attack|honest|only then|not (?:always )?(?:proportional|fair)|\bNo\b|\bif\b|\bwhen\b", re.I)
 UPSTREAM_LEAKS = ["GNR", "zk-STARK", "zkSTARK", "genoryn.io", "krypton-miner", "kryptond", "shielded transfer", "private by default",
                   "private-by-default", "hidden amount"]
+# Statements that were true of an earlier draft and are not any more. Each names the decision that ended it.
+STALE = [
+    ("cannot be replayed for someone else", "decision 0003: the pre-commitment binds owner, target and committer, not only the owner"),
+    ("cannot be replayed for a different owner", "decision 0003"),
+    ("a random salt and the owner's policy commitment", "decision 0003: the hash also binds the target and the committing policy"),
+    ("binds your own key, so a revealed registration", "decision 0003"),
+    ("hash(name, salt, owner commitment)", "decision 0003"),
+    ("the lwma-1 difficulty rule", "decision 0004: LWMA-1 is replaced"),
+    ("recomputed for every block from the last", "decision 0004: the difficulty follows from the parent alone"),
+    ("measured, disclosed, and not yet decided", "decision 0002: the reward rule is decided"),
+    ("the first valid completion wins", "audit finding QBQ-C-4: an open offer can be completed by anyone who sees it"),
+    ("latency_ms is always null", "docs/spec/api.md: latency_ms is the round trip of the last ping"),
+]
 DNA_SENTENCE = "DNA is what QUBIQOIN Network calls a node"
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
@@ -203,12 +216,18 @@ class Checker:
         self.sprites = {}
         self.doc_order = [p["path"] for p in P.docs(include_stubs=False)]
         self.rule_hits = {}
+        self.notes = []
         try:
             self.spec = specdata.load()
             self.measured = specdata.reward_measurements()
+            self.difficulty = specdata.difficulty_measurements()
         except (OSError, specdata.SpecError) as e:
             self.spec = None
-            self.errors.append(f"docs/spec/consensus-v1.md or decision 0002 could not be read for the number check: {e}")
+            self.errors.append(f"docs/spec/consensus-v1.md, decision 0002, decision 0004 or the difficulty research could not be read for the number check: {e}")
+        if self.spec is not None and self.spec["difficulty_source"] != "spec":
+            self.notes.append(f"difficulty: docs/spec/consensus-v1.md section 8.4 still states LWMA-1 (window N = {self.spec['lwma_window']}); "
+                              f"the pages quote the rule of {self.spec['difficulty_source']} (N = {self.spec['difficulty_n']}, T = {self.spec['difficulty_t']}) "
+                              "and are compared with it until section 8.4 is rewritten")
         self.rules = self.number_rules() if self.spec is not None else []
 
     def err(self, where, message):
@@ -327,6 +346,9 @@ class Checker:
         for phrase in FORBIDDEN:
             if phrase in low:
                 self.err(where, f"forbidden phrase: \"{phrase.strip()}\"")
+        for phrase, why in STALE:
+            if phrase in low:
+                self.err(where, f"outdated statement \"{phrase}\" ({why})")
         for leak in UPSTREAM_LEAKS:
             if re.search(r"(?<![A-Za-z])" + re.escape(leak) + r"(?![A-Za-z])", text + " " + meta):
                 self.err(where, f"text of the upstream project: \"{leak}\"")
@@ -363,7 +385,7 @@ class Checker:
     def number_rules(self):
         """(name, pattern, the value docs/spec/consensus-v1.md gives). Every number a page
         states in one of these phrasings must be the specification's."""
-        c, m = self.spec, self.measured
+        c, m, d = self.spec, self.measured, self.difficulty
         n = lambda v: f"{v:,}"
         span = lambda lo, hi: str(lo) if lo == hi else f"{lo} to {hi}"
         return [
@@ -394,6 +416,16 @@ class Checker:
             ("timing advantage, measured", r"earns about (\d+(?: to \d+)?) percent more", span(*m["advantage_pct"])),
             ("timing advantage under the upstream window", r"could earn about (\d+(?: to \d+)?) percent more", span(*m["upstream_pct"])),
             ("loss on a slow connection", r"lags by (\d+ seconds loses about \d+) percent", f"{m['slow_link_seconds']} seconds loses about {m['slow_link_loss_pct']}"),
+            # the difficulty rule (section 8.4, decision 0004) and the simulated figures of its research report
+            ("difficulty averaging constant", r"averaging constant `?N = (\d+)", str(c["difficulty_n"])),
+            ("difficulty target spacing", r"target spacing `?T = (\d+)", str(c["difficulty_t"])),
+            ("difficulty formula", r"D \* (\d+ / \(\d+) \+ s\)", f"{c['difficulty_num']} / ({c['difficulty_den']}"),
+            ("backdating peak under LWMA, simulated", r"leaves the difficulty at about ([\d.]+) times the honest level", d["peak_now"]),
+            ("recovery under LWMA, simulated", r"the next 90 blocks then take about ([\d.]+) hours", d["hours_now"]),
+            ("recovery under the moving average, simulated", r"the next 90 blocks take about ([\d.]+) hours under the moving average", d["hours_a"]),
+            ("90 percent peak, simulated", r"the difficulty peaks at ([\d.]+) times what the hashrate justifies", d["peak90_a"]),
+            ("best timestamp gain, simulated", r"makes blocks come ([\d.]+) percent faster", d["gain_a"]),
+            ("hashrate loss, simulated", r"needs about ([\d.]+) hours for the next 90 blocks under the moving average", d["drop_a"]),
         ]
 
     def check_numbers(self, where, text):
@@ -766,6 +798,8 @@ def main(argv=None):
     errors = c.run()
     for e in errors:
         print("FAIL", e)
+    for note in c.notes:
+        print("NOTE", note)
     n = c.counts
     print(f"checked {n['pages']} pages ({len(P.by_site('com'))} com, {len(P.by_site('org'))} org), {n['links']} links, {n['anchors']} anchors, "
           f"{n['resources']} resource references, {n['sitemap']} sitemap entries")

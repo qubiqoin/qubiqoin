@@ -41,13 +41,18 @@ Removing Unicode does not remove every confusion. These are still different name
 | `vv` and `w` | The same effect |
 | `shop` and `sh0p`, `my-shop` and `myshop` | A substitution or a missing hyphen |
 
-Nothing in consensus stops someone from registering `examp1e` next to `example`. A name is first come, first served.
+Nothing in consensus stops someone from registering `examp1e` next to `example`, or `paypa1` next to `paypal`. A name is first come, first served. Consensus cannot do anything about it: which names look alike depends on the typeface and on the reader (security audit finding QBQ-C-5).
 
-## What a wallet does about it
+## What a wallet must do about it
 
-- It shows the **address** a name resolved to, and asks for confirmation before sending. See [sending to a name safely]({{doc:qid-send}}).
-- It can warn when a name differs by one confusable character from a name in the user's address book. That is a wallet feature, not a rule.
-- It never accepts a name with characters outside the allowed set, and never "corrects" one.
+The specification (section 9.1) makes this the wallet's task and says what a wallet **must** do:
+
+- Before a payment to a name is signed, show the name together with the **full address** it resolves to, and sign for that address, never for the name. See [sending to a name safely]({{doc:qid-send}}).
+- **Warn** when the user pays a name for the first time, and when the target or the owner of the name changed recently.
+- Show names in a typeface in which `l`, `1` and `I`, `0` and `o`, and `rn` and `m` can be told apart.
+- When a name the user enters differs from a name in the address book or in the payment history only by such look-alike characters, **say so and show both names** before anything is signed.
+
+A wallet also never accepts a name with characters outside the allowed set, and never "corrects" one.
 
 ## What a careful person does
 

@@ -86,7 +86,9 @@ async function request(path, timeout) {
   const timer = setTimeout(() => ctl.abort(), timeout);      // cleared only when the body has been read
   let res;
   try {
-    res = await fetch(CONFIG.api + path, { headers: { accept: "application/json" }, signal: ctl.signal, credentials: "omit", cache: "no-store" });
+    // "no-cache": the browser may keep an answer, but asks the DNA every time (with the answer's ETag, so an
+    // unchanged answer comes back as 304 without a body). Nothing older than the DNA's own answer is ever shown.
+    res = await fetch(CONFIG.api + path, { headers: { accept: "application/json" }, signal: ctl.signal, credentials: "omit", cache: "no-cache" });
   } catch (e) {
     clearTimeout(timer);
     hostFailed();
@@ -242,7 +244,8 @@ export function fmtHashrate(v) {
   while (x >= 1000 && i < units.length - 1) { x /= 1000; i += 1; }
   return x.toLocaleString("en-US", { maximumFractionDigits: x >= 100 || i === 0 ? 0 : x >= 10 ? 1 : 2 }) + " " + units[i];
 }
-/* Difficulty is a u128: a JSON number when small, a digit string when not. */
+/* Difficulty is a u128 and arrives as a decimal string (docs/spec/api.md, section 1.1: every
+   integer that can exceed 2^53 does). It is formatted from the string, never through a float. */
 export function fmtDifficulty(v) {
   const b = toBig(v);
   if (b !== null) return fmtInt(b);
@@ -281,13 +284,24 @@ export function utcHour(unix) {
   if (t === null || t <= 0 || t > 4e10) return "\u2014";
   return new Date(t * 1000).toISOString().replace("T", " ").slice(0, 13) + ":00 UTC";
 }
+/* An exact 64-bit or 128-bit integer of the API (nonce, difficulty, work) as a BigInt: from a
+   decimal string, or from a JSON number only while that number is exact. Anything else is null. */
+export function exactBig(v) {
+  if (typeof v === "string") return /^\d{1,40}$/.test(v) ? BigInt(v) : null;
+  return Number.isSafeInteger(v) && v >= 0 ? BigInt(v) : null;
+}
 /* The nonce of a block, exact, from its raw 300-byte header (the last 8 bytes, little-endian).
-   The JSON field is a number above 2^53 for most blocks, which a browser cannot read exactly. */
+   The API sends the nonce as a decimal string; a node from before that rule sent a JSON number
+   above 2^53 for most blocks, and for such an answer the header is the exact source. */
 export function nonceOfHeader(hex) {
   if (!isHex(hex, 600)) return null;
   let v = 0n;
   for (let i = 598; i >= 584; i -= 2) v = (v << 8n) | BigInt(parseInt(hex.slice(i, i + 2), 16));
   return v;
+}
+/* A peer's round trip as the node reports it: rounded up to a multiple of 10 ms, or null before the first answer to a ping. */
+export function fmtLatency(ms) {
+  return Number.isSafeInteger(ms) && ms >= 0 ? (ms <= 10 ? "10 ms or less" : "at most " + ms.toLocaleString("en-US") + " ms") : "not measured yet";
 }
 export function shortHash(h) { return typeof h === "string" && h.length > 20 ? h.slice(0, 10) + "\u2026" + h.slice(-8) : String(h ?? ""); }
 

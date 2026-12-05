@@ -28,7 +28,7 @@ Servers are untrusted. A mirror, a content delivery network or an attacker on th
 
 ## Rollback and freeze
 
-{{include:docs/spec/releases-and-upgrades.md#8. Rollback and freeze-then-replay protection}}
+{{include:docs/spec/releases-and-upgrades.md#8. Rollback, withdrawal and the sequence number}}
 
 In short: every manifest has a sequence number that only rises. A wallet remembers the highest one it accepted and refuses anything lower, so an attacker who holds an old, validly signed manifest with a known flaw cannot make a wallet go back to it.
 
@@ -36,7 +36,7 @@ In short: every manifest has a sequence number that only rises. A wallet remembe
 
 A verified manifest says what the file must be. The download is then checked against it.
 
-{{include:docs/spec/releases-and-upgrades.md#9. Download}}
+{{include:docs/spec/releases-and-upgrades.md#10. Download}}
 
 The file is accepted only if its length, its SHA-256 and its SHA3-256 all equal the values in the manifest. Two different hash functions mean that a weakness in one does not let a wrong file through.
 
@@ -48,11 +48,11 @@ Every source is asked, whatever the earlier ones answered, so one source cannot 
 
 ## The user's choice
 
-{{include:docs/spec/releases-and-upgrades.md#10. Mandatory releases and the user's choice}}
+{{include:docs/spec/releases-and-upgrades.md#11. Mandatory releases and the user's choice}}
 
 ## The trust root
 
-{{include:docs/spec/releases-and-upgrades.md#11. The trust root in a build}}
+{{include:docs/spec/releases-and-upgrades.md#12. The trust root in a build}}
 
 A build without a release key accepts nothing. Today no production key exists, so no build can be updated by anyone: the updater answers that it has no trust root.
 
@@ -66,7 +66,7 @@ A build without a release key accepts nothing. Today no production key exists, s
 
 The updater and the release tool pass their unit tests. Real installation, uninstallation and live downloads have not been run. What is not implemented is listed in the specification:
 
-{{include:docs/spec/releases-and-upgrades.md#14. Not implemented}}
+{{include:docs/spec/releases-and-upgrades.md#16. Not implemented, and known limits}}
 
 ## Related
 

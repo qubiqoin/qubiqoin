@@ -8,7 +8,7 @@ A Q-ID name is registered for a period, not forever. If it is not renewed it fir
 |---|---|---|---|
 | Active | Up to and including the expiry height | Yes | The owner: update, transfer, renew |
 | Grace | The {{spec:qid_grace}} blocks after expiry | **No** | The owner only: renew |
-| Available | After the grace period | No | Anyone: register it again, with commit and reveal |
+| Expired | After the grace period | No | Anyone: register it again, with commit and reveal |
 
 In the specification's words, a record is **active** while the height is at most its expiry, and **live** while the height is at most its expiry plus the grace period.
 
@@ -64,7 +64,7 @@ See [sending to a name safely]({{doc:qid-send}}).
 - Note the expiry height when you register.
 - Renew well before expiry. Renewing early costs nothing extra.
 - The key that owns the name must be available to renew it. A name owned by a multisig needs its signers.
-- The API reports a name's state as `active`, `grace`, `available` or `opening_soon`, with its expiry. See [RPC and REST for names]({{doc:qid-rpc}}).
+- The API reports a name's state as `active`, `grace`, `expired`, `available` (never registered) or `opening_soon`, with its expiry, the last block of its grace period (`grace_end`) and whether a registration would be accepted now (`registrable`). See [RPC and REST for names]({{doc:qid-rpc}}).
 
 ## Related
 

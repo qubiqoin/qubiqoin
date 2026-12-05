@@ -71,13 +71,13 @@ def main():
         clean = all(v == 0 for v in exits.values())
         rows = "\n".join(f"| {cell(k.split('@')[0])} | {cell(k.split('@')[1])} | {v} |" for k, v in exits.items())
         value = ("\n" + f"`python website\\dev\\livenet.py ctl stop` wrote the line `stop` to every process it had started. "
-                 f"Every stop of the second session, in order (the first session's processes were killed by the fault described above):\n\n"
+                 f"Every stop of this session, in order:\n\n"
                  "| Process | Stopped at (local time) | Exit status |\n|---|---|---:|\n" + rows + "\n\n"
                  + ("Every exit status is 0. " if clean else "**Not every exit status is 0.** ")
                  + (f"After it, no port from 42700 to 42719 accepts a connection (each was tried)." if not open_ports
                     else f"**Ports still open: {open_ports}.**")
-                 + " The local site servers and the browser belong to `live.py` and end with it. The wallet daemon and the third node of the recordings were "
-                   "stopped by `record.py` with the same line (exit status 0, recorded in `website/data/recorded/walletd-stop.txt` and `node-stop.txt`).\n")
+                 + " The local site servers and the browser belong to `live.py` and end with it; the wallet commands of `livechain.py` and `live.py` "
+                   "each ran to completion and left no process.\n")
         FILE.write_text(fill(text, "STOP", value), encoding="utf-8", newline="\n")
         print("stop section written;", "clean" if clean and not open_ports else "NOT CLEAN", exits, open_ports)
         return
@@ -96,10 +96,10 @@ def main():
              + (f"; and {extra['captures']} more of the documentation pages alone in an earlier pass, {extra['captures_with_problems']} with a problem" if extra else "")
              + (". Views with a problem: " + ", ".join(views) if views else ""))
     s = c["supply"]
-    chain_text = (f"- mining to an address of the first wallet, and for a few blocks to an address of the wallet daemon: {c['height']} blocks when this was written, "
+    chain_text = (f"- mining to an address of the first wallet: {c['height']} blocks when this was written, "
                   f"{c['payouts']} payouts created by consensus;\n"
                   f"- {c['txs']} transactions in blocks, {c['two_input']} of them with two inputs (two authorizations, about 74 kB), {c['outputs']} outputs in all: "
-                  "payments between the wallets, one to two addresses, pre-commitments, registrations and updates of names;\n"
+                  "payments between three throwaway wallets, pre-commitments made with their target (one for another wallet's address), registrations, an update and a payment to a name;\n"
                   f"- names on the chain when this was written: {', '.join(c['names_now']) or 'none active'};\n"
                   f"- the supply invariant at height {s['height']}: {s['issued']:,} = {s['pool']:,} + {s['unpaid_credits']:,} + {s['utxo_total']:,} qubit: "
                   f"{'holds' if s['issued'] == s['pool'] + s['unpaid_credits'] + s['utxo_total'] else 'DOES NOT HOLD'};")

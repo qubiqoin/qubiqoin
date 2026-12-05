@@ -4,7 +4,7 @@ QUBIQOIN has no admin key in consensus. Nobody can create coins, freeze an addre
 
 ## The specification's own words
 
-{{include:docs/spec/releases-and-upgrades.md#1. What the release key can and cannot do}}
+{{include:docs/spec/releases-and-upgrades.md#1. The two keys: what each can and cannot do}}
 
 ## Read that again
 

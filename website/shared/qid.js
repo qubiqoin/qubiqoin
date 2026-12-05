@@ -6,9 +6,10 @@ const form = document.getElementById("qidForm");
 const out = document.getElementById("qidOut");
 
 const STATE = {
-  available: ["Available", "ok", "Nobody holds this name. It can be registered from the wallet."],
+  available: ["Available", "ok", "Nobody has registered this name. It can be registered from the wallet."],
   active: ["Active", "ok", "The name is registered and resolves to its target address."],
-  grace: ["In grace", "warn", "The name has expired and no longer resolves. Only its owner can renew it until the grace period ends."],
+  grace: ["In grace", "warn", "The registration has run out and the name no longer resolves. Only its owner can renew it until the grace period ends."],
+  expired: ["Expired", "bad", "The registration and its grace period are over. The name does not resolve, and anyone can register it again. The last record is shown."],
   opening_soon: ["Opening soon", "info", "Registration has not opened on this network yet."],
 };
 
@@ -31,16 +32,19 @@ async function look(text) {
     setHTML(out, html`<div class="state-box" role="status"><h3 class="t-h3">${r.state === "invalid" || r.state === "not_found" ? "Name not accepted" : "Network data unavailable"}</h3><p>${text2}</p></div>`);
     return;
   }
-  const d = r.data, st = STATE[d.state] || [String(d.state ?? "Unknown").slice(0, 30), "", ""];
+  const d = r.data, st = Object.prototype.hasOwnProperty.call(STATE, d.state) ? STATE[d.state] : [String(d.state ?? "Unknown").slice(0, 30), "", ""];
+  const live = d.state === "active" || d.state === "grace", last = d.state === "expired";
   setHTML(out, html`<section class="glass qid-result" aria-label="Result for ${name}.q">
     <div class="card-head"><h3 class="t-h3">${name}.q</h3><span class="pill ${st[1]}">${st[0]}</span></div>
     <p>${st[2]}</p>
     <dl class="kv">
-      ${d.owner ? html`<div><dt>Owner</dt><dd>${addr(d.owner)}</dd></div>` : ""}
-      ${d.target ? html`<div><dt>Resolves to</dt><dd>${addr(d.target)}</dd></div>` : ""}
+      ${d.owner ? html`<div><dt>${last ? "Last owner" : "Owner"}</dt><dd>${addr(d.owner)}</dd></div>` : ""}
+      ${d.target ? html`<div><dt>${last ? "Last target (does not resolve)" : d.state === "grace" ? "Target (does not resolve in grace)" : "Resolves to"}</dt><dd>${addr(d.target)}</dd></div>` : ""}
       ${Number.isSafeInteger(d.registered) ? html`<div><dt>Registered in block</dt><dd>${fmtInt(d.registered)}</dd></div>` : ""}
-      ${Number.isSafeInteger(d.expiry) ? html`<div><dt>Expires after block</dt><dd>${fmtInt(d.expiry)}</dd></div>` : ""}
-      ${d.fee_to_register !== undefined && d.fee_to_register !== null ? html`<div><dt>${d.state === "active" || d.state === "grace" ? "Fee to renew" : "Fee to register"}</dt><dd>${qbq(d.fee_to_register)}</dd></div>` : ""}
+      ${Number.isSafeInteger(d.expiry) ? html`<div><dt>${live ? "Active until block" : "Was active until block"}</dt><dd>${fmtInt(d.expiry)}</dd></div>` : ""}
+      ${Number.isSafeInteger(d.grace_end) ? html`<div><dt>${live ? "Only the owner can renew until block" : "Grace period ended after block"}</dt><dd>${fmtInt(d.grace_end)}</dd></div>` : ""}
+      ${typeof d.registrable === "boolean" ? html`<div><dt>Can be registered now</dt><dd>${d.registrable ? "Yes, with a pre-commitment of the required age" : "No"}</dd></div>` : ""}
+      ${d.fee_to_register !== undefined && d.fee_to_register !== null ? html`<div><dt>${live ? "Fee to renew" : "Fee to register"}</dt><dd>${qbq(d.fee_to_register)}</dd></div>` : ""}
     </dl>
     <p><a href="/explorer/#/name/${name}">Open ${name}.q in the explorer</a></p></section>`);
 }

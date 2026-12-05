@@ -1,55 +1,47 @@
-# Key rotation: the design, and a lost or stolen key
+# Key rotation: replacing and revoking the release key
 
-A signing key should not live forever. This page describes how the release key is meant to be replaced, says clearly that the mechanism is not built yet, and explains what happens in the two cases rotation cannot help with.
+A signing key should not live forever. Releases are signed by a **release key**; a second, offline **root key** signs nothing but key records, which replace or revoke the release key. This page says what that covers and what it does not.
 
 ## Status
 
-**Designed. Not implemented.** The byte pattern reserved for a rotation statement is recognised and refused by today's manifest parser. No wallet can rotate its trust root yet.
+**Specified and implemented in the release library; never used.** No release has been published, so no key record exists yet. A threshold of several key holders and hardware-held keys are not implemented.
 
 ## The design
 
-{{include:docs/spec/releases-and-upgrades.md#12. Key rotation}}
+{{include:docs/spec/releases-and-upgrades.md#13. Key records: replacing and revoking the release key}}
 
 ## In plain words
 
-1. The holder of the current key signs a **rotation statement**: "from this sequence number on, releases are signed by this next key."
-2. The statement is signed with both components of the **current** key, like a manifest.
-3. A wallet that verifies the statement with its current key adopts the next key as its trust root.
-4. Rotations are numbered, one after another. A wallet follows the chain of statements from the key it was built with to the newest one, each link verified by the key before it.
+1. The holder of the root key signs a **key record**: either "from this epoch on, manifests are signed by this release key" (replace) or "from this epoch on, no release key is trusted" (revoke).
+2. The record is signed with both components of the root key, ML-DSA-87 and SLH-DSA-SHAKE-256s, over exactly its bytes.
+3. A wallet that verifies the record with the root key compiled into it follows it from then on. A manifest signed by the root key itself is refused.
+4. Records carry an epoch number, and a wallet never goes back to a lower one.
 
-A wallet that has been offline for years can therefore still catch up, as long as it can obtain every statement in between.
+## What it covers
 
-## What rotation is for
+- **A healthy key on a schedule**: replace the release key before a key that might have leaked without anyone noticing is used against anybody.
+- **A stolen release key**: revoke or replace it. Every wallet that receives the record stops trusting the stolen key at its next check.
+- **A lost release key**: replace it; nothing else is lost.
 
-- **Replacing a healthy key on a schedule**, so that a key that might have leaked without anyone noticing stops being useful.
-- **Changing how the key is stored**, for example moving to different hardware.
-- **Handing over** to another holder, in the open, with a statement anyone can verify.
+## What it cannot do
 
-## What rotation cannot do
+**It cannot help a wallet that never sees the record.** A thief who holds the release key and controls every path of a wallet to the sources can still ship code to that wallet.
 
-**It cannot recover a lost key.** A rotation statement must be signed by the current key. If every copy of it is gone, nobody can sign one.
+**It cannot recover the root key.** If the root key is lost, the release key can never be replaced or revoked for existing installations; updates keep working with the release key. If the root key is stolen, its holder can replace the release key, and only a new version installed by hand, with new keys, ends that.
 
-**It cannot revoke a stolen key.** Whoever holds the key can sign a rotation too, to a key of their own. There is no way for a wallet to tell the owner's rotation from the thief's: both are validly signed.
+## If a key is lost or stolen
 
-## Why there is no emergency path
+The operator's procedure, from the key ceremony document:
 
-One might want a second "recovery" key that could override the first in an emergency. That key would itself be a release key: whoever stole it could take over every wallet. It would add a second thing to steal without removing the first.
-
-A threshold of several holders would be a real improvement, and it is not part of the current design. The specification says what exists, and this page does not promise more.
-
-## If the key is lost or stolen
-
-The operator's procedure states it without comfort:
-
-{{include:docs/operations/release-signing.md#8. If the key is lost or stolen}}
+{{include:docs/operations/key-ceremony.md#10. If a key is lost, or the root key is stolen}}
 
 ## What that means for a user
 
-**If the key is lost:** your wallet keeps working. It stops receiving automatic updates, permanently. A new version has to be installed by hand and verified against a fingerprint published through several independent channels. See [verifying a download by hand]({{doc:rel-verify}}).
+**If the release key is stolen:** your wallet stops trusting it as soon as it receives the owner's key record. Until then, and if you have reason to doubt the sources, turn automatic updates off. Your coins are not directly at risk from the theft: neither key can move coins. The risk is a malicious update, and it reaches only wallets that install it.
 
-**If the key is stolen:** turn automatic updates off, and install nothing until several independent channels agree on what to do. Your coins are not directly at risk from the theft: the release key cannot move coins. The risk is a malicious update, and it reaches only wallets that install it.
+**If the root key is stolen:** turn automatic updates off, and install nothing until several independent channels agree on what to do. See [verifying a download by hand]({{doc:rel-verify}}).
 
-**In both cases the chain is unaffected.** Blocks, balances and the rules do not depend on the release key.
+**In every case the chain is unaffected.** Blocks, balances and the rules do not depend on either key.
 
 ## How to be ready
 

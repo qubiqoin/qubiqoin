@@ -50,7 +50,8 @@ if (form) {
     set("height", fmtInt(i.height));
     set("difficulty", fmtDifficulty(i.difficulty));
     set("hashrate", fmtHashrate(i.hashrate));
-    set("block_time", num(i.block_time_avg) > 0 ? fmtDuration(i.block_time_avg) + " (last 90 blocks)" : "unavailable");
+    const win = Number.isSafeInteger(i.block_time_window) && i.block_time_window > 0 ? i.block_time_window : null;
+    set("block_time", num(i.block_time_avg) > 0 ? fmtDuration(i.block_time_avg) + (win ? " (last " + fmtInt(win) + (win === 1 ? " interval)" : " intervals)") : "") : "not enough blocks yet");
     set("subsidy", qbq(i.subsidy));
     set("fees", live.fees === null ? "unavailable" : qbq(live.fees) + " per block (24 h average)");
     if (pill) { pill.textContent = i.network === "mainnet" ? "Live" : "Live \u00b7 " + (i.network === "testnet" ? "testnet" : i.network === "devnet" ? "devnet" : "unknown network"); pill.className = "pill " + (i.network === "mainnet" ? "ok" : "info"); }
@@ -123,7 +124,7 @@ if (form) {
     const assumed = [];
     assumed.push(liveSubsidy !== null ? "the live block subsidy of " + qbq(subsidy) : "the scheduled subsidy of " + qbq(subsidy) + " (first era; live value unavailable)");
     assumed.push(live.fees === null ? "no fees (live fee data unavailable)" : "recent fees of " + qbq(live.fees) + " per block");
-    assumed.push("one block every 60 seconds, the target the difficulty steers to");
+    assumed.push("one block every 60 seconds on average, the target the difficulty of every block steers to (single blocks vary widely)");
     assumed.push("your hashrate added to the network hashrate you see above");
     assumed.push("every miner following the reference software (rewards are proportional only then)");
     const next = info ? nextHalvingHeight(height) : null;

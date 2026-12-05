@@ -39,7 +39,7 @@ That is a goal, not a guarantee. Nothing prevents someone from building dedicate
 
 ## Difficulty and validity
 
-A hash is valid for difficulty `d` when `hash * d < 2^256`, reading the 32 hash bytes as a little-endian integer. The difficulty is recomputed for every block from the last {{spec:lwma_window}} blocks, steering towards {{spec:target_spacing}} seconds. A share uses the same test with a difficulty {{spec:share_ratio}} times lower. See [shares and the reward pool]({{doc:mining-shares}}).
+A hash is valid for difficulty `d` when `hash * d < 2^256`, reading the 32 hash bytes as a little-endian integer. The difficulty is recomputed for every block from its parent's difficulty and the parent's solve time, steering towards {{spec:target_spacing}} seconds; see [difficulty and block times]({{doc:mining-difficulty}}). A share uses the same test with a difficulty {{spec:share_ratio}} times lower. See [shares and the reward pool]({{doc:mining-shares}}).
 
 ## Development networks use a small dataset
 
@@ -54,5 +54,6 @@ Devnet uses an 8 MiB dataset so that tests run quickly. Hashrates measured on de
 ## Related
 
 - [Specification: proof of work]({{doc:spec-pow}})
+- [Difficulty and block times]({{doc:mining-difficulty}})
 - [Specification: difficulty]({{doc:spec-difficulty}})
 - [Miner reference]({{doc:miner-reference}})

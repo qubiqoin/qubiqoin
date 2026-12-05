@@ -141,14 +141,14 @@ def qid_register(c):
     lo, hi = c["commit_min"]["mainnet"], c["commit_max"]["mainnet"]
     per, gr = c["qid_period"]["mainnet"], c["qid_grace"]["mainnet"]
     d = Dg("qid-register", 520, "Registering a Q-ID name: commit, wait, register", [
-        "Commit: a transaction creates a NAME_COMMIT output. It publishes only a hash of the name, a random salt and the future owner's policy commitment. The name itself stays secret.",
+        "Commit: a transaction creates a NAME_COMMIT output. It publishes only a hash of the name, a random salt, the future owner, the target address and the policy that controls the output. The name itself stays secret, and the target is fixed.",
         f"Wait: at least {lo} blocks and at most {n(hi)} blocks must pass.",
         "Register: a second transaction spends the commitment and creates the NAME output, revealing the name and the salt. It pays the name fee, which goes to the reward pool.",
         f"The record is active for {n(per)} blocks. The name resolves to its target address.",
         f"After expiry comes a grace period of {n(gr)} blocks: the name no longer resolves, and only its owner can renew it.",
         "After the grace period the name is available to anyone again.",
     ])
-    d.box(60, 10, 280, 62, ["1. Commit"], "accent", ["NAME_COMMIT output publishes", "hash(name, salt, owner commitment)"])
+    d.box(60, 10, 280, 62, ["1. Commit"], "accent", ["NAME_COMMIT output publishes hash(name,", "salt, owner, target, committer)"])
     d.arrow(200, 72, 200, 112, f"wait {lo} to {n(hi)} blocks")
     d.box(60, 114, 280, 62, ["2. Register (reveal)"], "accent", ["spends the commitment, reveals name", "and salt, pays the name fee"])
     d.arrow(200, 176, 200, 212)

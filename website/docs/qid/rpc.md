@@ -6,8 +6,8 @@ Everything about Q-ID that software can ask or do, in one place. The routes and 
 
 | Route | Returns | Needs |
 |---|---|---|
-| `GET /v1/name/{name}` | `name`, `state`, `owner`, `target`, `outpoint`, `registered`, `expiry`, `fee_to_register` | Any DNA (full node) |
-| `GET /v1/name/{name}/history` | Operations, newest first: `height`, `txid`, `op`, `owner`, `target` | Archive |
+| `GET /v1/name/{name}` | `name`, `state`, `registrable`, `owner`, `target`, `outpoint`, `registered`, `updated_height`, `expiry`, `grace_end`, `fee_to_register` | Any DNA (full node) |
+| `GET /v1/name/{name}/history` | Operations, newest first, paginated (`next`): `height`, `txid`, `op`, `owner`, `target` | Archive |
 | `GET /v1/names?owner=` | The records of one owner, paginated | Archive |
 | `GET /v1/names/market` | Listings and offers known to this DNA | Any |
 | `POST /v1/names/market` | Publishes a listing or offer | Any |
@@ -19,10 +19,13 @@ DNA is what QUBIQOIN Network calls a node. "Archive" means a DNA that keeps the 
 
 | `state` | Meaning |
 |---|---|
-| `available` | No live record. The name can be registered |
+| `available` | Never registered. The name can be registered |
 | `active` | Registered and not expired. `target` is where it resolves |
-| `grace` | Expired; only its owner can renew it. It does not resolve |
+| `grace` | Expired; only its owner can renew it, until `grace_end`. It does not resolve |
+| `expired` | The grace period is over; anyone can register it. The record fields hold the last record. It does not resolve |
 | `opening_soon` | The network has not reached the height at which names open |
+
+`registrable` is `true` when a registration would be accepted in the next block as far as the name's state goes; the registration still needs a pre-commitment of the required age.
 
 ## JSON-RPC on the DNA
 
@@ -39,7 +42,7 @@ The wallet daemon holds keys and listens on loopback only.
 
 | Method | Does |
 |---|---|
-| `name_register name [target]` | Registers a name: the commit, then the reveal |
+| `name_register name [target]` | Registers a name: the commit, then the reveal. The target is fixed by the commit; to point the name elsewhere afterwards, use `name_update` |
 | `name_update name target` | Points the name at another address |
 | `name_transfer name address` | Makes another address the owner |
 | `name_renew name` | Extends the expiry by one period |
@@ -49,7 +52,7 @@ The wallet daemon holds keys and listens on loopback only.
 
 ## In transaction output
 
-In decoded transactions, the type of an output's `scriptPubKey` is `policy` for a PAY output, `name_commit`, `name`, or `nulldata` for a DATA output. A NAME output shows its `name`, `op` and `target`.
+In decoded transactions, the type of an output's `scriptPubKey` is `policy` for a PAY output, `name_commit`, `name`, or `nulldata` for a DATA output. A NAME output shows its `name`, `op` and `target`. On REST, a NAME output that registers also shows the `salt` it reveals, and a NAME_COMMIT output its `commit_hash`.
 
 ## Recorded examples
 

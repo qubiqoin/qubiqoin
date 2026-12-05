@@ -29,7 +29,7 @@ The simplest policy is one owner with one key bundle. Others are multisig, timel
 
 ## Mining
 
-Blocks are found by proof of work with KryptoHash, on CPUs and GPUs, with a target of one block every 60 seconds. The difficulty is adjusted every block.
+Blocks are found by proof of work with KryptoHash, on CPUs and GPUs, with a target of one block every 60 seconds. The difficulty is adjusted every block, from the parent block's solve time. See [difficulty and block times]({{doc:mining-difficulty}}).
 
 Rewards are proportional when miners follow the reference software; see the [measured exceptions]({{doc:mining-economics}}). A share is a header that meets a target 32 times easier than a block's. Each block adds its subsidy and fees to a reward pool, and every share credits its miner a slice of the pool. Credits are paid out by consensus: no pool operator is involved, and there is no coinbase transaction.
 

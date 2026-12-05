@@ -8,113 +8,253 @@
         <p class="t-lead">QBQ is a transparent, quantum-resistant coin with its own network. Every spend carries two post-quantum signatures, ML-DSA and SLH-DSA, and consensus requires both.</p>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="{{org}}/download/">{{ic:download}}Download the wallet</a>
-          <a class="btn btn-lg" href="/market/">{{ic:chart}}Explore the market</a>
+          <a class="btn btn-lg" href="/explorer/">{{ic:blocks}}Open the explorer</a>
         </div>
       </div>
       {{coin}}
     </div>
-    <div class="hero-cards">
+    <div class="hero-cards hero-cards-find">
       {{price_card}}
-      {{net_card}}
+      {{search_card}}
     </div>
   </div>
 </section>
 
-<section class="section tight" aria-labelledby="facts-h">
+<section class="home-live" aria-label="The network now">
   <div class="wrap">
-    <h2 class="t-label glance-h" id="facts-h">At a glance</h2>
-    <dl class="facts six">
-      <div><dt>nominal cap, in QBQ</dt><dd>21,000,000</dd></div>
-      <div><dt>per block, halving every 2,100,000 blocks</dt><dd>5 QBQ</dd></div>
-      <div><dt>block target</dt><dd>60 <small>seconds</small></dd></div>
-      <div><dt>signatures on every spend, both required</dt><dd>2</dd></div>
-      <div><dt>premine and founder allocation</dt><dd>None</dd></div>
-      <div><dt>ledger: amounts and addresses visible</dt><dd>Public</dd></div>
-    </dl>
+    {{net_strip}}
   </div>
 </section>
 
-<section class="section" aria-labelledby="start-h">
+<section class="section home-sec" aria-labelledby="latest-h" data-home-latest>
+  <div class="wrap">
+    <div class="sec-head-row">
+      <div class="section-head">
+        <p class="eyebrow">{{ic:blocks}}Explorer</p>
+        <h2 class="t-h2" id="latest-h">Latest blocks and transactions</h2>
+        <p>Read live from the DNA that serves this site. Every row opens the explorer, where amounts, addresses and both signatures of every spend are public.</p>
+      </div>
+      <a class="btn" href="/explorer/">All blocks{{ic:arrow}}</a>
+    </div>
+    <div class="grid cols-2 latest">
+      <section class="glass latest-card" aria-labelledby="lb-h">
+        <div class="card-head"><h3 class="t-label" id="lb-h">{{ic:cube}}Latest blocks</h3><span class="t-caption" data-latest-when></span></div>
+        <div data-home-blocks>
+          <div class="state-box" role="status"><h4 class="t-h3">Network data unavailable</h4>
+            {{#prelaunch}}<p>Pre-launch: the network has not launched, so there is no block yet.</p>{{/prelaunch}}
+            {{#launched}}<p>The list is read live. If this message stays, the DNA that serves this site did not answer.</p>{{/launched}}
+          </div>
+        </div>
+      </section>
+      <section class="glass latest-card" aria-labelledby="lt-h">
+        <div class="card-head"><h3 class="t-label" id="lt-h">{{ic:swap}}Latest transactions</h3><span class="t-caption">waiting first, then confirmed</span></div>
+        <div data-home-txs>
+          <div class="state-box" role="status"><h4 class="t-h3">Network data unavailable</h4>
+            {{#prelaunch}}<p>Pre-launch: there is no transaction yet.</p>{{/prelaunch}}
+            {{#launched}}<p>The list is read live. If this message stays, the DNA that serves this site did not answer.</p>{{/launched}}
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="section band tint home-sec" id="dna-map" aria-labelledby="map-h">
+  <div class="band-bg" data-parallax aria-hidden="true"></div>
+  <div class="wrap map-row">
+    <div class="stack">
+      <p class="eyebrow">{{ic:globe}}DNA Map</p>
+      <h2 class="t-h2" id="map-h">Where the network is, by country</h2>
+      <p>DNA is what QUBIQOIN Network calls a node: the software that keeps the chain, checks every rule and relays blocks. The map shows how many DNA one observer counts in each country, drawn at the centre of the country.</p>
+      <p>No address and no position of any single DNA is published, by the API or by this page. An observer without a country table places nothing and says so.</p>
+      <p class="t-small" data-home-map-note>{{#prelaunch}}No DNA is drawn: the network has not launched.{{/prelaunch}}{{#launched}}The map is drawn from live data.{{/launched}}</p>
+      <p class="btn-row"><a class="btn btn-primary" href="/network/#map">{{ic:map}}The full DNA Map</a><a class="btn" href="{{org}}/docs/dna/run-a-full-dna/">{{ic:node}}Run a DNA</a></p>
+    </div>
+    <figure class="glass home-map" data-home-map>
+      <div class="globe-stage home-globe"><canvas class="globe" tabindex="0" role="img" aria-label="Globe with the DNA counted per country by one observer. Turn it by dragging or with the arrow keys. The full DNA Map has the same data as a flat map and a table." hidden></canvas></div>
+      <div class="home-map-flat" data-home-map-flat></div>
+      <figcaption class="t-caption" data-home-map-cap>Counts per country at the centre of each country, as one observer sees them. Never an address.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section home-sec" aria-labelledby="pq-h">
   <div class="wrap">
     <div class="section-head">
-      <p class="eyebrow">Start</p>
-      <h2 class="t-h2" id="start-h">Three steps from nothing to mining</h2>
-      {{#prelaunch}}<p>The network has not launched yet. These are the steps as they will be; each one links to what exists today.</p>{{/prelaunch}}
-      {{#launched}}<p>Each step links to its guide.</p>{{/launched}}
+      <p class="eyebrow">{{ic:shield}}Why post-quantum</p>
+      <h2 class="t-h2" id="pq-h">Two signatures from two kinds of mathematics</h2>
+      <p>Most coins authorise a spend with an elliptic-curve signature. A large enough quantum computer running Shor's algorithm could compute such a private key from its public key. Nobody has built such a machine, and nobody can say when one will exist; coins are meant to be held for a long time. QUBIQOIN uses no elliptic curve to authorise a spend.</p>
     </div>
-    <div class="reveal">{{steps}}</div>
+    <div class="grid cols-2 sig-pair reveal">
+      <article class="glass sig-card">
+        <div class="sig-top"><span class="tile">{{ic:layers}}</span><div><h3 class="t-h3">ML-DSA-87</h3><p class="t-caption">NIST <a href="https://csrc.nist.gov/pubs/fips/204/final">FIPS 204</a>, lattice-based</p></div></div>
+        <dl class="sig-size">
+          <div><dt>ML-DSA-87 signature</dt><dd>{{spec:ml_sig_bytes}} <small>bytes</small></dd></div>
+          <div><dt>Public key</dt><dd>{{spec:ml_pk_bytes}} <small>bytes</small></dd></div>
+        </dl>
+        <p>Its security rests on hard problems in lattices, which no known quantum algorithm solves efficiently.</p>
+      </article>
+      <article class="glass sig-card">
+        <div class="sig-top"><span class="tile">{{ic:hash}}</span><div><h3 class="t-h3">SLH-DSA-SHAKE-256s</h3><p class="t-caption">NIST <a href="https://csrc.nist.gov/pubs/fips/205/final">FIPS 205</a>, hash-based</p></div></div>
+        <dl class="sig-size">
+          <div><dt>SLH-DSA-SHAKE-256s signature</dt><dd>{{spec:slh_sig_bytes}} <small>bytes</small></dd></div>
+          <div><dt>Public key</dt><dd>{{spec:slh_pk_bytes}} <small>bytes</small></dd></div>
+        </dl>
+        <p>Its security rests only on the hash function SHAKE-256. Quantum search speeds up attacks on a hash at most quadratically, which 256 bits absorb.</p>
+      </article>
+    </div>
+    <div class="pq-foot">
+      <div class="glass pad stack lift">
+        <h3 class="t-h3">Both, or the spend is refused</h3>
+        <p>One authorization is {{spec:auth_bytes}} bytes: the key bundle and both signatures over the same 32-byte message. Every DNA verifies both. If a weakness is found in one family, the other still stands. There is no single-signature mode and no fallback.</p>
+        <p>The cost is stated, not hidden: a block holds at most {{spec:max_auths_per_block}} of them, and signing takes about two seconds. Neither algorithm is proven secure forever; both are young next to the curves they replace.</p>
+        <p class="btn-row"><a class="btn" href="/post-quantum/">{{ic:shield}}Post-quantum security</a><a class="more" href="{{org}}/docs/post-quantum-security/">The exact rules in the documentation{{ic:arrow}}</a></p>
+      </div>
+      {{diagram:pq-dual}}
+    </div>
   </div>
 </section>
 
 <div class="wrap"><p class="divider" role="presentation">{{ic:q}}</p></div>
 
-<section class="section" aria-labelledby="what-h">
+<section class="section home-sec" id="mining" aria-labelledby="mine-h">
   <div class="wrap">
     <div class="section-head">
-      <p class="eyebrow">What it is</p>
-      <h2 class="t-h2" id="what-h">A quantum-resistant coin with plain rules</h2>
-      <p>One coin, one public ledger, proof-of-work mining and a small set of Bitcoin-style contracts. Nothing else.</p>
+      <p class="eyebrow">{{ic:chip}}Mining</p>
+      <h2 class="t-h2" id="mine-h">Mine from the wallet, on a CPU or a GPU</h2>
+      <p>The desktop wallet starts the miner with one click and shows its hashrate, its shares and every payout stage. No pool is required: consensus keeps the accounts a pool would keep.</p>
     </div>
-    <div class="grid cols-3 reveal">
-      <article class="glass feature">
-        <span class="tile">{{ic:shield}}</span>
-        <h3 class="t-h3">Two signatures on every spend</h3>
-        <p>A spend is valid only with an ML-DSA-87 signature (FIPS 204) and an SLH-DSA-SHAKE-256s signature (FIPS 205). There is no single-signature fallback and no elliptic curve.</p>
-        <a class="more" href="/post-quantum/">How post-quantum security works here{{ic:arrow}}</a>
-      </article>
-      <article class="glass feature">
-        <span class="tile">{{ic:eye}}</span>
-        <h3 class="t-h3">A public ledger</h3>
-        <p>QUBIQOIN is a transparent chain. Amounts and addresses are public, so anyone can check the supply and every payment. It does not hide who paid whom.</p>
-        <a class="more" href="/explorer/">Open the explorer{{ic:arrow}}</a>
-      </article>
-      <article class="glass feature">
-        <span class="tile">{{ic:scale}}</span>
-        <h3 class="t-h3">Fair launch, no premine</h3>
-        <p>The genesis block creates no coins. Every QBQ is issued by the block schedule to miners: no premine, no founder allocation, no developer tax.</p>
-        <a class="more" href="{{org}}/docs/monetary-policy/">Read the monetary policy{{ic:arrow}}</a>
-      </article>
-      <article class="glass feature">
-        <span class="tile">{{ic:chip}}</span>
-        <h3 class="t-h3">CPU and GPU mining</h3>
-        <p>KryptoHash proof of work runs on processors and graphics cards. Consensus credits shares itself, so no pool is required. Rewards are proportional when miners follow the reference software; see the <a href="{{economics}}">measured exceptions</a>.</p>
-        <a class="more" href="/mining/">How to mine QBQ{{ic:arrow}}</a>
-      </article>
-      <article class="glass feature">
-        <span class="tile">{{ic:at}}</span>
-        <h3 class="t-h3">Q-ID names</h3>
-        <p>A name such as <code>alex.q</code> can stand for an address. Names are records in consensus, owned by a key, not tokens and not run by a company.</p>
-        <a class="more" href="/q-id/">About Q-ID{{ic:arrow}}</a>
-      </article>
-      <article class="glass feature">
-        <span class="tile">{{ic:node}}</span>
-        <h3 class="t-h3">Run a DNA</h3>
-        <p>DNA is what QUBIQOIN Network calls a node. A Full DNA checks every rule itself; a Light DNA checks headers and proofs. Nobody needs permission to run one.</p>
-        <a class="more" href="/network/">Network status and DNA Map{{ic:arrow}}</a>
-      </article>
+    <div class="mine-row">
+      <figure class="shot">
+        <img src="/s/img/wallet-mining.webp" width="960" height="645" loading="lazy" decoding="async" alt="The QUBIQOIN wallet's mining page: mining on the CPU, the hashrate, accepted shares and the reward stages. A development network build with test coins.">
+        <figcaption class="t-caption">The wallet's mining page, on a development network with test coins.</figcaption>
+      </figure>
+      <div class="stack">
+        <div class="glass pad stack mine-rule">
+          <h3 class="t-h3">The reward rule, in one sentence</h3>
+          <p>A share counts if a block includes it within the inclusion window of {{spec:share_window}} blocks, and rewards are proportional to hashrate when miners follow the reference software; the <a href="{{economics}}">measured exceptions</a> are published.</p>
+        </div>
+        <form class="glass pad stack calc-mini" id="miniCalc" novalidate>
+          <div class="card-head"><h3 class="t-h3">Calculator</h3><span class="pill" id="miniState">{{#prelaunch}}Pre-launch: no live data{{/prelaunch}}{{#launched}}Live data unavailable{{/launched}}</span></div>
+          <div class="field">
+            <label for="miniHash">Your hashrate, as your miner reports it</label>
+            <div class="with-unit">
+              <input id="miniHash" type="text" inputmode="decimal" autocomplete="off" placeholder="for example 250">
+              <select id="miniUnit" aria-label="Unit of your hashrate"><option>H/s</option><option selected>kH/s</option><option>MH/s</option><option>GH/s</option></select>
+            </div>
+          </div>
+          <div class="mini-out" id="miniOut" aria-live="polite"><p class="calc-empty">With JavaScript, this estimates QBQ per day from the live network hashrate and subsidy.</p></div>
+          <p class="t-caption">An expectation with a range from a Poisson model, not a promise, and nothing about electricity or price. <a href="/mining/#calculator">The full calculator</a> takes power, cost and a network hashrate of your own.</p>
+        </form>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="section band tint" aria-labelledby="dual-h">
+<section class="section band tint home-sec" id="emission" aria-labelledby="em-h">
   <div class="band-bg" data-parallax aria-hidden="true"></div>
+  <div class="wrap em-row">
+    <div class="stack">
+      <p class="eyebrow">{{ic:coins}}Emission</p>
+      <h2 class="t-h2" id="em-h">21,000,000 QBQ, issued only to miners</h2>
+      <p>The block subsidy starts at 5 QBQ and halves every {{spec:halving_interval}} blocks, about four years at the 60-second target. The genesis block creates no coins: no premine, no founder allocation, no developer tax. The bars are the consensus formula itself, not a forecast.</p>
+      <dl class="facts em-facts">
+        <div><dt>nominal cap, in QBQ</dt><dd>21,000,000</dd></div>
+        <div><dt>first block subsidy</dt><dd>5 QBQ</dd></div>
+        <div><dt>blocks between halvings</dt><dd>{{spec:halving_interval}}</dd></div>
+        <div><dt>premine and founder allocation</dt><dd>None</dd></div>
+      </dl>
+      <p class="t-small">The schedule issues {{spec:total_issuance_qbq}} QBQ in total, just under the cap. Every era, to the last qubit: <a href="{{org}}/docs/monetary-policy/supply-schedule/">the supply schedule</a>.</p>
+    </div>
+    {{emission}}
+  </div>
+</section>
+
+<section class="section home-sec" aria-labelledby="qid-h">
   <div class="wrap diagram-row text-first">
     <div class="stack">
-      <p class="eyebrow">PQ-DUAL-v1</p>
-      <h2 class="t-h2" id="dual-h">Two different kinds of mathematics behind every spend</h2>
-      <p>ML-DSA-87 rests on lattices. SLH-DSA-SHAKE-256s rests only on hash functions. They fail in different ways, so a break of one family does not open a wallet: consensus accepts a spend only when both signatures verify.</p>
-      <p>The price is size and time. One authorization is 37,078 bytes, a block holds at most 113 of them, and signing takes about two seconds. The project states that cost instead of hiding it.</p>
-      <p>Quantum-resistant does not mean proven safe forever. Both algorithms are NIST standards, and both are young compared with the elliptic curves they replace.</p>
-      <p><a class="more" href="{{org}}/docs/post-quantum-security/">The post-quantum documentation{{ic:arrow}}</a></p>
+      <p class="eyebrow">{{ic:at}}Q-ID names</p>
+      <h2 class="t-h2" id="qid-h">Pay alex.q instead of a long address</h2>
+      <p>A Q-ID name stands for an address. Names are records in consensus, owned by a key: not tokens, not kept by a server, and changed only by a spend that carries the owner's two signatures.</p>
+      <ul class="plain-list">
+        <li>3 to 32 characters from a to z, 0 to 9 and the hyphen, so look-alike letters from other alphabets cannot exist.</li>
+        <li>Registered by commit, wait, then reveal, so nobody watching the network can take a name first.</li>
+        <li>The fee goes to the miners' reward pool; Q-ID creates no coins.</li>
+      </ul>
+      <p class="btn-row"><a class="btn btn-primary" href="/q-id/">{{ic:search}}Look a name up</a><a class="btn" href="/market/#names">Name market</a></p>
     </div>
-    {{diagram:pq-dual}}
+    <div class="glass qid-card">
+      <p class="t-label">Fee for one year, by length</p>
+      <dl class="qid-fees">
+        <div><dt>3 characters</dt><dd>{{spec:name_fee_qbq.3}} QBQ</dd></div>
+        <div><dt>4 characters</dt><dd>{{spec:name_fee_qbq.4}} QBQ</dd></div>
+        <div><dt>5 or more</dt><dd>{{spec:name_fee_qbq.5}} QBQ</dd></div>
+      </dl>
+      <p class="qid-demo"><span class="mono">alex.q</span>{{ic:arrow}}<span class="mono">qbq1&hellip;</span></p>
+      <p class="t-caption">A name is renewed by its owner. A sale is one transaction in which the payment and the name change hands together.</p>
+    </div>
   </div>
 </section>
 
-<section class="section" aria-labelledby="cmp-h">
+<section class="section band tint home-sec" id="wallet" aria-labelledby="wallet-h">
+  <div class="band-bg" data-parallax aria-hidden="true"></div>
   <div class="wrap">
     <div class="section-head">
-      <p class="eyebrow">Side by side</p>
+      <p class="eyebrow">{{ic:wallet}}The wallet</p>
+      <h2 class="t-h2" id="wallet-h">One desktop app to hold, send and mine</h2>
+      <p>Your keys are made and kept on your device. The wallet checks the chain with its own DNA, shows every fee and both signatures before you send, mines, and registers names. Windows and Linux; Hive OS for mining rigs.</p>
+    </div>
+    <div class="gallery">
+      <figure class="shot shot-main">
+        <img src="/s/img/wallet-overview.webp" width="960" height="645" loading="lazy" decoding="async" alt="The QUBIQOIN wallet's overview: the balance available to spend, recent activity and the verification state of its own DNA. A development network build with test coins.">
+        <figcaption class="t-caption">Overview: balance, recent activity and what its own DNA has verified.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="/s/img/wallet-send-review.webp" width="960" height="645" loading="lazy" decoding="async" alt="The review before sending: amount, network fee, size, the number of post-quantum signatures to make and the expected signing time.">
+        <figcaption class="t-caption">Before sending: fee, size, signatures and signing time.</figcaption>
+      </figure>
+    </div>
+    <p class="t-caption">Screenshots of the wallet on a development network (devnet) with test coins without value.</p>
+    <div class="grid cols-3 wallet-more">
+      <div class="glass pad stack lift">
+        <h3 class="t-h3">{{ic:download}}Downloads</h3>
+        {{release_state}}
+        <p><a class="more" href="{{org}}/download/">The download page{{ic:arrow}}</a></p>
+      </div>
+      <div class="glass pad stack lift">
+        <h3 class="t-h3">{{ic:flag}}Three steps</h3>
+        <p>Download the wallet, create it and write the recovery phrase on paper, then start mining. Nobody can restore a wallet without its phrase, the project included.</p>
+        <p><a class="more" href="{{org}}/start/">The guided start{{ic:arrow}}</a></p>
+      </div>
+      <div class="glass pad stack lift">
+        <h3 class="t-h3">{{ic:terminal}}For servers</h3>
+        <p>The DNA software, the miner, a command-line wallet and a wallet daemon for exchanges, each documented from the program itself.</p>
+        <p><a class="more" href="{{org}}/docs/dna/run-a-full-dna/">Run a Full DNA{{ic:arrow}}</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section home-sec" aria-labelledby="int-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:swap}}Exchanges and integrators</p>
+      <h2 class="t-h2" id="int-h">Built to be integrated</h2>
+      <p>A DNA exposes a REST API and a Bitcoin-Core-style JSON-RPC. The wallet daemon handles deposits and withdrawals for a service, and the integration guide walks from zero to a working loop, recorded on a development network.</p>
+    </div>
+    <div class="grid cols-4 reveal">
+      <a class="glass doc-card" href="{{org}}/docs/integration/"><span class="tile">{{ic:swap}}</span><h3 class="t-h3">From zero to deposits</h3><p>Install, sync, accept a deposit, send a withdrawal.</p></a>
+      <a class="glass doc-card" href="{{org}}/docs/api/"><span class="tile">{{ic:code}}</span><h3 class="t-h3">API reference</h3><p>Every endpoint, with integers above 2^53 as exact decimal strings.</p></a>
+      <a class="glass doc-card" href="/swap/"><span class="tile">{{ic:key}}</span><h3 class="t-h3">Atomic swaps</h3><p>BTC/QBQ by hash time-locked contracts, without a custodian.</p></a>
+      <a class="glass doc-card" href="/market/"><span class="tile">{{ic:chart}}</span><h3 class="t-h3">Reference price</h3><p>Built only from verified swaps. QBQ is listed on no exchange.</p></a>
+    </div>
+  </div>
+</section>
+
+<section class="section home-sec" aria-labelledby="cmp-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:scale}}Side by side</p>
       <h2 class="t-h2" id="cmp-h">QUBIQOIN next to Bitcoin's design</h2>
       <p>Design facts only. Bitcoin has run since 2009{{#prelaunch}}, and this network does not exist yet{{/prelaunch}}{{#launched}}, and QUBIQOIN is new{{/launched}}: a table of parameters says nothing about which is safer to hold.</p>
     </div>
@@ -122,39 +262,55 @@
   </div>
 </section>
 
-<section class="section" aria-labelledby="honest-h">
+<section class="section band tint home-sec" id="security" aria-labelledby="sec-h">
+  <div class="band-bg" data-parallax aria-hidden="true"></div>
   <div class="wrap">
     <div class="section-head">
-      <p class="eyebrow">Before you rely on it</p>
-      <h2 class="t-h2" id="honest-h">What is true today</h2>
+      <p class="eyebrow">{{ic:lock}}Security and audits</p>
+      <h2 class="t-h2" id="sec-h">Internally reviewed, not independently audited</h2>
+      <p>No outside party has audited the protocol or the software. The project's own reviews are published in full, with every finding and its status, so anyone can check what was looked at and what was not.</p>
     </div>
     <div class="grid cols-2">
       <div class="glass pad stack lift">
-        <h3 class="t-h3">Status</h3>
-        {{#prelaunch}}<p><b>Pre-launch.</b> The QUBIQOIN Network has not launched. No QBQ exists, and nothing can be mined, bought or sold.</p>{{/prelaunch}}
-        {{#launched}}<p>The network is running. Live figures are on the <a href="/network/">network page</a>.</p>{{/launched}}
-        <p><b>Internally reviewed, not independently audited.</b> No outside party has audited the protocol or the software.</p>
-        <p>QBQ is not listed on any exchange, and this site promises no listing and predicts no price.</p>
+        <h3 class="t-h3">{{ic:doc}}The internal review reports</h3>
+        <ul class="audit-list">
+          <li><a href="{{repo}}/blob/main/docs/audit/2026-12-04-core-and-crypto.md">Consensus core and cryptography</a></li>
+          <li><a href="{{repo}}/blob/main/docs/audit/2026-12-04-wallet-stack.md">Wallet, wallet daemon and signer</a></li>
+          <li><a href="{{repo}}/blob/main/docs/audit/2026-12-04-supply-chain.md">Supply chain and releases</a></li>
+          <li><a href="{{repo}}/blob/main/docs/audit/2026-12-04-fuzzing.md">Fuzzing</a></li>
+          <li><a href="{{repo}}/blob/main/docs/audit/2026-12-04-internal-findings.md">All findings and their status</a></li>
+        </ul>
       </div>
       <div class="glass pad stack lift">
-        <h3 class="t-h3">What QUBIQOIN does not do</h3>
-        <p>It does not hide amounts or addresses. It has no tokens, no NFTs and no smart-contract platform.</p>
-        <p>Two large signatures make transactions big: a single-signer input is about 37 kB, so a block holds at most 113 of them, and signing one takes about 2 seconds.</p>
-        <p><a class="more" href="/why-qubiqoin/">The reasoning and the trade-offs{{ic:arrow}}</a></p>
+        <h3 class="t-h3">{{ic:info}}What is true today</h3>
+        {{#prelaunch}}<p><b>Pre-launch.</b> The QUBIQOIN Network has not launched. No QBQ exists, and nothing can be mined, bought or sold.</p>{{/prelaunch}}
+        {{#launched}}<p>The network is running. Live figures are on the <a href="/network/">network page</a>.</p>{{/launched}}
+        <p>QBQ is listed on no exchange, and this site promises no listing and predicts no price. Start with amounts you can afford to lose to a bug.</p>
+        <p>Report a vulnerability privately. No maintainer will ever ask for your recovery phrase, password or wallet file.</p>
+        <p class="btn-row"><a class="btn" href="{{org}}/security/">{{ic:lock}}Security model and reporting</a><a class="more" href="/why-qubiqoin/">The trade-offs{{ic:arrow}}</a></p>
       </div>
     </div>
   </div>
 </section>
 
-<section class="section" aria-labelledby="next-h">
+<section class="section home-sec" aria-labelledby="open-h">
   <div class="wrap">
-    <div class="glass pad stack layered">
-      <h2 class="t-h2" id="next-h">Read the rules, then decide</h2>
-      <p class="t-lead">The protocol is specified in the open and the code is licensed under MIT OR Apache-2.0.</p>
-      <div class="btn-row">
-        <a class="btn btn-primary" href="{{org}}/docs/start-here/">{{ic:book}}Start with the documentation</a>
-        <a class="btn" href="/faq/">Questions and answers</a>
-        <a class="btn" href="{{repo}}" rel="noopener">{{ic:code}}Source code on GitHub</a>
+    <div class="grid cols-2 open-row">
+      <div class="glass pad stack layered">
+        <p class="eyebrow">{{ic:code}}Open source</p>
+        <h2 class="t-h2" id="open-h">Read the rules, then decide</h2>
+        <p>The protocol is specified in the open, and all of the code is licensed under MIT OR Apache-2.0. QUBIQOIN is derived from Genoryn Krypton: it keeps its proof of work, reward pool and emission schedule, and replaces its transaction system with public outputs and the two post-quantum signatures.</p>
+        <div class="btn-row">
+          <a class="btn btn-primary" href="{{repo}}" rel="noopener">{{ic:code}}Source code on GitHub</a>
+          <a class="btn" href="{{org}}/docs/start-here/">{{ic:book}}Documentation</a>
+          <a class="btn" href="/faq/">{{ic:help}}FAQ</a>
+        </div>
+      </div>
+      <div class="glass pad stack founder">
+        <p class="eyebrow">{{ic:people}}Founder</p>
+        <h3 class="t-h3">{{founder}}</h3>
+        <p>QUBIQOIN was started by {{founder}}, a pseudonym; the person behind it is not public. The founder holds no premine and no special key in consensus: there is no admin key, no freeze and no checkpoint. The one lever that exists, the release signing key for wallet updates, is described in the open.</p>
+        <p><a class="more" href="/about/">About the project{{ic:arrow}}</a></p>
       </div>
     </div>
   </div>

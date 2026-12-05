@@ -54,7 +54,7 @@ SPEC_RELATED = {
     "doc-spec-addresses": ["doc-tx-addresses", "doc-pq-commitments"],
     "doc-spec-blocks": ["doc-light", "doc-dna-storage"],
     "doc-spec-pow": ["doc-mining-kryptohash", "doc-mining-hardware"],
-    "doc-spec-difficulty": ["doc-mining-kryptohash", "doc-mining-calculator"],
+    "doc-spec-difficulty": ["doc-mining-difficulty", "doc-mining-kryptohash", "doc-mining-calculator"],
     "doc-spec-shares": ["doc-mining-shares", "doc-mining-economics"],
     "doc-spec-qid": ["doc-qid", "doc-qid-commit", "doc-qid-expiry"],
     "doc-spec-rewards": ["doc-rewards", "doc-mining-shares", "doc-money-invariant", "doc-money-schedule"],
@@ -263,6 +263,11 @@ class Docs:
         notice = ('<div class="notice" role="note">' + ic("info") + f'<div><b>Normative text, {e(self.c["status"])}.</b> '
                   f'This page is {where} of <code>docs/spec/consensus-v1.md</code>, rendered word for word. Where this text and the '
                   'implementation disagree, that is a bug to be reported. Numbers become immutable when the genesis block is built.</div></div>')
+        if "8.4" in numbers and self.c.get("difficulty_source") != "spec":
+            # the specification has not caught up with decision 0004 yet: the page says so instead of presenting the old rule as current
+            notice += ('<div class="notice warn" role="note">' + ic("info") + '<div><b>This section is being replaced.</b> '
+                       'The LWMA-1 rule below is replaced by the per-block moving average of decision 0004 (audit finding QBQ-C-2), '
+                       f'and section 8.4 is being rewritten to it. See <a href="{self.href(site, "doc-mining-difficulty")}">difficulty and block times</a>.</div></div>')
         tail = (f'<h2 id="explained">Explained elsewhere</h2><ul>{related}</ul>' if related else "")
         if related:
             toc.append((2, "explained", "Explained elsewhere"))
@@ -306,13 +311,16 @@ class Docs:
 
         if part == "overview":
             text = ("## Conventions\n\n" + sec("1. Conventions") + "\n\n## Desktop wallet local API\n\n" + sec("5. Desktop wallet local API")
-                    + "\n\n## Relay of name-market messages\n\n" + sec("6. Relay of name-market messages"))
+                    + "\n\n## Relay of name-market messages\n\n" + sec("6. Relay of name-market messages")
+                    + "\n\n## Limits, caching and the public mode of the node API\n\n" + sec("7. Limits, caching and the public mode of the node API")
+                    + "\n\n## Countries on the network map: `--geo-db`\n\n" + sec("8. Countries on the network map: `--geo-db`"))
             more = (f'<h2 id="references">The references</h2><ul><li><a href="{org}/docs/api/rest/">REST reference</a>: every <code>/v1</code> endpoint of the DNA (full node).</li>'
                     f'<li><a href="{org}/docs/api/json-rpc/">JSON-RPC reference</a>: the methods of <code>POST /rpc</code> and of the wallet daemon.</li>'
                     f'<li><a href="{org}/docs/integration/exchanges/">Exchange integration</a>: deposits, withdrawals and confirmations.</li></ul>')
             toc_extra = [(2, "references", "The references")]
         elif part == "rest":
-            text = md.shift(self.rows_to_sections(sec("2. Node REST API (public, read-mostly)"), ""), -1)
+            # the routes are bold paragraphs with tables of fields, which render as they stand
+            text = md.shift(sec("2. Node REST API"), -1)
             more, toc_extra = "", []
         else:
             node = self.rows_to_sections(sec("3. Node JSON-RPC (`POST /rpc`)"), "No note in the contract: name, parameters and result follow Bitcoin Core.")

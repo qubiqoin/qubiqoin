@@ -15,7 +15,8 @@
     <div class="table-wrap"><table class="data">
       <thead><tr><th scope="col">Part</th><th scope="col">In QUBIQOIN</th></tr></thead>
       <tbody>
-        <tr><td data-label="Part">KryptoHash proof of work, share rewards, emission schedule, difficulty adjustment, header MMR for light clients</td><td data-label="In QUBIQOIN">Kept, following the upstream rules</td></tr>
+        <tr><td data-label="Part">KryptoHash proof of work, share rewards, emission schedule, header MMR for light clients</td><td data-label="In QUBIQOIN">Kept, following the upstream rules; the share inclusion window is shorter</td></tr>
+        <tr><td data-label="Part">Difficulty adjustment</td><td data-label="In QUBIQOIN">Replaced: a per-block moving average of the parent's solve time instead of the upstream LWMA-1, after a finding of the security audit</td></tr>
         <tr><td data-label="Part">The upstream shielded transaction system</td><td data-label="In QUBIQOIN">Replaced by a transparent UTXO ledger in which every spend is authorised by PQ-DUAL-v1: ML-DSA-87 and SLH-DSA-SHAKE-256s</td></tr>
         <tr><td data-label="Part">Tokens and assets, translations</td><td data-label="In QUBIQOIN">Removed. One coin, English only</td></tr>
         <tr><td data-label="Part">Q-ID names, a Bitcoin-Core-style RPC for integrators, a transparent explorer</td><td data-label="In QUBIQOIN">Added</td></tr>

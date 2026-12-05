@@ -26,7 +26,7 @@
     <p>Names are plain on purpose: lower-case letters, digits and hyphens, nothing else. There is no upper case and no Unicode, so two names that look the same are the same.</p>
 
     <h2 id="register">Registering</h2>
-    <p>Registration takes two steps, so that nobody watching the network can take a name out from under you. First you publish a commitment that hides the name. At least 6 blocks later, and within 4,320 blocks, you reveal it and the name is yours. The commitment binds your own key, so a revealed registration cannot be replayed for someone else.</p>
+    <p>Registration takes two steps, so that nobody watching the network can take a name out from under you. First you publish a commitment that hides the name. At least 6 blocks later, and within 4,320 blocks, you reveal it and the name is yours. The commitment binds the owner, the address the name will resolve to and your own key, so nobody who copies it or sees the reveal can register the name for someone else or point it at another address. Choose the address before you commit; you can change it later with an update.</p>
     {{diagram:qid-register}}
     <div class="table-wrap"><table class="data">
       <thead><tr><th scope="col">Name length</th><th scope="col" class="num">Fee to register or renew</th></tr></thead>

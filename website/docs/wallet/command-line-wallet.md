@@ -67,7 +67,7 @@ After the next block the change is available again. The history shows both sides
 
 ## A Q-ID name
 
-Registering a name takes two transactions, so that nobody who watches the network can take the name first: a pre-commitment that hides the name, and the registration that reveals it. On mainnet the pre-commitment has to be 6 blocks old; on this development network, 2. See [commit and reveal]({{doc:qid-commit}}).
+Registering a name takes two transactions, so that nobody who watches the network can take the name first: a pre-commitment that hides the name, and the registration that reveals it. On mainnet the pre-commitment has to be 6 blocks old; on this development network, 2. The pre-commitment also fixes the address the name will resolve to (by default the owner's own), so the registration must use that same address; point the name elsewhere afterwards with an update. See [commit and reveal]({{doc:qid-commit}}).
 
 {{recorded:cli-name}}
 

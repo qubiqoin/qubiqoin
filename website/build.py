@@ -64,6 +64,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+import bloch         # noqa: E402
 import diagrams      # noqa: E402
 import docsite       # noqa: E402
 import faq as F      # noqa: E402
@@ -271,14 +272,21 @@ class Build:
                 "com_host": "qubiqoin.com", "org_host": "qubiqoin.org",
                 "price_card": self.price_card(com, "compact"), "price_card_full": self.price_card(com, "full"),
                 "net_card": self.net_card(com), "steps": self.steps(com, org), "coin": self.coin(), "compare": self.compare(),
+                "search_card": self.search_card(com), "net_strip": self.net_strip(com), "release_state": self.release_state(org),
                 "economics": org + "/docs/mining/reward-economics/"}
 
     def coin(self):
-        """The slot of the hero coin. The static coin is what shows without WebGL, with
-        effects off and on phones; coin3d.js replaces it by the canvas where 3D may run."""
-        return ('<div class="hero-coin" data-coin aria-hidden="true"><div class="coin-static">'
-                '<img src="/assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="160" height="160"></div>'
-                '<canvas class="coin-canvas" hidden></canvas></div>')
+        """The slot of the hero object, a Bloch sphere. The still picture (bloch.py, inline SVG
+        coloured by the theme's tokens) is what shows without WebGL, with effects off, with
+        reduced motion and on phones; coin3d.js replaces it by the canvas where 3D may run."""
+        if not hasattr(self, "_coin"):
+            mark = (DESIGN / "brand" / "qubiqoin-mark.svg").read_text(encoding="utf-8")
+            paths = re.findall(r'<path d="([^"]+)"', mark)
+            if len(paths) != 2:
+                fail("design/assets/brand/qubiqoin-mark.svg: expected the two paths of the mark")
+            self._coin = ('<div class="hero-coin" data-coin aria-hidden="true"><div class="coin-static">' + bloch.svg(paths) +
+                          '</div><canvas class="coin-canvas" hidden></canvas></div>')
+        return self._coin
 
     def compare(self):
         """QUBIQOIN's design next to Bitcoin's, as facts. QUBIQOIN's numbers come from the
@@ -344,6 +352,49 @@ class Build:
                 '<div><dt>Issued</dt><dd data-net="issued">&mdash;</dd></div></dl>'
                 '<p class="t-caption net-note" data-net-note></p>'
                 f'<a class="pc-link" href="{com}/network/">Network status and DNA Map</a></section>')
+
+    def search_card(self, com):
+        """The explorer's search on both landing pages. A plain GET form to the explorer, which
+        reads ?q= and classifies it with its own search(): the same parsing, and it works
+        without script and before launch (the explorer then states its pre-launch state)."""
+        kinds = "".join(f"<li>{k}</li>" for k in ("Block height", "Block hash", "Transaction id", "Address", "Q-ID name"))
+        return ('<section class="glass search-card" aria-labelledby="find-h">'
+                f'<div class="card-head"><h2 class="t-label" id="find-h">{ic("search")}Search the chain</h2>'
+                '<span class="find-key t-caption" aria-hidden="true">Press <kbd class="kbd">/</kbd></span></div>'
+                f'<form class="find" role="search" action="{com}/explorer/" method="get" data-find>'
+                '<label class="sr-only" for="findQ">Search by block height, block hash, transaction id, address or name.q</label>'
+                '<input id="findQ" name="q" type="search" placeholder="Height, hash, transaction id, address or name.q" autocomplete="off" '
+                'autocapitalize="off" spellcheck="false" maxlength="200" aria-keyshortcuts="/" data-find-input>'
+                f'<button class="btn btn-primary" type="submit">{ic("search")}<span>Search</span></button></form>'
+                f'<ul class="find-kinds" aria-label="What the search accepts">{kinds}</ul>'
+                '<p class="t-caption find-note">Opens the QUBIQOIN Explorer on qubiqoin.com. Your search is sent to no one else.</p></section>')
+
+    def net_strip(self, com):
+        """The live figures of the network, filled by site.js (and the DNA count by home.js). The
+        labels stay visible with a dash when there is no data, next to the reason."""
+        why = ("The DNA that serves this site did not answer." if self.launched
+               else "Pre-launch: the QUBIQOIN Network has not launched, so there is nothing to measure yet.")
+        cells = [("height", "Block height", ""), ("hashrate", "Network hashrate", "from credited shares"),
+                 ("difficulty", "Difficulty", "of the tip, exact"), ("block_time", "Average block time", "target 60 seconds"),
+                 ("dna", "DNA observed", "by this observer"), ("issued", "Issued", "of 21,000,000 QBQ nominal"),
+                 ("mempool", "Mempool", "transactions waiting")]
+        grid = "".join(f'<div><dt>{label}</dt><dd class="tnum" data-net="{key}">&mdash;</dd>' + (f"<span>{sub}</span>" if sub else "") + "</div>"
+                       for key, label, sub in cells)
+        pill = "Unavailable" if self.launched else "Pre-launch"
+        return ('<section class="glass net-strip" data-net-card data-state="unavailable" aria-labelledby="net-h">'
+                f'<div class="card-head"><h2 class="t-label" id="net-h">{ic("nodes")}QUBIQOIN Network now</h2>'
+                f'<span class="pill" data-net-state>{pill}</span></div>'
+                f'<p class="net-off"><b>Network data unavailable.</b> <span data-net-empty>{why}</span></p>'
+                f'<dl class="net-grid">{grid}</dl>'
+                '<div class="net-foot"><p class="t-caption net-note" data-net-note></p>'
+                f'<a class="more" href="{com}/network/">Network status and DNA Map{ic("arrow")}</a></div></section>')
+
+    def release_state(self, org):
+        if self.release:
+            return (f'<p><b>Release {html.escape(self.release["version"])}</b> is listed on the download page from the signed manifest, '
+                    f'with the SHA-256 checksum of every file.</p>')
+        return ('<p><b>No signed release has been published yet.</b> The download page lists files only from a signed release '
+                'manifest, so until the first release it shows none. The programs can be built from the source code today.</p>')
 
     def steps(self, com, org):
         first = ("Get the desktop wallet for Windows or Linux from the download page. Every file is listed with its checksum."
@@ -556,10 +607,12 @@ class Build:
         t = max(x.stat().st_mtime for x in files if x.exists())
         return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).date().isoformat()
 
-    def csp(self):
+    def csp(self, site):
         connect = "'self'" + ("" if self.api_origin in ("",) else " " + self.api_origin)
+        # the explorer's search box on qubiqoin.org submits to the explorer on qubiqoin.com
+        forms = "'self'" + ("" if site == "com" else " " + re.match(r"https?://[^/]+", self.links["com"]).group(0))
         return ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
-                f"connect-src {connect}; base-uri 'none'; form-action 'self'")
+                f"connect-src {connect}; base-uri 'none'; form-action {forms}")
 
     def render(self, site, page):
         ctx = {"og_image": "/assets/icons/og-image.png",
@@ -578,7 +631,7 @@ class Build:
                           '<span class="band-test" data-band-test hidden></span></span></div></div>')
         out = self.base
         for k, v in {
-            "csp": html.escape(self.csp(), quote=True), "title": html.escape(page["title"]),
+            "csp": html.escape(self.csp(site), quote=True), "title": html.escape(page["title"]),
             "description": html.escape(page["desc"], quote=True), "seo": seo.head(page, ctx), "preload": preload,
             "page_scripts": scripts, "site": site, "key": page["key"], "loader": self.loader,
             "page_styles": '<link rel="stylesheet" href="/s/docs.css">' if page["doc"] or page["key"] == "docs" else "",

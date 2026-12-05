@@ -11,6 +11,8 @@ import re
 
 SPEC = pathlib.Path(__file__).resolve().parent.parent / "docs" / "spec" / "consensus-v1.md"
 DECISION_WINDOW = SPEC.parent.parent / "decisions" / "0002-share-window-is-4-blocks.md"
+DECISION_DIFFICULTY = SPEC.parent.parent / "decisions" / "0004-difficulty-adjustment.md"
+RESEARCH_DIFFICULTY = SPEC.parent.parent / "research" / "difficulty-adjustment.md"
 
 
 class SpecError(RuntimeError):
@@ -57,7 +59,7 @@ def load(path=SPEC):
     c["header_bytes"] = _int(_find(t, r"Exactly (\d+) bytes\.", "the header size"))
     c["epoch_length"] = _int(_find(t, r"epoch length ([\d,]+) blocks", "the epoch length"))
     c["target_spacing"] = _int(_find(t, r"target spacing `T = (\d+)`", "the target spacing"))
-    c["lwma_window"] = _int(_find(t, r"window `N = (\d+)`", "the LWMA window"))
+    c.update(_difficulty(t))
     c["share_ratio"] = _int(_find(t, r"max\(1, s\.difficulty / (\d+)\)", "the share ratio"))
     # The share inclusion window (section 8.6, decision 0002): the validity rule is the value, and the sentence
     # that introduces it must name the same number. The upstream value is quoted next to it.
@@ -91,6 +93,77 @@ def load(path=SPEC):
     c["status"] = _find(t, r"Status: \*\*([^*]+)\*\*", "the status line").strip().rstrip(".")
     _self_check(c)
     return c
+
+
+EMA_FORMULA = r"ceil\(\s*D\s*\*\s*([\d,]+)\s*/\s*\(\s*([\d,]+)\s*\+\s*s\s*\)\s*\)"
+
+
+def _ema(text, where):
+    """N, T and the two constants of the relative exponential moving average, from a text that states it."""
+    f = re.search(EMA_FORMULA, text)
+    if not f:
+        raise SpecError(f"cannot find the difficulty formula in {where}")
+    num_, den = (_int(x) for x in f.groups())
+    n = _int(_find(text, r"`N = (\d+)`", f"N in {where}"))
+    tt = _int(_find(text, r"`T = (\d+)`", f"T in {where}"))
+    if num_ != n * tt or den != (n - 1) * tt:
+        raise SpecError(f"{where}: the difficulty formula ({num_}, {den}) does not follow from N = {n} and T = {tt}")
+    return {"difficulty_n": n, "difficulty_t": tt, "difficulty_num": num_, "difficulty_den": den}
+
+
+def _difficulty(t):
+    """The difficulty rule of section 8.4, as the pages quote it.
+
+    The pages describe the per-block relative exponential moving average of decision 0004 (N = 60, T = 60), which
+    replaces LWMA-1 with its 360-second clamp (audit finding QBQ-C-2). When section 8.4 states that rule, its N and T
+    are read from the specification and checked; the LWMA constants are not read. While section 8.4 still states
+    LWMA-1, its old constants are still parsed (lwma_window), so that a section 8.4 in neither form stops the build,
+    and the quoted N and T come from the decision record, with difficulty_source saying so: dev/check.py prints that
+    the specification has not caught up. Nothing is silently skipped."""
+    m = re.search(r"^### 8\.4 Difficulty\n(.*?)(?=^### )", t, re.S | re.M)
+    if not m:
+        raise SpecError("consensus-v1.md: no section 8.4 Difficulty")
+    sec = m.group(1)
+    if re.search(EMA_FORMULA, sec):
+        out = _ema(sec, "consensus-v1.md section 8.4")
+        out.update(difficulty_rule="ema", difficulty_source="spec", lwma_window=None,
+                   difficulty_status="Specified in section 8.4 of the draft consensus specification, with the timestamp rule of section 8.2.")
+        return out
+    if "LWMA" in sec:
+        out = {"difficulty_rule": "lwma", "lwma_window": _int(_find(sec, r"window `N = (\d+)`", "the LWMA window of section 8.4"))}
+        dec = pathlib.Path(DECISION_DIFFICULTY).read_text(encoding="utf-8")
+        out.update(_ema(dec, "decision 0004"))
+        out["difficulty_source"] = "decision 0004"
+        out["difficulty_status"] = ("The rule of decision 0004. Section 8.4 of the draft consensus specification is being rewritten to it; "
+                                    "until that is done, the rendered specification still shows the LWMA-1 rule it replaces.")
+        return out
+    raise SpecError("consensus-v1.md section 8.4 states neither LWMA-1 nor the moving average of decision 0004: update website/specdata.py")
+
+
+def difficulty_measurements(path=RESEARCH_DIFFICULTY):
+    """The simulated figures of the research report's summary that the pages quote, each read from the summary text
+    as 'mean [low, high]'. They come from a simulator, not from a live network, and the pages say so."""
+    t = pathlib.Path(path).read_text(encoding="utf-8")
+    m = re.search(r"^## Summary in one minute\n(.*?)(?=^## )", t, re.S | re.M)
+    if not m:
+        raise SpecError("research/difficulty-adjustment.md: no summary")
+    s = re.sub(r"\s+", " ", m.group(1))
+    iv = r"([\d.]+) \[[\d.]+, [\d.]+\]"
+
+    def get(pattern, what):
+        x = re.search(pattern, s)
+        if not x:
+            raise SpecError(f"research/difficulty-adjustment.md summary: cannot find {what}")
+        return x.groups()
+
+    peak_now, = get(r"leaves the difficulty at " + iv + r" times the honest level", "the backdating peak under the present rule")
+    hours_now, = get(r"the next 90 blocks then take " + iv + r" hours", "the recovery under the present rule")
+    hours_a, = get(r"brings the three cases of point 1 to " + iv, "the recovery under proposal A")
+    peak90_a, peak90_now = get(r"the peak is " + iv + r" times what the hashrate justifies \(today: " + iv + r"\)", "the 90 % peak")
+    gain_a, = get(r"best strategy found makes blocks come " + iv + r" percent faster", "the best timestamp gain")
+    drop_a, drop_now = get(r"lost 99\.9 % of its hashrate needs " + iv + r" hours for the next 90 blocks \(today " + iv + r"\)", "the 99.9 % drop")
+    return {"peak_now": peak_now, "hours_now": hours_now, "hours_a": hours_a, "peak90_a": peak90_a, "peak90_now": peak90_now,
+            "gain_a": gain_a, "drop_a": drop_a, "drop_now": drop_now}
 
 
 def subsidy(c, height):
@@ -147,6 +220,8 @@ def _self_check(c):
         raise SpecError("section 8.6 states one share window in words and another in the validity rule")
     if not 1 <= c["share_window"] < c["share_window_upstream"]:
         raise SpecError("the share window is not shorter than the upstream window it replaces")
+    if c["difficulty_t"] != c["target_spacing"]:
+        raise SpecError(f"the difficulty rule's T = {c['difficulty_t']} is not the target spacing {c['target_spacing']}")
 
 
 def reward_measurements(path=DECISION_WINDOW, window=None):
@@ -185,3 +260,4 @@ if __name__ == "__main__":
     import json
     print(json.dumps(load(), indent=1))
     print(json.dumps(reward_measurements(), indent=1))
+    print(json.dumps(difficulty_measurements(), indent=1))

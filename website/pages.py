@@ -51,7 +51,7 @@ PAGES = [
       "QUBIQOIN (QBQ): Mineable Post-Quantum Cryptocurrency",
       "QUBIQOIN (QBQ) is a transparent, quantum-resistant coin with its own network. Two post-quantum signatures "
       "on every spend, CPU and GPU mining, fair launch, no premine.",
-      "1.0", "daily", "WebPage", "Home", None, ["price.js", "coin3d.js"]),
+      "1.0", "daily", "WebPage", "Home", None, ["price.js", "coin3d.js", "home.js", "emission3d.js"]),
     P("com", "explorer", "/explorer/", "com/explorer.html",
       "QUBIQOIN Explorer: Blocks, Transactions, Addresses, Q-ID",
       "Search the QUBIQOIN Network by block height, hash, transaction id, address or name.q. Public amounts, "
@@ -117,7 +117,7 @@ PAGES = [
       "QUBIQOIN Wallet and Software: Download, Mine, Run a DNA",
       "Software for the QUBIQOIN Network: the desktop wallet with a built-in CPU and GPU miner, the DNA (full "
       "node) and the documentation. Open source under MIT OR Apache-2.0.",
-      "1.0", "daily", "WebPage", "Home", None, ["price.js", "coin3d.js"]),
+      "1.0", "daily", "WebPage", "Home", None, ["price.js", "coin3d.js", "home.js"]),
     P("org", "wallet", "/wallet/", "org/wallet.html",
       "QUBIQOIN Wallet: Post-Quantum Desktop Wallet With a Miner",
       "The QUBIQOIN desktop wallet: your keys on your device, two post-quantum signatures on every spend, a "

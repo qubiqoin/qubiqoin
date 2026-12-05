@@ -226,7 +226,7 @@ COLLECTIONS = [
          D("qid-commit", "/docs/q-id/commit-and-reveal/", "qid/commit-and-reveal.md", "Commit and reveal", "Registering a name: commit, wait, reveal",
            "Q-ID Registration Walkthrough: Commit, Wait, Then Reveal",
            "Registering a Q-ID name step by step: the commitment hash, the 6-block minimum wait, the reveal within 4,320 "
-           "blocks, what binds the owner, and every way a registration can fail.",
+           "blocks, what the commitment binds, and every way a registration can fail.",
            "Two transactions, a few blocks apart, so that nobody watching the network can take the name first."),
          D("qid-fees", "/docs/q-id/fees/", "qid/fees.md", "Fees and why", "Name fees and why they exist",
            "Q-ID Fees: 50, 10 or 1 QBQ by Name Length, Paid to Miners",
@@ -285,6 +285,11 @@ COLLECTIONS = [
            "KryptoHash at a high level: a memory-hard proof of work with a per-epoch dataset that starts at 2 GiB and grows to "
            "12 GiB, 64 dataset reads per hash, light verification, CPU and GPU backends.",
            "The proof of work is unchanged from the upstream project. This is what a miner and a verifier each need."),
+         D("mining-difficulty", "/docs/mining/difficulty/", "mining/difficulty.md", "Difficulty and block times", "Difficulty and block times: a moving average over one hour",
+           "QBQ Difficulty Rule: Per-Block Moving Average, 60 s Target",
+           "How QUBIQOIN sets the difficulty of every block: a relative exponential moving average of the parent's solve time "
+           "with N = 60 and T = 60, timestamps never below the parent's, no window and no clamp. Why LWMA was replaced, with simulated figures.",
+           "Two headers, one multiplication, one division. Why it replaced LWMA-1, and what the simulations do and do not show."),
          D("mining-shares", "/docs/mining/shares-and-reward-pool/", "mining/shares-and-reward-pool.md", "Shares and the reward pool", "Shares and the reward pool, with worked numbers",
            "QBQ Shares and Reward Pool: Worked Numeric Examples",
            "Worked examples of the QUBIQOIN reward rule: what one share is credited, how the pool settles near eight "
@@ -453,10 +458,10 @@ COLLECTIONS = [
            "hash and the validity condition hash times difficulty below 2 to the 256.",
            "KryptoHash parameters, the epoch seed and the target comparison."),
          D("spec-difficulty", "/docs/protocol/difficulty/", "@spec:8.4", "8.4 Difficulty", "Consensus specification: difficulty",
-           "Consensus Spec Section 8.4: LWMA-1 Difficulty Adjustment",
-           "Section 8.4 of the QUBIQOIN consensus specification: LWMA-1 with a 60-second target and a 90-block window, "
-           "written out step by step in integer arithmetic.",
-           "The difficulty of every block, recomputed from the last 90."),
+           "Consensus Spec Section 8.4: Difficulty of Every Block",
+           "Section 8.4 of the QUBIQOIN consensus specification, rendered from the repository: how the difficulty of every "
+           "block is computed, in integer arithmetic, steering towards one block every 60 seconds.",
+           "The difficulty of every block, exactly as the specification states it today."),
          D("spec-shares", "/docs/protocol/shares/", "@spec:8.6", "8.6 Shares", "Consensus specification: shares",
            "Consensus Spec Section 8.6: Share Validity and Weight",
            "Section 8.6 of the QUBIQOIN consensus specification: when a block may credit a share, the 4-block inclusion window, the "
@@ -651,9 +656,9 @@ COLLECTIONS = [
            "Three checks, in this order: the key, the manifest, the file."),
          D("rel-rotation", "/docs/releases/key-rotation/", "releases/key-rotation.md", "Key rotation design", "Key rotation: the design, and a lost or stolen key",
            "QUBIQOIN Release Key Rotation Design and Key Loss",
-           "The designed, not yet implemented, rotation statement that introduces the next release key, why there is no "
-           "emergency path with one signature, and what happens if the key is lost or stolen.",
-           "Rotation protects a healthy key. Nothing technical recovers a lost or stolen one."),
+           "Key records signed by the offline root key replace or revoke the release key: what that covers, what it cannot "
+           "do for a wallet that never sees the record, and what happens if the root key is lost or stolen.",
+           "A stolen release key can be retired. A stolen root key cannot be recovered by any record."),
      ]},
     {"id": "security", "title": "Security and audits", "icon": "lock",
      "blurb": "Threat model, review status, inherited findings and reporting.",

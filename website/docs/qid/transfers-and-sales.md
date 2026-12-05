@@ -46,6 +46,21 @@ See [sighash flags]({{doc:tx-sighash}}).
 
 A seller can publish that half-signed transaction as an offer. Anyone can complete it. This is what the name market relays. See [the name market and its limits]({{doc:qid-market}}).
 
+## An open offer can be completed by anyone who sees it
+
+The seller's signature names no buyer (security audit finding QBQ-C-4). Once a buyer has completed an open offer, the completed transaction shows that signature in the open, and anyone who sees it, in the mempool or as a miner, can take the seller's input and signed payment, add funds and a NAME output of their own, and have that transaction mined first. The seller is paid exactly the signed amount either way. The first buyer's transaction becomes invalid, the first buyer's coins stay where they were, and the name goes to the other party. This follows from the construction; no rule of consensus prevents it.
+
+So the specification requires a wallet to tell the seller, before an open offer is signed, that whoever completes it first gets the name for exactly this price, that it cannot be addressed to one buyer, and that every copy stays usable until the seller spends the record. It requires a wallet to tell the buyer that the purchase is final only when it is confirmed, and that nothing should be paid or promised outside the transaction before then.
+
+## A sale to a chosen buyer: two rounds
+
+When the buyer matters, the sale takes one round trip more and needs no change to consensus:
+
+1. **The buyer builds the whole transaction**: the name record as an input, the output that pays the seller the agreed price, the NAME output that names the buyer as owner, the buyer's funding inputs and change. The buyer signs the funding inputs with ALL and gives the partly signed transaction to the seller.
+2. **The seller checks** that it spends the record and nothing else of the seller's, pays the agreed price to an address of the seller, and contains exactly one NAME output, an update of this name; then signs the record input with ALL and broadcasts it.
+
+Every signature then covers all inputs and all outputs. Nobody can put in another buyer, another price or another destination, and neither the buyer's coins nor the name can move without the other. The seller decides whether the sale happens; until it is confirmed, the buyer can withdraw by spending one of the funding inputs.
+
 ## What to check as a buyer
 
 - **The name is active** and not about to expire. A name in grace cannot be transferred.
@@ -58,7 +73,7 @@ A seller can publish that half-signed transaction as an offer. Anyone can comple
 
 - **Sign only the flag you mean.** A wallet that asks you to sign a name input with NONE is asking for a blank cheque.
 - **A published offer stays valid** until the name record is spent or the offer's expiry passes. To withdraw an offer for certain, move the name: an update to yourself spends the record and invalidates every signature made for the old one.
-- **The first valid completion wins.** If two buyers complete the same offer, one transaction is mined and the other becomes invalid.
+- **An open offer goes to whoever completes it first**, and that can be someone who copied another buyer's completion. You are paid the signed amount either way. To sell to one particular buyer, use the two-round sale above.
 
 ## What a sale cannot do
 

@@ -8,7 +8,8 @@
    says so.
 
    Fallback: the isometric SVG the build drew stays in the page. It is replaced only when
-   WebGL works, effects are on (data-fx is not "low") and the stage is wide enough. */
+   WebGL works, effects are on (data-fx is not "low") and the stage is wide enough, and only
+   once the figure comes within 400 px of the screen. */
 import { start, fit, loop, M, token, fx } from "./gl.js";
 import { lastInfo } from "./site.js";
 
@@ -150,4 +151,11 @@ function mount(fig) {
   new MutationObserver(() => { rebuild(); run.kick(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 }
 
-document.querySelectorAll("[data-emission]").forEach(mount);
+/* Mounted when the figure comes near the screen: no WebGL context for a chart nobody has scrolled to. */
+const figures = [...document.querySelectorAll("[data-emission]")];
+if ("IntersectionObserver" in window) {
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); mount(e.target); } });
+  }, { rootMargin: "400px 0px" });
+  figures.forEach((f) => io.observe(f));
+} else figures.forEach(mount);

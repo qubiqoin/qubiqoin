@@ -24,7 +24,7 @@
   <section class="section" id="map" aria-labelledby="map-h">
     <div class="section-head">
       <h2 class="t-h2" id="map-h">DNA Map</h2>
-      <p>The DNA this observer knows, in three forms of the same data: a flat map, a globe and a table. The DNA software publishes no location for any DNA, so a DNA is placed on the flat map only if an observer adds a rounded position of its own; otherwise it is drawn on the ring around the globe and listed in the table. Nothing depends on seeing a picture: the table has everything.</p>
+      <p>The DNA this observer knows, in three forms of the same data: a flat map, a globe and a table. No DNA has a position. An observer whose operator gives it a country table publishes how many DNA it counts in each country, and the map draws that count at the centre of the country, never at a DNA. Without such a table, the default, nothing is placed: the DNA are drawn on the ring around the globe and listed in the table. Nothing depends on seeing a picture: the table has everything.</p>
     </div>
     <div class="glass map-box" data-map-views>
       <div class="map-bar">
@@ -34,20 +34,21 @@
           <button type="button" data-map-view="table" aria-pressed="false">Table</button>
         </div>
         <ul class="map-legend" aria-label="Legend">
-          <li><span class="dot on" aria-hidden="true"></span>Connected DNA</li>
-          <li><span class="dot off" aria-hidden="true"></span>Only stale or offline DNA</li>
+          <li><span class="dot on" aria-hidden="true"></span>DNA counted in a country</li>
+          <li><span class="dot off" aria-hidden="true"></span>DNA without a known country (globe ring)</li>
         </ul>
       </div>
       <div class="map-panel" data-map-panel="2d">
         <div id="dnaMap"></div>
-        <p class="t-caption">A number counts the DNA at one rounded position. DNA without a known location are not drawn on the flat map.</p>
+        <p class="t-caption">A number counts the DNA the observer places in one country; the mark sits at the centre of that country. DNA without a known country are not drawn on the flat map.</p>
+        <p class="t-caption" id="dnaGeoCredit" hidden></p>
       </div>
       <div class="map-panel map-panel-3d" data-map-panel="3d">
         <div class="globe-stage">
-          <canvas id="dnaGlobe" class="globe" tabindex="0" role="img" aria-label="Globe with the observed DNA: on its surface where a rounded position is known, on the ring around it where none is. Turn it by dragging or with the arrow keys. The same data is in the 2D view and in the table."></canvas>
+          <canvas id="dnaGlobe" class="globe" tabindex="0" role="img" aria-label="Globe with the observed DNA: counts at the centres of countries where the observer publishes them, on the ring around it otherwise. Turn it by dragging or with the arrow keys. The same data is in the 2D view and in the table."></canvas>
         </div>
         <p class="t-caption" id="dnaGlobeNote">The globe needs WebGL. Without it, the 2D view and the table show the same data.</p>
-        <p class="t-caption">DNA whose location is not known sit on the outer ring, not on a guessed place.</p>
+        <p class="t-caption">DNA without a known country sit on the outer ring, not on a guessed place.</p>
       </div>
       <div class="map-panel" data-map-panel="table">
         <h3 class="t-h3">Observed DNA</h3>
@@ -74,7 +75,7 @@
       <div class="glass feature">
         <span class="tile">{{ic:globe}}</span>
         <h2 class="t-h3">What the map shows</h2>
-        <p>A keyed id, the kind of DNA, the capabilities and software version it announces, whether it is connected and the hour it was last seen. No country and no position: the DNA software has no data to say where a DNA is, and does not look it up. Nothing that identifies a machine.</p>
+        <p>A keyed id, the kind of DNA, the capabilities and software version it announces, whether it is connected and the hour it was last seen. No position of any DNA and no country of any single DNA: at most, when the observer's operator supplied a country table, how many DNA it counts per country. The DNA software asks no service where an address is. Nothing that identifies a machine.</p>
       </div>
       <div class="glass feature">
         <span class="tile">{{ic:cube}}</span>

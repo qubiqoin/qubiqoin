@@ -1,114 +1,87 @@
 # Evidence: the websites against a real node
 
-Date: 2026-12-04, in two sessions (18:10 to 19:02 and 20:07 to 22:00 local time, UTC+4).
-The first session was cut by a fault of the platform that ran the work, not of
-any program under test.
+Date: 2026-12-04 and 2026-12-05, local time (UTC+4). This file records the third run, from
+23:58 on 2026-12-04, made after three changes the sites had to follow: the node's HTTP API
+(`docs/spec/api.md`, now exact), the Q-ID pre-commitment (decision 0003, audit finding
+QBQ-C-1) and the difficulty rule (decision 0004, audit finding QBQ-C-2). Two earlier runs on
+2026-12-04 (18:10 to 19:02 and 20:07 to 22:00) used binaries of commit `bad61e6` and a chain
+that was discarded; what they found is kept in sections 3 and 4, with what became of each item.
 
-What ran: both static sites (`website/`), built with their API base pointed
-at a real `qubiqoind`, served locally and driven in a real browser (headless
-Microsoft Edge 158.0.4370.45 over the DevTools protocol) through every view
-that shows live data. Until this run the sites had only ever seen the fixture
-API `website/dev/mock_api.py`.
+What ran: both static sites (`website/`), built with their API base pointed at a real
+`qubiqoind`, served locally and driven in a real browser (headless Microsoft Edge over the
+DevTools protocol) through every view that shows live data, and compared with what the node
+answered over HTTP at the same time.
 
-Result: **<!--SUMMARY-->50 of 50 live checks passed against the real node. 280 screenshots were taken, 0 with a layout or script problem.<!--/SUMMARY-->**
+Result: **<!--SUMMARY-->53 of 53 live checks passed against the real node. 312 screenshots were taken, 0 with a layout or script problem.<!--/SUMMARY-->**
 
 Nothing was deployed. No commit was made.
 
 ## 1. What ran
 
-Binaries: `.local\wt-target\release\`, built from the commit now called
-`bad61e6` ("Consensus: share inclusion window is 4 blocks"; `d63c342` before
-the history was rewritten for the author name). They were not rebuilt, with
-one exception the task named: `qubiqoin-wallet-cli` was built into the same
-directory from the worktree `.local\wt-head` while it stood at that commit
-with the committed `apps/qubiqoin-wallet-cli`, `apps/qubiqoin-walletd` and
-`crates/qubiqoin-client` beside it (byte-identical to the committed files;
-`git diff --no-index` reported nothing).
+Binaries: built from the working tree (commit `428f6b2` plus the uncommitted changes present at
+23:58) into a separate target directory, so that no earlier build was used:
 
 ```
-cd .local\wt-head
-cargo build --release -p qubiqoin-wallet-cli --target-dir ..\wt-target -j 6      (1 min 16 s)
+cargo build --release -p qubiqoind -p qubiqoin-miner -p qubiqoin-wallet-cli --target-dir .local\web-target -j 6      (2 min 48 s)
 ```
 
 | Program | `--version` | SHA-256 of the file used |
 |---|---|---|
-| `qubiqoind.exe` | qubiqoind 0.1.0 | `d4484c3fc82213c703386c25ff54f5ecb676ef53e0e4c0f70ab1a4ab2c4da6f0` |
-| `qubiqoin-miner.exe` | qubiqoin-miner 0.1.0 | `2f877ebdab0ce1b36f2abda3aafccab05facfc771e00969b9a6d3c8b8c137d26` |
-| `qubiqoin-wallet-cli.exe` | qubiqoin-wallet-cli 0.1.0 | `00e694b9588744e6a5248869104e170500db6120c07cd151913d89288e1d649f` |
-| `qubiqoin-walletd.exe` | qubiqoin-walletd 0.1.0 | `2d192c40b71f5826faadf1540ce0680f106d8e91ccd15c36c20aa3d805e924b5` |
+| `qubiqoind.exe` | qubiqoind 0.1.0 | `9dd9696e266cb0090bd7c62fdc973094186cd360b8e0c16a3ea51e172566a6cd` |
+| `qubiqoin-miner.exe` | qubiqoin-miner 0.1.0 | `21c0e9898d03d2dca84b03c9ea46348c0b78f4244d09d2bf4ae77e04f77a6052` |
+| `qubiqoin-wallet-cli.exe` | qubiqoin-wallet-cli 0.1.0 | `39612b5a96c382d9bd76e73fcc9d9e1fb4adf77c299501f363cca2b9963311d9` |
 
-The binaries in `target\release` were never used.
+These binaries implement the API of `docs/spec/api.md` and the pre-commitment of decision 0003
+(`name commit` takes the target). They still implement the LWMA-1 difficulty rule: decision 0004
+was not in the Rust code or in section 8.4 of the specification when this ran, so the devnet's
+block times below say nothing about the new rule.
 
-Environment: Windows 10.0.26300, 13th Gen Intel Core i9-13900K, Python
-3.13.5, Node 22.18.0. The machine was in use by other work the whole time
-(processor load at or near 100 percent), so every time below is an upper
+Environment: Windows 10.0.26300, 13th Gen Intel Core i9-13900K, Python 3.13.5, Node 22.18.0,
+headless Microsoft Edge. The machine was in use by other work, so every time below is an upper
 bound for this machine, not a benchmark.
 
 ### The network
 
-Development network (`qubiqoin-devnet-1`), loopback only, no seeds. Ports
-42700 to 42719 and no others:
+Development network (`qubiqoin-devnet-1`), loopback only, no seeds. Ports 42700 to 42719 and
+no others:
 
 | What | Address | Started as |
 |---|---|---|
-| node0, archive | P2P 127.0.0.1:42700, API 127.0.0.1:42701 | `qubiqoind --network devnet --data-dir .local\devnet\website\node0 --listen 127.0.0.1:42700 --rpc 127.0.0.1:42701 --mode archive --no-seeds --allow-private-peers --stdin-control --api-origin http://127.0.0.1:42706 --api-origin http://127.0.0.1:42707` |
-| node1, full | P2P 127.0.0.1:42710, API 127.0.0.1:42711 | the same with `--mode full --peer 127.0.0.1:42700` |
-| miner | none | `qubiqoin-miner --node http://127.0.0.1:42701 --address <address of a test wallet> --backend cpu --threads 3 --json --stdin-control` (later 8, then 6 threads) |
-| a third node, for the guides | P2P 127.0.0.1:42712, API 127.0.0.1:42713 | started and stopped by `website/dev/record.py node` |
-| wallet daemon, for the guides | 127.0.0.1:42715 | started and stopped by `website/dev/record.py walletd` |
+| node0, archive | P2P 127.0.0.1:42700, API 127.0.0.1:42701 | `qubiqoind --network devnet --data-dir .local\devnet\web2\node0 --listen 127.0.0.1:42700 --rpc 127.0.0.1:42701 --mode archive --no-seeds --allow-private-peers --stdin-control --api-origin http://127.0.0.1:42706 --api-origin http://127.0.0.1:42707 --geo-db .local\devnet\web2\geo-test.csv --geo-attribution "Test table of a development network: every loopback address is counted as DE"` |
+| node1, full, public mode | P2P 127.0.0.1:42710, API 127.0.0.1:42711 | the same with `--mode full --peer 127.0.0.1:42700 --public-api` and without the country table |
+| miner | none | `qubiqoin-miner --node http://127.0.0.1:42701 --address <address of a test wallet> --backend cpu --threads 6 --json --stdin-control` (16 threads from height 79, to reach the end of a name's grace period sooner) |
 | the two sites, API = node0 | 127.0.0.1:42706 (com), 42707 (org) | `website/dev/serve.py` through `website/dev/live.py` |
 | the two sites, API = node1 | 127.0.0.1:42708 (com), 42709 (org) | the same |
 
-Data directory: `.local\devnet\website\` (ignored by git).
+The country table is a test file of two lines that counts every loopback address as `DE`. It
+exists only so that a real node produces `geography: "country"` and a `countries` list; it is
+not geography, and the sites show its credit line as the node sends it.
+
+Data directory: `.local\devnet\web2\` (ignored by git).
 
 ```
-python website\dev\livenet.py run --fresh                 two nodes; owns their standard input
-python website\dev\livenet.py ctl miner-start <address> 3
-python website\dev\livenet.py ctl node-stop 0             the outage test (done by live.py)
-python website\dev\livenet.py ctl node-start 0
-python website\dev\livenet.py ctl stop                    stops everything with the line `stop`
-python website\dev\live.py                                build, serve, test every feature, the outage, screenshots
-python website\dev\record.py all                          --help texts and recorded sessions for the guides
+set QBQ_LIVE_BIN=.local\web-target\release      (livenet.py, livechain.py and live.py read both)
+set QBQ_LIVE_WORK=.local\devnet\web2
+python website\dev\livenet.py run --fresh       two nodes; owns their standard input
+python website\dev\livechain.py 6               three wallets, the miner, payments, names (new)
+python website\dev\live.py                      build, serve, test every feature, the outage, screenshots
+python website\dev\evidence.py                  fills the generated parts of this file
+python website\dev\livenet.py ctl stop          stops everything with the line `stop`
 ```
-
-`website/dev/livenet.py`, `live.py` and `record.py` are new. `live.py` reads
-the node's own answers over HTTP to know what a correct page must show, then
-compares what the browser shows with them; it types into the search box and
-the Q-ID field with real key events.
 
 ### What was put on the chain
 
-With the committed command-line wallet, four throwaway wallets (fixed test
-password, in the environment):
+With the command-line wallet built above, three throwaway wallets (fixed test password, in the
+environment; each recovery phrase file was deleted unread in the command that wrote it):
 
-<!--CHAIN-->- mining to an address of the first wallet, and for a few blocks to an address of the wallet daemon: 192 blocks when this was written, 39 payouts created by consensus;
-- 19 transactions in blocks, 2 of them with two inputs (two authorizations, about 74 kB), 36 outputs in all: payments between the wallets, one to two addresses, pre-commitments, registrations and updates of names;
-- names on the chain when this was written: carol-3337.q (active);
-- the supply invariant at height 192: 96,000,000,000 = 2,815,508,732 + 723,009,092 + 92,461,482,176 qubit: holds;<!--/CHAIN-->
-- Q-ID names: `alice.q` (registered, updated, then left to expire: it was
-  seen active, in grace and available again), `devnet-demo.q` (registered
-  with another target, later expired), `carol-<n>.q` (registered, updated,
-  paid to by name);
-- through the wallet daemon: a deposit, a withdrawal and a mining payout to
-  an address of the daemon's wallet.
-
-**Recovery phrases.** `qubiqoin-wallet-cli new` shows the phrase on a
-terminal or writes it to a new owner-only file; without a terminal there is
-no third way. The recordings had no terminal, so each `new` wrote its phrase
-file under `.local\devnet\website\wallets\`, and the file was deleted in the
-same command, unread. No phrase was printed, logged or kept, and the
-recorder refuses to save any text that holds the test password, a daemon
-cookie or 12 or more numbered words.
-
-### The interruption
-
-At about 19:02 the session ended without warning; both nodes and the miner
-were killed without the line `stop`. At 20:25 both nodes were started again
-on the same data directories. Both opened their databases without a repair
-step, at height 104 with the same tip, and
-`issued == pool + unpaid_credits + utxo_total` held
-(52,000,000,000 = 3,347,119,387 + 3,289,352,239 + 45,363,528,374 qubit).
-This is one observation of an unclean stop, not a test of power loss.
+<!--CHAIN-->- mining to an address of the first wallet: 127 blocks when this was written, 25 payouts created by consensus;
+- 13 transactions in blocks, 3 of them with two inputs (two authorizations, about 74 kB), 24 outputs in all: payments between three throwaway wallets, pre-commitments made with their target (one for another wallet's address), registrations, an update and a payment to a name;
+- names on the chain when this was written: carol-14952.q (active);
+- the supply invariant at height 127: 63,500,000,000 = 4,723,071,964 + 2,041,060,582 + 56,735,867,454 qubit: holds;<!--/CHAIN-->
+- Q-ID names: `carol-14952.q`, committed by one wallet with another wallet's address as the
+  target, registered with that target, then updated to the owner's own address, paid to by
+  name, and renewed during its grace period (height 106); `demo-14952.q`, registered and left to
+  run out, so that its states active, grace and expired were seen on a real node.
 
 ## 2. Every live feature, against the real node
 
@@ -118,66 +91,100 @@ the browser showed what the node had answered; the detail is what was compared.
 <!--FEATURES-->
 | # | Feature | Result | What was compared |
 |---:|---|---|---|
-| 1 | qubiqoin.com home: live figures (height, hashrate, block time, issued) and the devnet label | PASS | height 183, 1.24 MH/s, block time 2 min, issued 915 QBQ; header pill "Devnet · block 183"; price card: Price forming, no swap board |
-| 2 | qubiqoin.org home: live figures (height, hashrate, block time, issued) and the devnet label | PASS | height 183, 1.24 MH/s, block time 2 min, issued 915 QBQ; header pill "Devnet · block 183"; price card: Price forming, no swap board |
+| 1 | qubiqoin.com home: live figures (height, hashrate, block time, issued) and the devnet label | PASS | height 124, 5.07 MH/s, block time 31 s, issued 620 QBQ; header pill "Devnet · block 124"; price card: Price forming, no swap board |
+| 2 | qubiqoin.org home: live figures (height, hashrate, block time, issued) and the devnet label | PASS | height 124, 5.07 MH/s, block time 31 s, issued 620 QBQ; header pill "Devnet · block 124"; price card: Price forming, no swap board |
 | 3 | explorer home: chain figures and the 15 latest blocks with their age | PASS | 15 block rows, 15 with an age; tag "Devnet data" |
-| 4 | block list: 50 per page, paging by the node's `before` cursor | PASS | 50 rows; next page #/blocks/134; the older page starts at block 133: True |
-| 5 | block page by height: header, exact nonce, rewards, payouts, transactions | PASS | block 180: 1 payouts, 0 transactions, nonce 10089934100317125525 (the JSON number would read 10089934100317124608) |
-| 6 | block page by hash | PASS | hash 777ad08f88d1e475... shows block 180 |
-| 7 | transaction page: both signatures' sizes, inputs, outputs, fee | PASS | 2 signer(s): ML-DSA-87 9,254 bytes, SLH-DSA-SHAKE-256s 59,584 bytes of a 74,444-byte transaction; 2 inputs, 2 outputs |
-| 8 | transaction page: a Q-ID name output with its operation, owner and target | PASS | carol-3337.q, update |
-| 9 | transaction page: an input that spends a mining reward is labelled, not linked as a transaction | PASS | tx 763b845407096134... |
-| 10 | address page: balances, mining account, unspent outputs, history | PASS | dqbq1qlkakepcq7r2h...: confirmed 772.30500609 QBQ, 31 unspent outputs, 39 history entries (payouts labelled as consensus-created) |
-| 11 | address page: the Q-ID names an address owns | PASS | carol-3337.q |
-| 12 | rich list | PASS | 20 addresses, first dqbq1qlkakepcq7r2h... with 772.30500609 QBQ |
-| 13 | distribution: supply figures, the supply invariant, balance bands, emission chart | PASS | invariant holds at block 183: 91500000000 = 3372677837 + 1490019383 + 86637302780 qubit; 5 non-empty bands |
-| 14 | mining statistics: five charts from /v1/stats and the pending shares | PASS | 5 charts over 183 points; share window 4 blocks; share difficulty 2,555,149 |
-| 15 | DNA statistics: observed DNA by kind, version, state; the peers; no IP address | PASS | 5 observed, 1 peer row(s), IPv4-like strings on the page: 0; no latency is invented (the node sends none) |
-| 16 | DNA Map: table, flat map, globe; never an IP address | PASS | 5 DNA in the table; the node publishes no position, and the flat map says so; IPv4-like strings in the page text, the markup and the three API answers: 0 |
-| 17 | network health on /network/: status, reasons, thresholds | PASS | status "warning" with 1 reason(s) from the node |
-| 18 | security status page: indicators next to the node's published thresholds | PASS | status "warning", 11 thresholds, top payout address 91.6% |
-| 19 | Q-ID search on /q-id/: a registered name | PASS | carol-3337.q: active, expires after block 203 |
-| 20 | Q-ID search: a free name is available, with the fee | PASS | nobody-has-this-name.q: available, fee 1 QBQ |
-| 21 | Q-ID search: an impossible name is refused before any request | PASS |  |
-| 22 | Q-ID name page in the explorer: record and history | PASS | carol-3337.q: 2 operation(s): update, register |
-| 23 | mempool on the explorer home: a transaction just sent by the wallet | PASS | tx 422eb389bcbe58cc... listed with its fee and fee rate |
-| 24 | transaction page: a transaction in the mempool | PASS | status on the page matches the node: mempool |
-| 25 | search box: height, block hash, transaction id, address, name, and five kinds of bad input | PASS | a height: ok; a block hash: ok; a block hash in upper case with spaces: ok; a transaction id: ok; an address: ok; a name with .q: ok; a bare name: ok; a height that does not exist: ok; 64 hex digits that are nothing: ok; an address of another network: ok; garbage: ok; garbage that looks like a number: ok |
-| 26 | search by link (/explorer/?q=...) | PASS |  |
-| 27 | mining calculator fed by the node's real difficulty, hashrate, subsidy and fees | PASS | difficulty 81,764,799, network hashrate filled in as 1.24745 MH/s, subsidy 5 QBQ, fees 0.01643619 QBQ per block (24 h average); an estimate in QBQ only (no price exists) |
-| 28 | market page: no swap board on this node (501), name listings and sales read from the node | PASS | swap board: honest "not running yet"; name market: 0 listings; sales read from /v1/names/sales |
-| 29 | full DNA without archive indexes: the address page says so and shows what it can (format, mining account) | PASS |  |
-| 30 | full DNA without archive indexes: rich list | PASS |  |
-| 31 | full DNA without archive indexes: spent outputs are not shown as unspent | PASS | 0 of 2 outputs are spent according to the archive node; the full node's page checks each with /v1/utxo |
-| 32 | outage test: seven pages open with live data before the node is stopped | PASS |  |
-| 33 | the node was stopped cleanly (`stop` on standard input, exit status 0) and its API port is closed | PASS | 3.9 s |
-| 34 | node stopped: home page network card and header | PASS | after 15 s: "Network data unavailable" shown: True; header pill "Data unavailable"; no zero or old figure shown |
-| 35 | node stopped: org home page network card | PASS | after 18 s: "Network data unavailable" shown: True; header pill "Data unavailable"; no zero or old figure shown |
-| 36 | node stopped: explorer home | PASS | after 21 s: "Network data unavailable" shown: True; header pill "Data unavailable"; no zero or old figure shown |
-| 37 | node stopped: explorer block page | PASS | after 22 s: "Network data unavailable" shown: True; header pill "Pre-launch"; no zero or old figure shown |
-| 38 | node stopped: network health and DNA Map | PASS | after 24 s: "Network data unavailable" shown: True; header pill "Data unavailable"; no zero or old figure shown |
-| 39 | node stopped: mining calculator live inputs | PASS | after 27 s: "Network data unavailable" shown: True; header pill "Data unavailable"; no zero or old figure shown |
-| 40 | node stopped: market page | PASS | after 29 s: "Network data unavailable" shown: True; header pill "Data unavailable"; no zero or old figure shown |
-| 41 | node stopped: Q-ID lookup | PASS | "Network data unavailable", the DNA did not answer |
-| 42 | the node was started again and answers | PASS | 1.5 s |
-| 43 | node back: home page network card and header recovers without a reload | PASS | 13 s after the restart |
-| 44 | node back: org home page network card recovers without a reload | PASS | 16 s after the restart |
-| 45 | node back: explorer home recovers without a reload | PASS | 19 s after the restart |
-| 46 | node back: explorer block page recovers without a reload | PASS | 20 s after the restart |
-| 47 | node back: network health and DNA Map recovers without a reload | PASS | 21 s after the restart |
-| 48 | node back: mining calculator live inputs recovers without a reload | PASS | 24 s after the restart |
-| 49 | node back: market page recovers without a reload | PASS | 27 s after the restart |
-| 50 | node back: Q-ID lookup answers again | PASS |  |
+| 4 | block list: 50 per page, paging by the node's `before` cursor | PASS | 50 rows; next page #/blocks/75; the older page starts at block 74: True |
+| 5 | block page by height: header, exact nonce, rewards, payouts, transactions | PASS | block 124: 1 payouts, 0 transactions, nonce 5519113162408968892 (a decimal string in the API, equal to the raw header's; read as a double it would be 5519113162408969216); in_main_chain True, shown as such; chain work 12,220,468,402 |
+| 6 | block page by hash | PASS | hash 8e773f128ee646f7... shows block 124 |
+| 7 | transaction page: both signatures' sizes, inputs, outputs, fee | PASS | 2 signer(s): ML-DSA-87 9,254 bytes, SLH-DSA-SHAKE-256s 59,584 bytes of a 74,445-byte transaction; 2 inputs, 2 outputs |
+| 8 | transaction page: in_main_chain, block time and the spent state of every output, as the node reports them | PASS | 1 of 2 outputs spent; spender index True; time 1796415196 |
+| 9 | transaction page: a Q-ID name output with its operation, owner and target | PASS | carol-14952.q, renew |
+| 10 | transaction page: an input that spends a mining reward is labelled, not linked as a transaction | PASS | tx d3e6377d37cbd30b... |
+| 11 | address page: balances, mining account, unspent outputs, history | PASS | dqbq1qknyj9pp6y68r...: confirmed 184.89075959 QBQ, 9 unspent outputs, 9 history entries (payouts labelled as consensus-created) |
+| 12 | address page: the Q-ID names an address owns | PASS | carol-14952.q |
+| 13 | rich list | PASS | 12 addresses, first dqbq1qw8ud268zzz0k... with 337.69736772 QBQ |
+| 14 | distribution: supply figures, the supply invariant, balance bands, emission chart | PASS | invariant holds at block 124: 62000000000 = 5264132546 + 0 + 56735867454 qubit; 5 non-empty bands |
+| 15 | mining statistics: five charts from /v1/stats and the pending shares | PASS | 5 charts over 123 points; share window 4 blocks; share difficulty 9,171,420 |
+| 16 | DNA statistics: observed DNA by kind, version, state and country count; the peers with their round trip; no IP address | PASS | 1 observed; countries [('DE', 1)]; 1 peer row(s) (1 inbound, 0 outbound), round trips [10] ms as the node rounded them; IPv4-like strings on the page: 0 |
+| 17 | DNA Map: table, flat map by country counts, globe; never an IP address | PASS | 1 DNA in the table, none with a position (the node sends null for every DNA); geography "country": DE 1 drawn at the country centre with the credit "Test table of a development network: every loopback address is counted as DE"; IPv4-like strings in the page text, the markup and the three API answers: 0 |
+| 18 | network health on /network/: status, reasons, thresholds | PASS | status "warning" with 1 reason(s) from the node |
+| 19 | security status page: indicators next to the node's published thresholds | PASS | status "warning", 14 thresholds, top payout address 55.2% |
+| 20 | Q-ID search on /q-id/: a registered name | PASS | carol-14952.q: active, expires after block 169 |
+| 21 | Q-ID search: a free name is available, with the fee | PASS | nobody-has-this-name.q: available, fee 1 QBQ |
+| 22 | Q-ID search: an impossible name is refused before any request | PASS |  |
+| 23 | Q-ID name page in the explorer: record and history | PASS | carol-14952.q: 3 operation(s): renew, update, register |
+| 24 | Q-ID name states as the node gives them: state, grace end, last update, whether it can be registered | PASS | carol-14952.q active (registrable False, grace ends after block 189): shown; demo-14952.q expired (registrable True, grace ends after block 121): shown |
+| 25 | mempool on the explorer home: a transaction just sent by the wallet | PASS | tx d644a9d4bf455baf... listed with its fee and fee rate |
+| 26 | transaction page: a transaction in the mempool | PASS | status on the page matches the node: mempool |
+| 27 | search box: height, block hash, transaction id, address, name, and five kinds of bad input | PASS | a height: ok; a block hash: ok; a block hash in upper case with spaces: ok; a transaction id: ok; an address: ok; a name with .q: ok; a bare name: ok; a height that does not exist: ok; 64 hex digits that are nothing: ok; an address of another network: ok; garbage: ok; garbage that looks like a number: ok |
+| 28 | search by link (/explorer/?q=...) | PASS |  |
+| 29 | mining calculator fed by the node's real difficulty, hashrate, subsidy and fees | PASS | difficulty 293,485,463, network hashrate filled in as 5.06692 MH/s, subsidy 5 QBQ, fees 0.02443869 QBQ per block (24 h average); an estimate in QBQ only (no price exists) |
+| 30 | market page: no swap board on this node (501), name listings and sales read from the node | PASS | swap board: honest "not running yet"; name market: 0 listings; sales read from /v1/names/sales |
+| 31 | full DNA without archive indexes: the address page says so and shows what it can (format, mining account) | PASS |  |
+| 32 | full DNA without archive indexes: rich list | PASS |  |
+| 33 | full DNA without archive indexes: spent outputs are not shown as unspent | PASS | 1 of 2 outputs are spent; the full node says so itself (`spent`, spender_index false) and the page shows them as spent without a spender |
+| 34 | DNA in public mode (the explorer's node behind the proxy): peer counts shown, no peer listed | PASS | public_api True, mode full: 1 peer(s), 0 inbound, 1 outbound, list empty |
+| 35 | outage test: seven pages open with live data before the node is stopped | PASS |  |
+| 36 | the node was stopped cleanly (`stop` on standard input, exit status 0) and its API port is closed | PASS | 2.9 s |
+| 37 | node stopped: home page network card and header | PASS | after 16 s: "Network data unavailable" shown: True; header pill "Data unavailable"; no zero or old figure shown |
+| 38 | node stopped: org home page network card | PASS | after 18 s: "Network data unavailable" shown: True; header pill "Data unavailable"; no zero or old figure shown |
+| 39 | node stopped: explorer home | PASS | after 20 s: "Network data unavailable" shown: True; header pill "Data unavailable"; no zero or old figure shown |
+| 40 | node stopped: explorer block page | PASS | after 21 s: "Network data unavailable" shown: True; header pill "Pre-launch"; no zero or old figure shown |
+| 41 | node stopped: network health and DNA Map | PASS | after 23 s: "Network data unavailable" shown: True; header pill "Data unavailable"; no zero or old figure shown |
+| 42 | node stopped: mining calculator live inputs | PASS | after 27 s: "Network data unavailable" shown: True; header pill "Data unavailable"; no zero or old figure shown |
+| 43 | node stopped: market page | PASS | after 29 s: "Network data unavailable" shown: True; header pill "Data unavailable"; no zero or old figure shown |
+| 44 | node stopped: Q-ID lookup | PASS | "Network data unavailable", the DNA did not answer |
+| 45 | the node was started again and answers | PASS | 1.1 s |
+| 46 | node back: home page network card and header recovers without a reload | PASS | 14 s after the restart |
+| 47 | node back: org home page network card recovers without a reload | PASS | 16 s after the restart |
+| 48 | node back: explorer home recovers without a reload | PASS | 18 s after the restart |
+| 49 | node back: explorer block page recovers without a reload | PASS | 19 s after the restart |
+| 50 | node back: network health and DNA Map recovers without a reload | PASS | 21 s after the restart |
+| 51 | node back: mining calculator live inputs recovers without a reload | PASS | 25 s after the restart |
+| 52 | node back: market page recovers without a reload | PASS | 27 s after the restart |
+| 53 | node back: Q-ID lookup answers again | PASS |  |
 <!--/FEATURES-->
 
-Screenshots: <!--SHOTS-->280 captures in the last complete run (every view at 360, 768, 1280 and 1920 px, light and dark), 0 with horizontal overflow, a loader that stayed, a script error or a Content-Security-Policy violation; and 64 more of the documentation pages alone in an earlier pass, 0 with a problem<!--/SHOTS-->. In that run the two home pages were written to the same file name, so
-the image folder `website/dev/shots/live/home/` holds the qubiqoin.org home page only; both
-were captured and audited, and `live.py` now names them apart. A selection with real devnet
-data is in `docs/images/explorer-*.png`; each shows the band "The figures on this page
-come from a development network (devnet): test coins without value, not
-mainnet", the header pill "Devnet" and the tag "Devnet data".
+Screenshots: <!--SHOTS-->312 captures in the last complete run (every view at 360, 768, 1280 and 1920 px, light and dark), 0 with horizontal overflow, a loader that stayed, a script error or a Content-Security-Policy violation<!--/SHOTS-->.
 
-## 3. What was wrong on the site side, and what was changed
+Looked at by eye, besides the automatic audit: the explorer home (figures, "last 90
+intervals" under the block time), block 124 ("In the main chain: Yes", the nonce as the
+node's string, the chain work), the renewal of `carol-14952.q` (confirmed "in block 109 of
+the main chain", its block time, both outputs "unspent"), `demo-14952.q` after its grace
+period ("Expired", "Can be registered now: Yes", "Last owner", "Last target (does not
+resolve)"), the network page in dark (health with 14 named thresholds, seeds as counts) and
+the flat DNA Map with the test table's one count drawn at the centre of Germany.
+
+## 3. What was changed on the site side
+
+### 3.1 In this run: the API contract of `docs/spec/api.md`
+
+The node's answers changed to follow the number rule (an integer that can exceed 2^53 is a
+decimal string) and gained fields. Every change is in `website/shared/`; the fixture
+`website/dev/mock_api.py` answers in the same shapes, and `website/tests/api-shapes.test.mjs`
+renders them.
+
+| Field or route | What the node sends now | What the site does with it |
+|---|---|---|
+| `nonce` (`/v1/block`, `/v1/header`) | a decimal string | shown as that string, exactly (a BigInt where arithmetic is needed); the raw header is read only for an answer that still has a JSON number |
+| `difficulty`, `work`, `share_difficulty` | decimal strings | formatted from the string with digit grouping, never through a float; charts plot them as estimates |
+| `/v1/info` `block_time_avg`, `block_time_window` | `null` below two intervals; the window the average is over, without the wait before block 1 | "not enough blocks yet", or "last N intervals" (it said "last 90 blocks" before) on the home page, the explorer, the security page and the calculator |
+| `/v1/info` `mode`, `spender_index`, `public_api` | what the DNA keeps | `mode` decides whether archive views are tried; `spender_index` explains a spent output without a spender |
+| `/v1/block` `in_main_chain` | `false` for a block of an abandoned branch (served by hash; no payouts; `fees` and `pool_after` null) | a "Side branch" pill and notice, "In the main chain: No", "not known: the block was never on the main chain" for fees and pool, a link to the main-chain block at that height, no "Next block" |
+| `/v1/headers` `first_hash` | the hash of the first header | the raw-header fallback is used only if it belongs to the block shown |
+| `/v1/tx` `in_main_chain`, `time`, `spender_index`; outputs `spent`, `salt`, `commit_hash` | as specified | "Confirmed in block N of the main chain", the block time; the spent state from `spent` in every mode (four cases, including "unspent on the chain; spent by a transaction in the mempool"); the salt a registration reveals; a pre-commitment's hash with what it binds. The per-output `/v1/utxo` requests remain only for an answer without `spent` |
+| `/v1/address/{a}/txs` `block`, `time` | per entry | a "Time" column; the block linked by its hash |
+| `/v1/name` `expired`, `registrable`, `grace_end`, `updated_height`; history `next` | as specified | the states Active, In grace, Expired (with the last record, labelled as not resolving), "Can be registered now", "Only the owner can renew until block N" or "Grace period ended after block N", "Record last written in block N"; "Showing the newest 50 operations" when there are more |
+| `/v1/distribution` `height` | the block the bands are for | "at block N (rebuilt at most every 30 seconds)" |
+| `/v1/peers` `count`, `inbound`, `outbound`, `latency_ms` | counts always, entries empty in public mode; the round trip rounded up to 10 ms | "N peers: X inbound, Y outbound"; in public mode, that the DNA lists no peer; a "Round trip" column ("at most 140 ms", "10 ms or less", "not measured yet") |
+| `/v1/netmap` `geography`, `geography_attribution`, `countries` | counts per country at the country centre in whole degrees; node entries keep null coordinates | the DNA Map draws each count at its country centre, labelled "N DNA counted in XX. The mark is at the centre of the country, not at any DNA"; a table of counts; the credit line next to the map; DNA without a known country on the globe's outer ring; "By country" in the explorer. No DNA is ever shown with a country or a position |
+| `/v1/health` `seeds`, `block_time_window`, three thresholds | seeds as `{configured, state, resolutions, answers}`; `block_time_window_blocks`, `block_time_min_intervals`, `concentration_min_blocks` | seeds as counts and a state in words (the old array and its host-name filter are gone); "The block time is not judged yet: it needs 20 intervals", "The concentration of work is not judged before block 20"; the thresholds named with units |
+| `Cache-Control`, `ETag` | on every answer | requests use `cache: "no-cache"` (they used `no-store`): the browser revalidates with the ETag and gets 304 for an unchanged answer, and never shows an answer the DNA has not just confirmed |
+
+Every "Network data unavailable" state stays as it was; the outage checks below exercise them.
+
+### 3.2 In the earlier runs
 
 Every item was a difference between what the site's JavaScript expected
 (written against `docs/spec/api.md` and the fixture) and what the node
@@ -212,64 +219,49 @@ list items that are not records are dropped, lookups by a key from the API find 
 inherited property, and every explorer view runs inside one guard that ends in a state
 "The answer could not be read" instead of a loading skeleton that stays.
 
-## 4. What the node lacks or does differently (nothing was changed in the node)
+## 4. What the node lacked or did differently, and what became of it
 
-Listed for the engineers of the node. The site degrades honestly for each.
+Listed for the engineers of the node in the earlier runs. Nothing was changed in the node by
+this work; the node changed in between, and this run checked the result.
 
-1. **`GET /v1/block/{id}` and `GET /v1/header/{id}`: `nonce` is a JSON number.**
-   It is a `u64`; for most blocks it is above 2^53 (devnet block 3:
-   17770428986791297048, which JavaScript reads as ...297000). Needed: a
-   decimal string, as `difficulty` and `work` already are. Why: any JSON
-   reader with double-precision numbers shows a wrong nonce. Meanwhile the
-   explorer parses the raw header.
-2. **`GET /v1/info` and `GET /v1/health`: `block_time_avg` counts the wait
-   between the genesis timestamp and block 1** for the first 90 blocks
-   (observed: 1,845 s at height 28, 646 s at height 82). `GET /v1/stats`
-   already leaves that interval out. Because of it `/v1/health` reported
-   "blocks arrive every 1845 s on average, above 120 s" from block 20 on.
-   Needed: the same exclusion. Why: on the day mainnet starts, the home page,
-   the explorer and the health status would show a block time of many
-   minutes and a `degraded` status for the first hour and a half.
-3. **`GET /v1/address/{address}/txs`: no time.** An entry has `height` and
-   `confirmations` only. Needed: the block's timestamp (`time`). Why: an
-   address history without dates; the explorer shows the block and the
-   confirmations instead.
-4. **`GET /v1/tx/{txid}`: `spent_by` is `null` for a spent output on a node
-   without the archive index**, exactly as for an unspent one. Needed: a
-   field that says whether the output is spent (`spent: true|false`), in
-   every mode. Meanwhile the explorer asks `/v1/utxo` per output.
-5. **`GET /v1/netmap`: `country`, `lat` and `lon` are always `null`** (by
-   design: the node has no geolocation data and does not look addresses up).
-   If qubiqoin.com is to show DNA on a map, the observer node needs a source
-   of rounded positions for its own peers. Until then the DNA Map is a table
-   and a ring around an empty globe, and the pages say so.
-6. **`GET /v1/peers`: `latency_ms` is always `null`** (by design), and
-   `connected_for` is rounded to the hour. `docs/spec/api.md` still lists
-   latency as a field with a value.
-7. **`/v1/btc-price` does not exist** (404) and is not in `docs/spec/api.md`.
-   The price card uses it only for a line in USD under a BTC/QBQ reference
-   price; without it the card says "USD conversion unavailable". Needed: a
-   decision whether the node, the proxy or nobody serves a BTC/USD rate.
-   `/v1/swap/*` answers 501 as documented; the price card and the market
-   page say "the swap board is not running yet".
-8. **`GET /v1/health`: `seeds[].seed` is the configured seed text.** With DNS
-   seeds that is a host name. If an operator configures a seed by IP
-   address, a public route would print an address. The site prints a seed
-   only when it is a host name. Needed: the node should not echo numeric
-   seeds.
-9. **`docs/spec/api.md` does not describe the answers the site depends on**:
-   the names of the arrays (`blocks`, `entries`, `utxos`, `txs`, `peers`,
-   `listings`, `sales`, `names`, `history`, `points`), the block summary of
-   `/v1/blocks` (`time`, not `timestamp`; `next` as a number), the mempool
-   entry, the health statuses and threshold names, the extras of `/v1/netmap`
-   (`at`, `every_secs`, `nodes_total`, `capabilities`), `/v1/shares`,
-   `/v1/miner` (`window`), `miner_address`, the input field `reward`.
-   Section 1 says that lists carry `next` as an opaque cursor; `/v1/blocks`
-   carries a number.
-10. **No `Cache-Control`** on any answer except `/v1/netmap`
-    (`public, max-age=30`). Not a defect; see the proxy notes.
+1. **`nonce` was a JSON number** above 2^53 for most blocks. **Fixed in the node:** a decimal
+   string. Seen in this run: block 70's nonce `16610821278962680106`, equal to its raw header
+   (as a double it would read 16610821278962679808).
+2. **`block_time_avg` counted the wait between the genesis timestamp and block 1.** **Fixed:**
+   that interval is never counted, the window is published as `block_time_window`, and below
+   two intervals the average is `null`.
+3. **`/v1/address/{a}/txs` had no time.** **Fixed:** `block` and `time` per entry.
+4. **`spent_by` was `null` for a spent output on a node without the archive index.** **Fixed:**
+   `spent` is known in every mode, and `spender_index` says whether `spent_by` can be filled.
+5. **`/v1/netmap` had no geography.** **By design, with an option now:** node entries still
+   carry null coordinates; a node started with `--geo-db` publishes counts per country at the
+   country centre (`geography: "country"`), and the sites draw those.
+6. **`latency_ms` was always `null`.** **Fixed:** the round trip of the last ping, rounded up to
+   10 ms (seen: 10 ms on loopback).
+7. **`/v1/btc-price` does not exist.** **Unchanged, and now stated in the contract:** the node
+   serves no price of any kind (`docs/spec/api.md` section 2.6). The price card says "USD
+   conversion unavailable" and the market page "the swap board is not running yet".
+8. **`/v1/health` echoed the configured seed text.** **Fixed:** seeds are counts and a state.
+9. **`docs/spec/api.md` did not describe the answers.** **Fixed:** the contract is exact and is
+   tested against the node (`api::the_api_contract`).
+10. **No `Cache-Control`.** **Fixed:** every answer carries `Cache-Control`, and cacheable
+    answers an `ETag` (seen: `public, max-age=5` and a strong tag on `/v1/block/2`,
+    `no-store` on `/v1/health`, `public, max-age=30` on `/v1/distribution`).
 
-Observed on the way, outside the API:
+Seen in this run:
+
+- **The difficulty rule of decision 0004 is not in the node yet.** The node computes LWMA-1, as
+  section 8.4 of the specification still states. The sites describe the rule of decision 0004
+  and say, on the page that renders section 8.4, that the section is being replaced. When the
+  specification changes, `website/specdata.py` reads `N` and `T` from it instead of from the
+  decision record, and `dev/check.py` stops printing its note about it.
+- On a fresh devnet the first 30 blocks came about one second apart (initial difficulty 200,
+  one CPU miner); the node's health status said so in its own words ("the last 32 blocks
+  arrived 1 s apart on average, below 30 s"), and the security page showed that sentence.
+- In public mode (`--public-api`) `/v1/peers` answered `{"count":1,"inbound":0,"outbound":1,"peers":[]}`
+  and `/v1/info` `public_api: true`, as specified.
+
+Observed in the earlier runs, outside the API:
 
 - `qubiqoin-walletd`: the first `getnewaddress` after the first unlock
   returned the address that `qubiqoin-wallet-cli new` had printed for the
@@ -289,7 +281,11 @@ Observed on the way, outside the API:
 ## 5. What a reverse proxy in front of the node has to do (`api.qubiqoin.com`)
 
 There is no `api.qubiqoin.com` yet. These are requirements, checked against
-the node's behaviour on the devnet; the configuration is not written here.
+the node's behaviour on the devnet. A configuration for them now exists,
+`deploy/caddy/api.Caddyfile.snippet` (CORS for exactly the two sites,
+`X-Real-IP`, a node with `--public-api`); it is not deployed and was not
+tested against a running Caddy in this run. The node behind it should run in
+public mode, as node1 did here.
 
 **Addressing and TLS**
 
@@ -317,12 +313,13 @@ the node's behaviour on the devnet; the configuration is not written here.
 
 **CORS**
 
-- Nothing to add. The node itself answers every `GET` with
-  `Access-Control-Allow-Origin: *` and `Vary: origin,
-  access-control-request-method, access-control-request-headers`, and an
-  `OPTIONS` preflight with `Access-Control-Allow-Methods: GET`. The proxy
-  must pass these through and must not add a second
-  `Access-Control-Allow-Origin`.
+- The node answers every `GET` with `Access-Control-Allow-Origin: *`. The
+  proxy snippet replaces that with the requesting origin when it is
+  `https://qubiqoin.com` or `https://qubiqoin.org`, with nothing otherwise,
+  and sends `Vary: Origin` on every answer. The sites need exactly that: they
+  read the API from those two origins only. A local preview (an
+  `http://127.0.0.1` origin) therefore cannot read `api.qubiqoin.com`, which
+  is intended.
 - The sites send `Accept: application/json` and no credentials, so a browser
   makes no preflight for them. The proxy must not require cookies or add
   `Access-Control-Allow-Credentials`.
@@ -344,16 +341,15 @@ the node's behaviour on the devnet; the configuration is not written here.
 
 **Caching**
 
-- The node sends `Cache-Control: public, max-age=30` on `/v1/netmap` and no
-  cache header on anything else. The pages ask with `cache: "no-store"` and
+- The node now sends `Cache-Control` on every answer and an `ETag` on
+  cacheable ones (`docs/spec/api.md` section 7.5): `max-age=5` for what
+  follows the tip, 60 s for blocks and transactions with 100 confirmations,
+  30 s for `netmap`, `richlist` and `distribution`, `no-store` for `mempool`,
+  `health` and `utxo/*`. A shared cache at the proxy should follow those
+  headers rather than rules of its own. The pages ask with
+  `cache: "no-cache"` (revalidation with the ETag; 304 when unchanged) and
   poll: `/v1/info` every 30 s on every page, the explorer's first view every
   30 s, the network page and the calculator every 60 s.
-- A short shared cache at the proxy takes most of that load: about 2 to 5 s
-  for `info`, `blocks`, `mempool`, `shares`, `health`, `stats`, `supply`; 30
-  to 60 s for `netmap` (the node rebuilds it once a minute), `richlist` and
-  `distribution` (they read every balance). `block/*`, `tx/*` and `headers`
-  carry `confirmations` or can change in a reorganization: seconds, not
-  hours.
 - The cache key must include the query string (`limit`, `before`, `cursor`,
   `range`, `from`, `count`, `owner`). Do not cache 4xx and 5xx answers for
   more than a second: the pages treat 404, 429, 501 and 5xx as different
@@ -363,14 +359,10 @@ the node's behaviour on the devnet; the configuration is not written here.
 
 **Rate limits**
 
-- With `X-Real-IP` present the node applies its own budgets per client
-  address (IPv6 by /64) and per network (IPv4 /24, IPv6 /48, eight clients'
-  worth): 3,000 cheap reads a minute (burst 600); 600 a minute (burst 120)
-  for reads that scan (`blocks`, `block/*`, `address/*`, `richlist`,
-  `distribution`, `names`, `stats`, `health`, `miner`, `mempool`, `headers`);
-  30 submitted transactions, 300 JSON-RPC calls, 120 templates and 240 work
-  submissions a minute; 16 requests in flight per client and 512 in all; 4
-  WebSocket subscriptions per client and 256 in all. Over budget it answers
+- With `X-Real-IP` present the node applies its own budgets per client, per
+  network and for all clients together, by cost class (`docs/spec/api.md`
+  section 7.1; for example 3,000 cheap reads a minute, 600 that scan, 60
+  heavy ones such as `richlist` and `distribution`). Over budget it answers
   `429` with `Retry-After: 10`, and after 30 s of work `408`.
 - A limit at the proxy can be looser than that or absent; it should not be
   tighter than about one request a second per visitor, or an open explorer
@@ -389,7 +381,15 @@ the node's behaviour on the devnet; the configuration is not written here.
 
 ## 6. Documentation written from the programs
 
-`website/dev/record.py` wrote, from the binaries above and this devnet:
+**Not redone in this run.** The recorded `--help` texts and sessions below were written in the
+earlier runs from the binaries of commit `bad61e6`, and `check.py` compares them with those
+binaries (`.local\wt-target\release`), not with the ones built for this run. The programs changed
+since: for example `qubiqoin-wallet-cli name commit` now takes `--target`, because the
+pre-commitment fixes the target (decision 0003). The guides must be recorded again
+(`python website\dev\record.py all`) from the release binaries before they are published as
+describing them.
+
+In the earlier runs `website/dev/record.py` wrote, from the binaries of that time and that devnet:
 42 `--help` texts (`website/data/help/`) and 27 recorded files
 (`website/data/recorded/`). The guides include those files; `check.py`
 compares every option a guide or a session uses with the recorded `--help`
@@ -417,45 +417,52 @@ behind it.
 
 ## 7. What was not tested
 
-- Any browser but Microsoft Edge 158 (headless, software rendering for
-  WebGL). No Firefox, no Safari, no phone.
+- Any browser but headless Microsoft Edge (software rendering for WebGL).
+  No Firefox, no Safari, no phone.
 - Mainnet and testnet. Mainnet is not launched; the node refuses it.
-- A long chain: this one had 192 blocks. `/v1/stats` therefore
+- The difficulty rule the sites describe (decision 0004): the node does not
+  implement it yet. The pages' text is checked against the decision record
+  and the research report by `check.py`, not against a running chain.
+- A block of a side branch and a transaction off the main chain: no
+  reorganization happened on this devnet. The side-branch view is covered by
+  the fixture and by `website/tests/api-shapes.test.mjs` only.
+- A long chain: this one had a little over 100 blocks. `/v1/stats` therefore
   returned one point per block; grouped points, more than 100 rich-list
-  entries, `next` cursors of address lists and a mempool of more than a few
-  transactions were not produced by the real node.
-- The DNA Map with more than 5 observed DNA, and with DNA that
-  carry a position (the node never sends one).
+  entries, `next` cursors of address lists and of a name's history, and a
+  mempool of more than a few transactions were not produced by the real node.
+- The DNA Map with more than a few observed DNA, and country counts from a
+  real address table: the only table was the two-line test file above.
 - Statuses other than `warning` from `/v1/health`: a network with one miner
   is always `warning`. `ok` and `degraded` are covered by the fixture only.
 - HTTP 429 and 408 from the node (local requests are not limited).
 - The public path: no `api.qubiqoin.com`, no reverse proxy, no TLS, no
-  Cloudflare, no real latency. The proxy section above is requirements, not
-  a tested configuration.
+  Cloudflare, no real latency. Public mode was tested on node1 directly; the
+  Caddy snippet was not run.
+- HTTP 304 answers in the browser: the pages now revalidate with the ETag,
+  and the outage and recovery checks passed with that, but the number of
+  304 answers was not counted.
 - A reorganization while the explorer is open, and a node that is syncing
   (`synced: false`): the "Stale" states are covered by the fixture only.
 - The swap board and a price: the node has no swap board, so the price card
   and the market page were seen only in their "no board" state against the
   real node.
 - Name market listings and name sales with entries (both lists were empty).
-- The wallet daemon behind anything but loopback; reorganizations through
-  the daemon (they are in `docs/evidence/exchange-simulation.md`).
+- The wallet daemon: it was not run in this run. Reorganizations through the
+  daemon are in `docs/evidence/exchange-simulation.md`.
 
 ## 8. Stopping
 
 <!--STOP-->
-`python website\dev\livenet.py ctl stop` wrote the line `stop` to every process it had started. Every stop of the second session, in order (the first session's processes were killed by the fault described above):
+`python website\dev\livenet.py ctl stop` wrote the line `stop` to every process it had started. Every stop of this session, in order:
 
 | Process | Stopped at (local time) | Exit status |
 |---|---|---:|
-| miner | 20:39:19 | 0 |
-| miner | 20:50:02 | 0 |
-| node0 | 21:06:01 | 0 |
-| node0 | 21:19:38 | 0 |
-| node0 | 21:42:39 | 0 |
-| miner | 21:57:35 | 0 |
-| node1 | 21:57:35 | 0 |
-| node0 | 21:57:35 | 0 |
+| miner | 00:38:33 | 0 |
+| miner | 00:54:40 | 0 |
+| node0 | 00:56:11 | 0 |
+| miner | 01:05:59 | 0 |
+| node1 | 01:05:59 | 0 |
+| node0 | 01:05:59 | 0 |
 
-Every exit status is 0. After it, no port from 42700 to 42719 accepts a connection (each was tried). The local site servers and the browser belong to `live.py` and end with it. The wallet daemon and the third node of the recordings were stopped by `record.py` with the same line (exit status 0, recorded in `website/data/recorded/walletd-stop.txt` and `node-stop.txt`).
+Every exit status is 0. After it, no port from 42700 to 42719 accepts a connection (each was tried). The local site servers and the browser belong to `live.py` and end with it; the wallet commands of `livechain.py` and `live.py` each ran to completion and left no process.
 <!--/STOP-->

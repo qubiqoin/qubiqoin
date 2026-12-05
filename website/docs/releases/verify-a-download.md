@@ -24,7 +24,7 @@ Verify the signature of the manifest with the project's release tool. The tool r
 
 The operator's procedure shows the command, with example file names:
 
-{{include:docs/operations/release-signing.md#6. Verify before publishing}}
+{{include:docs/operations/release-signing.md#5. Verify before publishing}}
 
 For a user the same command applies, with the manifest and signature files from the download page and the file you downloaded as the asset.
 

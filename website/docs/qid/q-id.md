@@ -15,9 +15,10 @@ A Q-ID maps a readable name to an address. It is written `name.q`, for example `
 
 | State | Meaning |
 |---|---|
-| available | No live record exists. The name can be registered. |
+| available | The name has never been registered. It can be registered. |
 | active | The record has not expired. The name resolves to its target. |
 | grace | The record has expired but is still held for its owner, who can renew it. The name does not resolve. |
+| expired | The grace period is over. The name does not resolve, and anyone can register it again; the API still shows the last record. |
 | opening soon | Registration has not opened on this network yet. |
 
 A record is **active** up to its expiry height and **live** for a grace period after it.
@@ -26,10 +27,10 @@ A record is **active** up to its expiry height and **live** for a grace period a
 
 Registration takes two transactions, so that a name cannot be taken by someone who sees your registration before it confirms.
 
-1. **Commit.** Create a name-commitment output. It publishes only a hash of the name, a random salt and the owner's policy commitment.
-2. **Reveal.** At least 6 blocks and at most 4,320 blocks later, spend the commitment in a transaction that creates the name output and reveals the name and the salt.
+1. **Commit.** Create a name-commitment output. It publishes only a hash of the name, a random salt, the future owner, the target address and the policy that controls the commitment output. The target is fixed at this step.
+2. **Reveal.** At least 6 blocks and at most 4,320 blocks later, spend the commitment in a transaction that creates the name output and reveals the name, the salt, the owner and the target.
 
-Because the commitment includes the owner's own policy commitment, a revealed registration cannot be replayed for a different owner. The record then expires 525,600 blocks later.
+Because the commitment binds the owner, the target and the policy that made it, nobody who copies it or sees the reveal can register the name for someone else or point it at another address. Only the policy that made a commitment can use it, and only for the registration it names. The record then expires 525,600 blocks later.
 
 ## Changing a name
 

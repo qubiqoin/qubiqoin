@@ -11,10 +11,13 @@
 Loopback only, development network only, no seeds. Ports 42700 to 42719 and nothing else:
 
     node0  archive   P2P 127.0.0.1:42700   API 127.0.0.1:42701     (what the explorer is pointed at)
+                     with --geo-db: a test table that counts loopback addresses as one country, so that the
+                     DNA Map's country view is exercised by a real node (it is a test table, not geography)
     node1  full      P2P 127.0.0.1:42710   API 127.0.0.1:42711     (shows "archive index not available")
+                     with --public-api, the mode of the public explorer's node
 
-Binaries: .local/wt-target/release (the committed node and miner; never target/release).
-Data:     .local/devnet/website/   (ignored by git)
+Binaries: .local/wt-target/release (never target/release), or the directory in QBQ_LIVE_BIN.
+Data:     .local/devnet/website/ (ignored by git), or the directory in QBQ_LIVE_WORK.
 
 Every process is started with --stdin-control and is stopped by the documented line `stop`
 on its standard input, which is why one manager process has to own them: `run` holds the
@@ -30,12 +33,15 @@ import time
 import urllib.request
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
-BIN = REPO / ".local" / "wt-target" / "release"
-WORK = REPO / ".local" / "devnet" / "website"
+BIN = pathlib.Path(os.environ.get("QBQ_LIVE_BIN") or REPO / ".local" / "wt-target" / "release")
+WORK = pathlib.Path(os.environ.get("QBQ_LIVE_WORK") or REPO / ".local" / "devnet" / "website")
 CTL = WORK / "ctl"
 EXE = ".exe" if os.name == "nt" else ""
-NODES = {0: {"p2p": 42700, "api": 42701, "mode": "archive", "peers": []},
-         1: {"p2p": 42710, "api": 42711, "mode": "full", "peers": [0]}}
+GEO = WORK / "geo-test.csv"
+GEO_COUNTRY = "DE"
+GEO_ATTRIBUTION = "Test table of a development network: every loopback address is counted as DE"
+NODES = {0: {"p2p": 42700, "api": 42701, "mode": "archive", "peers": [], "extra": ["--geo-db", str(GEO), "--geo-attribution", GEO_ATTRIBUTION]},
+         1: {"p2p": 42710, "api": 42711, "mode": "full", "peers": [0], "extra": ["--public-api"]}}
 # Web origins of the local preview (serve.py on these ports), for the node's --api-origin.
 SITE_PORTS = {"com": 42706, "org": 42707}
 
@@ -98,6 +104,9 @@ class Manager:
             args += ["--api-origin", f"http://127.0.0.1:{port}"]
         for j in n["peers"]:
             args += ["--peer", f"127.0.0.1:{NODES[j]['p2p']}"]
+        if "--geo-db" in n["extra"] and not GEO.is_file():
+            GEO.write_text(f"# {GEO_ATTRIBUTION}\n127.0.0.0,127.255.255.255,{GEO_COUNTRY}\n::1,::1,{GEO_COUNTRY}\n", encoding="utf-8")
+        args += n["extra"]
         self.nodes[i] = Proc(f"node{i}", args)
         end = time.time() + 40
         while time.time() < end:

@@ -8,9 +8,9 @@ The upstream source was taken at commit `fe3748300b4f80e9ab0d369c65218b70843aac4
 
 ## In one paragraph
 
-**Kept:** the KryptoHash proof of work, the share-based reward pool, the emission schedule, the LWMA-1 difficulty rule, fork choice by cumulative work with exact undo, the header MMR and the verifying light client, the encrypted hybrid transport between DNA, and the architecture of the desktop wallet. DNA is what QUBIQOIN Network calls a node.
+**Kept:** the KryptoHash proof of work, the share-based reward pool, the emission schedule, fork choice by cumulative work with exact undo, the header MMR and the verifying light client, the encrypted hybrid transport between DNA, and the architecture of the desktop wallet. DNA is what QUBIQOIN Network calls a node.
 
-**Replaced:** the upstream project is a private-payment system. Its whole transaction layer, built on zero-knowledge proofs, was removed and replaced by public unspent outputs, each spend authorized by PQ-DUAL-v1.
+**Replaced:** the upstream project is a private-payment system. Its whole transaction layer, built on zero-knowledge proofs, was removed and replaced by public unspent outputs, each spend authorized by PQ-DUAL-v1. The upstream LWMA-1 difficulty rule is replaced by a per-block moving average of the parent's solve time, with timestamps never below the parent's (decision 0004, audit finding QBQ-C-2). See [difficulty and block times]({{doc:mining-difficulty}}).
 
 **Removed:** tokens and assets, the zero-knowledge crate, and translations. QUBIQOIN is English only.
 
@@ -35,7 +35,8 @@ The upstream source was taken at commit `fe3748300b4f80e9ab0d369c65218b70843aac4
 | Key encapsulation | Adapt | The one used to encrypt private notes is gone. The transport's X25519 with ML-KEM-768 stays |
 | Field arithmetic and the proof system | Remove | Used only by private spends |
 | Proof of work | Keep | Algorithm, parameters and the CPU, CUDA and OpenCL backends unchanged. The chain seed is QUBIQOIN's genesis hash |
-| Encoding, emission, difficulty, MMR | Keep | Tags renamed |
+| Encoding, emission, MMR | Keep | Tags renamed |
+| Difficulty | Replace | LWMA-1 with its 360-second clamp is replaced by a per-block relative moving average (`N = 60`, `T = 60`) and the timestamp rule "not below the parent's"; decision 0004 |
 | Rewards | Adapt | Pool, credits, scaling, queue and rounding kept bit for bit. One constant changed: the share inclusion window is 4 blocks, not 32. Payouts are public reward outputs. Name fees flow into the same pool |
 | Network parameters | Adapt | New chain ids, ports, address prefixes and genesis. No inherited checkpoint |
 | Header and transaction types | Adapt | The header keeps its proof-of-work, share, payout and MMR fields. Commitments to private notes are replaced by transaction, witness and filter commitments |

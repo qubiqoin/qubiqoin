@@ -20,7 +20,7 @@ The [project status]({{doc:status}}) page lists each part with the check that wa
 
 ## Not implemented yet: releases and updates
 
-{{include:docs/spec/releases-and-upgrades.md#14. Not implemented}}
+{{include:docs/spec/releases-and-upgrades.md#16. Not implemented, and known limits}}
 
 ## Not specified or not implemented yet: light clients
 

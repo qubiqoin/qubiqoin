@@ -42,7 +42,7 @@ The market page of qubiqoin.com shows what **one** DNA has received. A wallet sh
 
 **Wash sales are possible.** Anyone can sell a name to themselves at any price. The list of confirmed sales shows what was paid on the chain, and cannot show whether buyer and seller were different people. A "last sale price" is therefore weak evidence.
 
-**An ask can be raced.** Two buyers can complete the same ask. One transaction is mined, the other becomes invalid, and the loser keeps their coins.
+**An ask is open to anyone who sees it, until the sale is confirmed** (security audit finding QBQ-C-4). The seller's signature covers the seller's input and the payment to the seller, and names no buyer. A completed sale carries that signature in the open, so anyone who sees it in the mempool, a miner included, can reuse it with funds and a new record of their own and have that transaction mined instead. The seller is paid in full either way; the first buyer's transaction becomes invalid, the first buyer pays nothing and gets nothing, and the name goes to the other party. No rule of consensus prevents this, and none is meant to. A buyer should treat the name as theirs only once the sale is confirmed, and pay or promise nothing outside the transaction before that. A seller who wants one particular buyer uses the two-round sale to a chosen buyer described on [transfers and atomic sales]({{doc:qid-sales}}) instead of an ask.
 
 **Availability depends on relay.** An offer reaches the DNA it reaches. A seller who wants to be seen should publish through a well-connected DNA.
 

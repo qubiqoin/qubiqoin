@@ -17,24 +17,30 @@
    value. Names, DATA payloads and user agents are attacker-controlled text. Only values that
    pass a validator (hex, height, address, name) are ever put into a link or a request path.
 
-   The shapes below are the ones the node really answers with (qubiqoind, checked against a
-   development network; see docs/evidence/website-live-node.md). Where the node and the API
-   contract differ, the node's answer is read:
+   The shapes are those of docs/spec/api.md, which the node is tested against (and this page
+   against a real node; see docs/evidence/website-live-node.md). By the number rule of that
+   contract, `nonce`, `difficulty`, `work` and `share_difficulty` are decimal strings: they are
+   formatted from the string and never pass through a float where a digit matters.
+     /v1/info              mode, spender_index, public_api; block_time_avg may be null, over block_time_window intervals
      /v1/blocks            { blocks: [{ height, hash, time, difficulty, miner (address), txs, shares, size, fees, subsidy }], next }
-     /v1/block/{id}        the header fields (timestamp, miner as a commitment) plus miner_address; nonce is a JSON number
-                           above 2^53, so the exact value is read from the raw header
-     /v1/tx/{txid}         inputs carry `reward: true` for a spent mining reward (there is no kind "reward")
+     /v1/block/{id}        the header fields plus miner_address and in_main_chain (false: a block of an abandoned
+                           branch, served by hash, without payouts, fees or pool_after)
+     /v1/tx/{txid}         in_main_chain, time, spender_index; inputs carry `reward: true` for a spent mining reward;
+                           outputs carry spent (known in every mode), spent_by, salt and commit_hash
      /v1/mempool           txs: [{ txid, fee, size, fee_per_kb, added, depth }]
-     /v1/address/../txs    { txs: [{ height, txid, received, sent, kind: "tx" | "reward", confirmations }], next }
-     /v1/richlist          { entries: [...], next }
+     /v1/address/../txs    { txs: [{ height, block, time, txid, received, sent, kind: "tx" | "reward", confirmations }], next }
+     /v1/name/{name}       state available | active | grace | expired | opening_soon, registrable, grace_end, updated_height
+     /v1/name/../history   { name, history, next }
      /v1/stats             points are groups of blocks; shares, txs and fees are sums over the group
-     /v1/health            status "ok" | "degraded" | "warning", with `reasons` and `thresholds`
-     /v1/peers             latency_ms is always null and connected_for is rounded to the hour
+     /v1/health            status "ok" | "degraded" | "warning", with `reasons`, `thresholds` and seeds as counts
+     /v1/peers             { count, inbound, outbound, peers }; latency_ms rounded up to 10 ms; peers empty in public mode
+     /v1/netmap            geography "none" | "country"; countries are counts at country centres, never per DNA
    Consensus constants (signature sizes, maturity, payout interval) come from /s/spec.js, which
    build.py writes from the consensus specification. */
 import {
   get, resume, listOf, pick, whyUnavailable, html, setHTML, isHash, isHex, isAddress, isHeight, isName, bareName, toBig, num,
-  fmtInt, qbq, fmtBytes, fmtHashrate, fmtDifficulty, fmtDuration, fmtPpm, ago, utc, shortHash, addressOf, hrpFor, dataText, nonceOfHeader,
+  fmtInt, qbq, fmtBytes, fmtHashrate, fmtDifficulty, fmtDuration, fmtPpm, fmtLatency, ago, utc, shortHash, addressOf, hrpFor, dataText,
+  nonceOfHeader, exactBig,
 } from "./api.js";
 import { issuedAt, nextHalvingHeight, HALVING_INTERVAL, TOTAL_ISSUANCE } from "./calc.js";
 import { lineChart } from "./charts.js";
@@ -45,6 +51,7 @@ const tabs = document.getElementById("exTabs");
 let token = 0;
 let network = null;
 let archive = null;      // whether the DNA keeps the address and name indexes; null until /v1/info has answered
+let spenderIndex = null; // whether the DNA knows which transaction spent an output
 
 /* ------------------------------------------------------------------ small parts */
 
@@ -128,7 +135,17 @@ function show(markup, title) {
 
 function learn(info) {
   if (typeof info.network === "string") network = info.network;
-  if (Array.isArray(info.capabilities)) archive = info.capabilities.includes("archive");
+  if (typeof info.mode === "string") archive = info.mode === "archive";
+  else if (Array.isArray(info.capabilities)) archive = info.capabilities.includes("archive");
+  if (typeof info.spender_index === "boolean") spenderIndex = info.spender_index;
+}
+
+/* The average block time and what it is over. Below two intervals the node sends null, and so
+   does this page: there is nothing to average yet. */
+export function blockTime(avg, window) {
+  const n = Number.isSafeInteger(window) && window > 0 ? window : null;
+  if (!(num(avg) > 0)) return { value: DASH, sub: "not enough blocks yet" };
+  return { value: fmtDuration(avg), sub: n === null ? "recent blocks" : "last " + fmtInt(n) + " " + plural(n, "interval", "intervals") };
 }
 async function knowNetwork() {
   if (network && archive !== null) return network;
@@ -154,11 +171,12 @@ async function home(t, quiet) {
   if (info.state !== "ok") { show(html`${heading("Latest blocks")}${failure(info, "chain data")}`, ""); return; }
   const i = info.data;
   learn(i);
+  const bt = blockTime(i.block_time_avg, i.block_time_window);
   const stats = html`<div class="ex-stats glass">
     ${stat("Block height", fmtInt(i.height), i.synced === false ? "this DNA is still syncing" : "")}
     ${stat("Network hashrate", fmtHashrate(i.hashrate), "estimate from credited shares")}
     ${stat("Difficulty", fmtDifficulty(i.difficulty))}
-    ${stat("Average block time", num(i.block_time_avg) > 0 ? fmtDuration(i.block_time_avg) : DASH, "last 90 blocks")}
+    ${stat("Average block time", bt.value, bt.sub)}
     ${stat("Issued", qbq(i.issued, { maxDecimals: 0 }), "of 21,000,000 nominal")}
     ${stat("Reward pool", qbq(i.pool, { maxDecimals: 2 }), "not yet credited")}
     ${stat("Block subsidy", qbq(i.subsidy))}
@@ -207,31 +225,40 @@ async function block(id, t) {
   if (r.state !== "ok") { show(html`${heading("Block")}${failure(r, "block")}`, "Block"); return; }
   const b = r.data;
   const h = Number.isSafeInteger(b.height) ? b.height : null;
-  const main = num(b.confirmations) > 0;
-  // the exact nonce: from the JSON when it is a safe integer, else from the raw header of a main-chain block
-  let nonce = Number.isSafeInteger(b.nonce) ? BigInt(b.nonce) : typeof b.nonce === "string" ? toBig(b.nonce) : null;
+  // in_main_chain is the node's word; an answer without it falls back to the confirmations
+  const main = typeof b.in_main_chain === "boolean" ? b.in_main_chain : num(b.confirmations) > 0;
+  // the exact nonce: the decimal string of the API, else (an older node's JSON number) the raw header of a main-chain block
+  let nonce = exactBig(b.nonce);
   if (nonce === null && h !== null && main) {
     const raw = await get("/v1/headers?from=" + h + "&count=1", { maxAge: 600000 });
     if (t !== token) return;
-    const hex = raw.state === "ok" && Array.isArray(raw.data.headers) ? raw.data.headers[0] : null;
+    const hex = raw.state === "ok" && Array.isArray(raw.data.headers) && (!isHash(raw.data.first_hash) || raw.data.first_hash === b.hash) ? raw.data.headers[0] : null;
     nonce = nonceOfHeader(hex);
   }
   const payouts = listOf(b.payouts).items.map((p) => [fmtInt(p.index), linkAddr(p.address), qbq(p.value), mono(outpointText(p.outpoint))]);
   const txs = listOf(b.txs).items.map((x) => [linkTx(x.txid), fmtInt(Array.isArray(x.inputs) ? x.inputs.length : x.inputs), fmtInt(Array.isArray(x.outputs) ? x.outputs.length : x.outputs), qbq(x.fee), fmtBytes(x.size)]);
   const nav = html`<nav class="ex-pager" aria-label="Neighbouring blocks">
-    ${h !== null && h > 0 ? html`<a class="btn btn-sm" href="#/block/${h - 1}">Previous block</a>` : ""}
-    ${h !== null && num(b.confirmations) > 1 ? html`<a class="btn btn-sm" href="#/block/${h + 1}">Next block</a>` : ""}</nav>`;
+    ${h !== null && h > 0 ? html`<a class="btn btn-sm" href="#/block/${h - 1}">${main ? "Previous block" : "Main-chain block at the previous height"}</a>` : ""}
+    ${h !== null && main && num(b.confirmations) > 1 ? html`<a class="btn btn-sm" href="#/block/${h + 1}">Next block</a>` : ""}
+    ${h !== null && !main ? html`<a class="btn btn-sm" href="#/block/${h}">Main-chain block at this height</a>` : ""}</nav>`;
   const maturity = per("maturity");
-  show(html`${heading(html`Block ${h === null ? "" : fmtInt(h)}`)}
+  const side = main ? "" : html`<div class="notice bad" role="status" data-side-branch><div><b>Not on the main chain.</b>
+    This block belongs to a branch the network abandoned, or has not adopted. Its transactions are not confirmed by it, it created no payouts,
+    and the main chain has another block at height ${fmtInt(b.height)}.</div></div>`;
+  const neverMain = (v) => (v === null ? html`<span class="muted">not known: the block was never on the main chain</span>` : qbq(v));
+  show(html`${heading(html`Block ${h === null ? "" : fmtInt(h)}${main ? "" : html` <span class="pill bad">Side branch</span>`}`)}
+    ${side}
     ${card("Header", kv([
       ["Hash", mono(isHash(b.hash) ? b.hash : DASH)],
       ["Height", fmtInt(b.height)],
       ["Time", html`${utc(b.timestamp)} <span class="muted">(${ago(b.timestamp)})</span>`],
+      ["In the main chain", main ? html`<span class="pill ok">Yes</span>` : html`<span class="pill bad">No</span> <span class="muted">a block of a side branch</span>`],
       ["Confirmations", main ? fmtInt(b.confirmations) : html`0 <span class="muted">this block is not on the main chain</span>`],
       ["Previous block", isHash(b.prev) ? html`<a class="mono" href="#/block/${b.prev}">${b.prev}</a>` : DASH],
       ["Header found by", isAddress(b.miner_address) ? linkAddr(b.miner_address) : commitmentAddr(b.miner)],
       ["Difficulty", fmtDifficulty(b.difficulty)],
       ["Nonce", nonce === null ? html`<span class="muted">not available as an exact number</span>` : mono(nonce.toString())],
+      exactBig(b.work) !== null ? ["Chain work up to this block", mono(fmtInt(exactBig(b.work)))] : null,
       ["Version", fmtInt(b.version)],
       ["Size", html`${fmtBytes(b.size)} <span class="muted">(${fmtInt(b.size)} bytes)</span>`],
       ["Transaction root", mono(isHash(b.tx_root) ? b.tx_root : DASH)],
@@ -242,11 +269,12 @@ async function block(id, t) {
       ["Payout digest", mono(isHash(b.payout_digest) ? b.payout_digest : DASH)],
     ]))}
     ${card("Rewards", kv([
-      ["Subsidy", qbq(b.subsidy)], ["Fees", qbq(b.fees)], ["Reward pool after this block", qbq(b.pool_after)],
+      ["Subsidy", qbq(b.subsidy)], ["Fees", neverMain(b.fees)], ["Reward pool after this block", neverMain(b.pool_after)],
       ["Shares credited", html`${fmtInt(b.shares)} <span class="muted">besides the block's own header; a share may be recorded up to ${fmtInt(SPEC.share_window)} blocks after it was mined</span>`],
       ["Distinct share miners", fmtInt(b.share_miners)],
     ]))}
-    ${card("Payouts", table([{ t: "Index", num: 1 }, { t: "Address" }, { t: "Value", num: 1 }, { t: "Reward outpoint" }], payouts, "This block paid no account. Payouts are made when accounts become eligible."),
+    ${card("Payouts", table([{ t: "Index", num: 1 }, { t: "Address" }, { t: "Value", num: 1 }, { t: "Reward outpoint" }], payouts,
+      main ? "This block paid no account. Payouts are made when accounts become eligible." : "None: payouts are known only for blocks of the main chain."),
       html`<span class="t-caption">reward outputs created by consensus, not transactions; spendable ${fmtInt(maturity)} ${plural(maturity, "block", "blocks")} later</span>`)}
     ${card("Transactions", table([{ t: "Transaction" }, { t: "Inputs", num: 1 }, { t: "Outputs", num: 1 }, { t: "Fee", num: 1 }, { t: "Size", num: 1 }], txs, "This block carries no transactions."))}
     ${nav}`, h === null ? "Block" : "Block " + fmtInt(h));
@@ -286,10 +314,10 @@ function signatureCard(signers, size) {
   ])}<p class="t-caption">The sizes are fixed by the consensus specification: ${fmtInt(SPEC.auth_bytes)} bytes for each authorization, of which ${fmtInt(SPEC.ml_sig_bytes)} are the ML-DSA-87 signature and ${fmtInt(SPEC.slh_sig_bytes)} the SLH-DSA-SHAKE-256s signature.</p>`);
 }
 
-/* Whether outputs are still unspent, on a DNA without the archive index: it does not know the
-   spender, but GET /v1/utxo answers for every unspent output in every mode. */
+/* Whether outputs are still unspent, for an answer without the `spent` field (a node from before
+   it): GET /v1/utxo answers for every unspent output in every mode. */
 async function unspentMap(txid, outs) {
-  const ask = outs.filter((o) => o.kind !== "data" && !isHash(o.spent_by) && Number.isSafeInteger(o.index)).slice(0, 16);
+  const ask = outs.filter((o) => o.kind !== "data" && typeof o.spent !== "boolean" && !isHash(o.spent_by) && Number.isSafeInteger(o.index)).slice(0, 16);
   const results = await Promise.all(ask.map((o) => get("/v1/utxo/" + txid + "/" + o.index)));
   const m = new Map();
   ask.forEach((o, i) => { if (results[i].state === "ok") m.set(o.index, true); else if (results[i].state === "not_found") m.set(o.index, false); });
@@ -302,11 +330,18 @@ async function tx(id, t) {
   await knowNetwork();
   const r = await get("/v1/tx/" + id);
   if (t !== token) return;
-  if (r.state !== "ok") { show(html`${heading("Transaction")}${failure(r, "transaction")}`, "Transaction"); return; }
+  if (r.state !== "ok") {
+    show(html`${heading("Transaction")}${failure(r, "transaction")}${r.state === "not_found"
+      ? html`<p class="t-caption">A transaction that is only in a block of an abandoned branch is not found either, until it is back in the mempool.</p>` : ""}`, "Transaction");
+    return;
+  }
   const x = r.data;
   const ins = listOf(x.inputs).items, outs = listOf(x.outputs).items;
   const confirmed = x.status === "confirmed";
-  const known = archive === false && confirmed ? await unspentMap(id, outs) : null;
+  // the contract says in_main_chain is true exactly when confirmed; an answer that says otherwise is shown as it is, not trusted
+  const offMain = confirmed && x.in_main_chain === false;
+  const indexed = typeof x.spender_index === "boolean" ? x.spender_index : spenderIndex;
+  const known = confirmed && outs.some((o) => o.kind !== "data" && typeof o.spent !== "boolean") && archive === false ? await unspentMap(id, outs) : null;
   if (t !== token) return;
   let sumIn = 0n, sumOut = 0n, exact = true, signers = 0;
   ins.forEach((i) => { const v = toBig(i.value); if (v === null) exact = false; else sumIn += v; if (Number.isSafeInteger(i.signers) && i.signers > 0) signers += i.signers; });
@@ -325,27 +360,43 @@ async function tx(id, t) {
     const kind = pick(KIND, o.kind) || String(o.kind ?? DASH);
     let what;
     if (o.kind === "data") what = dataCell(o.data);
-    else if (o.kind === "name") what = html`${linkName(o.name)} <span class="tag">${pick(OP, o.op) || "name"}</span><br><span class="t-caption">owner</span> ${linkAddr(o.address, true)}<br><span class="t-caption">resolves to</span> ${linkAddr(o.target, true)}`;
-    else what = linkAddr(o.address, true);
+    else if (o.kind === "name") {
+      what = html`${linkName(o.name)} <span class="tag">${pick(OP, o.op) || "name"}</span><br><span class="t-caption">owner</span> ${linkAddr(o.address, true)}<br><span class="t-caption">resolves to</span> ${linkAddr(o.target, true)}${isHash(o.salt)
+        ? html`<br><span class="t-caption">salt revealed</span> <span class="mono" title="${o.salt}">${shortHash(o.salt)}</span>` : ""}`;
+    } else if (o.kind === "name_commit") {
+      what = html`${linkAddr(o.address, true)}${isHash(o.commit_hash) ? html`<br><span class="t-caption">pre-commitment</span> <span class="mono" title="${o.commit_hash}">${shortHash(o.commit_hash)}</span>
+        <br><span class="t-caption">a hash of the name, a salt, the owner, the target and this output's own policy: it reveals none of them</span>` : ""}`;
+    } else what = linkAddr(o.address, true);
     let spent;
     if (o.kind === "data") spent = html`<span class="muted">unspendable</span>`;
-    else if (isHash(o.spent_by)) spent = html`spent by ${linkTx(o.spent_by)}`;
+    else if (o.spent === true) {
+      spent = isHash(o.spent_by) ? html`spent by ${linkTx(o.spent_by)}` : html`spent <span class="muted">(this DNA keeps no index of the spender)</span>`;
+    } else if (o.spent === false) {
+      if (!confirmed) spent = isHash(o.spent_by) ? html`<span class="muted">not in a block yet;</span> spent by ${linkTx(o.spent_by)}, also waiting` : html`<span class="muted">not in a block yet</span>`;
+      else spent = isHash(o.spent_by)
+        ? html`<span class="pill ok">unspent</span> <span class="muted">on the chain; spent by</span> ${linkTx(o.spent_by)} <span class="muted">in the mempool</span>`
+        : html`<span class="pill ok">unspent</span>`;
+    } else if (isHash(o.spent_by)) spent = html`spent by ${linkTx(o.spent_by)}`;
     else if (!confirmed) spent = html`<span class="muted">not in a block yet</span>`;
     else if (archive === true || (known && known.get(o.index) === true)) spent = html`<span class="pill ok">unspent</span>`;
     else if (known && known.get(o.index) === false) spent = html`spent <span class="muted">(this DNA keeps no index of the spender)</span>`;
     else spent = html`<span class="muted">not known to this DNA</span>`;
     return [fmtInt(o.index), kind, what, o.kind === "data" ? html`<span class="muted">no value</span>` : qbq(o.value), spent];
   });
-  const status = confirmed
-    ? html`<span class="pill ok">Confirmed</span> in block ${linkBlock(Number.isSafeInteger(x.height) ? x.height : null)}`
-    : x.status === "mempool" ? html`<span class="pill warn">In the mempool</span> not in a block yet` : html`${DASH}`;
+  const status = offMain
+    ? html`<span class="pill bad">Not in the main chain</span> the DNA reports a block that is not on the main chain`
+    : confirmed
+      ? html`<span class="pill ok">Confirmed</span> in block ${linkBlock(Number.isSafeInteger(x.height) ? x.height : null)} of the main chain`
+      : x.status === "mempool" ? html`<span class="pill warn">In the mempool</span> not in a block yet` : html`${DASH}`;
   show(html`${heading("Transaction")}
     ${card("Summary", kv([
       ["Transaction id", mono(x.txid && isHash(x.txid) ? x.txid : id)],
       ["Witness id", mono(isHash(x.wtxid) ? x.wtxid : DASH)],
       ["Status", status],
       confirmed ? ["Confirmations", fmtInt(x.confirmations)] : null,
+      confirmed && num(x.time) > 0 ? ["Block time", html`${utc(x.time)} <span class="muted">(${ago(x.time)})</span>`] : null,
       isHash(x.block) ? ["Block hash", html`<a class="mono" href="#/block/${x.block}">${x.block}</a>`] : null,
+      confirmed && indexed === false ? ["Spender index", html`<span class="muted">this DNA knows whether an output is spent, not by which transaction</span>`] : null,
       ["Size", html`${fmtBytes(x.size)} <span class="muted">(${fmtInt(x.size)} bytes)</span>`],
       ["Fee", qbq(x.fee)], ["Fee rate", rate],
       exact ? ["Total in", qbq(sumIn)] : null, exact ? ["Total out", qbq(sumOut)] : null,
@@ -394,7 +445,8 @@ async function address(a, t) {
   }) : [];
   const hRows = hist.state === "ok" ? listOf(hist.data, "txs").items.map((x) => [
     x.kind === "reward" ? html`<span class="tag">mining payout</span> <span class="muted">created by consensus, not a transaction</span>` : linkTx(x.txid),
-    linkBlock(Number.isSafeInteger(x.height) ? x.height : null), fmtInt(x.confirmations),
+    isHash(x.block) && Number.isSafeInteger(x.height) ? linkBlock(x.block, fmtInt(x.height)) : linkBlock(Number.isSafeInteger(x.height) ? x.height : null),
+    num(x.time) > 0 ? html`<span title="${utc(x.time)}">${ago(x.time)}</span>` : DASH, fmtInt(x.confirmations),
     toBig(x.received) > 0n ? "+" + qbq(x.received) : DASH, toBig(x.sent) > 0n ? "\u2212" + qbq(x.sent) : DASH,
   ]) : [];
   const nRows = names && names.state === "ok" ? listOf(names.data, "names").items.map((n) => [linkName(n.name), n.state === "active" ? html`<span class="pill ok">Active</span>` : html`<span class="pill warn">In grace</span>`,
@@ -416,7 +468,7 @@ async function address(a, t) {
     ${nRows.length ? card("Q-ID names owned", table([{ t: "Name" }, { t: "State" }, { t: "Resolves to" }, { t: "Expires after block", num: 1 }], nRows, "")) : ""}
     ${card("Mining account", d.mining ? miningKv(d.mining) : html`<p class="ex-empty">No mining credits are waiting for this address.</p>`)}
     ${card("Unspent outputs", html`${utxos.state === "ok" ? table([{ t: "Output" }, { t: "Kind" }, { t: "Block" }, { t: "Value", num: 1 }, { t: "Status" }], uRows, "No unspent outputs.") : failure(utxos, "unspent outputs")}${more(utxos, "utxos")}`)}
-    ${card("History", html`${hist.state === "ok" ? table([{ t: "Entry" }, { t: "Block" }, { t: "Confirmations", num: 1 }, { t: "Received", num: 1 }, { t: "Sent", num: 1 }], hRows, "No transactions.") : failure(hist, "history")}${more(hist, "txs")}`,
+    ${card("History", html`${hist.state === "ok" ? table([{ t: "Entry" }, { t: "Block" }, { t: "Time" }, { t: "Confirmations", num: 1 }, { t: "Received", num: 1 }, { t: "Sent", num: 1 }], hRows, "No transactions.") : failure(hist, "history")}${more(hist, "txs")}`,
       html`<span class="t-caption">newest first</span>`)}
     <p class="t-caption">Everything on this page is public and permanent. An address is not a person.</p>`, "Address " + a.slice(0, 14));
 }
@@ -436,10 +488,11 @@ function miningKv(m) {
 
 /* ------------------------------------------------------------------ Q-ID name */
 
-const NAME_STATE = {
-  available: ["Available", "ok", "Nobody holds this name. It can be registered."],
+export const NAME_STATE = {
+  available: ["Available", "ok", "Nobody has registered this name. It can be registered."],
   active: ["Active", "ok", "The name resolves to its target address."],
-  grace: ["In grace", "warn", "The name has expired and no longer resolves. Only its owner can still renew it."],
+  grace: ["In grace", "warn", "The registration has run out and the name no longer resolves. Only its owner can still renew it, until the grace period ends."],
+  expired: ["Expired", "bad", "The registration and its grace period are over. The name does not resolve, and anyone can register it again. The last record is shown below."],
   opening_soon: ["Opening soon", "info", "Q-ID registration has not opened on this network yet."],
 };
 
@@ -454,21 +507,30 @@ async function name(n, t) {
   const d = r.data, st = pick(NAME_STATE, d.state) || [String(d.state ?? "Unknown").slice(0, 40), "", ""];
   const hist = await get("/v1/name/" + b + "/history");
   if (t !== token) return;
-  const rows = hist.state === "ok" ? listOf(hist.data, "history").items.map((x) => [
+  const page = hist.state === "ok" ? listOf(hist.data, "history") : { items: [], next: null };
+  const rows = page.items.map((x) => [
     linkBlock(Number.isSafeInteger(x.height) ? x.height : null), pick(OP, x.op) || String(x.op ?? DASH), linkTx(x.txid), linkAddr(x.owner, true), linkAddr(x.target, true),
-  ]) : [];
+  ]);
+  const live = d.state === "active" || d.state === "grace";
+  const last = d.state === "expired";
   show(html`${heading(html`${b}.q`, "A Q-ID name: a consensus record that maps a readable name to an address.")}
     ${card("Record", kv([
       ["State", html`<span class="pill ${st[1]}">${st[0]}</span> <span class="muted">${st[2]}</span>`],
-      d.owner ? ["Owner", linkAddr(d.owner)] : null,
-      d.target ? ["Resolves to", linkAddr(d.target)] : null,
+      typeof d.registrable === "boolean" ? ["Can be registered now", d.registrable
+        ? html`Yes <span class="muted">a registration would be accepted in the next block, as far as the name's state goes; it still needs a pre-commitment of the required age</span>`
+        : html`No`] : null,
+      d.owner ? [last ? "Last owner" : "Owner", linkAddr(d.owner)] : null,
+      d.target ? [last ? "Last target (does not resolve)" : d.state === "grace" ? "Target (does not resolve in grace)" : "Resolves to", linkAddr(d.target)] : null,
       Number.isSafeInteger(d.registered) ? ["Registered in block", linkBlock(d.registered)] : null,
-      Number.isSafeInteger(d.expiry) ? ["Expires after block", fmtInt(d.expiry)] : null,
+      Number.isSafeInteger(d.updated_height) ? ["Record last written in block", linkBlock(d.updated_height)] : null,
+      Number.isSafeInteger(d.expiry) ? [live ? "Active until block" : "Was active until block", fmtInt(d.expiry)] : null,
+      Number.isSafeInteger(d.grace_end) ? [d.state === "active" || d.state === "grace" ? "Only the owner can renew until block" : "Grace period ended after block", fmtInt(d.grace_end)] : null,
       d.outpoint ? ["Record outpoint", mono(outpointText(d.outpoint))] : null,
-      d.fee_to_register !== undefined && d.fee_to_register !== null ? [d.state === "available" || d.state === "opening_soon" ? "Fee to register" : "Fee to renew", qbq(d.fee_to_register)] : null,
+      d.fee_to_register !== undefined && d.fee_to_register !== null ? [live ? "Fee to renew" : "Fee to register", qbq(d.fee_to_register)] : null,
     ]))}
     ${card("History", hist.state === "ok"
-      ? table([{ t: "Block" }, { t: "Operation" }, { t: "Transaction" }, { t: "Owner" }, { t: "Target" }], rows, "No operations recorded for this name.")
+      ? html`${table([{ t: "Block" }, { t: "Operation" }, { t: "Transaction" }, { t: "Owner" }, { t: "Target" }], rows, "No operations recorded for this name.")}${page.next
+        ? html`<p class="t-caption">Showing the newest 50 operations. Older ones exist on chain.</p>` : ""}`
       : failure(hist, "history of a name"), html`<span class="t-caption">newest first</span>`)}`, b + ".q");
 }
 
@@ -533,7 +595,7 @@ async function distribution(t) {
       ? html`<span class="pill ok">Holds</span> issued = reward pool + unpaid credits + unspent outputs, to the qubit, at block ${fmtInt(x.height)}: ${fmtInt(issued)} = ${fmtInt(pool)} + ${fmtInt(unpaid)} + ${fmtInt(utxo)} qubit.`
       : html`<span class="pill bad">Does not hold</span> The figures this DNA reports do not add up. That is a fault to report, not a rounding matter.`}</p>`)}
     ${card("Balance bands", d.state === "ok" ? table([{ t: "Balance" }, { t: "Addresses", num: 1 }, { t: "Total held", num: 1 }], bands, "No address holds a balance yet.") : failure(d, "balance bands"),
-      html`<span class="t-caption">addresses, not people; empty bands are left out</span>`)}
+      html`<span class="t-caption">addresses, not people; empty bands are left out${d.state === "ok" && Number.isSafeInteger(d.data.height) ? "; at block " + fmtInt(d.data.height) + " (rebuilt at most every 30 seconds)" : ""}</span>`)}
     ${card("Emission schedule", html`<div class="ex-chart-wide">${emissionChart(x.height)}</div><p class="t-caption">The schedule, not a forecast of time: 5 QBQ per block, halving every 2,100,000 blocks, until the subsidy reaches zero after block 60,900,000.</p>`)}`, "Distribution");
 }
 
@@ -578,9 +640,10 @@ async function mining(t) {
       Number.isSafeInteger(d.accepted_since_start) ? ["Shares accepted by this DNA", html`${fmtInt(d.accepted_since_start)} <span class="muted">since it started</span>`] : null,
     ])}${recent.length ? html`<h4 class="t-label ex-sub">Newest shares waiting</h4>${table([{ t: "Share" }, { t: "Mined at height", num: 1 }, { t: "Credited to" }], recent, "")}` : ""}`;
   }
+  const bt = i ? blockTime(i.block_time_avg, i.block_time_window) : null;
   show(html`${head()}
     ${i ? html`<div class="ex-stats glass">${stat("Network hashrate", fmtHashrate(i.hashrate), "estimate from credited shares")}${stat("Difficulty", fmtDifficulty(i.difficulty))}
-      ${stat("Average block time", num(i.block_time_avg) > 0 ? fmtDuration(i.block_time_avg) : DASH, "target " + fmtInt(SPEC.target_spacing) + " s")}${stat("Block subsidy", qbq(i.subsidy), "next halving at block " + fmtInt(nextHalvingHeight(Number.isSafeInteger(i.height) ? i.height + 1 : 1)))}</div>` : ""}
+      ${stat("Average block time", bt.value, "target " + fmtInt(SPEC.target_spacing) + " s; " + bt.sub)}${stat("Block subsidy", qbq(i.subsidy), "next halving at block " + fmtInt(nextHalvingHeight(Number.isSafeInteger(i.height) ? i.height + 1 : 1)))}</div>` : ""}
     <div class="grid cols-2">
       ${chart("Network hashrate", "hashrate", fmtHashrate, 1)}
       ${chart("Difficulty", "difficulty", (v) => Math.round(v).toLocaleString("en-US"), 3)}
@@ -609,19 +672,34 @@ async function dna(t) {
     nodes.forEach((n) => { const k = typeof n[key] === "string" ? (names ? n[key].toLowerCase() : n[key]) : "unknown"; m.set(k, (m.get(k) || 0) + 1); });
     return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => [(names && pick(names, k)) || k.slice(0, 48), fmtInt(v)]);
   };
-  const pRows = peers.state === "ok" ? listOf(peers.data, "peers").items.map((p) => [
+  const pList = peers.state === "ok" ? listOf(peers.data, "peers").items : [];
+  const pRows = pList.map((p) => [
     mono(String(p.id ?? DASH).slice(0, 32)), p.direction === "inbound" || p.inbound === true ? "inbound" : p.direction === "outbound" || p.inbound === false ? "outbound" : DASH, fmtInt(p.height),
     html`<span class="ua">${String(p.user_agent ?? DASH).slice(0, 80)}</span>`, Array.isArray(p.capabilities) ? p.capabilities.map(String).join(", ").slice(0, 60) : DASH,
     num(p.connected_for) === null ? DASH : num(p.connected_for) < 3600 ? "under 1 h" : "about " + Math.round(num(p.connected_for) / 3600) + " h",
-  ]) : [];
+    fmtLatency(p.latency_ms),
+  ]);
+  const pc = peers.state === "ok" ? peers.data : {};
+  const counted = Number.isSafeInteger(pc.count) ? pc.count : null;
+  // in public mode the node keeps the counts and lists no peer
+  const hidden = counted !== null && counted > 0 && pList.length === 0;
+  const pSummary = counted === null ? "" : html`<p class="t-small">${fmtInt(counted)} ${plural(counted, "peer", "peers")}${Number.isSafeInteger(pc.inbound) && Number.isSafeInteger(pc.outbound)
+    ? html`: ${fmtInt(pc.inbound)} inbound, ${fmtInt(pc.outbound)} outbound` : ""}.${hidden ? " This DNA serves the public explorer in public mode, which keeps these counts and lists no peer." : ""}</p>`;
+  const geo = map.state === "ok" && map.data.geography === "country";
+  const countries = geo ? listOf(map.data, "countries").items.filter((c) => typeof c.country === "string" && /^[A-Z]{2}$/.test(c.country) && Number.isSafeInteger(c.nodes) && c.nodes > 0) : [];
+  const attribution = geo && typeof map.data.geography_attribution === "string" ? map.data.geography_attribution.slice(0, 200) : "";
   show(html`${head()}
     ${map.state === "ok" ? html`<div class="grid cols-3">
       ${card("By kind", table([{ t: "Kind" }, { t: "DNA", num: 1 }], count("kind", KIND_DNA), "No DNA observed."))}
       ${card("By software version", table([{ t: "Version" }, { t: "DNA", num: 1 }], count("version"), "No DNA observed."))}
-      ${card("By state", table([{ t: "State" }, { t: "DNA", num: 1 }], count("state"), "No DNA observed."))}</div>` : failure(map, "the observed DNA")}
+      ${card("By state", table([{ t: "State" }, { t: "DNA", num: 1 }], count("state"), "No DNA observed."))}</div>
+      ${card("By country", geo
+        ? html`${table([{ t: "Country" }, { t: "DNA counted", num: 1 }], countries.slice(0, 50).map((c) => [c.country, fmtInt(c.nodes)]), "No DNA with a known country.")}
+          <p class="t-caption">Counts per country only: no DNA is tied to a country, and DNA whose country is not known are not counted.${attribution ? " Country data: " + attribution + "." : ""}</p>`
+        : html`<p class="ex-empty">This observer publishes no countries: it runs without a country table, which is the default.</p>`)}` : failure(map, "the observed DNA")}
     ${card("Peers of this DNA", peers.state === "ok"
-      ? table([{ t: "Peer id" }, { t: "Direction" }, { t: "Height at connection", num: 1 }, { t: "Software" }, { t: "Capabilities" }, { t: "Connected for", num: 1 }], pRows, "This DNA has no peers right now.")
-      : failure(peers, "peer list"), html`<span class="t-caption">ids are keyed hashes, not addresses; times are rounded to the hour</span>`)}
+      ? html`${pSummary}${hidden ? "" : table([{ t: "Peer id" }, { t: "Direction" }, { t: "Height at connection", num: 1 }, { t: "Software" }, { t: "Capabilities" }, { t: "Connected for", num: 1 }, { t: "Round trip" }], pRows, "This DNA has no peers right now.")}`
+      : failure(peers, "peer list"), html`<span class="t-caption">ids are keyed hashes, not addresses; connection times are rounded to the hour, round trips up to 10 ms</span>`)}
     <p><a class="btn btn-sm" href="/network/#map">Open the DNA Map</a></p>`, "DNA statistics");
 }
 
@@ -642,13 +720,25 @@ const THRESHOLD = {
   reorg_degraded_depth: ["Reorganization depth, degraded from", blocksOf], reorg_warning_depth: ["Reorganization depth, warning from", blocksOf],
   hashrate_change_24h_degraded_ppm: ["Hashrate change in 24 h, degraded at", pct],
   concentration_window_blocks: ["Window for credited work", blocksOf], hashrate_window_blocks: ["Window for the hashrate estimate", blocksOf],
+  concentration_min_blocks: ["Credited work judged from", (v) => "block " + fmtInt(v)],
+  block_time_window_blocks: ["Window for the average block time", (v) => fmtInt(v) + (v === 1 ? " interval" : " intervals")],
+  block_time_min_intervals: ["Block time judged from", (v) => fmtInt(v) + (v === 1 ? " interval" : " intervals")],
   peers_min: ["Peers of the observer, at least", (v) => fmtInt(v)],
 };
-/* A seed is a DNS name the operator configured. Anything that looks like a numeric address is never printed. */
-function seedName(s, i) {
-  const v = typeof s === "string" ? s : s && typeof (s.seed ?? s.id ?? s.name) === "string" ? (s.seed ?? s.id ?? s.name) : "";
-  const host = v.replace(/:\d+$/, "");
-  return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(host) ? host.slice(0, 60) : "seed " + (i + 1);
+/* Seeds as the node reports them: counts and a state, never a name or an address. */
+const SEED_STATE = {
+  none: "this DNA was started without seeds", not_asked: "not asked yet", resolving: "being asked now",
+  answering: "answering", not_answering: "not answering",
+};
+function seedRows(s) {
+  if (!s || typeof s !== "object" || Array.isArray(s)) return [];
+  const state = pick(SEED_STATE, s.state);
+  return [
+    ["Configured", fmtInt(s.configured)],
+    ["State", state || (typeof s.state === "string" ? s.state.replace(/[^a-z_]/g, "").replace(/_/g, " ").slice(0, 24) : DASH)],
+    ["Lookups made", fmtInt(s.resolutions)],
+    ["Answers received", fmtInt(s.answers)],
+  ];
 }
 
 export function healthBody(h) {
@@ -661,21 +751,26 @@ export function healthBody(h) {
   const reasons = Array.isArray(h.reasons) ? h.reasons.filter((r) => typeof r === "string").slice(0, 8)
     .map((r) => r.slice(0, 200).replace(/\b(\d{1,9}) ppm\b/g, (m, v) => fmtPpm(Number(v)))) : [];
   const versions = h.versions && typeof h.versions === "object" ? Object.entries(h.versions).filter(([, v]) => Number.isSafeInteger(v)).slice(0, 12) : [];
-  const seeds = Array.isArray(h.seeds) ? h.seeds.filter((x) => typeof x === "string" || (x && typeof x === "object")).slice(0, 16) : [];
+  const seeds = seedRows(h.seeds);
   const thRows = Object.keys(th).filter((k) => /^[a-z0-9_]{1,48}$/.test(k) && typeof th[k] === "number" && Number.isFinite(th[k]) && Math.abs(th[k]) < 1e15).slice(0, 24)
     .map((k) => (pick(THRESHOLD, k) ? [THRESHOLD[k][0], THRESHOLD[k][1](th[k])] : [k.replace(/_/g, " "), /ppm$/.test(k) ? fmtPpm(th[k]) : fmtInt(Math.round(th[k]))]));
   const change = toBig(h.hashrate_change_24h_ppm);
   const windowBlocks = Number.isSafeInteger(th.concentration_window_blocks) ? th.concentration_window_blocks : 720;
-  const young = Number.isSafeInteger(h.height) && h.height < 20;
+  const minIntervals = Number.isSafeInteger(th.block_time_min_intervals) ? th.block_time_min_intervals : 20;
+  const minBlocks = Number.isSafeInteger(th.concentration_min_blocks) ? th.concentration_min_blocks : 20;
+  const timeYoung = Number.isSafeInteger(h.block_time_window) ? h.block_time_window < minIntervals : Number.isSafeInteger(h.height) && h.height < minIntervals;
+  const workYoung = Number.isSafeInteger(h.height) && h.height < minBlocks;
+  const bt = blockTime(h.block_time_avg, h.block_time_window);
   return html`
     <div class="notice ${st[1] === "ok" ? "ok" : st[1] === "bad" ? "bad" : "warn"}" role="status" data-health="${String(h.status ?? "")}"><div><b>${st[0]}.</b>
       ${reasons.map((r) => html`<span class="health-reason">${r.charAt(0).toUpperCase() + r.slice(1)}.</span>`)}
       ${concentrated ? " A large part of recent work is credited to very few payout addresses. That is expected right after launch and on small networks, and it means the network depends on few miners for now." : ""}
-      ${young ? " The chain has fewer than 20 blocks, so block time and concentration are not judged yet." : ""}
+      ${timeYoung ? ` The block time is not judged yet: it needs ${fmtInt(minIntervals)} intervals between blocks, not counting the wait before block 1.` : ""}
+      ${workYoung ? ` The concentration of work is not judged before block ${fmtInt(minBlocks)}.` : ""}
       This is a list of measured indicators and the published thresholds they are compared with. It is not a score, and it is one observer's view.</div></div>
     <div class="ex-stats glass">
       ${stat("Network hashrate", fmtHashrate(h.hashrate), change === null ? "24 h change: not enough history" : "24 h change: " + (change > 0n ? "+" : "") + fmtPpm(change))}
-      ${stat("Average block time", num(h.block_time_avg) > 0 ? fmtDuration(h.block_time_avg) : DASH, "target " + fmtInt(SPEC.target_spacing) + " s, last 90 blocks")}
+      ${stat("Average block time", bt.value, "target " + fmtInt(SPEC.target_spacing) + " s; " + bt.sub)}
       ${stat("Largest payout address", fmtPpm(h.top1_share_ppm), "share of credited work, last " + fmtInt(windowBlocks) + " blocks")}
       ${stat("Three largest together", fmtPpm(h.top3_share_ppm), "share of credited work, last " + fmtInt(windowBlocks) + " blocks")}
       ${stat("Reorganizations, 24 h", h.reorgs_24h ? fmtInt(h.reorgs_24h.count) : DASH, h.reorgs_24h ? "deepest: " + blocksOf(h.reorgs_24h.max_depth) : "")}
@@ -684,7 +779,7 @@ export function healthBody(h) {
     <div class="grid cols-3">
       ${card("Published thresholds", table([{ t: "Threshold" }, { t: "Value", num: 1 }], thRows, "This DNA published no thresholds."))}
       ${card("Software versions", table([{ t: "Version" }, { t: "DNA", num: 1 }], versions.map(([k, v]) => [String(k).slice(0, 48), fmtInt(v)]), "No versions reported."))}
-      ${card("Seeds of this DNA", table([{ t: "Seed" }, { t: "State" }], seeds.map((s, i) => [seedName(s, i), String(s.state ?? DASH).slice(0, 24)]), "This DNA uses no seed: it was started without them."))}
+      ${card("Seeds of this DNA", seeds.length ? html`${kv(seeds)}<p class="t-caption">Counts only: the DNA names no seed and no address.</p>` : html`<p class="ex-empty">Not reported by this DNA.</p>`)}
     </div>
     <p class="t-caption">Payout addresses are not people or machines: one miner can use several addresses and one address can stand for many machines, so concentration by address is an indication, not a measurement of control. The thresholds are the node software's published opinion, not consensus.</p>`;
 }

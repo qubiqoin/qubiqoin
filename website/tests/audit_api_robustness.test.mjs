@@ -84,17 +84,18 @@ test("audit: hostile text from the API is shown as text on every explorer view",
   answers.set("/v1/blocks?limit=15", ok({ items: [{ height: X, hash: X, timestamp: X, txs: [X], shares: X, share_miners: X, fees: X, size: X }, { height: 7, hash: HASH, txs: X }] }));
   answers.set("/v1/mempool", ok({ count: X, bytes: X, txs: [{ txid: X, fee: X, size: X, inputs: X, outputs: [X] }] }));
   answers.set("/v1/tx/" + HASH, ok({
-    txid: X, wtxid: X, status: X, height: X, block: X, size: X, fee: X, confirmations: X,
+    txid: X, wtxid: X, status: X, height: X, block: X, size: X, fee: X, confirmations: X, in_main_chain: X, time: X, spender_index: X,
     inputs: [{ kind: X, txid: X, index: X, address: X, value: X, branch: X, signers: X }, { kind: "reward", txid: X, index: X }, { txid: HASH, index: X, address: "javascript:alert(1)" }],
     outputs: [
-      { index: X, kind: "name", name: X, op: X, address: X, target: "javascript:alert(1)", value: X, spent_by: X },
+      { index: X, kind: "name", name: X, op: X, address: X, target: "javascript:alert(1)", value: X, spent_by: X, spent: X, salt: X },
       { index: 1, kind: "data", data: hex("<script>alert(1)</script>") },
-      { index: 2, kind: X, address: X, value: X, spent_by: HASH },
+      { index: 2, kind: X, address: X, value: X, spent_by: HASH, spent: true },
       { index: 3, kind: "constructor", address: ADDR, op: "__proto__" },
+      { index: 4, kind: "name_commit", address: X, value: X, commit_hash: X, spent: false, spent_by: X },
     ],
   }));
   answers.set("/v1/block/5", ok({
-    height: X, hash: X, timestamp: X, confirmations: X, prev: X, miner: X, difficulty: X, nonce: X, version: X, size: X,
+    height: X, hash: X, timestamp: X, confirmations: X, prev: X, miner: X, difficulty: X, nonce: X, version: X, size: X, work: X, in_main_chain: X,
     tx_root: X, witness_root: X, share_root: X, mmr_root: X, filter_hash: X, payout_digest: X, subsidy: X, fees: X, pool_after: X, shares: X, share_miners: X,
     payouts: [{ index: X, address: X, value: X, outpoint: X }, { outpoint: { txid: X, index: X } }],
     txs: [{ txid: X, inputs: X, outputs: X, fee: X, size: X }],
@@ -102,13 +103,15 @@ test("audit: hostile text from the API is shown as text on every explorer view",
   answers.set("/v1/address/" + ADDR, ok({ balance: { confirmed: X, immature: X, unconfirmed: X }, tx_count: X, first_seen_height: X, commitment: X, utxo_count: X, names: X,
     mining: { unpaid: X, since: X, next_payout_height: X, estimated_share_ppm: X, recent_shares: X, recent_blocks: X } }));
   answers.set("/v1/address/" + ADDR + "/utxos?limit=50", ok({ items: [{ txid: X, index: X, value: X, kind: X, height: X, reward: X }, { txid: HASH, index: 0, kind: "toString" }], next: X }));
-  answers.set("/v1/address/" + ADDR + "/txs?limit=50", ok({ items: [{ txid: X, height: X, time: X, received: X, sent: X }], next: X }));
-  answers.set("/v1/name/evil", ok({ state: X, owner: X, target: X, registered: X, expiry: X, outpoint: X, fee_to_register: X }));
-  answers.set("/v1/name/evil/history", ok({ items: [{ height: X, op: X, txid: X, owner: X, target: X }] }));
+  answers.set("/v1/address/" + ADDR + "/txs?limit=50", ok({ items: [{ txid: X, height: X, block: X, time: X, received: X, sent: X }], next: X }));
+  answers.set("/v1/name/evil", ok({ state: X, owner: X, target: X, registered: X, expiry: X, outpoint: X, fee_to_register: X, registrable: X, grace_end: X, updated_height: X }));
+  answers.set("/v1/name/evil/history", ok({ items: [{ height: X, op: X, txid: X, owner: X, target: X }], next: X }));
   answers.set("/v1/richlist?limit=100", ok({ items: [{ rank: X, address: X, balance: X, share_ppm: X }] }));
-  answers.set("/v1/peers", ok({ items: [{ id: X, direction: X, height: X, user_agent: X, capabilities: [X, X], connected_for: X, latency_ms: X }] }));
-  answers.set("/v1/netmap", ok({ nodes: [{ kind: X, version: X, state: X }, { kind: "constructor", version: "__proto__", state: "hasOwnProperty" }] }));
-  answers.set("/v1/health", ok({ status: X, thresholds: { [X]: 1, top1_share_alert_ppm: X }, top1_share_ppm: X, top3_share_ppm: X, versions: { [X]: 3 }, seeds: [{ id: X, state: X }, { name: X }],
+  answers.set("/v1/peers", ok({ count: X, inbound: X, outbound: X, items: [{ id: X, direction: X, height: X, user_agent: X, capabilities: [X, X], connected_for: X, latency_ms: X }] }));
+  answers.set("/v1/netmap", ok({ geography: "country", geography_attribution: X, countries: [{ country: X, lat: X, lon: X, nodes: X }, { country: "DE", lat: 51, lon: 10, nodes: 2 }],
+    nodes: [{ kind: X, version: X, state: X }, { kind: "constructor", version: "__proto__", state: "hasOwnProperty" }] }));
+  answers.set("/v1/health", ok({ status: X, thresholds: { [X]: 1, top1_share_alert_ppm: X }, top1_share_ppm: X, top3_share_ppm: X, versions: { [X]: 3 },
+    seeds: { configured: X, state: X, resolutions: X, answers: X }, block_time_window: X,
     hashrate: X, hashrate_change_24h_ppm: X, block_time_avg: X, reorgs_24h: { count: X, max_depth: X }, nodes_observed: X }));
 
   let checked = 0;

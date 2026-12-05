@@ -202,7 +202,7 @@ class Run:
     def survey(self):
         _, info = api("/v1/info")
         tip = info["height"]
-        found = {"info": info, "tip": tip, "payout_block": None, "tx_block": None, "txs": [], "name_tx": None, "multi_tx": None}
+        found = {"info": info, "tip": tip, "payout_block": None, "tx_block": None, "txs": [], "name_tx": None, "multi_tx": None, "spent_tx": None}
         for h in range(tip, 0, -1):
             _, b = api(f"/v1/block/{h}")
             if not b:
@@ -217,6 +217,8 @@ class Run:
             _, x = api("/v1/tx/" + txid)
             if x and any(o["kind"] == "name" for o in x["outputs"]) and found["name_tx"] is None:
                 found["name_tx"] = x
+            if x and any(o.get("spent") for o in x["outputs"]) and found["spent_tx"] is None:
+                found["spent_tx"] = x
             if x and sum(i["signers"] for i in x["inputs"]) >= 2 and found["multi_tx"] is None:
                 found["multi_tx"] = x
         _, rich = api("/v1/richlist?limit=100")
@@ -246,6 +248,37 @@ class Run:
         ok = ok and "Price forming" in card["price"] and "swap board is not available" in card["price"]
         self.check(f"{label}: live figures (height, hashrate, block time, issued) and the devnet label",
                    ok, f"height {card['height']}, {card['hashrate']}, block time {card['block_time']}, issued {card['issued']}; header pill \"{card['status']}\"; price card: Price forming, no swap board")
+
+    def home_sections(self):
+        """The landing page's own live blocks: the strip, the latest blocks and transactions, and the search box on both sites."""
+        t, s = self.tab, self.s
+        t.open(url("com", "/"))
+        t.js("document.querySelector('[data-home-latest]').scrollIntoView(); true")
+        ok = t.wait("document.querySelectorAll('[data-home-blocks] .lt-row').length > 0 && document.querySelector('[data-net=\"dna\"]').textContent !== '\u2014'", 15)
+        _, info = api("/v1/info")
+        _, m = api("/v1/netmap")
+        _, prev = api(f"/v1/header/{info['height'] - 1}")
+        d = t.js("(() => ({ first: (document.querySelector('[data-home-blocks] .lt-row b') || {textContent: ''}).textContent, "
+                 "rows: document.querySelectorAll('[data-home-blocks] .lt-row').length, txs: document.querySelectorAll('[data-home-txs] .lt-row').length, "
+                 "dna: document.querySelector('[data-net=\"dna\"]').textContent, diff: document.querySelector('[data-net=\"difficulty\"]').textContent, "
+                 "mempool: document.querySelector('[data-net=\"mempool\"]').textContent, when: document.querySelector('[data-latest-when]').textContent }))()")
+        heights = {f"Block {n(h)}" for h in (info["height"], info["height"] - 1, info["height"] + 1)}
+        exact = d["diff"] in (n(int(info["difficulty"])), n(int(prev["difficulty"])))
+        ok = ok and d["first"] in heights and d["rows"] == min(6, info["height"] + 1) and d["dna"] == n(m["nodes_total"]) and exact and "Devnet data" in d["when"]
+        self.check("qubiqoin.com home: latest blocks and transactions, the DNA count and the exact difficulty in the network strip", ok,
+                   f"first row \"{d['first']}\", {d['rows']} block rows, {d['txs']} transaction rows; DNA observed {d['dna']} (netmap nodes_total {m['nodes_total']}); "
+                   f"difficulty {d['diff']} (the node's decimal string {info['difficulty']}); mempool {d['mempool']}; \"{d['when']}\"")
+        b = s["payout_block"] or s["tx_block"]
+        t.open(url("com", "/"))
+        t.type_enter("[data-find-input]", str(b["height"]))
+        ok = t.wait(f"location.pathname === '/explorer/' && location.hash === '#/block/{b['height']}' && document.querySelector('#view').innerText.includes('Block {n(b['height'])}')", 15)
+        self.check("search box on the qubiqoin.com home: a height opens the explorer at that block", ok, f"block {b['height']}")
+        name = s["names"][0]["name"] if s["names"] else None
+        if name:
+            t.open(url("org", "/"))
+            t.type_enter("[data-find-input]", name + ".q")
+            ok = t.wait(f"location.port === '{SITES['com']}' && location.hash === '#/name/{name}' && document.querySelector('#view').innerText.includes('{name}.q')", 15)
+            self.check("search box on the qubiqoin.org home: a name opens the explorer on qubiqoin.com", ok, f"{name}.q")
 
     def explorer_home(self):
         t = self.tab
@@ -288,8 +321,13 @@ class Run:
         cards = t.js("[...document.querySelectorAll('#view .ex-card')].map((c) => c.querySelectorAll('tbody tr').length)")
         ok = ok and b["hash"] in text and str(nonce) in text and b["miner_address"] in text and qbq(b["pool_after"]) in text and n(b["shares"]) in text
         ok = ok and cards[2] == len(b["payouts"]) and cards[3] == len(b["txs"]) and all(p["address"] in text for p in b["payouts"])
+        # the API sends the nonce as a decimal string now; the page must show exactly that string, which is what the raw header holds
+        exact = isinstance(b["nonce"], str) and b["nonce"] == str(nonce)
+        main = b.get("in_main_chain") is True and bool(re.search(r"In the main chain\s+Yes", text)) and "Side branch" not in text
+        ok = ok and exact and main and n(int(b["work"])) in text
         self.check("block page by height: header, exact nonce, rewards, payouts, transactions", ok,
-                   f"block {h}: {len(b['payouts'])} payouts, {len(b['txs'])} transactions, nonce {nonce} (the JSON number would read {float(b['nonce']):.0f})")
+                   f"block {h}: {len(b['payouts'])} payouts, {len(b['txs'])} transactions, nonce {b['nonce']} (a decimal string in the API, equal to the raw header's; "
+                   f"read as a double it would be {float(b['nonce']):.0f}); in_main_chain {b.get('in_main_chain')}, shown as such; chain work {n(int(b['work']))}")
         ok = self.explorer(f"#/block/{b['hash']}", f"document.querySelector('#view').innerText.includes('{b['hash']}')")
         self.check("block page by hash", ok and f"Block {n(h)}" in t.text("#view"), f"hash {b['hash'][:16]}... shows block {h}")
 
@@ -309,6 +347,25 @@ class Run:
         ok = ok and rows[-2] == len(x["inputs"]) and rows[-1] == len(x["outputs"]) and "Confirmed" in text
         self.check("transaction page: both signatures' sizes, inputs, outputs, fee", ok,
                    f"{signers} signer(s): ML-DSA-87 {n(ml)} bytes, SLH-DSA-SHAKE-256s {n(slh)} bytes of a {n(x['size'])}-byte transaction; {len(x['inputs'])} inputs, {len(x['outputs'])} outputs")
+        # the new fields: in_main_chain, time, and each output's `spent` (known in every mode), against the node's own answer
+        if self.s.get("spent_tx"):
+            x = api("/v1/tx/" + self.s["spent_tx"]["txid"])[1]
+            ok = self.explorer(f"#/tx/{x['txid']}", "document.querySelectorAll('#view .ex-card').length >= 4")
+            text = t.text("#view")
+        cells = t.js("[...document.querySelectorAll('#view .ex-card')].pop().querySelectorAll('tbody tr').length ? "
+                     "[...[...document.querySelectorAll('#view .ex-card')].pop().querySelectorAll('tbody tr')].map((r) => r.cells[4].innerText) : []")
+        want = []
+        for o in x["outputs"]:
+            if o["kind"] == "data":
+                want.append("unspendable")
+            elif o["spent"]:
+                want.append("spent by" if o["spent_by"] else "keeps no index")
+            else:
+                want.append("unspent")
+        spent_ok = len(cells) == len(want) and all(w in c for w, c in zip(want, cells))
+        timed = x.get("in_main_chain") is True and bool(re.search(r"Block time\s+\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC", text)) and "of the main chain" in text
+        self.check("transaction page: in_main_chain, block time and the spent state of every output, as the node reports them", ok and spent_ok and timed,
+                   f"{sum(1 for o in x['outputs'] if o.get('spent'))} of {len(x['outputs'])} outputs spent; spender index {x.get('spender_index')}; time {x.get('time')}")
         x = self.s["name_tx"]
         if x:
             ok = self.explorer(f"#/tx/{x['txid']}", "document.querySelectorAll('#view .ex-card').length >= 4")
@@ -340,6 +397,10 @@ class Run:
         _, d2 = api("/v1/address/" + a)
         ok = ok and a in text and any(qbq(x["balance"]["confirmed"]) in text for x in (d, d2)) and d["commitment"] in text
         ok = ok and abs(cards.get("Unspent outputs", -9) - len(u["utxos"])) <= 1 and abs(cards.get("History", -9) - len(h["txs"])) <= 1 and "mining payout" in text
+        # every history entry has the block's time now (`time`), shown as an age
+        aged = t.js("(() => { const c = [...document.querySelectorAll('#view .ex-card')].find((x) => x.querySelector('h3').innerText === 'History'); "
+                    "return c ? [...c.querySelectorAll('tbody tr')].filter((r) => /ago|just now/.test(r.cells[2].innerText)).length : -1; })()")
+        ok = ok and all(isinstance(r.get("time"), int) and isinstance(r.get("block"), str) for r in h["txs"]) and abs(aged - len(h["txs"])) <= 1
         self.check("address page: balances, mining account, unspent outputs, history", ok,
                    f"{a[:18]}...: confirmed {qbq(d['balance']['confirmed'])}, {len(u['utxos'])} unspent outputs, {len(h['txs'])} history entries (payouts labelled as consensus-created)")
         owner = self.s["names"][0]["owner"] if self.s["names"] else None
@@ -391,29 +452,50 @@ class Run:
         _, m = api("/v1/netmap")
         text = t.text("#view")
         rows = t.js("[...document.querySelectorAll('#view .ex-card')].pop().querySelectorAll('tbody tr').length")
+        lat = t.js("[...[...document.querySelectorAll('#view .ex-card')].pop().querySelectorAll('tbody tr')].map((r) => r.cells[6].innerText)")
         ips = re.findall(IPV4, text)
-        ok = ok and rows == len(p["peers"]) and not ips and all(x["id"] in text for x in p["peers"]) and " ms" not in text
-        self.check("DNA statistics: observed DNA by kind, version, state; the peers; no IP address", ok,
-                   f"{len(m['nodes'])} observed, {rows} peer row(s), IPv4-like strings on the page: {len(ips)}; no latency is invented (the node sends none)")
+
+        def shown(ms):
+            return "not measured yet" if ms is None else "10 ms or less" if ms <= 10 else f"at most {ms:,} ms"
+        ok = ok and rows == len(p["peers"]) and not ips and all(x["id"] in text for x in p["peers"])
+        # a round trip can move by 10 ms between the page's request and ours: the form is compared, and the value when it is still the same
+        form = all(re.fullmatch(r"10 ms or less|at most [\d,]+ ms|not measured yet", (c or "").strip()) for c in lat)
+        ok = ok and p["count"] == len(p["peers"]) and f"{p['count']} peer" in text and form and (len(p["peers"]) == 0 or any(shown(x["latency_ms"]) in lat for x in p["peers"]))
+        geo = m.get("geography") == "country" and all(f"{c['country']}\t{c['nodes']}" in text.replace("\n", "\t") for c in m["countries"])
+        self.check("DNA statistics: observed DNA by kind, version, state and country count; the peers with their round trip; no IP address", ok and geo,
+                   f"{len(m['nodes'])} observed; countries {[(c['country'], c['nodes']) for c in m['countries']]}; {rows} peer row(s) "
+                   f"({p['inbound']} inbound, {p['outbound']} outbound), round trips {[x['latency_ms'] for x in p['peers']]} ms as the node rounded them; "
+                   f"IPv4-like strings on the page: {len(ips)}")
 
     def dna_map(self):
         t = self.tab
         t.open(url("com", "/network/"))
-        ok = t.wait("document.querySelectorAll('#dnaTable tbody tr').length > 0 && !!document.querySelector('#health [data-health]')", 15)
+        ok = t.wait("document.querySelectorAll('#dnaTable [data-node-table] tbody tr').length > 0 && !!document.querySelector('#health [data-health]')", 15)
         _, m = api("/v1/netmap")
         _, h = api("/v1/health")
         body = t.text("body")
         html_main = t.js("document.querySelector('main').outerHTML")
-        rows = t.js("document.querySelectorAll('#dnaTable tbody tr').length")
+        rows = t.js("document.querySelectorAll('#dnaTable [data-node-table] tbody tr').length")
         d = t.js("(() => ({ empty: !!document.querySelector('[data-map-empty]'), canvas: !!document.querySelector('#dnaGlobe') && !document.querySelector('[data-map-panel=\"3d\"]').hidden, "
-                 "note: document.getElementById('dnaNote').innerText, heads: [...document.querySelectorAll('#dnaTable thead th')].map((x) => x.innerText).join('|'), "
+                 "note: document.getElementById('dnaNote').innerText, heads: [...document.querySelectorAll('#dnaTable [data-node-table] thead th')].map((x) => x.innerText).join('|'), "
+                 "marks: [...document.querySelectorAll('#dnaMap .map-node')].map((g) => g.querySelector('text').textContent + ' ' + g.querySelector('title').textContent), "
+                 "countries: [...document.querySelectorAll('#dnaTable table:not([data-node-table]) tbody tr')].map((r) => r.cells[0].innerText + ' ' + r.cells[1].innerText), "
+                 "credit: document.getElementById('dnaGeoCredit').hidden ? '' : document.getElementById('dnaGeoCredit').innerText, "
                  "health: document.querySelector('#health [data-health]').getAttribute('data-health') }))()")
         ips = re.findall(IPV4, body) + re.findall(IPV4, re.sub(r'href="[^"]*"', "", html_main))
         raw = json.dumps(m) + json.dumps(h) + json.dumps(api("/v1/peers")[1])
         ok = ok and rows == len(m["nodes"]) and not ips and not re.findall(IPV4, raw) and "127.0.0.1" not in raw
-        ok = ok and d["empty"] and "COUNTRY" not in d["heads"].upper() and d["health"] == h["status"] and all(x["id"] in t.js("document.getElementById('dnaTable').textContent") for x in m["nodes"])
-        self.check("DNA Map: table, flat map, globe; never an IP address", ok,
-                   f"{rows} DNA in the table; the node publishes no position, and the flat map says so; IPv4-like strings in the page text, the markup and the three API answers: {len(ips)}")
+        ok = ok and "COUNTRY" not in d["heads"].upper() and d["health"] == h["status"] and all(x["id"] in t.js("document.getElementById('dnaTable').textContent") for x in m["nodes"])
+        # geography is never per DNA: every node entry has null coordinates; the map draws the node's country counts at the centres it sends
+        per_node = all(x["country"] is None and x["lat"] is None and x["lon"] is None for x in m["nodes"])
+        want_marks = [f"{c['nodes']} {c['nodes']} DNA counted in {c['country']}." for c in m["countries"] if c["lat"] is not None and c["lon"] is not None]
+        geo = (m.get("geography") == "country" and not d["empty"] and per_node and len(d["marks"]) == len(want_marks)
+               and all(any(mk.startswith(w) for mk in d["marks"]) for w in want_marks)
+               and d["countries"] == [f"{c['country']} {c['nodes']:,}" for c in m["countries"]] and m["geography_attribution"] in d["credit"])
+        self.check("DNA Map: table, flat map by country counts, globe; never an IP address", ok and geo,
+                   f"{rows} DNA in the table, none with a position (the node sends null for every DNA); geography \"{m.get('geography')}\": "
+                   f"{', '.join(c['country'] + ' ' + str(c['nodes']) for c in m['countries'])} drawn at the country centre with the credit \"{m.get('geography_attribution')}\"; "
+                   f"IPv4-like strings in the page text, the markup and the three API answers: {len(ips)}")
         for view in ("2d", "3d", "table"):
             t.js(f"document.querySelector('[data-map-view=\"{view}\"]').click()")
             time.sleep(0.4)
@@ -460,6 +542,22 @@ class Run:
         text = t.text("#view")
         ok = ok and rows == len(hist["history"]) and d["owner"] in text and all(x["op"] in text for x in hist["history"])
         self.check("Q-ID name page in the explorer: record and history", ok, f"{name}.q: {rows} operation(s): " + ", ".join(x["op"] for x in hist["history"]))
+        # every registered name of the chain, in whatever state the node gives it now (active, grace or expired), with its grace end
+        label = {"active": "Active", "grace": "In grace", "expired": "Expired", "available": "Available"}
+        notes, good = [], True
+        made = WORK / "livechain.json"
+        names = json.loads(made.read_text(encoding="utf-8"))["names"] if made.is_file() else [x["name"] for x in self.s["names"]]
+        for nm in names:
+            _, r = api("/v1/name/" + nm)
+            self.explorer(f"#/name/{nm}", "document.querySelectorAll('#view .ex-card').length >= 2")
+            text = t.text("#view")
+            pill = t.js("(document.querySelector('#view .kv .pill') || {innerText: ''}).innerText")
+            one = (pill == label.get(r["state"]) and (r["grace_end"] is None or n(r["grace_end"]) in text)
+                   and (r["updated_height"] is None or n(r["updated_height"]) in text) and isinstance(r["registrable"], bool)
+                   and (re.search(r"Can be registered now\s+Yes", text) is not None) == r["registrable"])
+            good = good and one
+            notes.append(f"{nm}.q {r['state']} (registrable {r['registrable']}, grace ends after block {r['grace_end']}): {'shown' if one else 'NOT shown as such'}")
+        self.check("Q-ID name states as the node gives them: state, grace end, last update, whether it can be registered", good, "; ".join(notes))
 
     def mempool(self):
         t = self.tab
@@ -555,13 +653,25 @@ class Run:
         t.open(url("com-full", "/explorer/#/richlist"))
         ok = t.wait("!!document.querySelector('#view [data-state=\"unsupported\"]')", 12)
         self.check("full DNA without archive indexes: rich list", ok)
-        x = self.s["multi_tx"] or api("/v1/tx/" + self.s["txs"][-1])[1]
+        x = self.s["spent_tx"] or self.s["multi_tx"] or api("/v1/tx/" + self.s["txs"][-1])[1]
         t.open(url("com-full", f"/explorer/#/tx/{x['txid']}"))
         ok = t.wait("document.querySelectorAll('#view .ex-card').length >= 4", 15)
         text = t.text("#view")
-        spent = sum(1 for o in x["outputs"] if o["spent_by"])
-        self.check("full DNA without archive indexes: spent outputs are not shown as unspent", ok and (("keeps no index of the spender" in text) if spent else ("unspent" in text)),
-                   f"{spent} of {len(x['outputs'])} outputs are spent according to the archive node; the full node's page checks each with /v1/utxo")
+        _, x = api("/v1/tx/" + x["txid"])
+        _, xf = api("/v1/tx/" + x["txid"], API_FULL)
+        spent = sum(1 for o in x["outputs"] if o.get("spent"))
+        same = [o["spent"] for o in xf["outputs"]] == [o["spent"] for o in x["outputs"]] and xf["spender_index"] is False
+        self.check("full DNA without archive indexes: spent outputs are not shown as unspent", ok and same and (("keeps no index of the spender" in text) if spent else ("unspent" in text)),
+                   f"{spent} of {len(x['outputs'])} outputs are spent; the full node says so itself (`spent`, spender_index false) and the page shows them as spent without a spender")
+        # public mode (--public-api): the node keeps the peer counts and lists no peer
+        _, info_f = api("/v1/info", API_FULL)
+        _, pf = api("/v1/peers", API_FULL)
+        t.open(url("com-full", "/explorer/#/dna"))
+        ok = t.wait("document.querySelectorAll('#view .ex-card').length >= 4", 15)
+        text = t.text("#view")
+        ok = ok and info_f.get("public_api") is True and pf["peers"] == [] and pf["count"] >= 1 and "public mode" in text and f"{pf['count']} peer" in text
+        self.check("DNA in public mode (the explorer's node behind the proxy): peer counts shown, no peer listed", ok,
+                   f"public_api {info_f.get('public_api')}, mode {info_f.get('mode')}: {pf['count']} peer(s), {pf['inbound']} inbound, {pf['outbound']} outbound, list empty")
 
     # ---- the node goes away and comes back
 
@@ -629,6 +739,7 @@ class Run:
         self.survey()
         self.landing("com", "qubiqoin.com home")
         self.landing("org", "qubiqoin.org home")
+        self.home_sections()
         self.explorer_home()
         self.block_list()
         self.block_page()
@@ -656,6 +767,13 @@ def shot_jobs(s, widths, themes, only=()):
     name = s["names"][0]["name"] if s["names"] else "alice"
     views = [
         ("com", "home", "/", None), ("org", "home-org", "/", None),
+        ("com", "home-latest", "/", "document.querySelector('[data-home-latest]').scrollIntoView(); true"),
+        ("com", "home-map", "/", "document.getElementById('dna-map').scrollIntoView(); true"),
+        ("com", "home-pq", "/", "document.getElementById('pq-h').scrollIntoView(); true"),
+        ("com", "home-mining", "/", shots.fill_js({"miniUnit": "kH/s", "miniHash": "2"}) + "; document.getElementById('mining').scrollIntoView(); true"),
+        ("com", "home-emission", "/", "document.getElementById('emission').scrollIntoView(); true"),
+        ("com", "home-wallet", "/", "document.getElementById('wallet').scrollIntoView(); true"),
+        ("com", "network-map-3d", "/network/", shots.TO_MAP),
         ("com", "explorer-home", "/explorer/", None), ("com", "explorer-blocks", "/explorer/#/blocks", None),
         ("com", "explorer-block", f"/explorer/#/block/{b['height']}", None), ("com", "explorer-tx", f"/explorer/#/tx/{x['txid']}", None),
         ("com", "explorer-tx-name", f"/explorer/#/tx/{s['name_tx']['txid']}" if s["name_tx"] else "/explorer/", None),
@@ -668,6 +786,10 @@ def shot_jobs(s, widths, themes, only=()):
         ("com", "mining-calculator", "/mining/", shots.fill_js({"cUnit": "kH/s", "cHash": "250", "cPower": "120", "cPrice": "0.22"}) + "; document.getElementById('calculator').scrollIntoView(); true"),
         ("com", "q-id", f"/q-id/?name={name}.q", None), ("com", "market", "/market/", None),
         ("com-full", "full-node-address", f"/explorer/#/address/{s['miner']}", None),
+        ("com-full", "full-node-dna-public-mode", "/explorer/#/dna", None),
+        *([("com", "explorer-name-second", "/explorer/#/name/" + json.loads((WORK / "livechain.json").read_text(encoding="utf-8"))["names"][-1], None)]
+          if (WORK / "livechain.json").is_file() else []),
+        ("org", "doc-difficulty", "/docs/mining/difficulty/", None), ("org", "doc-commit-and-reveal", "/docs/q-id/commit-and-reveal/", None),
         # pages whose text or icons changed, and the new guides
         ("com", "mining-page", "/mining/", None), ("com", "why", "/why-qubiqoin/", None), ("org", "download", "/download/", None),
         ("org", "docs-hub", "/docs/", None), ("org", "doc-run-a-full-dna", "/docs/dna/run-a-full-dna/", None),
@@ -683,7 +805,7 @@ def shot_jobs(s, widths, themes, only=()):
             continue
         for w in widths:
             for theme in themes:
-                jobs.append({"url": url(site, path), "width": w, "theme": theme, "full": w in (360, 1280), "js": js, "wait": 0.8 if js else 0.4,
+                jobs.append({"url": url(site, path), "width": w, "theme": theme, "full": w in (360, 1280), "js": js, "wait": 2.2 if js else 0.4,
                              "out": OUT / key / f"{w}-{theme}.png"})
     return jobs
 
