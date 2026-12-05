@@ -117,6 +117,10 @@ pub struct Args {
     /// Minutes between checks for an update, at least 15 (plus up to 5 at random), or off
     #[arg(long, default_value = "15", env = "QUBIQOIN_UPDATE_INTERVAL")]
     pub update_interval: String,
+    /// Take every staged rollout at its first step, before most other nodes:
+    /// for the project's own nodes. A halted release stays halted
+    #[arg(long, env = "QUBIQOIN_UPDATE_FIRST")]
+    pub update_first: bool,
     #[command(subcommand)]
     pub command: Option<Command>,
 }
@@ -424,6 +428,7 @@ pub fn agent_config(a: &Args, cfg: &NodeConfig) -> Option<crate::selfupdate::age
     Some(crate::selfupdate::agent::AgentConfig {
         mode: a.auto_update,
         interval: crate::selfupdate::parse_interval(&a.update_interval).ok()?,
+        first_in_rollouts: a.update_first,
         network: cfg.network,
         data_dir: cfg.data_dir.clone()?,
         program: std::env::current_exe().ok()?,

@@ -282,6 +282,47 @@ async fn node_self(
     .into_response()
 }
 
+/// `GET /v1/node/restart-proof?challenge=<64 hex>`, for this computer's own
+/// software only: the version, the process id and, if this process was
+/// started with a one-time token, the proof that it knows it. The process
+/// that restarted this node confirms the update with it
+/// (`selfupdate::probe`, QBQ-A2-2). It stays on in public mode: the root
+/// updater of a public node needs it, and requests through the proxy are
+/// not local.
+async fn restart_proof(
+    State(node): State<Arc<Node>>,
+    axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    axum::extract::RawQuery(query): axum::extract::RawQuery,
+) -> Response {
+    if !node.guard.is_local(peer, &h) {
+        return ApiError::not_found("not found").into_response();
+    }
+    let challenge = query.as_deref().and_then(|q| {
+        let text = q.strip_prefix("challenge=")?;
+        let lower = text.len() == 64
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+        lower
+            .then(|| hex::decode(text).ok()?.try_into().ok())
+            .flatten()
+    });
+    let Some(challenge) = challenge else {
+        return ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "challenge must be 64 lower-case hexadecimal digits",
+        )
+        .into_response();
+    };
+    Json(crate::selfupdate::probe::restart_proof_answer(
+        &challenge,
+        crate::selfupdate::probe::own_restart_token(),
+    ))
+    .into_response()
+}
+
 /// `GET /v1/ws`: `block`, `tx`, `share`, `reorg` and `peers` events.
 async fn ws(
     State(n): State<Arc<Node>>,
@@ -466,6 +507,10 @@ pub fn router(node: Arc<Node>, access: ApiAccess) -> Router {
         .route("/v1/health", get(crate::health::health))
         .route("/v1/ws", get(ws))
         .route("/v1/node/self", get(node_self))
+        .route(
+            crate::selfupdate::probe::RESTART_PROOF_PATH,
+            get(restart_proof),
+        )
         .route("/v1/reach", get(crate::reach::reach))
         // Swap board: the mount point (see `swap_not_mounted`).
         .route("/v1/swap", get(swap_not_mounted).post(swap_not_mounted))

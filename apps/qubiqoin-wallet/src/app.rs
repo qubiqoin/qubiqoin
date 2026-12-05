@@ -824,6 +824,9 @@ impl App {
         }
         let automatic = self.settings.lock().auto_update;
         let found = crate::update::check(&self.live_updater, &self.dir, self.network, automatic);
+        if let Some(why) = &found.ignored_state {
+            self.log.line("update_state_ignored", &[("why", why)]);
+        }
         let mut outcome = if matches!(found.state, UpdateState::CouldNotCheck { .. }) {
             Outcome::Failure
         } else {

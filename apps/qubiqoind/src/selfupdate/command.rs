@@ -20,11 +20,14 @@
 //! 3. `qubiqoind` (and `qubiqoin-miner` next to it, if installed) are
 //!    replaced atomically, keeping the previous programs as
 //!    `<name>.previous`.
-//! 4. If the node's service was running, it is restarted, and its API must
-//!    answer with the new version within 180 seconds. If it does not, the
-//!    previous programs are put back, the service is restarted again, and
-//!    the version is not tried again on this computer. A running miner
-//!    service is restarted after the node answers.
+//! 4. If the node's service was running, it is restarted, and within 180
+//!    seconds the new main process of the unit (systemd's `MainPID`, which
+//!    must differ from the one before) must prove on the API that it runs
+//!    the new version and owns every socket listening on the API port
+//!    ([`super::probe::Restart`], QBQ-A2-2). If it does not, the previous
+//!    programs are put back, the service is restarted again, and the attempt
+//!    is recorded ([`Failures`]). A running miner service is restarted after
+//!    the node is confirmed.
 //!
 //! Exit status: 0 nothing to do or installed; 1 the installation failed
 //! (the unit shows as failed); 2 wrong arguments.
@@ -74,6 +77,10 @@ pub struct SelfUpdateArgs {
         env = "QUBIQOIN_AUTO_UPDATE"
     )]
     pub auto_update: Mode,
+    /// Take every staged rollout at its first step: for the project's own
+    /// nodes (the node's own setting, which this command follows)
+    #[arg(long, env = "QUBIQOIN_UPDATE_FIRST")]
+    pub update_first: bool,
 }
 
 /// The back-off state between runs: failed runs in a row and when the last
@@ -133,17 +140,12 @@ impl Backoff {
     }
 }
 
-fn unix_now() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
-
 /// Starts, stops and asks about a service. The real one is systemd.
 pub trait ServiceControl {
     fn is_active(&self, unit: &str) -> bool;
     fn restart(&self, unit: &str) -> Result<(), String>;
+    /// The main process of the unit, as the service manager knows it.
+    fn main_pid(&self, unit: &str) -> Option<u32>;
 }
 
 pub struct Systemd;
@@ -177,6 +179,18 @@ impl ServiceControl for Systemd {
                 String::from_utf8_lossy(&out.stderr).trim()
             ))
         }
+    }
+
+    fn main_pid(&self, unit: &str) -> Option<u32> {
+        let out = std::process::Command::new(systemctl())
+            .args(["show", "--property=MainPID", "--value", unit])
+            .output()
+            .ok()?;
+        String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .parse::<u32>()
+            .ok()
+            .filter(|pid| *pid != 0)
     }
 }
 
@@ -230,9 +244,12 @@ pub fn apply<T: Transport, S: SequenceStore>(
         Cycle::Staged(staged) => staged,
         Cycle::CouldNotCheck(_) => return Applied::CouldNotCheck(cycle.describe()),
         Cycle::Failed { .. } => return Applied::Failed(cycle.describe()),
-        Cycle::UpToDate | Cycle::Available { .. } => return Applied::Nothing(cycle.describe()),
+        Cycle::UpToDate | Cycle::Available { .. } | Cycle::Deferred { .. } | Cycle::Notice(_) => {
+            return Applied::Nothing(cycle.describe());
+        }
     };
     let version = staged.version.clone();
+    let digest = staged.manifest_digest;
     let node_was_running = cx.service.is_some_and(|s| cx.control.is_active(s));
     let miner_was_running = cx.miner_service.is_some_and(|s| cx.control.is_active(s));
     let swaps = match install_staged(&staged) {
@@ -243,14 +260,40 @@ pub fn apply<T: Transport, S: SequenceStore>(
     };
     drop(staged);
     if let (Some(service), true) = (cx.service, node_was_running) {
-        let restarted = cx.control.restart(service);
-        if restarted.is_err() || !(cx.ready)(cx.api, &version) {
+        let before = cx.control.main_pid(service);
+        let restarted = cx.control.restart(service).and_then(|()| {
+            // QBQ-A2-2: the confirmation must come from the main process
+            // systemd started for this restart, not from whatever answers
+            // on the port.
+            match cx.control.main_pid(service) {
+                Some(pid) if Some(pid) != before => Ok(pid),
+                Some(_) => Err("the service kept its old main process".to_string()),
+                None => Err("the service has no main process".to_string()),
+            }
+        });
+        let confirmed = match &restarted {
+            Ok(pid) => {
+                let armed = probe::Restart {
+                    version: version.clone(),
+                    pid: *pid,
+                    token: None,
+                }
+                .arm();
+                let ok = (cx.ready)(cx.api, &version);
+                drop(armed);
+                ok
+            }
+            Err(_) => false,
+        };
+        if !confirmed {
             let back = rollback(&swaps);
-            record_failed_version(cx.cycle.state_dir, &version);
+            let f = Failures::record(cx.cycle.state_dir, &version, digest, cx.cycle.now);
             let again = cx.control.restart(service);
             return Applied::Failed(format!(
-                "{version} did not answer on {} after the restart{}; {}{}",
+                "{version} was not confirmed by the restarted service on {} (failed attempt \
+                 {}){}; {}{}",
                 cx.api,
+                f.count,
                 restarted
                     .err()
                     .map(|e| format!(" ({e})"))
@@ -269,6 +312,7 @@ pub fn apply<T: Transport, S: SequenceStore>(
     if let (Some(miner), true) = (cx.miner_service, miner_was_running) {
         let _ = cx.control.restart(miner);
     }
+    Failures::clear(cx.cycle.state_dir);
     Applied::Installed(version)
 }
 
@@ -353,7 +397,8 @@ pub fn run(a: SelfUpdateArgs) -> u8 {
     let updater = Updater::new(
         transport,
         FileSequenceStore::new(state_dir.join("update-state")),
-    );
+    )
+    .first_in_rollouts(a.update_first);
     let Ok(current) = Version::parse(env!("CARGO_PKG_VERSION")) else {
         return 1;
     };
@@ -384,6 +429,7 @@ pub fn run(a: SelfUpdateArgs) -> u8 {
                 state_dir: &state_dir,
                 program: &program,
                 with_miner: a.miner_service.is_some(),
+                now: unix_now(),
             },
             service: a.service.as_deref(),
             miner_service: a.miner_service.as_deref(),

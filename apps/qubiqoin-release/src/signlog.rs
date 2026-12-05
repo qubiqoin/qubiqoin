@@ -352,7 +352,7 @@ mod tests {
             network,
             sequence,
             digest: [fill; 32],
-            created: 1_800_000_000 + sequence,
+            created: 1_800_000_000u64.saturating_add(sequence),
             version: "1.2.3".to_string(),
             platforms: vec![Platform::WindowsX64Setup, Platform::LinuxX64Tar],
         }

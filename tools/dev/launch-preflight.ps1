@@ -276,10 +276,10 @@ foreach ($name in 'updates.qubiqoin.org', 'api.qubiqoin.com') {
     }
 }
 
-Test-Item 'publish' 'website\release.py reads manifest format 3' {
+Test-Item 'publish' 'website\release.py reads manifest formats 3 and 4' {
     $text = [IO.File]::ReadAllText((Join-Path $root 'website\release.py'))
-    $ok = $text -match 'r\.u16\(\) != 3'
-    return $ok, $(if ($ok) { 'format 3 parser present' } else { 'it reads format 1 only: apply the patch of runbook section 12.2 (step F.9)' })
+    $ok = ($text -match '(?m)^FORMAT_VERSIONS = \(3, 4\)') -and ($text -match 'fmt not in FORMAT_VERSIONS')
+    return $ok, $(if ($ok) { 'format 3 and 4 parser present' } else { 'it does not read format 4 (the staged rollout): the site cannot list the release' })
 }
 
 Test-Item 'publish' 'docs\evidence\seed-rehearsal.md exists' {

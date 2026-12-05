@@ -125,7 +125,18 @@ every field and every hash. **Read them.** In particular:
 - that there is a file for every platform you support. A wallet that sees
   this manifest never takes an older one, so a manifest without a file for a
   platform leaves the wallets of that platform with nothing. The tool warns
-  when a platform of the last manifest is missing.
+  when a platform of the last manifest is missing;
+- `format 4` and the `rollout` lines (specification, section 20). Without
+  `--rollout` the tool writes the default staged rollout from the issue
+  time: 1 % at once, everybody after 12 hours, or with `--mandatory true`
+  everybody after 2 hours. `--rollout immediate` reaches everybody at once;
+  `--rollout 0=1,1h=10,6h=100` is any other schedule; `--rollout-start`
+  moves the start. `--halt` (with the same version and files and the next
+  sequence number) makes the manifest that halts the rollout of that
+  release: installations that have not installed it do not install it, those
+  that run it keep it. `docs/operations/mainnet-launch.md`, I.6, is the
+  procedure. `sign` refuses a format-3 manifest, which every installation
+  would take at once.
 
 Do not sign a pre-release for mainnet: it would supersede the final release
 for every mainnet wallet. Pre-releases are for testnet and devnet.

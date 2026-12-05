@@ -22,7 +22,9 @@
 //! * the manifest has not expired: the clock is before its issue time plus
 //!   its lifetime;
 //! * its version is strictly newer than the running one, compared as numbers;
-//! * it has a file for this platform.
+//! * it has a file for this platform;
+//! * its signed rollout has reached this installation ([`rollout`]); a
+//!   halted rollout is never installed.
 //!
 //! When no current, unexpired manifest can be obtained for longer than
 //! [`STALE_AFTER`], [`Updater::freshness`] says so, and the wallet must show
@@ -78,6 +80,7 @@ mod fetch;
 pub mod http;
 pub mod manifest;
 mod policy;
+pub mod rollout;
 pub mod rotation;
 pub mod schedule;
 mod source;
@@ -94,7 +97,7 @@ pub mod url;
 pub mod version;
 
 pub use check::{
-    CheckReport, Freshness, FreshnessState, Rejection, SourceRejection, VerifiedRelease,
+    CheckReport, Deferred, Freshness, FreshnessState, Rejection, SourceRejection, VerifiedRelease,
 };
 pub use clock::utc_text;
 pub use download::{
@@ -102,7 +105,8 @@ pub use download::{
 };
 pub use fetch::{ConditionalCache, FetchError, MAX_REDIRECTS};
 pub use manifest::{
-    Asset, Channel, Manifest, ManifestError, NameError, Network, Platform, Product,
+    Asset, Channel, Manifest, ManifestDocument, ManifestError, NameError, Network, Platform,
+    Product, Rollout, RolloutError, RolloutStep,
 };
 pub use policy::{Decision, UpdateNotice, UpdatePolicy};
 pub use rotation::{KeyAction, KeyRecord, KeyRecordError};
@@ -112,8 +116,8 @@ pub use source::{
     key_record_signature_name, manifest_asset_name, release_page, signature_asset_name,
 };
 pub use state::{
-    Accepted, FileSequenceStore, MemorySequenceStore, SequenceStore, StateError, StoredKey,
-    UpdateRecord,
+    Accepted, FileSequenceStore, MemorySequenceStore, SequenceStore, SignedKeyRecord, StateError,
+    StoredKey, UpdateRecord,
 };
 pub use transport::{Request, Response, Transport, TransportError};
 pub use trust::{
@@ -186,6 +190,7 @@ pub struct Updater<T, S> {
     store: S,
     clock: Box<dyn clock::Clock>,
     cache: ConditionalCache,
+    first_in_rollouts: bool,
 }
 
 impl<T: Transport, S: SequenceStore> Updater<T, S> {
@@ -203,6 +208,7 @@ impl<T: Transport, S: SequenceStore> Updater<T, S> {
             store,
             clock: Box::new(clock::SystemClock),
             cache: ConditionalCache::new(),
+            first_in_rollouts: false,
         }
     }
 
@@ -215,7 +221,17 @@ impl<T: Transport, S: SequenceStore> Updater<T, S> {
             store,
             clock: Box::new(clock::SystemClock),
             cache: ConditionalCache::new(),
+            first_in_rollouts: false,
         }
+    }
+
+    /// Take every staged rollout at its first step, as if this installation
+    /// were in bucket 0: for the project's own nodes, which should run a
+    /// release before the others do. It changes when a verified release is
+    /// installed, never what is verified; a halted rollout stays halted.
+    pub fn first_in_rollouts(mut self, first: bool) -> Self {
+        self.first_in_rollouts = first;
+        self
     }
 
     /// The transport this updater sends its requests through.
@@ -278,6 +294,7 @@ impl<T: Transport, S: SequenceStore> Updater<T, S> {
                 network,
                 platform,
                 cache: &self.cache,
+                first_in_rollouts: self.first_in_rollouts,
             },
             sources,
         )

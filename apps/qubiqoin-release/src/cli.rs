@@ -93,6 +93,32 @@ pub enum Command {
         #[arg(long, value_name = "1..90", default_value_t = 30,
               value_parser = clap::value_parser!(u32).range(1..=90))]
         lifetime_days: u32,
+        /// Who may install the release when (manifest format 4). `default`:
+        /// for a release that is not mandatory 1 % at once, 5 % after 1h,
+        /// 10 % after 2h, 25 % after 4h, 50 % after 8h, everybody after 12h;
+        /// for a mandatory release 5 % at once, 10 % after 15m, 25 % after
+        /// 30m, 50 % after 1h, everybody after 2h. `immediate`: everybody at
+        /// once. Or steps OFFSET=PERCENT separated by commas, offsets in
+        /// s, m, h or d after --rollout-start, both strictly ascending, for
+        /// example 0=1,1h=10,6h=100; a list that ends below 100 holds the
+        /// rollout at that share.
+        #[arg(
+            long,
+            value_name = "default|immediate|STEPS",
+            default_value = "default",
+            conflicts_with = "halt"
+        )]
+        rollout: String,
+        /// When the step offsets count from, Unix seconds. Default: the
+        /// issue time. A re-issue that continues a rollout keeps its start.
+        #[arg(long, value_name = "UNIX_SECONDS", conflicts_with = "halt")]
+        rollout_start: Option<u64>,
+        /// Halt the rollout of this release: installations that have not
+        /// installed it do not install it; those that run it keep it. Give
+        /// the same version and files as the manifest it halts, and the next
+        /// sequence number.
+        #[arg(long)]
+        halt: bool,
         /// Where to write the manifest. Never overwritten.
         #[arg(long, value_name = "FILE")]
         out: PathBuf,

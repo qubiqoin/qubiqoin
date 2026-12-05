@@ -48,9 +48,141 @@ pub const WALLET_INSTALLATION_LIST: &str = "installed-files.txt";
 /// Name prefix of the folder a new program is staged in, next to the
 /// program it replaces.
 pub const STAGE_PREFIX: &str = ".qubiqoind-update-";
-/// The file in the state folder that names a version that failed to start
-/// here; it is not tried again (a later version is).
+/// The file in the state folder that records the failed attempts of one
+/// version here ([`Failures`]).
 pub const FAILED_VERSION_FILE: &str = "failed-version";
+/// Failed attempts of one manifest before it is held for [`HELD_FOR`].
+pub const MAX_ATTEMPTS: u32 = 3;
+/// The wait after the first and after the second failed attempt.
+pub const RETRY_AFTER: [Duration; 2] = [Duration::from_secs(3600), Duration::from_secs(6 * 3600)];
+/// How long a manifest is not tried again after [`MAX_ATTEMPTS`] failures.
+/// A newer signed manifest (another one for the same version included, such
+/// as a re-issue) ends the hold at once.
+pub const HELD_FOR: Duration = Duration::from_secs(7 * 86_400);
+/// A mandatory release is never held for long: it is tried again this long
+/// after every failure.
+pub const MANDATORY_RETRY_AFTER: Duration = Duration::from_secs(6 * 3600);
+
+/// The failed attempts to install one manifest here: a trial start that
+/// failed, or a restarted node that did not confirm (QBQ-A2-2). In
+/// [`FAILED_VERSION_FILE`]:
+///
+/// ```text
+/// qubiqoin-failed-version 2
+/// version 1.2.3
+/// manifest <SHA3-256 of the manifest, 64 hexadecimal digits>
+/// failures 2
+/// last 1800000000
+/// ```
+///
+/// The one-line file of earlier builds (the version alone) reads as one
+/// failure of that version long ago.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failures {
+    pub version: Version,
+    /// `None` for the file of an earlier build: any manifest of the version.
+    pub manifest: Option<[u8; 32]>,
+    pub count: u32,
+    /// Unix seconds.
+    pub last: u64,
+}
+
+impl Failures {
+    pub fn load(state_dir: &Path) -> Option<Self> {
+        let text = std::fs::read_to_string(state_dir.join(FAILED_VERSION_FILE)).ok()?;
+        let mut lines = text.lines();
+        let first = lines.next()?.trim();
+        if first != "qubiqoin-failed-version 2" {
+            return Some(Failures {
+                version: Version::parse(first).ok()?,
+                manifest: None,
+                count: 1,
+                last: 0,
+            });
+        }
+        let mut field = |name: &str| -> Option<String> {
+            Some(
+                lines
+                    .next()?
+                    .strip_prefix(name)?
+                    .strip_prefix(' ')?
+                    .to_string(),
+            )
+        };
+        let version = Version::parse(&field("version")?).ok()?;
+        let manifest: [u8; 32] = hex::decode(field("manifest")?).ok()?.try_into().ok()?;
+        Some(Failures {
+            version,
+            manifest: Some(manifest),
+            count: field("failures")?.parse().ok()?,
+            last: field("last")?.parse().ok()?,
+        })
+    }
+
+    /// Records one more failed attempt of `version` under the manifest
+    /// `digest` at `now`; the count starts again for another manifest.
+    pub fn record(state_dir: &Path, version: &Version, digest: [u8; 32], now: u64) -> Self {
+        let count = match Self::load(state_dir) {
+            Some(f) if f.version == *version && f.manifest == Some(digest) => {
+                f.count.saturating_add(1)
+            }
+            _ => 1,
+        };
+        let f = Failures {
+            version: version.clone(),
+            manifest: Some(digest),
+            count,
+            last: now,
+        };
+        let _ = std::fs::write(
+            state_dir.join(FAILED_VERSION_FILE),
+            format!(
+                "qubiqoin-failed-version 2\nversion {}\nmanifest {}\nfailures {}\nlast {}\n",
+                f.version,
+                hex::encode(digest),
+                f.count,
+                f.last
+            ),
+        );
+        f
+    }
+
+    /// After a successful installation.
+    pub fn clear(state_dir: &Path) {
+        let _ = std::fs::remove_file(state_dir.join(FAILED_VERSION_FILE));
+    }
+
+    /// Until when (Unix seconds) the manifest `digest` of `version` is not
+    /// tried here; `None`: it may be tried now.
+    pub fn holds(
+        &self,
+        version: &Version,
+        digest: [u8; 32],
+        mandatory: bool,
+        now: u64,
+    ) -> Option<u64> {
+        if self.version != *version || self.manifest.is_some_and(|m| m != digest) {
+            return None;
+        }
+        let wait = if mandatory {
+            MANDATORY_RETRY_AFTER
+        } else if self.count < MAX_ATTEMPTS {
+            RETRY_AFTER[(self.count.max(1) - 1) as usize]
+        } else {
+            HELD_FOR
+        };
+        let until = self.last.saturating_add(wait.as_secs());
+        (now < until).then_some(until)
+    }
+}
+
+/// Unix seconds now.
+pub fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
 
 /// What the node does about updates (`--auto-update`,
 /// `QUBIQOIN_AUTO_UPDATE`).
@@ -156,17 +288,6 @@ pub fn can_write_dir(dir: &Path) -> bool {
     }
 }
 
-/// The version that failed to start here, if one did.
-pub fn failed_version(state_dir: &Path) -> Option<Version> {
-    std::fs::read_to_string(state_dir.join(FAILED_VERSION_FILE))
-        .ok()
-        .and_then(|t| Version::parse(t.trim()).ok())
-}
-
-pub fn record_failed_version(state_dir: &Path, version: &Version) {
-    let _ = std::fs::write(state_dir.join(FAILED_VERSION_FILE), format!("{version}\n"));
-}
-
 /// Creates `dir` readable by its owner only (Unix mode 0700).
 pub fn private_dir(dir: &Path) -> std::io::Result<()> {
     let mut builder = std::fs::DirBuilder::new();
@@ -195,6 +316,8 @@ pub struct Staged {
     pub dir: PathBuf,
     pub version: Version,
     pub mandatory: bool,
+    /// SHA3-256 of the manifest it was verified under ([`Failures`]).
+    pub manifest_digest: [u8; 32],
     /// The node first, then the miner if it is replaced too.
     pub programs: Vec<StagedProgram>,
 }
@@ -214,8 +337,8 @@ pub enum StageError {
     Download(String),
     #[error("the release file: {0}")]
     Extract(String),
-    /// The new program did not pass its check. The version is not tried
-    /// again on this computer.
+    /// The new program did not pass its check. It counts as a failed
+    /// attempt ([`Failures`]).
     #[error("the new program failed its check: {0}")]
     Probe(String),
 }
@@ -275,6 +398,7 @@ pub fn stage<T: Transport, S: SequenceStore>(
         dir,
         version: release.version().clone(),
         mandatory: release.mandatory(),
+        manifest_digest: release.manifest_digest(),
         programs: Vec::new(),
     };
     let platform = release.asset().platform;

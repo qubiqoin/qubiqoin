@@ -34,6 +34,21 @@ SPEC_EXAMPLE = (
 )
 
 
+# The format-4 example of section 3: the same release with format 4 and a
+# rollout of 1 % at once, 25 % after one hour and everybody after two (219
+# bytes); and halted (192 bytes). manifest::tests::format_4_is_format_3_with_the_documented_rollout_bytes
+SPEC_EXAMPLE_4 = (
+    SPEC_EXAMPLE[:8] + bytes.fromhex("0400") + SPEC_EXAMPLE[10:]
+    + bytes.fromhex("01")                                                 # rollout_state staged
+    + bytes.fromhex("00d2496b00000000")                                   # rollout_start 1800000000
+    + bytes.fromhex("03")                                                 # step_count 3
+    + bytes.fromhex("00000000" "6400")                                    # 0 s, 100
+    + bytes.fromhex("100e0000" "c409")                                    # 3600 s, 2500
+    + bytes.fromhex("201c0000" "1027")                                    # 7200 s, 10000
+)
+SPEC_EXAMPLE_4_HALTED = SPEC_EXAMPLE[:8] + bytes.fromhex("0400") + SPEC_EXAMPLE[10:] + bytes.fromhex("02")
+
+
 def variant(**changes):
     m = R.parse(SPEC_EXAMPLE)
     m.update(changes)
@@ -58,6 +73,42 @@ class Manifest(unittest.TestCase):
 
     def test_encoding_is_canonical(self):
         self.assertEqual(R.encode(R.parse(SPEC_EXAMPLE)), SPEC_EXAMPLE)
+        self.assertEqual(R.encode(R.parse(SPEC_EXAMPLE_4)), SPEC_EXAMPLE_4)
+        self.assertEqual(R.encode(R.parse(SPEC_EXAMPLE_4_HALTED)), SPEC_EXAMPLE_4_HALTED)
+
+    def test_format_4_carries_the_rollout(self):
+        self.assertEqual((len(SPEC_EXAMPLE_4), len(SPEC_EXAMPLE_4_HALTED)), (219, 192))
+        m = R.parse(SPEC_EXAMPLE_4)
+        self.assertEqual(m["format"], 4)
+        self.assertEqual(m["rollout"], {"state": "staged", "start": 1800000000, "steps": [(0, 100), (3600, 2500), (7200, 10000)]})
+        self.assertEqual(R.parse(SPEC_EXAMPLE_4_HALTED)["rollout"], {"state": "halted"})
+        old = R.parse(SPEC_EXAMPLE)
+        self.assertEqual((old["format"], old["rollout"]), (3, None))
+        # Everything but the rollout reads as in format 3.
+        for key in ("version", "sequence", "assets", "expires"):
+            self.assertEqual(m[key], old[key])
+        staged = R.parse(SPEC_EXAMPLE_4)
+        bad = {
+            "unknown state": SPEC_EXAMPLE_4_HALTED[:-1] + b"\x03",
+            "no steps": SPEC_EXAMPLE[:8] + b"\x04\x00" + SPEC_EXAMPLE[10:] + b"\x01" + bytes(8) + b"\x00",
+            "byte after the rollout": SPEC_EXAMPLE_4 + b"\x00",
+            "cut rollout": SPEC_EXAMPLE_4[:-1],
+            "format 4 without a rollout": SPEC_EXAMPLE[:8] + b"\x04\x00" + SPEC_EXAMPLE[10:],
+            "format 5": SPEC_EXAMPLE[:8] + b"\x05\x00" + SPEC_EXAMPLE[10:],
+        }
+        for name, steps, start in [
+            ("share 0", [(0, 0)], 1800000000),
+            ("share over 10000", [(0, 10001)], 1800000000),
+            ("offsets not ascending", [(0, 10), (0, 20)], 1800000000),
+            ("shares not ascending", [(0, 20), (60, 20)], 1800000000),
+            ("offset over 90 days", [(7_776_001, 20)], 1800000000),
+            ("nine steps", [(i, i + 1) for i in range(9)], 1800000000),
+            ("start after expiry", [(0, 100)], 1800000000 + 2592000 + 1),
+        ]:
+            bad[name] = R.encode(dict(staged, rollout={"state": "staged", "start": start, "steps": steps}))
+        for name, data in bad.items():
+            with self.assertRaises(R.ManifestError, msg=name):
+                R.parse(data)
 
     def test_anything_else_is_refused(self):
         bad = {

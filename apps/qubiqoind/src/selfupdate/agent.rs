@@ -11,11 +11,13 @@
 //!
 //! * under systemd, exits with [`UPDATE_RESTART_EXIT`]; the unit starts the
 //!   new version;
-//! * otherwise, starts the new version itself with the same arguments,
-//!   waits until its API answers with the new version, and exits. If it does
-//!   not answer, it is stopped, the previous program is put back, the
-//!   version is not tried again here, and the node starts again in the
-//!   version it was.
+//! * otherwise, starts the new version itself with the same arguments and a
+//!   one-time token, waits until that process proves that it runs the new
+//!   version ([`probe::Restart`]), and exits. If it does not, it is stopped,
+//!   the previous program is put back, the attempt is recorded
+//!   ([`Failures`]: tried again after 1 and 6 hours, then held for 7 days or
+//!   until a newer manifest), and the node starts again in the version it
+//!   was.
 
 use super::probe::{self, Prober, ProcessProber};
 use super::*;
@@ -42,6 +44,17 @@ pub enum Cycle {
         mandatory: bool,
         why: String,
     },
+    /// A newer release whose staged rollout has not reached this node yet
+    /// (QBQ-A2-1): from when, or `None` if the rollout is held below it.
+    Deferred {
+        version: Version,
+        mandatory: bool,
+        from: Option<u64>,
+    },
+    /// Signed release information that is worth a line in the log and
+    /// changes nothing here: the publisher halted a release, or a manifest
+    /// of a format this version cannot read was signed.
+    Notice(String),
     /// A newer release that could not be staged.
     Failed { version: Version, error: StageError },
     /// A newer release, verified, taken out and checked.
@@ -53,7 +66,11 @@ impl Cycle {
     pub fn outcome(&self) -> Outcome {
         match self {
             Cycle::CouldNotCheck(_) | Cycle::Failed { .. } => Outcome::Failure,
-            Cycle::UpToDate | Cycle::Available { .. } | Cycle::Staged(_) => Outcome::Success,
+            Cycle::UpToDate
+            | Cycle::Available { .. }
+            | Cycle::Deferred { .. }
+            | Cycle::Notice(_)
+            | Cycle::Staged(_) => Outcome::Success,
         }
     }
 
@@ -80,6 +97,24 @@ impl Cycle {
                 "QUBIQOIN {version} is available{}; not installed: {why}",
                 kind(*mandatory)
             ),
+            Cycle::Deferred {
+                version,
+                mandatory,
+                from,
+            } => match from {
+                Some(t) => format!(
+                    "QUBIQOIN {version}{} is being released in stages; this node installs it \
+                     from {}",
+                    kind(*mandatory),
+                    qubiqoin_update::utc_text(*t)
+                ),
+                None => format!(
+                    "QUBIQOIN {version}{} is being released in stages, and the rollout as \
+                     published does not reach this node yet",
+                    kind(*mandatory)
+                ),
+            },
+            Cycle::Notice(line) => line.clone(),
             Cycle::Failed { version, error } => {
                 format!("QUBIQOIN {version} is available but was not installed: {error}")
             }
@@ -103,6 +138,8 @@ pub struct CycleContext<'a> {
     pub state_dir: &'a Path,
     pub program: &'a Path,
     pub with_miner: bool,
+    /// Unix seconds, for [`Failures`].
+    pub now: u64,
 }
 
 /// One check and, in [`Mode::Install`], the download, verification,
@@ -126,7 +163,38 @@ pub fn one_cycle<T: Transport, S: SequenceStore>(
     {
         tracing::warn!("automatic update: {warning}");
     }
+    if let Some(why) = &report.ignored_state {
+        tracing::warn!("automatic update: {why}; the keys of this build apply");
+    }
     let Some(release) = report.release else {
+        if let Some(d) = report.deferred {
+            return Cycle::Deferred {
+                version: d.version,
+                mandatory: d.mandatory,
+                from: d.from,
+            };
+        }
+        if let Some(format) = report.newer_format {
+            return Cycle::Notice(format!(
+                "the release key signed release information in manifest format {format}, which \
+                 QUBIQOIN {} cannot read: a newer release may exist; install the current release \
+                 by hand",
+                cx.current
+            ));
+        }
+        if let Some(halted) = report.withdrawn {
+            if halted == *cx.current {
+                return Cycle::Notice(format!(
+                    "the publisher halted the rollout of QUBIQOIN {halted}, which this node runs; \
+                     it keeps running and installs the corrected release when it is published"
+                ));
+            }
+            if halted > *cx.current {
+                return Cycle::Notice(format!(
+                    "the publisher halted the rollout of QUBIQOIN {halted}; it is not installed"
+                ));
+            }
+        }
         if report.signed_manifests == 0 {
             return Cycle::CouldNotCheck(
                 report
@@ -147,13 +215,17 @@ pub fn one_cycle<T: Transport, S: SequenceStore>(
             why: "automatic installation is off (--auto-update notify)".into(),
         };
     }
-    if failed_version(cx.state_dir).as_ref() == Some(&version) {
+    if let Some(until) = Failures::load(cx.state_dir)
+        .and_then(|f| f.holds(&version, release.manifest_digest(), mandatory, cx.now))
+    {
         return Cycle::Available {
             version,
             mandatory,
             why: format!(
-                "it failed its check or did not start on this computer before, and is not tried \
-                 again (remove {} to try it again)",
+                "it failed its check or did not confirm after a restart on this computer; it is \
+                 tried again from {} (or when a newer manifest is published; remove {} to try \
+                 at once)",
+                qubiqoin_update::utc_text(until),
                 cx.state_dir.join(FAILED_VERSION_FILE).display()
             ),
         };
@@ -170,7 +242,7 @@ pub fn one_cycle<T: Transport, S: SequenceStore>(
         Ok(staged) => Cycle::Staged(staged),
         Err(error) => {
             if matches!(error, StageError::Probe(_)) {
-                record_failed_version(cx.state_dir, &version);
+                Failures::record(cx.state_dir, &version, release.manifest_digest(), cx.now);
             }
             Cycle::Failed { version, error }
         }
@@ -183,6 +255,8 @@ pub fn one_cycle<T: Transport, S: SequenceStore>(
 pub struct AgentConfig {
     pub mode: Mode,
     pub interval: Option<Duration>,
+    /// `--update-first`: [`Updater::first_in_rollouts`].
+    pub first_in_rollouts: bool,
     pub network: qubiqoin_core::Network,
     pub data_dir: PathBuf,
     pub program: PathBuf,
@@ -301,7 +375,8 @@ fn run_loop(cfg: AgentConfig, tx: tokio::sync::oneshot::Sender<Staged>) {
     let updater = Updater::new(
         transport,
         FileSequenceStore::new(state_dir.join("update-state")),
-    );
+    )
+    .first_in_rollouts(cfg.first_in_rollouts);
     let prober = ProcessProber {
         scratch_base: state_dir.join("probe"),
     };
@@ -336,6 +411,7 @@ fn run_loop(cfg: AgentConfig, tx: tokio::sync::oneshot::Sender<Staged>) {
                     state_dir: &state_dir,
                     program: &cfg.program,
                     with_miner: false,
+                    now: unix_now(),
                 },
                 &prober,
             ),
@@ -345,6 +421,7 @@ fn run_loop(cfg: AgentConfig, tx: tokio::sync::oneshot::Sender<Staged>) {
             Cycle::Available {
                 mandatory: true, ..
             }
+            | Cycle::Notice(_)
             | Cycle::Failed { .. } => {
                 tracing::warn!("automatic update: {}", cycle.describe())
             }
@@ -371,8 +448,14 @@ pub enum Finished {
 
 /// Starts the replaced program. Tests record instead of starting.
 pub trait Launcher {
-    /// Starts `program` with `args`; returns a handle to stop it again.
-    fn launch(&self, program: &Path, args: &[OsString]) -> Result<Box<dyn Launched>, String>;
+    /// Starts `program` with `args` and, in addition to this process's
+    /// environment, `env`; returns a handle to stop it again.
+    fn launch(
+        &self,
+        program: &Path,
+        args: &[OsString],
+        env: &[(&str, String)],
+    ) -> Result<Box<dyn Launched>, String>;
 }
 
 /// A started program.
@@ -399,9 +482,15 @@ impl Launched for std::process::Child {
 }
 
 impl Launcher for OsLauncher {
-    fn launch(&self, program: &Path, args: &[OsString]) -> Result<Box<dyn Launched>, String> {
+    fn launch(
+        &self,
+        program: &Path,
+        args: &[OsString],
+        env: &[(&str, String)],
+    ) -> Result<Box<dyn Launched>, String> {
         std::process::Command::new(program)
             .args(args)
+            .envs(env.iter().map(|(k, v)| (*k, v.as_str())))
             .spawn()
             .map(|c| Box::new(c) as Box<dyn Launched>)
             .map_err(|e| format!("cannot start {}: {e}", program.display()))
@@ -449,9 +538,12 @@ pub fn finish(staged: Staged, cx: &FinishContext<'_>) -> Finished {
     let node = &staged.programs[0];
     let undo = |why: String| -> Finished {
         let back = rollback(&swaps);
-        record_failed_version(cx.state_dir, &version);
+        let f = Failures::record(cx.state_dir, &version, staged.manifest_digest, unix_now());
         Finished::Resume(match back {
-            Ok(()) => format!("{why}; the previous program was put back"),
+            Ok(()) => format!(
+                "{why}; the previous program was put back (failed attempt {} of {version})",
+                f.count
+            ),
             Err(e) => format!("{why}; putting the previous program back failed: {e}"),
         })
     };
@@ -459,17 +551,33 @@ pub fn finish(staged: Staged, cx: &FinishContext<'_>) -> Finished {
         Ok(held) => held,
         Err(e) => return undo(e),
     };
-    let launched = cx.launcher.launch(held.path(), &cx.args);
+    // QBQ-A2-2: the new process gets a one-time token, and only the process
+    // with that token and the id of the child confirms the update.
+    let token = probe::new_restart_token();
+    let launched = cx.launcher.launch(
+        held.path(),
+        &cx.args,
+        &[(probe::RESTART_TOKEN_ENV, hex::encode(token))],
+    );
     drop(held);
     let mut child = match launched {
         Ok(child) => child,
         Err(e) => return undo(e),
     };
-    if (cx.ready)(cx.api, &version) && child.running() {
+    let armed = probe::Restart {
+        version: version.clone(),
+        pid: child.id(),
+        token: Some(token),
+    }
+    .arm();
+    let confirmed = (cx.ready)(cx.api, &version);
+    drop(armed);
+    if confirmed && child.running() {
         tracing::info!(
             "automatic update: {version} runs as process {}; this process ends",
             child.id()
         );
+        Failures::clear(cx.state_dir);
         Finished::Exit(0)
     } else {
         child.stop();

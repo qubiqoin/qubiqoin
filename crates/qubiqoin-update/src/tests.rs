@@ -724,7 +724,10 @@ fn wrong_project_id_rejected() {
         world.mirror_reason("1.0.0"),
         Rejection::Malformed(ManifestError::WrongProject)
     );
-    assert_eq!(world.report("1.0.0").signed_manifests, 1);
+    // Signed but not a manifest of ours: no release information (QBQ-A3-3).
+    let report = world.report("1.0.0");
+    assert_eq!(report.signed_manifests, 0);
+    assert_eq!(report.newer_format, None);
 }
 
 #[test]
@@ -732,7 +735,7 @@ fn unsupported_manifest_format_rejected() {
     let (_, mut bytes, _) = release_1_1();
     // A later format, the one that had no product and channel, and the one
     // that had no lifetime.
-    for format in [4u8, 2, 1] {
+    for format in [5u8, 2, 1] {
         bytes[8] = format;
         let signature = sign(&bytes);
         let world = World::new();
@@ -742,6 +745,14 @@ fn unsupported_manifest_format_rejected() {
             Rejection::Malformed(ManifestError::UnsupportedFormat(format.into()))
         );
         assert_eq!(world.store.load().unwrap(), Accepted::default());
+        // QBQ-A3-3: only a later format says that a newer release may exist
+        // which this build cannot read; it is never release information.
+        let report = world.report("1.0.0");
+        assert_eq!(report.signed_manifests, 0);
+        assert_eq!(
+            report.newer_format,
+            (format > 4).then_some(u16::from(format))
+        );
     }
 }
 
@@ -791,7 +802,8 @@ fn asset_name_with_path_components_rejected() {
             Rejection::Malformed(ManifestError::AssetName(bad.to_string(), want)),
             "{bad:?}"
         );
-        assert_eq!(world.report("1.0.0").signed_manifests, 1);
+        // Signed but unreadable: no release information (QBQ-A3-3).
+        assert_eq!(world.report("1.0.0").signed_manifests, 0);
         assert_eq!(world.store.load().unwrap(), Accepted::default());
     }
 }
@@ -1758,6 +1770,7 @@ fn the_test_trust_root_refuses_mainnet() {
         sources: Source::defaults().to_vec(),
         mandatory: false,
         key_epoch: 0,
+        rollout: crate::manifest::Rollout::immediate(m.created),
         manifest: m,
     };
     let dir = tempfile::tempdir().unwrap();
@@ -1912,4 +1925,229 @@ fn a_check_that_finds_nothing_new_sends_conditional_requests_and_verifies_again(
         "{:?}",
         third.rejections
     );
+}
+
+// ---------------------------------------------------------------- rollout
+
+/// An installation identifier whose bucket for `version` lies in `range`.
+fn id_in_bucket(version: &str, range: std::ops::Range<u16>) -> [u8; 32] {
+    (0u32..)
+        .map(|i| {
+            let mut id = [0x5a; 32];
+            id[..4].copy_from_slice(&i.to_le_bytes());
+            id
+        })
+        .find(|id| range.contains(&crate::rollout::bucket(id, Network::Testnet, &v(version))))
+        .unwrap()
+}
+
+/// A wallet of the default world, but with this installation identifier.
+fn world_with_id(id: [u8; 32]) -> World {
+    World {
+        store: MemorySequenceStore::default().with_installation_id(id),
+        ..World::new()
+    }
+}
+
+/// `(document bytes, signature)` of `m` in format 4 with `rollout`.
+fn signed_with_rollout(m: &Manifest, rollout: crate::manifest::Rollout) -> (Vec<u8>, Vec<u8>) {
+    let bytes = crate::manifest::ManifestDocument::new(m.clone(), rollout)
+        .encode()
+        .unwrap();
+    let signature = sign(&bytes);
+    (bytes, signature)
+}
+
+/// QBQ-A2-1. A staged release reaches an installation when the signed
+/// rollout has passed its bucket, not before; until then the check says when.
+#[test]
+fn a_staged_release_reaches_each_installation_at_its_step() {
+    use crate::manifest::Rollout;
+    let m = manifest("1.1.0", 2);
+    let start = m.created;
+    let (bytes, signature) = signed_with_rollout(&m, Rollout::standard(start, false));
+    // Bucket 6000: 50 % comes after 8 hours, everybody after 12.
+    let late = world_with_id(id_in_bucket("1.1.0", 6000..6100));
+    late.clock.set(start + 60);
+    late.mirror(Network::Testnet, &bytes, &signature);
+    let report = late.report("1.0.0");
+    assert!(report.release.is_none(), "not before its step");
+    let deferred = report.deferred.expect("reported as deferred");
+    assert_eq!(deferred.version, v("1.1.0"));
+    assert_eq!(deferred.from, Some(start + 12 * 3600));
+    assert!(!deferred.mandatory);
+    assert!(
+        report.rejections.iter().any(|r| r.reason
+            == Rejection::NotYetInRollout {
+                from: Some(start + 12 * 3600)
+            }),
+        "{:?}",
+        report.rejections
+    );
+    assert_eq!(report.withdrawn, None);
+    // What was seen counts: freshness and the sequence number, as for any
+    // signed manifest.
+    assert_eq!(late.store.load().unwrap().sequence, 2);
+    assert_eq!(
+        late.updater().freshness().unwrap().state,
+        crate::FreshnessState::Fresh
+    );
+    late.clock.set(start + 12 * 3600 - 1);
+    assert!(late.report("1.0.0").release.is_none());
+    late.clock.set(start + 12 * 3600);
+    let release = late.report("1.0.0").release.expect("its step has come");
+    assert_eq!(release.rollout(), &Rollout::standard(start, false));
+    // Bucket 50 is in the first 1 %: at once.
+    let early = world_with_id(id_in_bucket("1.1.0", 0..100));
+    early.clock.set(start);
+    early.mirror(Network::Testnet, &bytes, &signature);
+    assert!(early.report("1.0.0").release.is_some());
+    // The project's own nodes take every rollout at its first step.
+    let first = world_with_id(id_in_bucket("1.1.0", 9900..10_000));
+    first.clock.set(start);
+    first.mirror(Network::Testnet, &bytes, &signature);
+    assert!(first.report("1.0.0").release.is_none());
+    let updater = first.updater().first_in_rollouts(true);
+    let report = updater
+        .check_detailed(&v("1.0.0"), Network::Testnet, WINDOWS, &Source::defaults())
+        .unwrap();
+    assert!(report.release.is_some() && report.deferred.is_none());
+    // A clock five years behind counts from the signed issue time: the
+    // first 1 % installs, the rest waits for a re-issue.
+    let behind = world_with_id(id_in_bucket("1.1.0", 0..100));
+    behind.clock.set(start - 5 * 365 * 86_400);
+    behind.mirror(Network::Testnet, &bytes, &signature);
+    assert!(behind.report("1.0.0").release.is_some());
+    let behind = world_with_id(id_in_bucket("1.1.0", 6000..6100));
+    behind.clock.set(start - 5 * 365 * 86_400);
+    behind.mirror(Network::Testnet, &bytes, &signature);
+    assert!(behind.report("1.0.0").deferred.is_some());
+    // A rollout that starts after the issue time: before it starts nobody
+    // installs, not even the first.
+    let (later, later_sig) = signed_with_rollout(&m, Rollout::standard(start + 3600, false));
+    let before = world_with_id(id_in_bucket("1.1.0", 0..100));
+    before.clock.set(start);
+    before.mirror(Network::Testnet, &later, &later_sig);
+    let report = before
+        .updater()
+        .first_in_rollouts(true)
+        .check_detailed(&v("1.0.0"), Network::Testnet, WINDOWS, &Source::defaults())
+        .unwrap();
+    assert_eq!(report.deferred.map(|d| d.from), Some(Some(start + 3600)));
+    before.clock.set(start + 3600);
+    assert!(before.report("1.0.0").release.is_some());
+}
+
+/// QBQ-A2-1. A halt is a newer manifest of the same release with a halted
+/// rollout. An installation that has not installed the release does not
+/// install it; one that runs it keeps it and is told; the earlier manifest
+/// cannot come back (rollback protection); a corrected release reaches
+/// everybody again. A halted manifest is current release information.
+#[test]
+fn a_halted_rollout_installs_nowhere_and_keeps_what_runs() {
+    use crate::manifest::Rollout;
+    let staged = manifest("1.1.0", 2);
+    let start = staged.created;
+    let (staged_bytes, staged_sig) = signed_with_rollout(&staged, Rollout::standard(start, false));
+    let halted = Manifest {
+        sequence: 3,
+        created: start + 1800,
+        ..staged.clone()
+    };
+    let (halt_bytes, halt_sig) = signed_with_rollout(&halted, Rollout::Halted);
+    let waiting = world_with_id(id_in_bucket("1.1.0", 9000..10_000));
+    let took_it = world_with_id(id_in_bucket("1.1.0", 0..100));
+    for w in [&waiting, &took_it] {
+        w.clock.set(start + 600);
+        w.mirror(Network::Testnet, &staged_bytes, &staged_sig);
+    }
+    assert!(waiting.report("1.0.0").deferred.is_some());
+    assert!(took_it.report("1.0.0").release.is_some(), "installs 1.1.0");
+    // The publisher halts 1.1.0.
+    for w in [&waiting, &took_it] {
+        w.clock.set(start + 3600);
+        w.mirror(Network::Testnet, &halt_bytes, &halt_sig);
+    }
+    let report = waiting.report("1.0.0");
+    assert!(report.release.is_none() && report.deferred.is_none());
+    assert_eq!(report.withdrawn, Some(v("1.1.0")));
+    assert!(report.rejections.iter().any(|r| r.reason
+        == Rejection::Withdrawn {
+            version: v("1.1.0")
+        }));
+    // At every later time, whatever the bucket.
+    waiting.clock.set(start + 30 * 86_400 - 1);
+    assert!(waiting.report("1.0.0").release.is_none());
+    waiting.clock.set(start + 3600);
+    let report = took_it.report("1.1.0");
+    assert!(report.release.is_none());
+    assert_eq!(
+        report.withdrawn,
+        Some(v("1.1.0")),
+        "the one that runs it is told"
+    );
+    assert_eq!(
+        took_it.updater().freshness().unwrap().state,
+        crate::FreshnessState::Fresh,
+        "a halt is current release information"
+    );
+    // A source that still serves the staged manifest cannot bring it back.
+    waiting.mirror(Network::Testnet, &staged_bytes, &staged_sig);
+    let report = waiting.report("1.0.0");
+    assert!(report.release.is_none() && report.deferred.is_none());
+    assert!(report.rejections.iter().any(|r| matches!(
+        r.reason,
+        Rejection::SequenceNotNewer {
+            offered: 2,
+            accepted: 3
+        }
+    )));
+    // The corrected release, everybody at once if the publisher says so.
+    let fixed = manifest("1.1.1", 4);
+    let (fixed_bytes, fixed_sig) = signed_with_rollout(&fixed, Rollout::immediate(fixed.created));
+    for (w, current) in [(&waiting, "1.0.0"), (&took_it, "1.1.0")] {
+        w.clock.set(fixed.created);
+        w.mirror(Network::Testnet, &fixed_bytes, &fixed_sig);
+        let report = w.report(current);
+        assert_eq!(report.release.expect("the fix").version(), &v("1.1.1"));
+        assert_eq!(report.withdrawn, None);
+    }
+}
+
+/// QBQ-A2-1. A rollout can be held at a share and resumed by later
+/// manifests of the same release; the installations above the share wait,
+/// and are told that the rollout, as published, does not reach them.
+#[test]
+fn a_rollout_held_at_a_share_waits_and_resumes() {
+    use crate::manifest::{Rollout, RolloutStep};
+    let m = manifest("1.1.0", 2);
+    let start = m.created;
+    let held = Rollout::Staged {
+        start,
+        steps: vec![RolloutStep {
+            offset: 0,
+            share: 2500,
+        }],
+    };
+    let (bytes, signature) = signed_with_rollout(&m, held);
+    let w = world_with_id(id_in_bucket("1.1.0", 5000..6000));
+    w.clock.set(start + 86_400);
+    w.mirror(Network::Testnet, &bytes, &signature);
+    let report = w.report("1.0.0");
+    assert_eq!(report.deferred.expect("deferred").from, None);
+    assert!(
+        report
+            .rejections
+            .iter()
+            .any(|r| r.reason == Rejection::NotYetInRollout { from: None })
+    );
+    // Resumed: the same release, the next sequence number, the same start.
+    let resumed = Manifest {
+        sequence: 3,
+        created: start + 86_400,
+        ..m.clone()
+    };
+    let (bytes, signature) = signed_with_rollout(&resumed, Rollout::standard(start, false));
+    w.mirror(Network::Testnet, &bytes, &signature);
+    assert!(w.report("1.0.0").release.is_some(), "12 hours have passed");
 }

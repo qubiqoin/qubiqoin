@@ -1,9 +1,13 @@
 //! What this installation remembers between checks.
 //!
-//! * **The release key epoch** and, once the root key has replaced or revoked
-//!   the compiled-in release key, the key record's outcome
-//!   ([`crate::rotation`]). An epoch never goes down, so an old key record
-//!   can never bring an old key back.
+//! * **The key record**, once the root key has replaced or revoked the
+//!   compiled-in release key ([`crate::rotation`]): the record's own bytes
+//!   and the root key's signature, never a bare key. The epoch and the key
+//!   are derived from the record when it is read, and the updater verifies
+//!   the signature with the compiled-in root key at every check; a record
+//!   that does not verify is dropped and the compiled-in keys apply
+//!   (audit finding QBQ-A3-2). An epoch never goes down, so an old key
+//!   record can never bring an old key back.
 //! * **The highest release sequence number** it has seen under a valid
 //!   signature of the release key of that epoch, with the SHA3-256 of the
 //!   manifest that carried it. This is the rollback and freeze-then-replay
@@ -20,7 +24,8 @@
 //! cannot interleave). A record that cannot be read is an error, never a
 //! silent reset.
 
-use qubiqoin_crypto::pqdual::KEY_BUNDLE_LEN;
+use crate::rotation::{KeyAction, KeyRecord, MAX_KEY_RECORD_LEN};
+use qubiqoin_crypto::pqdual::{KEY_BUNDLE_LEN, RELEASE_SIG_LEN};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -47,15 +52,53 @@ pub enum StoredKey {
     Revoked,
 }
 
+/// A key record as published: its bytes and the root key's detached
+/// signature over them. Kept so that it can be verified again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SignedKeyRecord {
+    pub record: Vec<u8>,
+    pub signature: Vec<u8>,
+}
+
+impl SignedKeyRecord {
+    pub fn digest(&self) -> [u8; 32] {
+        crate::digest::sha3_256(&self.record)
+    }
+
+    /// The epoch and the key the record states, read without checking the
+    /// signature; `None` if it is not a canonical key record or the
+    /// signature is not of the right length.
+    pub fn states(&self) -> Option<(u64, StoredKey)> {
+        if self.signature.len() != RELEASE_SIG_LEN {
+            return None;
+        }
+        let record = KeyRecord::parse(&self.record).ok()?;
+        let key = match &record.action {
+            KeyAction::Replace(key) => StoredKey::Replaced(key.to_bytes().to_vec()),
+            KeyAction::Revoke => StoredKey::Revoked,
+        };
+        Some((record.epoch, key))
+    }
+}
+
 /// Everything the updater remembers. See the module documentation.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UpdateRecord {
-    /// Epoch of the release key in use. 0 until a key record was accepted or
-    /// a build with a later compiled-in key ran.
+    /// Epoch of the release key in use: that of `key_record`, or of the
+    /// compiled-in key the sequence number belongs to. 0 until a key record
+    /// was accepted or a build with a later compiled-in key ran.
     pub key_epoch: u64,
+    /// What `key_record` states, or `BuiltIn`.
     pub key: StoredKey,
-    /// SHA3-256 of the key record that set `key`, when it is not `BuiltIn`.
+    /// SHA3-256 of `key_record`, when there is one.
     pub key_record_digest: Option<[u8; 32]>,
+    /// The root-signed record that set `key`; `None` for `BuiltIn`. The
+    /// updater verifies it with the compiled-in root key at every check.
+    pub key_record: Option<SignedKeyRecord>,
+    /// Not stored. Why the key part of the stored record was dropped when it
+    /// was read (it named a key without a record that can be verified), if
+    /// it was; the updater reports it ([`crate::CheckReport::ignored_state`]).
+    pub ignored: Option<String>,
     /// Highest sequence number seen under the key of `key_epoch`.
     pub sequence: u64,
     /// SHA3-256 of the manifest that carried `sequence`.
@@ -82,18 +125,40 @@ impl UpdateRecord {
         }
     }
 
-    /// Whether the fields agree with each other.
+    /// Whether the fields agree with each other: a key other than the
+    /// built-in one is exactly what its stored record states.
     fn consistent(&self) -> bool {
-        let key_ok = match &self.key {
-            StoredKey::BuiltIn => self.key_record_digest.is_none(),
-            StoredKey::Replaced(bundle) => {
-                self.key_epoch >= 1
-                    && self.key_record_digest.is_some()
-                    && bundle.len() == KEY_BUNDLE_LEN
+        let key_ok = match (&self.key, &self.key_record) {
+            (StoredKey::BuiltIn, None) => self.key_record_digest.is_none(),
+            (StoredKey::BuiltIn, Some(_)) => false,
+            (key, Some(signed)) => {
+                let bundle_ok = match key {
+                    StoredKey::Replaced(bundle) => bundle.len() == KEY_BUNDLE_LEN,
+                    _ => true,
+                };
+                bundle_ok
+                    && self.key_epoch >= 1
+                    && self.key_record_digest == Some(signed.digest())
+                    && signed.states() == Some((self.key_epoch, key.clone()))
             }
-            StoredKey::Revoked => self.key_epoch >= 1 && self.key_record_digest.is_some(),
+            (_, None) => false,
         };
         key_ok && (self.sequence == 0) == self.manifest_digest.is_none()
+    }
+
+    /// This record with its key part dropped: the built-in key at epoch 0,
+    /// no sequence line (it belonged to the dropped key), the times kept.
+    pub fn without_key_record(&self, why: &str) -> UpdateRecord {
+        UpdateRecord {
+            key_epoch: 0,
+            key: StoredKey::BuiltIn,
+            key_record_digest: None,
+            key_record: None,
+            sequence: 0,
+            manifest_digest: None,
+            ignored: Some(why.to_string()),
+            ..self.clone()
+        }
     }
 
     /// `next` merged over `self`, or the reason it would take the record
@@ -133,6 +198,8 @@ impl UpdateRecord {
             key_epoch: next.key_epoch,
             key: next.key.clone(),
             key_record_digest: next.key_record_digest,
+            key_record: next.key_record.clone(),
+            ignored: None,
             sequence: next.sequence,
             manifest_digest: next.manifest_digest,
             newest_created: self.newest_created.max(next.newest_created),
@@ -202,6 +269,25 @@ pub trait SequenceStore: Send + Sync {
         }
         self.store(&record.accepted())
     }
+
+    /// The random identifier of this installation, which places it in the
+    /// rollout of a release ([`crate::rollout`]). Made on first use and kept;
+    /// it never leaves the computer. A store that keeps nothing gives one
+    /// identifier per process.
+    fn installation_id(&self) -> Result<[u8; 32], StateError> {
+        static PROCESS: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
+        Ok(*PROCESS.get_or_init(crate::rollout::new_installation_id))
+    }
+
+    /// Drops the stored key record whose SHA3-256 is `digest`, with the
+    /// sequence line that belonged to it ([`UpdateRecord::without_key_record`]),
+    /// because it did not verify under the compiled-in root key. This is the
+    /// only way the epoch goes down. Nothing happens if another record is
+    /// stored by now. A store that keeps no key record has nothing to drop.
+    fn discard_key_record(&self, digest: [u8; 32]) -> Result<(), StateError> {
+        let _ = digest;
+        Ok(())
+    }
 }
 
 impl<S: SequenceStore + ?Sized> SequenceStore for &S {
@@ -219,6 +305,14 @@ impl<S: SequenceStore + ?Sized> SequenceStore for &S {
 
     fn store_record(&self, record: &UpdateRecord) -> Result<(), StateError> {
         (**self).store_record(record)
+    }
+
+    fn installation_id(&self) -> Result<[u8; 32], StateError> {
+        (**self).installation_id()
+    }
+
+    fn discard_key_record(&self, digest: [u8; 32]) -> Result<(), StateError> {
+        (**self).discard_key_record(digest)
     }
 }
 
@@ -238,6 +332,14 @@ impl<S: SequenceStore + ?Sized> SequenceStore for std::sync::Arc<S> {
     fn store_record(&self, record: &UpdateRecord) -> Result<(), StateError> {
         (**self).store_record(record)
     }
+
+    fn installation_id(&self) -> Result<[u8; 32], StateError> {
+        (**self).installation_id()
+    }
+
+    fn discard_key_record(&self, digest: [u8; 32]) -> Result<(), StateError> {
+        (**self).discard_key_record(digest)
+    }
 }
 
 /// `current` with the sequence part replaced by `accepted`.
@@ -250,16 +352,35 @@ fn with_accepted(current: &UpdateRecord, accepted: &Accepted) -> UpdateRecord {
 }
 
 /// A record that lives only as long as the process. For tests, and for tools
-/// that check once and exit.
-#[derive(Debug, Default)]
-pub struct MemorySequenceStore(Mutex<UpdateRecord>);
+/// that check once and exit. Its installation identifier is random unless
+/// given ([`MemorySequenceStore::with_installation_id`]).
+#[derive(Debug)]
+pub struct MemorySequenceStore {
+    record: Mutex<UpdateRecord>,
+    id: [u8; 32],
+}
+
+impl Default for MemorySequenceStore {
+    fn default() -> Self {
+        Self {
+            record: Mutex::default(),
+            id: crate::rollout::new_installation_id(),
+        }
+    }
+}
 
 impl MemorySequenceStore {
     pub fn new(accepted: Accepted) -> Self {
-        Self(Mutex::new(with_accepted(
-            &UpdateRecord::default(),
-            &accepted,
-        )))
+        Self {
+            record: Mutex::new(with_accepted(&UpdateRecord::default(), &accepted)),
+            ..Self::default()
+        }
+    }
+
+    /// The same store with this installation identifier.
+    pub fn with_installation_id(mut self, id: [u8; 32]) -> Self {
+        self.id = id;
+        self
     }
 }
 
@@ -269,29 +390,53 @@ impl SequenceStore for MemorySequenceStore {
     }
 
     fn store(&self, accepted: &Accepted) -> Result<(), StateError> {
-        let mut current = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut current = self.record.lock().unwrap_or_else(|e| e.into_inner());
         let next = current.advanced_to(&with_accepted(&current, accepted))?;
         *current = next;
         Ok(())
     }
 
     fn load_record(&self) -> Result<UpdateRecord, StateError> {
-        Ok(self.0.lock().unwrap_or_else(|e| e.into_inner()).clone())
+        Ok(self
+            .record
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone())
     }
 
     fn store_record(&self, record: &UpdateRecord) -> Result<(), StateError> {
-        let mut current = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut current = self.record.lock().unwrap_or_else(|e| e.into_inner());
         let next = current.advanced_to(record)?;
         *current = next;
         Ok(())
     }
+
+    fn installation_id(&self) -> Result<[u8; 32], StateError> {
+        Ok(self.id)
+    }
+
+    fn discard_key_record(&self, digest: [u8; 32]) -> Result<(), StateError> {
+        let mut current = self.record.lock().unwrap_or_else(|e| e.into_inner());
+        if current.key_record_digest == Some(digest) {
+            let mut next = current.without_key_record("");
+            next.ignored = None;
+            *current = next;
+        }
+        Ok(())
+    }
 }
 
+const ID_HEADER: &str = "qubiqoin-installation-id 1";
 const HEADER_V1: &str = "qubiqoin-update-state 1";
-const HEADER: &str = "qubiqoin-update-state 2";
-/// A well-formed record is under 6 KiB (a replaced key is 5314 hexadecimal
-/// digits).
+const HEADER_V2: &str = "qubiqoin-update-state 2";
+const HEADER: &str = "qubiqoin-update-state 3";
+const KEY_RECORD_HEADER: &str = "qubiqoin-key-record 1";
+/// A well-formed record is under 1 KiB; format 2 held a key of 5314
+/// hexadecimal digits.
 const MAX_RECORD_LEN: u64 = 16 * 1024;
+/// The key record file: a record of at most 2693 bytes and a signature of
+/// 34419, in hexadecimal, and the line names.
+const MAX_KEY_RECORD_FILE_LEN: u64 = 80 * 1024;
 /// Makes the temporary file name unique within the process.
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -299,7 +444,7 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// directory. `-` stands for "none".
 ///
 /// ```text
-/// qubiqoin-update-state 2
+/// qubiqoin-update-state 3
 /// key-epoch 0
 /// key builtin
 /// key-record-sha3-256 -
@@ -311,10 +456,15 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// fresh-until 1802592000
 /// ```
 ///
-/// `key` is `builtin`, `revoked`, or the 5314 hexadecimal digits of the key
-/// bundle a key record installed. A file in the older three-line format 1
-/// (header, `sequence`, `manifest-sha3-256`) is read; it is rewritten in
-/// format 2 at the next change.
+/// `key` is `builtin`, or `record`: then `<record>.key-record` holds the
+/// root-signed key record (`qubiqoin-key-record 1`, `record <hex>`,
+/// `signature <hex>`), whose SHA3-256 is `key-record-sha3-256` and whose
+/// epoch is `key-epoch`; the key is read from the record. A key record file
+/// that is missing or does not match drops the key part (the built-in key,
+/// no sequence line, [`UpdateRecord::ignored`]); so does a format-2 file
+/// that names a key, because format 2 kept the bare key and nothing can
+/// verify it. Format 1 (header, `sequence`, `manifest-sha3-256`) and format
+/// 2 are read and rewritten in format 3 at the next change.
 #[derive(Clone, Debug)]
 pub struct FileSequenceStore {
     path: PathBuf,
@@ -367,6 +517,8 @@ impl FileSequenceStore {
     fn parse(&self, text: &str) -> Result<UpdateRecord, StateError> {
         let mut lines = text.lines();
         let header = lines.next();
+        // Why the key part is dropped, if it is.
+        let mut dropped: Option<&str> = None;
         let mut field =
             |name: &str| -> Option<&str> { lines.next()?.strip_prefix(name)?.strip_prefix(' ') };
         let record = (|| -> Option<UpdateRecord> {
@@ -378,20 +530,9 @@ impl FileSequenceStore {
                     // Format 1 had no record without a manifest.
                     record.manifest_digest?;
                 }
-                HEADER => {
+                HEADER_V2 | HEADER => {
                     record.key_epoch = digits(field("key-epoch")?)?;
-                    record.key = match field("key")? {
-                        "builtin" => StoredKey::BuiltIn,
-                        "revoked" => StoredKey::Revoked,
-                        bundle => {
-                            let lower = bundle
-                                .bytes()
-                                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
-                            let bytes = hex::decode(bundle).ok()?;
-                            (lower && bytes.len() == KEY_BUNDLE_LEN)
-                                .then_some(StoredKey::Replaced(bytes))?
-                        }
-                    };
+                    let key = field("key")?;
                     record.key_record_digest = optional_digest(field("key-record-sha3-256")?)?;
                     record.sequence = digits(field("sequence")?)?;
                     record.manifest_digest = optional_digest(field("manifest-sha3-256")?)?;
@@ -399,23 +540,112 @@ impl FileSequenceStore {
                     record.first_check = digits(field("first-check")?)?;
                     record.last_fresh = digits(field("last-fresh")?)?;
                     record.fresh_until = digits(field("fresh-until")?)?;
+                    match (header?, key) {
+                        (_, "builtin") => {
+                            record.key_record_digest.is_none().then_some(())?;
+                        }
+                        (HEADER, "record") => {
+                            record.key_record_digest?;
+                            dropped = Some(
+                                "the key record named by the update record is missing or does \
+                                 not match it",
+                            );
+                            if let Some(signed) = self.read_key_record() {
+                                (record.key, record.key_record) = match signed.states() {
+                                    Some((epoch, key))
+                                        if epoch == record.key_epoch
+                                            && record.key_record_digest
+                                                == Some(signed.digest()) =>
+                                    {
+                                        dropped = None;
+                                        (key, Some(signed))
+                                    }
+                                    _ => (StoredKey::BuiltIn, None),
+                                };
+                            }
+                        }
+                        // Format 2 kept the key itself, without the record
+                        // that names it: nothing can verify it.
+                        (HEADER_V2, "revoked") => {
+                            dropped = Some(
+                                "the update record (format 2) names a revoked key \
+                                            without the root key's record",
+                            );
+                        }
+                        (HEADER_V2, bundle) => {
+                            let lower = bundle
+                                .bytes()
+                                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+                            let bytes = hex::decode(bundle).ok()?;
+                            (lower && bytes.len() == KEY_BUNDLE_LEN).then_some(())?;
+                            dropped = Some(
+                                "the update record (format 2) names a release key without the \
+                                 root key's record",
+                            );
+                        }
+                        _ => return None,
+                    }
                 }
                 _ => return None,
             }
             Some(record)
         })()
         .ok_or_else(|| self.corrupt())?;
-        if lines.next().is_some() || !record.consistent() {
+        if lines.next().is_some() {
+            return Err(self.corrupt());
+        }
+        if let Some(why) = dropped {
+            return Ok(record.without_key_record(why));
+        }
+        if !record.consistent() {
             return Err(self.corrupt());
         }
         Ok(record)
     }
 
+    /// The file that holds the stored key record, next to the record.
+    pub fn key_record_path(&self) -> Result<PathBuf, StateError> {
+        self.sibling(".key-record")
+    }
+
+    /// `qubiqoin-key-record 1`, then `record <hex>` and `signature <hex>`,
+    /// each line ending in a line feed; `None` if missing or not in this form.
+    fn read_key_record(&self) -> Option<SignedKeyRecord> {
+        let path = self.key_record_path().ok()?;
+        let meta = std::fs::symlink_metadata(&path).ok()?;
+        if !meta.is_file() || meta.len() > MAX_KEY_RECORD_FILE_LEN {
+            return None;
+        }
+        let text = std::fs::read_to_string(&path).ok()?;
+        let mut lines = text.split('\n');
+        (lines.next()? == KEY_RECORD_HEADER).then_some(())?;
+        let hex_field = |line: Option<&str>, name: &str| -> Option<Vec<u8>> {
+            let value = line?.strip_prefix(name)?.strip_prefix(' ')?;
+            value
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                .then(|| hex::decode(value).ok())
+                .flatten()
+        };
+        let record = hex_field(lines.next(), "record")?;
+        let signature = hex_field(lines.next(), "signature")?;
+        (lines.next()?.is_empty() && lines.next().is_none()).then_some(())?;
+        (record.len() <= MAX_KEY_RECORD_LEN && signature.len() == RELEASE_SIG_LEN).then_some(())?;
+        Some(SignedKeyRecord { record, signature })
+    }
+
+    fn render_key_record(signed: &SignedKeyRecord) -> String {
+        format!(
+            "{KEY_RECORD_HEADER}\nrecord {}\nsignature {}\n",
+            hex::encode(&signed.record),
+            hex::encode(&signed.signature)
+        )
+    }
+
     fn render(record: &UpdateRecord) -> String {
-        let key = match &record.key {
-            StoredKey::BuiltIn => "builtin".to_string(),
-            StoredKey::Revoked => "revoked".to_string(),
-            StoredKey::Replaced(bundle) => hex::encode(bundle),
+        let key = match &record.key_record {
+            None => "builtin",
+            Some(_) => "record",
         };
         format!(
             "{HEADER}\nkey-epoch {}\nkey {key}\nkey-record-sha3-256 {}\nsequence {}\n\
@@ -432,18 +662,14 @@ impl FileSequenceStore {
         )
     }
 
-    /// Loads, lets `change` produce the next record, and writes it, all
-    /// under the lock file so that no other writer comes in between.
-    fn update(
-        &self,
-        change: impl FnOnce(&UpdateRecord) -> Result<UpdateRecord, StateError>,
-    ) -> Result<(), StateError> {
+    /// The lock file, taken. The lock is a file of its own: the record itself
+    /// is replaced by a rename, and a lock on the replaced file would protect
+    /// nothing. It is released when the file is dropped.
+    fn lock(&self) -> Result<std::fs::File, StateError> {
         let io = |e: std::io::Error| StateError::Io(e.to_string());
         if let Some(parent) = self.path.parent().filter(|p| !p.as_os_str().is_empty()) {
             std::fs::create_dir_all(parent).map_err(io)?;
         }
-        // The lock is a file of its own: the record itself is replaced by a
-        // rename, and a lock on the replaced file would protect nothing.
         let lock = std::fs::OpenOptions::new()
             .create(true)
             .truncate(false)
@@ -451,12 +677,53 @@ impl FileSequenceStore {
             .open(self.sibling(".lock")?)
             .map_err(io)?;
         lock.lock().map_err(io)?;
+        Ok(lock)
+    }
+
+    /// Loads, lets `change` produce the next record, and writes it, all
+    /// under the lock file so that no other writer comes in between.
+    fn update(
+        &self,
+        change: impl FnOnce(&UpdateRecord) -> Result<UpdateRecord, StateError>,
+    ) -> Result<(), StateError> {
+        let _lock = self.lock()?;
         let current = self.load_record()?;
         let next = change(&current)?;
         if next == current {
             return Ok(());
         }
-        let text = Self::render(&next);
+        // The key record first: the record names it by its hash, and a
+        // record whose key record is missing or another is read without it.
+        if let Some(signed) = &next.key_record
+            && current.key_record.as_ref() != Some(signed)
+        {
+            self.write_atomically(&self.key_record_path()?, &Self::render_key_record(signed))?;
+        }
+        self.write_atomically(&self.path, &Self::render(&next))
+    }
+
+    /// The file that holds the installation identifier, next to the record.
+    pub fn installation_id_path(&self) -> Result<PathBuf, StateError> {
+        self.sibling(".installation-id")
+    }
+
+    fn read_installation_id(path: &Path) -> Option<[u8; 32]> {
+        let meta = std::fs::symlink_metadata(path).ok()?;
+        if !meta.is_file() || meta.len() > 256 {
+            return None;
+        }
+        let text = std::fs::read_to_string(path).ok()?;
+        let mut lines = text.split('\n');
+        (lines.next()? == ID_HEADER).then_some(())?;
+        let hex = lines.next()?;
+        (lines.next()?.is_empty() && lines.next().is_none()).then_some(())?;
+        optional_digest(hex).flatten()
+    }
+
+    /// Writes `text` to `path` through a temporary file that is flushed and
+    /// renamed over it.
+    fn write_atomically(&self, path: &Path, text: &str) -> Result<(), StateError> {
+        let io = |e: std::io::Error| StateError::Io(e.to_string());
         let tmp = self.sibling(&format!(
             ".tmp-{}-{}",
             std::process::id(),
@@ -476,7 +743,7 @@ impl FileSequenceStore {
             // file open.
             let mut tries = 0;
             loop {
-                match std::fs::rename(&tmp, &self.path) {
+                match std::fs::rename(&tmp, path) {
                     Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied && tries < 20 => {
                         tries += 1;
                         std::thread::sleep(std::time::Duration::from_millis(10));
@@ -489,7 +756,6 @@ impl FileSequenceStore {
             let _ = std::fs::remove_file(&tmp);
             io(e)
         })
-        // The lock is released when `lock` is dropped.
     }
 }
 
@@ -528,6 +794,36 @@ impl SequenceStore for FileSequenceStore {
     fn store_record(&self, record: &UpdateRecord) -> Result<(), StateError> {
         self.update(|current| current.advanced_to(record))
     }
+
+    fn discard_key_record(&self, digest: [u8; 32]) -> Result<(), StateError> {
+        let _lock = self.lock()?;
+        let current = self.load_record()?;
+        if current.key_record_digest != Some(digest) {
+            return Ok(());
+        }
+        self.write_atomically(&self.path, &Self::render(&current.without_key_record("")))?;
+        let _ = std::fs::remove_file(self.key_record_path()?);
+        Ok(())
+    }
+
+    /// Kept in `<record>.installation-id`:
+    /// `qubiqoin-installation-id 1`, a line feed, 64 lower-case hexadecimal
+    /// digits and a line feed. A missing or damaged file is replaced by a
+    /// new identifier: that only moves this installation to another place in
+    /// the rollouts to come.
+    fn installation_id(&self) -> Result<[u8; 32], StateError> {
+        let path = self.installation_id_path()?;
+        if let Some(id) = Self::read_installation_id(&path) {
+            return Ok(id);
+        }
+        let _lock = self.lock()?;
+        if let Some(id) = Self::read_installation_id(&path) {
+            return Ok(id);
+        }
+        let id = crate::rollout::new_installation_id();
+        self.write_atomically(&path, &format!("{ID_HEADER}\n{}\n", hex::encode(id)))?;
+        Ok(id)
+    }
 }
 
 #[cfg(test)]
@@ -550,11 +846,47 @@ mod tests {
         names
     }
 
+    /// A key record of `epoch` that replaces the release key with the second
+    /// TEST key (or revokes it), with a signature of the right length. The
+    /// store does not verify signatures; the updater does.
+    fn signed_record(epoch: u64, revoke: bool) -> SignedKeyRecord {
+        let action = if revoke {
+            KeyAction::Revoke
+        } else {
+            KeyAction::Replace(crate::testkit::test_only_other_public_key())
+        };
+        SignedKeyRecord {
+            record: KeyRecord {
+                epoch,
+                created: 1_800_000_000,
+                action,
+            }
+            .encode()
+            .unwrap(),
+            signature: vec![0x5a; RELEASE_SIG_LEN],
+        }
+    }
+
+    /// `base` with the key part of `signed`.
+    fn with_record(base: UpdateRecord, signed: SignedKeyRecord) -> UpdateRecord {
+        let (key_epoch, key) = signed.states().unwrap();
+        UpdateRecord {
+            key_epoch,
+            key,
+            key_record_digest: Some(signed.digest()),
+            key_record: Some(signed),
+            ..base
+        }
+    }
+
     fn full_record() -> UpdateRecord {
+        let signed = signed_record(2, false);
         UpdateRecord {
             key_epoch: 2,
-            key: StoredKey::Replaced(vec![0x5a; KEY_BUNDLE_LEN]),
-            key_record_digest: Some([0x11; 32]),
+            key: signed.states().unwrap().1,
+            key_record_digest: Some(signed.digest()),
+            key_record: Some(signed),
+            ignored: None,
             sequence: 42,
             manifest_digest: Some([0xaa; 32]),
             newest_created: 1_800_000_000,
@@ -576,7 +908,7 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),
             format!(
-                "qubiqoin-update-state 2\nkey-epoch 0\nkey builtin\nkey-record-sha3-256 -\n\
+                "qubiqoin-update-state 3\nkey-epoch 0\nkey builtin\nkey-record-sha3-256 -\n\
                  sequence 5\nmanifest-sha3-256 {}\nnewest-created 0\nfirst-check 0\n\
                  last-fresh 0\nfresh-until 0\n",
                 "aa".repeat(32)
@@ -609,18 +941,36 @@ mod tests {
             store.store_record(&full_record()).unwrap();
             assert_eq!(store.load_record().unwrap(), full_record());
         }
+        // The record names the key record by its hash; the key record itself,
+        // with its signature, is in a file of its own. No key is stored bare.
         let text = std::fs::read_to_string(file.path()).unwrap();
-        assert!(text.starts_with("qubiqoin-update-state 2\nkey-epoch 2\nkey 5a5a"));
+        let digest = hex::encode(full_record().key_record_digest.unwrap());
+        assert!(
+            text.starts_with(&format!(
+                "qubiqoin-update-state 3\nkey-epoch 2\nkey record\nkey-record-sha3-256 {digest}\n"
+            )),
+            "{text}"
+        );
         assert_eq!(text.lines().count(), 10);
+        let signed = full_record().key_record.unwrap();
+        assert_eq!(
+            std::fs::read_to_string(file.key_record_path().unwrap()).unwrap(),
+            format!(
+                "qubiqoin-key-record 1\nrecord {}\nsignature {}\n",
+                hex::encode(&signed.record),
+                hex::encode(&signed.signature)
+            )
+        );
         // A revocation, and a record without any manifest yet.
-        let revoked = UpdateRecord {
-            key_epoch: 3,
-            key: StoredKey::Revoked,
-            key_record_digest: Some([0x22; 32]),
-            sequence: 0,
-            manifest_digest: None,
-            ..full_record()
-        };
+        let revoked = with_record(
+            UpdateRecord {
+                sequence: 0,
+                manifest_digest: None,
+                ..full_record()
+            },
+            signed_record(3, true),
+        );
+        assert_eq!(revoked.key, StoredKey::Revoked);
         for store in [&file as &dyn SequenceStore, &memory] {
             store.store_record(&revoked).unwrap();
             assert_eq!(store.load_record().unwrap(), revoked);
@@ -628,8 +978,112 @@ mod tests {
         assert!(
             std::fs::read_to_string(file.path())
                 .unwrap()
-                .contains("\nkey revoked\nkey-record-sha3-256 2222")
+                .contains("\nkey-epoch 3\nkey record\n")
         );
+    }
+
+    /// QBQ-A3-2. What the record says about the key is taken from the key
+    /// record, never from the record's own lines; a format-2 record that
+    /// names a key, and a format-3 record whose key record is missing or
+    /// another, lose their key part and say why; the updater drops a stored
+    /// key record that does not verify ([`SequenceStore::discard_key_record`]).
+    #[test]
+    fn a_key_is_never_read_from_the_record_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("update-state");
+        let store = FileSequenceStore::new(&path);
+        let times =
+            |r: &UpdateRecord| (r.newest_created, r.first_check, r.last_fresh, r.fresh_until);
+        let format_2 = |key: &str| {
+            format!(
+                "qubiqoin-update-state 2\nkey-epoch 7\nkey {key}\nkey-record-sha3-256 {}\n\
+                 sequence 42\nmanifest-sha3-256 {}\nnewest-created 1800000000\nfirst-check 1\n\
+                 last-fresh 2\nfresh-until 3\n",
+                "11".repeat(32),
+                "aa".repeat(32)
+            )
+        };
+        let bundle = hex::encode(crate::testkit::test_only_other_public_key().to_bytes());
+        for text in [format_2(&bundle), format_2("revoked")] {
+            std::fs::write(&path, &text).unwrap();
+            let loaded = store.load_record().unwrap();
+            assert_eq!(
+                (
+                    loaded.key_epoch,
+                    &loaded.key,
+                    loaded.key_record_digest,
+                    loaded.sequence
+                ),
+                (0, &StoredKey::BuiltIn, None, 0)
+            );
+            assert!(loaded.ignored.as_deref().unwrap().contains("format 2"));
+            assert_eq!(times(&loaded), (1_800_000_000, 1, 2, 3));
+            // The next change writes format 3, without the key.
+            store.store(&accepted(1, 1)).unwrap();
+            let rewritten = std::fs::read_to_string(&path).unwrap();
+            assert!(rewritten.starts_with("qubiqoin-update-state 3\nkey-epoch 0\nkey builtin\n"));
+            assert_eq!(store.load_record().unwrap().ignored, None);
+        }
+        // A format-3 record that says "record": the key record must be there
+        // and be the one named, of the epoch named.
+        std::fs::remove_file(&path).unwrap();
+        store.store_record(&full_record()).unwrap();
+        assert_eq!(store.load_record().unwrap(), full_record());
+        let good = std::fs::read_to_string(&path).unwrap();
+        let key_file = store.key_record_path().unwrap();
+        let good_key_file = std::fs::read_to_string(&key_file).unwrap();
+        let other = FileSequenceStore::render_key_record(&signed_record(2, true));
+        for (record, key_record) in [
+            (good.clone(), None),
+            (good.clone(), Some(other.clone())),
+            (
+                good.replace("key-epoch 2", "key-epoch 9"),
+                Some(good_key_file.clone()),
+            ),
+            (
+                good.clone(),
+                Some(good_key_file.replace("record ", "record 00")),
+            ),
+            (good.clone(), Some(format!("{good_key_file}x"))),
+        ] {
+            std::fs::write(&path, &record).unwrap();
+            match &key_record {
+                Some(text) => std::fs::write(&key_file, text).unwrap(),
+                None => {
+                    let _ = std::fs::remove_file(&key_file);
+                }
+            }
+            let loaded = store.load_record().unwrap();
+            assert_eq!(
+                (loaded.key_epoch, &loaded.key, loaded.sequence),
+                (0, &StoredKey::BuiltIn, 0)
+            );
+            assert!(loaded.ignored.is_some(), "{key_record:?}");
+        }
+        // Dropping a key record: only the one named, and with its sequence.
+        let memory = MemorySequenceStore::default();
+        std::fs::write(&key_file, &good_key_file).unwrap();
+        std::fs::write(&path, &good).unwrap();
+        for s in [&store as &dyn SequenceStore, &memory] {
+            s.store_record(&full_record()).unwrap();
+            s.discard_key_record([0; 32]).unwrap();
+            assert_eq!(s.load_record().unwrap(), full_record());
+            s.discard_key_record(full_record().key_record_digest.unwrap())
+                .unwrap();
+            let after = s.load_record().unwrap();
+            assert_eq!(
+                (
+                    after.key_epoch,
+                    &after.key,
+                    &after.key_record,
+                    after.sequence
+                ),
+                (0, &StoredKey::BuiltIn, &None, 0)
+            );
+            assert_eq!(times(&after), times(&full_record()));
+            assert_eq!(after.ignored, None);
+        }
+        assert!(!key_file.exists());
     }
 
     #[test]
@@ -654,7 +1108,7 @@ mod tests {
                 ..UpdateRecord::default()
             }
         );
-        // The next change rewrites it in format 2 and keeps what it said.
+        // The next change rewrites it in format 3 and keeps what it said.
         assert_eq!(
             store.store(&accepted(4, 1)),
             Err(StateError::WouldGoBack { current: 5, new: 4 })
@@ -663,7 +1117,7 @@ mod tests {
         assert!(
             std::fs::read_to_string(&path)
                 .unwrap()
-                .starts_with("qubiqoin-update-state 2\n")
+                .starts_with("qubiqoin-update-state 3\n")
         );
         assert_eq!(store.load().unwrap(), accepted(6, 0xbb));
     }
@@ -717,10 +1171,7 @@ mod tests {
             assert_eq!(now.key, full_record().key);
             // Back to epoch 1, or to the built-in key of epoch 0: refused.
             for older in [
-                UpdateRecord {
-                    key_epoch: 1,
-                    ..full_record()
-                },
+                with_record(full_record(), signed_record(1, false)),
                 UpdateRecord {
                     sequence: 901,
                     manifest_digest: Some([1; 32]),
@@ -846,6 +1297,7 @@ mod tests {
         );
         store.store_record(&full_record()).unwrap();
         let good = std::fs::read_to_string(&path).unwrap();
+        let digest = hex::encode(full_record().key_record_digest.unwrap());
         for bad in [
             String::new(),
             "sequence 5\n".to_string(),
@@ -860,12 +1312,16 @@ mod tests {
             v1.replacen("aa", "AA", 1),
             format!("{v1}extra\n"),
             "x".repeat(20_000),
-            good.replace("key-epoch 2", "key-epoch 0"),
             good.replace("key-epoch 2", "key-epoch two"),
-            good.replace("key 5a", "key 5A"),
-            good.replace("key 5a", "key 5"),
-            good.replace("key 5a5a", "key 5a"),
-            good.replace("key-record-sha3-256 1111", "key-record-sha3-256 -"),
+            good.replace("key record", "key recorded"),
+            good.replace("key record", "key RECORD"),
+            good.replace("key record", "key revoked"),
+            good.replace(
+                &format!("key-record-sha3-256 {digest}"),
+                "key-record-sha3-256 -",
+            ),
+            good.replace("key record", "key builtin"),
+            good.replace("state 3", "state 4"),
             good.replace("sequence 42", "sequence 0"),
             good.replace("fresh-until 1802592000\n", ""),
             good.replace("last-fresh ", "last-fresh  "),
@@ -895,6 +1351,63 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         std::fs::create_dir(&path).unwrap();
         assert!(store.load().is_err());
+    }
+
+    #[test]
+    fn the_installation_id_is_made_once_kept_and_replaced_only_when_damaged() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("update-state");
+        let store = FileSequenceStore::new(&path);
+        let id = store.installation_id().unwrap();
+        assert_eq!(store.installation_id().unwrap(), id);
+        assert_eq!(FileSequenceStore::new(&path).installation_id().unwrap(), id);
+        let file = dir.path().join("update-state.installation-id");
+        assert_eq!(store.installation_id_path().unwrap(), file);
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            format!("qubiqoin-installation-id 1\n{}\n", hex::encode(id))
+        );
+        // Nothing else was written: no record, no temporary file.
+        assert_eq!(
+            names(dir.path()),
+            ["update-state.installation-id", "update-state.lock"]
+        );
+        // A damaged file gives way to a new identifier.
+        for bad in [
+            String::new(),
+            format!("qubiqoin-installation-id 2\n{}\n", hex::encode(id)),
+            format!(
+                "qubiqoin-installation-id 1\n{}\n",
+                hex::encode(id).to_uppercase()
+            ),
+            format!("qubiqoin-installation-id 1\n{}", hex::encode(id)),
+            format!("qubiqoin-installation-id 1\n{}\nx\n", hex::encode(id)),
+            "qubiqoin-installation-id 1\n-\n".to_string(),
+        ] {
+            std::fs::write(&file, &bad).unwrap();
+            let new = store.installation_id().unwrap();
+            assert_ne!(new, id, "{bad:?}");
+            assert_eq!(store.installation_id().unwrap(), new);
+        }
+        // The memory store: random unless given, and the same through a
+        // reference and an `Arc`.
+        let memory = MemorySequenceStore::default().with_installation_id([7; 32]);
+        assert_eq!(memory.installation_id().unwrap(), [7; 32]);
+        assert_eq!(SequenceStore::installation_id(&&memory).unwrap(), [7; 32]);
+        let arc = std::sync::Arc::new(memory);
+        assert_eq!(arc.installation_id().unwrap(), [7; 32]);
+        assert_ne!(
+            MemorySequenceStore::default().installation_id().unwrap(),
+            MemorySequenceStore::default().installation_id().unwrap()
+        );
+        // A store with the old methods only: one identifier per process.
+        let legacy = Legacy(Mutex::new(Accepted::default()));
+        assert_eq!(
+            legacy.installation_id().unwrap(),
+            Legacy(Mutex::new(Accepted::default()))
+                .installation_id()
+                .unwrap()
+        );
     }
 
     /// Audit report, unproven suspicion 1: two writers that share a data

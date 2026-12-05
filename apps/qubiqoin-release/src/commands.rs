@@ -15,7 +15,8 @@ use crate::signlog::{Entry, SigningLog, Verdict};
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use qubiqoin_crypto::pqdual::{self, KeyBundle, RELEASE_SIG_LEN, SEED_LEN, SecretBundle};
 use qubiqoin_update::manifest::{
-    Asset, MAX_MANIFEST_LEN, Manifest, Network, PROJECT_ID, Platform, validate_asset_name,
+    Asset, MAX_MANIFEST_LEN, Manifest, ManifestDocument, Network, PROJECT_ID, Platform,
+    ROLLOUT_ALL, Rollout, RolloutStep, offset_text, share_text, validate_asset_name,
 };
 use qubiqoin_update::rotation::MAX_KEY_RECORD_LEN;
 use qubiqoin_update::{
@@ -63,6 +64,9 @@ pub fn run(cli: Cli, passphrases: &mut dyn Passphrases) -> Result<String> {
             sequence,
             created,
             lifetime_days,
+            rollout,
+            rollout_start,
+            halt,
             out,
             assets,
         } => manifest(
@@ -75,6 +79,14 @@ pub fn run(cli: Cli, passphrases: &mut dyn Passphrases) -> Result<String> {
                 sequence,
                 created,
                 lifetime_days,
+                rollout: if halt {
+                    RolloutRequest::Halt
+                } else {
+                    RolloutRequest::Steps {
+                        text: &rollout,
+                        start: rollout_start,
+                    }
+                },
                 assets: &assets,
             },
             &out,
@@ -491,7 +503,97 @@ pub struct ManifestRequest<'a> {
     pub sequence: u64,
     pub created: Option<u64>,
     pub lifetime_days: u32,
+    pub rollout: RolloutRequest<'a>,
     pub assets: &'a [String],
+}
+
+/// `--rollout` and `--rollout-start`, or `--halt`.
+#[derive(Clone, Copy, Debug)]
+pub enum RolloutRequest<'a> {
+    Steps {
+        /// `default`, `immediate`, or `OFFSET=PERCENT,...`.
+        text: &'a str,
+        /// Default: the issue time.
+        start: Option<u64>,
+    },
+    Halt,
+}
+
+/// An offset of `--rollout`: digits and a unit `s`, `m`, `h` or `d`; `0`
+/// alone needs none.
+fn parse_offset(text: &str) -> Result<u32> {
+    let text = text.trim();
+    if text == "0" {
+        return Ok(0);
+    }
+    let (digits, unit) = text.split_at(text.len().saturating_sub(1));
+    let seconds: u64 = match unit {
+        "s" => 1,
+        "m" => 60,
+        "h" => 3600,
+        "d" => 86_400,
+        _ => bail!("offset {text:?}: give a number with s, m, h or d, for example 30m or 6h"),
+    };
+    ensure!(
+        !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()),
+        "offset {text:?}: give a number with s, m, h or d, for example 30m or 6h"
+    );
+    let value: u64 = digits.parse().with_context(|| format!("offset {text:?}"))?;
+    value
+        .checked_mul(seconds)
+        .and_then(|s| u32::try_from(s).ok())
+        .ok_or_else(|| anyhow!("offset {text:?} is too large"))
+}
+
+/// A percentage of `--rollout` with at most two decimals (`1`, `0.5`,
+/// `12.25`, `100`, with or without `%`), as installations per ten thousand.
+fn parse_percent(text: &str) -> Result<u16> {
+    let text = text.trim().trim_end_matches('%').trim();
+    let (whole, part) = text.split_once('.').unwrap_or((text, ""));
+    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    ensure!(
+        !whole.is_empty() && digits(whole) && part.len() <= 2 && digits(part),
+        "share {text:?}: give a percentage with at most two decimals, for example 1, 0.5 or 100"
+    );
+    let whole: u32 = whole.parse().with_context(|| format!("share {text:?}"))?;
+    let part: u32 = format!("{part:0<2}").parse().unwrap_or(0);
+    let share = whole.saturating_mul(100).saturating_add(part);
+    ensure!(
+        (1..=u32::from(ROLLOUT_ALL)).contains(&share),
+        "share {text:?}: between 0.01 and 100 percent"
+    );
+    Ok(share as u16)
+}
+
+/// The rollout a request asks for.
+pub fn build_rollout(
+    request: &RolloutRequest<'_>,
+    created: u64,
+    mandatory: bool,
+) -> Result<Rollout> {
+    let (text, start) = match request {
+        RolloutRequest::Halt => return Ok(Rollout::Halted),
+        RolloutRequest::Steps { text, start } => (text.trim(), start.unwrap_or(created)),
+    };
+    match text {
+        "default" => return Ok(Rollout::standard(start, mandatory)),
+        "immediate" => return Ok(Rollout::immediate(start)),
+        _ => {}
+    }
+    let mut steps = Vec::new();
+    for item in text.split(',') {
+        let (offset, share) = item.split_once('=').ok_or_else(|| {
+            anyhow!(
+                "--rollout {text:?}: default, immediate, or steps OFFSET=PERCENT separated by \
+                 commas, for example 0=1,1h=10,6h=100"
+            )
+        })?;
+        steps.push(RolloutStep {
+            offset: parse_offset(offset).context("--rollout")?,
+            share: parse_percent(share).context("--rollout")?,
+        });
+    }
+    Ok(Rollout::Staged { start, steps })
 }
 
 /// The file name a release file has by convention. A file with this name can
@@ -534,8 +636,9 @@ fn resolve_asset(spec: &str, version: &Version) -> Result<(Platform, PathBuf)> {
         })
 }
 
-/// Builds the manifest for a request, hashing every file.
-pub fn build_manifest(request: &ManifestRequest<'_>) -> Result<Manifest> {
+/// Builds the manifest for a request, hashing every file: format 4, with
+/// the rollout asked for.
+pub fn build_manifest(request: &ManifestRequest<'_>) -> Result<ManifestDocument> {
     let version = Version::parse_tag(request.version).context("--version")?;
     let min_supported = Version::parse_tag(request.min_supported).context("--min-supported")?;
     let network: Network = request.network.parse().context("--network")?;
@@ -577,11 +680,16 @@ pub fn build_manifest(request: &ManifestRequest<'_>) -> Result<Manifest> {
         assets,
     };
     manifest.validate()?;
-    Ok(manifest)
+    let rollout = build_rollout(&request.rollout, created, request.mandatory)?;
+    rollout
+        .validate(manifest.expires())
+        .map_err(|e| anyhow!("--rollout: {e}"))?;
+    Ok(ManifestDocument::new(manifest, rollout))
 }
 
 /// A readable account of a manifest.
-fn describe(manifest: &Manifest, bytes: &[u8]) -> String {
+fn describe(document: &ManifestDocument, bytes: &[u8]) -> String {
+    let manifest = &document.manifest;
     let mut out = String::new();
     let mut line = |name: &str, value: String| {
         writeln!(out, "  {name:<14}{value}").expect("writing to a string");
@@ -607,6 +715,42 @@ fn describe(manifest: &Manifest, bytes: &[u8]) -> String {
             manifest.lifetime / 86_400
         ),
     );
+    line("format", document.format().to_string());
+    match document.schedule() {
+        Rollout::Halted => line(
+            "rollout",
+            format!(
+                "halted: installations that do not run {} do not install it",
+                manifest.version
+            ),
+        ),
+        Rollout::Staged { start, steps } => {
+            line(
+                "rollout",
+                format!(
+                    "staged from {start} ({}){}",
+                    utc_text(start),
+                    if document.rollout.is_none() {
+                        ", everybody at once (format 3)"
+                    } else {
+                        ""
+                    }
+                ),
+            );
+            for s in &steps {
+                line(
+                    "  step",
+                    format!(
+                        "{} at {} ({}), {} after the start",
+                        share_text(s.share),
+                        start.saturating_add(u64::from(s.offset)),
+                        utc_text(start.saturating_add(u64::from(s.offset))),
+                        offset_text(s.offset)
+                    ),
+                );
+            }
+        }
+    }
     line("notes", manifest.notes_url.clone());
     for asset in &manifest.assets {
         line("asset", format!("{} ({})", asset.name, asset.platform));
@@ -628,9 +772,35 @@ fn describe(manifest: &Manifest, bytes: &[u8]) -> String {
 /// What is odd about the times of a manifest, seen from this machine's
 /// clock. Nothing here stops the tool: the operator may have a reason, and a
 /// wrong clock on this machine must not block a release. It is said aloud.
-fn time_warnings(manifest: &Manifest, now: u64) -> Vec<String> {
+fn time_warnings(document: &ManifestDocument, now: u64) -> Vec<String> {
+    let manifest = &document.manifest;
     let mut warnings = Vec::new();
     let day = 86_400;
+    if let Some(Rollout::Staged { start, .. }) = &document.rollout {
+        if start.saturating_add(day) < manifest.created || *start > manifest.created + day {
+            warnings.push(format!(
+                "the rollout starts on {}, more than a day from the issue time {}: is \
+                 --rollout-start what you meant?",
+                utc_text(*start),
+                utc_text(manifest.created)
+            ));
+        }
+        match document.schedule().complete_at() {
+            Some(done) if done > manifest.expires() => warnings.push(format!(
+                "the rollout reaches everybody on {}, after the manifest expires on {}: re-issue \
+                 it before then with the same --rollout-start",
+                utc_text(done),
+                utc_text(manifest.expires())
+            )),
+            Some(_) => {}
+            None => warnings.push(format!(
+                "the rollout is held at {}: the other installations do not install {} until a \
+                 later manifest extends it",
+                share_text(document.schedule().share_at(u64::MAX)),
+                manifest.version
+            )),
+        }
+    }
     if manifest.created > now.saturating_add(day) {
         warnings.push(format!(
             "the manifest is issued {} days in the future ({}); wallets will believe it until \
@@ -668,19 +838,19 @@ pub fn manifest(request: &ManifestRequest<'_>, out: &Path) -> Result<String> {
         "{} exists; refusing to overwrite",
         out.display()
     );
-    let manifest = build_manifest(request)?;
-    let bytes = manifest.encode()?;
+    let document = build_manifest(request)?;
+    let bytes = document.encode()?;
     // What was written must read back as what was meant.
     ensure!(
-        Manifest::parse(&bytes).ok().as_ref() == Some(&manifest),
+        ManifestDocument::parse(&bytes).ok().as_ref() == Some(&document),
         "internal error: the manifest does not round-trip"
     );
     write_new(out, &bytes)?;
-    warn(&time_warnings(&manifest, now()?));
+    warn(&time_warnings(&document, now()?));
     Ok(format!(
         "wrote {}\n{}",
         out.display(),
-        describe(&manifest, &bytes)
+        describe(&document, &bytes)
     ))
 }
 
@@ -702,19 +872,28 @@ pub fn sign(
     );
     let bytes = read_bounded(manifest_path, MAX_MANIFEST_LEN as u64)?;
     // The release key signs canonical manifests and nothing else.
-    let manifest = Manifest::parse(&bytes).with_context(|| {
+    let document = ManifestDocument::parse(&bytes).with_context(|| {
         format!(
             "{} is not a canonical manifest; refusing to sign it",
             manifest_path.display()
         )
     })?;
+    // Format 3 has no rollout: every installation would take it at once.
+    ensure!(
+        document.rollout.is_some(),
+        "{} is a format-3 manifest, which every installation installs at once; refusing to sign \
+         it. Make it again with `qubiqoin-release manifest` of this version (format 4, with a \
+         rollout; --rollout immediate if everybody at once is really meant)",
+        manifest_path.display()
+    );
+    let manifest = &document.manifest;
     // Everything that can be refused is refused before the key is touched.
     let source = SecretSource::examine(secret, Role::Release)?;
     refuse_test_key_on_mainnet(source.class(), manifest.network)?;
     let mut log = SigningLog::open(&source.log_path(log)?)?;
-    let verdict = log.judge(Entry::of_manifest(&manifest, &bytes))?;
-    let mut warnings = time_warnings(&manifest, now()?);
-    let dropped = log.dropped_platforms(&manifest);
+    let verdict = log.judge(Entry::of_manifest(manifest, &bytes))?;
+    let mut warnings = time_warnings(&document, now()?);
+    let dropped = log.dropped_platforms(manifest);
     if !dropped.is_empty() {
         warnings.push(format!(
             "the last manifest signed for {} had a file for {}, this one has none: wallets on \
@@ -746,7 +925,7 @@ pub fn sign(
     Ok(format!(
         "signed {}\n{}  {:<14}{}\n  {:<14}{} ({} bytes: ML-DSA-87 + SLH-DSA-SHAKE-256s)\n  {:<14}{}\n",
         manifest_path.display(),
-        describe(&manifest, &bytes),
+        describe(&document, &bytes),
         "key",
         key_fingerprint,
         "signature",
@@ -787,16 +966,17 @@ pub fn verify(
         "INVALID signature: this key did not sign {} with both ML-DSA-87 and SLH-DSA-SHAKE-256s",
         manifest_path.display()
     );
-    let manifest = Manifest::parse(&bytes).with_context(|| {
+    let document = ManifestDocument::parse(&bytes).with_context(|| {
         format!(
             "INVALID: {} is signed but is not a canonical manifest",
             manifest_path.display()
         )
     })?;
+    let manifest = &document.manifest;
 
     let mut out = format!(
         "OK: valid ML-DSA-87 + SLH-DSA-SHAKE-256s signature by key {key_fingerprint}\n{}",
-        describe(&manifest, &bytes)
+        describe(&document, &bytes)
     );
     for path in assets {
         let name = file_name(path)?;
@@ -830,7 +1010,7 @@ pub fn verify(
     // The signature is what `verify` answers for. Whether wallets still
     // believe the manifest today is said as well, and does not fail the run:
     // an old release stays verifiable.
-    for warning in time_warnings(&manifest, now()?) {
+    for warning in time_warnings(&document, now()?) {
         writeln!(out, "NOTE: {warning}").expect("writing to a string");
     }
     Ok(out)
@@ -1053,6 +1233,10 @@ mod tests {
             sequence: 9,
             created: Some(1_800_000_000),
             lifetime_days: 30,
+            rollout: RolloutRequest::Steps {
+                text: "default",
+                start: None,
+            },
             assets,
         }
     }
@@ -1107,7 +1291,8 @@ mod tests {
                 b"setup!",
             ),
         ];
-        let m = build_manifest(&request(&assets)).unwrap();
+        let doc = build_manifest(&request(&assets)).unwrap();
+        let m = &doc.manifest;
         assert_eq!(m.network, Network::Testnet);
         assert_eq!(m.version, Version::parse("1.2.3").unwrap());
         assert_eq!(m.min_supported, Version::parse("1.0.0").unwrap());
@@ -1124,18 +1309,26 @@ mod tests {
         assert_eq!(m.assets[0].sha3_256, digest::of_bytes(b"setup!").sha3_256);
         assert_eq!(m.assets[1].platform, Platform::HiveosX64);
         assert_eq!(m.assets[1].name, "miner-1.2.3.tgz");
-        // The bytes are the canonical encoding and read back as the same manifest.
-        let bytes = m.encode().unwrap();
-        assert_eq!(Manifest::parse(&bytes).unwrap(), m);
+        // The bytes are the canonical encoding, format 4 with the default
+        // rollout from the issue time, and read back as the same document.
+        assert_eq!(doc.rollout, Some(Rollout::standard(1_800_000_000, false)));
+        let bytes = doc.encode().unwrap();
+        assert_eq!(u16::from_le_bytes([bytes[8], bytes[9]]), 4);
+        assert_eq!(ManifestDocument::parse(&bytes).unwrap(), doc);
         // A leading "v" is accepted on the command line and never stored.
         let mut with_v = request(&assets);
         with_v.version = "v1.2.3";
         with_v.min_supported = "v1.0.0";
-        assert_eq!(build_manifest(&with_v).unwrap(), m);
-        // Without --created the time is now.
+        assert_eq!(build_manifest(&with_v).unwrap(), doc);
+        // Without --created the time is now, and so is the rollout start.
         let mut now = request(&assets);
         now.created = None;
-        assert!(build_manifest(&now).unwrap().created > 1_700_000_000);
+        let built = build_manifest(&now).unwrap();
+        assert!(built.manifest.created > 1_700_000_000);
+        assert_eq!(
+            built.rollout,
+            Some(Rollout::standard(built.manifest.created, false))
+        );
         // The lifetime is what was asked for, within the limits of the format.
         for (days, ok) in [(1, true), (90, true), (0, false), (91, false)] {
             let mut r = request(&assets);
@@ -1143,11 +1336,28 @@ mod tests {
             let built = build_manifest(&r);
             assert_eq!(built.is_ok(), ok, "{days}");
             if let Ok(built) = built {
-                assert_eq!(built.lifetime, days * 86_400);
+                assert_eq!(built.manifest.lifetime, days * 86_400);
             }
         }
-        // The description names both times in words.
-        let text = describe(&m, &bytes);
+        // The description names both times in words, and the rollout.
+        let text = describe(&doc, &bytes);
+        assert!(text.contains("\n  format        4\n"), "{text}");
+        assert!(
+            text.contains("rollout       staged from 1800000000 (2027-01-15 08:00 UTC)\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "    step        1 % at 1800000000 (2027-01-15 08:00 UTC), 0 s after the start\n"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "    step        100 % at 1800043200 (2027-01-15 20:00 UTC), 12 h after the start\n"
+            ),
+            "{text}"
+        );
         assert!(
             text.contains("created       1800000000 (2027-01-15 08:00 UTC)"),
             "{text}"
@@ -1166,22 +1376,117 @@ mod tests {
             file(dir.path(), "a-1.2.3.deb", b"x")
         )];
         let m = build_manifest(&request(&assets)).unwrap();
+        let created = m.manifest.created;
         let day = 86_400;
-        assert!(time_warnings(&m, m.created).is_empty());
-        assert!(time_warnings(&m, m.created + day).is_empty());
-        assert!(time_warnings(&m, m.created - day).is_empty());
-        let future = time_warnings(&m, m.created - 40 * day);
+        assert!(time_warnings(&m, created).is_empty());
+        assert!(time_warnings(&m, created + day).is_empty());
+        assert!(time_warnings(&m, created - day).is_empty());
+        let future = time_warnings(&m, created - 40 * day);
         assert_eq!(future.len(), 1);
         assert!(future[0].contains("40 days in the future"), "{future:?}");
-        let old = time_warnings(&m, m.created + 10 * day);
+        let old = time_warnings(&m, created + 10 * day);
         assert_eq!(old.len(), 1);
         assert!(old[0].contains("issued 10 days ago"), "{old:?}");
-        let expired = time_warnings(&m, m.expires());
+        let expired = time_warnings(&m, m.manifest.expires());
         assert_eq!(expired.len(), 2);
         assert!(
             expired[1].contains("expired on 2027-02-14 08:00 UTC"),
             "{expired:?}"
         );
+        // Rollouts that are odd: a start far from the issue time, one that
+        // outlasts the manifest, and one that is held below everybody.
+        for (text, start, want) in [
+            (
+                "default",
+                Some(created + 2 * day),
+                "more than a day from the issue time",
+            ),
+            ("0=1,40d=100", None, "after the manifest expires"),
+            ("0=1,1h=25", None, "is held at 25 %"),
+        ] {
+            let mut r = request(&assets);
+            r.rollout = RolloutRequest::Steps { text, start };
+            let w = time_warnings(&build_manifest(&r).unwrap(), created);
+            assert_eq!(w.len(), 1, "{w:?}");
+            assert!(w[0].contains(want), "{w:?}");
+        }
+    }
+
+    #[test]
+    fn the_rollout_is_what_the_command_line_says() {
+        let dir = tempfile::tempdir().unwrap();
+        let assets = [format!(
+            "linux-x64-deb={}",
+            file(dir.path(), "a-1.2.3.deb", b"x")
+        )];
+        let built = |text: &'static str, start: Option<u64>, mandatory: bool| {
+            let mut r = request(&assets);
+            r.mandatory = mandatory;
+            r.rollout = RolloutRequest::Steps { text, start };
+            build_manifest(&r).map(|d| d.rollout.unwrap())
+        };
+        let c = 1_800_000_000;
+        assert_eq!(
+            built("default", None, false).unwrap(),
+            Rollout::standard(c, false)
+        );
+        assert_eq!(
+            built("default", None, true).unwrap(),
+            Rollout::standard(c, true)
+        );
+        assert_eq!(
+            built("immediate", None, true).unwrap(),
+            Rollout::immediate(c)
+        );
+        assert_eq!(
+            built("default", Some(c - 3600), false).unwrap(),
+            Rollout::standard(c - 3600, false)
+        );
+        let step = |offset, share| RolloutStep { offset, share };
+        assert_eq!(
+            built("0=0.01, 90s=0.5 ,30m=12.25%,6h=50,2d=100", None, false).unwrap(),
+            Rollout::Staged {
+                start: c,
+                steps: vec![
+                    step(0, 1),
+                    step(90, 50),
+                    step(1800, 1225),
+                    step(6 * 3600, 5000),
+                    step(2 * 86_400, ROLLOUT_ALL)
+                ]
+            }
+        );
+        for bad in [
+            "",
+            "soon",
+            "0=1,",
+            "1=5",
+            "0=0",
+            "0=100.5",
+            "0=101",
+            "0=0.001",
+            "0=-1",
+            "1h=5,0=10",
+            "0=10,1h=5",
+            "0=10,0=20",
+            "x1h=5",
+            "0=1,91d=100",
+            "0=1,99999999999d=100",
+            "0=1,1h=2,2h=3,3h=4,4h=5,5h=6,6h=7,7h=8,8h=9",
+        ] {
+            assert!(built(bad, None, false).is_err(), "{bad:?}");
+        }
+        // A start after the expiry, and a halt.
+        assert!(built("default", Some(c + 31 * 86_400), false).is_err());
+        let mut r = request(&assets);
+        r.rollout = RolloutRequest::Halt;
+        let halted = build_manifest(&r).unwrap();
+        assert_eq!(halted.rollout, Some(Rollout::Halted));
+        let bytes = halted.encode().unwrap();
+        assert!(describe(&halted, &bytes).contains(
+            "rollout       halted: installations that do not run 1.2.3 do not install it"
+        ));
+        assert!(time_warnings(&halted, c).is_empty());
     }
 
     #[test]
@@ -1197,7 +1502,7 @@ mod tests {
                 file(dir.path(), &name, p.as_str().as_bytes())
             })
             .collect();
-        let m = build_manifest(&request(&assets)).unwrap();
+        let m = build_manifest(&request(&assets)).unwrap().manifest;
         let platforms: Vec<Platform> = m.assets.iter().map(|a| a.platform).collect();
         assert_eq!(platforms, Platform::ALL);
         for asset in &m.assets {

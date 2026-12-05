@@ -7,7 +7,12 @@ wallet's update path (`apps/qubiqoin-wallet/src/update.rs`, `install.rs`,
 `app.rs`) and the node's (`apps/qubiqoind/src/selfupdate/`,
 `deploy/systemd/qubiqoin-update.*`). Where something is a design that is not
 implemented yet, the section says so. Sections 17 to 19 (schedule, automatic
-installation, the node) were added on 2026-12-05 and have not been audited. The distribution path was
+installation, the node) were added on 2026-12-05 and audited the same day
+(`docs/audit/2026-12-05-pre-launch-delta.md`); section 20 (staged rollout,
+manifest format 4), the confirmation after a restart in section 19 and the
+key record of section 8 are the resolutions of that audit and of
+`docs/audit/2026-12-05-pre-launch-delta-2.md` and have not been audited
+again. The distribution path was
 reviewed once, in the supply-chain audit of 2026-12-04
 (`docs/audit/2026-12-04-supply-chain.md`); this document describes the code
 after the fixes of that audit, which have not been reviewed again.
@@ -128,7 +133,7 @@ valid byte string, the parser accepts only that byte string, and
 | Offset | Size | Field | Value |
 |---|---|---|---|
 | 0 | 8 | `magic` | ASCII `QBQMANIF` (`51 42 51 4d 41 4e 49 46`) |
-| 8 | 2 | `format_version` | `u16`, currently 3 |
+| 8 | 2 | `format_version` | `u16`: 4 (what `qubiqoin-release manifest` writes), or 3 (read, never signed by the current tool) |
 | 10 | 1 + n | `project_id` | `u8` length, then the text `qubiqoin` |
 | 19 | 1 | `network` | `u8`: 1 mainnet, 2 testnet, 3 devnet |
 | 20 | 1 | `product` | `u8`: 1 `wallet`, the only product (see below) |
@@ -142,6 +147,7 @@ valid byte string, the parser accepts only that byte string, and
 | | 2 + n | `notes_url` | `u16` length (1..=512), then an `https://` URL |
 | | 1 | `asset_count` | `u8`, 1..=16 |
 | | | assets | `asset_count` records, see below |
+| | | rollout | format 4 only, after the last asset: see "The rollout (format 4)" below and section 20 |
 
 Each asset record:
 
@@ -168,6 +174,32 @@ meaning unchanged. What a program does with it is in sections 11, 18 and
 Format 1 was the same record without `lifetime`, format 2 the same record
 without `product` and `channel`. No production key ever signed a format 1 or
 format 2 manifest; both are refused like every other unknown format.
+
+**The rollout (format 4).** Format 4 is format 3 with `format_version` 4
+and these fields after the last asset record (audit finding QBQ-A2-1;
+section 20 says what installations do with them):
+
+| Size | Field | Value |
+|---|---|---|
+| 1 | `rollout_state` | `u8`: 1 staged, 2 halted |
+| 8 | `rollout_start` | staged only: `u64`, Unix seconds the step offsets count from |
+| 1 | `step_count` | staged only: `u8`, 1..=8 |
+| 6 per step | steps | staged only, `step_count` times: `offset` `u32` (seconds after `rollout_start`, at most 7776000) then `share` `u16` (installations per ten thousand, 1..=10000) |
+
+A halted rollout is the single byte `02`: no start and no steps. Rules, in
+addition to those below: offsets strictly ascending, shares strictly
+ascending, and `rollout_start <= created + lifetime` (a rollout cannot begin
+after its manifest has expired). A start before `created` is allowed: a
+re-issue that continues a rollout keeps its start. Unknown state bytes, a
+step count of 0 or above 8 and any byte after the rollout are refused.
+
+A **format-3** manifest has no rollout. It is still read and means what it
+always meant: every installation from its issue time on (as if it carried
+the one step `0 s, 10000` from `created`). The signing tool writes format 4
+only and `qubiqoin-release sign` refuses to sign a format-3 manifest, so the
+release key does not sign one again; the first mainnet release ships the
+format-4 reader, so no build in use reads format 3 only (QBQ-A3-3, section
+7).
 
 Rules a manifest must satisfy to be canonical. A manifest that breaks any of
 them is refused, even with a valid signature:
@@ -222,11 +254,29 @@ ab (32 times)                                     sha256
 54 (32 times)                                     sha3_256
 ```
 
+The same release in format 4 with a rollout from 1800000000 of 1 % at once,
+25 % after one hour and everybody after two hours is these 219 bytes: the
+191 above with byte 8 `04` instead of `03`, followed by (test
+`manifest::tests::format_4_is_format_3_with_the_documented_rollout_bytes`,
+and `website/tests/test_release.py`):
+
+```text
+01                                                rollout_state staged
+00 d2 49 6b 00 00 00 00                           rollout_start 1800000000
+03                                                step_count 3
+00 00 00 00 64 00                                 0 s, 100 (1 %)
+10 0e 00 00 c4 09                                 3600 s, 2500 (25 %)
+20 1c 00 00 10 27                                 7200 s, 10000 (100 %)
+```
+
+Halted, the same release is 192 bytes: the 191 with `04` at byte 8 and a
+final `02`.
+
 **What the signature covers**: every byte above, and so every field: the
 project, the network, the product, the channel, the version, the oldest
 supported version, the sequence number, the issue time, the lifetime, the
-mandatory flag, the notes URL, and for every file its platform, its exact
-name, its length and both hashes. Nothing the updater acts on comes from
+mandatory flag, the notes URL, for every file its platform, its exact
+name, its length and both hashes, and in format 4 the rollout. Nothing the updater acts on comes from
 anywhere else: not from a file name on a server, not from a release tag, not
 from a header. Mix-and-match is therefore impossible: a file is accepted
 only under the one manifest that names it, for the one network, product,
@@ -433,10 +483,18 @@ One check does this, in this order:
 3. **Signature.** Both signature components of each manifest are verified
    over its exact bytes with the release key in force. **Until this step has
    succeeded no byte of the manifest is interpreted.**
-4. **Parse**: magic, then `format_version` (anything but 3 is refused without
-   reading further), then `project_id` (anything but `qubiqoin` is refused),
-   then the remaining fields and the rules of section 3, among them: the
-   product is `wallet`, and the channel agrees with the version.
+4. **Parse**: magic, then `format_version` (anything but 3 or 4 is refused
+   without reading further), then `project_id` (anything but `qubiqoin` is
+   refused), then the remaining fields and the rules of section 3, among
+   them: the product is `wallet`, the channel agrees with the version, and
+   a format-4 rollout is well formed. A manifest that carries a valid
+   signature but does not parse is not release information
+   (`signed_manifests` does not count it). If its format is above 4, the
+   release key has published something only a newer build can read: the
+   check reports it as `newer_format`, and the wallet shows "A newer
+   release exists that this version cannot read" with the advice to
+   install the current version by hand, never "This is the newest
+   release" (audit finding QBQ-A3-3). The node logs the same.
 5. **Network and channel**: `network` must be the wallet's network, and the
    channel must be one the wallet follows (`stable`; or either channel when
    the running version is a pre-release). A manifest refused here does not
@@ -448,11 +506,19 @@ One check does this, in this order:
 7. **Expiry** (section 9): the time must be before `created + lifetime`. A
    manifest that passes this step tells the wallet that its picture of the
    release line is current, whether or not it is an update for it.
+   A manifest that passes this step and whose rollout is halted is refused
+   here (`Withdrawn`), whatever its version, and reported as `withdrawn`
+   (section 20).
 8. **Version**: `version` must be strictly greater than the running version.
 9. **Platform**: the manifest must have an asset for the wallet's platform.
+10. **Rollout** (section 20): the rollout must have reached this
+    installation's bucket. A manifest that passes steps 1 to 9 but not this
+    one is not returned; the check reports it as `deferred`, with the time
+    the rollout reaches this installation, and nothing is downloaded or
+    installed automatically.
 
 Every source is asked, whatever the earlier ones answered. The result is the
-manifest that passes all nine steps; by step 6 there is at most one. A
+manifest that passes all ten steps; by step 6 there is at most one. A
 source that is unreachable, slow, returns garbage, returns something signed
 by another key or returns a validly signed older manifest therefore costs
 time but cannot hide a newer release that another source has.
@@ -494,7 +560,7 @@ The file (`-` stands for "none"; lines in exactly this order; each ends with
 a line feed):
 
 ```text
-qubiqoin-update-state 2
+qubiqoin-update-state 3
 key-epoch 0
 key builtin
 key-record-sha3-256 -
@@ -508,9 +574,9 @@ fresh-until 1802592000
 
 | Line | Meaning |
 |---|---|
-| `key-epoch` | Epoch of the release key in force (section 13). 0 for the first release key |
-| `key` | `builtin`: the release key of the build. `revoked`. Or the 5314 lower-case hexadecimal digits of the key bundle a key record installed |
-| `key-record-sha3-256` | SHA3-256 of the key record that set `key`; `-` for `builtin` |
+| `key-epoch` | With `key record`: the epoch the key record states. With `builtin`: the epoch of the compiled-in key the sequence line belongs to (0 for the first release key) |
+| `key` | `builtin`: the release key of the build. `record`: the key the root-signed key record in `update-state.key-record` states (a replacement or a revocation). No key is ever stored by itself |
+| `key-record-sha3-256` | SHA3-256 of that key record; `-` for `builtin` |
 | `sequence`, `manifest-sha3-256` | Highest sequence number seen under the key of `key-epoch`, and its manifest; `0` and `-` if none yet |
 | `newest-created` | Newest issue time seen in a validly signed manifest, but never later than the clock was at that moment |
 | `first-check` | When the first check ran |
@@ -519,16 +585,74 @@ fresh-until 1802592000
 
 All numbers are decimal `u64` without sign or leading zeros; times are Unix
 seconds. A file in the older format 1 (`qubiqoin-update-state 1`, then
-`sequence` and `manifest-sha3-256`) is read and rewritten in format 2 at the
-next change.
+`sequence` and `manifest-sha3-256`) or format 2 (the same ten lines, with
+`key` holding `builtin`, `revoked` or a bare key bundle) is read and
+rewritten in format 3 at the next change.
+
+**The key record (audit finding QBQ-A3-2).** When a key record is in
+force, the record itself is kept, with the root key's signature, in the
+file `update-state.key-record`:
+
+```text
+qubiqoin-key-record 1
+record <the record's bytes, lower-case hexadecimal>
+signature <the 34419 signature bytes, lower-case hexadecimal>
+```
+
+The epoch and the key are always derived from those bytes, and the updater
+verifies the signature with the compiled-in root key (both components,
+section 2), parses the record and checks that it does not name the root key
+**at every check, before anything else is decided**, exactly as for a record
+fetched from a source. Trust is never taken from a file because it is in the
+file:
+
+- a format-2 record that names a key or a revocation (format 2 stored the
+  bare key, which nothing can verify), a format-3 record whose key record
+  file is missing, damaged, of another hash or of another epoch, and a key
+  record whose signature does not verify under the compiled-in root key are
+  all **ignored**: the key part and the sequence line that belonged to it
+  are dropped, the compiled-in keys apply, and the check reports why
+  (`CheckReport::ignored_state`; the wallet writes it to its log as
+  `update_state_ignored`, the node logs a warning). The next key record a
+  source serves is then followed again (section 13);
+- a build without a root key cannot verify a stored record and ignores it.
+
+So a process that can write the wallet's data folder cannot choose the key
+that verifies updates: it can make the wallet forget a key record (as
+deleting the file always could), but it cannot make it trust a key the root
+key did not name, nor plant an epoch that keeps the project's genuine
+records out.
+
+**Why the rest of the record may stay unauthenticated.** The sequence
+number, the manifest hash and the times are not signed and cannot be:
+nothing on the user's computer holds a secret that a process with the
+user's rights could not also read. What a change to them can do:
+
+- raise the sequence number, change the manifest hash, or raise
+  `newest-created`, `first-check`, `last-fresh` or `fresh-until`: the
+  wallet refuses manifests it would have accepted, or warns that it is
+  stale. A refusal or a warning, never an acceptance;
+- lower the sequence number or delete the file (the same thing): the wallet
+  forgets what it has seen and can be offered again an older manifest. It
+  still accepts only a manifest that carries a valid signature of the
+  release key the compiled-in root key vouches for, that has not expired
+  (at most 90 days), whose version is newer than the running one, and whose
+  rollout is not halted in that manifest. The worst case is therefore the
+  installation of an older release that the release key genuinely signed
+  and that is still unexpired, including one whose later halt the wallet no
+  longer remembers. That is the limit of rollback protection stated below;
+  no write to the file can make the wallet accept anything the release key
+  did not sign.
 
 The record is written atomically (temporary file, flushed, then renamed)
 while a lock is held on the file `update-state.lock` next to it, so two
 programs that share a data folder cannot interleave. It never goes back: the
-epoch never decreases; within an epoch the sequence number never decreases
-and its manifest never changes; times never decrease. A record that cannot
-be read, or whose lines contradict each other, is an error that stops the
-check; it is not silently reset.
+epoch never decreases, except when a stored key record fails verification
+and is dropped as above; within an epoch the sequence number never
+decreases and its manifest never changes; times never decrease. A record
+that cannot be read, or whose lines contradict each other, is an error that
+stops the check; it is not silently reset (only the key part is dropped,
+and only for the reasons above, and that is reported).
 
 What this gives:
 
@@ -541,7 +665,8 @@ What this gives:
   refuses the old release once that has expired (section 9).
 - **Withdrawal**: a faulty release is withdrawn by publishing a new manifest
   with a higher sequence number; a wallet that sees the new one never takes
-  the old one, whether or not the new one has a file for it.
+  the old one, whether or not the new one has a file for it. The new
+  manifest is normally the same release with a halted rollout (section 20).
 
 What it does not give, stated plainly:
 
@@ -781,9 +906,11 @@ stored. A record is used only if
    named, and a revocation is never undone by the record before it.
 
 Among the records of one check that pass, the highest epoch wins. The
-installation then stores the epoch, the new release key (or `revoked`) and
-the hash of the record, and starts a new sequence line (sequence 0, no
-manifest). This is written before anything else in the check is evaluated.
+installation then stores the record itself with its signature (section 8,
+"The key record"; never the bare key), and starts a new sequence line
+(sequence 0, no manifest). This is written before anything else in the
+check is evaluated. At every later check the stored record is verified
+again with the compiled-in root key before it decides anything.
 From then on:
 
 - after a **replace**, manifests are verified with the new key only. What
@@ -1041,12 +1168,11 @@ starting it. A user who downloads the installer by hand verifies it with
 - A threshold of several key holders, and hardware-held keys.
 - An expiry of the release key itself (a delegation that the root key would
   have to renew): see section 13 for what follows from its absence.
-- Staged rollout: there is none. Every wallet and node takes a release at
-  its next check, which comes within 15 to 20 minutes of publication with
-  the default schedule (section 17): a faulty release reaches every
-  installation with automatic updates within that time. A withdrawal
-  (section 8) reaches them as fast, but cannot undo an installation. A
-  second product (section 3) is defined by the format but not implemented.
+- Staged rollout (section 20) bounds how many installations a faulty
+  release reaches before it is halted; it cannot undo an installation that
+  happened before the halt arrived, and an installation that runs a halted
+  release is not rolled back (it takes the corrected release). A second
+  product (section 3) is defined by the format but not implemented.
 - A beta manifest on the mirror: the mirror serves one `latest.manifest` per
   network, the newest stable one; a wallet on a pre-release finds newer
   pre-releases on GitHub only.
@@ -1179,9 +1305,47 @@ starts). The new node must pass a **trial start** before anything is
 replaced: `--version` must print `qubiqoind <signed version>`, and a start
 on the same network in a new scratch folder, on loopback, without seeds,
 with `--auto-update off`, must print `qubiqoind ready` within 60 seconds and
-stop cleanly on `stop`. A version that fails its trial start, or does not
-answer after the restart, is written to `failed-version` and not tried
-again on that computer; a later version is.
+stop cleanly on `stop`.
+
+**Confirmation after the restart (audit finding QBQ-A2-2).** An answer on
+the API port proves nothing by itself: any local process can bind the port
+while the node restarts. The restarter arms the restart it waits for and
+accepts only a proof from that process, on the local-only route
+`GET /v1/node/restart-proof?challenge=<64 hex>` (answered only to a direct
+loopback request without `X-Real-IP`, also in public mode, never cached):
+
+```json
+{"version": "qubiqoind/<version>", "pid": <process id>, "proof": "<64 hex>" | null}
+```
+
+- The node that restarts itself starts the new program with a one-time
+  random token of 32 bytes in `QUBIQOIN_RESTART_TOKEN` (64 hexadecimal
+  digits; the environment of a process is readable only by its own account
+  and administrators). It accepts only an answer with the new version, the
+  process id of the child it started and
+  `proof = SHA3-256("QBQ-RESTART-PROOF-1" || token || challenge)` for a
+  fresh random challenge of 32 bytes.
+- The root updater under systemd has no secret channel into the unit (an
+  `Environment=` of a unit is readable by every user through D-Bus). It
+  reads the unit's `MainPID` before and after `systemctl restart`, requires
+  a new, non-zero one, and accepts only an answer with the new version and
+  that process id **and**, from `/proc/net/tcp`, `/proc/net/tcp6` and
+  `/proc/<MainPID>/fd`, every socket listening on the API port belonging to
+  that process. Where the owner of the socket cannot be read, nothing
+  without a token confirms.
+- On Linux the token path checks the owner of the socket as well.
+
+**Failures.** A trial start that fails, and a restart that is not confirmed
+within 180 seconds (the previous programs are put back), are failed
+attempts of that manifest, recorded in `failed-version`
+(`qubiqoin-failed-version 2`, then `version`, `manifest` (its SHA3-256),
+`failures` and `last`, one per line). The manifest is tried again one hour
+after the first failure and six hours after the second; after the third it
+is held for seven days. A newer signed manifest, a re-issue of the same
+version included, ends the hold at once, and so does a successful
+installation. A mandatory release is never held for longer than six hours.
+The one-line file of earlier builds reads as one failure long ago. The
+download failing is not an attempt (the schedule's back-off applies).
 
 `--auto-update` (`QUBIQOIN_AUTO_UPDATE`): `install` (default), `notify`
 (check and log only), `off`. Three kinds of installation:
@@ -1198,9 +1362,9 @@ again on that computer; a later version is.
   `qubiqoind`, and `qubiqoin-miner` from the same archive if it is
   installed, atomically (a second name `<name>.previous` for the current
   program, then a rename of the new one over it); restarts the node service
-  if it was running and waits up to 180 seconds for `GET /v1/info` on the
-  node's API (`--rpc` of `QUBIQOIN_EXTRA_ARGS`, else the network's default)
-  to answer with `qubiqoind/<version>`; if it does not, it renames the
+  if it was running and waits up to 180 seconds for the confirmation above
+  on the node's API (`--rpc` of `QUBIQOIN_EXTRA_ARGS`, else the network's
+  default); if it does not come, it renames the
   previous programs back, restarts the service and exits with status 1;
   otherwise it restarts a running miner service. Exit status 0: nothing to
   do, or installed; 1: the installation failed. The service runs with
@@ -1214,15 +1378,114 @@ again on that computer; a later version is.
   under systemd (`INVOCATION_ID` is set), exits with status 75
   (`UPDATE_RESTART_EXIT`), on which `qubiqoind.service` restarts it
   (`RestartForceExitStatus=75`, `SuccessExitStatus=75`); otherwise it
-  starts the new program with its own arguments, waits up to 180 seconds
-  until the API answers with the new version, and ends with status 0; if
-  the new version does not answer, it stops it, renames the previous
+  starts the new program with its own arguments and a one-time token, waits
+  up to 180 seconds for the confirmation above, and ends with status 0; if
+  it does not come, it stops the new program, renames the previous
   program back and starts the node again in-process in the version it was.
 - **Part of the desktop wallet on Windows**: section 18.
 
-A mandatory release is installed by the node like any other (the node
-installs every release as soon as it is verified and has passed its trial
-start); its log lines say that it is mandatory and why.
+A mandatory release is installed by the node like any other (as soon as its
+rollout reaches the node, it is verified and has passed its trial start);
+its log lines say that it is mandatory and why. `--update-first`
+(`QUBIQOIN_UPDATE_FIRST=1`, read by the node and by `qubiqoind self-update`)
+puts the node at the first step of every staged rollout, for the project's
+own nodes (section 20).
 
 The previous programs stay as `<name>.previous` until the next update, for
 an operator who wants to go back by hand.
+
+## 20. Staged rollout
+
+A signed release used to reach every installation with automatic updates
+within the 15 to 20 minutes of one check (section 17), so one release
+mistake that the trial start cannot see (a consensus difference, a crash
+at a later block, a leak) would reach the whole network before anybody
+could act (audit finding QBQ-A2-1). A format-4 manifest says which share of
+the installations may install it when.
+
+**The bucket.** Each installation has an identifier of 32 random bytes,
+made on its first check that needs it and kept in
+`update-state.installation-id` (`qubiqoin-installation-id 1`, a line feed,
+64 lower-case hexadecimal digits, a line feed) next to the update record of
+section 8. It never leaves the computer: no request carries it or anything
+derived from it. A missing or damaged file is replaced by a new identifier,
+which only moves the installation to another place in later rollouts. For
+a release of `version` on `network` its bucket is
+
+```text
+h      = SHA3-256("QBQ-ROLLOUT-BUCKET-1" || id (32 bytes) || network id (1 byte)
+                  || len(version) (1 byte) || version text)
+bucket = floor(u64_le(h[0..8]) * 10000 / 2^64)          (0..=9999)
+```
+
+so that the first installations are a different random set for every
+release. Vector (test `rollout::tests::the_bucket_is_the_documented_hash`):
+id 32 bytes of `42`, mainnet, version `1.2.3`: `h[0..8]` =
+`79cbbe263808f44a`, bucket 2927.
+
+**When an installation may install.** Let `t = max(clock, newest-created,
+created)`, the time of section 9 with the manifest's own issue time as a
+further lower bound (a clock that is behind can delay an installation at
+most until the next re-issue, never for ever). For a staged rollout the
+share at `t` is the `share` of the last step with
+`rollout_start + offset <= t`, or 0 before the first step. The installation
+may install when `bucket < share`; it learns when: at `rollout_start +
+offset` of the first step whose share is above its bucket, or never under
+this manifest if no step is (a rollout held at a share). Until then step 10
+of section 7 reports the release as deferred: the wallet shows "QUBIQOIN
+x.y.z is being released in stages" with the time, offers no installation and
+downloads nothing; the node logs it. A format-3 manifest admits everybody
+from `created` on, and a schedule whose share is 10000 at `t` admits
+everybody without reading the identifier. The identifier is not needed
+before then.
+
+**Defaults.** `qubiqoin-release manifest` writes, unless told otherwise
+(`--rollout default`), with `rollout_start` the issue time:
+
+| Release | Steps (time after the start: share) | Everybody after |
+|---|---|---|
+| not mandatory | 0: 1 %, 1 h: 5 %, 2 h: 10 %, 4 h: 25 %, 8 h: 50 %, 12 h: 100 % | 12 h |
+| mandatory | 0: 5 %, 15 min: 10 %, 30 min: 25 %, 1 h: 50 %, 2 h: 100 % | 2 h |
+
+With the check schedule of section 17 an installation installs at its first
+check after its step, so at most 20 minutes later. A non-mandatory release
+reaches about 1 % of the fleet in its first hour (test
+`audit2_schedule::a_release_that_is_not_mandatory_reaches_at_most_a_tenth_of_the_fleet_in_its_first_hour`),
+everybody within 12 h 20 min; a mandatory one about 5 % in 15 minutes,
+everybody within 2 h 20 min (`every_node_still_installs_a_release_within_half_a_day`).
+`--rollout immediate` (one step, 100 % at once) is the explicit way to reach
+everybody at once; `--rollout 0=1,1h=10,6h=100` gives any other schedule.
+The shares are those of the manifest for every installation, whether or not
+the release is mandatory for it because of `min_supported`.
+
+**The project's own nodes first.** A node started with `--update-first`
+(`QUBIQOIN_UPDATE_FIRST=1`) counts as bucket 0 for every rollout, so it
+installs at the first step together with the first share of the fleet. It
+changes when a verified release is installed, never what is verified, and
+a halted rollout stays halted for it.
+
+**Halting a rollout.** The release key holder signs a new manifest of the
+same release (same version and files) with the next sequence number and
+`rollout_state` 2 (`qubiqoin-release manifest ... --halt`). Every
+installation sees it at its next check, within 20 minutes:
+
+- one that has not installed the release does not install it (step 7 of
+  section 7 refuses a halted manifest before the version step; the earlier
+  manifest of the release is refused by the sequence rule of section 8). A
+  desktop wallet that had downloaded the file drops it at that check; the
+  node stages, replaces and restarts within one check, so the window is the
+  20 minutes of the check schedule;
+- one that runs the release keeps running it. It is not rolled back: an
+  automatic downgrade could meet data that the new version already wrote,
+  and rollback protection forbids taking an older version. The check
+  reports `withdrawn`; the wallet shows "The publisher halted QUBIQOIN
+  x.y.z, which this wallet runs; a corrected release follows", the node logs
+  a warning. It installs the corrected release (a higher version, with its
+  own rollout, `--rollout immediate` if it must go fast) like any other.
+
+A halted manifest is current release information (it counts for freshness
+and for the sequence number) and expires like any manifest. **Resuming** is
+a further manifest of the same release with the next sequence number and a
+staged rollout; to continue where the rollout was, it keeps the original
+`--rollout-start`. **Holding** at a share is a manifest whose last step is
+below 100 %.

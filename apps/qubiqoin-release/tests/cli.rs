@@ -541,8 +541,16 @@ fn keygen_secret_is_readable_by_its_owner_only() {
 fn manifest_is_canonical_and_complete() {
     let f = fixture();
     let bytes = std::fs::read(&f.manifest).unwrap();
-    let manifest = Manifest::parse(&bytes).unwrap();
-    assert_eq!(manifest.encode().unwrap(), bytes);
+    let document = qubiqoin_update::ManifestDocument::parse(&bytes).unwrap();
+    assert_eq!(document.encode().unwrap(), bytes);
+    // Format 4, with the default rollout of a mandatory release from the
+    // issue time.
+    assert_eq!(document.format(), 4);
+    assert_eq!(
+        document.rollout,
+        Some(qubiqoin_update::Rollout::standard(1_800_000_000, true))
+    );
+    let manifest = document.manifest;
     assert_eq!(&bytes[..8], b"QBQMANIF");
     assert_eq!(manifest.network, Network::Testnet);
     assert_eq!(manifest.version.to_string(), "1.2.3");
@@ -738,6 +746,14 @@ fn sign_refuses_what_it_should_not_sign() {
     assert_ok(&run(&args));
     let stderr = assert_fails(&sign(s(&f.secret), &mainnet, &out));
     assert!(stderr.contains("TEST key"), "{stderr}");
+    assert!(!out.exists());
+    // A format-3 manifest (no rollout: everybody at once), however valid,
+    // is not signed (QBQ-A2-1).
+    let format_3 = dir.join("format-3.manifest");
+    let document = qubiqoin_update::ManifestDocument::parse(&bytes).unwrap();
+    std::fs::write(&format_3, document.manifest.encode().unwrap()).unwrap();
+    let stderr = assert_fails(&sign(s(&f.secret), &format_3, &out));
+    assert!(stderr.contains("format-3 manifest"), "{stderr}");
     assert!(!out.exists());
     // Missing manifest.
     assert_fails(&sign(s(&f.secret), &dir.join("missing.manifest"), &out));

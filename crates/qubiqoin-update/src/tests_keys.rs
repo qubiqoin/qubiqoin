@@ -1182,9 +1182,9 @@ fn a_build_with_a_later_key_starts_at_that_keys_epoch() {
     );
 }
 
-/// The key a record installed is remembered in the record file, and a
-/// damaged record file stops the updater instead of falling back to the key
-/// of the build.
+/// The key record that installed a key is remembered next to the record
+/// file and verified again at every check; one that no longer verifies is
+/// dropped, reported, and the keys of the build apply (QBQ-A3-2).
 #[test]
 fn the_replaced_key_survives_a_restart() {
     let dir = tempfile::tempdir().unwrap();
@@ -1211,19 +1211,49 @@ fn the_replaced_key_survives_a_restart() {
     let report = check().unwrap();
     assert!(report.release.is_none());
     assert_eq!(report.rejections[0].reason, Rejection::BadSignature);
+    // QBQ-A3-2: the record names the key record; the key record itself, with
+    // the root key's signature, is in a file of its own. No key is stored.
     let text = std::fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\nkey-epoch 1\n"), "{text}");
-    assert!(text.contains(&format!(
-        "\nkey {}\n",
-        hex::encode(test_only_other_public_key().to_bytes())
-    )));
-    // The key in the file changed by hand: not a key bundle any more.
-    std::fs::write(&path, text.replace("\nkey 01", "\nkey 02")).unwrap();
-    assert!(matches!(check(), Err(UpdateError::State(_))));
-    // The file removed (the user's own doing, or an attacker with the user's
-    // rights): the wallet is back at the key of its build. This is the limit
-    // the specification states: the record protects against the network, not
-    // against someone who can change the user's files.
+    assert!(text.contains("\nkey-epoch 1\nkey record\n"), "{text}");
+    let key_hex = hex::encode(test_only_other_public_key().to_bytes());
+    assert!(!text.contains(&key_hex));
+    let key_file = FileSequenceStore::new(&path).key_record_path().unwrap();
+    let key_text = std::fs::read_to_string(&key_file).unwrap();
+    assert!(key_text.starts_with("qubiqoin-key-record 1\nrecord "));
+    assert!(
+        key_text.contains(&key_hex),
+        "the key is inside the signed record"
+    );
+    // The signature in the file changed by hand: the root key does not
+    // verify it, so the record is dropped and reported, and the keys of the
+    // build apply, as if the file had been removed. Removing the file has
+    // always had that effect: this is the limit the specification states,
+    // the record protects against the network, not against someone who can
+    // change the user's files, but no change to the files can make a key
+    // trusted that the root key did not name.
+    let at = key_text.find("signature ").unwrap() + 10;
+    let flip = if &key_text[at..at + 1] == "0" {
+        "1"
+    } else {
+        "0"
+    };
+    let mut tampered = key_text.clone();
+    tampered.replace_range(at..at + 1, flip);
+    std::fs::write(&key_file, &tampered).unwrap();
+    let report = check().unwrap();
+    assert!(
+        report
+            .ignored_state
+            .as_deref()
+            .unwrap()
+            .contains("the root key did not sign it")
+    );
+    assert_eq!(
+        report.release.expect("the build's key applies").version(),
+        &v("9.9.9")
+    );
+    let after = FileSequenceStore::new(&path).load_record().unwrap();
+    assert_eq!((after.key_epoch, after.key_record), (0, None));
     std::fs::remove_file(&path).unwrap();
     assert!(check().unwrap().release.is_some());
 }

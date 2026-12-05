@@ -7,7 +7,7 @@ use crate::{prop, prop_eq};
 use qubiqoin_crypto::pqdual::RELEASE_SIG_LEN;
 use qubiqoin_update::manifest::{
     MAX_ASSETS, MAX_LIFETIME, MAX_MANIFEST_LEN, MAX_NAME_LEN, MIN_LIFETIME, Manifest,
-    ManifestError, validate_asset_name,
+    ManifestDocument, ManifestError, validate_asset_name,
 };
 use qubiqoin_update::testkit::{MemoryTransport, Route, test_only_public_key};
 use qubiqoin_update::url::HttpsUrl;
@@ -130,17 +130,17 @@ fn check_url(s: &str) {
     }
 }
 
-/// The manifest as `Manifest::parse` must leave it.
+/// The manifest as `ManifestDocument::parse` must leave it (format 3 or 4).
 fn check_manifest(m: &Manifest, bytes: &[u8]) {
     prop!(
         bytes.len() <= MAX_MANIFEST_LEN,
         "a manifest above the size limit parsed"
     );
-    match m.encode() {
+    match ManifestDocument::parse(bytes).and_then(|d| d.encode()) {
         Ok(enc) => prop_eq!(
             enc.as_slice(),
             bytes,
-            "Manifest::parse accepted a non-canonical encoding (the signature covers the bytes, the updater acts on the parsed value)"
+            "ManifestDocument::parse accepted a non-canonical encoding (the signature covers the bytes, the updater acts on the parsed value)"
         ),
         Err(e) => panic!("PROPERTY VIOLATED: a parsed manifest does not encode: {e}"),
     }

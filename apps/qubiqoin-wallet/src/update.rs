@@ -49,6 +49,10 @@ pub struct Pending {
 pub struct Found {
     pub state: UpdateState,
     pub release: Option<VerifiedRelease>,
+    /// The key part of the stored update record was dropped because the
+    /// root key does not verify it (`CheckReport::ignored_state`); the
+    /// wallet logs it.
+    pub ignored_state: Option<String>,
 }
 
 /// How long nobody may have used the window (no click, key or wheel in it)
@@ -166,6 +170,25 @@ pub enum UpdateState {
     /// The wallet is about to install that release by itself: "Updating to
     /// x.y.z" is on the screen, and no wallet operation can begin.
     Installing { version: String, mandatory: bool },
+    /// A newer release with a valid signature whose staged rollout has not
+    /// reached this wallet yet (`CheckReport::deferred`). Nothing is
+    /// downloaded or installed until a later look finds that it has.
+    Staged {
+        version: String,
+        mandatory: bool,
+        /// When the rollout reaches this wallet, Unix seconds; `None`: the
+        /// rollout is held below it.
+        from: Option<u64>,
+        release_page: String,
+    },
+    /// The publisher halted the rollout of `version`
+    /// (`CheckReport::withdrawn`). `running`: this wallet runs it, keeps
+    /// running it, and takes the corrected release when it comes.
+    Withdrawn { version: String, running: bool },
+    /// The release key signed a manifest in a format this version cannot
+    /// read (`CheckReport::newer_format`): a newer release may exist, and
+    /// only a newer version can verify it. Installed by hand.
+    NewerFormat { format: u16 },
 }
 
 /// Turns the result of a check into a state.
@@ -188,6 +211,11 @@ pub fn state_of(result: Result<CheckReport, UpdateError>, policy: UpdatePolicy) 
                     persistent: true,
                     release_page: n.release_page,
                 },
+                // Never "newest" while a manifest this version cannot read
+                // was signed (QBQ-A3-3).
+                None if report.newer_format.is_some() => UpdateState::NewerFormat {
+                    format: report.newer_format.unwrap_or_default(),
+                },
                 None if report.signed_manifests == 0 => UpdateState::CouldNotCheck {
                     reason: report
                         .rejections
@@ -195,7 +223,24 @@ pub fn state_of(result: Result<CheckReport, UpdateError>, policy: UpdatePolicy) 
                         .map(|r| r.reason.to_string())
                         .unwrap_or_else(|| "no update source answered".into()),
                 },
-                None => UpdateState::UpToDate,
+                None => {
+                    let current = Version::parse(env!("CARGO_PKG_VERSION")).ok();
+                    match (report.deferred, report.withdrawn) {
+                        (Some(d), _) => UpdateState::Staged {
+                            version: d.version.to_string(),
+                            mandatory: d.mandatory,
+                            from: d.from,
+                            release_page: d.release_page,
+                        },
+                        (None, Some(v)) if current.as_ref().is_some_and(|c| v >= *c) => {
+                            UpdateState::Withdrawn {
+                                running: current.as_ref() == Some(&v),
+                                version: v.to_string(),
+                            }
+                        }
+                        _ => UpdateState::UpToDate,
+                    }
+                }
             }
         }
     }
@@ -381,6 +426,74 @@ pub fn screen_with(
                 install: offer.is_ok().then(|| "Install and restart".to_string()),
             }
         }
+        UpdateState::Staged {
+            version: new,
+            mandatory,
+            from,
+            release_page,
+        } => {
+            let when = match from {
+                Some(t) => format!(
+                    "This wallet installs it by itself from {}, or later if automatic updates are off.",
+                    qubiqoin_update::utc_text(*t)
+                ),
+                None => "The publisher has held the rollout before it reached this wallet; the wallet installs it when the rollout is extended.".to_string(),
+            };
+            UpdateScreen {
+                tone: if *mandatory { "warn" } else { "info" },
+                title: format!("QUBIQOIN {new} is being released in stages"),
+                text: format!(
+                    "QUBIQOIN {new} is signed by the release key and is reaching installations a share at a time, so that a fault can be stopped before it reaches everybody (this is version {version}). {when}"
+                ),
+                banner: mandatory.then(|| {
+                    format!("QUBIQOIN {new} is a mandatory release; this wallet installs it as soon as the rollout reaches it.")
+                }),
+                can_check: true,
+                policy_has_effect: true,
+                release_page: Some(release_page.clone()),
+                install: None,
+            }
+        }
+        UpdateState::Withdrawn { version: halted, running: true } => UpdateScreen {
+            tone: "warn",
+            title: format!("The publisher halted QUBIQOIN {halted}"),
+            text: format!(
+                "This wallet runs version {halted}, whose rollout the publisher stopped. The wallet keeps working and keeps checking; it installs the corrected release by itself as soon as it is published."
+            ),
+            banner: Some(format!(
+                "The publisher halted QUBIQOIN {halted}, which this wallet runs; a corrected release follows. See Settings, Updates."
+            )),
+            can_check: true,
+            policy_has_effect: true,
+            release_page: None,
+            install: None,
+        },
+        UpdateState::Withdrawn { version: halted, running: false } => UpdateScreen {
+            tone: "info",
+            title: "No update to install".into(),
+            text: format!(
+                "Version {version}. The publisher halted the rollout of QUBIQOIN {halted}, so this wallet does not install it."
+            ),
+            banner: None,
+            can_check: true,
+            policy_has_effect: true,
+            release_page: None,
+            install: None,
+        },
+        UpdateState::NewerFormat { format } => UpdateScreen {
+            tone: "bad",
+            title: "A newer release exists that this version cannot read".into(),
+            text: format!(
+                "Version {version}. The release key signed release information in format {format}, which this version cannot read, so it cannot verify or install what it describes, and it cannot tell whether this is still the newest release. Download the current version from the project's website or its GitHub releases and install it by hand."
+            ),
+            banner: Some(
+                "A newer release exists that this version cannot install by itself. Download the current version from the project's website.".into(),
+            ),
+            can_check: true,
+            policy_has_effect: false,
+            release_page: None,
+            install: None,
+        },
         UpdateState::Installing {
             version: new,
             mandatory,
@@ -428,6 +541,7 @@ fn nothing(state: UpdateState) -> Found {
     Found {
         state,
         release: None,
+        ignored_state: None,
     }
 }
 
@@ -494,6 +608,7 @@ pub(crate) fn look<T: Transport, S: SequenceStore>(
         &Source::defaults(),
     );
     let release = result.as_ref().ok().and_then(|r| r.release.clone());
+    let ignored_state = result.as_ref().ok().and_then(|r| r.ignored_state.clone());
     let mut state = state_of(result, policy(automatic));
     // "Nothing newer" and "could not check" are replaced by the warning when
     // the wallet has gone too long without current release information.
@@ -505,7 +620,11 @@ pub(crate) fn look<T: Transport, S: SequenceStore>(
     {
         state = UpdateState::Stale { warning };
     }
-    Found { state, release }
+    Found {
+        state,
+        release,
+        ignored_state,
+    }
 }
 
 /// Looks for a newer release. Without a release key this returns at once
@@ -746,6 +865,10 @@ mod tests {
             release: None,
             rejections: vec![],
             signed_manifests: 0,
+            deferred: None,
+            withdrawn: None,
+            newer_format: None,
+            ignored_state: None,
         };
         let st = state_of(Ok(nothing), UpdatePolicy::Automatic);
         assert!(matches!(st, UpdateState::CouldNotCheck { .. }));
@@ -757,12 +880,121 @@ mod tests {
             release: None,
             rejections: vec![],
             signed_manifests: 1,
+            deferred: None,
+            withdrawn: None,
+            newer_format: None,
+            ignored_state: None,
         };
         assert_eq!(
             state_of(Ok(seen), UpdatePolicy::NotifyOnly),
             UpdateState::UpToDate
         );
         assert_eq!(screen(&UpdateState::UpToDate, true).tone, "ok");
+    }
+
+    /// QBQ-A2-1: a release whose staged rollout has not reached this wallet
+    /// is shown, never offered for installation and never "the newest"; a
+    /// halted release is not installed, and a wallet that runs it says so.
+    #[test]
+    fn a_staged_or_halted_release_is_shown_and_not_installed() {
+        let current = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
+        let newer = Version::new(current.major() + 1, 0, 0);
+        let page = format!("https://github.com/qubiqoin/qubiqoin/releases/tag/v{newer}");
+        let report = |deferred, withdrawn| CheckReport {
+            release: None,
+            rejections: vec![],
+            signed_manifests: 1,
+            deferred,
+            withdrawn,
+            newer_format: None,
+            ignored_state: None,
+        };
+        // QBQ-A3-3: a signed manifest of a format this version cannot read
+        // is never "the newest release", whether or not anything else was
+        // readable.
+        for signed_manifests in [0, 1] {
+            let st = state_of(
+                Ok(CheckReport {
+                    newer_format: Some(5),
+                    signed_manifests,
+                    ..report(None, None)
+                }),
+                UpdatePolicy::Automatic,
+            );
+            assert_eq!(st, UpdateState::NewerFormat { format: 5 });
+            let s = screen(&st, true);
+            assert_eq!(s.tone, "bad");
+            assert!(s.banner.is_some() && s.install.is_none());
+            assert!(!s.title.to_lowercase().contains("newest release"));
+            assert!(s.text.contains("by hand"), "{}", s.text);
+        }
+        for (from, mandatory) in [(Some(1_800_000_000), false), (None, true)] {
+            let st = state_of(
+                Ok(report(
+                    Some(qubiqoin_update::Deferred {
+                        version: newer.clone(),
+                        mandatory,
+                        from,
+                        release_page: page.clone(),
+                    }),
+                    None,
+                )),
+                UpdatePolicy::Automatic,
+            );
+            assert_eq!(
+                st,
+                UpdateState::Staged {
+                    version: newer.to_string(),
+                    mandatory,
+                    from,
+                    release_page: page.clone(),
+                }
+            );
+            let can: Result<(), Refusal> = Ok(());
+            let s = screen_with(&st, true, &can);
+            assert!(s.install.is_none(), "never offered for installation");
+            assert!(s.title.contains("in stages"), "{}", s.title);
+            assert!(!s.title.to_lowercase().contains("newest"));
+            assert_eq!(s.banner.is_some(), mandatory);
+            if from.is_some() {
+                assert!(s.text.contains("2027-01-15 08:00 UTC"), "{}", s.text);
+            } else {
+                assert!(s.text.contains("held the rollout"), "{}", s.text);
+            }
+        }
+        let running = state_of(
+            Ok(report(None, Some(current.clone()))),
+            UpdatePolicy::Automatic,
+        );
+        assert_eq!(
+            running,
+            UpdateState::Withdrawn {
+                version: current.to_string(),
+                running: true
+            }
+        );
+        let s = screen(&running, true);
+        assert_eq!(s.tone, "warn");
+        assert!(s.banner.unwrap().contains("halted"));
+        assert!(s.install.is_none());
+        let other = state_of(
+            Ok(report(None, Some(newer.clone()))),
+            UpdatePolicy::Automatic,
+        );
+        assert_eq!(
+            other,
+            UpdateState::Withdrawn {
+                version: newer.to_string(),
+                running: false
+            }
+        );
+        assert!(screen(&other, true).install.is_none());
+        // A halt of a version older than this one is old news.
+        let older = state_of(
+            Ok(report(None, Some(Version::new(0, 0, 1)))),
+            UpdatePolicy::Automatic,
+        );
+        assert_eq!(older, UpdateState::UpToDate);
     }
 
     #[test]
@@ -934,6 +1166,21 @@ mod tests {
             UpdateState::Stale {
                 warning: "Something it has to say.".into(),
             },
+            UpdateState::Staged {
+                version: "9.0.0".into(),
+                mandatory: false,
+                from: None,
+                release_page: "https://github.com/qubiqoin/qubiqoin/releases/tag/v9.0.0".into(),
+            },
+            UpdateState::Withdrawn {
+                version: "9.0.0".into(),
+                running: true,
+            },
+            UpdateState::Withdrawn {
+                version: "9.0.0".into(),
+                running: false,
+            },
+            UpdateState::NewerFormat { format: 5 },
         ] {
             let s = screen(&st, true);
             assert!(!s.title.is_empty() && s.text.ends_with('.'), "{st:?}");

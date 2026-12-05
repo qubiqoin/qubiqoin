@@ -26,6 +26,11 @@
 //! 7. **Expiry**: the clock must be before `created + lifetime`.
 //! 8. **Version**: strictly newer than the running one.
 //! 9. **Platform**: a file for this wallet.
+//! 10. **Rollout**: the signed rollout has reached this installation's
+//!     bucket ([`crate::rollout`]). A release that passed steps 1 to 9 but
+//!     not this one is reported as [`CheckReport::deferred`]; a halted
+//!     rollout is refused before step 8 and reported as
+//!     [`CheckReport::withdrawn`].
 //!
 //! Every source is asked every time. A source that is down, slow, lying or
 //! stale can therefore withhold only what no other source has, and a
@@ -35,10 +40,13 @@
 use crate::clock::{Clock, utc_text};
 use crate::digest;
 use crate::fetch::{self, FetchError};
-use crate::manifest::{Asset, MAX_MANIFEST_LEN, Manifest, ManifestError, Network, Platform};
+use crate::manifest::{
+    Asset, MAX_MANIFEST_LEN, Manifest, ManifestDocument, ManifestError, Network, Platform,
+    ROLLOUT_ALL, Rollout,
+};
 use crate::rotation::{KeyAction, KeyRecord, KeyRecordError, MAX_KEY_RECORD_LEN};
 use crate::source::{self, Candidate, Source};
-use crate::state::{SequenceStore, StoredKey, UpdateRecord};
+use crate::state::{SequenceStore, SignedKeyRecord, StoredKey, UpdateRecord};
 use crate::transport::Transport;
 use crate::trust::{TrustRoot, verify_detached};
 use crate::version::Version;
@@ -91,6 +99,24 @@ pub enum Rejection {
     KeyRecordNotNewer { offered: u64, current: u64 },
     #[error("the key record names the root key as the release key")]
     KeyRecordNamesRootKey,
+    #[error("the publisher halted the rollout of version {version}")]
+    Withdrawn { version: Version },
+    #[error("{}", not_yet_text(.from))]
+    NotYetInRollout {
+        /// When this installation may install it, Unix seconds; `None`: not
+        /// under the published rollout.
+        from: Option<u64>,
+    },
+}
+
+fn not_yet_text(from: &Option<u64>) -> String {
+    match from {
+        Some(t) => format!(
+            "the staged rollout reaches this installation on {}",
+            utc_text(*t)
+        ),
+        None => "the staged rollout, as published, does not reach this installation".to_string(),
+    }
 }
 
 /// A rejection and the source it concerns.
@@ -111,9 +137,16 @@ pub struct VerifiedRelease {
     pub(crate) sources: Vec<Source>,
     pub(crate) mandatory: bool,
     pub(crate) key_epoch: u64,
+    pub(crate) rollout: Rollout,
 }
 
 impl VerifiedRelease {
+    /// The rollout it was admitted under: the signed one, or everybody at
+    /// once for a format-3 manifest.
+    pub fn rollout(&self) -> &Rollout {
+        &self.rollout
+    }
+
     pub fn version(&self) -> &Version {
         &self.manifest.version
     }
@@ -189,9 +222,11 @@ pub struct CheckReport {
     pub release: Option<VerifiedRelease>,
     /// Every manifest and every source that was not used, with the reason.
     pub rejections: Vec<SourceRejection>,
-    /// How many manifests carried a valid signature of the release key. Zero
-    /// together with an empty `release` means the check learned nothing: the
-    /// wallet should say "could not check", not "up to date".
+    /// How many manifests carried a valid signature of the release key and
+    /// could be read (a manifest of a newer format is counted in
+    /// `newer_format` instead). Zero together with an empty `release` means
+    /// the check learned nothing: the wallet should say "could not check",
+    /// not "up to date".
     ///
     /// A number above zero does **not** mean the wallet is up to date: a
     /// validly signed manifest can be expired or superseded (it is then in
@@ -199,6 +234,38 @@ pub struct CheckReport {
     /// [`FreshnessState::Fresh`] together with an empty `release` means "this
     /// is the newest release".
     pub signed_manifests: usize,
+    /// A newer release that passed every rule but the rollout: this
+    /// installation may not install it yet. Never installed automatically;
+    /// a later check returns it in `release` once the rollout reaches it.
+    pub deferred: Option<Deferred>,
+    /// The newest manifest halts the rollout of this version. An
+    /// installation that runs it keeps running it; one that does not, does
+    /// not install it.
+    pub withdrawn: Option<Version>,
+    /// The highest format of a manifest that the release key signed and
+    /// this build cannot read (above [`crate::manifest::FORMAT_VERSION`]):
+    /// a newer release may exist that only a newer build can verify. The
+    /// wallet must say so and never "this is the newest release"; the
+    /// release is installed by hand.
+    pub newer_format: Option<u16>,
+    /// The key part of the stored update record was not used, and why: it
+    /// named a key without a record the compiled-in root key verifies
+    /// (QBQ-A3-2). The compiled-in keys applied.
+    pub ignored_state: Option<String>,
+}
+
+/// What is known about a release this installation may not install yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Deferred {
+    pub version: Version,
+    /// As [`VerifiedRelease::mandatory`].
+    pub mandatory: bool,
+    /// When the rollout reaches this installation, Unix seconds; `None`
+    /// when it does not under the rollout as published (it is held at a
+    /// share below this installation's bucket).
+    pub from: Option<u64>,
+    /// The release page, built from the signed version.
+    pub release_page: String,
 }
 
 /// Whether the wallet's picture of the release line is current.
@@ -307,6 +374,9 @@ pub(crate) struct Context<'a> {
     pub(crate) network: Network,
     pub(crate) platform: Platform,
     pub(crate) cache: &'a fetch::ConditionalCache,
+    /// Take every staged rollout at its first step (bucket 0): for the
+    /// project's own nodes, which should run a release before others do.
+    pub(crate) first_in_rollouts: bool,
 }
 
 /// A signed file as it came from a source: bytes that mean nothing yet.
@@ -321,6 +391,8 @@ struct Fetched {
 struct Signed {
     source: Source,
     manifest: Manifest,
+    /// [`ManifestDocument::schedule`].
+    rollout: Rollout,
     digest: [u8; 32],
 }
 
@@ -437,8 +509,8 @@ fn newest_key_record(
     in_force: Option<[u8; 32]>,
     fetched: Vec<Fetched>,
     rejections: &mut Vec<SourceRejection>,
-) -> Option<(KeyRecord, [u8; 32])> {
-    let mut best: Option<(KeyRecord, [u8; 32])> = None;
+) -> Option<(KeyRecord, SignedKeyRecord)> {
+    let mut best: Option<(KeyRecord, SignedKeyRecord)> = None;
     for Fetched {
         source,
         bytes,
@@ -481,15 +553,47 @@ fn newest_key_record(
         }
         // Highest epoch wins; the earlier source wins a tie.
         if best.as_ref().is_none_or(|(b, _)| record.epoch > b.epoch) {
-            best = Some((record, record_digest));
+            best = Some((
+                record,
+                SignedKeyRecord {
+                    record: bytes,
+                    signature,
+                },
+            ));
         }
     }
     best
 }
 
+/// Why the key record stored with the update record cannot be used: it is
+/// verified like a fetched one, over its exact bytes with the compiled-in
+/// root key, at every check. Nothing stored is trusted for being stored.
+fn stored_key_record_fault(trust: &TrustRoot, record: &UpdateRecord) -> Option<String> {
+    let signed = record.key_record.as_ref()?;
+    let Some(root) = trust.root_key() else {
+        return Some("this build has no root key that could verify it".to_string());
+    };
+    if !verify_detached(root, &signed.record, &signed.signature) {
+        return Some("the root key did not sign it".to_string());
+    }
+    let parsed = match KeyRecord::parse(&signed.record) {
+        Ok(parsed) => parsed,
+        Err(e) => return Some(format!("it is not a key record: {e}")),
+    };
+    if parsed.release_key() == Some(root) {
+        return Some("it names the root key as the release key".to_string());
+    }
+    if signed.states() != Some((record.key_epoch, record.key.clone())) {
+        return Some("it does not state the stored epoch and key".to_string());
+    }
+    None
+}
+
 /// The key in force for `record`, given the compiled-in trust root. A stored
 /// key counts only if its epoch is above the compiled-in one: a newer build
-/// supersedes what an older build stored.
+/// supersedes what an older build stored. A stored key other than the
+/// built-in one has been verified by [`stored_key_record_fault`] in this
+/// check, or comes from a key record verified in this check.
 fn key_in_force(trust: &TrustRoot, record: &UpdateRecord) -> Result<KeyInForce, UpdateError> {
     if record.key_epoch <= trust.epoch() {
         return Ok(KeyInForce::Key(trust.release_key().clone()));
@@ -523,7 +627,24 @@ pub(crate) fn check(cx: &Context<'_>, sources: &[Source]) -> Result<CheckReport,
     if sources.is_empty() {
         return Err(UpdateError::NoSources);
     }
-    let stored = cx.store.load_record()?;
+    let mut stored = cx.store.load_record()?;
+    // QBQ-A3-2: a stored key record that does not verify is dropped, with
+    // the sequence line that belonged to it, and the compiled-in keys apply.
+    let mut ignored_state = stored.ignored.clone();
+    if stored.key_epoch > trust.epoch()
+        && let Some(fault) = stored_key_record_fault(trust, &stored)
+    {
+        if let Some(digest) = stored.key_record_digest {
+            cx.store.discard_key_record(digest)?;
+        }
+        stored = cx.store.load_record()?;
+        if stored_key_record_fault(trust, &stored).is_some() {
+            stored = stored.without_key_record("");
+        }
+        ignored_state = Some(format!(
+            "the key record stored with the update record was not used: {fault}"
+        ));
+    }
     let mut record = stored.clone();
     // A build whose compiled-in key has a later epoch than the stored one
     // starts that epoch: its sequence numbers begin again.
@@ -531,6 +652,7 @@ pub(crate) fn check(cx: &Context<'_>, sources: &[Source]) -> Result<CheckReport,
         record.key_epoch = trust.epoch();
         record.key = StoredKey::BuiltIn;
         record.key_record_digest = None;
+        record.key_record = None;
         record.sequence = 0;
         record.manifest_digest = None;
     }
@@ -559,7 +681,7 @@ pub(crate) fn check(cx: &Context<'_>, sources: &[Source]) -> Result<CheckReport,
     // Step 2: key records. A new epoch is stored at once, so that it holds
     // even if nothing else in this check succeeds.
     if let Some(root) = trust.root_key()
-        && let Some((key_record, key_record_digest)) = newest_key_record(
+        && let Some((key_record, signed)) = newest_key_record(
             root,
             record.key_epoch,
             record.key_record_digest,
@@ -572,7 +694,8 @@ pub(crate) fn check(cx: &Context<'_>, sources: &[Source]) -> Result<CheckReport,
             KeyAction::Replace(key) => StoredKey::Replaced(key.to_bytes().to_vec()),
             KeyAction::Revoke => StoredKey::Revoked,
         };
-        record.key_record_digest = Some(key_record_digest);
+        record.key_record_digest = Some(signed.digest());
+        record.key_record = Some(signed);
         record.sequence = 0;
         record.manifest_digest = None;
         cx.store.store_record(&record)?;
@@ -591,6 +714,7 @@ pub(crate) fn check(cx: &Context<'_>, sources: &[Source]) -> Result<CheckReport,
 
     // Steps 3 to 5: signature, canonical form, network.
     let mut signed_manifests = 0;
+    let mut newer_format = None;
     let mut signed: Vec<Signed> = Vec::new();
     for Fetched {
         source,
@@ -607,14 +731,24 @@ pub(crate) fn check(cx: &Context<'_>, sources: &[Source]) -> Result<CheckReport,
             reject(&mut rejections, source, Rejection::BadSignature);
             continue;
         }
-        signed_manifests += 1;
-        let manifest = match Manifest::parse(&bytes) {
-            Ok(manifest) => manifest,
+        let document = match ManifestDocument::parse(&bytes) {
+            Ok(document) => document,
             Err(e) => {
+                // QBQ-A3-3: signed, but in a format this build cannot read:
+                // a newer release may exist, and this build cannot tell.
+                if let ManifestError::UnsupportedFormat(format) = e
+                    && format > crate::manifest::FORMAT_VERSION
+                {
+                    newer_format = newer_format.max(Some(format));
+                }
                 reject(&mut rejections, source, Rejection::Malformed(e));
                 continue;
             }
         };
+        // Signed and readable: release information.
+        signed_manifests += 1;
+        let rollout = document.schedule();
+        let manifest = document.manifest;
         if manifest.network != cx.network {
             reject(
                 &mut rejections,
@@ -640,6 +774,7 @@ pub(crate) fn check(cx: &Context<'_>, sources: &[Source]) -> Result<CheckReport,
         signed.push(Signed {
             source,
             manifest,
+            rollout,
             digest: digest::sha3_256(&bytes),
         });
     }
@@ -668,9 +803,15 @@ pub(crate) fn check(cx: &Context<'_>, sources: &[Source]) -> Result<CheckReport,
     let now = clock_now.max(record.newest_created);
 
     let mut release = None;
+    let mut deferred = None;
+    let mut withdrawn = None;
+    // An installation identifier that could not be read or made; reported
+    // after the record is stored, so that what was seen is kept.
+    let mut id_error = None;
     for Signed {
         source,
         manifest,
+        rollout,
         digest,
     } in signed
     {
@@ -700,8 +841,21 @@ pub(crate) fn check(cx: &Context<'_>, sources: &[Source]) -> Result<CheckReport,
         // picture of the release line is current as of now.
         record.last_fresh = now;
         record.fresh_until = manifest.expires();
-        if release.is_some() {
+        if release.is_some() || deferred.is_some() || withdrawn.is_some() {
             // The same manifest from a second source.
+            continue;
+        }
+        // A halted rollout: nobody who does not run this version installs
+        // it, and one who does learns that it was halted.
+        if rollout.is_halted() {
+            withdrawn = Some(manifest.version.clone());
+            reject(
+                &mut rejections,
+                source,
+                Rejection::Withdrawn {
+                    version: manifest.version,
+                },
+            );
             continue;
         }
         // Step 8.
@@ -721,6 +875,42 @@ pub(crate) fn check(cx: &Context<'_>, sources: &[Source]) -> Result<CheckReport,
             continue;
         };
         let mandatory = manifest.mandatory || *cx.current < manifest.min_supported;
+        // Step 10. The signed issue time is a lower bound of the real time,
+        // so a clock that is behind cannot hold an installation back for
+        // longer than the next re-issue. The identifier is read only for a
+        // rollout that does not admit everybody yet.
+        let now = now.max(manifest.created);
+        let admitted = if rollout.share_at(now) >= ROLLOUT_ALL {
+            Ok(())
+        } else {
+            let bucket = if cx.first_in_rollouts {
+                Ok(0)
+            } else {
+                cx.store
+                    .installation_id()
+                    .map(|id| crate::rollout::bucket(&id, cx.network, &manifest.version))
+            };
+            match bucket {
+                Ok(bucket) => match rollout.admits_from(bucket) {
+                    Some(from) if now >= from => Ok(()),
+                    from => Err(from),
+                },
+                Err(e) => {
+                    id_error = Some(e);
+                    Err(None)
+                }
+            }
+        };
+        if let Err(from) = admitted {
+            reject(&mut rejections, source, Rejection::NotYetInRollout { from });
+            deferred = Some(Deferred {
+                release_page: source::release_page(&manifest.version),
+                version: manifest.version,
+                mandatory,
+                from,
+            });
+            continue;
+        }
         release = Some(VerifiedRelease {
             manifest,
             manifest_digest: digest,
@@ -728,16 +918,24 @@ pub(crate) fn check(cx: &Context<'_>, sources: &[Source]) -> Result<CheckReport,
             sources: sources.to_vec(),
             mandatory,
             key_epoch: record.key_epoch,
+            rollout,
         });
     }
 
     if record != stored {
         cx.store.store_record(&record)?;
     }
+    if let Some(e) = id_error {
+        return Err(UpdateError::State(e));
+    }
     rejections.append(&mut key_rejections);
     Ok(CheckReport {
         release,
         rejections,
         signed_manifests,
+        deferred,
+        withdrawn,
+        newer_format,
+        ignored_state,
     })
 }

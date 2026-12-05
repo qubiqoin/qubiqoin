@@ -26,7 +26,10 @@ import struct
 import subprocess
 
 MAGIC = b"QBQMANIF"
-FORMAT_VERSION = 3
+FORMAT_VERSION = 4              # what `qubiqoin-release manifest` writes: format 3 and a rollout
+FORMAT_VERSIONS = (3, 4)        # format 3 (no rollout) is still read
+ROLLOUT_ALL = 10_000            # shares are installations per ten thousand
+MAX_ROLLOUT_STEPS = 8
 MAX_BYTES = 16384
 MAX_ASSET_BYTES = 536_870_912
 MIN_LIFETIME = 3600            # one hour
@@ -189,7 +192,8 @@ def parse(data):
     r = _Reader(data)
     if r.take(8) != MAGIC:
         raise ManifestError("not a release manifest (wrong magic)")
-    if r.u16() != FORMAT_VERSION:
+    fmt = r.u16()
+    if fmt not in FORMAT_VERSIONS:
         raise ManifestError("unknown manifest format version")
     if r.text(1) != "qubiqoin":
         raise ManifestError("manifest of another project")
@@ -244,8 +248,9 @@ def parse(data):
         if not 1 <= length <= MAX_ASSET_BYTES:
             raise ManifestError("an asset length is out of range")
         assets.append({"platform": platform, "name": name, "length": length, "sha256": r.take(32).hex(), "sha3_256": r.take(32).hex()})
+    rollout = _read_rollout(r, created + lifetime) if fmt == 4 else None
     if r.at != len(data):
-        raise ManifestError("bytes after the last asset")
+        raise ManifestError("bytes after the last field")
     try:
         date = datetime.datetime.fromtimestamp(created, datetime.timezone.utc).date().isoformat()
         expires_date = datetime.datetime.fromtimestamp(created + lifetime, datetime.timezone.utc).date().isoformat()
@@ -254,7 +259,30 @@ def parse(data):
     return {"network": NETWORKS[network], "product": PRODUCTS[product], "channel": CHANNELS[channel], "version": version,
             "min_supported": min_supported, "sequence": sequence, "created": created, "lifetime": lifetime,
             "expires": created + lifetime, "date": date, "expires_date": expires_date, "mandatory": bool(mandatory),
-            "notes_url": notes_url, "assets": assets}
+            "notes_url": notes_url, "assets": assets, "format": fmt, "rollout": rollout}
+
+
+def _read_rollout(r, expires):
+    """Format 4: the rollout after the last asset (section 3 of the specification)."""
+    state = r.u8()
+    if state == 2:
+        return {"state": "halted"}
+    if state != 1:
+        raise ManifestError("unknown rollout state")
+    start, count = r.u64(), r.u8()
+    if not 1 <= count <= MAX_ROLLOUT_STEPS:
+        raise ManifestError("a staged rollout has 1 to 8 steps")
+    steps = [(r.u32(), r.u16()) for _ in range(count)]
+    for i, (offset, share) in enumerate(steps):
+        if not 1 <= share <= ROLLOUT_ALL:
+            raise ManifestError("a rollout share is 1 to 10000")
+        if offset > MAX_LIFETIME:
+            raise ManifestError("a rollout offset is at most 90 days")
+        if i and (steps[i - 1][0] >= offset or steps[i - 1][1] >= share):
+            raise ManifestError("rollout steps are not strictly ascending")
+    if start > expires:
+        raise ManifestError("the rollout starts after the manifest expires")
+    return {"state": "staged", "start": start, "steps": steps}
 
 
 def encode(m):
@@ -266,12 +294,18 @@ def encode(m):
     network = {v: k for k, v in NETWORKS.items()}[m["network"]]
     product = {v: k for k, v in PRODUCTS.items()}[m.get("product", "wallet")]
     channel = {v: k for k, v in CHANNELS.items()}[m.get("channel", "beta" if "-" in m["version"] else "stable")]
-    out = (MAGIC + struct.pack("<H", FORMAT_VERSION) + text("qubiqoin", 1) + bytes([network, product, channel])
+    rollout = m.get("rollout")
+    out = (MAGIC + struct.pack("<H", 4 if rollout else 3) + text("qubiqoin", 1) + bytes([network, product, channel])
            + text(m["version"], 1) + text(m["min_supported"], 1))
     out += (struct.pack("<QQI", m["sequence"], m["created"], m.get("lifetime", DEFAULT_LIFETIME))
             + bytes([1 if m["mandatory"] else 0]) + text(m["notes_url"], 2) + bytes([len(m["assets"])]))
     for a in m["assets"]:
         out += bytes([a["platform"]]) + text(a["name"], 1) + struct.pack("<Q", a["length"]) + bytes.fromhex(a["sha256"]) + bytes.fromhex(a["sha3_256"])
+    if rollout and rollout["state"] == "halted":
+        out += bytes([2])
+    elif rollout:
+        out += bytes([1]) + struct.pack("<QB", rollout["start"], len(rollout["steps"]))
+        out += b"".join(struct.pack("<IH", offset, share) for offset, share in rollout["steps"])
     return out
 
 

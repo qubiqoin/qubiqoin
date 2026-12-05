@@ -8,13 +8,14 @@
 //! implementation.
 //!
 //! The encoding is canonical: there is exactly one byte string for a given
-//! manifest, [`Manifest::parse`] accepts only that byte string, and
-//! `encode(parse(bytes)) == bytes` for everything `parse` accepts. Integers
-//! are little-endian. Text is UTF-8 (in practice ASCII) with a length prefix.
+//! manifest document, [`ManifestDocument::parse`] accepts only that byte
+//! string, and `encode(parse(bytes)) == bytes` for everything `parse`
+//! accepts. Integers are little-endian. Text is UTF-8 (in practice ASCII)
+//! with a length prefix.
 //!
 //! ```text
 //! magic            8 bytes   "QBQMANIF"
-//! format_version   u16       3
+//! format_version   u16       3 or 4
 //! project_id       u8 n, n bytes            "qubiqoin"
 //! network          u8        1 mainnet, 2 testnet, 3 devnet
 //! product          u8        1 wallet (the only product)
@@ -34,7 +35,20 @@
 //!   length         u64       1..=MAX_ASSET_LEN
 //!   sha256         32 bytes
 //!   sha3_256       32 bytes
+//! format 4 only, the rollout ([`Rollout`]):
+//!   rollout_state  u8        1 staged, 2 halted
+//!   staged only:
+//!     rollout_start u64      Unix seconds the step offsets count from
+//!     step_count    u8       1..=8
+//!     step_count times, offsets and shares strictly ascending:
+//!       offset      u32      seconds after rollout_start, at most MAX_LIFETIME
+//!       share       u16      installations per ten thousand, 1..=10000
 //! ```
+//!
+//! A format-3 manifest has no rollout field. It is still read, and it is
+//! released to every installation at once, as it always was
+//! ([`ManifestDocument::schedule`]). `qubiqoin-release manifest` writes
+//! format 4 only.
 
 use crate::url::HttpsUrl;
 use crate::version::{Version, VersionError};
@@ -48,10 +62,17 @@ pub const MAGIC: [u8; 8] = *b"QBQMANIF";
 /// First eight bytes of a key record ([`crate::rotation`]). The manifest
 /// parser refuses them.
 pub const ROTATION_MAGIC: [u8; 8] = *b"QBQROTAT";
-/// The only manifest format this code reads and writes. Format 1 had no
-/// lifetime, format 2 no product and channel; neither was ever signed by a
-/// production key and both are refused.
-pub const FORMAT_VERSION: u16 = 3;
+/// The newest manifest format: format 3 followed by a rollout ([`Rollout`]).
+/// It is what `qubiqoin-release manifest` writes. Format 1 had no lifetime,
+/// format 2 no product and channel; neither was ever signed by a production
+/// key and both are refused.
+pub const FORMAT_VERSION: u16 = 4;
+/// The format without a rollout. Still read; [`Manifest::encode`] writes it.
+pub const FORMAT_3: u16 = 3;
+/// A share of all installations, in parts per ten thousand: everybody.
+pub const ROLLOUT_ALL: u16 = 10_000;
+/// Most steps in a staged rollout.
+pub const MAX_ROLLOUT_STEPS: usize = 8;
 /// Shortest lifetime of a manifest, in seconds: one hour.
 pub const MIN_LIFETIME: u32 = 3600;
 /// Longest lifetime of a manifest, in seconds: 90 days. A manifest cannot be
@@ -344,7 +365,7 @@ pub enum ManifestError {
     Truncated,
     #[error("not a QUBIQOIN release manifest")]
     BadMagic,
-    #[error("manifest format {0} is not supported (this build reads format {FORMAT_VERSION})")]
+    #[error("manifest format {0} is not supported (this build reads formats 3 and 4)")]
     UnsupportedFormat(u16),
     #[error("manifest is for another project")]
     WrongProject,
@@ -403,8 +424,248 @@ pub enum ManifestError {
     Lifetime,
     #[error("an asset is empty or longer than {MAX_ASSET_LEN} bytes")]
     AssetLength,
+    #[error("rollout: {0}")]
+    Rollout(RolloutError),
     #[error("manifest has bytes after its last field")]
     TrailingBytes,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum RolloutError {
+    #[error("the rollout state must be 1 (staged) or 2 (halted), not {0}")]
+    State(u8),
+    #[error("a staged rollout has between 1 and {MAX_ROLLOUT_STEPS} steps")]
+    StepCount,
+    #[error("the steps must be in strictly ascending order of offset and of share")]
+    Order,
+    #[error("a share is between 1 and {ROLLOUT_ALL} installations per ten thousand")]
+    Share,
+    #[error("a step offset is at most {MAX_LIFETIME} seconds")]
+    Offset,
+    #[error("the rollout starts after the manifest expires")]
+    StartAfterExpiry,
+}
+
+/// One step of a staged rollout: from `start + offset` on, installations
+/// whose rollout bucket (0..10000, `crate::rollout::bucket`) is below
+/// `share` may install the release.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RolloutStep {
+    /// Seconds after the start of the rollout.
+    pub offset: u32,
+    /// Installations per ten thousand, 1..=[`ROLLOUT_ALL`].
+    pub share: u16,
+}
+
+/// Who may install a release when: the signed rollout of a format-4
+/// manifest. It bounds how many installations a defective release reaches
+/// before its publisher can halt it; it does not decide what is accepted
+/// (that is the signature and the rules of section 7 of the specification).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Rollout {
+    /// A share of the installations that grows in steps. Before the first
+    /// step nobody installs; after the last, its share does, so a schedule
+    /// that ends below [`ROLLOUT_ALL`] holds the rollout at that share.
+    Staged {
+        /// Unix seconds the offsets count from.
+        start: u64,
+        steps: Vec<RolloutStep>,
+    },
+    /// The publisher stopped the rollout: an installation that has not
+    /// installed this release does not install it. One that has keeps it.
+    Halted,
+}
+
+const fn step(offset: u32, share: u16) -> RolloutStep {
+    RolloutStep { offset, share }
+}
+
+/// The rollout `qubiqoin-release manifest` writes for a release that is not
+/// mandatory: 1 % at once, 5 % after one hour, 10 % after two, 25 % after
+/// four, 50 % after eight and everybody after twelve hours.
+pub const STANDARD_ROLLOUT: [RolloutStep; 6] = [
+    step(0, 100),
+    step(3600, 500),
+    step(2 * 3600, 1000),
+    step(4 * 3600, 2500),
+    step(8 * 3600, 5000),
+    step(12 * 3600, ROLLOUT_ALL),
+];
+
+/// The rollout `qubiqoin-release manifest` writes for a mandatory release:
+/// 5 % at once, 10 % after 15 minutes, 25 % after 30, 50 % after one hour
+/// and everybody after two hours.
+pub const MANDATORY_ROLLOUT: [RolloutStep; 5] = [
+    step(0, 500),
+    step(15 * 60, 1000),
+    step(30 * 60, 2500),
+    step(3600, 5000),
+    step(2 * 3600, ROLLOUT_ALL),
+];
+
+impl Rollout {
+    /// Everybody from `start` on: one step of [`ROLLOUT_ALL`] at offset 0.
+    pub fn immediate(start: u64) -> Self {
+        Rollout::Staged {
+            start,
+            steps: vec![step(0, ROLLOUT_ALL)],
+        }
+    }
+
+    /// [`STANDARD_ROLLOUT`] or [`MANDATORY_ROLLOUT`] from `start` on.
+    pub fn standard(start: u64, mandatory: bool) -> Self {
+        let steps: &[RolloutStep] = if mandatory {
+            &MANDATORY_ROLLOUT
+        } else {
+            &STANDARD_ROLLOUT
+        };
+        Rollout::Staged {
+            start,
+            steps: steps.to_vec(),
+        }
+    }
+
+    pub fn is_halted(&self) -> bool {
+        matches!(self, Rollout::Halted)
+    }
+
+    /// The share of installations (per ten thousand) that may install at
+    /// `now`, Unix seconds: that of the last step whose time has come, 0
+    /// before the first step and when halted.
+    pub fn share_at(&self, now: u64) -> u16 {
+        match self {
+            Rollout::Halted => 0,
+            Rollout::Staged { start, steps } => steps
+                .iter()
+                .take_while(|s| start.saturating_add(u64::from(s.offset)) <= now)
+                .last()
+                .map_or(0, |s| s.share),
+        }
+    }
+
+    /// From when an installation in `bucket` (0..10000) may install: the
+    /// time of the first step whose share is above the bucket. `None`: never
+    /// under this rollout (halted, or held at a share at or below the
+    /// bucket).
+    pub fn admits_from(&self, bucket: u16) -> Option<u64> {
+        match self {
+            Rollout::Halted => None,
+            Rollout::Staged { start, steps } => steps
+                .iter()
+                .find(|s| bucket < s.share)
+                .map(|s| start.saturating_add(u64::from(s.offset))),
+        }
+    }
+
+    /// When the share reaches [`ROLLOUT_ALL`]; `None` if it never does.
+    pub fn complete_at(&self) -> Option<u64> {
+        self.admits_from(ROLLOUT_ALL - 1)
+    }
+
+    /// The rules of a format-4 rollout for a manifest that expires at
+    /// `expires`.
+    pub fn validate(&self, expires: u64) -> Result<(), RolloutError> {
+        let Rollout::Staged { start, steps } = self else {
+            return Ok(());
+        };
+        if steps.is_empty() || steps.len() > MAX_ROLLOUT_STEPS {
+            return Err(RolloutError::StepCount);
+        }
+        for (i, s) in steps.iter().enumerate() {
+            if s.share == 0 || s.share > ROLLOUT_ALL {
+                return Err(RolloutError::Share);
+            }
+            if s.offset > MAX_LIFETIME {
+                return Err(RolloutError::Offset);
+            }
+            if i > 0 && (steps[i - 1].offset >= s.offset || steps[i - 1].share >= s.share) {
+                return Err(RolloutError::Order);
+            }
+        }
+        if *start > expires {
+            return Err(RolloutError::StartAfterExpiry);
+        }
+        Ok(())
+    }
+
+    fn encode_into(&self, out: &mut Vec<u8>) {
+        match self {
+            Rollout::Staged { start, steps } => {
+                out.push(1);
+                out.extend_from_slice(&start.to_le_bytes());
+                out.push(steps.len().min(u8::MAX as usize) as u8);
+                for s in steps {
+                    out.extend_from_slice(&s.offset.to_le_bytes());
+                    out.extend_from_slice(&s.share.to_le_bytes());
+                }
+            }
+            Rollout::Halted => out.push(2),
+        }
+    }
+
+    fn read(r: &mut Reader<'_>) -> Result<Self, ManifestError> {
+        match r.u8()? {
+            1 => {
+                let start = r.u64()?;
+                let count = r.u8()? as usize;
+                if count == 0 || count > MAX_ROLLOUT_STEPS {
+                    return Err(ManifestError::Rollout(RolloutError::StepCount));
+                }
+                let mut steps = Vec::with_capacity(count);
+                for _ in 0..count {
+                    steps.push(RolloutStep {
+                        offset: r.u32()?,
+                        share: r.u16()?,
+                    });
+                }
+                Ok(Rollout::Staged { start, steps })
+            }
+            2 => Ok(Rollout::Halted),
+            other => Err(ManifestError::Rollout(RolloutError::State(other))),
+        }
+    }
+}
+
+impl fmt::Display for Rollout {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Rollout::Halted => f.write_str("halted"),
+            Rollout::Staged { start, steps } => {
+                write!(f, "from {}:", crate::clock::utc_text(*start))?;
+                for (i, s) in steps.iter().enumerate() {
+                    let sep = if i == 0 { " " } else { ", " };
+                    write!(
+                        f,
+                        "{sep}{} after {}",
+                        share_text(s.share),
+                        offset_text(s.offset)
+                    )?;
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+/// A share per ten thousand as a percentage: `1 %`, `0.5 %`, `100 %`.
+pub fn share_text(share: u16) -> String {
+    let (whole, part) = (share / 100, share % 100);
+    match part {
+        0 => format!("{whole} %"),
+        p if p % 10 == 0 => format!("{whole}.{} %", p / 10),
+        p => format!("{whole}.{p:02} %"),
+    }
+}
+
+/// Seconds as the shortest exact text: `0 s`, `15 min`, `2 h`, `3 d`, `90 s`.
+pub fn offset_text(offset: u32) -> String {
+    match offset {
+        0 => "0 s".to_string(),
+        o if o % 86_400 == 0 => format!("{} d", o / 86_400),
+        o if o % 3600 == 0 => format!("{} h", o / 3600),
+        o if o % 60 == 0 => format!("{} min", o / 60),
+        o => format!("{o} s"),
+    }
 }
 
 /// One downloadable file of a release.
@@ -594,10 +855,128 @@ impl Manifest {
         Ok(())
     }
 
+    /// The canonical bytes of this manifest in format 3, without a rollout:
+    /// a release for every installation at once. `qubiqoin-release` writes
+    /// format 4 ([`ManifestDocument::encode`]).
+    pub fn encode(&self) -> Result<Vec<u8>, ManifestError> {
+        ManifestDocument::encode_parts(self, None)
+    }
+
+    /// The format-3 encoding without any validation. Only for building
+    /// deliberately invalid manifests in tests.
+    #[cfg(test)]
+    pub(crate) fn encode_unchecked(&self) -> Vec<u8> {
+        encode_unchecked(self, None)
+    }
+
+    /// The release part of manifest bytes of either format
+    /// ([`ManifestDocument::parse`]); a format-4 rollout is checked and left
+    /// out. The updater reads the whole document.
+    pub fn parse(bytes: &[u8]) -> Result<Self, ManifestError> {
+        ManifestDocument::parse(bytes).map(|d| d.manifest)
+    }
+}
+
+/// The encoding of `manifest` with `rollout` (format 4) or without (format
+/// 3), without any validation.
+fn encode_unchecked(manifest: &Manifest, rollout: Option<&Rollout>) -> Vec<u8> {
+    let format = if rollout.is_some() {
+        FORMAT_VERSION
+    } else {
+        FORMAT_3
+    };
+    let mut out = Vec::with_capacity(512);
+    out.extend_from_slice(&MAGIC);
+    out.extend_from_slice(&format.to_le_bytes());
+    put_text8(&mut out, PROJECT_ID);
+    out.push(manifest.network.id());
+    out.push(manifest.product().id());
+    out.push(manifest.channel().id());
+    put_text8(&mut out, &manifest.version.to_string());
+    put_text8(&mut out, &manifest.min_supported.to_string());
+    out.extend_from_slice(&manifest.sequence.to_le_bytes());
+    out.extend_from_slice(&manifest.created.to_le_bytes());
+    out.extend_from_slice(&manifest.lifetime.to_le_bytes());
+    out.push(manifest.mandatory as u8);
+    let notes = &manifest.notes_url.as_bytes()[..manifest.notes_url.len().min(u16::MAX as usize)];
+    out.extend_from_slice(&(notes.len() as u16).to_le_bytes());
+    out.extend_from_slice(notes);
+    out.push(manifest.assets.len().min(u8::MAX as usize) as u8);
+    for asset in &manifest.assets {
+        out.push(asset.platform.id());
+        put_text8(&mut out, &asset.name);
+        out.extend_from_slice(&asset.length.to_le_bytes());
+        out.extend_from_slice(&asset.sha256);
+        out.extend_from_slice(&asset.sha3_256);
+    }
+    if let Some(rollout) = rollout {
+        rollout.encode_into(&mut out);
+    }
+    out
+}
+
+/// A whole manifest file: the release it describes and, in format 4, its
+/// rollout. This is what the release key signs and the updater reads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ManifestDocument {
+    pub manifest: Manifest,
+    /// `None`: a format-3 manifest.
+    pub rollout: Option<Rollout>,
+}
+
+impl ManifestDocument {
+    /// A format-4 document.
+    pub fn new(manifest: Manifest, rollout: Rollout) -> Self {
+        Self {
+            manifest,
+            rollout: Some(rollout),
+        }
+    }
+
+    /// 3 or 4.
+    pub fn format(&self) -> u16 {
+        if self.rollout.is_some() {
+            FORMAT_VERSION
+        } else {
+            FORMAT_3
+        }
+    }
+
+    /// The rollout installations follow: the signed one, or for a format-3
+    /// manifest everybody from its issue time on, as format 3 always meant.
+    pub fn schedule(&self) -> Rollout {
+        self.rollout
+            .clone()
+            .unwrap_or_else(|| Rollout::immediate(self.manifest.created))
+    }
+
+    /// Checks every rule of the format that is not implied by the types.
+    pub fn validate(&self) -> Result<(), ManifestError> {
+        self.manifest.validate()?;
+        if let Some(rollout) = &self.rollout {
+            rollout
+                .validate(self.manifest.expires())
+                .map_err(ManifestError::Rollout)?;
+        }
+        Ok(())
+    }
+
     /// The canonical bytes: what is signed, published and verified.
     pub fn encode(&self) -> Result<Vec<u8>, ManifestError> {
-        self.validate()?;
-        let out = self.encode_unchecked();
+        Self::encode_parts(&self.manifest, self.rollout.as_ref())
+    }
+
+    fn encode_parts(
+        manifest: &Manifest,
+        rollout: Option<&Rollout>,
+    ) -> Result<Vec<u8>, ManifestError> {
+        manifest.validate()?;
+        if let Some(rollout) = rollout {
+            rollout
+                .validate(manifest.expires())
+                .map_err(ManifestError::Rollout)?;
+        }
+        let out = encode_unchecked(manifest, rollout);
         if out.len() > MAX_MANIFEST_LEN {
             return Err(ManifestError::TooLarge);
         }
@@ -606,35 +985,12 @@ impl Manifest {
 
     /// The encoding without any validation. Only for building deliberately
     /// invalid manifests in tests.
+    #[cfg(test)]
     pub(crate) fn encode_unchecked(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(512);
-        out.extend_from_slice(&MAGIC);
-        out.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
-        put_text8(&mut out, PROJECT_ID);
-        out.push(self.network.id());
-        out.push(self.product().id());
-        out.push(self.channel().id());
-        put_text8(&mut out, &self.version.to_string());
-        put_text8(&mut out, &self.min_supported.to_string());
-        out.extend_from_slice(&self.sequence.to_le_bytes());
-        out.extend_from_slice(&self.created.to_le_bytes());
-        out.extend_from_slice(&self.lifetime.to_le_bytes());
-        out.push(self.mandatory as u8);
-        let notes = &self.notes_url.as_bytes()[..self.notes_url.len().min(u16::MAX as usize)];
-        out.extend_from_slice(&(notes.len() as u16).to_le_bytes());
-        out.extend_from_slice(notes);
-        out.push(self.assets.len().min(u8::MAX as usize) as u8);
-        for asset in &self.assets {
-            out.push(asset.platform.id());
-            put_text8(&mut out, &asset.name);
-            out.extend_from_slice(&asset.length.to_le_bytes());
-            out.extend_from_slice(&asset.sha256);
-            out.extend_from_slice(&asset.sha3_256);
-        }
-        out
+        encode_unchecked(&self.manifest, self.rollout.as_ref())
     }
 
-    /// Parses canonical manifest bytes.
+    /// Parses canonical manifest bytes of format 3 or 4.
     ///
     /// The order of the checks is part of the contract: length, magic, format
     /// version, project identifier, and only then the remaining fields. A
@@ -652,7 +1008,7 @@ impl Manifest {
             return Err(ManifestError::BadMagic);
         }
         let format = r.u16()?;
-        if format != FORMAT_VERSION {
+        if format != FORMAT_3 && format != FORMAT_VERSION {
             return Err(ManifestError::UnsupportedFormat(format));
         }
         if r.text8("project_id")? != PROJECT_ID {
@@ -701,22 +1057,30 @@ impl Manifest {
                 sha3_256: r.hash()?,
             });
         }
+        let rollout = if format == FORMAT_VERSION {
+            Some(Rollout::read(&mut r)?)
+        } else {
+            None
+        };
         if !r.rest.is_empty() {
             return Err(ManifestError::TrailingBytes);
         }
-        let manifest = Self {
-            network,
-            version,
-            min_supported,
-            sequence,
-            created,
-            lifetime,
-            mandatory,
-            notes_url,
-            assets,
+        let document = Self {
+            manifest: Manifest {
+                network,
+                version,
+                min_supported,
+                sequence,
+                created,
+                lifetime,
+                mandatory,
+                notes_url,
+                assets,
+            },
+            rollout,
         };
-        manifest.validate()?;
-        Ok(manifest)
+        document.validate()?;
+        Ok(document)
     }
 }
 
@@ -807,6 +1171,213 @@ mod tests {
             (m.product(), m.channel()),
             (Product::Wallet, Channel::Stable)
         );
+    }
+
+    /// The format-4 example of the specification: the format-3 example with
+    /// format byte 4 and a rollout after the last asset.
+    #[test]
+    fn format_4_is_format_3_with_the_documented_rollout_bytes() {
+        let m = Manifest {
+            assets: vec![asset(
+                Platform::LinuxX64Deb,
+                "qubiqoin_1.2.3_amd64.deb",
+                0xab,
+            )],
+            ..sample()
+        };
+        let format_3 = m.encode().unwrap();
+        let staged = ManifestDocument::new(
+            m.clone(),
+            Rollout::Staged {
+                start: 1_800_000_000,
+                steps: vec![step(0, 100), step(3600, 2500), step(7200, ROLLOUT_ALL)],
+            },
+        );
+        let bytes = staged.encode().unwrap();
+        let mut want = format_3.clone();
+        want[8] = 4;
+        want.push(1);
+        want.extend_from_slice(&[0x00, 0xd2, 0x49, 0x6b, 0, 0, 0, 0]);
+        want.push(3);
+        want.extend_from_slice(&[0, 0, 0, 0, 0x64, 0x00]);
+        want.extend_from_slice(&[0x10, 0x0e, 0, 0, 0xc4, 0x09]);
+        want.extend_from_slice(&[0x20, 0x1c, 0, 0, 0x10, 0x27]);
+        assert_eq!(bytes, want);
+        assert_eq!(bytes.len(), 219);
+        assert_eq!(ManifestDocument::parse(&bytes).unwrap(), staged);
+        assert_eq!(staged.format(), 4);
+        // The release part alone is the same either way.
+        assert_eq!(Manifest::parse(&bytes).unwrap(), m);
+        let halted = ManifestDocument::new(m.clone(), Rollout::Halted);
+        let bytes = halted.encode().unwrap();
+        let mut want = format_3.clone();
+        want[8] = 4;
+        want.push(2);
+        assert_eq!(bytes, want);
+        assert_eq!(bytes.len(), 192);
+        assert_eq!(ManifestDocument::parse(&bytes).unwrap(), halted);
+        // A format-3 manifest reads as a document without a rollout, for
+        // everybody from its issue time on.
+        let old = ManifestDocument::parse(&format_3).unwrap();
+        assert_eq!(old.rollout, None);
+        assert_eq!(old.format(), 3);
+        assert_eq!(old.schedule(), Rollout::immediate(m.created));
+        assert_eq!(old.encode().unwrap(), format_3);
+    }
+
+    #[test]
+    fn rollout_rules() {
+        let m = sample();
+        let expires = m.expires();
+        let check = |rollout: Rollout, want: RolloutError| {
+            let doc = ManifestDocument::new(m.clone(), rollout);
+            assert_eq!(doc.encode(), Err(ManifestError::Rollout(want)));
+            assert_eq!(
+                ManifestDocument::parse(&doc.encode_unchecked()),
+                Err(ManifestError::Rollout(want))
+            );
+        };
+        let staged = |start: u64, steps: Vec<RolloutStep>| Rollout::Staged { start, steps };
+        check(staged(m.created, vec![]), RolloutError::StepCount);
+        check(
+            staged(m.created, (1..=9).map(|i| step(i, i as u16)).collect()),
+            RolloutError::StepCount,
+        );
+        check(staged(m.created, vec![step(0, 0)]), RolloutError::Share);
+        check(
+            staged(m.created, vec![step(0, ROLLOUT_ALL + 1)]),
+            RolloutError::Share,
+        );
+        check(
+            staged(m.created, vec![step(0, 10), step(0, 20)]),
+            RolloutError::Order,
+        );
+        check(
+            staged(m.created, vec![step(0, 20), step(60, 20)]),
+            RolloutError::Order,
+        );
+        check(
+            staged(m.created, vec![step(60, 20), step(0, 30)]),
+            RolloutError::Order,
+        );
+        check(
+            staged(m.created, vec![step(MAX_LIFETIME + 1, 20)]),
+            RolloutError::Offset,
+        );
+        check(
+            staged(expires + 1, vec![step(0, ROLLOUT_ALL)]),
+            RolloutError::StartAfterExpiry,
+        );
+        // At the limits.
+        for good in [
+            staged(expires, vec![step(MAX_LIFETIME, ROLLOUT_ALL)]),
+            staged(0, (1..=8).map(|i| step(i, i as u16)).collect()),
+            staged(m.created, vec![step(0, 1)]),
+            Rollout::standard(m.created, false),
+            Rollout::standard(m.created, true),
+            Rollout::Halted,
+        ] {
+            let doc = ManifestDocument::new(m.clone(), good);
+            assert_eq!(
+                ManifestDocument::parse(&doc.encode().unwrap()).unwrap(),
+                doc
+            );
+        }
+        // Unknown state bytes, and a step count of 0 or 9 in the bytes.
+        let bytes = ManifestDocument::new(m.clone(), Rollout::immediate(m.created))
+            .encode()
+            .unwrap();
+        let state_at = bytes.len() - 1 - 8 - 1 - 6;
+        assert_eq!(bytes[state_at], 1);
+        for (at, value, want) in [
+            (state_at, 0, RolloutError::State(0)),
+            (state_at, 3, RolloutError::State(3)),
+            (state_at + 9, 0, RolloutError::StepCount),
+            (state_at + 9, 9, RolloutError::StepCount),
+        ] {
+            let mut changed = bytes.clone();
+            changed[at] = value;
+            assert_eq!(
+                ManifestDocument::parse(&changed),
+                Err(ManifestError::Rollout(want))
+            );
+        }
+        // Every cut and every extension is refused.
+        for len in 0..bytes.len() {
+            assert!(ManifestDocument::parse(&bytes[..len]).is_err(), "{len}");
+        }
+        let mut long = bytes.clone();
+        long.push(0);
+        assert_eq!(
+            ManifestDocument::parse(&long),
+            Err(ManifestError::TrailingBytes)
+        );
+        let mut halted = ManifestDocument::new(m.clone(), Rollout::Halted)
+            .encode()
+            .unwrap();
+        halted.push(0);
+        assert_eq!(
+            ManifestDocument::parse(&halted),
+            Err(ManifestError::TrailingBytes)
+        );
+    }
+
+    #[test]
+    fn who_may_install_when() {
+        let start = 1_800_000_000;
+        let r = Rollout::standard(start, false);
+        let h = 3600;
+        assert_eq!(r.share_at(start - 1), 0);
+        assert_eq!(r.share_at(start), 100);
+        assert_eq!(r.share_at(start + h - 1), 100);
+        assert_eq!(r.share_at(start + h), 500);
+        assert_eq!(r.share_at(start + 12 * h - 1), 5000);
+        assert_eq!(r.share_at(start + 12 * h), ROLLOUT_ALL);
+        assert_eq!(r.share_at(u64::MAX), ROLLOUT_ALL);
+        assert_eq!(r.admits_from(0), Some(start));
+        assert_eq!(r.admits_from(99), Some(start));
+        assert_eq!(r.admits_from(100), Some(start + h));
+        assert_eq!(r.admits_from(4999), Some(start + 8 * h));
+        assert_eq!(r.admits_from(9999), Some(start + 12 * h));
+        assert_eq!(r.complete_at(), Some(start + 12 * h));
+        let m = Rollout::standard(start, true);
+        assert_eq!(m.share_at(start), 500);
+        assert_eq!(m.complete_at(), Some(start + 2 * h));
+        // Mandatory ramps faster, but neither default is all at once.
+        for t in (0..=12 * 4).map(|q| start + q * 900) {
+            assert!(m.share_at(t) >= r.share_at(t), "{t}");
+        }
+        assert!(m.share_at(start) < ROLLOUT_ALL && r.share_at(start) < ROLLOUT_ALL);
+        assert_eq!(Rollout::immediate(start).share_at(start), ROLLOUT_ALL);
+        assert_eq!(Rollout::immediate(start).admits_from(9999), Some(start));
+        // Held at a quarter: the rest never, under this schedule.
+        let held = Rollout::Staged {
+            start,
+            steps: vec![step(0, 100), step(h as u32, 2500)],
+        };
+        assert_eq!(held.admits_from(2499), Some(start + h));
+        assert_eq!(held.admits_from(2500), None);
+        assert_eq!(held.complete_at(), None);
+        // Halted: nobody, ever.
+        assert_eq!(Rollout::Halted.share_at(u64::MAX), 0);
+        assert_eq!(Rollout::Halted.admits_from(0), None);
+        // A start near the end of time does not overflow.
+        let late = Rollout::Staged {
+            start: u64::MAX - 10,
+            steps: vec![step(0, 1), step(MAX_LIFETIME, ROLLOUT_ALL)],
+        };
+        assert_eq!(late.admits_from(9999), Some(u64::MAX));
+        assert_eq!(late.share_at(u64::MAX), ROLLOUT_ALL);
+        assert_eq!(
+            r.to_string(),
+            "from 2027-01-15 08:00 UTC: 1 % after 0 s, 5 % after 1 h, 10 % after 2 h, 25 % after 4 h, \
+             50 % after 8 h, 100 % after 12 h"
+        );
+        assert_eq!(share_text(5), "0.05 %");
+        assert_eq!(share_text(50), "0.5 %");
+        assert_eq!(offset_text(90), "90 s");
+        assert_eq!(offset_text(900), "15 min");
+        assert_eq!(offset_text(3 * 86_400), "3 d");
     }
 
     /// Product and channel are signed bytes at offsets 20 and 21. The channel
@@ -934,11 +1505,11 @@ mod tests {
         assert_eq!(Manifest::parse(&rotation), Err(ManifestError::BadMagic));
         // An unknown format is refused even when everything after it is garbage.
         let mut future = bytes.clone();
-        future[8] = 4;
+        future[8] = 5;
         future.truncate(12);
         assert_eq!(
             Manifest::parse(&future),
-            Err(ManifestError::UnsupportedFormat(4))
+            Err(ManifestError::UnsupportedFormat(5))
         );
         // Format 1 (no lifetime) and format 2 (no product and channel) are
         // not read as format 3.

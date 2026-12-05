@@ -10,8 +10,10 @@
 //! qubiqoin-release manifest --version <semver> --network <mainnet|testnet|devnet>
 //!                           --mandatory <true|false> --notes-url <url>
 //!                           --min-supported <semver> --sequence <n>
-//!                           [--lifetime-days <1..90>] --out <file>
-//!                           <asset files...>
+//!                           [--lifetime-days <1..90>]
+//!                           [--rollout <default|immediate|steps>]
+//!                           [--rollout-start <unix seconds>] [--halt]
+//!                           --out <file> <asset files...>
 //! qubiqoin-release sign --secret <file|-> --manifest <file> --out <sig file>
 //!                       [--log <file>]
 //! qubiqoin-release verify --public <file> --manifest <file> --sig <sig file>

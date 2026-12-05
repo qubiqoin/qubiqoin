@@ -79,6 +79,7 @@ fn agent_config(program: PathBuf) -> AgentConfig {
     AgentConfig {
         mode: Mode::Install,
         interval: Some(qubiqoin_update::schedule::CHECK_INTERVAL),
+        first_in_rollouts: false,
         network: qubiqoin_core::Network::Devnet,
         data_dir: program.parent().unwrap().join("data"),
         program,
@@ -182,6 +183,7 @@ fn a_build_without_a_release_key_checks_nothing_and_replaces_nothing() {
             state_dir: &state,
             program: &program,
             with_miner: true,
+            now: 1_800_000_000,
         },
         &FakeProber::default(),
     );
@@ -193,13 +195,47 @@ fn a_build_without_a_release_key_checks_nothing_and_replaces_nothing() {
     assert!(!state.exists(), "nothing was written");
 }
 
+/// QBQ-A2-2: a failure is retried after one hour and after six; only the
+/// third failure of one manifest holds it, for seven days, and a newer
+/// manifest (a re-issue included) or a success ends that at once. A
+/// mandatory release is tried again every six hours, whatever happened.
 #[test]
-fn a_failed_version_is_remembered_and_only_that_one() {
+fn a_failed_attempt_is_retried_and_held_only_for_a_while() {
     let dir = tempfile::tempdir().unwrap();
-    assert_eq!(failed_version(dir.path()), None);
+    let state = dir.path();
+    assert_eq!(Failures::load(state), None);
     let v = Version::parse("9.0.0").unwrap();
-    record_failed_version(dir.path(), &v);
-    assert_eq!(failed_version(dir.path()), Some(v));
+    let (m1, m2) = ([1u8; 32], [2u8; 32]);
+    let t0 = 1_800_000_000u64;
+    let h = 3600;
+    let f = Failures::record(state, &v, m1, t0);
+    assert_eq!((f.count, f.last), (1, t0));
+    assert_eq!(Failures::load(state), Some(f.clone()));
+    assert_eq!(f.holds(&v, m1, false, t0), Some(t0 + h));
+    assert_eq!(f.holds(&v, m1, false, t0 + h), None);
+    let f = Failures::record(state, &v, m1, t0 + h);
+    assert_eq!(f.holds(&v, m1, false, t0 + h), Some(t0 + 7 * h));
+    let f = Failures::record(state, &v, m1, t0 + 7 * h);
+    assert_eq!(f.count, 3);
+    let held = f.holds(&v, m1, false, t0 + 7 * h).unwrap();
+    assert_eq!(held, t0 + 7 * h + 7 * 86_400);
+    assert_eq!(f.holds(&v, m1, false, held), None, "the hold expires");
+    // A newer manifest, another version: not held. Mandatory: six hours.
+    assert_eq!(f.holds(&v, m2, false, t0 + 7 * h), None);
+    assert_eq!(
+        f.holds(&Version::parse("9.0.1").unwrap(), m1, false, t0),
+        None
+    );
+    assert_eq!(f.holds(&v, m1, true, t0 + 7 * h), Some(t0 + 13 * h));
+    // Another manifest starts the count again.
+    assert_eq!(Failures::record(state, &v, m2, t0 + 8 * h).count, 1);
+    // The file of earlier builds: one failure, long ago.
+    std::fs::write(state.join(FAILED_VERSION_FILE), "9.0.0\n").unwrap();
+    let old = Failures::load(state).unwrap();
+    assert_eq!((old.count, old.last, old.manifest), (1, 0, None));
+    assert_eq!(old.holds(&v, m1, false, t0), None);
+    Failures::clear(state);
+    assert_eq!(Failures::load(state), None);
 }
 
 /// A prober that records what it was given and answers as told.
@@ -250,6 +286,8 @@ mod with_the_test_key {
     #[derive(Default)]
     struct FakeControl {
         restarts: Mutex<Vec<String>>,
+        /// The service keeps its main process across a restart.
+        same_pid: bool,
     }
 
     impl ServiceControl for FakeControl {
@@ -259,6 +297,10 @@ mod with_the_test_key {
         fn restart(&self, unit: &str) -> Result<(), String> {
             self.restarts.lock().unwrap().push(unit.to_string());
             Ok(())
+        }
+        fn main_pid(&self, _unit: &str) -> Option<u32> {
+            let n = self.restarts.lock().unwrap().len() as u32;
+            Some(if self.same_pid { 100 } else { 100 + n })
         }
     }
 
@@ -349,6 +391,7 @@ mod with_the_test_key {
             state_dir: &i.state,
             program: &i.program,
             with_miner: true,
+            now: 1_800_000_000,
         }
     }
 
@@ -441,7 +484,7 @@ mod with_the_test_key {
         }
         assert!(prober.calls.lock().unwrap().is_empty(), "nothing was run");
         assert_eq!(std::fs::read(&i.program).unwrap(), b"TEST node 0.1.0");
-        assert_eq!(failed_version(&i.state), None, "a bad download is retried");
+        assert_eq!(Failures::load(&i.state), None, "a bad download is retried");
         // The right file, but the new node fails its check: not installed,
         // and that version is not tried again here.
         let transport = MemoryTransport::new();
@@ -459,11 +502,28 @@ mod with_the_test_key {
             other => panic!("{other:?}"),
         }
         assert_eq!(std::fs::read(&i.program).unwrap(), b"TEST node 0.1.0");
-        assert_eq!(failed_version(&i.state).unwrap().to_string(), VERSION);
+        assert_eq!(
+            Failures::load(&i.state).unwrap().version.to_string(),
+            VERSION
+        );
         match agent::one_cycle(&updater, &cx(&i, &v, Mode::Install), &prober) {
-            Cycle::Available { why, .. } => assert!(why.contains("not tried"), "{why}"),
+            Cycle::Available { why, .. } => {
+                assert!(
+                    why.contains("tried again from 2027-01-15 09:00 UTC"),
+                    "{why}"
+                )
+            }
             other => panic!("{other:?}"),
         }
+        // An hour later it is tried again.
+        let later = CycleContext {
+            now: 1_800_000_000 + 3600,
+            ..cx(&i, &v, Mode::Install)
+        };
+        assert!(matches!(
+            agent::one_cycle(&updater, &later, &prober),
+            Cycle::Staged(_)
+        ));
         // No staging folder is left next to the program.
         let left: Vec<_> = std::fs::read_dir(i.program.parent().unwrap())
             .unwrap()
@@ -507,9 +567,38 @@ mod with_the_test_key {
             ["qubiqoind.service", "qubiqoind.service"],
             "restarted with the new program, then with the previous one"
         );
-        assert_eq!(failed_version(&i.state).unwrap().to_string(), VERSION);
+        assert_eq!(
+            Failures::load(&i.state).unwrap().version.to_string(),
+            VERSION
+        );
 
-        // The next run does not try that version again.
+        // A service that keeps its old main process is not confirmed, even
+        // by an answer that would be enough.
+        std::fs::remove_file(i.state.join(FAILED_VERSION_FILE)).unwrap();
+        let stuck = FakeControl {
+            same_pid: true,
+            ..FakeControl::default()
+        };
+        let yes = |_: SocketAddr, _: &Version| true;
+        let applied = command::apply(
+            &updater,
+            &ApplyContext {
+                cycle: cx(&i, &v, Mode::Install),
+                service: Some("qubiqoind.service"),
+                miner_service: None,
+                api,
+                control: &stuck,
+                ready: &yes,
+            },
+            &FakeProber::default(),
+        );
+        match applied {
+            Applied::Failed(line) => assert!(line.contains("old main process"), "{line}"),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(std::fs::read(&i.program).unwrap(), b"TEST node 0.1.0");
+
+        // The next run, within the hour, does not try that version again.
         let again = command::apply(
             &updater,
             &ApplyContext {
@@ -551,6 +640,60 @@ mod with_the_test_key {
             *control.restarts.lock().unwrap(),
             ["qubiqoind.service", "qubiqoin-miner.service"]
         );
+        assert_eq!(
+            Failures::load(&i.state),
+            None,
+            "a success clears the failures"
+        );
+    }
+
+    /// QBQ-A2-2: the restarted node is confirmed through the armed restart:
+    /// the main process systemd names after the restart, which a process
+    /// that only answers on the port is not.
+    #[test]
+    fn the_timer_confirms_only_the_new_main_process_of_the_service() {
+        let transport = MemoryTransport::new();
+        publish(&transport, false, archive());
+        let updater = Updater::new(&transport, MemorySequenceStore::default());
+        let i = installed();
+        let v = current();
+        let api: SocketAddr = "127.0.0.1:42334".parse().unwrap();
+        let control = FakeControl::default();
+        let seen = Mutex::new(None);
+        // What `ready` works with: the restart armed for the main process
+        // that systemd names after the restart (100 before, 101 after), and
+        // no token, since systemd gives the unit none.
+        let ready = |at: SocketAddr, version: &Version| {
+            *seen.lock().unwrap() = Some((at, super::probe::armed()));
+            // Nothing listens on the port: nothing confirms.
+            super::probe::answers_with(at, version)
+        };
+        let applied = command::apply(
+            &updater,
+            &ApplyContext {
+                cycle: cx(&i, &v, Mode::Install),
+                service: Some("qubiqoind.service"),
+                miner_service: None,
+                api,
+                control: &control,
+                ready: &ready,
+            },
+            &FakeProber::default(),
+        );
+        assert!(matches!(applied, Applied::Failed(_)), "{applied:?}");
+        assert_eq!(
+            *seen.lock().unwrap(),
+            Some((
+                api,
+                Some(super::probe::Restart {
+                    version: Version::parse(VERSION).unwrap(),
+                    pid: 101,
+                    token: None,
+                })
+            ))
+        );
+        assert_eq!(super::probe::armed(), None, "disarmed afterwards");
+        assert_eq!(Failures::load(&i.state).unwrap().count, 1);
     }
 
     /// What `finish` would have started, and a switch for whether it keeps
@@ -558,6 +701,8 @@ mod with_the_test_key {
     #[derive(Default)]
     struct FakeLauncher {
         started: Mutex<Vec<Started>>,
+        /// The environment the last start was given on top of this process's.
+        env: Mutex<Vec<(String, String)>>,
     }
 
     /// The program path, its contents at the start, and the arguments.
@@ -582,12 +727,17 @@ mod with_the_test_key {
             &self,
             program: &Path,
             args: &[std::ffi::OsString],
+            env: &[(&str, String)],
         ) -> Result<Box<dyn agent::Launched>, String> {
             let bytes = std::fs::read(program).unwrap();
             self.started
                 .lock()
                 .unwrap()
                 .push((program.to_path_buf(), bytes, args.to_vec()));
+            *self.env.lock().unwrap() = env
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.clone()))
+                .collect();
             Ok(Box::new(FakeChild(true)))
         }
     }
@@ -641,11 +791,21 @@ mod with_the_test_key {
             assert_eq!(started[0].2, args, "with the node's own arguments");
         }
         assert_eq!(std::fs::read(&i.program).unwrap(), b"TEST node 0.1.0");
-        assert_eq!(failed_version(&i.state).unwrap().to_string(), VERSION);
+        assert_eq!(
+            Failures::load(&i.state).unwrap().version.to_string(),
+            VERSION
+        );
 
-        // It answers: this process ends with status 0, the new one runs.
+        // It is confirmed: this process ends with status 0, the new one
+        // runs. The new process got a one-time token, and the restart that
+        // was armed while `ready` ran is that token and the child's id.
         let i = installed();
-        let yes = |_: SocketAddr, _: &Version| true;
+        let launcher = FakeLauncher::default();
+        let armed = Mutex::new(None);
+        let yes = |_: SocketAddr, _: &Version| {
+            *armed.lock().unwrap() = super::probe::armed();
+            true
+        };
         let finished = agent::finish(
             stage_one(&i),
             &agent::FinishContext {
@@ -653,12 +813,25 @@ mod with_the_test_key {
                 api,
                 args: args.clone(),
                 under_systemd: false,
-                launcher: &FakeLauncher::default(),
+                launcher: &launcher,
                 ready: &yes,
             },
         );
         assert_eq!(finished, Finished::Exit(0));
         assert_eq!(std::fs::read(&i.program).unwrap(), NEW_NODE);
+        let env = launcher.env.lock().unwrap().clone();
+        assert_eq!(env.len(), 1);
+        assert_eq!(env[0].0, super::probe::RESTART_TOKEN_ENV);
+        let token: [u8; 32] = hex::decode(&env[0].1).unwrap().try_into().unwrap();
+        assert_eq!(
+            armed.lock().unwrap().clone(),
+            Some(super::probe::Restart {
+                version: Version::parse(VERSION).unwrap(),
+                pid: 4242,
+                token: Some(token),
+            })
+        );
+        assert_eq!(super::probe::armed(), None);
 
         // Under systemd: replaced, marker left, exit status 75; systemd
         // starts the new version and nothing is started here.
