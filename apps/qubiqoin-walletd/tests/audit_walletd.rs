@@ -3,7 +3,8 @@
 //!
 //! The real daemon binary against a real `qubiqoind` and the real miner on
 //! a loopback devnet. One story is run once; the tests assert on what it
-//! recorded. Ports 42720 to 42727. Needs the release binaries of the node
+//! recorded. Logical ports 42720 to 42727, each a free port of its own
+//! (`devnet::port`). Needs the release binaries of the node
 //! and the miner (`QUBIQOIN_BIN_DIR`).
 //!
 //! Tests marked `#[ignore = "QBQ-W-n: ..."]` demonstrate a defect: they FAIL
@@ -537,7 +538,7 @@ fn inputs_of(rpc: &Rpc, txid: &str) -> Vec<OutPoint> {
 }
 
 fn run_story() -> Outcome {
-    // The ports, moved when `QUBIQOIN_TEST_PORT_BASE` is set (`devnet::port`).
+    // The real ports (`devnet::port`).
     let [p2p, node_api, proxy_port, rpc_1, rpc_2] =
         [P2P, NODE_API, PROXY, RPC_1, RPC_2].map(|p| devnet::port(P2P, p));
     let mut o = Outcome::default();

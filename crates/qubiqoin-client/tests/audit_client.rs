@@ -5,7 +5,8 @@
 //! how the HTTP client treats a hostile or broken server (redirects,
 //! oversized, slow and malformed answers), which node addresses and modes
 //! it accepts, and that amounts are exact. The servers are threads of this
-//! test on `127.0.0.1`, ports 42730 to 42735.
+//! test on `127.0.0.1`, logical ports 42730 to 42735, each a free port of
+//! its own (`devnet::port`).
 //!
 //! The defects found in this crate are demonstrated through the daemon
 //! (`apps/qubiqoin-walletd/tests/audit_walletd.rs`, QBQ-W-1 and QBQ-W-4).
@@ -22,16 +23,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-/// The port `p` of this file's range, moved to start at
-/// `QUBIQOIN_TEST_PORT_BASE` when that variable is set.
+#[path = "devnet/mod.rs"]
+mod devnet;
+
+/// The real port of the logical port `p` of this file (`devnet::port`).
 fn moved(p: u16) -> u16 {
-    match std::env::var("QUBIQOIN_TEST_PORT_BASE")
-        .ok()
-        .and_then(|v| v.trim().parse::<u16>().ok())
-    {
-        Some(base) => base + (p - 42730),
-        None => p,
-    }
+    devnet::port(42730, p)
 }
 
 /// A server on `127.0.0.1:{port}` that hands every request's path to

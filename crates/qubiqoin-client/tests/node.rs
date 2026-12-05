@@ -3,7 +3,8 @@
 //!
 //! One story is run once (two nodes, a miner, wallets, a tampering proxy);
 //! every process is stopped at its end, and the tests below assert on what
-//! it recorded. Ports 42600 to 42612. Needs the release binaries:
+//! it recorded. Logical ports 42600 to 42612, each a free port of its own
+//! (`devnet::port`). Needs the release binaries:
 //! `cargo build --release -p qubiqoind -p qubiqoin-miner`.
 //!
 //! The wallets use fixed TEST entropy. Nothing here prints a phrase.
@@ -266,7 +267,7 @@ fn tamper_case(kind: Tamper, node_api: u16, honest_url: &str) -> TamperCase {
 }
 
 fn run() -> Story {
-    // The ports, moved when `QUBIQOIN_TEST_PORT_BASE` is set (`devnet::port`).
+    // The real ports (`devnet::port`).
     let [a_p2p, a_api, b_p2p, b_api, proxy_port] =
         [A_P2P, A_API, B_P2P, B_API, PROXY].map(|p| devnet::port(A_P2P, p));
     let work = work_dir("client-node");

@@ -168,14 +168,49 @@ impl Node {
         Self::start_mode(work, name, p2p_port, api_port, peers, "full")
     }
 
+    /// If a port of the node is taken after all (by a program outside the
+    /// tests), it is replaced ([`replace_port`]) and the node started again,
+    /// a few times; [`Node::p2p_port`] and [`Node::api_port`] are the ports
+    /// it got.
     pub fn start_mode(
+        work: &Path,
+        name: &str,
+        mut p2p_port: u16,
+        mut api_port: u16,
+        peers: &[u16],
+        mode: &str,
+    ) -> Self {
+        let mut attempt = 1;
+        loop {
+            match Self::try_start(work, name, p2p_port, api_port, peers, mode) {
+                Ok(node) => return node,
+                Err(taken) if attempt < 5 => {
+                    attempt += 1;
+                    let fresh = replace_port(taken).unwrap_or_else(|| {
+                        panic!("{name}: port {taken} is taken and fixed by QUBIQOIN_TEST_PORT_BASE")
+                    });
+                    if p2p_port == taken {
+                        p2p_port = fresh;
+                    }
+                    if api_port == taken {
+                        api_port = fresh;
+                    }
+                }
+                Err(taken) => panic!("{name}: port {taken} was taken in every attempt"),
+            }
+        }
+    }
+
+    /// Starts the node once; `Err(port)` if it could not listen on that
+    /// port because something else holds it.
+    fn try_start(
         work: &Path,
         name: &str,
         p2p_port: u16,
         api_port: u16,
         peers: &[u16],
         mode: &str,
-    ) -> Self {
+    ) -> Result<Self, u16> {
         let data_dir = work.join(name);
         std::fs::create_dir_all(&data_dir).expect("data directory");
         let mut args: Vec<String> = [
@@ -217,7 +252,22 @@ impl Node {
         let deadline = Instant::now() + Duration::from_secs(60);
         loop {
             if node.client().info().is_ok() {
-                return node;
+                return Ok(node);
+            }
+            if !node.proc.is_running() {
+                let log = node.proc.log_text();
+                let in_use = [
+                    "Address already in use",
+                    "address already in use",
+                    "os error 10048",
+                ]
+                .iter()
+                .any(|m| log.contains(m));
+                for p in [p2p_port, api_port] {
+                    if in_use && log.contains(&format!("127.0.0.1:{p}:")) {
+                        return Err(p);
+                    }
+                }
             }
             assert!(
                 node.proc.is_running() && Instant::now() < deadline,
@@ -617,18 +667,100 @@ impl Drop for TamperProxy {
     }
 }
 
-/// The port `p` of a test file whose range of ports starts at `first`,
-/// moved to start at `QUBIQOIN_TEST_PORT_BASE` when that variable is set,
-/// so that a test file can run in another range of loopback ports (one
-/// file at a time: the files share the moved range).
-pub fn port(first: u16, p: u16) -> u16 {
-    match std::env::var("QUBIQOIN_TEST_PORT_BASE")
+/// Where [`port`] looks for free ports: below the ephemeral ranges of Linux
+/// (from 32768) and Windows (from 49152), so that no outgoing connection of
+/// this or another test can take a port between the moment it is handed
+/// out and the moment a node binds it, also when that is minutes later.
+const PORT_RANGE: std::ops::Range<u16> = 20_000..32_768;
+
+/// The ports this process handed out: which real port stands for the
+/// logical port `p` of the range starting at `first`, and every real port
+/// handed out so far (none is handed out twice).
+#[derive(Default)]
+struct PortBook {
+    by_name: std::collections::HashMap<(u16, u16), u16>,
+    used: std::collections::HashSet<u16>,
+    next: u16,
+}
+
+fn port_book() -> std::sync::MutexGuard<'static, PortBook> {
+    static BOOK: std::sync::OnceLock<Mutex<PortBook>> = std::sync::OnceLock::new();
+    BOOK.get_or_init(|| {
+        // Processes that run at the same time start at different places.
+        let span = PORT_RANGE.end - PORT_RANGE.start;
+        let offset = (std::process::id().wrapping_mul(7_919) % u32::from(span)) as u16;
+        Mutex::new(PortBook {
+            next: PORT_RANGE.start + offset,
+            ..PortBook::default()
+        })
+    })
+    .lock()
+    .unwrap_or_else(|e| e.into_inner())
+}
+
+fn base_override() -> Option<u16> {
+    std::env::var("QUBIQOIN_TEST_PORT_BASE")
         .ok()
         .and_then(|v| v.trim().parse::<u16>().ok())
-    {
-        Some(base) => base + (p - first),
-        None => p,
+}
+
+/// A loopback port that nothing listens on now and that this process has
+/// not handed out before.
+fn fresh_port(book: &mut PortBook) -> u16 {
+    let span = PORT_RANGE.end - PORT_RANGE.start;
+    for _ in 0..span {
+        let p = book.next;
+        book.next = if p + 1 >= PORT_RANGE.end {
+            PORT_RANGE.start
+        } else {
+            p + 1
+        };
+        if !book.used.contains(&p) && TcpListener::bind(("127.0.0.1", p)).is_ok() {
+            book.used.insert(p);
+            return p;
+        }
     }
+    panic!("no free loopback port between {PORT_RANGE:?}");
+}
+
+/// The real loopback port for the logical port `p` of a test file whose
+/// ports are numbered from `first`. Every logical port of every test in
+/// this process gets its own port, free when it is handed out; asking again
+/// gives the same port. Tests in one binary run in parallel, so fixed
+/// numbers would collide.
+///
+/// With `QUBIQOIN_TEST_PORT_BASE` set, the port is that base plus
+/// `p - first` instead, as before (one file at a time: the files share the
+/// moved range).
+pub fn port(first: u16, p: u16) -> u16 {
+    if let Some(base) = base_override() {
+        return base + (p - first);
+    }
+    let mut book = port_book();
+    if let Some(&real) = book.by_name.get(&(first, p)) {
+        return real;
+    }
+    let real = fresh_port(&mut book);
+    book.by_name.insert((first, p), real);
+    real
+}
+
+/// Replaces a port that turned out to be taken when a process tried to
+/// bind it: the logical port it stood for gets a new one, which later calls
+/// of [`port`] return. `None` when the port is fixed by
+/// `QUBIQOIN_TEST_PORT_BASE`.
+pub fn replace_port(taken: u16) -> Option<u16> {
+    if base_override().is_some() {
+        return None;
+    }
+    let mut book = port_book();
+    let fresh = fresh_port(&mut book);
+    for real in book.by_name.values_mut() {
+        if *real == taken {
+            *real = fresh;
+        }
+    }
+    Some(fresh)
 }
 
 /// Whether anything still listens on `127.0.0.1:{port}`.

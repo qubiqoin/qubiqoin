@@ -12,7 +12,8 @@
 //!
 //! The real daemon binary against a real `qubiqoind` and the real miner on
 //! a loopback devnet. One story is run once; the tests assert on what it
-//! recorded. Ports 42780 to 42787.
+//! recorded. Logical ports 42780 to 42787, each a free port of its own
+//! (`devnet::port`).
 
 mod support;
 
@@ -33,6 +34,13 @@ const NODE_API: u16 = 42781;
 const RPC_1: u16 = 42785;
 const RPC_2: u16 = 42786;
 const RPC_3: u16 = 42787;
+
+/// The real port of one of the logical ports above (`devnet::port`):
+/// a free port of its own, so that tests running at the same time
+/// never share one.
+fn p(logical: u16) -> u16 {
+    support::devnet::port(42780, logical)
+}
 /// TEST entropy byte of the hot wallet.
 const HOT: u8 = 0xD1;
 const OPTIONS: [&str; 4] = ["--keypool", "4", "--lookahead", "8"];
@@ -89,7 +97,7 @@ fn warnings(info: &Value) -> String {
 fn run() -> Checks {
     let c = Checks::default();
     let work = work_dir("walletd-restore");
-    let mut node = Node::start(&work, "node", P2P, NODE_API, &[]);
+    let mut node = Node::start(&work, "node", p(P2P), p(NODE_API), &[]);
     let mut customer = Customer::new(0xD2, &node);
     let mut miner = Miner::start_pair(
         &work,
@@ -109,9 +117,9 @@ fn run() -> Checks {
         .expect("wallet file");
     drop(hot);
     let datadir = work.join("d1");
-    let args = walletd_args(&datadir, &wallet_file, &node.url(), RPC_1, &OPTIONS);
-    let mut daemon = start_walletd(&work, "walletd-1", &args, RPC_1);
-    let rpc = Rpc::with_cookie(RPC_1, &datadir);
+    let args = walletd_args(&datadir, &wallet_file, &node.url(), p(RPC_1), &OPTIONS);
+    let mut daemon = start_walletd(&work, "walletd-1", &args, p(RPC_1));
+    let rpc = Rpc::with_cookie(p(RPC_1), &datadir);
     rpc.must("walletpassphrase", json!([PASSWORD, 36000]));
     wait_synced(&rpc, &node);
     let info = rpc.info();
@@ -165,9 +173,9 @@ fn run() -> Checks {
         .expect("restored wallet file");
     drop(restored);
     let datadir_2 = work.join("d2");
-    let args_2 = walletd_args(&datadir_2, &restored_file, &node.url(), RPC_2, &OPTIONS);
-    let mut daemon_2 = start_walletd(&work, "walletd-2", &args_2, RPC_2);
-    let rpc_2 = Rpc::with_cookie(RPC_2, &datadir_2);
+    let args_2 = walletd_args(&datadir_2, &restored_file, &node.url(), p(RPC_2), &OPTIONS);
+    let mut daemon_2 = start_walletd(&work, "walletd-2", &args_2, p(RPC_2));
+    let rpc_2 = Rpc::with_cookie(p(RPC_2), &datadir_2);
     rpc_2.must("walletpassphrase", json!([PASSWORD, 36000]));
     wait_synced(&rpc_2, &node);
     let (coins_2, receives_2) = (coins(&rpc_2), receives(&rpc_2));
@@ -231,9 +239,15 @@ fn run() -> Checks {
         .expect("restored wallet file");
     drop(restored);
     let datadir_3 = work.join("d3");
-    let args_3 = walletd_args(&datadir_3, &restored_file_3, &node.url(), RPC_3, &OPTIONS);
-    let mut daemon_3 = start_walletd(&work, "walletd-3", &args_3, RPC_3);
-    let rpc_3 = Rpc::with_cookie(RPC_3, &datadir_3);
+    let args_3 = walletd_args(
+        &datadir_3,
+        &restored_file_3,
+        &node.url(),
+        p(RPC_3),
+        &OPTIONS,
+    );
+    let mut daemon_3 = start_walletd(&work, "walletd-3", &args_3, p(RPC_3));
+    let rpc_3 = Rpc::with_cookie(p(RPC_3), &datadir_3);
     // Unlocked for one second: enough for the first key list.
     rpc_3.must("walletpassphrase", json!([PASSWORD, 1]));
     wait_until("the scan waits for keys", 120, || {
@@ -330,7 +344,7 @@ fn run() -> Checks {
     c.check(
         "end: every daemon stopped in order and no port is left open",
         exits == (Some(0), Some(0), Some(0))
-            && ![P2P, NODE_API, RPC_1, RPC_2, RPC_3]
+            && ![p(P2P), p(NODE_API), p(RPC_1), p(RPC_2), p(RPC_3)]
                 .into_iter()
                 .any(port_is_open),
         format!("{exits:?}"),

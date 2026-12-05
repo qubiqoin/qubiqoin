@@ -6,7 +6,8 @@
 //! a loopback devnet, with a proxy between the daemon and its node that
 //! can lose the answer to a submission, swallow a submission, refuse one,
 //! or claim a fee. One story is run once; the tests assert on what it
-//! recorded. Ports 42760 to 42765.
+//! recorded. Logical ports 42760 to 42765, each a free port of its own
+//! (`devnet::port`).
 
 mod support;
 
@@ -29,6 +30,13 @@ const NODE_API: u16 = 42761;
 const PROXY: u16 = 42762;
 const RPC: u16 = 42765;
 
+/// The real port of one of the logical ports above (`devnet::port`):
+/// a free port of its own, so that tests running at the same time
+/// never share one.
+fn p(logical: u16) -> u16 {
+    support::devnet::port(42760, logical)
+}
+
 fn unconfirmed(rpc: &Rpc) -> usize {
     rpc.call("listtransactions", json!(["*", 1000]))
         .result()
@@ -49,9 +57,9 @@ fn coins(rpc: &Rpc) -> Vec<Value> {
 fn run() -> Checks {
     let c = Checks::default();
     let work = work_dir("walletd-resilience");
-    let mut node = Node::start(&work, "node", P2P, NODE_API, &[]);
-    let proxy = FaultProxy::start(PROXY, NODE_API);
-    let proxy_url = format!("http://127.0.0.1:{PROXY}");
+    let mut node = Node::start(&work, "node", p(P2P), p(NODE_API), &[]);
+    let proxy = FaultProxy::start(p(PROXY), p(NODE_API));
+    let proxy_url = format!("http://127.0.0.1:{}", p(PROXY));
 
     let wallet_file = work.join("hot.qbq");
     let mut hot = test_wallet(0xC1, 3);
@@ -81,7 +89,7 @@ fn run() -> Checks {
         &datadir,
         &wallet_file,
         &proxy_url,
-        RPC,
+        p(RPC),
         &[
             "--keypool",
             "6",
@@ -91,8 +99,8 @@ fn run() -> Checks {
             &backups.to_string_lossy(),
         ],
     );
-    let mut daemon = start_walletd(&work, "walletd", &args, RPC);
-    let rpc = Rpc::with_cookie(RPC, &datadir);
+    let mut daemon = start_walletd(&work, "walletd", &args, p(RPC));
+    let rpc = Rpc::with_cookie(p(RPC), &datadir);
     rpc.must("walletpassphrase", json!([PASSWORD, 36000]));
     wait_synced(&rpc, &node);
 
@@ -598,7 +606,7 @@ fn run() -> Checks {
     c.check(
         "end: the daemon stopped in order, no port is left open, and its log says what happened without the password",
         exit == Some(0)
-            && ![P2P, NODE_API, PROXY, RPC].into_iter().any(port_is_open)
+            && ![p(P2P), p(NODE_API), p(PROXY), p(RPC)].into_iter().any(port_is_open)
             && log.contains("no node said whether it took it")
             && !log.contains(PASSWORD),
         format!("exit {exit:?}"),

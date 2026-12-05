@@ -15,7 +15,8 @@
 //! the reward as gone for good.
 //!
 //! The real binaries on a loopback devnet. One story is run once; the
-//! tests assert on what it recorded. Ports 42770 to 42775.
+//! tests assert on what it recorded. Logical ports 42770 to 42775, each a
+//! free port of its own (`devnet::port`).
 
 mod support;
 
@@ -38,6 +39,13 @@ const B_P2P: u16 = 42772;
 const B_API: u16 = 42773;
 const RPC: u16 = 42775;
 
+/// The real port of one of the logical ports above (`devnet::port`):
+/// a free port of its own, so that tests running at the same time
+/// never share one.
+fn p(logical: u16) -> u16 {
+    support::devnet::port(42770, logical)
+}
+
 fn id(txid: &str) -> [u8; 32] {
     hex::decode(txid).expect("txid").try_into().expect("txid")
 }
@@ -57,8 +65,8 @@ fn status(node: &Node, txid: &str) -> Option<TxStatus> {
 fn run() -> Checks {
     let c = Checks::default();
     let work = work_dir("walletd-reorg");
-    let mut a = Node::start(&work, "node-a", A_P2P, A_API, &[]);
-    let mut b = Node::start(&work, "node-b", B_P2P, B_API, &[A_P2P]);
+    let mut a = Node::start(&work, "node-a", p(A_P2P), p(A_API), &[]);
+    let mut b = Node::start(&work, "node-b", p(B_P2P), p(B_API), &[p(A_P2P)]);
     let mut customer = Customer::new(0xE2, &a);
     let mut miner_a = Miner::start_pair(
         &work,
@@ -81,11 +89,11 @@ fn run() -> Checks {
         &datadir,
         &wallet_file,
         &a.url(),
-        RPC,
+        p(RPC),
         &["--keypool", "6", "--lookahead", "0"],
     );
-    let mut daemon = start_walletd(&work, "walletd", &args, RPC);
-    let rpc = Rpc::with_cookie(RPC, &datadir);
+    let mut daemon = start_walletd(&work, "walletd", &args, p(RPC));
+    let rpc = Rpc::with_cookie(p(RPC), &datadir);
     rpc.must("walletpassphrase", json!([PASSWORD, 36000]));
     wait_synced(&rpc, &a);
     let deposit_1 = rpc.must("getnewaddress", json!(["before the fork"])).str();
@@ -169,7 +177,7 @@ fn run() -> Checks {
 
     // ---- Node A leaves; node B alone builds a branch with more work ----
     a.stop();
-    let mut b = Node::start(&work, "node-b", B_P2P, B_API, &[]);
+    let mut b = Node::start(&work, "node-b", p(B_P2P), p(B_API), &[]);
     assert_eq!(b.tip(), (fork_height, fork_hash), "node B is at the fork");
     let mut miner_b = Miner::start_pair(
         &work,
@@ -198,7 +206,7 @@ fn run() -> Checks {
     let (new_height, new_tip) = b.tip();
 
     // ---- The nodes are joined again ----
-    let mut a = Node::start(&work, "node-a", A_P2P, A_API, &[B_P2P]);
+    let mut a = Node::start(&work, "node-a", p(A_P2P), p(A_API), &[p(B_P2P)]);
     let agreed = wait_agree(&[&a, &b], Duration::from_secs(600));
     let depth = branch_height - fork_height;
     c.check(
@@ -368,7 +376,7 @@ fn run() -> Checks {
     c.check(
         "end: the daemon stopped in order and no port is left open",
         exit == Some(0)
-            && ![A_P2P, A_API, B_P2P, B_API, RPC]
+            && ![p(A_P2P), p(A_API), p(B_P2P), p(B_API), p(RPC)]
                 .into_iter()
                 .any(port_is_open),
         format!("{exit:?}"),

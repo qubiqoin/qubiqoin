@@ -5,8 +5,8 @@
 //! (new, mine, send, bump the fee, backup, restore, messages), Q-ID names
 //! (commit, register, resolve, pay a name, update, renew, transfer, sell)
 //! and a 2-of-3 multisignature across three wallet files with PSQTs. The
-//! tests assert on what the stories recorded. Ports 42630 to 42659 (moved
-//! by `QUBIQOIN_TEST_PORT_BASE`). Needs
+//! tests assert on what the stories recorded. Logical ports 42630 to 42659,
+//! each a free port of its own (`devnet::port`). Needs
 //! `cargo build --release -p qubiqoind -p qubiqoin-miner`.
 //!
 //! Every wallet here is made by the program under test with a TEST

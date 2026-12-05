@@ -5,8 +5,9 @@
 //!
 //! Three stories run side by side, each on a devnet of its own (a short
 //! chain keeps the devnet difficulty low, and with it the time a block
-//! takes); the tests assert on what the stories recorded. Ports 42660 to
-//! 42679 (moved by `QUBIQOIN_TEST_PORT_BASE`). Needs the release binaries of the node and the miner:
+//! takes); the tests assert on what the stories recorded. Logical ports
+//! 42660 to 42679, each a free port of its own (`devnet::port`). Needs the
+//! release binaries of the node and the miner:
 //! `cargo build --release -p qubiqoind -p qubiqoin-miner`.
 //!
 //! With `QUBIQOIN_WRITE_WALLETD_EXAMPLES=1` the requests the stories sent
