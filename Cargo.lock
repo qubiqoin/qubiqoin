@@ -3617,6 +3617,7 @@ dependencies = [
  "hex",
  "qubiqoin-core",
  "qubiqoin-light",
+ "qubiqoin-owner-only",
  "qubiqoin-wallet-core",
  "reqwest",
  "serde",
@@ -3690,6 +3691,14 @@ dependencies = [
  "reqwest",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "qubiqoin-owner-only"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3847,6 +3856,7 @@ dependencies = [
  "hex",
  "qubiqoin-core",
  "qubiqoin-crypto",
+ "qubiqoin-owner-only",
  "rand_core 0.6.4",
  "rayon",
  "serde",

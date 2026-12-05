@@ -13,6 +13,7 @@ authors.workspace = true
 qubiqoin-core.workspace = true
 qubiqoin-light.workspace = true
 qubiqoin-wallet-core.workspace = true
+qubiqoin-owner-only.workspace = true
 thiserror.workspace = true
 serde.workspace = true
 serde_json.workspace = true

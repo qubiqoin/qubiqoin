@@ -1,14 +1,13 @@
 //! Files only their owner can read: the authentication cookie of the
 //! wallet daemon, a recovery phrase written to a file.
 //!
-//! The file is created new (never over an existing one), restricted to its
-//! owner while it is still empty, and only then written.
-//!
-//! * Unix: created with mode `0600`.
-//! * Windows: created, then inheritance is removed from its access control
-//!   list and the current user is the only entry, with the system tool
-//!   `icacls`. If that fails the file is removed and the call fails: a
-//!   secret is never written to a file that could not be restricted.
+//! The file is created new (never over an existing one) and restricted to
+//! its owner by the call that creates it (`qubiqoin_owner_only`: mode `0600`
+//! on Unix; on Windows an access control list that names the account of the
+//! process alone). Before anything is written the restriction is read back;
+//! if it did not take (a file system without permissions), the empty file is
+//! removed and the call fails: a secret is never written to a file that is
+//! not restricted.
 
 use std::io::Write;
 use std::path::Path;
@@ -26,75 +25,19 @@ pub enum PrivateFileError {
     Write(std::io::ErrorKind),
 }
 
-#[cfg(unix)]
 fn create(path: &Path) -> Result<std::fs::File, PrivateFileError> {
-    use std::os::unix::fs::OpenOptionsExt;
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path)
-        .map_err(|e| match e.kind() {
-            std::io::ErrorKind::AlreadyExists => PrivateFileError::Exists,
-            k => PrivateFileError::Create(k),
-        })
-}
-
-#[cfg(windows)]
-fn current_user() -> Result<String, PrivateFileError> {
-    let name = std::env::var("USERNAME")
-        .ok()
-        .filter(|n| !n.is_empty())
-        .ok_or_else(|| PrivateFileError::Restrict("the user name is not known".into()))?;
-    Ok(
-        match std::env::var("USERDOMAIN").ok().filter(|d| !d.is_empty()) {
-            Some(domain) => format!("{domain}\\{name}"),
-            None => name,
-        },
-    )
-}
-
-#[cfg(windows)]
-fn create(path: &Path) -> Result<std::fs::File, PrivateFileError> {
-    let file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .map_err(|e| match e.kind() {
-            std::io::ErrorKind::AlreadyExists => PrivateFileError::Exists,
-            k => PrivateFileError::Create(k),
-        })?;
-    let restrict = || -> Result<(), PrivateFileError> {
-        let user = current_user()?;
-        let status = std::process::Command::new("icacls")
-            .arg(path)
-            .arg("/inheritance:r")
-            .arg("/grant:r")
-            .arg(format!("{user}:(F)"))
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status()
-            .map_err(|e| PrivateFileError::Restrict(format!("icacls: {}", e.kind())))?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(PrivateFileError::Restrict("icacls refused".into()))
-        }
-    };
-    if let Err(e) = restrict() {
+    let file = qubiqoin_owner_only::create_new(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => PrivateFileError::Exists,
+        k => PrivateFileError::Create(k),
+    })?;
+    if !is_private(path) {
         drop(file);
         let _ = std::fs::remove_file(path);
-        return Err(e);
+        return Err(PrivateFileError::Restrict(
+            "the file system did not keep the restriction".into(),
+        ));
     }
     Ok(file)
-}
-
-#[cfg(not(any(unix, windows)))]
-fn create(_path: &Path) -> Result<std::fs::File, PrivateFileError> {
-    Err(PrivateFileError::Restrict(
-        "this platform has no known way to restrict a file to its owner".into(),
-    ))
 }
 
 /// Creates `path` (which must not exist) readable by its owner only and
@@ -111,47 +54,11 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> Result<(), PrivateFileError> 
 }
 
 /// Whether `path` is readable by its owner only, as far as this platform
-/// lets a program see it: mode `0600` on Unix; on Windows an access control
-/// list without inherited entries that names nobody but the current user.
+/// lets a program see it: mode without bits for group and others on Unix;
+/// on Windows a protected access control list with one entry, for the
+/// account of the process, which also owns the file.
 pub fn is_private(path: &Path) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::metadata(path).is_ok_and(|m| m.permissions().mode() & 0o077 == 0)
-    }
-    #[cfg(windows)]
-    {
-        let Ok(user) = current_user() else {
-            return false;
-        };
-        let Ok(out) = std::process::Command::new("icacls")
-            .arg(path)
-            .stdin(std::process::Stdio::null())
-            .output()
-        else {
-            return false;
-        };
-        if !out.status.success() {
-            return false;
-        }
-        let text = String::from_utf8_lossy(&out.stdout).to_lowercase();
-        let user = user.to_lowercase();
-        // One line per entry, each `account:(rights)`; inherited entries
-        // carry `(I)`. The first line starts with the file's path.
-        let entries: Vec<&str> = text
-            .lines()
-            .filter(|l| l.contains(":(") && !l.trim().is_empty())
-            .collect();
-        entries.len() == 1
-            && entries
-                .iter()
-                .all(|l| l.contains(&format!("{user}:(")) && !l.contains("(i)"))
-    }
-    #[cfg(not(any(unix, windows)))]
-    {
-        let _ = path;
-        false
-    }
+    qubiqoin_owner_only::is_owner_only(path)
 }
 
 #[cfg(test)]
@@ -164,7 +71,11 @@ mod tests {
         let path = dir.path().join("secret.txt");
         write_private(&path, b"TEST content, not a secret").unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), b"TEST content, not a secret");
-        assert!(is_private(&path), "only the owner may read the file");
+        assert!(
+            is_private(&path),
+            "only the owner may read the file: {}",
+            qubiqoin_owner_only::describe(&path)
+        );
         // An existing file is never replaced.
         assert!(matches!(
             write_private(&path, b"x"),

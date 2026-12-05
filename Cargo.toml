@@ -21,6 +21,7 @@ qubiqoin-store = { path = "crates/qubiqoin-store" }
 qubiqoin-p2p = { path = "crates/qubiqoin-p2p" }
 qubiqoin-light = { path = "crates/qubiqoin-light", default-features = false }
 qubiqoin-wallet-core = { path = "crates/qubiqoin-wallet-core" }
+qubiqoin-owner-only = { path = "crates/qubiqoin-owner-only" }
 qubiqoin-swap = { path = "crates/qubiqoin-swap" }
 qubiqoin-sdk = { path = "crates/qubiqoin-sdk" }
 

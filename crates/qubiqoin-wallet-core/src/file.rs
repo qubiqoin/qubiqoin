@@ -415,107 +415,25 @@ pub(crate) fn remove_stale_temps(path: &Path, min_age: std::time::Duration) {
     }
 }
 
-/// Creates the file at `path`, which must not exist, for its owner only:
-/// mode `0600` on Unix.
-#[cfg(unix)]
-fn create_private(path: &Path) -> std::io::Result<std::fs::File> {
-    use std::os::unix::fs::OpenOptionsExt;
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path)
-}
-
-/// The account this process runs as, as `icacls` names it.
-#[cfg(windows)]
-fn current_user() -> Option<String> {
-    let name = std::env::var("USERNAME").ok().filter(|n| !n.is_empty())?;
-    Some(
-        match std::env::var("USERDOMAIN").ok().filter(|d| !d.is_empty()) {
-            Some(domain) => format!("{domain}\\{name}"),
-            None => name,
-        },
-    )
-}
-
-/// Creates the file at `path`, which must not exist, and restricts it to
-/// its owner while it is still empty: inheritance is removed from its
-/// access control list and the current user is the only entry (with the
-/// system tool `icacls`).
+/// Creates the file at `path`, which must not exist, for its owner only
+/// (`qubiqoin_owner_only::create_new`: mode `0600` on Unix; on Windows an
+/// access control list that names the account of the process alone, set
+/// when the file is created).
 ///
-/// The restriction is best effort: on a file system without access control
-/// lists (a FAT-formatted stick) it cannot be made, and a wallet must still
-/// be saved there. The content of a wallet file is encrypted in any case.
-/// [`is_owner_only`] tells whether a file ended up restricted.
-#[cfg(windows)]
+/// On a file system without permissions (a FAT-formatted stick) the file is
+/// created all the same: a wallet must still be saved there, and the content
+/// of a wallet file is encrypted in any case. [`is_owner_only`] tells
+/// whether a file ended up restricted.
 fn create_private(path: &Path) -> std::io::Result<std::fs::File> {
-    let file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)?;
-    if let Some(user) = current_user() {
-        let _ = std::process::Command::new("icacls")
-            .arg(path)
-            .arg("/inheritance:r")
-            .arg("/grant:r")
-            .arg(format!("{user}:(F)"))
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status();
-    }
-    Ok(file)
-}
-
-#[cfg(not(any(unix, windows)))]
-fn create_private(path: &Path) -> std::io::Result<std::fs::File> {
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
+    qubiqoin_owner_only::create_new(path)
 }
 
 /// Whether only the owner of the file at `path` can read it, as far as
 /// this platform lets a program see it: no permission bit for group or
-/// others on Unix; on Windows an access control list without inherited
-/// entries that names nobody but the current user.
+/// others on Unix; on Windows a protected access control list with one
+/// entry, for the account of the process, which also owns the file.
 pub fn is_owner_only(path: &Path) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::metadata(path).is_ok_and(|m| m.permissions().mode() & 0o077 == 0)
-    }
-    #[cfg(windows)]
-    {
-        let Some(user) = current_user() else {
-            return false;
-        };
-        let Ok(out) = std::process::Command::new("icacls")
-            .arg(path)
-            .stdin(std::process::Stdio::null())
-            .output()
-        else {
-            return false;
-        };
-        if !out.status.success() {
-            return false;
-        }
-        let text = String::from_utf8_lossy(&out.stdout).to_lowercase();
-        let user = user.to_lowercase();
-        // One line per entry, each `account:(rights)`; inherited entries
-        // carry `(I)`.
-        let entries: Vec<&str> = text.lines().filter(|l| l.contains(":(")).collect();
-        entries.len() == 1
-            && entries
-                .iter()
-                .all(|l| l.contains(&format!("{user}:(")) && !l.contains("(i)"))
-    }
-    #[cfg(not(any(unix, windows)))]
-    {
-        let _ = path;
-        false
-    }
+    qubiqoin_owner_only::is_owner_only(path)
 }
 
 /// Makes the rename durable where the platform allows it.
@@ -941,13 +859,18 @@ mod tests {
     fn files_are_created_for_their_owner_only() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("w.wallet");
+        let acl = qubiqoin_owner_only::describe;
         write_atomic(&path, b"first").unwrap();
-        assert!(is_owner_only(&path), "after the first write");
+        assert!(
+            is_owner_only(&path),
+            "after the first write: {}",
+            acl(&path)
+        );
         write_atomic(&path, b"second").unwrap();
-        assert!(is_owner_only(&path), "after a replacement");
+        assert!(is_owner_only(&path), "after a replacement: {}", acl(&path));
         let backup = dir.path().join("backup.wallet");
         write_new(&backup, b"copy").unwrap();
-        assert!(is_owner_only(&backup), "a backup");
+        assert!(is_owner_only(&backup), "a backup: {}", acl(&backup));
         // An ordinary file is not (it inherits on Windows; 0644 on Unix).
         let plain = dir.path().join("plain.txt");
         std::fs::write(&plain, b"x").unwrap();
@@ -956,7 +879,7 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&plain, std::fs::Permissions::from_mode(0o644)).unwrap();
         }
-        assert!(!is_owner_only(&plain));
+        assert!(!is_owner_only(&plain), "{}", acl(&plain));
     }
 
     #[test]

@@ -207,6 +207,7 @@ side of a BTC/QBQ swap.
 | `crates/qubiqoin-light` | Light client verification: headers, compact filters, inclusion proofs, names |
 | `crates/qubiqoin-client` | HTTP client for a node, and a verifying chain source for wallets |
 | `crates/qubiqoin-wallet-core` | Wallet engine: recovery phrase, key derivation, encrypted wallet file, scanning, sending, contracts, PSQT, Q-ID, signed messages |
+| `crates/qubiqoin-owner-only` | Files only their owner can read: created restricted, and checked (Unix mode, Windows access control list) |
 | `crates/qubiqoin-update` | Verified automatic updates |
 | `apps/qubiqoind` | The DNA (full node) |
 | `apps/qubiqoin-miner` | The miner |
