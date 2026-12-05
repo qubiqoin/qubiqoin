@@ -1,3 +1,9 @@
+qubiqoin (1.0.1) unstable; urgency=medium
+
+  * Release 1.0.1: Installer: choose the installation folder with a Browse button; folders that cannot work (system folders, the wallet's data folder, folders without write access) are refused with the reason. Updates and the uninstaller follow the chosen folder.
+
+ -- QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>  Sat, 05 Dec 2026 21:01:53 +0000
+
 qubiqoin (1.0.0) unstable; urgency=medium
 
   * Mainnet release. Genesis block 35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d,
