@@ -169,9 +169,9 @@ before the commit, 10 min), C (30 min), E (10 min), F.1 to F.5 (15 min), G
 ### 0.3 The launch console
 
 ```powershell
-$Q = '$env:USERPROFILE\OneDrive\Documents\QUBIQOIN'     # the repository
+$Q = "$env:USERPROFILE\OneDrive\Documents\QUBIQOIN" # the repository
 $R = 'C:\qbq-release'                                  # build and release work, outside OneDrive
-$S = '$env:USERPROFILE\QUBIQOIN-secrets'                 # the owner's secrets folder: only paths are used
+$S = "$env:USERPROFILE\QUBIQOIN-secrets"                 # the owner's secrets folder: only paths are used
 $V = '0.1.0'                                           # release version (section 10, question 2)
 $FP_RELEASE = '1de4acaa6d0d2c0021239f66c3c65b699470834459faf6b05b3ed4a7e5040009'
 $FP_ROOT    = 'ac231b944eeeb45f7aa67b7f74c8b4c94fa7fd97b5f4dde700950d025fc06f94'
@@ -753,6 +753,26 @@ three ways.
    The node's own start line (`qubiqoind ready api=... p2p=...`) does not
    name the genesis, so the API is asked.
 
+5. Microsoft Defender finds nothing in any Windows file. On 2026-12-05 it
+   removed a devnet 1.0.1 `qubiqoind.exe` as `Trojan:Win32/Bearfoos.A!ml`
+   (a machine-learning verdict on one unsigned build; the 1.0.0 build of
+   the same code was clean), and killed the running node
+   (`docs/evidence/devnet-soak-2026-12-05.md`, D-1):
+
+   ```powershell
+   $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+   & $mp -SignatureUpdate
+   foreach ($f in @(Get-ChildItem "$R\target-win\release\qubiqoin*.exe") + @(Get-ChildItem "$R\dist\*windows*")) {
+       & $mp -Scan -ScanType 3 -File $f.FullName -DisableRemediation; "$($f.Name): status $LASTEXITCODE"
+   }
+   ```
+
+   Required: status 0 and "found no threats" for every file. A file that is
+   flagged is not published: submit it at
+   <https://www.microsoft.com/wdsi/filesubmission> as a software developer
+   and wait for the verdict to be cleared, or rebuild. `launch.ps1` does
+   this in its `verify` step.
+
 ## E. The manifest and its signature
 
 The format is manifest format 4 (`releases-and-upgrades.md`, section 3):
@@ -1153,7 +1173,7 @@ use `QUBIQOIN_WALLET_PASSWORD` for these wallets):
 
 ```powershell
 $P = "$env:LOCALAPPDATA\Programs\QUBIQOIN"
-$W = '$env:USERPROFILE\QUBIQOIN-secrets\wallets'
+$W = "$env:USERPROFILE\QUBIQOIN-secrets\wallets"
 New-Item -ItemType Directory -Force $W | Out-Null
 (Resolve-Path $W).Path                          # must not contain OneDrive, Dropbox, Google Drive or iCloud
 & "$P\qubiqoin-wallet-cli.exe" --network mainnet --wallet "$W\mining.qbq" --offline new --birthday 0 --phrase-out "$W\mining.phrase.txt"
@@ -1463,7 +1483,7 @@ PASS  [freeze]  Docker engine answers: 28.3.2 Docker Desktop
 PASS  [freeze]  Git Bash present (Hive OS package build): C:\Program Files\Git\bin\bash.exe
 PASS  [freeze]  gh is signed in and can read the repository: active account qubiqoin, push permission on qubiqoin/qubiqoin: true
 PASS  [freeze]  clock within 10 s of an HTTPS Date header: this machine is 0.1 s off (block timestamps and the manifest issue time come from this clock)
-PASS  [freeze]  the release tool builds: qubiqoin-release 0.1.0, built in $env:USERPROFILE\AppData\Local\Temp\qbq-preflight-target
+PASS  [freeze]  the release tool builds: qubiqoin-release 0.1.0, built in %TEMP%\qbq-preflight-target
 PASS  [freeze]  https://qubiqoin.com/ answers 200 through Cloudflare: status 200, via Cloudflare
 PASS  [freeze]  https://qubiqoin.org/ answers 200 through Cloudflare: status 200, via Cloudflare
 PASS  [freeze]  seed1.qubiqoin.com resolves to the server (qbq-seed1): A 187.7.72.137 = ssh HostName (DNS only, not proxied)
@@ -1501,7 +1521,7 @@ public keys had not been copied (D.1).
 # environment, never printed and never written anywhere. The tool's output,
 # which holds no secret, goes to C:\qbq-release\sign-result.txt.
 $ErrorActionPreference = 'Stop'
-$keys = '$env:USERPROFILE\QUBIQOIN-secrets\release-keys'
+$keys = "$env:USERPROFILE\QUBIQOIN-secrets\release-keys"
 $qr = 'C:\qbq-release\target-win\release\qubiqoin-release.exe'
 $manifest = 'C:\qbq-release\dist\qubiqoin-mainnet.manifest'
 $sig = "$manifest.sig"

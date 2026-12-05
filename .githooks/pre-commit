@@ -1,4 +1,15 @@
 #!/usr/bin/env sh
-# Blocks a commit that contains something that looks like a secret.
+# Blocks a commit that contains something that looks like a secret, or the
+# local account name (USERNAME on Windows, USER elsewhere): paths under a
+# home directory are written as $env:USERPROFILE or %USERPROFILE%.
 # Enable once per clone:  git config core.hooksPath .githooks
-exec sh "$(git rev-parse --show-toplevel)/tools/secret-scan.sh" staged
+top="$(git rev-parse --show-toplevel)"
+me="${USERNAME:-${USER:-}}"
+if [ -n "$me" ] && [ "${#me}" -ge 3 ]; then
+    if git diff --cached -U0 --no-color | grep '^+' | grep -v '^+++ ' | grep -i -q -F -- "$me"; then
+        echo "pre-commit: a staged line names this computer's account; write the path with \$env:USERPROFILE instead:" >&2
+        git diff --cached -U0 --no-color | grep '^+' | grep -v '^+++ ' | grep -i -n -F -- "$me" | cut -c1-160 >&2
+        exit 1
+    fi
+fi
+exec sh "$top/tools/secret-scan.sh" staged

@@ -1,6 +1,6 @@
 # Simplified key ceremony, as decided by the owner: both keys and their
 # passphrases are kept on this computer, in the secrets folder outside the
-# repository ($env:USERPROFILE\QUBIQOIN-secrets\release-keys). The full
+# repository (%USERPROFILE%\QUBIQOIN-secrets\release-keys). The full
 # procedure with offline media is docs/operations/key-ceremony.md.
 #
 # Run it in its own console window:
@@ -17,7 +17,7 @@
 param([switch]$Test)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$dir = if ($Test) { Join-Path $env:TEMP ('qbq-ceremony-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8)) } else { '$env:USERPROFILE\QUBIQOIN-secrets\release-keys' }
+$dir = if ($Test) { Join-Path $env:TEMP ('qbq-ceremony-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8)) } else { Join-Path $env:USERPROFILE 'QUBIQOIN-secrets\release-keys' }
 New-Item -ItemType Directory -Force $dir | Out-Null
 $resolved = (Resolve-Path $dir).Path
 if ($resolved -match 'OneDrive|Dropbox|Google Drive|iCloud') { throw "the secrets folder is synchronised: $resolved" }

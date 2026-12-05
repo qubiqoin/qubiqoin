@@ -68,7 +68,7 @@ if ($Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { Write-Output "bad -Version 
 $Mode = if ($Launch) { 'launch' } elseif ($DryRun) { 'dryrun' } else { 'prewarm' }
 $Q = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $LaneDir = Join-Path $PSScriptRoot 'launch'
-$SecretKeys = '$env:USERPROFILE\QUBIQOIN-secrets\release-keys'
+$SecretKeys = Join-Path $env:USERPROFILE 'QUBIQOIN-secrets\release-keys'
 $FP_RELEASE = '1de4acaa6d0d2c0021239f66c3c65b699470834459faf6b05b3ed4a7e5040009'
 $FP_ROOT = 'ac231b944eeeb45f7aa67b7f74c8b4c94fa7fd97b5f4dde700950d025fc06f94'
 $Difficulty = 6000000000
@@ -598,6 +598,21 @@ $Step['verify'] = {
     $info = Test-WindowsGenesis (Join-Path $rel 'qubiqoind.exe')
     Say "  Windows qubiqoind: network $($info.network), height $($info.height), genesis $($info.genesis)"
     if ($info.network -ne 'mainnet' -or [long] $info.height -ne 0 -or $info.genesis -ne $S.Genesis) { throw 'the Windows node does not report the frozen mainnet genesis' }
+    # Microsoft Defender's machine-learning verdicts hit single unsigned builds
+    # (devnet 1.0.1 was removed as Trojan:Win32/Bearfoos.A!ml): no Windows file
+    # is published that Defender flags. -DisableRemediation keeps the file.
+    $mp = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+    if (-not (Test-Path $mp)) { throw "Microsoft Defender's scanner is not at $mp" }
+    Run -Exe $mp -Arguments @('-SignatureUpdate') -AllowFail | Out-Null
+    $scan = @('qubiqoind.exe', 'qubiqoin-wallet.exe', 'qubiqoin-miner.exe', 'qubiqoin-wallet-cli.exe', 'qubiqoin-walletd.exe' | ForEach-Object { Join-Path $rel $_ })
+    $scan += @($Assets | Where-Object { $_ -match 'windows' } | ForEach-Object { Join-Path $Dist $_ })
+    foreach ($f in $scan) {
+        $out = Run -Exe $mp -Arguments @('-Scan', '-ScanType', '3', '-File', $f, '-DisableRemediation') -AllowFail
+        if ($script:LastCode -ne 0 -or $out -notmatch 'found no threats') {
+            throw "Microsoft Defender flags $f (status $($script:LastCode)): $(($out -split "`n" | Where-Object { $_ -match 'Threat|found' }) -join ' ') . Submit it as a false positive at https://www.microsoft.com/wdsi/filesubmission (Software developer) and resume with -From verify once it is cleared, or rebuild."
+        }
+        Say "  Defender: no threat in $(Split-Path -Leaf $f)"
+    }
     $probe = @'
 B=/b/qubiqoin-@V@-linux-x86_64
 $B/qubiqoind --version
@@ -730,6 +745,9 @@ $($S.Sums -join "`n")
 Known limits
 - Internally reviewed, not independently audited.
 - The Windows installer is not Authenticode-signed; SmartScreen warns about an unknown publisher.
+- Every Windows file was scanned with Microsoft Defender before publication and found clean. Its
+  machine-learning verdicts change; if Defender ever removes qubiqoind.exe, verify the file with the
+  command above and report it at https://www.microsoft.com/wdsi/filesubmission.
 - The Windows programs are not reproducible builds. The Linux packages are built to be reproducible; the
   byte-for-byte rebuild check is recorded in docs/evidence/mainnet-launch-record.md.
 "@
@@ -938,7 +956,7 @@ NEXT: THE FIRST BLOCK (manual, guided; runbook H). The owner's wallet is made wi
    `$P = "`$env:LOCALAPPDATA\Programs\QUBIQOIN"; & "`$P\qubiqoind.exe" --version   # qubiqoind $V
 2. The owner, in a NEW PowerShell window opened from the Start menu (passwords are typed there, at the
    program's prompt; recovery phrases go to files only, never to the screen):
-   `$P = "`$env:LOCALAPPDATA\Programs\QUBIQOIN"; `$W = '$env:USERPROFILE\QUBIQOIN-secrets\wallets'
+   `$P = "`$env:LOCALAPPDATA\Programs\QUBIQOIN"; `$W = "`$env:USERPROFILE\QUBIQOIN-secrets\wallets"
    New-Item -ItemType Directory -Force `$W | Out-Null
    & "`$P\qubiqoin-wallet-cli.exe" --network mainnet --wallet "`$W\mining.qbq" --offline new --birthday 0 --phrase-out "`$W\mining.phrase.txt"
    then runbook H.3: restore check, and write the mining address (public) to `$W\mining-address.txt
@@ -946,7 +964,7 @@ NEXT: THE FIRST BLOCK (manual, guided; runbook H). The owner's wallet is made wi
    Start-Process powershell -ArgumentList '-NoExit','-Command',"& '`$env:LOCALAPPDATA\Programs\QUBIQOIN\qubiqoind.exe' --network mainnet --mode archive --peer seed1.qubiqoin.com:40333"
    Invoke-RestMethod http://127.0.0.1:40334/v1/info | Select-Object network, height, genesis, peers   # mainnet, 0, $g, >= 1
 4. The miner, in its own window (RTX 4090, CUDA):
-   Start-Process powershell -ArgumentList '-NoExit','-Command',"& '`$env:LOCALAPPDATA\Programs\QUBIQOIN\qubiqoin-miner.exe' --node http://127.0.0.1:40334 --address-file '$env:USERPROFILE\QUBIQOIN-secrets\wallets\mining-address.txt' --backend cuda"
+   Start-Process powershell -ArgumentList '-NoExit','-Command',"& '`$env:LOCALAPPDATA\Programs\QUBIQOIN\qubiqoin-miner.exe' --node http://127.0.0.1:40334 --address-file '`$env:USERPROFILE\QUBIQOIN-secrets\wallets\mining-address.txt' --backend cuda"
    Dataset of epoch 0 first (about a minute); then about 3 minutes per block at difficulty 6,000,000,000.
 
 CHECKS AFTER THE FIRST BLOCK (runbook H.6, H.7):

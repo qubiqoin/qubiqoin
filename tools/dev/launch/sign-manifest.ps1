@@ -19,7 +19,7 @@ param(
     [string] $Log = ''
 )
 $ErrorActionPreference = 'Stop'
-$keys = '$env:USERPROFILE\QUBIQOIN-secrets\release-keys'
+$keys = Join-Path $env:USERPROFILE 'QUBIQOIN-secrets\release-keys'
 $secret = Join-Path $keys 'qubiqoin-release.secret'
 
 Add-Type -TypeDefinition @'

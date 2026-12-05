@@ -32,7 +32,7 @@ $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location $root
-$secretsKeys = '$env:USERPROFILE\QUBIQOIN-secrets\release-keys'
+$secretsKeys = Join-Path $env:USERPROFILE 'QUBIQOIN-secrets\release-keys'
 $results = New-Object System.Collections.Generic.List[object]
 
 # Runs a native program; returns its exit status and its output as text. A
