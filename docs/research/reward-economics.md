@@ -9,6 +9,14 @@ Date: 2026-12-04; section 9 added later the same day. Simulator:
 `tools/sim/rewardsim` (see `tools/sim/README.md` for how to reproduce every
 table). Raw results: `docs/research/reward-economics/*.json`.
 
+Every run of this note used upstream's LWMA-1 difficulty rule, which
+decision 0004 has since replaced (the simulator keeps LWMA-1 so that these
+results stay reproducible): the share-window findings measured at constant
+difficulty (sections 9.1 to 9.3.7 and 9.4) do not depend on the difficulty
+rule, but the results labelled LWMA or "real difficulty rule" (among them
+sections 5.7, 5.8, 7.3, 7.4 and 9.3.8) might differ under the new rule and
+have not been repeated with it.
+
 ## Summary in one minute
 
 QUBIQOIN pays miners out of a shared reward pool. Every small proof of work (a
