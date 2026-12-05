@@ -11,12 +11,12 @@
 //! wallet planned; before a transaction leaves the daemon the watch-only
 //! wallet runs the full consensus check on it.
 
-use crate::engine::KeyNeeds;
+use crate::engine::{KeyList, KeyNeeds};
 use crate::error::{RPC_WALLET_PASSPHRASE_INCORRECT, RpcError, Rr};
 use qubiqoin_client::NodeSource;
 use qubiqoin_core::Network;
 use qubiqoin_wallet_core::keys::{KeyPath, Purpose};
-use qubiqoin_wallet_core::wallet::{SignOptions, Wallet, WatchOnlyExport};
+use qubiqoin_wallet_core::wallet::{SignOptions, Wallet};
 use qubiqoin_wallet_core::{ChainSource, Psqt, WalletError};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -41,7 +41,7 @@ pub struct Signer {
 /// What an unlock gives the engine: the key list for the watch-only wallet
 /// and the facts it needs to create one.
 pub struct Unlocked {
-    pub export: Option<WatchOnlyExport>,
+    pub export: Option<KeyList>,
     pub birthday: u64,
     pub gap_limit: u32,
 }
@@ -150,7 +150,13 @@ impl Signer {
 
     /// The key list of the first `needs` keys of each chain. Keys that were
     /// derived for it are written to the wallet file's cache.
-    pub fn export(&mut self, needs: KeyNeeds) -> Rr<WatchOnlyExport> {
+    ///
+    /// The marks of handed-out addresses go both ways here: the addresses
+    /// the daemon handed out (`needs.receive_issued`) are recorded in the
+    /// wallet file, and the keys the wallet file records as handed out are
+    /// returned for the daemon, so that neither hands out an address the
+    /// other already gave to someone.
+    pub fn export(&mut self, needs: KeyNeeds) -> Rr<KeyList> {
         let w = self.wallet.as_mut().ok_or_else(RpcError::locked)?;
         let before = w.state().keys.len();
         let account = w.state().account;
@@ -173,10 +179,21 @@ impl Signer {
         let receive = needs.receive.max(cached(Purpose::Receive));
         let change = needs.change.max(cached(Purpose::Change));
         let export = w.export_watch_only(receive, change)?;
-        if w.state().keys.len() != before {
+        let handed_out: Vec<KeyPath> = (0..needs.receive_issued)
+            .map(|i| KeyPath::new(account, Purpose::Receive, i))
+            .collect();
+        let marked = w.note_issued(&handed_out);
+        if w.state().keys.len() != before || marked > 0 {
             w.save()?;
         }
-        Ok(export)
+        let issued: Vec<KeyPath> = w
+            .state()
+            .keys
+            .iter()
+            .filter(|k| k.issued || k.used)
+            .map(|k| k.path)
+            .collect();
+        Ok(KeyList { export, issued })
     }
 
     /// Signs every input of `psqt` the wallet holds a needed key for (about

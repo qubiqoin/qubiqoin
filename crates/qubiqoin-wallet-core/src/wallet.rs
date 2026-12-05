@@ -3,7 +3,7 @@
 //! [`crate::send`], contracts in [`crate::contracts`], Q-ID in
 //! [`crate::qid`].
 
-use crate::chain::ChainSource;
+use crate::chain::{ChainSource, SourceError};
 use crate::error::{Result, WalletError, invalid, refused};
 use crate::file::{self, FileKey, WALLET_MAGIC};
 use crate::keys::{KeyPath, MasterSeed, Purpose, RecoveryPhrase};
@@ -115,6 +115,9 @@ pub struct WatchOnlyExport {
     /// `(path, key id)`, ascending by path.
     pub keys: Vec<(KeyPath, Hash32)>,
 }
+
+/// The most keys one call derives beyond the cache.
+const MAX_KEYS_PER_CALL: usize = 1_000_000;
 
 const WATCH_MAGIC: &[u8; 4] = b"qbqw";
 const WATCH_VERSION: u8 = 1;
@@ -241,6 +244,38 @@ pub struct SignReport {
     /// they commit to the outputs as shown, and are invalid if those were
     /// not the real ones.
     pub unverified_inputs: Vec<usize>,
+    /// `(input, key index)` of entries that carried two signatures which
+    /// did not verify, in the place of a key of this wallet. The wallet
+    /// signed and replaced them.
+    pub invalid_replaced: Vec<(usize, u8)>,
+}
+
+/// What became of a transaction that was handed to the network.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Submission {
+    /// The source said it took the transaction.
+    Accepted,
+    /// The source did not say whether it took the transaction (no answer,
+    /// a broken connection, an error that is not a refusal). It may have
+    /// it. The text says what happened.
+    Unknown(String),
+}
+
+/// The result of [`Wallet::broadcast_tracked`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Broadcast {
+    pub txid: Hash32,
+    pub submission: Submission,
+}
+
+/// What [`Wallet::commit`] changed, for [`Wallet::uncommit`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Committed {
+    pub txid: Hash32,
+    /// The unconfirmed transactions that were marked as replaced.
+    replaced: Vec<Hash32>,
+    /// Addresses that were not in the list of paid addresses before.
+    newly_paid: Vec<String>,
 }
 
 /// A fully authorized transaction that passed the consensus checks of
@@ -282,6 +317,9 @@ pub struct Wallet {
     pub(crate) owners: HashMap<Hash32, Owner>,
     /// Key id to path, for every cached key.
     pub(crate) key_ids: HashMap<Hash32, KeyPath>,
+    /// The keys of `owners` as a list: what every block's filter is asked
+    /// for.
+    pub(crate) watched: Vec<Hash32>,
 }
 
 impl core::fmt::Debug for Wallet {
@@ -299,7 +337,12 @@ impl core::fmt::Debug for Wallet {
     }
 }
 
-fn derive_entry(master: &MasterSeed, network: Network, path: KeyPath) -> Result<KeyEntry> {
+/// The entry of the key at `path`, with its public key bundle.
+pub(crate) fn derive_entry(
+    master: &MasterSeed,
+    network: Network,
+    path: KeyPath,
+) -> Result<KeyEntry> {
     let bundle = master.secret_bundle(network, &path).public();
     let key_id = bundle.key_id();
     Ok(KeyEntry {
@@ -344,6 +387,8 @@ fn new_state(
             next_height: opts.birthday,
             recent: Vec::new(),
             genesis_checked: false,
+            first_scan_done: false,
+            first_scan_keys: 0,
         },
         paid_addresses: BTreeSet::new(),
         paid_names: BTreeSet::new(),
@@ -373,6 +418,7 @@ impl Wallet {
             file,
             owners: HashMap::new(),
             key_ids: HashMap::new(),
+            watched: Vec::new(),
         };
         w.rebuild_index();
         Ok(w)
@@ -403,6 +449,7 @@ impl Wallet {
         };
         let mut w = Self::assemble(state, secrets, Some(master), None)?;
         w.ensure_keys()?;
+        w.state.scan.first_scan_keys = w.state.keys.len() as u64;
         Ok(w)
     }
 
@@ -423,6 +470,7 @@ impl Wallet {
                 issued: false,
             });
         }
+        state.keys.sort_by_key(|k| k.path);
         Self::assemble(state, Secrets::default(), None, None)
     }
 
@@ -498,6 +546,7 @@ impl Wallet {
             self.owners.insert(k.commitment, Owner::Key(k.path));
             self.key_ids.insert(k.key_id, k.path);
         }
+        self.watched = self.owners.keys().copied().collect();
     }
 
     /// Keys kept ready beyond the highest used index of a chain.
@@ -511,7 +560,7 @@ impl Wallet {
         }
     }
 
-    fn count(&self, purpose: Purpose) -> u32 {
+    pub(crate) fn count(&self, purpose: Purpose) -> u32 {
         self.state
             .keys
             .iter()
@@ -549,19 +598,32 @@ impl Wallet {
             .par_iter()
             .map(|p| derive_entry(&master, network, *p))
             .collect::<Result<_>>()?;
-        self.state.keys.extend(derived);
-        self.state.keys.sort_by_key(|k| k.path);
-        self.rebuild_index();
+        self.cache_keys(derived);
         Ok(true)
     }
 
+    /// Adds derived keys to the cache. The cache keeps what identifies a
+    /// key, not its public key bundle (2,657 bytes that follow from the
+    /// phrase).
+    pub(crate) fn cache_keys(&mut self, derived: Vec<KeyEntry>) {
+        self.state
+            .keys
+            .extend(derived.into_iter().map(|k| KeyEntry {
+                bundle: Vec::new(),
+                ..k
+            }));
+        self.state.keys.sort_by_key(|k| k.path);
+        self.rebuild_index();
+    }
+
     /// Makes sure the key at `path` is in the cache (deriving every index
-    /// of its chain up to it) and returns it.
+    /// of its chain up to it) and returns its entry of the cache, which
+    /// holds no public key bundle.
     pub(crate) fn key_at(&mut self, path: KeyPath) -> Result<KeyEntry> {
         if path.account != self.state.account {
             return invalid("the key path is for another account");
         }
-        if let Some(k) = self.state.keys.iter().find(|k| k.path == path) {
+        if let Some(k) = self.key_entry(&path) {
             return Ok(k.clone());
         }
         let master = self.master()?.clone();
@@ -569,36 +631,44 @@ impl Wallet {
         let missing: Vec<KeyPath> = (self.count(path.purpose)..=path.index)
             .map(|i| KeyPath::new(path.account, path.purpose, i))
             .collect();
-        if missing.len() > 100_000 {
+        if missing.len() > MAX_KEYS_PER_CALL {
             return invalid("the key index is unreasonably large");
         }
         let derived: Vec<KeyEntry> = missing
             .par_iter()
             .map(|p| derive_entry(&master, network, *p))
             .collect::<Result<_>>()?;
-        self.state.keys.extend(derived);
-        self.state.keys.sort_by_key(|k| k.path);
-        self.rebuild_index();
-        self.state
-            .keys
-            .iter()
-            .find(|k| k.path == path)
+        self.cache_keys(derived);
+        self.key_entry(&path)
             .cloned()
             .ok_or_else(|| WalletError::Invalid("key derivation failed".into()))
     }
 
-    /// The public half of the key at `path`: from the cache, or derived
-    /// now (with every key before it on its chain) and cached.
+    /// The public half of the key at `path`, with its public key bundle.
+    /// The key is put into the cache if it is not there (with every key
+    /// before it on its chain); the bundle is derived by this call (about
+    /// 150 ms) and is empty in a watch-only wallet.
     pub fn key(&mut self, path: KeyPath) -> Result<KeyEntry> {
-        self.key_at(path)
+        let mut entry = self.key_at(path)?;
+        entry.bundle = self.public_bundle(&path).unwrap_or_default();
+        Ok(entry)
+    }
+
+    /// Where the key at `path` is in the cache, which is kept ascending by
+    /// path (a wallet of an exchange holds hundreds of thousands of keys).
+    fn key_position(&self, path: &KeyPath) -> Option<usize> {
+        self.state.keys.binary_search_by_key(path, |k| k.path).ok()
     }
 
     pub(crate) fn key_entry(&self, path: &KeyPath) -> Option<&KeyEntry> {
-        self.state.keys.iter().find(|k| k.path == *path)
+        self.key_position(path).and_then(|i| self.state.keys.get(i))
     }
 
     fn mark(&mut self, path: &KeyPath, used: bool) {
-        if let Some(k) = self.state.keys.iter_mut().find(|k| k.path == *path) {
+        if let Some(k) = self
+            .key_position(path)
+            .and_then(|i| self.state.keys.get_mut(i))
+        {
             k.issued = true;
             k.used |= used;
         }
@@ -610,6 +680,27 @@ impl Wallet {
 
     pub(crate) fn mark_issued(&mut self, path: &KeyPath) {
         self.mark(path, false);
+    }
+
+    /// Records that the keys at `paths` were handed out (as addresses) by
+    /// another copy of this wallet, so that this one does not hand them out
+    /// again: a watch-only wallet learns it from its signing wallet, and
+    /// the signing wallet from the program that hands out addresses for
+    /// it. Paths that are not in the cache are skipped. Returns how many
+    /// keys were newly marked.
+    pub fn note_issued(&mut self, paths: &[KeyPath]) -> usize {
+        let mut marked = 0;
+        for path in paths {
+            if let Some(k) = self
+                .key_position(path)
+                .and_then(|i| self.state.keys.get_mut(i))
+                && !k.issued
+            {
+                k.issued = true;
+                marked += 1;
+            }
+        }
+        marked
     }
 
     /// The next key of a chain that was neither used nor handed out.
@@ -741,9 +832,19 @@ impl Wallet {
             .collect()
     }
 
-    /// The public key bundle of a cached key (empty in a watch-only wallet).
-    pub fn public_bundle(&self, path: &KeyPath) -> Option<&[u8]> {
-        self.key_entry(path).map(|k| k.bundle.as_slice())
+    /// The public key bundle of a cached key, derived from the phrase by
+    /// this call (about 150 ms): bundles are not kept in the cache. `None`
+    /// if the key is not in the cache; empty in a watch-only wallet and in
+    /// a locked one, which cannot derive.
+    pub fn public_bundle(&self, path: &KeyPath) -> Option<Vec<u8>> {
+        let entry = self.key_entry(path)?;
+        let Some(master) = &self.master else {
+            return Some(Vec::new());
+        };
+        let bundle = master.secret_bundle(self.state.network, path).public();
+        // The cache and the phrase always agree; if they did not, the
+        // bundle of another key must not be handed out as this one's.
+        (bundle.key_id() == entry.key_id).then(|| bundle.to_bytes().to_vec())
     }
 
     /// The key ids of the first `receive` and `change` keys and of every
@@ -788,28 +889,27 @@ impl Wallet {
         {
             return invalid("the key list is from another wallet");
         }
-        let mut added = 0;
+        let mut fresh: Vec<KeyEntry> = Vec::new();
         for (path, key_id) in &export.keys {
-            match self.state.keys.iter().find(|k| k.path == *path) {
+            match self.key_entry(path) {
                 Some(k) if k.key_id != *key_id => {
                     return invalid("the key list contradicts the keys already imported");
                 }
                 Some(_) => {}
-                None => {
-                    self.state.keys.push(KeyEntry {
-                        path: *path,
-                        key_id: *key_id,
-                        commitment: Policy::single(*key_id)?.commitment(),
-                        bundle: Vec::new(),
-                        used: false,
-                        issued: false,
-                    });
-                    added += 1;
-                }
+                None => fresh.push(KeyEntry {
+                    path: *path,
+                    key_id: *key_id,
+                    commitment: Policy::single(*key_id)?.commitment(),
+                    bundle: Vec::new(),
+                    used: false,
+                    issued: false,
+                }),
             }
         }
-        self.state.keys.sort_by_key(|k| k.path);
-        self.rebuild_index();
+        let added = fresh.len();
+        if added > 0 {
+            self.cache_keys(fresh);
+        }
         Ok(added)
     }
 
@@ -1187,13 +1287,13 @@ impl Wallet {
             if let Ok(policy) = Policy::decode(&entry.policy)
                 && let Some(branch) = policy.branch(entry.branch)
             {
-                let complete = entry.auths.iter().filter(|a| a.has_both()).count();
+                // Only a pair that verifies counts: a made-up entry in the
+                // place of one of this wallet's keys is still to be signed.
+                let verified = Self::verified_signers(psqt, i)?;
+                let complete = verified.len();
                 let mine = branch.keys.iter().enumerate().any(|(j, k)| {
                     self.key_ids.contains_key(k)
-                        && !entry
-                            .auths
-                            .iter()
-                            .any(|a| a.has_both() && usize::from(a.key_index) == j)
+                        && !verified.iter().any(|done| usize::from(*done) == j)
                 });
                 if mine && complete < branch.k as usize && !self.state.watch_only {
                     review.signable_inputs.push(i);
@@ -1219,6 +1319,22 @@ impl Wallet {
             }
         }
         Ok(review)
+    }
+
+    /// The key indexes whose authorization for `input` is complete and
+    /// verifies. An entry with both components that does not verify is not
+    /// an authorization.
+    fn verified_signers(psqt: &Psqt, input: usize) -> Result<Vec<u8>> {
+        let Some(entry) = psqt.inputs.get(input) else {
+            return Ok(Vec::new());
+        };
+        let mut out = Vec::new();
+        for a in &entry.auths {
+            if a.has_both() && psqt.verify_pair(input, a)? {
+                out.push(a.key_index);
+            }
+        }
+        Ok(out)
     }
 
     /// Forgets an unconfirmed transaction of this wallet, so that the coins
@@ -1323,12 +1439,10 @@ impl Wallet {
             {
                 fill.push((i, **p));
             }
-            let complete: Vec<u8> = entry
-                .auths
-                .iter()
-                .filter(|a| a.has_both())
-                .map(|a| a.key_index)
-                .collect();
+            // A pair counts only if it verifies. An entry in the place of
+            // one of this wallet's keys that does not (a lone component, or
+            // a pair somebody made up) is signed over and replaced.
+            let complete = Self::verified_signers(psqt, i)?;
             let mut need = (branch.k as usize).saturating_sub(complete.len());
             for (j, key_id) in branch.keys.iter().enumerate() {
                 if need == 0 {
@@ -1371,6 +1485,13 @@ impl Wallet {
                         "input {i} asks for signature hash flag {:#04x}; a signature under it lets others change the transaction",
                         entry.sighash
                     ));
+                }
+                if entry
+                    .auths
+                    .iter()
+                    .any(|a| a.key_index == key_index && a.has_both())
+                {
+                    report.invalid_replaced.push((i, key_index));
                 }
                 jobs.push(Job {
                     input: i,
@@ -1531,18 +1652,21 @@ impl Wallet {
         })
     }
 
-    /// Hands a verified transaction to the network and remembers it as
-    /// pending. An unconfirmed transaction of this wallet that spends one
-    /// of the same outputs is marked as replaced.
-    pub fn broadcast(&mut self, tx: VerifiedTx, source: &dyn ChainSource) -> Result<Hash32> {
-        let txid = source.submit_tx(&tx.tx)?;
-        if txid != tx.txid {
-            return Err(WalletError::Source(
-                "the source answered with another transaction id".into(),
-            ));
-        }
+    /// Records a verified transaction as an unconfirmed transaction of this
+    /// wallet, **before** any node is asked to take it: its inputs are not
+    /// used for anything else from now on. An unconfirmed transaction of
+    /// this wallet that spends one of the same outputs is marked as
+    /// replaced. Returns what [`Wallet::uncommit`] needs to take the step
+    /// back.
+    ///
+    /// Save the wallet after this and before the transaction is handed to
+    /// a node: a transaction a node may have must never be one the wallet
+    /// has forgotten.
+    pub fn commit(&mut self, tx: VerifiedTx) -> Committed {
+        let txid = tx.txid;
         let inputs: HashSet<OutPoint> = tx.tx.inputs.iter().copied().collect();
         let mut replaces = None;
+        let mut replaced = Vec::new();
         for p in self.state.pending.iter_mut() {
             if p.status == PendingStatus::Broadcast
                 && p.txid != txid
@@ -1550,14 +1674,18 @@ impl Wallet {
             {
                 p.status = PendingStatus::Replaced { by: txid };
                 replaces = Some(p.txid);
+                replaced.push(p.txid);
             }
         }
+        let mut newly_paid = Vec::new();
         for out in &tx.tx.outputs {
             if let Some(c) = out.commitment()
                 && !self.owners.contains_key(c)
             {
                 let address = self.address_of(c);
-                self.state.paid_addresses.insert(address);
+                if self.state.paid_addresses.insert(address.clone()) {
+                    newly_paid.push(address);
+                }
             }
         }
         self.state.pending.retain(|p| p.txid != txid);
@@ -1570,7 +1698,94 @@ impl Wallet {
             replaces,
         });
         self.drop_psqt(&txid);
-        Ok(txid)
+        Committed {
+            txid,
+            replaced,
+            newly_paid,
+        }
+    }
+
+    /// Takes [`Wallet::commit`] back, for a transaction that every node
+    /// asked refused outright (so that none of them holds it): the
+    /// transaction is forgotten, its inputs are free again, and the
+    /// transactions it had replaced are unconfirmed again.
+    ///
+    /// Never call this for a transaction whose fate is not known (a node
+    /// did not answer, or answered with an error that is not a refusal).
+    pub fn uncommit(&mut self, committed: &Committed) {
+        self.state
+            .pending
+            .retain(|p| !(p.txid == committed.txid && p.status == PendingStatus::Broadcast));
+        for p in self.state.pending.iter_mut() {
+            if p.status == (PendingStatus::Replaced { by: committed.txid })
+                && committed.replaced.contains(&p.txid)
+            {
+                p.status = PendingStatus::Broadcast;
+            }
+        }
+        for address in &committed.newly_paid {
+            self.state.paid_addresses.remove(address);
+        }
+    }
+
+    /// Records a verified transaction as pending and then hands it to the
+    /// network, and says what the network answered.
+    ///
+    /// * The source took it: [`Submission::Accepted`].
+    /// * The source refused it by a rule ([`SourceError::Rejected`]): the
+    ///   wallet forgets the transaction, its coins are free again, and the
+    ///   refusal is returned as the error (`WalletError::Source`, whose
+    ///   text starts with `rejected`).
+    /// * Anything else (no answer, a broken connection, an error that is
+    ///   not a refusal): **the outcome is not known**. The source may have
+    ///   the transaction. It stays recorded as unconfirmed, its coins stay
+    ///   reserved, and the call succeeds with [`Submission::Unknown`]. Hand
+    ///   it to the network again later with [`Wallet::rebroadcast`]; do not
+    ///   build the payment a second time. Only [`Wallet::abandon_pending`]
+    ///   frees the coins, and only when no node knows the transaction.
+    ///
+    /// The wallet is changed in memory by this call whatever the outcome:
+    /// save it afterwards.
+    pub fn broadcast_tracked(
+        &mut self,
+        tx: VerifiedTx,
+        source: &dyn ChainSource,
+    ) -> Result<Broadcast> {
+        let signed = tx.tx.clone();
+        let committed = self.commit(tx);
+        let txid = committed.txid;
+        match source.submit_tx(&signed) {
+            Ok(id) if id == txid => Ok(Broadcast {
+                txid,
+                submission: Submission::Accepted,
+            }),
+            // A source that names another transaction has not told us
+            // what became of this one.
+            Ok(_) => Ok(Broadcast {
+                txid,
+                submission: Submission::Unknown(
+                    "the source answered with another transaction id".into(),
+                ),
+            }),
+            Err(e @ SourceError::Rejected(_)) => {
+                self.uncommit(&committed);
+                Err(e.into())
+            }
+            Err(SourceError::Unavailable(why)) => Ok(Broadcast {
+                txid,
+                submission: Submission::Unknown(why),
+            }),
+        }
+    }
+
+    /// Hands a verified transaction to the network and remembers it as
+    /// pending; returns its id. [`Wallet::broadcast_tracked`] with the
+    /// outcome reduced to the id: an `Ok` means the transaction is recorded
+    /// in this wallet and either is with the network or will be handed to
+    /// it again, an `Err` that the network refused it and nothing is
+    /// recorded.
+    pub fn broadcast(&mut self, tx: VerifiedTx, source: &dyn ChainSource) -> Result<Hash32> {
+        self.broadcast_tracked(tx, source).map(|b| b.txid)
     }
 
     /// Hands every unconfirmed transaction of this wallet to the network

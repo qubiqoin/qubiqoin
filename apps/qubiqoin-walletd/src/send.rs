@@ -7,16 +7,36 @@
 //! engine thread   plan: resolve destinations, choose coins, exact fee,
 //!                 Transaction Guard, reserve the coins
 //! signer thread   sign every input (about two seconds each, in parallel)
-//! engine thread   dry run with the consensus code, hand to the node,
-//!                 record as pending, save
+//! engine thread   dry run with the consensus code, record the transaction
+//!                 as pending, write the state to disk
+//! blocking pool   hand the transaction to the nodes
+//! engine thread   record what they answered
 //! ```
 //!
-//! The engine is free while the signer works, so balances and lists are
-//! answered during a send. A send is all or nothing: its transaction id is
-//! returned only after a node took the fully verified transaction; on any
-//! failure nothing was sent, the reserved coins are released and an error
-//! is returned. The work runs in a task of its own, so a client that hangs
-//! up while its send is being signed does not leave coins reserved.
+//! The engine is free while the signer works and while the nodes are
+//! asked, so balances and lists are answered during a send. The work runs
+//! in a task of its own, so a client that hangs up while its send is being
+//! signed does not leave it half done.
+//!
+//! # What the answer of a send means
+//!
+//! * **A transaction id**: the payment is made as far as this daemon can
+//!   tell. The transaction is recorded on disk with its coins reserved and
+//!   a node has it, or no node said what it did with it (`gettransaction`
+//!   then shows `"broadcast": "unknown"`); in that case the daemon keeps
+//!   asking the nodes by its id and hands it to them again. Do not send
+//!   the payment again.
+//! * **An error**: nothing was recorded and no node holds a transaction:
+//!   either none was made (a bad parameter, no funds, a locked wallet, a
+//!   failure before the state was written) or every node that was asked
+//!   refused it by a rule (`-26`). The coins are free.
+//!
+//! No answer at all (the caller's connection broke, the daemon stopped) is
+//! the one case in which the caller cannot know. For that a caller gives
+//! each payment a **request id** of its own: a send with an id that was
+//! used before returns the transaction made for it and builds nothing, and
+//! if that transaction was refused or abandoned, the next one spends one
+//! of its coins, so that the two can never both be confirmed.
 
 use crate::engine::{Core, KeyNeeds, Planned};
 use crate::error::{
@@ -31,10 +51,12 @@ use crate::signer::MAX_UNLOCK_SECS;
 use qubiqoin_core::Hash32;
 use qubiqoin_core::address::Address;
 use qubiqoin_core::tx::{OutPoint, TxOut};
+use qubiqoin_wallet_core::ChainSource;
 use qubiqoin_wallet_core::guard::Severity;
 use qubiqoin_wallet_core::psqt::{OutputKind, SignerState};
 use qubiqoin_wallet_core::qid::NameState;
 use qubiqoin_wallet_core::send::{Plan, PlanSpec};
+use qubiqoin_wallet_core::state::PendingStatus;
 use qubiqoin_wallet_core::wallet::Wallet;
 use qubiqoin_wallet_core::{Psqt, WalletError};
 use std::sync::Arc;
@@ -90,8 +112,9 @@ fn plan_subtracting(
     outs: &[(Hash32, u64)],
     subtract: &[usize],
     rate: u64,
+    forced: &[OutPoint],
 ) -> Rr<(Plan, Vec<(Hash32, u64)>)> {
-    let mut plan = w.plan_payment(outs, rate)?;
+    let mut plan = plan_with(w, outs, rate, forced)?;
     for _ in 0..5 {
         let fee = plan.fee;
         let n = subtract.len() as u64;
@@ -128,8 +151,153 @@ fn plan_subtracting(
     ))
 }
 
+/// Plans the payment of `outs`. With `forced` (the coins of an earlier
+/// attempt at the same payment that are still unspent) the transaction
+/// spends all of them, and further coins only if they do not suffice: it
+/// then conflicts with the earlier attempt, and the two can never both be
+/// confirmed.
+fn plan_with(w: &mut Wallet, outs: &[(Hash32, u64)], rate: u64, forced: &[OutPoint]) -> Rr<Plan> {
+    if forced.is_empty() {
+        return Ok(w.plan_payment(outs, rate)?);
+    }
+    let mut coins: Vec<OutPoint> = forced.to_vec();
+    let mut others: Vec<(u64, OutPoint)> = w
+        .spendable_coins()
+        .iter()
+        .filter(|o| !coins.contains(&o.outpoint))
+        .map(|o| (o.output.value(), o.outpoint))
+        .collect();
+    // Largest first: as few inputs as possible.
+    others.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    let mut others = others.into_iter();
+    loop {
+        match w.plan(PlanSpec {
+            coins: Some(coins.clone()),
+            ..PlanSpec::pay(pay_outputs(outs), rate)
+        }) {
+            Ok(plan) => return Ok(plan),
+            Err(e @ WalletError::InsufficientFunds { .. }) => match others.next() {
+                Some((_, more)) => coins.push(more),
+                None => return Err(e.into()),
+            },
+            Err(e) => return Err(e.into()),
+        }
+    }
+}
+
+/// What a send with a request id finds recorded for it.
+enum Earlier {
+    /// Nothing: an ordinary send.
+    Nothing,
+    /// The transaction made for it is recorded and may be confirmed (or
+    /// is): it is the answer.
+    Made(Hash32),
+    /// The transaction made for it was refused by every node or abandoned.
+    /// These of its coins are unspent: the next attempt spends them.
+    Dead(Vec<OutPoint>),
+}
+
+/// A request id: 1 to 64 printable ASCII characters without spaces.
+fn check_request_id(id: &str) -> Rr<()> {
+    if id.is_empty() || id.len() > 64 || !id.bytes().all(|b| b.is_ascii_graphic()) {
+        return Err(RpcError::param(
+            "Invalid request id: 1 to 64 printable ASCII characters without spaces",
+        ));
+    }
+    Ok(())
+}
+
+/// A hash of what a payment is: the same request id must mean the same
+/// payment.
+fn request_digest(dests: &[Dest]) -> String {
+    let mut text = String::new();
+    for d in dests {
+        text.push_str(&d.text.to_ascii_lowercase());
+        text.push('=');
+        text.push_str(&d.amount.to_string());
+        text.push(if d.subtract { '-' } else { '+' });
+        text.push(';');
+    }
+    let mut out = [0u8; 32];
+    qubiqoin_crypto::hash::shake("Qubiqoin/walletd/request/v1", text.as_bytes(), &mut out);
+    hex::encode(out)
+}
+
+fn earlier_attempt(core: &Core, id: &str, digest: &str) -> Rr<Earlier> {
+    let Some(request) = core.ledger.requests.get(id) else {
+        return Ok(Earlier::Nothing);
+    };
+    if request.digest != digest {
+        return Err(RpcError::param(
+            "this request id was used for another payment (other destinations or amounts)",
+        ));
+    }
+    let w = core.wallet_ref()?;
+    let Some(last) = request
+        .txids
+        .last()
+        .and_then(|t| parse_hash(t, "txid").ok())
+    else {
+        return Ok(Earlier::Nothing);
+    };
+    // A replacement made outside this record takes the place of the
+    // transaction it replaced.
+    let mut txid = last;
+    for _ in 0..64 {
+        match w
+            .pending()
+            .iter()
+            .find(|p| p.txid == txid)
+            .map(|p| p.status)
+        {
+            Some(PendingStatus::Replaced { by }) => txid = by,
+            Some(PendingStatus::Broadcast | PendingStatus::Confirmed { .. }) => {
+                return Ok(Earlier::Made(txid));
+            }
+            // A conflicting transaction is in a block: it cannot be
+            // confirmed any more.
+            Some(PendingStatus::Conflicted { .. }) => return Ok(Earlier::Dead(Vec::new())),
+            None => break,
+        }
+    }
+    // Not among the unconfirmed transactions: confirmed long ago, or never
+    // kept (refused by the nodes, abandoned).
+    if core.ledger.entries.iter().any(|e| e.txid == txid) {
+        return Ok(Earlier::Made(txid));
+    }
+    let spendable: Vec<OutPoint> = w.spendable_coins().iter().map(|o| o.outpoint).collect();
+    let mut still_ours = Vec::new();
+    for text in &request.inputs {
+        let Ok(outpoint) = qubiqoin_client::outpoint_from_text(text) else {
+            continue;
+        };
+        match w.state().outputs.get(&outpoint) {
+            // Spent in a block by something else: the earlier attempt can
+            // never be confirmed.
+            Some(o) if o.spent.is_some() => return Ok(Earlier::Dead(Vec::new())),
+            Some(_) if spendable.contains(&outpoint) => still_ours.push(outpoint),
+            // Unspent, and held by another unconfirmed transaction: until
+            // that one is in a block the earlier attempt could still be
+            // confirmed instead of it, and a new transaction without its
+            // coins could be confirmed next to it.
+            Some(_) => {
+                return Err(RpcError::wallet(
+                    "an earlier attempt at this payment was not kept, and a coin it spent is in use by another unconfirmed transaction; ask again when that transaction is in a block",
+                ));
+            }
+            // A coin the wallet no longer knows: spent long ago.
+            None => return Ok(Earlier::Dead(Vec::new())),
+        }
+    }
+    Ok(Earlier::Dead(still_ours))
+}
+
 /// Plans a payment and reserves its coins.
-fn plan_payment(core: &mut Core, dests: &[Dest]) -> Rr<(Planned, Vec<Resolved>)> {
+fn plan_payment(
+    core: &mut Core,
+    dests: &[Dest],
+    forced: &[OutPoint],
+) -> Rr<(Planned, Vec<Resolved>)> {
     core.require_synced()?;
     if dests.is_empty() {
         return Err(RpcError::param("Invalid parameter, no destination"));
@@ -157,11 +325,17 @@ fn plan_payment(core: &mut Core, dests: &[Dest]) -> Rr<(Planned, Vec<Resolved>)>
         .filter(|(_, d)| d.subtract)
         .map(|(i, _)| i)
         .collect();
+    let mut forced = forced.to_vec();
+    for coin in core.released_coins() {
+        if !forced.contains(&coin) {
+            forced.push(coin);
+        }
+    }
     let w = core.wallet_mut()?;
     let (plan, outs) = if subtract.is_empty() {
-        (w.plan_payment(&outs, rate)?, outs)
+        (plan_with(w, &outs, rate, &forced)?, outs)
     } else {
-        plan_subtracting(w, &outs, &subtract, rate)?
+        plan_subtracting(w, &outs, &subtract, rate, &forced)?
     };
     // Transaction Guard: a payment it calls dangerous is not made by a
     // program without a person to ask.
@@ -189,12 +363,44 @@ fn plan_payment(core: &mut Core, dests: &[Dest]) -> Rr<(Planned, Vec<Resolved>)>
     Ok((planned, resolved))
 }
 
+/// Records a signed transaction and hands it to the nodes: the second
+/// half of every send. See the module documentation for what the answer
+/// means.
+async fn commit_and_submit(
+    sh: &Arc<Shared>,
+    psqt: Psqt,
+    planned: Option<(u64, usize)>,
+    ceiling: Option<u64>,
+    comment: Option<String>,
+    to: Option<String>,
+    request: Option<(String, String)>,
+) -> Rr<Hash32> {
+    let (txid, tx, source) = sh
+        .engine
+        .call(move |c| {
+            c.commit(psqt, planned, ceiling, comment, to, request)
+                .map(|(txid, tx)| (txid, tx, c.source.clone()))
+        })
+        .await??;
+    // The nodes are asked off the engine's thread: a node that answers
+    // slowly keeps no balance query waiting.
+    let outcome = tokio::task::spawn_blocking(move || source.submit_tx(&tx))
+        .await
+        .unwrap_or_else(|_| {
+            Err(qubiqoin_wallet_core::SourceError::Unavailable(
+                "the submission was interrupted".into(),
+            ))
+        });
+    sh.engine.call(move |c| c.settle(txid, outcome)).await?
+}
+
 /// Signs a planned transaction and sends it, or releases its coins.
 async fn sign_and_send(
     sh: &Arc<Shared>,
     planned: Planned,
     comment: Option<String>,
     to: Option<String>,
+    request: Option<(String, String)>,
 ) -> Rr<Hash32> {
     let started = Instant::now();
     let unsigned = planned.psqt.txid();
@@ -206,15 +412,16 @@ async fn sign_and_send(
     let sign_ms = started.elapsed().as_millis();
     let result = match signed {
         Ok(p) => {
-            let (fee, size, ceiling) = (planned.fee, planned.size, planned.ceiling);
-            match sh
-                .engine
-                .call(move |c| c.finish(p, Some((fee, size)), Some(ceiling), comment, to))
-                .await
-            {
-                Ok(r) => r,
-                Err(e) => Err(e),
-            }
+            commit_and_submit(
+                sh,
+                p,
+                Some((planned.fee, planned.size)),
+                Some(planned.ceiling),
+                comment,
+                to,
+                request,
+            )
+            .await
         }
         Err(e) => {
             let _ = sh.engine.call(move |c| c.release(&unsigned)).await;
@@ -245,17 +452,72 @@ async fn detached<T: Send + 'static>(
     }
 }
 
+/// Removes a request id from the set of those being worked on.
+struct InFlight<'a> {
+    sh: &'a Shared,
+    id: Option<String>,
+}
+
+impl Drop for InFlight<'_> {
+    fn drop(&mut self) {
+        if let (Some(id), Ok(mut set)) = (&self.id, self.sh.in_flight.lock()) {
+            set.remove(id);
+        }
+    }
+}
+
 async fn send(
     sh: &Arc<Shared>,
     dests: Vec<Dest>,
     comment: Option<String>,
     to: Option<String>,
+    request_id: Option<String>,
 ) -> Rr<Jv> {
+    let mut forced: Vec<OutPoint> = Vec::new();
+    let mut request = None;
+    // Two requests with one id at the same moment: the second waits its
+    // turn by asking again.
+    let _in_flight = match &request_id {
+        Some(id) => {
+            check_request_id(id)?;
+            let fresh = sh
+                .in_flight
+                .lock()
+                .map(|mut set| set.insert(id.clone()))
+                .unwrap_or(false);
+            if !fresh {
+                return Err(RpcError::wallet(
+                    "a send with this request id is being worked on; ask again in a moment",
+                ));
+            }
+            let guard = InFlight {
+                sh,
+                id: Some(id.clone()),
+            };
+            let digest = request_digest(&dests);
+            let (i, d) = (id.clone(), digest.clone());
+            match sh
+                .engine
+                .call(move |c| earlier_attempt(c, &i, &d))
+                .await??
+            {
+                Earlier::Made(txid) => return Ok(hex::encode(txid).into()),
+                Earlier::Dead(coins) => forced = coins,
+                Earlier::Nothing => {}
+            }
+            request = Some((id.clone(), digest));
+            guard
+        }
+        None => InFlight { sh, id: None },
+    };
     sh.require_unlocked()?;
     let sh2 = sh.clone();
     let (txid, resolved) = detached(async move {
-        let (planned, resolved) = sh2.engine.call(move |c| plan_payment(c, &dests)).await??;
-        let txid = sign_and_send(&sh2, planned, comment, to).await?;
+        let (planned, resolved) = sh2
+            .engine
+            .call(move |c| plan_payment(c, &dests, &forced))
+            .await??;
+        let txid = sign_and_send(&sh2, planned, comment, to, request).await?;
         Ok((txid, resolved))
     })
     .await?;
@@ -307,7 +569,7 @@ async fn own_transaction(
                 Ok(planned)
             })
             .await??;
-        sign_and_send(&sh2, planned, None, None).await
+        sign_and_send(&sh2, planned, None, None, None).await
     })
     .await?;
     refill_if_low(sh).await;
@@ -364,6 +626,96 @@ async fn walletpassphrase(sh: &Arc<Shared>, a: &Args<'_>) -> Rr<Jv> {
             .await??;
     }
     Ok(Jv::Null)
+}
+
+/// The request id of a send. It stands where Bitcoin Core has
+/// `replaceable`, a boolean that means nothing here (every transaction can
+/// be replaced) and is accepted and ignored; a string there is the id.
+fn request_id_param(a: &Args<'_>, i: usize) -> Rr<Option<String>> {
+    match a.get(i) {
+        None => Ok(None),
+        Some(p) if p.bool().is_some() => Ok(None),
+        Some(p) => p.str().map(Some).ok_or_else(|| {
+            RpcError::type_error("the request id must be a string (a boolean there is ignored)")
+        }),
+    }
+}
+
+/// `bumpfee "txid" ( {"fee_rate": rate} )`: replaces an unconfirmed
+/// transaction of the wallet by one that pays a higher fee.
+async fn bumpfee(sh: &Arc<Shared>, a: &Args<'_>) -> Rr<Jv> {
+    a.max(2, "bumpfee")?;
+    let txid = a.hash(0, "txid")?;
+    let mut rate: Option<u64> = None;
+    if let Some(p) = a.get(1) {
+        let fields = p
+            .object()
+            .ok_or_else(|| RpcError::type_error("options must be an object"))?;
+        for (key, value) in fields {
+            match key.as_str() {
+                "fee_rate" | "feeRate" => {
+                    rate = Some(value.amount().ok().filter(|r| *r > 0).ok_or_else(|| {
+                        RpcError::type_error("fee_rate must be an amount in QBQ per 1000 bytes")
+                    })?);
+                }
+                other => {
+                    return Err(RpcError::param(format!(
+                        "Unexpected key {other}: this daemon knows fee_rate"
+                    )));
+                }
+            }
+        }
+    }
+    let old = sh
+        .engine
+        .call(move |c| -> Rr<(u64, u64)> {
+            let w = c.wallet_ref()?;
+            let p = w
+                .pending()
+                .iter()
+                .find(|p| p.txid == txid && p.status == PendingStatus::Broadcast)
+                .ok_or_else(|| {
+                    RpcError::new(
+                        crate::error::RPC_INVALID_ADDRESS_OR_KEY,
+                        "Invalid or non-wallet transaction id, or the transaction is not unconfirmed",
+                    )
+                })?;
+            Ok((p.fee, p.tx.encoded_len() as u64))
+        })
+        .await??;
+    let (old_fee, old_size) = old;
+    let new_txid = own_transaction(sh, move |c, current| {
+        // Without a rate: what the daemon would pay now, and at least the
+        // old rate plus the relay minimum.
+        let old_rate = old_fee.saturating_mul(1000) / old_size.max(1);
+        let rate = rate.unwrap_or_else(|| {
+            current.max(old_rate.saturating_add(crate::config::DEFAULT_RELAY_FEE_RATE))
+        });
+        if rate > c.cfg.max_fee_rate {
+            return Err(RpcError::param(format!(
+                "the fee rate ({}) is above maxfeerate ({})",
+                Jv::amount(rate).to_json_string(),
+                Jv::amount(c.cfg.max_fee_rate).to_json_string()
+            )));
+        }
+        Ok(c.wallet_mut()?.plan_fee_bump(&txid, rate)?)
+    })
+    .await?;
+    let fee = sh
+        .engine
+        .call(move |c| {
+            c.wallet
+                .as_ref()
+                .and_then(|w| w.pending().iter().find(|p| p.txid == new_txid))
+                .map_or(0, |p| p.fee)
+        })
+        .await?;
+    Ok(obj! {
+        "txid" => hex::encode(new_txid),
+        "origfee" => Jv::amount(old_fee),
+        "fee" => Jv::amount(fee),
+        "errors" => Vec::<Jv>::new(),
+    })
 }
 
 fn decode_psqt(text: &str) -> Rr<Psqt> {
@@ -594,6 +946,13 @@ fn walletcreatefundedpsqt(core: &mut Core, a: &[Param]) -> Rr<Jv> {
     }
     let options = fund_options(a.get(3))?;
     let rate = match options.rate {
+        Some(r) if r > core.cfg.max_fee_rate => {
+            return Err(RpcError::param(format!(
+                "feeRate ({}) is above maxfeerate ({})",
+                Jv::amount(r).to_json_string(),
+                Jv::amount(core.cfg.max_fee_rate).to_json_string()
+            )));
+        }
         Some(r) => r,
         None => core.fee_rate()?,
     };
@@ -666,14 +1025,7 @@ async fn walletprocesspsqt(sh: &Arc<Shared>, a: &Args<'_>) -> Rr<Jv> {
     Ok(obj! {"psqt" => psqt.to_base64(), "complete" => complete})
 }
 
-fn finalizepsqt(core: &mut Core, mut psqt: Psqt, extract: bool, broadcast: bool) -> Rr<Jv> {
-    if !psqt.inspect()?.complete {
-        return Ok(obj! {"psqt" => psqt.to_base64(), "complete" => false});
-    }
-    if broadcast {
-        let txid = core.finish(psqt, None, None, None, None)?;
-        return Ok(obj! {"txid" => hex::encode(txid), "complete" => true});
-    }
+fn finalizepsqt(core: &mut Core, mut psqt: Psqt, extract: bool) -> Rr<Jv> {
     let source = core.source.clone();
     let w = core.wallet_ref()?;
     // The dry run: the consensus code over the fully signed transaction.
@@ -772,9 +1124,11 @@ async fn name_register(sh: &Arc<Shared>, a: &Args<'_>) -> Rr<Jv> {
     }
     let (n, t) = (name.clone(), target.clone());
     let commit = own_transaction(sh, move |c, rate| {
-        if let Some(t) = &t {
-            resolve_destination(c, t)?;
-        }
+        // The pre-commitment binds the address the name will resolve to.
+        let target = match &t {
+            Some(t) => Some(resolve_destination(c, t)?.0),
+            None => None,
+        };
         let state = c
             .source
             .resolve_name(n.as_bytes())
@@ -785,7 +1139,7 @@ async fn name_register(sh: &Arc<Shared>, a: &Args<'_>) -> Rr<Jv> {
         ) {
             return Err(RpcError::param("the name is registered already"));
         }
-        Ok(c.wallet_mut()?.plan_name_commit(&n, rate)?)
+        Ok(c.wallet_mut()?.plan_name_commit_for(&n, target, rate)?)
     })
     .await?;
     let n = name.clone();
@@ -875,6 +1229,12 @@ fn due_registrations(core: &mut Core, unlocked: bool) -> Vec<(String, Planned)> 
                                 update.error =
                                     Some("someone else registered the name first".into());
                             }
+                            // A pre-commitment from before the rule bound
+                            // the target can never be used.
+                            Err(WalletError::Name(m)) if m.contains("earlier rule") => {
+                                update.stage = Stage::Failed;
+                                update.error = Some(m);
+                            }
                             Err(e) => update.waiting = Some(e.to_string()),
                         }
                     }
@@ -920,7 +1280,7 @@ pub async fn advance_registrations(sh: &Arc<Shared>) {
         return;
     };
     for (name, planned) in due {
-        let result = sign_and_send(sh, planned, None, None).await;
+        let result = sign_and_send(sh, planned, None, None, None).await;
         let _ = sh
             .engine
             .call(move |c| {
@@ -1007,7 +1367,7 @@ pub async fn dispatch(sh: &Arc<Shared>, method: &str, a: &Args<'_>) -> Rr<Jv> {
             };
             let comment = a.opt_str(2, "comment")?;
             let to = a.opt_str(3, "comment_to")?;
-            send(sh, vec![dest], comment, to).await
+            send(sh, vec![dest], comment, to, request_id_param(a, 5)?).await
         }
         "sendmany" => {
             a.max(9, method)?;
@@ -1053,7 +1413,7 @@ pub async fn dispatch(sh: &Arc<Shared>, method: &str, a: &Args<'_>) -> Rr<Jv> {
                 )));
             }
             let comment = a.opt_str(3, "comment")?;
-            send(sh, dests, comment, None).await
+            send(sh, dests, comment, None, request_id_param(a, 5)?).await
         }
         "walletcreatefundedpsqt" => {
             let params: Vec<Param> = a.0.to_vec();
@@ -1067,10 +1427,17 @@ pub async fn dispatch(sh: &Arc<Shared>, method: &str, a: &Args<'_>) -> Rr<Jv> {
             let psqt = psqt_param(a, 0)?;
             let extract = a.opt_bool(1, "extract")?.unwrap_or(true);
             let broadcast = a.opt_bool(2, "broadcast")?.unwrap_or(false);
+            if !psqt.inspect()?.complete {
+                return Ok(obj! {"psqt" => psqt.to_base64(), "complete" => false});
+            }
             let sh2 = sh.clone();
             detached(async move {
+                if broadcast {
+                    let txid = commit_and_submit(&sh2, psqt, None, None, None, None, None).await?;
+                    return Ok(obj! {"txid" => hex::encode(txid), "complete" => true});
+                }
                 sh2.engine
-                    .call(move |c| finalizepsqt(c, psqt, extract, broadcast))
+                    .call(move |c| finalizepsqt(c, psqt, extract))
                     .await?
             })
             .await
@@ -1106,6 +1473,14 @@ pub async fn dispatch(sh: &Arc<Shared>, method: &str, a: &Args<'_>) -> Rr<Jv> {
                     Ok(true.into())
                 })
                 .await?
+        }
+        "bumpfee" => bumpfee(sh, a).await,
+        "abandontransaction" => {
+            a.max(1, method)?;
+            let txid = a.hash(0, "txid")?;
+            // The nodes are asked: not on a thread that answers requests.
+            sh.engine.call(move |c| c.abandon(&txid)).await??;
+            Ok(Jv::Null)
         }
         "name_register" => name_register(sh, a).await,
         "name_pending" => {

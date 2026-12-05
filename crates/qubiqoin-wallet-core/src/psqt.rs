@@ -650,7 +650,8 @@ impl Psqt {
         Ok(cache.auth_message(input, flag, entry.branch, key_id)?)
     }
 
-    fn verify_pair(&self, input: usize, a: &PartialAuth) -> Result<bool> {
+    /// Whether `a` carries both signatures and they verify for `input`.
+    pub(crate) fn verify_pair(&self, input: usize, a: &PartialAuth) -> Result<bool> {
         let (Some(ml), Some(slh)) = (&a.ml_sig, &a.slh_sig) else {
             return Ok(false);
         };
@@ -691,8 +692,10 @@ impl Psqt {
 
     /// Adds a complete authorization of the key with `key_index` for
     /// `input`. The pair is verified first; an authorization that does not
-    /// verify is refused. A key that already has an entry is refused unless
-    /// the new signatures are the very same.
+    /// verify is refused. A key that already has a pair that verifies is
+    /// refused unless the new signatures are the very same; an entry that
+    /// does not verify (a lone component, or a pair somebody made up) is
+    /// replaced.
     pub fn add_signature(
         &mut self,
         input: usize,
@@ -725,7 +728,7 @@ impl Psqt {
                 "the signatures of key {key_index} for input {input} do not verify"
             ));
         }
-        let Some(entry) = self.inputs.get_mut(input) else {
+        let Some(entry) = self.inputs.get(input) else {
             return err("no such input");
         };
         let at = entry
@@ -733,19 +736,32 @@ impl Psqt {
             .iter()
             .position(|a| a.key_index >= key_index)
             .unwrap_or(entry.auths.len());
-        match entry.auths.get_mut(at) {
-            Some(existing) if existing.key_index == key_index => {
-                if !existing.has_both() {
-                    // A lone component could not be verified; the verified
-                    // pair replaces it.
-                    *existing = new;
-                } else if *existing != new {
-                    return err(format!(
-                        "key {key_index} already has signatures for input {input}"
-                    ));
+        let existing = entry
+            .auths
+            .get(at)
+            .filter(|existing| existing.key_index == key_index)
+            .cloned();
+        // An entry that is there and is not this very pair stays only if it
+        // verifies: whoever carried the PSQT cannot keep the holder of a
+        // key from signing by filling its place with something else.
+        if let Some(existing) = &existing
+            && *existing != new
+            && self.verify_pair(input, existing)?
+        {
+            return err(format!(
+                "key {key_index} already has signatures for input {input}"
+            ));
+        }
+        let Some(entry) = self.inputs.get_mut(input) else {
+            return err("no such input");
+        };
+        match existing {
+            Some(_) => {
+                if let Some(slot) = entry.auths.get_mut(at) {
+                    *slot = new;
                 }
             }
-            _ => entry.auths.insert(at, new),
+            None => entry.auths.insert(at, new),
         }
         self.finalized = None;
         Ok(())
@@ -987,6 +1003,8 @@ impl Psqt {
     /// the branch has a hash lock, and `k` participants complete: both
     /// components present and verifying together. (With more than `k`
     /// complete participants the `k` with the lowest key indexes are used.)
+    /// An entry that does not verify is left out; it stops the PSQT only
+    /// if fewer than `k` valid ones remain.
     /// The assembled transaction then goes through the consensus checks of
     /// `qubiqoin-core` against `view` in the context `ctx`, signatures
     /// included. Only then can [`Psqt::extract`] return it.
@@ -1007,6 +1025,7 @@ impl Psqt {
             let k = branch.k as usize;
             let mut auths = Vec::with_capacity(k);
             let mut incomplete = 0usize;
+            let mut invalid: Vec<u8> = Vec::new();
             for a in &entry.auths {
                 if auths.len() == k {
                     break;
@@ -1016,10 +1035,8 @@ impl Psqt {
                     continue;
                 };
                 if !self.verify_pair(i, a)? {
-                    return err(format!(
-                        "input {i}: the signatures of key {} do not verify",
-                        a.key_index
-                    ));
+                    invalid.push(a.key_index);
+                    continue;
                 }
                 auths.push(Auth {
                     key_index: a.key_index,
@@ -1030,6 +1047,12 @@ impl Psqt {
                 });
             }
             if auths.len() != k {
+                if let Some(key) = invalid.first() {
+                    return err(format!(
+                        "input {i}: the signatures of key {key} do not verify, and only {} of {k} required authorizations are complete",
+                        auths.len()
+                    ));
+                }
                 return err(format!(
                     "input {i}: {} of {k} required authorizations are complete{}",
                     auths.len(),

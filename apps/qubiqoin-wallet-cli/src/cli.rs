@@ -50,6 +50,11 @@ pub struct Cli {
     /// Print the result as JSON
     #[arg(long, global = true)]
     pub json: bool,
+    /// Let --out replace a file that exists. Without it a command never
+    /// writes over a file; the wallet file and its header cache are never
+    /// written over, with or without it
+    #[arg(long, global = true)]
+    pub overwrite: bool,
     #[command(subcommand)]
     pub command: Command,
 }
@@ -63,6 +68,12 @@ pub struct Spend {
     /// wallet's ceiling of 1 QBQ)
     #[arg(long)]
     pub max_fee: Option<String>,
+    /// The highest fee rate taken from a node's estimate, in QBQ per 1000
+    /// bytes (default 0.00010000, ten times the default relay minimum). An
+    /// estimate above it stops the command; --fee-rate is your own word
+    /// and is not bounded by it
+    #[arg(long)]
+    pub max_fee_rate: Option<String>,
     /// Do not ask for confirmation
     #[arg(long)]
     pub yes: bool,
@@ -291,6 +302,10 @@ pub enum NameCommand {
     /// Publish the pre-commitment of a name (the first of two steps)
     Commit {
         name: String,
+        /// The address the name will resolve to (default: the owner's).
+        /// The pre-commitment fixes it; change it later with `name update`
+        #[arg(long)]
+        target: Option<String>,
         #[command(flatten)]
         spend: Spend,
     },

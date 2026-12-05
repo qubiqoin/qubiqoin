@@ -53,7 +53,9 @@ fn names_are_registered_changed_sold_and_bought() {
         a.plan_name_register(NAME, None, RATE, &node),
         "no confirmed pre-commitment",
     );
-    let plan = a.plan_name_commit(NAME, RATE).unwrap();
+    // The pre-commitment binds what the name will resolve to.
+    let target_1 = a.new_address(None).unwrap().commitment;
+    let plan = a.plan_name_commit_for(NAME, Some(target_1), RATE).unwrap();
     assert!(matches!(plan.psqt.tx.outputs[0], TxOut::NameCommit { .. }));
     assert_eq!(plan.name_fee, 0, "a pre-commitment pays no name fee");
     // The salt and the record are in the wallet before anything is signed;
@@ -85,10 +87,24 @@ fn names_are_registered_changed_sold_and_bought() {
         "matures in 1 more",
     );
     advance(&node, 1, &mut [&mut a, &mut b]);
-    let target_1 = a.new_address(None).unwrap().commitment;
+    // Another target than the one the pre-commitment was made for is
+    // refused by the wallet (consensus would refuse the transaction).
+    name_err(
+        a.plan_name_register(NAME, Some([0x32; 32]), RATE, &node),
+        "another target address",
+    );
     let plan = a
         .plan_name_register(NAME, Some(target_1), RATE, &node)
         .unwrap();
+    // Not naming the target gives the same registration.
+    assert_eq!(
+        a.plan_name_register(NAME, None, RATE, &node)
+            .unwrap()
+            .psqt
+            .tx
+            .outputs[0],
+        plan.psqt.tx.outputs[0]
+    );
     assert_eq!(plan.name_fee, COIN, "ten letters cost 1 QBQ");
     assert_eq!(plan.psqt.inspect().unwrap().name_fee, COIN);
     assert_eq!(

@@ -1,12 +1,15 @@
 //! What a wallet remembers: the content of the encrypted wallet file.
 //!
-//! The plaintext of the file has two parts:
+//! The plaintext of the file has three parts:
 //!
 //! ```text
-//! plaintext = layout u8 (= 1)
+//! plaintext = layout u8 (= 2)
 //!          || has_entropy u8 || entropy [48]          (the recovery phrase)
 //!          || n_items u32 || ( id [32] || value [32] )[n_items]
-//!          || json_len u32 || json [json_len]         (WalletState)
+//!          || json_len u32 || json [json_len]         (WalletState without its keys)
+//!          || n_keys u32 || key [42][n_keys]          (the key table)
+//! key       = account u32 || purpose u8 || index u32 || key_id [32] || flags u8
+//! flags     = bit 0: used, bit 1: issued; every other bit is zero
 //! ```
 //!
 //! The first part holds everything secret: the entropy of the recovery
@@ -16,11 +19,23 @@
 //! copy is left behind by a growing allocation. The JSON part holds no key
 //! material. The passphrase, if the wallet uses one, is never stored: only
 //! the fact that there is one.
+//!
+//! The key table lists every key the wallet has derived, ascending by path:
+//! 42 bytes each. The public key bundle of a key (2,657 bytes) is not
+//! stored: it follows from the phrase, and so does the address, which is
+//! the commitment of the single-owner policy of `key_id`. Deriving a key
+//! takes about 150 ms, which is why the ids are kept at all.
+//!
+//! Layout 1, which the first version of this software wrote, had no key
+//! table: its JSON listed every key with its public key bundle as
+//! hexadecimal text, 5,563 bytes per key. Such a file still opens; the
+//! bundles are dropped and the next save writes layout 2.
 
 use crate::error::{Result, WalletError};
 use crate::guard::GuardSettings;
 use crate::keys::{ENTROPY_LEN, KeyPath};
 use qubiqoin_core::codec::{Reader, Writer};
+use qubiqoin_core::policy::Policy;
 use qubiqoin_core::tx::{OutPoint, Transaction, TxOut};
 use qubiqoin_core::{Hash32, Network};
 use serde::{Deserialize, Serialize};
@@ -151,8 +166,9 @@ pub(crate) mod ser {
     }
 }
 
-/// One derived key: its path and public half. The secret half is never
-/// stored; it is derived again from the phrase when it is needed.
+/// One derived key: its path and what identifies its public half. The
+/// secret half is never stored; it is derived again from the phrase when it
+/// is needed, and so is the public key bundle.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeyEntry {
     pub path: KeyPath,
@@ -163,9 +179,13 @@ pub struct KeyEntry {
     /// encodes.
     #[serde(with = "hex::serde")]
     pub commitment: Hash32,
-    /// The 2,657-byte public key bundle. Empty in a watch-only wallet, which
-    /// is given key ids only.
-    #[serde(with = "hex::serde")]
+    /// The 2,657-byte public key bundle, in the value [`crate::Wallet::key`]
+    /// returns. It is empty in every entry of the wallet's key cache
+    /// ([`WalletState::keys`]) and in a watch-only wallet, which is given
+    /// key ids only: a wallet with hundreds of thousands of addresses would
+    /// otherwise hold (and write) gigabytes that follow from the phrase.
+    /// [`crate::Wallet::public_bundle`] derives it when it is needed.
+    #[serde(default, with = "hex::serde")]
     pub bundle: Vec<u8>,
     /// An output to this key was seen in a block.
     pub used: bool,
@@ -342,6 +362,10 @@ pub struct NameCommit {
     /// this output is unspent.
     #[serde(with = "ser::outpoint")]
     pub outpoint: OutPoint,
+    /// What the name will resolve to: the pre-commitment binds it
+    /// (consensus section 9.3). `None`: the owner's own address.
+    #[serde(default, with = "ser::hash_opt")]
+    pub target: Option<Hash32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -417,6 +441,15 @@ pub struct ScanState {
     pub recent: Vec<RecentBlock>,
     /// The source's genesis block was compared with this network's.
     pub genesis_checked: bool,
+    /// A pass from the birthday reached the tip without adding a key, with
+    /// the phrase in memory ([`crate::wallet::Wallet::sync`]). Until then
+    /// every pass that adds keys is followed by another from the birthday.
+    #[serde(default)]
+    pub first_scan_done: bool,
+    /// How many keys the wallet had when the current pass from the
+    /// birthday began; zero once the first scan is done.
+    #[serde(default)]
+    pub first_scan_keys: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -432,7 +465,11 @@ pub struct WalletState {
     pub watch_only: bool,
     /// The first height the wallet scans.
     pub birthday: u64,
-    /// The cache of derived public keys.
+    /// The cache of derived keys, ascending by path. It is written to the
+    /// wallet file as the binary key table, not as part of the JSON (see
+    /// the module documentation): serializing a `WalletState` leaves it
+    /// out.
+    #[serde(default, skip_serializing)]
     pub keys: Vec<KeyEntry>,
     /// Labels by address.
     pub labels: BTreeMap<String, String>,
@@ -474,16 +511,26 @@ impl core::fmt::Debug for Secrets {
     }
 }
 
-const LAYOUT: u8 = 1;
+/// The layout this software writes.
+const LAYOUT: u8 = 2;
+/// The layout of the first version: no key table, keys inside the JSON.
+const LAYOUT_KEYS_IN_JSON: u8 = 1;
 const MAX_SECRET_ITEMS: usize = 1_000_000;
+/// Bytes of one record of the key table.
+pub const KEY_RECORD_BYTES: usize = 4 + 1 + 4 + 32 + 1;
+const KEY_FLAG_USED: u8 = 1;
+const KEY_FLAG_ISSUED: u8 = 2;
 
 /// Encodes the plaintext of a wallet file.
 pub(crate) fn encode_plaintext(
     state: &WalletState,
     secrets: &Secrets,
 ) -> Result<Zeroizing<Vec<u8>>> {
+    let too_large = || WalletError::File("the wallet state is too large to be written".into());
     let json = serde_json::to_vec(state)
         .map_err(|_| WalletError::File("could not encode the wallet state".into()))?;
+    let json_len = u32::try_from(json.len()).map_err(|_| too_large())?;
+    let n_keys = u32::try_from(state.keys.len()).map_err(|_| too_large())?;
     let secret_len = 1
         + 1
         + if secrets.entropy.is_some() {
@@ -493,8 +540,13 @@ pub(crate) fn encode_plaintext(
         }
         + 4
         + 64 * secrets.items.len();
+    let table_len = KEY_RECORD_BYTES
+        .checked_mul(state.keys.len())
+        .ok_or_else(too_large)?;
     // Exactly the final size: the buffer never moves while it is filled.
-    let mut w = Zeroizing::new(Vec::with_capacity(secret_len + 4 + json.len()));
+    let mut w = Zeroizing::new(Vec::with_capacity(
+        secret_len + 4 + json.len() + 4 + table_len,
+    ));
     w.push(LAYOUT);
     match &secrets.entropy {
         Some(e) => {
@@ -508,8 +560,21 @@ pub(crate) fn encode_plaintext(
         w.extend_from_slice(id);
         w.extend_from_slice(value.as_ref());
     }
-    w.extend_from_slice(&(json.len() as u32).to_le_bytes());
+    w.extend_from_slice(&json_len.to_le_bytes());
     w.extend_from_slice(&json);
+    w.extend_from_slice(&n_keys.to_le_bytes());
+    // The table is ascending by path, whatever order the cache is in.
+    let mut keys: Vec<&KeyEntry> = state.keys.iter().collect();
+    if !keys.is_sorted_by_key(|k| k.path) {
+        keys.sort_by_key(|k| k.path);
+    }
+    for k in keys {
+        w.extend_from_slice(&k.path.account.to_le_bytes());
+        w.push(k.path.purpose.code());
+        w.extend_from_slice(&k.path.index.to_le_bytes());
+        w.extend_from_slice(&k.key_id);
+        w.push(u8::from(k.used) * KEY_FLAG_USED + u8::from(k.issued) * KEY_FLAG_ISSUED);
+    }
     Ok(w)
 }
 
@@ -518,7 +583,8 @@ pub(crate) fn decode_plaintext(bytes: &[u8]) -> Result<(WalletState, Secrets)> {
     let bad = |_| WalletError::File("malformed wallet content".into());
     let malformed = || WalletError::File("malformed wallet content".into());
     let mut r = Reader::new(bytes);
-    if r.u8().map_err(bad)? != LAYOUT {
+    let layout = r.u8().map_err(bad)?;
+    if layout != LAYOUT && layout != LAYOUT_KEYS_IN_JSON {
         return Err(WalletError::File("unsupported wallet layout".into()));
     }
     let entropy = match r.u8().map_err(bad)? {
@@ -544,16 +610,57 @@ pub(crate) fn decode_plaintext(bytes: &[u8]) -> Result<(WalletState, Secrets)> {
         }
     }
     let json_len = r.u32().map_err(bad)? as usize;
-    if json_len != r.remaining() {
+    if layout == LAYOUT_KEYS_IN_JSON && json_len != r.remaining() {
         return Err(malformed());
     }
     let json = r.take(json_len).map_err(bad)?;
-    let state: WalletState = serde_json::from_slice(json).map_err(|_| malformed())?;
+    let mut state: WalletState = serde_json::from_slice(json).map_err(|_| malformed())?;
     if state.schema != STATE_SCHEMA {
         return Err(WalletError::File("unsupported wallet state version".into()));
     }
     if state.watch_only != entropy.is_none() {
         return Err(malformed());
+    }
+    if layout == LAYOUT_KEYS_IN_JSON {
+        // The first layout kept every public key bundle. It follows from
+        // the phrase and is not carried along.
+        for k in state.keys.iter_mut() {
+            k.bundle = Vec::new();
+        }
+        state.keys.sort_by_key(|k| k.path);
+        if state.keys.windows(2).any(|w| w[0].path == w[1].path) {
+            return Err(malformed());
+        }
+    } else {
+        if !state.keys.is_empty() {
+            return Err(malformed());
+        }
+        let n_keys = r.u32().map_err(bad)? as usize;
+        if r.remaining() != n_keys.checked_mul(KEY_RECORD_BYTES).ok_or_else(malformed)? {
+            return Err(malformed());
+        }
+        let mut keys: Vec<KeyEntry> = Vec::with_capacity(n_keys);
+        for _ in 0..n_keys {
+            let path = read_path(&mut r).map_err(|_| malformed())?;
+            let key_id: Hash32 = r.array().map_err(bad)?;
+            let flags = r.u8().map_err(bad)?;
+            if flags & !(KEY_FLAG_USED | KEY_FLAG_ISSUED) != 0
+                || keys.last().is_some_and(|last| last.path >= path)
+            {
+                return Err(malformed());
+            }
+            keys.push(KeyEntry {
+                path,
+                key_id,
+                commitment: Policy::single(key_id)
+                    .map_err(|_| malformed())?
+                    .commitment(),
+                bundle: Vec::new(),
+                used: flags & KEY_FLAG_USED != 0,
+                issued: flags & KEY_FLAG_ISSUED != 0,
+            });
+        }
+        state.keys = keys;
     }
     Ok((state, Secrets { entropy, items }))
 }

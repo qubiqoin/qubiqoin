@@ -33,7 +33,7 @@ use crate::state::{NameCommit, OwnedOutput, Owner};
 use crate::wallet::{SignOptions, Wallet};
 use qubiqoin_core::Hash32;
 use qubiqoin_core::consensus::Utxo;
-use qubiqoin_core::names::{commit_hash, is_valid_name, name_fee_for_len};
+use qubiqoin_core::names::{is_valid_name, name_fee_for_len, registration_commit_hash};
 use qubiqoin_core::policy::Policy;
 use qubiqoin_core::sighash::SighashFlag;
 use qubiqoin_core::tx::{NameOp, OutPoint, TX_VERSION, Transaction, TxOut};
@@ -178,6 +178,23 @@ impl Wallet {
     /// wallet before broadcasting**: without the salt the registration
     /// cannot be made.
     pub fn plan_name_commit(&mut self, name: &str, fee_rate: u64) -> Result<Plan> {
+        self.plan_name_commit_for(name, None, fee_rate)
+    }
+
+    /// [`Wallet::plan_name_commit`] for a name that will resolve to
+    /// `target` (the owner's own address when `None`).
+    ///
+    /// A pre-commitment binds the whole registration: the name, the salt,
+    /// the owner, the address the name will resolve to, and the output
+    /// that carries the pre-commitment (consensus section 9.3). The
+    /// registration can therefore only be made with the target given here;
+    /// it can be changed with an update once the name is registered.
+    pub fn plan_name_commit_for(
+        &mut self,
+        name: &str,
+        target: Option<Hash32>,
+        fee_rate: u64,
+    ) -> Result<Plan> {
         if !is_valid_name(name.as_bytes()) {
             return name_err(
                 "not a valid name: 3 to 32 of a-z, 0-9 and -, no - at either end, no --",
@@ -186,7 +203,14 @@ impl Wallet {
         let owner = self.issue_next(Purpose::Name)?;
         let mut salt = Zeroizing::new([0u8; 32]);
         os_random(salt.as_mut())?;
-        let hash = commit_hash(name.as_bytes(), &salt, &owner.commitment);
+        // The owner's key also controls the NAME_COMMIT output.
+        let hash = registration_commit_hash(
+            name.as_bytes(),
+            &salt,
+            &owner.commitment,
+            &target.unwrap_or(owner.commitment),
+            &owner.commitment,
+        );
         // Enough for the registration to need no other input: the name
         // fee, the value of the NAME output and the fee of a transaction
         // with this one input and the NAME output.
@@ -212,13 +236,16 @@ impl Wallet {
                 txid: plan.psqt.txid(),
                 index: 0,
             },
+            target,
         });
         Ok(plan)
     }
 
     /// Plans the registration of `name` with the wallet's matured
-    /// pre-commitment. The name resolves to `target` (the owner's own
-    /// address when `None`).
+    /// pre-commitment. The name resolves to the target the pre-commitment
+    /// was made for ([`Wallet::plan_name_commit_for`]). `target` is checked
+    /// against it: `None` asks for nothing, `Some` must be that very
+    /// target, because consensus accepts no other.
     pub fn plan_name_register(
         &mut self,
         name: &str,
@@ -267,13 +294,34 @@ impl Wallet {
         let Some(salt) = self.secrets.items.get(&commit.commit_hash) else {
             return name_err("the salt of the pre-commitment is not in this wallet");
         };
+        let committed_target = commit.target.unwrap_or(commit.owner_commitment);
+        // A pre-commitment made before the rule bound the target and the
+        // committing output (consensus section 9.3) carries another hash:
+        // no registration can match it any more.
+        if registration_commit_hash(
+            name.as_bytes(),
+            salt,
+            &commit.owner_commitment,
+            &committed_target,
+            &commit.owner_commitment,
+        ) != commit.commit_hash
+        {
+            return name_err(
+                "this pre-commitment was made under an earlier rule and can no longer be used for a registration: commit the name again (its coins can be spent like any others once it is too old)",
+            );
+        }
+        if target.is_some_and(|t| t != committed_target) {
+            return name_err(
+                "the pre-commitment of this name was made for another target address, and a pre-commitment binds it: register without naming a target and change it afterwards with an update, or commit again for this target",
+            );
+        }
         let input = self.own_input(output)?;
         let outputs = vec![TxOut::Name {
             value: self.state.settings.name_value,
             commitment: commit.owner_commitment,
             op: NameOp::Register { salt: **salt },
             name: name.as_bytes().to_vec(),
-            target: target.unwrap_or(commit.owner_commitment),
+            target: committed_target,
         }];
         self.plan(PlanSpec {
             required: vec![input],

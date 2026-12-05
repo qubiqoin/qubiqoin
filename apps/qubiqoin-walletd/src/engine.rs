@@ -14,15 +14,48 @@
 //! |---|---|
 //! | `wallet-state.qbq` | the watch-only wallet: addresses, coins, pending transactions, labels, the salts of name pre-commitments. No key and no phrase |
 //! | `state.key` | the key `wallet-state.qbq` is sealed with. It lies beside the file it opens, so it protects nothing from someone who can read the directory; it is there because the wallet file format is always sealed, and it makes a damaged or exchanged state file detectable |
-//! | `ledger.json` | one line per received and sent output, abandoned blocks, `name_register` jobs |
+//! | `ledger.json` | one line per received and sent output, abandoned blocks, `name_register` jobs, request ids, whether a node has each unconfirmed transaction, the inputs of signed transactions that were released (refused or abandoned) |
 //! | `headers.dat` | the verified header chain |
 //! | `.cookie` | the authentication cookie, while the daemon runs |
+//! | `.lock` | held while a daemon runs on this directory |
+//!
+//! # A transaction is recorded before any node sees it
+//!
+//! [`Core::commit`] validates a signed transaction, records it as pending
+//! (its coins are then not used for anything else) and writes the state to
+//! disk. Only then is it handed to a node, and [`Core::settle`] takes the
+//! answer:
+//!
+//! * a node took it, or says it has it: recorded as accepted;
+//! * every node asked refused it by a rule: none holds it, the record is
+//!   taken back and the coins are free;
+//! * anything else (no answer, a broken connection, an error status): the
+//!   outcome is **unknown**. A node may hold the transaction. It stays
+//!   recorded with its coins reserved, and [`Core::resubmit`] asks the
+//!   nodes by its id and hands it to them again until one has it.
+//!
+//! Nothing but an explicit refusal by every node, or `abandontransaction`
+//! after every node said it does not know the transaction, releases coins.
+//! Even then the next payments spend one coin of every released
+//! transaction ([`Core::released_coins`]): a node that said it refused one
+//! may hold it anyway.
+//!
+//! # Keys the wallet watches
+//!
+//! The watch-only wallet looks for payments to an explicit list of keys;
+//! it cannot derive any. The list reaches `keypool` keys beyond the highest
+//! address that was handed out and `lookahead` keys beyond the highest that
+//! was ever paid, and is extended by the signer whenever the wallet is
+//! unlocked. A wallet that scans the chain for the first time (a new data
+//! directory: a restore) may be given keys after it has scanned blocks that
+//! paid them; it then scans again from its birthday, until a whole scan
+//! ends with a full look-ahead of unpaid keys at the end.
 
 use crate::config::Config;
 use crate::error::{
     RPC_CLIENT_IN_INITIAL_DOWNLOAD, RPC_MISC_ERROR, RPC_WALLET_ERROR, RpcError, Rr,
 };
-use crate::ledger::Ledger;
+use crate::ledger::{Broadcast, Ledger, Request};
 use qubiqoin_client::private_file::write_private;
 use qubiqoin_client::{Mode, NodeSource, NodeSourceOptions, SyncStatus};
 use qubiqoin_core::Hash32;
@@ -34,10 +67,10 @@ use qubiqoin_crypto::kdf::Argon2Params;
 use qubiqoin_wallet_core::chain::{SourceError, SourceResult};
 use qubiqoin_wallet_core::keys::Purpose;
 use qubiqoin_wallet_core::state::{OwnedOutput, Owner, PendingStatus};
-use qubiqoin_wallet_core::wallet::{Wallet, WalletOptions, WatchOnlyExport};
+use qubiqoin_wallet_core::wallet::{Committed, Wallet, WalletOptions, WatchOnlyExport};
 use qubiqoin_wallet_core::{ChainSource, ChainTip, FeeEstimate, NameInfo, Psqt};
 use rand_core::RngCore;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc;
@@ -57,6 +90,14 @@ pub const NAME_KEYPOOL: u32 = 5;
 /// Label prefix of the stored PSQTs that reserve the coins of a send that
 /// is being signed.
 pub const SEND_RESERVATION: &str = "walletd-send";
+/// Change keys watched beyond the highest change key that was paid. The
+/// wallet uses its change keys in order, so a gap arises only from
+/// transactions that were never confirmed.
+pub const CHANGE_LOOKAHEAD: u32 = 20;
+/// How often the nodes are asked whether they still have the wallet's
+/// unconfirmed transactions (also asked after every new block and at
+/// start). A node keeps its pool in memory only.
+pub const RESUBMIT_EVERY: Duration = Duration::from_secs(5);
 
 /// How many keys of each chain the watch-only wallet should hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,9 +105,38 @@ pub struct KeyNeeds {
     pub receive: u32,
     pub change: u32,
     pub name: u32,
-    /// Whether half of the pool of some chain is used up (or there is no
-    /// wallet yet): time to ask the signing wallet for more keys.
+    /// Whether half of the pool of some chain is used up, the look-ahead
+    /// beyond the highest paid address is no longer whole, or there is no
+    /// wallet yet: time to ask the signing wallet for more keys.
     pub refill: bool,
+    /// Receiving addresses below this index were handed out or paid: the
+    /// signing wallet records it in the wallet file, so that a backup of
+    /// the file (and any other program that opens it) knows.
+    pub receive_issued: u32,
+}
+
+/// What the signing wallet gives the watch-only wallet.
+#[derive(Clone, Debug)]
+pub struct KeyList {
+    pub export: WatchOnlyExport,
+    /// The keys the wallet file records as handed out or paid (for example
+    /// the address `qubiqoin-wallet-cli new` showed): the daemon does not
+    /// hand them out again.
+    pub issued: Vec<qubiqoin_wallet_core::keys::KeyPath>,
+}
+
+/// How the receiving addresses were used: what an operator watches to know
+/// whether a restore from the recovery phrase would find everything.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AddressUse {
+    /// Addresses handed out or paid.
+    pub handed_out: u32,
+    /// The highest address that was paid, plus one.
+    pub paid_up_to: u32,
+    /// The longest run of handed-out addresses in a row that were never
+    /// paid. A restore from the phrase finds everything only with a
+    /// look-ahead above this.
+    pub longest_unpaid_run: u32,
 }
 
 /// A chain source whose tip is not above `cap`: lets the wallet scan a
@@ -124,46 +194,6 @@ impl ChainSource for Capped<'_> {
     }
 }
 
-/// A chain source for recording a transaction that a node has taken
-/// already: `submit_tx` succeeds without sending anything.
-struct AlreadySent;
-
-fn not_used<T>() -> SourceResult<T> {
-    Err(SourceError::Unavailable(
-        "this source only records a sent transaction".into(),
-    ))
-}
-
-impl ChainSource for AlreadySent {
-    fn tip(&self) -> SourceResult<ChainTip> {
-        not_used()
-    }
-    fn header(&self, _: u64) -> SourceResult<Option<BlockHeader>> {
-        not_used()
-    }
-    fn filter(&self, _: u64) -> SourceResult<Option<Vec<u8>>> {
-        not_used()
-    }
-    fn block(&self, _: u64) -> SourceResult<Option<Block>> {
-        not_used()
-    }
-    fn payouts(&self, _: u64) -> SourceResult<Option<Vec<Payout>>> {
-        not_used()
-    }
-    fn utxo(&self, _: &OutPoint) -> SourceResult<Option<Utxo>> {
-        not_used()
-    }
-    fn submit_tx(&self, tx: &Transaction) -> SourceResult<Hash32> {
-        Ok(tx.txid())
-    }
-    fn fee_estimate(&self) -> SourceResult<FeeEstimate> {
-        not_used()
-    }
-    fn name_record(&self, _: &[u8]) -> SourceResult<Option<NameInfo>> {
-        not_used()
-    }
-}
-
 /// What a send was planned as, kept until it is signed.
 #[derive(Clone, Debug)]
 pub struct Planned {
@@ -189,6 +219,13 @@ pub struct Core {
     /// `settxfee`: qubit per 1000 bytes, or 0 for the node's estimate.
     pub tx_fee: u64,
     state_key: Zeroizing<String>,
+    /// Transactions that were recorded and whose first submission is under
+    /// way: what [`Core::settle`] needs to take a refused one back.
+    submitting: HashMap<Hash32, Committed>,
+    /// When the nodes are next asked about the unconfirmed transactions.
+    resubmit_at: Instant,
+    /// The verified tip at the last look, to notice a new block.
+    last_tip: Option<Hash32>,
 }
 
 impl Core {
@@ -265,6 +302,9 @@ impl Core {
             last_error: None,
             tx_fee: 0,
             state_key,
+            submitting: HashMap::new(),
+            resubmit_at: Instant::now(),
+            last_tip: None,
         };
         core.configure_wallet();
         // A send that was being signed when the daemon stopped left its
@@ -326,38 +366,114 @@ impl Core {
     }
 
     /// As [`Core::key_needs`], for a pool of `pool` unused keys.
+    ///
+    /// A chain holds `pool` keys beyond the highest key that was handed out
+    /// or paid, and its look-ahead beyond the highest key that was paid
+    /// (`lookahead` for receiving addresses, [`CHANGE_LOOKAHEAD`] for
+    /// change). More keys are wanted when half of the pool is used up or
+    /// the look-ahead is no longer whole; the list is then extended a tenth
+    /// of the look-ahead further, so that not every payment asks for a key.
     pub fn key_needs_for(&self, pool: u32) -> KeyNeeds {
+        let lookahead = self.cfg.lookahead;
+        let change_lookahead = lookahead.min(CHANGE_LOOKAHEAD);
         let Some(w) = &self.wallet else {
             return KeyNeeds {
-                receive: pool,
-                change: pool,
+                receive: pool.max(lookahead.saturating_add(lookahead / 10)),
+                change: pool.max(change_lookahead),
                 name: NAME_KEYPOOL,
                 refill: true,
+                receive_issued: 0,
             };
         };
         let keys = &w.state().keys;
-        let want = |purpose: Purpose, pool: u32| -> (u32, bool) {
-            let top = keys
-                .iter()
-                .filter(|k| k.path.purpose == purpose && (k.used || k.issued))
-                .map(|k| k.path.index + 1)
-                .max()
-                .unwrap_or(0);
-            let have = keys.iter().filter(|k| k.path.purpose == purpose).count() as u32;
-            let want = top.saturating_add(pool);
-            // Refilled when half of the pool is used up.
-            let low = top.saturating_add((pool / 2).max(1));
+        let receive_issued = keys
+            .iter()
+            .filter(|k| k.path.purpose == Purpose::Receive && (k.used || k.issued))
+            .map(|k| k.path.index.saturating_add(1))
+            .max()
+            .unwrap_or(0);
+        let want = |purpose: Purpose, pool: u32, lookahead: u32| -> (u32, bool) {
+            let (mut top, mut paid, mut have) = (0u32, 0u32, 0u32);
+            for k in keys.iter().filter(|k| k.path.purpose == purpose) {
+                have += 1;
+                if k.used {
+                    paid = paid.max(k.path.index.saturating_add(1));
+                }
+                if k.used || k.issued {
+                    top = top.max(k.path.index.saturating_add(1));
+                }
+            }
+            let low = top
+                .saturating_add((pool / 2).max(1))
+                .max(paid.saturating_add(lookahead));
+            let want = top.saturating_add(pool).max(
+                paid.saturating_add(lookahead)
+                    .saturating_add(lookahead / 10),
+            );
             (want.max(have), have < low)
         };
-        let (receive, a) = want(Purpose::Receive, pool);
-        let (change, b) = want(Purpose::Change, pool);
-        let (name, c) = want(Purpose::Name, NAME_KEYPOOL);
+        let (receive, a) = want(Purpose::Receive, pool, lookahead);
+        let (change, b) = want(Purpose::Change, pool, change_lookahead);
+        let (name, c) = want(Purpose::Name, NAME_KEYPOOL, 0);
         KeyNeeds {
             receive,
             change,
             name,
             refill: a || b || c,
+            receive_issued,
         }
+    }
+
+    /// Whether the list of keys reaches a whole look-ahead beyond the
+    /// highest paid key of the receive and change chains: the condition
+    /// under which a scan from the birthday has found everything.
+    pub fn lookahead_is_whole(&self) -> bool {
+        let Some(w) = &self.wallet else {
+            return false;
+        };
+        let whole = |purpose: Purpose, lookahead: u32| {
+            let (mut paid, mut have) = (0u32, 0u32);
+            for k in w.state().keys.iter().filter(|k| k.path.purpose == purpose) {
+                have += 1;
+                if k.used {
+                    paid = paid.max(k.path.index.saturating_add(1));
+                }
+            }
+            have >= paid.saturating_add(lookahead)
+        };
+        whole(Purpose::Receive, self.cfg.lookahead)
+            && whole(Purpose::Change, self.cfg.lookahead.min(CHANGE_LOOKAHEAD))
+    }
+
+    /// How the receiving addresses were used.
+    pub fn address_use(&self) -> AddressUse {
+        let mut out = AddressUse::default();
+        let Some(w) = &self.wallet else {
+            return out;
+        };
+        // The keys are ascending by path.
+        let mut run = 0u32;
+        let mut runs: Vec<(u32, u32)> = Vec::new();
+        for k in w
+            .state()
+            .keys
+            .iter()
+            .filter(|k| k.path.purpose == Purpose::Receive)
+        {
+            let end = k.path.index.saturating_add(1);
+            if k.used {
+                out.paid_up_to = end;
+                run = 0;
+            } else {
+                run += 1;
+            }
+            if k.used || k.issued {
+                out.handed_out = end;
+                runs.push((end, run));
+            }
+        }
+        out.longest_unpaid_run = runs.iter().map(|(_, r)| *r).max().unwrap_or(0);
+        out
     }
 
     /// Keys of the receive chain that were not handed out yet.
@@ -373,12 +489,8 @@ impl Core {
 
     /// Takes a key list from the signing wallet: creates the watch-only
     /// wallet from it, or adds its keys. Returns how many keys were added.
-    pub fn apply_keys(
-        &mut self,
-        export: &WatchOnlyExport,
-        birthday: u64,
-        gap_limit: u32,
-    ) -> Rr<usize> {
+    pub fn apply_keys(&mut self, list: &KeyList, birthday: u64, gap_limit: u32) -> Rr<usize> {
+        let export = &list.export;
         if export.network != self.cfg.network {
             return Err(RpcError::wallet(
                 "the wallet file is for another network than the daemon",
@@ -391,7 +503,17 @@ impl Core {
                         "the state in the data directory belongs to another wallet file",
                     ));
                 }
-                w.extend_watch_only(export)?
+                let scanned = w.next_height() > w.state().birthday;
+                let added = w.extend_watch_only(export)?;
+                // During a restore scan a new key may have been paid in a
+                // block that was scanned without it.
+                if added > 0 && scanned && self.ledger.restore_scan && !self.ledger.late_keys {
+                    self.ledger.late_keys = true;
+                    tracing::info!(
+                        "{added} keys were added while the chain is scanned for the first time; the scan will be repeated from the wallet's birthday"
+                    );
+                }
+                added
             }
             None => {
                 let mut w = Wallet::create_watch_only(
@@ -406,6 +528,9 @@ impl Core {
                 // nothing to it.
                 w.save_as(&self.path(STATE_FILE), &self.state_key, Argon2Params::TEST)?;
                 self.ledger = Ledger::new(&w.wallet_id());
+                // A wallet this data directory has never scanned: addresses
+                // may have been handed out, and paid, before.
+                self.ledger.restore_scan = true;
                 let n = w.state().keys.len();
                 self.wallet = Some(w);
                 self.configure_wallet();
@@ -413,6 +538,9 @@ impl Core {
                 n
             }
         };
+        if let Some(w) = self.wallet.as_mut() {
+            w.note_issued(&list.issued);
+        }
         self.save()?;
         Ok(added)
     }
@@ -432,12 +560,18 @@ impl Core {
             Ok(s) => s,
             Err(e) => {
                 self.note_error(format!("node: {e}"));
+                // When the node is back its pool may be empty.
+                self.resubmit_at = Instant::now();
                 return false;
             }
         };
         let tip = status.tip.height;
         if status.usable == 0 {
             self.note_error("every node was dropped: no chain data can be fetched");
+        }
+        if self.last_tip != Some(status.tip.hash) {
+            self.last_tip = Some(status.tip.hash);
+            self.resubmit_at = Instant::now();
         }
         self.status = Some(status);
         let source = self.source.clone();
@@ -466,11 +600,11 @@ impl Core {
                 report.rewound_to.unwrap_or(0)
             );
             // The wallet's own transactions of the abandoned blocks are
-            // unconfirmed again: hand them to the node once more.
-            wallet.rebroadcast(&*source);
+            // unconfirmed again: the nodes are asked about them at once.
+            self.resubmit_at = Instant::now();
         }
         let mut changed = wallet.state().scan != before;
-        let behind = wallet.next_height() <= tip;
+        let mut behind = wallet.next_height() <= tip;
         match self.ledger.absorb(wallet, &source) {
             Ok(c) => {
                 changed |= c;
@@ -478,17 +612,119 @@ impl Core {
             }
             Err(e) => self.note_error(format!("ledger: {e}")),
         }
+        if !behind {
+            changed |= self.ledger.forget_old_requests(tip);
+            if self.ledger.restore_scan {
+                if self.ledger.late_keys {
+                    self.scan_again(None);
+                    behind = true;
+                    changed = true;
+                } else if self.lookahead_is_whole() {
+                    self.ledger.restore_scan = false;
+                    changed = true;
+                    tracing::info!(
+                        "the first scan of the chain is complete: every key up to a full look-ahead beyond the last paid address was looked for"
+                    );
+                }
+            }
+        }
         if behind && self.scan_started.is_none() {
             self.scan_started = Some(Instant::now());
         }
         if !behind {
             self.scan_started = None;
+            if Instant::now() >= self.resubmit_at {
+                changed |= self.resubmit();
+                self.resubmit_at = Instant::now() + RESUBMIT_EVERY;
+            }
         }
         self.scanning = behind;
         if changed && let Err(e) = self.save() {
             self.note_error(format!("save: {}", e.message));
         }
         behind
+    }
+
+    /// Makes the wallet scan the chain again from `from` (its birthday
+    /// when `None`), as a restore does: until a whole scan ends with a full
+    /// look-ahead of unpaid keys. Nothing is reported as removed because
+    /// of it; the lists are incomplete until the scan is done.
+    pub fn scan_again(&mut self, from: Option<u64>) {
+        let Some(w) = self.wallet.as_mut() else {
+            return;
+        };
+        let from = from.unwrap_or(w.state().birthday);
+        tracing::info!("scanning the chain again from height {from}");
+        w.rescan_from(from);
+        self.ledger.reset_for_rescan();
+        self.ledger.restore_scan = true;
+        self.ledger.late_keys = false;
+        self.scanning = true;
+        self.scan_started = Some(Instant::now());
+    }
+
+    /// Asks the nodes about every unconfirmed transaction of the wallet
+    /// and hands it to them again if none has it: a node keeps its pool in
+    /// memory only and forgets a transaction after 72 hours, and the
+    /// answer to a submission can be lost. Returns whether a record
+    /// changed.
+    pub fn resubmit(&mut self) -> bool {
+        let Some(w) = &self.wallet else {
+            return false;
+        };
+        let pending: Vec<(Hash32, Transaction)> = w
+            .pending()
+            .iter()
+            .filter(|p| p.status == PendingStatus::Broadcast)
+            .filter(|p| !self.submitting.contains_key(&p.txid))
+            .map(|p| (p.txid, p.tx.clone()))
+            .collect();
+        let mut changed = false;
+        for (txid, tx) in pending {
+            let id = hex::encode(txid);
+            let state = match self.source.tx_seen(&txid) {
+                Ok(Some(_)) => Broadcast::Accepted,
+                Ok(None) => match self.source.submit_tx(&tx) {
+                    Ok(_) => {
+                        tracing::info!(
+                            "transaction {id} was not with any node; it was handed to them again"
+                        );
+                        Broadcast::Accepted
+                    }
+                    Err(SourceError::Rejected(rule)) => {
+                        if self.ledger.broadcast_of(&txid)
+                            != Some(&Broadcast::Rejected(rule.clone()))
+                        {
+                            tracing::warn!(
+                                "transaction {id} is with no node and was refused when handed to them again ({rule}); it stays recorded with its coins reserved until it is abandoned or replaced"
+                            );
+                        }
+                        Broadcast::Rejected(rule)
+                    }
+                    Err(SourceError::Unavailable(why)) => Broadcast::Unknown(why),
+                },
+                // Nothing can be concluded: what is recorded stays, unless
+                // nothing was recorded yet.
+                Err(e) => match self.ledger.broadcast_of(&txid) {
+                    Some(_) => continue,
+                    None => Broadcast::Unknown(e.to_string()),
+                },
+            };
+            changed |= self.ledger.set_broadcast(&txid, state);
+        }
+        changed
+    }
+
+    /// Unconfirmed transactions of the wallet that no node is known to
+    /// have.
+    pub fn unbroadcast(&self) -> usize {
+        self.wallet.as_ref().map_or(0, |w| {
+            w.pending()
+                .iter()
+                .filter(|p| p.status == PendingStatus::Broadcast)
+                .filter(|p| self.ledger.broadcast_of(&p.txid) != Some(&Broadcast::Accepted))
+                .count()
+        })
     }
 
     /// Fails unless the wallet has scanned up to the verified tip.
@@ -507,19 +743,32 @@ impl Core {
         }
     }
 
-    /// The fee rate of the next transaction, qubit per 1000 bytes:
-    /// `settxfee` if it was set, else the node's estimate for about six
-    /// blocks, never below the relay minimum.
+    /// The fee rate of the next transaction, qubit per 1000 bytes.
+    ///
+    /// * After `settxfee`: that rate, whatever a node says. A node that
+    ///   really wants more refuses the transaction, and the send fails with
+    ///   its rule; a node cannot make the daemon pay more by claiming it.
+    /// * Otherwise the nodes' estimate for about six blocks (the median of
+    ///   their answers), never below the relay minimum they state and never
+    ///   above `maxfeerate`: an estimate above it fails the send instead of
+    ///   being paid.
     pub fn fee_rate(&self) -> Rr<u64> {
+        if self.tx_fee > 0 {
+            return Ok(self.tx_fee);
+        }
         let estimate = self
             .source
             .fee_estimate()
             .map_err(|e| RpcError::new(RPC_MISC_ERROR, format!("fee estimate: {e}")))?;
-        let floor = estimate.min_relay.max(1);
-        if self.tx_fee > 0 {
-            return Ok(self.tx_fee.max(floor));
+        let rate = estimate.six.max(estimate.min_relay).max(1);
+        if rate > self.cfg.max_fee_rate {
+            return Err(RpcError::wallet(format!(
+                "Fee rate ({}) is above maxfeerate ({}): the node's fee estimate is higher than this daemon may pay. Set a rate with settxfee or raise maxfeerate.",
+                qubiqoin_client::amount::format_qbq(rate),
+                qubiqoin_client::amount::format_qbq(self.cfg.max_fee_rate)
+            )));
         }
-        Ok(estimate.six.max(floor))
+        Ok(rate)
     }
 
     /// Outpoints that unconfirmed transactions of the wallet spend.
@@ -531,6 +780,61 @@ impl Core {
                 .flat_map(|p| p.tx.inputs.iter().copied())
                 .collect()
         })
+    }
+
+    /// Records the inputs of an unconfirmed transaction of the wallet that
+    /// is being released (refused by every node asked, or abandoned).
+    fn note_released(&mut self, txid: &Hash32) {
+        let Some(p) = self
+            .wallet
+            .as_ref()
+            .and_then(|w| w.pending().iter().find(|p| p.txid == *txid))
+        else {
+            return;
+        };
+        let inputs =
+            p.tx.inputs
+                .iter()
+                .map(|i| format!("{}:{}", hex::encode(i.txid), i.index))
+                .collect();
+        self.ledger.released.insert(hex::encode(txid), inputs);
+    }
+
+    /// One coin of every released transaction that could still be
+    /// confirmed, for the next payment to spend: whatever a node did with
+    /// a transaction it said it refused, the two can never both be
+    /// confirmed. Forgets released transactions that can no longer be.
+    pub fn released_coins(&mut self) -> Vec<OutPoint> {
+        let Some(w) = self.wallet.as_ref() else {
+            return Vec::new();
+        };
+        let spendable: HashSet<OutPoint> = w.spendable_coins().iter().map(|o| o.outpoint).collect();
+        let mut out = Vec::new();
+        self.ledger.released.retain(|_, inputs| {
+            let coins: Vec<OutPoint> = inputs
+                .iter()
+                .filter_map(|t| qubiqoin_client::outpoint_from_text(t).ok())
+                .collect();
+            // A coin of it is spent in a block (or so long ago that the
+            // wallet forgot it): it can never be confirmed.
+            if coins.is_empty()
+                || coins
+                    .iter()
+                    .any(|c| w.state().outputs.get(c).is_none_or(|o| o.spent.is_some()))
+            {
+                return false;
+            }
+            // Every coin free: the next payment takes one. A coin held by
+            // another unconfirmed transaction of the wallet makes that one
+            // conflict with it already.
+            if coins.iter().all(|c| spendable.contains(c))
+                && let Some(c) = coins.first()
+            {
+                out.push(*c);
+            }
+            true
+        });
+        out
     }
 
     /// Whether a name output is doing its job (a live record, an unused
@@ -660,21 +964,25 @@ impl Core {
         let _ = self.save();
     }
 
-    /// The last step of a send: validates the signed transaction with the
-    /// consensus code, hands it to the node and records it. Either the
-    /// transaction is with the node and its id is returned, or nothing was
-    /// sent, its coins are free again and an error is returned.
-    pub fn finish(
+    /// Validates a signed transaction with the consensus code and records
+    /// it as an unconfirmed transaction of the wallet, on disk, **before**
+    /// any node is asked to take it. Returns what [`Core::settle`] needs
+    /// and the transaction to hand to the nodes.
+    ///
+    /// On an error nothing was recorded, nothing was sent and the coins the
+    /// plan had reserved are free again.
+    pub fn commit(
         &mut self,
         mut psqt: Psqt,
         planned: Option<(u64, usize)>,
         ceiling: Option<u64>,
         comment: Option<String>,
         to: Option<String>,
-    ) -> Rr<Hash32> {
+        request: Option<(String, String)>,
+    ) -> Rr<(Hash32, Transaction)> {
         let unsigned = psqt.txid();
         let source = self.source.clone();
-        let result = (|| -> Rr<Hash32> {
+        let result = (|| -> Rr<(Committed, Transaction)> {
             let w = self.wallet.as_mut().ok_or_else(no_keys)?;
             let verified = w.finalize_psqt(&mut psqt, &*source, ceiling)?;
             if let Some((fee, size)) = planned
@@ -684,51 +992,186 @@ impl Core {
                     "the signed transaction differs from the plan; nothing was sent",
                 ));
             }
-            let txid = verified.txid();
-            match source.submit_tx(verified.tx()) {
-                Ok(id) if id == txid => {}
-                Ok(_) => {
-                    return Err(RpcError::wallet(
-                        "the node answered with another transaction id; nothing is recorded as sent",
-                    ));
-                }
-                Err(SourceError::Rejected(m)) => {
-                    return Err(RpcError::new(crate::error::RPC_VERIFY_REJECTED, m));
-                }
-                Err(SourceError::Unavailable(m)) => {
-                    // The answer was lost. If a node has the transaction it
-                    // was sent; if none has it, it was not.
-                    let known = (0..3).any(|i| {
-                        if i > 0 {
-                            std::thread::sleep(Duration::from_millis(500));
-                        }
-                        matches!(source.tx_info(&txid), Ok(Some(_)))
-                    });
-                    if !known {
-                        return Err(RpcError::new(
-                            RPC_MISC_ERROR,
-                            format!("the transaction was not sent: {m}"),
-                        ));
-                    }
-                }
-            }
-            w.broadcast(verified, &AlreadySent)?;
-            Ok(txid)
+            let tx = verified.tx().clone();
+            Ok((w.commit(verified), tx))
         })();
-        match &result {
-            Ok(txid) => self.ledger.note_sent(txid, comment, to),
-            Err(_) => {
+        let (committed, tx) = match result {
+            Ok(v) => v,
+            Err(e) => {
                 if let Some(w) = self.wallet.as_mut() {
                     w.drop_psqt(&unsigned);
                 }
+                let _ = self.save();
+                return Err(e);
+            }
+        };
+        let txid = committed.txid;
+        self.ledger.note_sent(&txid, comment, to);
+        self.ledger
+            .set_broadcast(&txid, Broadcast::Unknown("not handed to a node yet".into()));
+        let inputs: Vec<String> = tx
+            .inputs
+            .iter()
+            .map(|i| format!("{}:{}", hex::encode(i.txid), i.index))
+            .collect();
+        let id = hex::encode(txid);
+        // A replacement takes the place of the transaction it replaces in
+        // the request that made it.
+        let replaced: Vec<String> = self
+            .wallet
+            .as_ref()
+            .and_then(|w| w.pending().iter().find(|p| p.txid == txid))
+            .and_then(|p| p.replaces)
+            .map(hex::encode)
+            .into_iter()
+            .collect();
+        let before = self.ledger.requests.clone();
+        for r in self.ledger.requests.values_mut() {
+            if r.txids.last().is_some_and(|last| replaced.contains(last)) {
+                r.txids.push(id.clone());
+                r.inputs = inputs.clone();
+                r.height = None;
             }
         }
+        if let Some((request_id, digest)) = request {
+            let r = self
+                .ledger
+                .requests
+                .entry(request_id)
+                .or_insert_with(|| Request {
+                    digest,
+                    txids: Vec::new(),
+                    inputs: Vec::new(),
+                    height: None,
+                    created: qubiqoin_core::now(),
+                });
+            r.txids.push(id.clone());
+            r.inputs = inputs;
+            r.height = None;
+        }
         if let Err(e) = self.save() {
-            // The transaction is with the node; the wallet will see it in a
-            // block even if this state could not be written.
+            // Not on disk: it must not leave the daemon.
+            if let Some(w) = self.wallet.as_mut() {
+                w.uncommit(&committed);
+            }
+            self.ledger.meta.remove(&id);
+            self.ledger.requests = before;
+            return Err(RpcError::wallet(format!(
+                "the transaction could not be recorded ({}); nothing was sent",
+                e.message
+            )));
+        }
+        self.submitting.insert(txid, committed);
+        Ok((txid, tx))
+    }
+
+    /// Takes the nodes' answer to the first submission of a transaction
+    /// [`Core::commit`] recorded.
+    ///
+    /// * A node has it: `Ok`.
+    /// * Every node asked refused it by a rule: the record is taken back,
+    ///   the coins are free, and the refusal is the error (`-26`).
+    /// * Anything else: the outcome is not known. The transaction stays
+    ///   recorded with its coins reserved and is handed to the nodes again
+    ///   by [`Core::resubmit`]; the call succeeds, because the payment has
+    ///   been made as far as this daemon can tell and must not be made a
+    ///   second time.
+    pub fn settle(&mut self, txid: Hash32, outcome: Result<Hash32, SourceError>) -> Rr<Hash32> {
+        let committed = self.submitting.remove(&txid);
+        let id = hex::encode(txid);
+        let result = match outcome {
+            Ok(got) if got == txid => {
+                self.ledger.set_broadcast(&txid, Broadcast::Accepted);
+                Ok(txid)
+            }
+            Ok(_) => {
+                self.ledger.set_broadcast(
+                    &txid,
+                    Broadcast::Unknown("a node answered with another transaction id".into()),
+                );
+                Ok(txid)
+            }
+            Err(SourceError::Rejected(rule)) => {
+                self.note_released(&txid);
+                if let (Some(w), Some(c)) = (self.wallet.as_mut(), committed.as_ref()) {
+                    w.uncommit(c);
+                }
+                self.ledger.meta.remove(&id);
+                Err(RpcError::new(crate::error::RPC_VERIFY_REJECTED, rule))
+            }
+            Err(SourceError::Unavailable(why)) => {
+                tracing::warn!(
+                    "transaction {id}: no node said whether it took it ({why}). It is recorded, its coins stay reserved, and it will be handed to the nodes again"
+                );
+                self.ledger.set_broadcast(&txid, Broadcast::Unknown(why));
+                self.resubmit_at = Instant::now() + Duration::from_secs(1);
+                Ok(txid)
+            }
+        };
+        if let Err(e) = self.save() {
             self.note_error(format!("save: {}", e.message));
         }
         result
+    }
+
+    /// Forgets an unconfirmed transaction of the wallet and frees its
+    /// coins, after **every** node said that it does not know it.
+    pub fn abandon(&mut self, txid: &Hash32) -> Rr<()> {
+        let not_eligible = |why: &str| {
+            RpcError::new(
+                crate::error::RPC_INVALID_ADDRESS_OR_KEY,
+                format!("Transaction not eligible for abandonment: {why}"),
+            )
+        };
+        let w = self.wallet_ref()?;
+        match w.pending().iter().find(|p| p.txid == *txid) {
+            Some(p) if p.status == PendingStatus::Broadcast => {}
+            Some(_) => {
+                return Err(not_eligible(
+                    "it is confirmed, replaced or in conflict already",
+                ));
+            }
+            None => {
+                return Err(RpcError::new(
+                    crate::error::RPC_INVALID_ADDRESS_OR_KEY,
+                    "Invalid or non-wallet transaction id",
+                ));
+            }
+        }
+        if self.submitting.contains_key(txid) {
+            return Err(not_eligible("it is being handed to the nodes right now"));
+        }
+        match self.source.tx_seen(txid) {
+            Ok(None) => {}
+            Ok(Some(info)) => {
+                self.ledger.set_broadcast(txid, Broadcast::Accepted);
+                return Err(not_eligible(match info.status {
+                    qubiqoin_client::TxStatus::Mempool => "a node has it in its pool",
+                    qubiqoin_client::TxStatus::Confirmed => "it is in a block",
+                }));
+            }
+            Err(e) => {
+                return Err(RpcError::new(
+                    RPC_MISC_ERROR,
+                    format!(
+                        "not every node could be asked whether it has the transaction ({e}); nothing was released"
+                    ),
+                ));
+            }
+        }
+        self.note_released(txid);
+        if let Err(e) = self.wallet_mut().and_then(|w| Ok(w.abandon_pending(txid)?)) {
+            self.ledger.released.remove(&hex::encode(txid));
+            return Err(e);
+        }
+        if let Some(meta) = self.ledger.meta.get_mut(&hex::encode(txid)) {
+            meta.broadcast = None;
+        }
+        tracing::info!(
+            "transaction {} was abandoned: no node knows it; its coins are free",
+            hex::encode(txid)
+        );
+        self.save()
     }
 }
 

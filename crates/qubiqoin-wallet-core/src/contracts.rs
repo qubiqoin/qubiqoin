@@ -88,7 +88,7 @@ impl Wallet {
         Ok(ContractKey {
             path: key.path,
             key_id: key.key_id,
-            bundle: key.bundle,
+            bundle: self.public_bundle(&key.path).unwrap_or_default(),
         })
     }
 

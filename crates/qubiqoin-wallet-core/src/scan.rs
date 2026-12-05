@@ -57,9 +57,45 @@ fn rejected<T>(m: impl Into<String>) -> Result<T> {
 impl Wallet {
     /// Brings the wallet up to the source's best block.
     ///
+    /// A pass goes through the chain once; a payment to a key near the end
+    /// of the look-ahead derives `gap_limit` more keys, watched from that
+    /// block on. Until the wallet's first scan from its birthday is done
+    /// (a new or restored wallet), a pass that added keys is followed by
+    /// another from the birthday with every key known, until a whole pass
+    /// adds none, so that a payment to such a key in an earlier block (the
+    /// addresses were paid out of order, or handed out by another program
+    /// such as the wallet daemon) is found as well; see
+    /// [`Wallet::sync_restore`]. A watch-only wallet makes one pass: its
+    /// keys come from its signing wallet.
+    ///
     /// On an error nothing of the block that caused it has been applied;
     /// calling again continues from the same block.
     pub fn sync(&mut self, source: &dyn ChainSource) -> Result<SyncReport> {
+        if self.state.scan.first_scan_done || self.state.watch_only {
+            return self.sync_pass(source);
+        }
+        self.ensure_keys()?;
+        let mut fetched = 0usize;
+        loop {
+            let mut report = self.sync_pass(source)?;
+            fetched += report.blocks_fetched;
+            let keys = self.state.keys.len() as u64;
+            if keys == self.state.scan.first_scan_keys {
+                // A locked wallet could not derive the keys a payment near
+                // the end of its look-ahead calls for: not done yet.
+                if self.master.is_some() {
+                    self.state.scan.first_scan_done = true;
+                    self.state.scan.first_scan_keys = 0;
+                }
+                report.blocks_fetched = fetched;
+                return Ok(report);
+            }
+            self.state.scan.first_scan_keys = keys;
+            self.rescan_from(self.state.birthday);
+        }
+    }
+
+    fn sync_pass(&mut self, source: &dyn ChainSource) -> Result<SyncReport> {
         let mut report = SyncReport::default();
         if !self.state.scan.genesis_checked {
             let Some(genesis) = source.header(0)? else {
@@ -83,6 +119,33 @@ impl Wallet {
         report.scanned_until = self.state.scan.next_height;
         self.after_sync(source)?;
         Ok(report)
+    }
+
+    /// Brings the wallet up to the source's best block the way a restore
+    /// from the recovery phrase needs it, also when its first scan is done.
+    ///
+    /// When a block pays a key near the end of the look-ahead, more keys
+    /// are derived and watched from that block on; a payment to one of
+    /// those keys in a block that was already scanned stays unseen. A
+    /// wallet that handed out its addresses itself never meets that case
+    /// (it hands out no address beyond its look-ahead). A wallet whose
+    /// addresses were handed out by another program can: the wallet daemon
+    /// hands out any number of addresses in a row, and they are paid in
+    /// any order. [`Wallet::sync`] handles it during the first scan; this
+    /// does the same at any time.
+    ///
+    /// So this scans, and if the pass added a key it scans again from the
+    /// birthday with all keys known, until a whole pass adds none. What it
+    /// finds is what a search by address would find: every payment to a
+    /// key that is at most `gap_limit` keys beyond another key that was
+    /// ever paid. The report is that of the last pass, with the blocks
+    /// fetched by all of them.
+    pub fn sync_restore(&mut self, source: &dyn ChainSource) -> Result<SyncReport> {
+        if !self.state.watch_only {
+            self.state.scan.first_scan_done = false;
+            self.state.scan.first_scan_keys = self.state.keys.len() as u64;
+        }
+        self.sync(source)
     }
 
     /// Scans again from `height` (for example after importing a contract
@@ -205,17 +268,17 @@ impl Wallet {
         Ok(())
     }
 
-    /// Everything the wallet looks for in a filter.
-    fn watch_elements(&self) -> Vec<Hash32> {
-        let mut elements: Vec<Hash32> = self.owners.keys().copied().collect();
-        for o in self.state.outputs.values() {
-            if o.spent.is_none()
-                && let TxOut::Name { name, .. } = &o.output
-            {
-                elements.push(name_element(name));
-            }
-        }
-        elements
+    /// The filter elements of the names the wallet holds.
+    fn name_elements(&self) -> Vec<Hash32> {
+        self.state
+            .outputs
+            .values()
+            .filter(|o| o.spent.is_none())
+            .filter_map(|o| match &o.output {
+                TxOut::Name { name, .. } => Some(name_element(name)),
+                _ => None,
+            })
+            .collect()
     }
 
     fn scan_block(
@@ -260,7 +323,13 @@ impl Wallet {
         let mut fetched: Option<(Block, Vec<Payout>)> = None;
         let mut touched = false;
         loop {
-            if !filter.matches_any(&header.prev, height, &self.watch_elements()) {
+            // The commitments are hashed with a key of this block; the list
+            // of them is kept between blocks (a wallet of an exchange
+            // watches hundreds of thousands).
+            let hit = !filter.is_empty()
+                && (filter.matches_any(&header.prev, height, &self.watched)
+                    || filter.matches_any(&header.prev, height, &self.name_elements()));
+            if !hit {
                 break;
             }
             if fetched.is_none() {

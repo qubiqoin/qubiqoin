@@ -90,6 +90,40 @@ pub struct ChainItem {
     pub hash: Hash32,
 }
 
+/// What the daemon knows about where one of its transactions is: whether a
+/// node has it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Broadcast {
+    /// A node said it has the transaction (it took it, or it answered
+    /// that it knows it).
+    Accepted,
+    /// No node has said whether it has the transaction: the answer to the
+    /// submission was lost or was an error that is not a refusal. A node
+    /// may have it. The text says what happened last.
+    Unknown(String),
+    /// A node the transaction was handed to again refused it by a rule.
+    /// The daemon keeps the transaction and its coins until the operator
+    /// abandons or replaces it. The text is the rule.
+    Rejected(String),
+}
+
+impl Broadcast {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Accepted => "accepted",
+            Self::Unknown(_) => "unknown",
+            Self::Rejected(_) => "rejected",
+        }
+    }
+    pub fn detail(&self) -> Option<&str> {
+        match self {
+            Self::Accepted => None,
+            Self::Unknown(d) | Self::Rejected(d) => Some(d),
+        }
+    }
+}
+
 /// What the daemon was told about a transaction it sent.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct TxMeta {
@@ -100,7 +134,35 @@ pub struct TxMeta {
     /// Unix time the daemon first knew the transaction.
     #[serde(default)]
     pub first_seen: u64,
+    /// Whether a node has the transaction. `None` in a record written
+    /// before this was kept: looked up at the next opportunity.
+    #[serde(default)]
+    pub broadcast: Option<Broadcast>,
 }
+
+/// One payment an exchange asked for under a request id of its own
+/// (`sendtoaddress`, `sendmany`): the daemon makes it once.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Request {
+    /// Hash of the destinations and amounts: the same id with another
+    /// payment is refused.
+    pub digest: String,
+    /// The transactions made for it, oldest first. More than one only when
+    /// an earlier one was refused by every node, abandoned or replaced.
+    pub txids: Vec<String>,
+    /// The inputs of the newest of them (`txid:index`). A later attempt
+    /// spends at least one of them, so that two attempts can never both be
+    /// confirmed.
+    pub inputs: Vec<String>,
+    /// Height of the block that holds the transaction, once it is in one.
+    #[serde(default)]
+    pub height: Option<u64>,
+    pub created: u64,
+}
+
+/// Confirmations after which a request id is forgotten (about a week of
+/// blocks). A retry with the same id after that would be a new payment.
+pub const REQUEST_MEMORY_BLOCKS: u64 = 10_080;
 
 /// Where a `name_register` stands.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -150,6 +212,25 @@ pub struct Ledger {
     pub stale: Vec<StaleBlock>,
     pub meta: BTreeMap<String, TxMeta>,
     pub name_jobs: Vec<NameJob>,
+    /// Payments by request id.
+    #[serde(default)]
+    pub requests: BTreeMap<String, Request>,
+    /// The wallet has not yet finished a scan from its birthday that found
+    /// a full look-ahead of unused addresses at the end: a daemon over a
+    /// wallet that was restored (or scanned again on request). Keys that
+    /// are added meanwhile may have been paid in blocks already scanned.
+    #[serde(default)]
+    pub restore_scan: bool,
+    /// During such a scan keys were added after blocks had been scanned:
+    /// the scan is repeated from the birthday once it reaches the tip.
+    #[serde(default)]
+    pub late_keys: bool,
+    /// Signed transactions of the wallet that every node asked refused, or
+    /// that were abandoned: txid to its inputs (`txid:index`). A node that
+    /// said it refused one may hold it anyway; the next payments spend one
+    /// coin of each, so that it can never be confirmed next to them.
+    #[serde(default)]
+    pub released: BTreeMap<String, Vec<String>>,
 }
 
 /// One output of a transaction as the ledger lists it.
@@ -452,8 +533,54 @@ impl Ledger {
             self.entries.extend(fresh);
             self.done.insert(key);
             changed = true;
+            let id = hex::encode(he.txid);
+            for r in self.requests.values_mut() {
+                if r.txids.last() == Some(&id) {
+                    r.height = Some(he.height);
+                }
+            }
         }
         Ok(changed)
+    }
+
+    /// Forgets everything that was derived from blocks, before the wallet
+    /// scans the chain again from its birthday. The records of abandoned
+    /// blocks, comments, request ids and name registrations stay: a scan
+    /// that is repeated is not a reorganisation, and nothing is reported
+    /// as removed because of it.
+    pub fn reset_for_rescan(&mut self) {
+        self.chain.clear();
+        self.done.clear();
+        self.entries.clear();
+    }
+
+    /// Sets what is known about whether a node has `txid`.
+    pub fn set_broadcast(&mut self, txid: &Hash32, state: Broadcast) -> bool {
+        let meta = self.meta.entry(hex::encode(txid)).or_default();
+        if meta.first_seen == 0 {
+            meta.first_seen = qubiqoin_core::now();
+        }
+        if meta.broadcast.as_ref() == Some(&state) {
+            return false;
+        }
+        meta.broadcast = Some(state);
+        true
+    }
+
+    pub fn broadcast_of(&self, txid: &Hash32) -> Option<&Broadcast> {
+        self.meta
+            .get(&hex::encode(txid))
+            .and_then(|m| m.broadcast.as_ref())
+    }
+
+    /// Drops the request ids whose transaction is buried deep enough.
+    pub fn forget_old_requests(&mut self, tip: u64) -> bool {
+        let before = self.requests.len();
+        self.requests.retain(|_, r| {
+            !r.height
+                .is_some_and(|h| h.saturating_add(REQUEST_MEMORY_BLOCKS) < tip)
+        });
+        self.requests.len() != before
     }
 
     /// Notes when the daemon first knew a transaction and what it was told

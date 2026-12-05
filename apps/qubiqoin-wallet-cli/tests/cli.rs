@@ -5,7 +5,8 @@
 //! (new, mine, send, bump the fee, backup, restore, messages), Q-ID names
 //! (commit, register, resolve, pay a name, update, renew, transfer, sell)
 //! and a 2-of-3 multisignature across three wallet files with PSQTs. The
-//! tests assert on what the stories recorded. Ports 42630 to 42659. Needs
+//! tests assert on what the stories recorded. Ports 42630 to 42659 (moved
+//! by `QUBIQOIN_TEST_PORT_BASE`). Needs
 //! `cargo build --release -p qubiqoind -p qubiqoin-miner`.
 //!
 //! Every wallet here is made by the program under test with a TEST
@@ -27,6 +28,11 @@ use std::time::{Duration, Instant};
 /// TEST password of every wallet file here. Not a secret.
 const PASSWORD: &str = "TEST-cli-password-not-a-secret-7";
 const COIN: u64 = 100_000_000;
+
+/// A port of this file's range (see `devnet::port`).
+fn port(p: u16) -> u16 {
+    devnet::port(42630, p)
+}
 
 /// What one run of the program gave.
 #[derive(Clone, Debug)]
@@ -310,7 +316,7 @@ fn run_payments() -> Story {
         r.brief(),
     );
 
-    let (mut e, _) = Env::start("payments", 42630, 42631, false);
+    let (mut e, _) = Env::start("payments", port(42630), port(42631), false);
     let a = e.a.clone();
     let phrase_a = a.wallet.with_extension("phrase");
     let phrase_text = std::fs::read_to_string(&phrase_a).unwrap_or_default();
@@ -558,7 +564,7 @@ fn run_payments() -> Story {
     );
 
     // Two nodes: both are asked and compared.
-    let mut second = Node::start(&e.work, "node-2", 42632, 42633, &[42630]);
+    let mut second = Node::start(&e.work, "node-2", port(42632), port(42633), &[port(42630)]);
     assert!(
         wait_agree(&[&e.node, &second], Duration::from_secs(60)),
         "nodes agree"
@@ -723,10 +729,10 @@ fn run_payments() -> Story {
 
 fn run_names() -> Story {
     let mut s = Story::default();
-    let (mut e, b) = Env::start("names", 42640, 42641, true);
+    let (mut e, b) = Env::start("names", port(42640), port(42641), true);
     let a = e.a.clone();
     let b = b.expect("second wallet");
-    e.fund(&a, 3 * COIN);
+    e.fund(&a, 4 * COIN + COIN / 2);
     e.fund(&b, COIN);
     let name = "alice-cli";
 
@@ -777,6 +783,40 @@ fn run_names() -> Story {
             && list.json["open_commitments"][0]["register_from"].is_u64(),
         list.stdout.clone(),
     );
+    // ---- A pre-commitment binds the address the name will resolve to ----
+    // A third wallet commits a name for a target that is not its owner.
+    let c = Cli::new(&e.work, "wallet-c", &e.node);
+    c.create();
+    let c_address = c.address();
+    let shop_target = c.address();
+    let funded = a.must(&["send", &c_address, "1.3", "--yes"]);
+    e.confirm(&funded.s("txid"));
+    let r = c.run(&[
+        "name",
+        "commit",
+        "shop-cli",
+        "--target",
+        "dqbq1notanaddress",
+        "--yes",
+    ]);
+    s.check(
+        "names",
+        "name commit --target with something that is not an address is refused",
+        !r.ok()
+            && c.must(&["name", "list"]).json["open_commitments"]
+                .as_array()
+                .is_some_and(Vec::is_empty),
+        r.brief(),
+    );
+    let shop_commit = c.must(&[
+        "name",
+        "commit",
+        "shop-cli",
+        "--target",
+        &shop_target,
+        "--yes",
+    ]);
+    e.confirm(&shop_commit.s("txid"));
     while e.node.height() + 1 < from {
         e.block();
     }
@@ -788,6 +828,32 @@ fn run_names() -> Story {
         registered.stdout.clone(),
     );
     e.confirm(&registered.s("txid"));
+    let shop_from = c.must(&["name", "list"]).json["open_commitments"][0]["register_from"]
+        .as_u64()
+        .unwrap_or(0);
+    while e.node.height() + 1 < shop_from {
+        e.block();
+    }
+    let r = c.run(&[
+        "name", "register", "shop-cli", "--target", &c_address, "--yes",
+    ]);
+    s.check(
+        "names",
+        "registering for another target than the pre-commitment was made for is refused",
+        !r.ok() && r.stderr.contains("another target"),
+        r.brief(),
+    );
+    let shop = c.must(&["name", "register", "shop-cli", "--yes"]);
+    e.confirm(&shop.s("txid"));
+    let resolved = a.must(&["name", "resolve", "shop-cli"]);
+    s.check(
+        "names",
+        "a name committed with --target resolves to that target, which is not its owner",
+        resolved.s("state") == "active"
+            && resolved.s("address") == shop_target
+            && resolved.s("owner") != shop_target,
+        resolved.stdout.clone(),
+    );
     let list = a.must(&["name", "list"]);
     let owner = list.json["names"][0]["owner"]
         .as_str()
@@ -950,7 +1016,7 @@ fn run_names() -> Story {
 
 fn run_multisig() -> Story {
     let mut s = Story::default();
-    let (mut e, _) = Env::start("multisig", 42650, 42651, false);
+    let (mut e, _) = Env::start("multisig", port(42650), port(42651), false);
     let w1 = e.a.clone();
     let w2 = Cli::new(&e.work, "wallet-2", &e.node);
     let w3 = Cli::new(&e.work, "wallet-3", &e.node);

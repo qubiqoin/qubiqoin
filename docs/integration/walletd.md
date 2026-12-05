@@ -53,7 +53,10 @@ and the real miner. What was not run is listed in section 14.
    ```
 
    When it is ready it prints one line, `qubiqoin-walletd ready rpc=... auth=...`.
-4. Call `walletpassphrase` once. Until the first unlock the daemon has no
+4. Call `walletpassphrase` once. (The first unlock of a wallet derives the
+   keys of `lookahead` plus `keypool` addresses, 1,100 by default, at 0.15
+   to 0.35 s of one core each, in parallel: allow about a minute on four
+   cores. They are then cached in the wallet file.) Until the first unlock the daemon has no
    key list: `getnewaddress` answers `-12`, balances are zero and
    `getwalletinfo` reports `"initialized": false`. After it, the daemon
    scans the chain from the wallet's birthday, and it keeps its key list
@@ -83,8 +86,11 @@ the value.
 | `--rpcport` | `rpcport` | 40335 (testnet 41335, devnet 42335) | port to serve on |
 | | `rpcuser`, `rpcpassword` | none (cookie) | fixed credentials; both or neither |
 | `--keypool` | `keypool` | 100 | addresses kept ready while locked |
+| `--lookahead` | `lookahead` | 1000 | addresses watched beyond the highest one that was ever paid; decides what a restore from the recovery phrase finds (section 16) |
 | `--poll-interval-ms` | `pollinterval` | 2000 | milliseconds between two looks at the node |
 | `--maxtxfee` | `maxtxfee` | 1 QBQ | the most one transaction may pay in fees |
+| `--maxfeerate` | `maxfeerate` | 0.00010000 | the highest fee rate (QBQ per 1000 bytes) the daemon pays: ten times the default relay minimum. A node's estimate above it fails the send instead of being paid |
+| `--backupdir` | `backupdir` | none | if set, `backupwallet` takes a file name and writes only into this directory |
 | `--i-understand-the-risk-bind` | not available | off | allow a bind address that is not this computer |
 | `--stdin-control` | | off | stop on the line `stop` on standard input |
 | `--log-level` | | `info` | `error`, `warn`, `info`, `debug`, `trace` |
@@ -107,11 +113,24 @@ Files in the data directory:
 | `ledger.json` | what the daemon reported: one entry per output, the blocks of abandoned branches, name registrations in progress, comments |
 | `headers.dat` | verified block headers |
 | `.cookie` | the credentials of this run (cookie mode), removed at exit |
+| `.lock` | locked while a daemon runs on this directory |
 | `walletd.conf` | optional configuration |
 
-State files are replaced atomically (written to a new file, then renamed).
-All of them can be deleted and rebuilt from the wallet file and the chain,
-except the labels and comments, which live only in the data directory.
+State files are replaced atomically (written to a new file under a random
+name, then renamed) and are created for their owner only (mode 0600 on
+Unix; on Windows the access control list is reduced to the account the
+daemon runs as). So is the wallet file whenever the daemon or the
+command-line wallet writes it. At start the daemon warns in its log if the
+wallet file or a state file can be read by other accounts.
+
+One daemon runs on a data directory. A second start on the same directory
+fails at once ("another qubiqoin-walletd is running on the data
+directory") and changes nothing: the directory is locked before anything
+is read, the port is bound next, and the cookie is written last.
+
+All state files can be deleted and rebuilt from the wallet file and the
+chain, except the labels, comments, request ids (section 15) and the record
+of abandoned blocks, which live only in the data directory.
 
 ## 4. Authentication and the HTTP surface
 
@@ -132,8 +151,17 @@ except the labels and comments, which live only in the data directory.
 - A request with an `Origin` header is answered `403` (a browser has no
   business here), as is a `Host` header that does not name this computer.
   No CORS header is ever sent.
-- The body is limited to 8 MiB (`413`). A batch (a JSON array of requests)
-  holds at most 50 requests and is answered in order.
+- `Origin`, `Host` and the credentials are checked from the head of the
+  request, **before a byte of its body is read**: a caller without
+  credentials cannot make the daemon buffer anything.
+- The body of an authenticated request is limited to 8 MiB (`413`) and must
+  arrive within 60 seconds (`408`). A connection that does not send a
+  complete request head within 30 seconds (at its start, or after an
+  answer) is closed; the time a request takes to be answered does not
+  count. At most 128 connections are open at once. A client that keeps a
+  connection open between requests must be ready to open a new one.
+- A batch (a JSON array of requests) holds at most 50 requests and is
+  answered in order.
 - **Positional parameters only.** A request with named parameters (an
   object) is answered `-32602`.
 - HTTP status as Bitcoin Core: `200` for a result, `404` for an unknown
@@ -163,12 +191,13 @@ them; `help <method>` describes one. Parameters in parentheses are optional.
 
 | Method | Result |
 |---|---|
-| `getwalletinfo` | `walletname`, `walletversion`, `format`, `network`, `txcount`, `keypoolsize`, `keypoolsize_hd_internal`, `unlocked_until` (Unix time, 0 while locked), `paytxfee`, `private_keys_enabled`, `avoid_reuse`, `scanning` (false, or `{duration, scanned_height, target_height}`), `descriptors`, `initialized`, `lastprocessedblock` (`{hash, height}`), and beyond Bitcoin Core: `mode`, `verified_height`, `nodes` (`url`, `state`, `reason`), `nodes_agreeing`, `last_error` |
+| `getwalletinfo` | `walletname`, `walletversion`, `format`, `network`, `txcount`, `keypoolsize`, `keypoolsize_hd_internal`, `unlocked_until` (Unix time, 0 while locked), `paytxfee`, `private_keys_enabled`, `avoid_reuse`, `scanning` (false, or `{duration, scanned_height, target_height}`), `descriptors`, `initialized`, `lastprocessedblock` (`{hash, height}`), and beyond Bitcoin Core: `mode`, `verified_height`, `nodes` (`url`, `state`, `reason`), `nodes_agreeing`, `last_error`, `lookahead`, `addresses` (`handed_out`, `paid_up_to`, `longest_unpaid_run`; section 16), `first_scan` (`active`, `waiting_for_keys`), `unbroadcast` (unconfirmed transactions of the wallet no node is known to have), `maxfeerate`, `warnings` |
 | `walletpassphrase "passphrase" timeout` | `null`. Opens the wallet file and keeps the keys for `timeout` seconds (at most 100,000,000). Wrong passphrase: `-14` |
 | `walletlock` | `null`. The keys are dropped at once |
 | `keypoolrefill ( newsize )` | `null`. Needs the wallet unlocked (`-13`) |
 | `backupwallet "destination"` | `null`. Section 11 |
-| `settxfee amount` | `true`. A rate in QBQ per 1000 bytes until the daemon stops; `0` goes back to the node's estimate. Below the relay minimum or above the maximum fee: `-8` |
+| `rescanblockchain ( start_height )` | `{start_height, stop_height}`, at once. Scans the chain again from `start_height` (the wallet's birthday by default); section 16. A stop height cannot be given (`-8`) |
+| `settxfee amount` | `true`. A rate in QBQ per 1000 bytes until the daemon stops; `0` goes back to the nodes' estimate. The rate set is the rate paid, whatever a node claims its minimum is. Below the relay minimum (0.00001000) or above `maxfeerate`: `-8` |
 | `help ( "command" )`, `stop` | text |
 
 ### Addresses
@@ -201,7 +230,9 @@ sent through `finalizepsqt`): its senders can still replace it.
 |---|---|
 | `listtransactions ( "label" count skip )` | the most recent `count` (default 10) entries, oldest first, one per output |
 | `listsinceblock ( "blockhash" target_confirmations include_watchonly include_removed )` | `transactions`, `removed`, `lastblock` |
-| `gettransaction "txid"` | `amount`, `fee` (negative, sends only), `confirmations`, `generated`, `blockhash`, `blockheight`, `blocktime`, `txid`, `time`, `timereceived`, `comment`, `to`, `details`, and beyond Bitcoin Core `size` and `inputs`; `hex` where a transaction exists |
+| `gettransaction "txid"` | `amount`, `fee` (negative, sends only), `confirmations`, `broadcast` and `broadcast_detail` (while a transaction of the wallet is unconfirmed; section 15), `generated`, `blockhash`, `blockheight`, `blocktime`, `txid`, `time`, `timereceived`, `comment`, `to`, `details`, and beyond Bitcoin Core `size` and `inputs`; `hex` where a transaction exists |
+| `abandontransaction "txid"` | `null`. Forgets an unconfirmed transaction and frees its coins, only if every node answers that it does not know it (section 15) |
+| `bumpfee "txid" ( {"fee_rate": rate} )` | `{txid, origfee, fee, errors}`. Replaces an unconfirmed transaction of the wallet by one with the same inputs and payments and a higher fee, never above `maxfeerate`. Needs the wallet unlocked |
 
 An entry has `address`, `category`, `amount` (negative for `send`),
 `label`, `vout`, `fee` (sends), `confirmations`, `generated` (rewards),
@@ -217,12 +248,15 @@ Unknown transaction or block: `-5`. A hash of the wrong length: `-8`.
 
 | Method | Result |
 |---|---|
-| `sendtoaddress "address" amount ( "comment" "comment_to" subtractfeefromamount )` | the txid. If the destination was a Q-ID name: `{txid, name, address}` |
-| `sendmany "" {"address":amount,...} ( minconf "comment" ["address",...] )` | the txid. The fifth parameter lists the addresses the fee is taken from |
+| `sendtoaddress "address" amount ( "comment" "comment_to" subtractfeefromamount "request_id" )` | the txid. If the destination was a Q-ID name: `{txid, name, address}` |
+| `sendmany "" {"address":amount,...} ( minconf "comment" ["address",...] "request_id" )` | the txid. The fifth parameter lists the addresses the fee is taken from |
 
-A send returns when a node has accepted the fully signed transaction, which
-the daemon has first validated with the consensus code. See section 8 for
-how long that takes. Errors: `-13` locked, `-5` invalid address, address of
+A send validates the fully signed transaction with the consensus code,
+records it on disk and hands it to the nodes. **Read section 15 for what
+its answer means and how to retry.** See section 8 for how long it takes.
+Without `settxfee` the fee rate is the nodes' estimate (with several nodes
+the median of their answers); an estimate above `maxfeerate` fails the send
+(`-4`) instead of being paid. Errors: `-13` locked, `-5` invalid address, address of
 another network, or a name that does not resolve, `-6` insufficient funds,
 `-3` invalid amount, `-8` duplicated address or an unknown address in the
 fee list, `-4` other wallet errors (fee above the maximum), `-26` rejected
@@ -256,7 +290,15 @@ consensus code before it returns a transaction or hands one to the node.
 Registering a name takes two transactions: a pre-commitment, and the
 registration once the pre-commitment is old enough. `name_register`
 broadcasts the first and returns; the daemon broadcasts the second by
-itself. Stages: `commit_broadcast`, `waiting_for_maturity`,
+itself. `target` is the address the name will resolve to (by default the
+address of the key that owns the name). The pre-commitment binds it,
+together with the name, the owner and the output that carries the
+pre-commitment (consensus section 9.3): the registration can only be made
+for that target, and it is changed afterwards with `name_update`. A
+pre-commitment made by an earlier version of this software, under the rule
+that did not bind the target, can no longer be registered; its job is
+reported as `failed` and the name must be registered again (the coins of
+the old pre-commitment become ordinary coins once it is too old). Stages: `commit_broadcast`, `waiting_for_maturity`,
 `register_broadcast`, `registered`, `failed`. **The wallet must be unlocked
 at both moments**; if it is locked when the registration is due, `waiting`
 says so and the daemon tries again after the next unlock. An invalid name,
@@ -265,20 +307,24 @@ a name that is registered, and a name the wallet does not own are `-8`.
 ### Beyond `docs/spec/api.md` section 4
 
 `keypoolrefill`, `name_pending`, `lockunspent true` and `stop`; the object
-result of `sendtoaddress` for a name; the `broadcast` parameter of
-`finalizepsqt`; `size` and `inputs` in `gettransaction`; `mine.names` in
-`getbalances`; the node fields of `getwalletinfo`.
+result of `sendtoaddress` for a name; the request id of `sendtoaddress` and
+`sendmany` (in the place of Bitcoin Core's `replaceable`, which is accepted
+as a boolean and ignored: every transaction can be replaced); the
+`broadcast` parameter of `finalizepsqt`; `size`, `inputs` and `broadcast`
+in `gettransaction`; `mine.names` in `getbalances`; the node, address and
+scan fields of `getwalletinfo`. `abandontransaction`, `bumpfee` and
+`rescanblockchain` have Bitcoin Core's names and narrower parameters.
 
 ## 7. Error codes
 
 | Code | Meaning |
 |---:|---|
-| -1 | a node could not be asked, or another failure outside the wallet |
+| -1 | a node could not be asked, or another failure outside the wallet. For `abandontransaction`: not every node could be asked, nothing was released |
 | -3 | a parameter of the wrong type; an invalid amount |
-| -4 | wallet error (fee above the maximum, backup failed) |
-| -5 | invalid address, unknown transaction or block, name that does not resolve |
+| -4 | wallet error (fee above the maximum, a fee estimate above `maxfeerate`, backup failed, a send with this request id is being worked on) |
+| -5 | invalid address, unknown transaction or block, name that does not resolve, a transaction that cannot be abandoned or bumped |
 | -6 | insufficient funds |
-| -8 | invalid, missing or duplicated parameter |
+| -8 | invalid, missing or duplicated parameter; a request id that was used for another payment |
 | -10 | the wallet has not caught up with the chain yet |
 | -12 | the key pool ran out |
 | -13 | the wallet is locked |
@@ -371,7 +417,12 @@ while locked. The passphrase is not written to any log.
 ## 11. Backup and restore
 
 `backupwallet "destination"` writes a copy of the encrypted wallet file to
-a new file; it never overwrites (`-4`) and works while locked. The copy
+a new file, readable by its owner only. The destination itself is created,
+exclusively: if anything is there the call fails (`-4`), and no other file
+is created, changed or removed. With `backupdir` configured the destination
+is a file name inside that directory and a path is refused (`-8`); without
+it, whoever holds the RPC credentials chooses where a copy of the encrypted
+wallet file goes, so set it. It works while locked. The copy
 opens with the wallet's passphrase and contains the recovery phrase, so it
 is enough, together with the chain, to rebuild the wallet: a daemon started
 with a fresh data directory and the backup as `--wallet` finds the same
@@ -380,11 +431,19 @@ Labels, comments and the record of abandoned blocks are in the data
 directory and are not part of the backup; copy the data directory as well
 if you need them.
 
-Keys are derived from the phrase, so one backup stays valid for addresses
-created later. A restored wallet looks a fixed number of unused addresses
-ahead (its gap limit, 20 by default). Restoring a wallet that handed out
-more addresses in a row than that without any of them being paid was not
-run.
+Keys are derived from the phrase, so a backup, or the phrase alone, is
+enough to find the coins of addresses created later: section 16 says under
+which condition and how the daemon does it. The wallet file also records
+which addresses were handed out (at every unlock and refill); a backup made
+after that knows them, the phrase alone does not.
+
+The wallet file holds 42 bytes per derived key. A wallet with 200,000
+addresses is a file of 8 MiB, saved in 0.1 s and opened in 0.3 s (measured;
+`docs/audit/2026-12-04-wallet-stack.md`, resolution of QBQ-W-3). This
+software reads wallet files up to 256 MiB and writes them only up to
+224 MiB (about five million keys): a save that would need more fails with
+an error that names both limits, and the file on disk stays as it was, so
+no file is ever written that could not be opened again.
 
 ## 12. Hot and cold
 
@@ -429,6 +488,156 @@ A 2-of-3 input is about 74 kB (the refill transaction of the test run was
 - Never publish the port. If another machine must reach it, use a private
   network and a firewall as well as the credentials; the daemon has no TLS.
 
+## 15. Sending: what an answer means, and how to retry
+
+A withdrawal must be paid exactly once. The daemon records a transaction on
+disk, with its coins reserved, **before** it hands it to any node, and it
+releases coins only when it knows that no node holds the transaction.
+
+**What the answer of `sendtoaddress` / `sendmany` means**
+
+| Answer | Meaning | What to do |
+|---|---|---|
+| a txid | The payment is made as far as the daemon can tell. The transaction is on disk with its coins reserved. Usually a node has it. If no node said what it did with it (a timeout, a broken connection, an error status), `gettransaction` shows `"broadcast": "unknown"`, and the daemon asks the nodes by its id and hands it to them again until one has it | Record the txid. Never send this payment again |
+| an error | Nothing is recorded and no node holds a transaction: none was made (`-3`, `-5`, `-6`, `-8`, `-13`, `-4`), or every node that was asked refused it by a rule (`-26`, with the rule). The coins are free | Fix the cause, send again |
+| no answer (your connection broke, your process died, the daemon stopped) | You cannot know | Send the same request again **with the same request id** |
+
+**Request ids.** Give every withdrawal an id of your own (1 to 64 printable
+ASCII characters without spaces, for example your withdrawal number) as the
+sixth parameter:
+
+```
+sendtoaddress "dqbq1..." 0.25 "" "" false "withdrawal-81733"
+```
+
+- A send with an id that was used returns the transaction that was made
+  for it and builds nothing. It is safe to repeat as often as you like,
+  also after the transaction is confirmed.
+- The same id with other destinations or amounts is refused (`-8`).
+- While a send with that id is being signed, a second one is answered `-4`
+  ("is being worked on"): ask again.
+- If the transaction made for the id no longer exists in the wallet (every
+  node refused it, or you abandoned it), a send with the id builds a new
+  one that **spends at least one coin of the earlier one**, so the two can
+  never both be confirmed, whatever became of the earlier one.
+- If you replaced it with `bumpfee`, the id returns the replacement.
+- An id is remembered until its transaction has 10,080 confirmations
+  (about a week), and it lives in the data directory, not in the wallet
+  file: after a restore on an empty data directory the daemon knows no
+  ids, so check `listtransactions` before you repeat a withdrawal whose
+  outcome you did not record.
+
+A retry loop is therefore: send with the id; on a txid, record it; on
+`-26`, `-6` and the other errors, treat the withdrawal as not made; on no
+answer or `-4` "is being worked on", send again with the same id. Without
+a request id a repeated send is a second payment.
+
+**A refusal is not trusted further than it must be.** A node that answers
+`-26` may still hold and relay the transaction (a node in `light` mode is
+not trusted). So the daemon remembers the inputs of every transaction it
+signed and then released (refused by every node asked, or abandoned), and
+the next payments spend one coin of each of them for as long as that coin
+is unspent: whatever a node did with the released transaction, it and the
+new payment can never both be confirmed. If the released one is confirmed
+after all, the new payment is `conflicted` and must be made again (with a
+new request id, or the same one: it then returns the transaction that was
+confirmed).
+
+**Unconfirmed transactions.** While a transaction of the wallet is
+unconfirmed, `gettransaction` and the lists show `broadcast`:
+
+| `broadcast` | Meaning |
+|---|---|
+| `accepted` | a node has it (it took it, or it answered that it knows it) |
+| `unknown` | no node has said so; `broadcast_detail` says what happened last. The daemon keeps trying |
+| `rejected` | no node knows it, and a node refused it when it was handed over again (`broadcast_detail` is the rule): it will not confirm as it is. `bumpfee` or `abandontransaction` |
+
+The daemon asks the nodes about its unconfirmed transactions at start,
+after every new block, after a reorganisation and every five seconds, and
+hands a transaction to them again whenever none of them knows it: a node
+keeps its pool in memory only (a restart empties it) and drops a
+transaction after 72 hours. `getwalletinfo.unbroadcast` counts the
+transactions that are not `accepted`.
+
+**`abandontransaction`** forgets an unconfirmed transaction and frees its
+coins. It works only if **every** node the daemon uses answers that it does
+not know the transaction; one that a node has in its pool or in a block is
+refused (`-5`), and if a node cannot be asked nothing is released (`-1`).
+A transaction that was once given to the network can still be confirmed
+through nodes the daemon does not use: abandon a withdrawal only together
+with its request id, so that the replacement conflicts with it.
+
+**`bumpfee`** replaces a transaction that pays too little. Every
+transaction can be replaced by one that spends the same inputs and pays
+more (`docs/integration/exchanges.md` section 7.3).
+
+The command-line wallet follows the same rule: it writes the transaction
+into the wallet file before it hands it to the node, reports
+`"broadcast": "unknown"` with a warning not to send again when the node did
+not answer, and hands its unconfirmed transactions to the node again at
+every `sync`.
+
+## 16. Restoring from the recovery phrase
+
+Every key follows from the phrase, so the phrase finds every coin, on one
+condition, which is the same for every wallet that derives its addresses:
+**it finds a payment only if fewer than `lookahead` addresses in a row
+before it were never paid.** The daemon cannot see who was given which
+address; it can only look ahead of the last address that was paid.
+
+- The daemon watches `lookahead` addresses (1,000 by default) beyond the
+  highest address that was ever paid, and `keypool` beyond the highest that
+  was handed out. The watch list is extended whenever the wallet is
+  unlocked.
+- An exchange hands out addresses that are never paid (customers who never
+  deposit). `getwalletinfo.addresses.longest_unpaid_run` is the longest run
+  of such addresses in a row so far, and `warnings` says so when it reaches
+  `lookahead`. **Keep `lookahead` well above it**, on the running daemon
+  (the value is remembered nowhere else) and when you restore. If more than
+  1,000 customers in a row may sign up without ever depositing, raise it:
+  10,000 costs nothing but 42 bytes and 0.15 to 0.35 s of one core per
+  key, once.
+- **To restore:** make the wallet file again from the phrase
+  (`qubiqoin-wallet-cli restore`), start the daemon on an empty data
+  directory with the same or a larger `--lookahead`, and call
+  `walletpassphrase` with a timeout long enough for the scan. The first
+  scan of a data directory looks for the keys it has, is given more keys
+  each time it finds a paid address near the end of its list, and scans
+  again from the wallet's birthday until a whole scan ends with a full
+  look-ahead of unpaid addresses. `getwalletinfo.first_scan.active` is
+  true until then; do not credit or pay out before it is false. If the
+  wallet locks meanwhile, `first_scan.waiting_for_keys` and a warning say
+  that an unlock is needed.
+- After putting back an old copy of the data directory, or after raising
+  `lookahead`, call `rescanblockchain`.
+- The command-line wallet and the desktop wallet do the same with their
+  gap limit in the place of `lookahead` (`--gap-limit` of
+  `qubiqoin-wallet-cli new` and `restore`, 20 by default; it is stored in
+  the wallet file): the first synchronisation of a new or restored wallet
+  file scans again from the birthday whenever it derived keys, until a
+  whole pass derives none. Restoring with these programs a phrase whose
+  addresses the daemon handed out needs a gap limit above
+  `longest_unpaid_run`; use the daemon for such a wallet.
+- Deriving a key takes 0.15 to 0.35 s of one core (0.28 and 0.36 s were
+  measured on a machine that was busy): a restore of a wallet whose
+  highest paid address is the 200,000th derives for two to five hours on
+  four cores before it has the last key. That was computed, not run.
+- **What the phrase does not bring back:** labels, comments, request ids,
+  and which addresses were handed out without ever being paid. A daemon
+  restored from the phrase alone hands such addresses out again. Either
+  restore from a backup of the wallet file (which records them as of the
+  last unlock before the backup), or drop every address `getnewaddress`
+  returns that your own database already knows.
+- The address that `qubiqoin-wallet-cli new` shows when it creates the
+  wallet is recorded in the wallet file, and the daemon does not hand it
+  out. In general an address handed out by one program on a wallet file is
+  known to the other after the next unlock; do not hand out addresses from
+  two programs at the same moment. While the daemon runs, do not use
+  `qubiqoin-wallet-cli address` (or any command that writes the file) on
+  its wallet file at all: while the daemon is unlocked it holds the wallet
+  in memory, and its next save (at a key pool refill) replaces what the
+  other program wrote, including the mark of an address it handed out.
+
 ## 14. What was not run
 
 - The `--i-understand-the-risk-bind` path that actually serves on a public
@@ -443,9 +652,15 @@ A 2-of-3 input is about 74 kB (the refill transaction of the test run was
 - A daemon whose nodes have all been dropped or are unreachable for long,
   and a daemon in `light` mode against a node that serves bad data (the
   dropping itself is tested in `crates/qubiqoin-client`, not through the
-  daemon).
-- A reward of an abandoned block (`orphan`): the reorganization that was
-  run involved deposits, not rewards of the daemon's wallet.
+  daemon; a node that claims a fee is tested through the daemon).
+- Reorganisations deeper than six blocks. One of four or more blocks that
+  removes a withdrawal, a deposit and an immature reward of the wallet is
+  run by `apps/qubiqoin-walletd/tests/reorg.rs`.
+- A restore with hundreds of thousands of real keys (the 200,000-address
+  measurement uses made-up key ids for all but 24 keys), and a request id
+  after a restore.
+- Several nodes that disagree about a transaction (one has it, one refuses
+  it).
 - The `429` answer over HTTP (the limit on failed attempts is covered by a
   unit test only).
 - Incoming unconfirmed transactions are not tracked, so `untrusted_pending`

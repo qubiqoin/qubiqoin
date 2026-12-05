@@ -1,8 +1,8 @@
 //! The HTTP side of the daemon and its start and stop.
 //!
 //! One route, `POST /` (also `POST /wallet/<name>`, which Bitcoin Core
-//! clients use): JSON-RPC as Bitcoin Core speaks it. A request is answered
-//! only after, in this order:
+//! clients use): JSON-RPC as Bitcoin Core speaks it. A request is looked
+//! at, **before a byte of its body is read**, in this order:
 //!
 //! 1. it has no `Origin` header (a page in a browser is refused; the
 //!    daemon never sends a CORS header);
@@ -10,8 +10,17 @@
 //!    address with the explicit flag);
 //! 3. its credentials are right (HTTP Basic; 401 after a pause otherwise).
 //!
-//! Bodies are limited to [`MAX_BODY_BYTES`]. Parameters are never logged:
-//! one of them is the wallet's passphrase.
+//! Only then is the body read, up to [`MAX_BODY_BYTES`] and within
+//! [`BODY_TIMEOUT`]. A connection that does not send a complete request
+//! head within [`REQUEST_HEAD_TIMEOUT`] (at its start, or between two
+//! requests) is closed, and at most [`MAX_CONNECTIONS`] are open at once:
+//! a program without credentials can hold a few sockets for half a minute
+//! and nothing else. Parameters are never logged: one of them is the
+//! wallet's passphrase.
+//!
+//! One daemon runs on a data directory: the directory is locked first, the
+//! port is bound next, and only then is the cookie written, so a second
+//! start touches nothing of the first.
 
 use crate::auth::{Auth, AuthResult, FAILED_AUTH_DELAY, host_is_local};
 use crate::config::{Args, Config};
@@ -22,20 +31,190 @@ use crate::obj;
 use crate::rpc::{Shared, dispatch};
 use crate::signer::{self, Signer};
 use axum::Router;
-use axum::body::Bytes;
-use axum::extract::{DefaultBodyLimit, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::body::Body;
+use axum::extract::connect_info::{ConnectInfo, Connected};
+use axum::extract::{Request, State};
+use axum::http::{StatusCode, header};
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use axum::serve::{IncomingStream, Listener};
 use serde_json::value::RawValue;
+use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
-use std::time::Instant;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::task::{Context, Poll};
+use std::time::{Duration, Instant};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 /// The largest request body: a 4 MiB PSQT in Base64 with room to spare.
 pub const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 /// Requests in one batch.
 pub const MAX_BATCH: usize = 50;
+/// How long a connection may take to send a complete request head, from
+/// its start or from the end of the answer before (as Bitcoin Core's
+/// `rpcservertimeout`).
+pub const REQUEST_HEAD_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long an authenticated request may take to send its body.
+pub const BODY_TIMEOUT: Duration = Duration::from_secs(60);
+/// Connections open at once; a further one waits to be accepted.
+pub const MAX_CONNECTIONS: usize = 128;
+/// The file that is locked while a daemon runs on a data directory.
+pub const LOCK_FILE: &str = ".lock";
+
+/// What the server knows about one connection.
+#[derive(Debug, Default)]
+pub struct ConnState {
+    /// A request's head has arrived and its answer is not finished.
+    busy: AtomicBool,
+}
+
+/// The per-connection state, as axum hands it to the request handlers.
+#[derive(Clone, Debug)]
+pub struct ConnInfo(Arc<ConnState>);
+
+impl Connected<IncomingStream<'_, Guarded>> for ConnInfo {
+    fn connect_info(stream: IncomingStream<'_, Guarded>) -> Self {
+        stream.remote_addr().clone()
+    }
+}
+
+/// Marks a connection as answering a request for as long as it lives.
+struct Busy(Arc<ConnState>);
+
+impl Busy {
+    fn enter(state: Arc<ConnState>) -> Self {
+        state.busy.store(true, Ordering::SeqCst);
+        Self(state)
+    }
+}
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        self.0.busy.store(false, Ordering::SeqCst);
+    }
+}
+
+/// A connection that is closed if no complete request head arrives in
+/// time. The time runs while the server waits for a request (at the start
+/// of the connection and after every answer), not while a request is
+/// being answered: a send signs for many seconds.
+pub struct TimedIo {
+    inner: TcpStream,
+    state: Arc<ConnState>,
+    deadline: Option<Pin<Box<tokio::time::Sleep>>>,
+    _permit: OwnedSemaphorePermit,
+}
+
+impl AsyncRead for TimedIo {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        let this = &mut *self;
+        if this.state.busy.load(Ordering::SeqCst) {
+            this.deadline = None;
+            return Pin::new(&mut this.inner).poll_read(cx, buf);
+        }
+        // One deadline for the whole head: bytes that trickle in do not
+        // move it.
+        let deadline = this
+            .deadline
+            .get_or_insert_with(|| Box::pin(tokio::time::sleep(REQUEST_HEAD_TIMEOUT)));
+        if deadline.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "no complete request arrived in time",
+            )));
+        }
+        Pin::new(&mut this.inner).poll_read(cx, buf)
+    }
+}
+
+impl AsyncWrite for TimedIo {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        // An answer is on its way: the wait for the next request begins
+        // after it.
+        self.deadline = None;
+        Pin::new(&mut self.inner).poll_write(cx, buf)
+    }
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_flush(cx)
+    }
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+    fn poll_write_vectored(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bufs: &[std::io::IoSlice<'_>],
+    ) -> Poll<std::io::Result<usize>> {
+        self.deadline = None;
+        Pin::new(&mut self.inner).poll_write_vectored(cx, bufs)
+    }
+    fn is_write_vectored(&self) -> bool {
+        self.inner.is_write_vectored()
+    }
+}
+
+/// The listener: a bounded number of connections, each with a time limit
+/// for its request heads.
+pub struct Guarded {
+    inner: TcpListener,
+    permits: Arc<Semaphore>,
+}
+
+impl Guarded {
+    pub fn new(inner: TcpListener) -> Self {
+        Self {
+            inner,
+            permits: Arc::new(Semaphore::new(MAX_CONNECTIONS)),
+        }
+    }
+}
+
+impl Listener for Guarded {
+    type Io = TimedIo;
+    type Addr = ConnInfo;
+
+    async fn accept(&mut self) -> (Self::Io, Self::Addr) {
+        loop {
+            // A connection is accepted only when there is room for it.
+            let Ok(permit) = self.permits.clone().acquire_owned().await else {
+                std::future::pending::<()>().await;
+                continue;
+            };
+            match self.inner.accept().await {
+                Ok((stream, _)) => {
+                    let _ = stream.set_nodelay(true);
+                    let state = Arc::new(ConnState::default());
+                    return (
+                        TimedIo {
+                            inner: stream,
+                            state: state.clone(),
+                            deadline: None,
+                            _permit: permit,
+                        },
+                        ConnInfo(state),
+                    );
+                }
+                // Out of file descriptors and the like: wait, try again.
+                Err(_) => tokio::time::sleep(Duration::from_millis(200)).await,
+            }
+        }
+    }
+
+    fn local_addr(&self) -> std::io::Result<Self::Addr> {
+        Ok(ConnInfo(Arc::new(ConnState::default())))
+    }
+}
 
 fn json_response(status: u16, body: String) -> Response {
     (
@@ -122,7 +301,16 @@ async fn one(sh: &Arc<Shared>, raw: &RawValue) -> (String, u16) {
     }
 }
 
-async fn handle(State(sh): State<Arc<Shared>>, headers: HeaderMap, body: Bytes) -> Response {
+/// What is decided from the head of a request, before its body is read:
+/// the origin, the host and the credentials.
+async fn gate(State(sh): State<Arc<Shared>>, req: Request, next: Next) -> Response {
+    // From here until the answer is made the connection is not waiting
+    // for a request.
+    let _busy = req
+        .extensions()
+        .get::<ConnectInfo<ConnInfo>>()
+        .map(|c| Busy::enter(c.0.0.clone()));
+    let headers = req.headers();
     // A browser page always states its origin. No page is served by this
     // daemon, so no origin is welcome.
     if headers.contains_key(header::ORIGIN) {
@@ -163,6 +351,31 @@ async fn handle(State(sh): State<Arc<Shared>>, headers: HeaderMap, body: Bytes) 
                 .into_response();
         }
     }
+    next.run(req).await
+}
+
+async fn handle(State(sh): State<Arc<Shared>>, body: Body) -> Response {
+    // The caller is authenticated (`gate`). Its body is read now, with a
+    // limit on its size and on the time it takes.
+    let body = match tokio::time::timeout(BODY_TIMEOUT, axum::body::to_bytes(body, MAX_BODY_BYTES))
+        .await
+    {
+        Ok(Ok(bytes)) => bytes,
+        Ok(Err(_)) => {
+            return (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "the request body is larger than this daemon reads, or broke off",
+            )
+                .into_response();
+        }
+        Err(_) => {
+            return (
+                StatusCode::REQUEST_TIMEOUT,
+                "the request body did not arrive in time",
+            )
+                .into_response();
+        }
+    };
     let Ok(top) = serde_json::from_slice::<Box<RawValue>>(&body) else {
         let e = RpcError::new(RPC_PARSE_ERROR, "Parse error");
         return json_response(e.http_status(), error_body(&e, "null"));
@@ -198,7 +411,7 @@ pub fn router(sh: Arc<Shared>) -> Router {
         .route("/", post(handle))
         .route("/wallet/{name}", post(handle))
         .fallback(|| async { StatusCode::NOT_FOUND })
-        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
+        .layer(axum::middleware::from_fn_with_state(sh.clone(), gate))
         .with_state(sh)
 }
 
@@ -276,6 +489,54 @@ fn log_filter(s: &str) -> Option<tracing_subscriber::EnvFilter> {
     tracing_subscriber::EnvFilter::try_new(s.replace("warning", "warn")).ok()
 }
 
+/// Takes the lock of the data directory, creating the directory if it is
+/// not there. The returned file must be kept: the lock ends with it.
+fn lock_datadir(datadir: &std::path::Path) -> Result<std::fs::File, String> {
+    std::fs::create_dir_all(datadir)
+        .map_err(|e| format!("cannot create {}: {}", datadir.display(), e.kind()))?;
+    let path = datadir.join(LOCK_FILE);
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)
+        .map_err(|e| format!("cannot open {}: {}", path.display(), e.kind()))?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(std::fs::TryLockError::WouldBlock) => Err(format!(
+            "another qubiqoin-walletd is running on the data directory {}; nothing was changed",
+            datadir.display()
+        )),
+        Err(std::fs::TryLockError::Error(e)) => {
+            Err(format!("cannot lock {}: {}", path.display(), e.kind()))
+        }
+    }
+}
+
+/// Says so in the log if the wallet file or the daemon's state can be read
+/// by other accounts of this computer. The files are created for their
+/// owner only; a file that was copied here, or a file system without
+/// permissions, is not changed by the daemon.
+fn warn_if_readable_by_others(cfg: &Config) {
+    let mut files = vec![cfg.wallet.clone()];
+    for name in [
+        engine::STATE_FILE,
+        engine::LEDGER_FILE,
+        engine::STATE_KEY_FILE,
+    ] {
+        files.push(cfg.datadir.join(name));
+    }
+    for file in files {
+        if file.is_file() && !qubiqoin_wallet_core::file::is_owner_only(&file) {
+            tracing::warn!(
+                "{} can be read by other accounts of this computer; restrict it to the account the daemon runs as",
+                file.display()
+            );
+        }
+    }
+}
+
 /// Runs the daemon until it is told to stop. Returns the process exit code.
 pub async fn run(args: Args) -> i32 {
     let Some(filter) = log_filter(&args.log_level) else {
@@ -303,10 +564,30 @@ pub async fn run(args: Args) -> i32 {
         return 1;
     }
     let cfg = Arc::new(cfg);
+    // One daemon per data directory. The lock is taken before anything in
+    // the directory is read or written, and is held until the process
+    // ends: a second start touches nothing of the first, not its cookie
+    // and not its state.
+    let _lock = match lock_datadir(&cfg.datadir) {
+        Ok(lock) => lock,
+        Err(e) => {
+            eprintln!("qubiqoin-walletd: {e}");
+            return 1;
+        }
+    };
     let core = match Core::open(cfg.clone()) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("qubiqoin-walletd: {e}");
+            return 1;
+        }
+    };
+    // The port before the cookie: a daemon that cannot listen writes no
+    // credentials.
+    let listener = match TcpListener::bind(cfg.bind).await {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("qubiqoin-walletd: cannot listen on {}: {e}", cfg.bind);
             return 1;
         }
     };
@@ -320,14 +601,7 @@ pub async fn run(args: Args) -> i32 {
             }
         },
     };
-    let listener = match tokio::net::TcpListener::bind(cfg.bind).await {
-        Ok(l) => l,
-        Err(e) => {
-            auth.remove_cookie();
-            eprintln!("qubiqoin-walletd: cannot listen on {}: {e}", cfg.bind);
-            return 1;
-        }
-    };
+    warn_if_readable_by_others(&cfg);
     let address = listener.local_addr().unwrap_or(cfg.bind);
     if !address.ip().is_loopback() {
         tracing::warn!(
@@ -365,6 +639,7 @@ pub async fn run(args: Args) -> i32 {
         auth,
         stop: stop_tx.clone(),
         started: Instant::now(),
+        in_flight: std::sync::Mutex::new(std::collections::HashSet::new()),
     });
     if cfg.stdin_control {
         stdin_stop(stop_tx.clone());
@@ -376,7 +651,10 @@ pub async fn run(args: Args) -> i32 {
             let _ = stop_tx.send(true);
         });
     }
-    // The background half of `name_register`.
+    // The background work that needs the signer: the second half of
+    // `name_register`, and more keys for the watch-only wallet whenever it
+    // runs low while the wallet is unlocked (a first scan of the chain
+    // asks for them as it finds addresses that were paid).
     let worker = {
         let sh = sh.clone();
         let mut stop = stop_rx.clone();
@@ -385,7 +663,10 @@ pub async fn run(args: Args) -> i32 {
             loop {
                 tokio::select! {
                     _ = stop.changed() => break,
-                    _ = tokio::time::sleep(poll) => crate::send::advance_registrations(&sh).await,
+                    _ = tokio::time::sleep(poll) => {
+                        crate::send::advance_registrations(&sh).await;
+                        crate::send::refill_if_low(&sh).await;
+                    }
                 }
             }
         })
@@ -401,11 +682,14 @@ pub async fn run(args: Args) -> i32 {
         }
     );
     let app = router(sh.clone());
-    let served = axum::serve(listener, app)
-        .with_graceful_shutdown(async move {
-            let _ = stop_rx.changed().await;
-        })
-        .await;
+    let served = axum::serve(
+        Guarded::new(listener),
+        app.into_make_service_with_connect_info::<ConnInfo>(),
+    )
+    .with_graceful_shutdown(async move {
+        let _ = stop_rx.changed().await;
+    })
+    .await;
     if let Err(e) = served {
         tracing::warn!("the server ended with an error: {e}");
     }

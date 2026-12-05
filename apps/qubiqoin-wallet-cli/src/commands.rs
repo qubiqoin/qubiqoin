@@ -38,7 +38,15 @@ struct Ctx {
     light: bool,
     offline: bool,
     json: bool,
+    /// `--out` may replace a file that exists.
+    overwrite: bool,
 }
+
+/// The relay minimum of the mempool policy every node ships with, qubit
+/// per 1000 bytes: what this program knows without asking a node.
+const DEFAULT_RELAY_FEE_RATE: u64 = 1_000;
+/// The default of `--max-fee-rate`.
+const DEFAULT_MAX_FEE_RATE: u64 = 10 * DEFAULT_RELAY_FEE_RATE;
 
 fn default_dir(network: Network) -> PathBuf {
     let base = std::env::var_os("APPDATA")
@@ -242,10 +250,11 @@ impl Ctx {
             ));
         }
         let report = w.sync(&source)?;
-        if report.rewound_to.is_some() {
-            // Transactions of abandoned blocks are unconfirmed again.
-            w.rebroadcast(&source);
-        }
+        // The wallet's unconfirmed transactions: a node keeps its pool in
+        // memory only, the answer to a submission can be lost, and a
+        // reorganisation makes confirmed ones unconfirmed again. Each is
+        // handed to the nodes again unless one of them has it.
+        resubmit(&w, &source);
         w.save()?;
         Ok((w, source, status, report))
     }
@@ -261,6 +270,12 @@ impl Ctx {
                 return fail("resolving a name needs a node");
             };
             let resolved = source.resolve_name(name.as_bytes())?;
+            // A payment never rests on an expiry a node merely claimed.
+            if !resolved.expiry_derived {
+                return fail(format!(
+                    "{text} could not be verified: the expiry of its record is only what a node says"
+                ));
+            }
             return match (resolved.state, resolved.target) {
                 (NameStatus::Active, Some(target)) => Ok((target, Some(name.to_string()))),
                 (NameStatus::Grace, _) => fail(format!(
@@ -281,17 +296,61 @@ impl Ctx {
     }
 }
 
-/// The fee rate of a spend in qubit per 1000 bytes.
-fn fee_rate(spend_rate: Option<&str>, source: &NodeSource) -> R<u64> {
-    if let Some(text) = spend_rate {
+/// Hands every unconfirmed transaction of the wallet that no node has to
+/// the nodes again. Returns `(txid, what happened)` for those it tried.
+fn resubmit(w: &Wallet, source: &NodeSource) -> Vec<(Hash32, String)> {
+    let mut out = Vec::new();
+    for p in w.pending() {
+        if p.status != PendingStatus::Broadcast {
+            continue;
+        }
+        // Only when every node says it does not know the transaction.
+        if !matches!(source.tx_seen(&p.txid), Ok(None)) {
+            continue;
+        }
+        let what = match source.submit_tx(&p.tx) {
+            Ok(_) => "handed to the node again".to_string(),
+            Err(e) => format!("not taken: {e}"),
+        };
+        out.push((p.txid, what));
+    }
+    out
+}
+
+/// The fee rate of a spend in qubit per 1000 bytes: `--fee-rate`, or the
+/// nodes' estimate, which is a claim and is therefore bounded by
+/// `--max-fee-rate`.
+fn fee_rate(spend: &Spend, source: &NodeSource) -> R<u64> {
+    rate_from(
+        spend.fee_rate.as_deref(),
+        spend.max_fee_rate.as_deref(),
+        source,
+    )
+}
+
+/// As [`fee_rate`], from the two options as text.
+fn rate_from(named: Option<&str>, ceiling: Option<&str>, source: &NodeSource) -> R<u64> {
+    if let Some(text) = named {
         let rate = parse_qbq(text)?;
         if rate == 0 {
             return fail("the fee rate must be more than nothing");
         }
         return Ok(rate);
     }
+    let ceiling = match ceiling {
+        Some(text) => parse_qbq(text)?,
+        None => DEFAULT_MAX_FEE_RATE,
+    };
     let estimate = source.fee_estimate()?;
-    Ok(estimate.six.max(estimate.min_relay).max(1))
+    let rate = estimate.six.max(estimate.min_relay).max(1);
+    if rate > ceiling {
+        return fail(format!(
+            "the node's fee estimate ({} QBQ per 1000 bytes) is above the highest rate this command accepts from a node ({}): pass --fee-rate to name the rate yourself, or raise --max-fee-rate",
+            qubiqoin_client::amount::format_qbq(rate),
+            qubiqoin_client::amount::format_qbq(ceiling)
+        ));
+    }
+    Ok(rate)
 }
 
 /// Applies `--max-fee` while `f` plans; the wallet's own ceiling is put
@@ -312,9 +371,115 @@ fn read_psqt(path: &Path) -> R<Psqt> {
     Ok(Wallet::decode_psqt(&bytes)?)
 }
 
-fn write_text(path: &Path, text: &str) -> R<()> {
-    std::fs::write(path, text)
-        .map_err(|e| Fail(format!("cannot write {}: {}", path.display(), e.kind())))
+/// Whether two paths name the same file, whether or not it exists.
+fn same_file(a: &Path, b: &Path) -> bool {
+    let full = |p: &Path| {
+        std::fs::canonicalize(p)
+            .or_else(|_| std::path::absolute(p))
+            .unwrap_or_else(|_| p.to_path_buf())
+    };
+    let (a, b) = (full(a), full(b));
+    // A file system that ignores case names one file in two ways.
+    a == b
+        || (cfg!(windows)
+            && a.to_string_lossy()
+                .eq_ignore_ascii_case(b.to_string_lossy().as_ref()))
+}
+
+/// Writes the result of a command to the file `--out` names.
+///
+/// * The wallet file and its header cache are never written, whatever the
+///   options: a slip of the hand must not cost a wallet.
+/// * A file that exists is replaced only with `--overwrite`, or when
+///   `in_place` says that replacing it is what the command is for (a PSQT
+///   that is signed back into its own file).
+/// * A new file is created exclusively; a replacement is atomic (the old
+///   content or the new, never half of one).
+fn write_text(ctx: &Ctx, path: &Path, text: &str, in_place: bool) -> R<()> {
+    let mut headers = ctx.wallet_path.as_os_str().to_owned();
+    headers.push(".headers");
+    if same_file(path, &ctx.wallet_path) || same_file(path, Path::new(&headers)) {
+        return fail(format!(
+            "{} is the wallet file (or its header cache); a command never writes its output there",
+            path.display()
+        ));
+    }
+    let failed = |e: qubiqoin_wallet_core::WalletError| {
+        Fail(format!("cannot write {}: {e}", path.display()))
+    };
+    if path.exists() {
+        if !(in_place || ctx.overwrite) {
+            return fail(format!(
+                "{} exists already; pass --overwrite to replace it",
+                path.display()
+            ));
+        }
+        return qubiqoin_wallet_core::file::write_atomic(path, text.as_bytes()).map_err(failed);
+    }
+    qubiqoin_wallet_core::file::write_new(path, text.as_bytes()).map_err(failed)
+}
+
+/// Records a verified transaction in the wallet file and then hands it to
+/// the nodes. Returns its id and, if no node said what it did with it, why.
+///
+/// * A node took it: `(txid, None)`.
+/// * Every node refused it by a rule: nothing stays recorded; the refusal
+///   is the error.
+/// * Anything else: the outcome is not known. The transaction stays in the
+///   wallet file as unconfirmed with its coins reserved, and every later
+///   `sync` hands it to the nodes again: `(txid, Some(why))`.
+fn send_recorded(
+    w: &mut Wallet,
+    source: &NodeSource,
+    tx: qubiqoin_wallet_core::VerifiedTx,
+) -> R<(Hash32, Option<String>)> {
+    let signed = tx.tx().clone();
+    let committed = w.commit(tx);
+    let txid = committed.txid;
+    // On disk before any node sees it: a transaction a node may hold is
+    // never one the wallet has forgotten.
+    if let Err(e) = w.save() {
+        w.uncommit(&committed);
+        return fail(format!(
+            "the transaction could not be recorded in the wallet file ({e}); nothing was sent"
+        ));
+    }
+    match source.submit_tx(&signed) {
+        Ok(id) if id == txid => Ok((txid, None)),
+        Ok(_) => Ok((
+            txid,
+            Some("the node answered with another transaction id".into()),
+        )),
+        Err(e @ qubiqoin_wallet_core::SourceError::Rejected(_)) => {
+            w.uncommit(&committed);
+            w.save()?;
+            Err(qubiqoin_wallet_core::WalletError::from(e).into())
+        }
+        Err(qubiqoin_wallet_core::SourceError::Unavailable(why)) => Ok((txid, Some(why))),
+    }
+}
+
+/// What a command reports about a transaction it handed to the nodes.
+fn report_broadcast(
+    map: &mut serde_json::Map<String, Value>,
+    txid: &Hash32,
+    unknown: Option<String>,
+) {
+    map.insert("txid".into(), json!(hex::encode(txid)));
+    match unknown {
+        None => {
+            map.insert("broadcast".into(), json!("accepted"));
+        }
+        Some(why) => {
+            map.insert("broadcast".into(), json!("unknown"));
+            map.insert(
+                "note".into(),
+                json!(format!(
+                    "No node said whether it took the transaction ({why}). It may have it. The transaction is recorded in the wallet as unconfirmed, its coins stay reserved, and every `sync` hands it to the node again. DO NOT SEND THIS PAYMENT AGAIN."
+                )),
+            );
+        }
+    }
 }
 
 fn psqt_summary(ctx: &Ctx, psqt: &Psqt) -> R<Value> {
@@ -387,10 +552,9 @@ fn transact(
     if tx.fee() != plan.fee || tx.size() != plan.size {
         return fail("the signed transaction differs from the plan; nothing was sent");
     }
-    let txid = w.broadcast(tx, source)?;
-    w.save()?;
+    let (txid, unknown) = send_recorded(w, source, tx)?;
     if let Some(map) = summary.as_object_mut() {
-        map.insert("txid".into(), json!(hex::encode(txid)));
+        report_broadcast(map, &txid, unknown);
     }
     Ok(summary)
 }
@@ -634,7 +798,7 @@ fn cmd_pay(
         outputs.push((commitment, *amount));
         names.push(name);
     }
-    let rate = fee_rate(spend.fee_rate.as_deref(), &source)?;
+    let rate = fee_rate(spend, &source)?;
     let plan = with_ceiling(&mut w, spend, |w| Ok(w.plan_payment(&outputs, rate)?))?;
     // Transaction Guard: what a person should see before paying.
     let mut shown: Vec<Value> = Vec::with_capacity(payments.len());
@@ -720,7 +884,7 @@ fn cmd_bump(ctx: &Ctx, txid: &str, spend: &Spend) -> R<Value> {
     let Some(text) = spend.fee_rate.as_deref() else {
         return fail("give the new fee rate with --fee-rate");
     };
-    let rate = fee_rate(Some(text), &source)?;
+    let rate = rate_from(Some(text), None, &source)?;
     let plan = with_ceiling(&mut w, spend, |w| Ok(w.plan_fee_bump(&id, rate)?))?;
     let summary = json!({
         "replaces": txid,
@@ -818,6 +982,18 @@ fn cmd_descriptor(ctx: &Ctx, command: DescriptorCommand) -> R<Value> {
 }
 
 fn emit_psqt(ctx: &Ctx, psqt: &Psqt, out: Option<&Path>, extra: Value) -> R<Value> {
+    emit_psqt_to(ctx, psqt, out, extra, false)
+}
+
+/// As [`emit_psqt`]; `in_place` when the output file is the command's own
+/// input, which it is meant to replace.
+fn emit_psqt_to(
+    ctx: &Ctx,
+    psqt: &Psqt,
+    out: Option<&Path>,
+    extra: Value,
+    in_place: bool,
+) -> R<Value> {
     let text = psqt.to_base64();
     let mut result = psqt_summary(ctx, psqt)?;
     if let (Some(map), Some(more)) = (result.as_object_mut(), extra.as_object()) {
@@ -827,7 +1003,7 @@ fn emit_psqt(ctx: &Ctx, psqt: &Psqt, out: Option<&Path>, extra: Value) -> R<Valu
     }
     match out {
         Some(path) => {
-            write_text(path, &text)?;
+            write_text(ctx, path, &text, in_place)?;
             if let Some(map) = result.as_object_mut() {
                 map.insert("file".into(), json!(path.display().to_string()));
             }
@@ -853,7 +1029,7 @@ fn cmd_psqt(ctx: &Ctx, command: PsqtCommand) -> R<Value> {
         } => {
             let (mut w, source, _, _) = ctx.synced()?;
             let (commitment, _) = ctx.destination(Some(&source), &to)?;
-            let rate = fee_rate(rate_text.as_deref(), &source)?;
+            let rate = rate_from(rate_text.as_deref(), None, &source)?;
             let plan = match (spend, amount) {
                 (Some(outpoint), None) => {
                     let outpoint = outpoint_from_text(&outpoint)?;
@@ -939,15 +1115,20 @@ fn cmd_psqt(ctx: &Ctx, command: PsqtCommand) -> R<Value> {
                     ..SignOptions::default()
                 },
             )?;
+            // Without --out the signed PSQT goes back into its own file
+            // (replaced atomically); with --out, into a new one.
+            let in_place = out.is_none();
             let target = out.unwrap_or(file);
-            emit_psqt(
+            emit_psqt_to(
                 ctx,
                 &psqt,
                 Some(&target),
                 json!({
                     "signatures_added": report.signed,
                     "inputs_not_checked_against_the_chain": report.unverified_inputs,
+                    "invalid_signatures_replaced": report.invalid_replaced.len(),
                 }),
+                in_place,
             )
         }
         PsqtCommand::Combine { files, out } => {
@@ -973,7 +1154,7 @@ fn cmd_psqt(ctx: &Ctx, command: PsqtCommand) -> R<Value> {
             });
             match (&out, result.as_object_mut()) {
                 (Some(path), Some(map)) => {
-                    write_text(path, &text)?;
+                    write_text(ctx, path, &text, false)?;
                     map.insert("file".into(), json!(path.display().to_string()));
                 }
                 (None, Some(map)) => {
@@ -988,13 +1169,15 @@ fn cmd_psqt(ctx: &Ctx, command: PsqtCommand) -> R<Value> {
             let (mut w, source, _, _) = ctx.synced()?;
             let tx = w.finalize_psqt(&mut psqt, &source, None)?;
             let (fee, size) = (tx.fee(), tx.size());
-            let txid = w.broadcast(tx, &source)?;
-            w.save()?;
-            Ok(json!({
-                "txid": hex::encode(txid),
+            let (txid, unknown) = send_recorded(&mut w, &source, tx)?;
+            let mut result = json!({
                 "fee": qbq(fee),
                 "size": size,
-            }))
+            });
+            if let Some(map) = result.as_object_mut() {
+                report_broadcast(map, &txid, unknown);
+            }
+            Ok(result)
         }
     }
 }
@@ -1009,11 +1192,22 @@ fn clean_name(text: &str) -> R<String> {
 
 fn cmd_name(ctx: &Ctx, command: NameCommand) -> R<Value> {
     match command {
-        NameCommand::Commit { name, spend } => {
+        NameCommand::Commit {
+            name,
+            target,
+            spend,
+        } => {
             let name = clean_name(&name)?;
             let (mut w, source, _, _) = ctx.synced()?;
-            let rate = fee_rate(spend.fee_rate.as_deref(), &source)?;
-            let plan = with_ceiling(&mut w, &spend, |w| Ok(w.plan_name_commit(&name, rate)?))?;
+            // The pre-commitment binds the address the name will resolve to.
+            let target = match target {
+                Some(t) => Some(ctx.destination(Some(&source), &t)?.0),
+                None => None,
+            };
+            let rate = fee_rate(&spend, &source)?;
+            let plan = with_ceiling(&mut w, &spend, |w| {
+                Ok(w.plan_name_commit_for(&name, target, rate)?)
+            })?;
             // The salt of the pre-commitment must be on disk before the
             // transaction is.
             w.save()?;
@@ -1036,7 +1230,7 @@ fn cmd_name(ctx: &Ctx, command: NameCommand) -> R<Value> {
                 Some(t) => Some(ctx.destination(Some(&source), &t)?.0),
                 None => None,
             };
-            let rate = fee_rate(spend.fee_rate.as_deref(), &source)?;
+            let rate = fee_rate(&spend, &source)?;
             let plan = with_ceiling(&mut w, &spend, |w| {
                 Ok(w.plan_name_register(&name, target, rate, &source)?)
             })?;
@@ -1055,7 +1249,7 @@ fn cmd_name(ctx: &Ctx, command: NameCommand) -> R<Value> {
             let name = clean_name(&name)?;
             let (mut w, source, _, _) = ctx.synced()?;
             let (commitment, _) = ctx.destination(Some(&source), &target)?;
-            let rate = fee_rate(spend.fee_rate.as_deref(), &source)?;
+            let rate = fee_rate(&spend, &source)?;
             let plan = with_ceiling(&mut w, &spend, |w| {
                 Ok(w.plan_name_update(&name, commitment, rate)?)
             })?;
@@ -1074,7 +1268,7 @@ fn cmd_name(ctx: &Ctx, command: NameCommand) -> R<Value> {
             let name = clean_name(&name)?;
             let (mut w, source, _, _) = ctx.synced()?;
             let (commitment, _) = ctx.destination(Some(&source), &address)?;
-            let rate = fee_rate(spend.fee_rate.as_deref(), &source)?;
+            let rate = fee_rate(&spend, &source)?;
             let plan = with_ceiling(&mut w, &spend, |w| {
                 Ok(w.plan_name_transfer(&name, commitment, None, rate)?)
             })?;
@@ -1088,7 +1282,7 @@ fn cmd_name(ctx: &Ctx, command: NameCommand) -> R<Value> {
         NameCommand::Renew { name, spend } => {
             let name = clean_name(&name)?;
             let (mut w, source, _, _) = ctx.synced()?;
-            let rate = fee_rate(spend.fee_rate.as_deref(), &source)?;
+            let rate = fee_rate(&spend, &source)?;
             let plan = with_ceiling(&mut w, &spend, |w| Ok(w.plan_name_renew(&name, rate)?))?;
             let summary = json!({
                 "name": format!("{name}.q"),
@@ -1195,7 +1389,7 @@ fn cmd_name(ctx: &Ctx, command: NameCommand) -> R<Value> {
                 Some(t) => Some(ctx.destination(Some(&source), &t)?.0),
                 None => None,
             };
-            let rate = fee_rate(spend.fee_rate.as_deref(), &source)?;
+            let rate = fee_rate(&spend, &source)?;
             let plan = with_ceiling(&mut w, &spend, |w| {
                 Ok(w.accept_name_sale(&offer, max_price, target, rate, &source)?)
             })?;
@@ -1247,7 +1441,7 @@ fn cmd_sign_message(
     });
     match (&out, result.as_object_mut()) {
         (Some(path), Some(map)) => {
-            write_text(path, &signed.to_base64())?;
+            write_text(ctx, path, &signed.to_base64(), false)?;
             map.insert("file".into(), json!(path.display().to_string()));
         }
         (None, Some(map)) => {
@@ -1348,6 +1542,7 @@ pub fn run(args: Cli) -> R<Value> {
         light: args.light,
         offline: args.offline,
         json: args.json,
+        overwrite: args.overwrite,
     };
     match args.command {
         Command::New {

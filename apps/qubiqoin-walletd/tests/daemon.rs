@@ -6,7 +6,7 @@
 //! Three stories run side by side, each on a devnet of its own (a short
 //! chain keeps the devnet difficulty low, and with it the time a block
 //! takes); the tests assert on what the stories recorded. Ports 42660 to
-//! 42679. Needs the release binaries of the node and the miner:
+//! 42679 (moved by `QUBIQOIN_TEST_PORT_BASE`). Needs the release binaries of the node and the miner:
 //! `cargo build --release -p qubiqoind -p qubiqoin-miner`.
 //!
 //! With `QUBIQOIN_WRITE_WALLETD_EXAMPLES=1` the requests the stories sent
@@ -43,6 +43,11 @@ const NET: Network = Network::Devnet;
 const PASSWORD: &str = "TEST-walletd-password-not-a-secret";
 const RPC_USER: &str = "exchange";
 const RPC_PASS: &str = "TEST-rpc-password-not-a-secret";
+
+/// A port of this file's range (see `devnet::port`).
+fn port(p: u16) -> u16 {
+    devnet::port(42660, p)
+}
 
 fn test_wallet(i: u8) -> Wallet {
     Wallet::create(
@@ -237,6 +242,10 @@ fn walletd_args(datadir: &Path, wallet: &Path, node_api: u16, port: u16) -> Vec<
         "300",
         "--keypool",
         "6",
+        // The stories below count the key pool; the look-ahead beyond the
+        // last paid address has its own story (`restore`).
+        "--lookahead",
+        "0",
         "--stdin-control",
     ]
     .iter()
@@ -464,7 +473,14 @@ impl Env {
 
 fn run_a() -> Story {
     let mut s = Story::default();
-    let mut e = Env::start("a", 42660, 42661, 42665, 21, 3 * COIN + COIN / 2);
+    let mut e = Env::start(
+        "a",
+        port(42660),
+        port(42661),
+        port(42665),
+        21,
+        3 * COIN + COIN / 2,
+    );
     let customer_address = e.customer_address.clone();
 
     // ---- Authentication and the HTTP surface ----
@@ -549,7 +565,21 @@ fn run_a() -> Story {
         .expect("answer")
         .status()
         .as_u16();
-    s.check("auth", "GET is not a way in", get == 405 || get == 404, get);
+    // Credentials are looked at before anything else; with them, GET is
+    // still not a method of this interface.
+    let get_with_cookie = http_client()
+        .get(&e.rpc.url)
+        .header("authorization", e.rpc.authorization.clone().unwrap())
+        .send()
+        .expect("answer")
+        .status()
+        .as_u16();
+    s.check(
+        "auth",
+        "GET is not a way in",
+        get == 401 && (get_with_cookie == 405 || get_with_cookie == 404),
+        format!("{get} / {get_with_cookie}"),
+    );
     // The daemon answers 413 and closes the connection; a client that is
     // still writing its 9 MiB may see the closed connection instead.
     let big = http_client()
@@ -1580,7 +1610,14 @@ fn run_a() -> Story {
 
 fn run_b() -> Story {
     let mut s = Story::default();
-    let mut e = Env::start("b", 42662, 42663, 42666, 23, 2 * COIN + COIN / 2);
+    let mut e = Env::start(
+        "b",
+        port(42662),
+        port(42663),
+        port(42666),
+        23,
+        2 * COIN + COIN / 2,
+    );
     e.unlock();
     let customer_address = e.customer_address.clone();
     let (addr1, addr2) = (e.address("psqt"), e.address("spare"));
@@ -2138,9 +2175,10 @@ fn run_b() -> Story {
 
     // A new daemon with nothing but the backup of the wallet file.
     let restored_dir = e.work.join("walletd-restored");
-    let args = walletd_args(&restored_dir, &backup, e.node_api, 42667);
-    let mut restored = start_walletd(&e.work, "walletd-restored", &args, 42667);
-    let rpc2 = Rpc::with_cookie(42667, &restored_dir);
+    let (rpc_restored, rpc_conf, rpc_public) = (port(42667), port(42668), port(42669));
+    let args = walletd_args(&restored_dir, &backup, e.node_api, rpc_restored);
+    let mut restored = start_walletd(&e.work, "walletd-restored", &args, rpc_restored);
+    let rpc2 = Rpc::with_cookie(rpc_restored, &restored_dir);
     let r = rpc2.call("walletpassphrase", json!([PASSWORD, 600]));
     wait_synced(&rpc2, &e.node);
     let restored_balance = exact_amount(&rpc2.call("getbalance", json!([])).text, "result");
@@ -2173,7 +2211,7 @@ fn run_b() -> Story {
     std::fs::write(
         conf_dir.join("walletd.conf"),
         format!(
-            "# TEST configuration\nnetwork=devnet\nwallet={}\nnode=http://127.0.0.1:{}\nrpcport=42668\nrpcuser={RPC_USER}\nrpcpassword={RPC_PASS}\npollinterval=300\nkeypool=3\n",
+            "# TEST configuration\nnetwork=devnet\nwallet={}\nnode=http://127.0.0.1:{}\nrpcport={rpc_conf}\nrpcuser={RPC_USER}\nrpcpassword={RPC_PASS}\npollinterval=300\nkeypool=3\n",
             e.wallet_file.display(),
             e.node_api
         ),
@@ -2187,11 +2225,11 @@ fn run_b() -> Story {
             conf_dir.to_string_lossy().into_owned(),
             "--stdin-control".to_string(),
         ],
-        42668,
+        rpc_conf,
     );
-    let good = Rpc::new(42668, RPC_USER, RPC_PASS).call("getwalletinfo", json!([]));
-    let bad = Rpc::new(42668, RPC_USER, "TEST-wrong").call("getwalletinfo", json!([]));
-    let other_user = Rpc::new(42668, "admin", RPC_PASS).call("getwalletinfo", json!([]));
+    let good = Rpc::new(rpc_conf, RPC_USER, RPC_PASS).call("getwalletinfo", json!([]));
+    let bad = Rpc::new(rpc_conf, RPC_USER, "TEST-wrong").call("getwalletinfo", json!([]));
+    let other_user = Rpc::new(rpc_conf, "admin", RPC_PASS).call("getwalletinfo", json!([]));
     s.check(
         "auth",
         "rpcuser and rpcpassword from walletd.conf: accepted, wrong ones refused, no cookie file",
@@ -2221,7 +2259,7 @@ fn run_b() -> Story {
             "--rpcbind",
             "0.0.0.0",
             "--rpcport",
-            "42669",
+            &rpc_public.to_string(),
         ])
         .output()
         .expect("run");
@@ -2231,7 +2269,7 @@ fn run_b() -> Story {
         "a bind address that is not this computer is refused without the explicit flag",
         out.status.code() == Some(2)
             && stderr.contains("--i-understand-the-risk-bind")
-            && !port_is_open(42669),
+            && !port_is_open(rpc_public),
         stderr.trim().to_string(),
     );
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_qubiqoin-walletd"))
@@ -2251,7 +2289,7 @@ fn run_b() -> Story {
         out.status.code() == Some(1),
         String::from_utf8_lossy(&out.stderr).trim().to_string(),
     );
-    e.finish(&mut s, &[42667, 42668, 42669]);
+    e.finish(&mut s, &[rpc_restored, rpc_conf, rpc_public]);
     s
 }
 
@@ -2261,7 +2299,14 @@ fn run_b() -> Story {
 
 fn run_c() -> Story {
     let mut s = Story::default();
-    let mut e = Env::start("c", 42670, 42671, 42672, 25, 4 * COIN + COIN / 2);
+    let mut e = Env::start(
+        "c",
+        port(42670),
+        port(42671),
+        port(42672),
+        25,
+        4 * COIN + COIN / 2,
+    );
     e.unlock();
     let customer_address = e.customer_address.clone();
     let (addr1, addr2) = (e.address("names-1"), e.address("names-2"));

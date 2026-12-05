@@ -6,7 +6,8 @@ The script behaves like the back office of an exchange and uses only what
 the wallet daemon's JSON-RPC for everything the exchange does, and the
 node's public REST API for the independent recomputation at the end.
 
-It starts everything itself, on loopback only (ports 42680 to 42689):
+It starts everything itself, on loopback only (ports 42680 to 42685, 42790
+and 42791, or eight from `--port-base` on):
 
   * two `qubiqoind` nodes (`--network devnet --no-seeds --allow-private-peers`);
   * the real `qubiqoin-miner`;
@@ -32,6 +33,14 @@ What it checks (one PASS or FAIL line each; exit status 1 on any FAIL):
     joined again; the exchange must see both deposits in `removed`, reverse
     both credits, credit again the one that is mined again, and leave the
     double-spent one reversed;
+  * a broadcast whose answer is lost: a proxy between the daemon and its
+    node passes a withdrawal on to the node and loses the answer; the
+    daemon must answer with the transaction id (not with an error), the
+    exchange's retry with the same request id must return the same
+    transaction, and the customer must be paid exactly once;
+  * more deposit addresses than one key pool, and at the end a second
+    daemon over a wallet file restored from the recovery phrase on an empty
+    data directory: it must find every deposit and agree with the ledger;
   * at the end: the exchange's ledger, the daemon's balances and a
     recomputation from the node's block data agree.
 
@@ -48,6 +57,8 @@ from __future__ import annotations
 
 import argparse
 import base64
+import http.client
+import http.server
 import json
 import os
 import shutil
@@ -55,6 +66,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -70,7 +82,13 @@ CUSTOMER_PASSWORD = "TEST-customer-wallet-not-a-secret-6"
 N1_P2P, N1_API = 42680, 42681
 N2_P2P, N2_API = 42682, 42683
 RPC_PORT = 42685
-ALL_PORTS = [N1_P2P, N1_API, N2_P2P, N2_API, RPC_PORT]
+# The proxy between the daemon and node 1, and the restored daemon.
+PROXY_PORT = 42790
+RPC2_PORT = 42791
+ALL_PORTS = [N1_P2P, N1_API, N2_P2P, N2_API, RPC_PORT, PROXY_PORT, RPC2_PORT]
+# What the daemons run with: 20 addresses kept ready, and 12 addresses
+# watched beyond the highest one that was ever paid.
+KEYPOOL, LOOKAHEAD = "20", "12"
 
 
 def qubit(amount) -> int:
@@ -261,6 +279,81 @@ class Miner:
         return [p.stop() for p in self.procs]
 
 
+class LossyProxy:
+    """A proxy between the wallet daemon and its node that can lose the
+    answer to a submission.
+
+    In the mode `lose` a `POST /v1/tx` is passed on to the node and the
+    daemon is told `503`; a `GET /v1/tx/<txid>` is answered `503` without
+    asking the node. So the node has the transaction, and the daemon can
+    neither see the answer nor ask.
+    """
+
+    BUSY = b'{"error":{"code":"busy","message":"try again"}}'
+
+    def __init__(self, port: int, upstream: int):
+        self.mode = "pass"
+        self.accepted = 0  # submissions the node took
+        proxy = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):  # no access log
+                pass
+
+            def answer(self, status: int, data: bytes, ctype: str = "application/json"):
+                try:
+                    self.send_response(status)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.wfile.write(data)
+                except OSError:
+                    pass
+
+            def relay(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                body = self.rfile.read(length) if length else None
+                submit = self.command == "POST" and self.path.startswith("/v1/tx")
+                lookup = self.command == "GET" and self.path.startswith("/v1/tx/")
+                if proxy.mode == "lose" and lookup:
+                    return self.answer(503, proxy.BUSY)
+                try:
+                    conn = http.client.HTTPConnection("127.0.0.1", upstream, timeout=60)
+                    headers = {"Connection": "close"}
+                    if self.headers.get("Content-Type"):
+                        headers["Content-Type"] = self.headers["Content-Type"]
+                    conn.request(self.command, self.path, body=body, headers=headers)
+                    r = conn.getresponse()
+                    data, status = r.read(), r.status
+                    ctype = r.getheader("Content-Type") or "application/json"
+                    conn.close()
+                except (OSError, http.client.HTTPException):
+                    return self.answer(502, b"{}")
+                if submit and status == 200:
+                    proxy.accepted += 1
+                if proxy.mode == "lose" and submit:
+                    return self.answer(503, proxy.BUSY)
+                self.answer(status, data, ctype)
+
+            do_GET = relay
+            do_POST = relay
+
+        class Server(http.server.ThreadingHTTPServer):
+            daemon_threads = True
+
+            def handle_error(self, request, client_address):  # a closed connection
+                pass
+
+        self.server = Server(("127.0.0.1", port), Handler)
+        self.url = f"http://127.0.0.1:{port}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def stop(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
 class RpcError(Exception):
     def __init__(self, code: int, message: str, status: int):
         super().__init__(f"{code}: {message}")
@@ -444,6 +537,9 @@ class Sim:
         self.n2 = Node(self, "node2", N2_P2P, N2_API)
         self.miner: Miner | None = None
         self.walletd_proc: Proc | None = None
+        self.restored_proc: Proc | None = None
+        self.proxy: LossyProxy | None = None
+        self.far_deposit = ""
         self.timings: list[str] = []
         self.started = time.time()
 
@@ -470,7 +566,8 @@ class Sim:
             height, tip = node.tip()
             info = rpc.call("getwalletinfo")
             last = info.get("lastprocessedblock") or {}
-            if last.get("hash") == tip and last.get("height") == height and info["scanning"] is False:
+            if (last.get("hash") == tip and last.get("height") == height and info["scanning"] is False
+                    and info["first_scan"]["active"] is False):
                 return
             time.sleep(0.2)
         raise RuntimeError("the wallet daemon did not reach the node's tip")
@@ -529,11 +626,15 @@ class Sim:
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if made.returncode != 0:
             raise RuntimeError("the hot wallet could not be made: " + made.stderr.strip()[:300])
+        hot_first_address = json.loads(made.stdout).get("address")
         datadir = self.work / "walletd"
+        # The daemon reaches its node through a proxy that can lose answers.
+        self.proxy = LossyProxy(PROXY_PORT, N1_API)
         self.walletd_proc = Proc("walletd", [
             str(self.exe("qubiqoin-walletd")), "--network", "devnet", "--datadir", str(datadir),
-            "--wallet", str(hot_file), "--node", self.n1.url, "--rpcport", str(RPC_PORT),
-            "--poll-interval-ms", "300", "--keypool", "20", "--stdin-control"],
+            "--wallet", str(hot_file), "--node", self.proxy.url, "--rpcport", str(RPC_PORT),
+            "--poll-interval-ms", "300", "--keypool", KEYPOOL, "--lookahead", LOOKAHEAD,
+            "--stdin-control"],
             self.work / "walletd.log")
         deadline = time.time() + 60
         while not port_open(RPC_PORT):
@@ -574,6 +675,9 @@ class Sim:
         address = {u: ex.new_user(u) for u in users}
         c.check(f"{len(users)} deposit addresses from getnewaddress",
                 len(set(address.values())) == len(users) and all(a.startswith("dqbq1") for a in address.values()))
+        c.check("the address the wallet's creation showed is not handed out to a customer",
+                bool(hot_first_address) and hot_first_address not in address.values(),
+                "the daemon skipped it")
         ex.poll()
         ex.ledger_equals_wallet("before any deposit")
 
@@ -675,6 +779,58 @@ class Sim:
                 any(o["address"] == shop_address and o["value"] == 20_000_000 for o in paid["outputs"]))
         self.step(rpc, ex, "after the withdrawal to a name")
 
+        # ---- a broadcast whose answer is lost ----
+        lost_to = customer.run("address", "--label", "lost-answer")["address"]
+        request = [lost_to, "0.1", "user4 withdrawal", "", False, "sim-w1"]
+        accepted = self.proxy.accepted
+        self.proxy.mode = "lose"
+        t = time.time()
+        try:
+            first = rpc.call("sendtoaddress", *request)
+        except RpcError as e:
+            first = f"error {e}"
+        seconds = time.time() - t
+        c.check("a send whose answer from the node is lost returns the transaction id, not an error",
+                len(first) == 64 and self.proxy.accepted == accepted + 1,
+                f"{first[:80]}; the node took {self.proxy.accepted - accepted} submission(s)")
+        shown = rpc.call("gettransaction", first)
+        c.check("the daemon says that no node confirmed taking it, and keeps it with its coins reserved",
+                shown.get("broadcast") == "unknown" and shown["confirmations"] == 0
+                and rpc.call("getwalletinfo")["unbroadcast"] == 1,
+                f"broadcast {shown.get('broadcast')}: {shown.get('broadcast_detail')}")
+        # The exchange got no usable answer (its own connection broke, or it
+        # crashed before it recorded the txid): it sends the request again.
+        retry = rpc.call("sendtoaddress", *request)
+        c.check("the exchange's retry with the same request id returns the same transaction and builds none",
+                retry == first and self.proxy.accepted == accepted + 1,
+                f"{retry[:16]}.. again; submissions the node took: {self.proxy.accepted - accepted}")
+        try:
+            rpc.call("sendtoaddress", lost_to, "0.2", "", "", False, "sim-w1")
+            c.check("the same request id for another amount is refused", False, "it sent")
+        except RpcError as e:
+            c.check("the same request id for another amount is refused", e.code == -8, str(e))
+        self.proxy.mode = "pass"
+        deadline = time.time() + 60
+        while rpc.call("gettransaction", first).get("broadcast") != "accepted" and time.time() < deadline:
+            time.sleep(0.3)
+        c.check("when the node can be asked again the daemon finds the transaction there and sends nothing twice",
+                rpc.call("gettransaction", first).get("broadcast") == "accepted"
+                and self.proxy.accepted == accepted + 1 and rpc.call("getwalletinfo")["unbroadcast"] == 0,
+                f"submissions the node took: {self.proxy.accepted - accepted}")
+        w5 = ex.record_withdrawal({"user4": 10_000_000}, first, seconds)
+        self.timings.append(f"a send whose answer was lost took {seconds:.2f} s until the txid was returned")
+        self.confirm(self.n1, [first])
+        self.step(rpc, ex, "after the withdrawal whose answer was lost")
+        again = rpc.call("sendtoaddress", *request)
+        paid = [o for o in customer.run("utxos")["outputs"] if o["address"] == lost_to]
+        sends = [x for x in rpc.call("listtransactions", "*", 1000)
+                 if x["category"] == "send" and x["address"] == lost_to]
+        c.check("the customer was paid exactly once",
+                again == first and len(paid) == 1 and qubit(paid[0]["amount"]) == 10_000_000
+                and len(sends) == 1 and w5["amount"] == 10_000_000,
+                f"{len(paid)} output(s) of {qbq(sum(qubit(o['amount']) for o in paid))} QBQ at the customer's address, "
+                f"{len(sends)} send in the daemon's list")
+
         # ---- the lock ----
         rpc.call("walletlock")
         try:
@@ -686,6 +842,26 @@ class Sim:
                 rpc.call("getnewaddress").startswith("dqbq1") and qubit(rpc.call("getbalance")) >= 0)
         ex.ledger_equals_wallet("after the refused send (nothing left the wallet)")
         rpc.call("walletpassphrase", HOT_PASSWORD, 36000)
+
+        # ---- more deposit addresses than one key pool ----
+        # Twenty more customers. The one who got the last address pays
+        # first, one in the middle pays a block later, the others never.
+        late = [f"late{i}" for i in range(1, 21)]
+        for u in late:
+            address[u] = ex.new_user(u)
+        self.fund_customer(customer, COIN)
+        self.far_deposit = customer.run("send", address["late20"], "0.25", "--yes")["txid"]
+        self.confirm(self.n1, [self.far_deposit])
+        near = customer.run("send", address["late10"], "0.15", "--yes")["txid"]
+        self.confirm(self.n1, [near])
+        self.miner.mine(conf)
+        self.step(rpc, ex, "after deposits to addresses beyond the first key pool")
+        used = rpc.call("getwalletinfo")["addresses"]
+        c.check("deposits to addresses beyond the first key pool are credited",
+                ex.balance["late20"] == 25_000_000 and ex.balance["late10"] == 15_000_000
+                and used["handed_out"] > int(KEYPOOL) and used["longest_unpaid_run"] < int(LOOKAHEAD),
+                f"{used['handed_out']} addresses handed out, paid up to {used['paid_up_to']}, "
+                f"longest run never paid {used['longest_unpaid_run']}")
 
         # ---- a reorganization ----
         self.reorg(rpc, ex, customer, address, conf)
@@ -711,6 +887,65 @@ class Sim:
 
         # ---- the end: three ways to the same number ----
         self.final(rpc, ex)
+
+        # ---- disaster recovery: the phrase and an empty data directory ----
+        self.restore(rpc, ex)
+
+    def restore(self, rpc: Walletd, ex: Exchange) -> None:
+        """A second daemon over a wallet file made again from the recovery
+        phrase, with nothing else: it must find what the first one has."""
+        c = self.checks
+        restored_file = self.work / "hot-restored.qbq"
+        env = dict(os.environ)
+        env["QUBIQOIN_WALLET_PASSWORD"] = HOT_PASSWORD
+        made = subprocess.run(
+            [str(self.exe("qubiqoin-wallet-cli")), "--network", "devnet", "--json", "--wallet", str(restored_file),
+             "--node", self.n1.url, "restore", "--phrase-file", str(self.work / "hot.phrase"), "--birthday", "0"],
+            env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if made.returncode != 0:
+            raise RuntimeError("the hot wallet could not be restored: " + made.stderr.strip()[:300])
+        datadir = self.work / "walletd-restored"
+        self.restored_proc = Proc("walletd-restored", [
+            str(self.exe("qubiqoin-walletd")), "--network", "devnet", "--datadir", str(datadir),
+            "--wallet", str(restored_file), "--node", self.n1.url, "--rpcport", str(RPC2_PORT),
+            "--poll-interval-ms", "300", "--keypool", KEYPOOL, "--lookahead", LOOKAHEAD,
+            "--stdin-control"],
+            self.work / "walletd-restored.log")
+        deadline = time.time() + 60
+        while not port_open(RPC2_PORT):
+            if time.time() > deadline or not self.restored_proc.running():
+                raise RuntimeError("the restored wallet daemon did not start")
+            time.sleep(0.1)
+        rpc2 = Walletd(RPC2_PORT, datadir)
+        rpc2.read_cookie()
+        t = time.time()
+        rpc2.call("walletpassphrase", HOT_PASSWORD, 36000)
+        self.wait_walletd(rpc2, self.n1, timeout=900.0)
+        seconds = time.time() - t
+
+        def coins(r: Walletd):
+            return {(u["txid"], u["vout"], qubit(u["amount"])) for u in r.call("listunspent", 0)}
+
+        def deposits(r: Walletd):
+            return {(x["txid"], x["vout"], qubit(x["amount"])) for x in r.call("listtransactions", "*", 100000)
+                    if x["category"] == "receive" and x["confirmations"] >= 1}
+
+        ledger = ex.expected_wallet_balance()
+        b1, b2 = qubit(rpc.call("getbalance")), qubit(rpc2.call("getbalance"))
+        c.check("the hot wallet restored from its recovery phrase agrees with the exchange's ledger",
+                b2 == b1 == ledger,
+                f"ledger {qbq(ledger)}, first daemon {qbq(b1)}, restored daemon {qbq(b2)}")
+        d1, d2 = deposits(rpc), deposits(rpc2)
+        c.check("it has the same coins and the same deposits, those beyond the first key pool included",
+                coins(rpc2) == coins(rpc) and d2 == d1 and any(x[0] == self.far_deposit for x in d2),
+                f"{len(coins(rpc2))} coins, {len(d2)} deposits of {len(d1)}")
+        log = (self.work / "walletd-restored.log").read_text(errors="replace")
+        c.check("the restored daemon scanned again after it was given the keys of later addresses",
+                "scanning the chain again" in log and "the first scan of the chain is complete" in log,
+                f"{log.count('scanning the chain again')} repeated scan(s), {seconds:.0f} s until it had everything")
+        self.timings.append(f"a restore from the phrase scanned {self.n1.height()} blocks and had everything "
+                            f"after {seconds:.1f} s")
 
     def reorg(self, rpc: Walletd, ex: Exchange, customer: Customer, address: dict, conf: int) -> None:
         c = self.checks
@@ -862,6 +1097,10 @@ class Sim:
             codes["miner"] = self.miner.stop()
         if self.walletd_proc:
             codes["walletd"] = self.walletd_proc.stop()
+        if self.restored_proc:
+            codes["walletd-restored"] = self.restored_proc.stop()
+        if self.proxy:
+            self.proxy.stop()
         codes["node1"] = self.n1.stop()
         codes["node2"] = self.n2.stop()
         time.sleep(0.5)
@@ -880,11 +1119,22 @@ def main() -> int:
     ap.add_argument("--confirmations", type=int, default=2,
                     help="confirmations before a deposit is credited")
     ap.add_argument("--threads", type=int, default=3, help="CPU threads per miner process")
+    ap.add_argument("--port-base", type=int, default=0,
+                    help="use the eight loopback ports from this one on instead of "
+                         "42680 to 42685, 42790 and 42791")
     a = ap.parse_args()
     if a.users < 5:
         ap.error("the scenario needs at least 5 users")
+    global N1_P2P, N1_API, N2_P2P, N2_API, RPC_PORT, PROXY_PORT, RPC2_PORT, ALL_PORTS
+    if a.port_base:
+        if not 1024 <= a.port_base <= 65535 - 7:
+            ap.error("--port-base must be between 1024 and 65528")
+        b = a.port_base
+        N1_P2P, N1_API, N2_P2P, N2_API = b, b + 1, b + 2, b + 3
+        RPC_PORT, PROXY_PORT, RPC2_PORT = b + 5, b + 6, b + 7
+        ALL_PORTS = [N1_P2P, N1_API, N2_P2P, N2_API, RPC_PORT, PROXY_PORT, RPC2_PORT]
     if any(port_open(p) for p in ALL_PORTS):
-        print("a port between 42680 and 42685 is in use; nothing was started")
+        print(f"a port of the simulation ({', '.join(map(str, ALL_PORTS))}) is in use; nothing was started")
         return 2
     sim = Sim(a)
     try:

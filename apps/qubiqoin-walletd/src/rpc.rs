@@ -20,7 +20,6 @@ use qubiqoin_client::NameStatus;
 use qubiqoin_core::Hash32;
 use qubiqoin_core::address::Address;
 use qubiqoin_core::tx::OutPoint;
-use qubiqoin_wallet_core::ChainSource;
 use qubiqoin_wallet_core::keys::Purpose;
 use qubiqoin_wallet_core::state::{Owner, PendingStatus};
 use std::collections::HashSet;
@@ -39,6 +38,8 @@ pub struct Shared {
     /// `true` is sent when the daemon should stop.
     pub stop: tokio::sync::watch::Sender<bool>,
     pub started: Instant,
+    /// The request ids of the sends that are being worked on.
+    pub in_flight: std::sync::Mutex<HashSet<String>>,
 }
 
 impl Shared {
@@ -235,6 +236,17 @@ impl Core {
             "confirmations".into(),
             Jv::Int(i128::from(row.confirmations)),
         ));
+        // An unconfirmed transaction of the wallet: whether a node has it.
+        if row.confirmations == 0
+            && !row.in_chain
+            && e.kind != Kind::Reward
+            && let Some(b) = meta.and_then(|m| m.broadcast.as_ref())
+        {
+            fields.push(("broadcast".into(), b.name().into()));
+            if let Some(detail) = b.detail() {
+                fields.push(("broadcast_detail".into(), detail.to_string().into()));
+            }
+        }
         if e.kind == Kind::Reward {
             fields.push(("generated".into(), true.into()));
         }
@@ -318,6 +330,35 @@ impl Core {
 
 fn getwalletinfo(core: &Core, sh_unlocked_until: u64) -> Jv {
     let tip = core.wallet_tip();
+    let addresses = core.address_use();
+    let lookahead = core.cfg.lookahead;
+    let waiting_for_keys =
+        core.wallet.is_some() && core.ledger.restore_scan && !core.lookahead_is_whole();
+    let mut warnings: Vec<Jv> = Vec::new();
+    if lookahead > 0 && addresses.longest_unpaid_run >= lookahead {
+        warnings.push(
+            format!(
+                "{} addresses in a row were handed out and never paid, and the look-ahead is {lookahead}: a wallet restored from the recovery phrase alone would not look beyond them. Restore with a lookahead above {}, or from a backup of the wallet file.",
+                addresses.longest_unpaid_run, addresses.longest_unpaid_run
+            )
+            .into(),
+        );
+    }
+    if waiting_for_keys && sh_unlocked_until == 0 {
+        warnings.push(
+            "the first scan of the chain needs more keys than the daemon has: unlock the wallet with walletpassphrase"
+                .into(),
+        );
+    }
+    let unbroadcast = core.unbroadcast();
+    if unbroadcast > 0 {
+        warnings.push(
+            format!(
+                "{unbroadcast} unconfirmed transaction(s) of the wallet are not known to be with a node; the daemon keeps handing them to the nodes (see broadcast in listtransactions)"
+            )
+            .into(),
+        );
+    }
     let txcount: HashSet<Hash32> = core.rows().iter().map(|r| r.entry.txid).collect();
     let scanning = if core.wallet.is_some() && core.scanning {
         let verified = core.status.as_ref().map_or(0, |s| s.tip.height);
@@ -373,6 +414,19 @@ fn getwalletinfo(core: &Core, sh_unlocked_until: u64) -> Jv {
         "nodes" => nodes,
         "nodes_agreeing" => core.status.as_ref().map(|s| s.agreeing),
         "last_error" => core.last_error.clone(),
+        "lookahead" => lookahead,
+        "addresses" => obj! {
+            "handed_out" => addresses.handed_out,
+            "paid_up_to" => addresses.paid_up_to,
+            "longest_unpaid_run" => addresses.longest_unpaid_run,
+        },
+        "first_scan" => obj! {
+            "active" => core.wallet.is_some() && core.ledger.restore_scan,
+            "waiting_for_keys" => waiting_for_keys,
+        },
+        "unbroadcast" => unbroadcast,
+        "maxfeerate" => Jv::amount(core.cfg.max_fee_rate),
+        "warnings" => warnings,
     }
 }
 
@@ -405,6 +459,12 @@ pub fn resolve_destination(core: &Core, text: &str) -> Rr<(Hash32, String, Optio
             .source
             .resolve_name(name.as_bytes())
             .map_err(|e| RpcError::new(RPC_MISC_ERROR, format!("cannot resolve {text}: {e}")))?;
+        // A payment never rests on an expiry a node merely claimed.
+        if !resolved.expiry_derived {
+            return Err(RpcError::address(format!(
+                "Invalid address: the name {text} could not be verified: the expiry of its record is only what a node says"
+            )));
+        }
         let why = match resolved.state {
             NameStatus::Active => None,
             NameStatus::Grace => Some("it has expired and is in its grace period"),
@@ -469,10 +529,12 @@ fn getbalance(core: &Core, minconf: u64) -> Jv {
     if minconf == 0 {
         return Jv::amount(core.balances().0);
     }
+    // Compared as unsigned numbers: no count of confirmations is so large
+    // that it turns negative.
     let sum: u64 = core
         .coins()
         .iter()
-        .filter(|o| core.confirmations(o.height) >= minconf as i64)
+        .filter(|o| u64::try_from(core.confirmations(o.height)).is_ok_and(|c| c >= minconf))
         .map(|o| o.output.value())
         .sum();
     Jv::amount(sum)
@@ -534,7 +596,10 @@ fn listunspent(core: &Core, minconf: u64, maxconf: u64, addresses: Option<Vec<St
             continue;
         };
         let address = Address::new(core.cfg.network, *commitment).encode();
-        if confirmations < minconf as i64 || confirmations > maxconf as i64 || !wanted(&address) {
+        // Compared as unsigned numbers (a count above 2^63 is not a
+        // negative one).
+        let in_range = u64::try_from(confirmations).is_ok_and(|c| c >= minconf && c <= maxconf);
+        if !in_range || !wanted(&address) {
             continue;
         }
         let mut item = obj! {
@@ -736,6 +801,15 @@ fn gettransaction(core: &Core, txid: &Hash32) -> Rr<Jv> {
         out = out.with("fee", Jv::debit(f));
     }
     out = out.with("confirmations", Jv::Int(i128::from(first.confirmations)));
+    if first.confirmations == 0
+        && !first.in_chain
+        && let Some(b) = meta.and_then(|m| m.broadcast.as_ref())
+    {
+        out = out.with("broadcast", b.name());
+        if let Some(detail) = b.detail() {
+            out = out.with("broadcast_detail", detail.to_string());
+        }
+    }
     if first.entry.kind == Kind::Reward {
         out = out.with("generated", true);
     }
@@ -776,50 +850,89 @@ fn gettransaction(core: &Core, txid: &Hash32) -> Rr<Jv> {
 
 fn settxfee(core: &mut Core, rate: u64) -> Rr<Jv> {
     if rate > 0 {
-        let floor = core
-            .source
-            .fee_estimate()
-            .map(|f| f.min_relay)
-            .unwrap_or(1_000);
+        // The bounds are what this software knows, not what a node says:
+        // the relay minimum of the mempool policy, and the operator's
+        // `maxfeerate`.
+        let floor = crate::config::DEFAULT_RELAY_FEE_RATE;
         if rate < floor {
             return Err(RpcError::param(format!(
                 "txfee cannot be less than min relay tx fee ({})",
                 Jv::amount(floor).to_json_string()
             )));
         }
-        let ceiling = core
-            .wallet
-            .as_ref()
-            .map_or(qubiqoin_core::emission::COIN, |w| w.settings().fee_ceiling);
-        if rate > ceiling {
-            return Err(RpcError::param(
-                "txfee cannot be more than wallet max tx fee (see maxtxfee)",
-            ));
+        if rate > core.cfg.max_fee_rate {
+            return Err(RpcError::param(format!(
+                "txfee cannot be more than maxfeerate ({}); raise maxfeerate to pay more",
+                Jv::amount(core.cfg.max_fee_rate).to_json_string()
+            )));
         }
     }
     core.tx_fee = rate;
     Ok(true.into())
 }
 
-fn backupwallet(core: &Core, destination: &str) -> Rr<Jv> {
+/// Where `backupwallet "destination"` writes. With `backupdir` configured
+/// the destination is a file name inside that directory and nothing else;
+/// without it, any path the daemon's user may write (as in Bitcoin Core).
+fn backup_destination(core: &Core, destination: &str) -> Rr<std::path::PathBuf> {
     if destination.is_empty() {
         return Err(RpcError::param("destination must not be empty"));
     }
+    let Some(dir) = &core.cfg.backup_dir else {
+        return Ok(std::path::PathBuf::from(destination));
+    };
+    let name = std::path::Path::new(destination);
+    let is_plain_name = name.components().count() == 1
+        && matches!(
+            name.components().next(),
+            Some(std::path::Component::Normal(_))
+        )
+        && !destination.contains(['/', '\\', ':']);
+    if !is_plain_name {
+        return Err(RpcError::param(
+            "this daemon writes backups into its backup directory only: give a file name, not a path",
+        ));
+    }
+    Ok(dir.join(name))
+}
+
+fn backupwallet(core: &Core, destination: &str) -> Rr<Jv> {
+    let destination = backup_destination(core, destination)?;
     let bytes = qubiqoin_wallet_core::file::read_file(&core.cfg.wallet).map_err(|e| {
         RpcError::new(
             RPC_WALLET_ERROR,
             format!("Error: Wallet backup failed! {e}"),
         )
     })?;
-    qubiqoin_wallet_core::file::write_new(std::path::Path::new(destination), &bytes).map_err(
-        |e| {
-            RpcError::new(
-                RPC_WALLET_ERROR,
-                format!("Error: Wallet backup failed! {e}"),
-            )
-        },
-    )?;
+    // The destination itself is created, and only if nothing is there:
+    // no other file is touched.
+    qubiqoin_wallet_core::file::write_new(&destination, &bytes).map_err(|e| {
+        RpcError::new(
+            RPC_WALLET_ERROR,
+            format!("Error: Wallet backup failed! {e}"),
+        )
+    })?;
     Ok(Jv::Null)
+}
+
+/// `rescanblockchain ( start_height )`: scans the chain again, as after a
+/// restore. Returns at once; `getwalletinfo` shows the progress.
+fn rescanblockchain(core: &mut Core, start: Option<u64>) -> Rr<Jv> {
+    let w = core.wallet_ref()?;
+    let birthday = w.state().birthday;
+    let tip = core.status.as_ref().map(|s| s.tip.height);
+    let from = start.unwrap_or(birthday);
+    if tip.is_some_and(|t| from > t) {
+        return Err(RpcError::param(
+            "Invalid start_height: it is above the tip of the chain",
+        ));
+    }
+    core.scan_again(Some(from));
+    core.save()?;
+    Ok(obj! {
+        "start_height" => from,
+        "stop_height" => tip,
+    })
 }
 
 /// Runs one method.
@@ -940,9 +1053,21 @@ pub async fn dispatch(sh: &Arc<Shared>, method: &str, params: Vec<Param>) -> Rr<
                 .call(move |c| backupwallet(c, &destination))
                 .await?
         }
+        "rescanblockchain" => {
+            a.max(2, method)?;
+            let start = a.opt_u64(0, "start_height")?;
+            if a.get(1).is_some() {
+                return Err(RpcError::param(
+                    "Invalid parameter: a scan always runs to the tip of the chain; stop_height cannot be given",
+                ));
+            }
+            sh.engine.call(move |c| rescanblockchain(c, start)).await?
+        }
         "walletpassphrase"
         | "walletlock"
         | "keypoolrefill"
+        | "abandontransaction"
+        | "bumpfee"
         | "sendtoaddress"
         | "sendmany"
         | "walletcreatefundedpsqt"

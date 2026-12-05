@@ -101,8 +101,21 @@ is the wallet's (`ismine`). Addresses come from a key pool that the daemon
 fills while it is unlocked (100 addresses by default, `--keypool`), so
 `getnewaddress` works while the wallet is locked until the pool is used up
 (`-12`); `keypoolrefill` or the next `walletpassphrase` fills it again.
-Every address is derived from the wallet's recovery phrase: one backup
-covers addresses created later.
+
+Every address is derived from the wallet's recovery phrase, so the phrase
+(or any backup of the wallet file) finds the coins of addresses created
+later, **on one condition**: a restored daemon finds a payment only if
+fewer than `lookahead` addresses in a row before it were never paid (1,000
+by default). An exchange hands out many addresses that are never paid.
+Watch `getwalletinfo.addresses.longest_unpaid_run`, keep `--lookahead`
+(`lookahead=` in `walletd.conf`) well above it, and restore with the same
+or a larger value; if more than 1,000 customers in a row may sign up
+without depositing, raise it (10,000 costs 42 bytes per key in the wallet
+file and the time to derive the keys once). A daemon restored
+from the phrase alone also does not know which addresses were handed out
+and never paid, and hands them out again: restore from a backup of the
+wallet file, or drop addresses your database already knows. The procedure
+is `docs/integration/walletd.md` section 16.
 
 A Q-ID name (`alice.q`) resolves to an address with `name_resolve`. Resolve
 at the moment of withdrawal and show the customer the resolved address; a
@@ -363,6 +376,14 @@ unconfirmed deposit to you can be replaced by one that pays you nothing.
 A transaction not mined within 72 hours is dropped from mempools and can
 simply be sent again.
 
+*Published with qubiqoin-walletd.* The daemon does that by itself: it asks
+its nodes about every unconfirmed transaction of the wallet (at start,
+after every block, every five seconds) and hands it to them again when none
+knows it, for example after a node restart, which empties the node's pool.
+`bumpfee "txid"` replaces a stuck withdrawal with one that pays more;
+`abandontransaction "txid"` gives it up, and is refused while any node
+still has it.
+
 ### 7.4 Sending
 
 *Published with qubiqoin-walletd.*
@@ -371,23 +392,46 @@ simply be sent again.
   `walletpassphrase "passphrase" timeout`; `walletlock` drops the keys at
   once. A locked wallet answers reads and hands out addresses; a send is
   refused with `-13`.
-- `sendtoaddress "address" amount` returns the txid when a node has
-  accepted the signed transaction. `sendmany "" {"address": amount, ...}`
-  pays several recipients in one transaction; with fees per input, batch
-  withdrawals. A destination may be a Q-ID name: the result is then
+- `sendtoaddress "address" amount` and `sendmany "" {"address": amount,
+  ...}` (several recipients in one transaction; with fees per input, batch
+  withdrawals) return the txid.
+- **A withdrawal must be paid exactly once, so know what an answer means.**
+  A txid means the payment is made as far as the daemon can tell: the
+  transaction is on disk with its coins reserved and either a node has it
+  or the daemon keeps handing it to the nodes until one does
+  (`gettransaction` shows `broadcast`: `accepted` or `unknown`). Never
+  send again after a txid. An error means nothing is recorded and no node
+  holds a transaction; the coins are free. No answer at all (your
+  connection broke) means you cannot know.
+- **Give every withdrawal a request id** (your withdrawal number, as the
+  sixth parameter of both methods) and make your retry loop send the same
+  request with the same id. A repeated id returns the transaction that was
+  made for it and builds nothing; if that transaction was refused by every
+  node or abandoned, the new one spends one of its coins, so that the two
+  can never both be confirmed. Without a request id a repeated send is a
+  second payment. A refusal (`-26`) is not taken on trust either: the next
+  payments spend one coin of every transaction the daemon signed and then
+  released, so a node that said "refused" and relayed it anyway cannot get
+  it confirmed next to them. The whole contract is
+  `docs/integration/walletd.md` section 15. A destination may be a Q-ID name: the result is then
   `{txid, name, address}` with the address the name resolved to, and a name
   that is not registered or has expired is refused (`-5`).
 - **A send takes seconds, not milliseconds**: in the runs recorded in
   `docs/evidence/exchange-simulation.md` a withdrawal took 3.2 to 3.5
   seconds with 1, 2 and 5 inputs (inputs are signed in parallel). Reads are
-  answered meanwhile. Do not time out a send after a few seconds, and do
-  not retry one whose outcome you do not know: look it up with
-  `listtransactions` first.
-- The fee is the node's estimate, or the rate set with `settxfee` (QBQ per
-  1000 bytes). `gettransaction` reports it as a negative `fee`. A
-  transaction never pays more than `--maxtxfee` (1 QBQ by default).
-- `backupwallet "destination"` copies the encrypted wallet file; with it
-  and the chain the wallet is rebuilt.
+  answered meanwhile. Do not time out a send after a few seconds; if you
+  do, retry with the same request id.
+- The fee rate is the rate set with `settxfee` (QBQ per 1000 bytes), which
+  is then the rate paid whatever a node claims, or else the nodes' estimate
+  (with several nodes the median). An estimate above `--maxfeerate`
+  (0.00010000 by default, ten times the relay minimum) fails the send
+  instead of being paid: a node cannot name your fee. `gettransaction`
+  reports the fee as a negative `fee`. A transaction never pays more than
+  `--maxtxfee` (1 QBQ by default).
+- `backupwallet "destination"` copies the encrypted wallet file to a new
+  file (never over an existing one); with it and the chain the wallet is
+  rebuilt. Configure `--backupdir`, so that the holder of the RPC
+  credentials cannot choose where a copy of the wallet file goes.
 - Partially signed transactions for offline and multi-party signing:
   `walletcreatefundedpsqt`, `walletprocesspsqt`, `combinepsqt`,
   `decodepsqt`, `finalizepsqt` (section 8).

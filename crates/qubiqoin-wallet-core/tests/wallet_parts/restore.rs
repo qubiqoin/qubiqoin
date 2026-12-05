@@ -34,7 +34,18 @@ fn a_wallet_restored_from_its_phrase_finds_and_spends_everything() {
     let plan = a.plan_payment(&[(to.commitment, COIN / 2)], RATE).unwrap();
     assert!(plan.change.is_some());
     let payment = run(&mut a, plan, &node);
-    let plan = a.plan_name_commit("restore-test", RATE).unwrap();
+    // The name will resolve to the wallet's first receive address, which
+    // is handed out further down; the pre-commitment binds it.
+    let first_receive = a
+        .state()
+        .keys
+        .iter()
+        .find(|k| k.path == KeyPath::new(0, Purpose::Receive, 0))
+        .expect("the first receive key")
+        .commitment;
+    let plan = a
+        .plan_name_commit_for("restore-test", Some(first_receive), RATE)
+        .unwrap();
     assert!(
         plan.psqt
             .tx
@@ -51,6 +62,7 @@ fn a_wallet_restored_from_its_phrase_finds_and_spends_everything() {
     // Payments to two receive addresses, with an unused one between them,
     // in the block that also registers the name.
     let r0 = a.new_address(Some("first")).unwrap();
+    assert_eq!(r0.commitment, first_receive);
     let _r1 = a.new_address(None).unwrap();
     let r2 = a.new_address(None).unwrap();
     let plan = payer
@@ -98,11 +110,20 @@ fn a_wallet_restored_from_its_phrase_finds_and_spends_everything() {
             .iter()
             .find(|x| x.path == k.path)
             .expect("the original wallet has the key");
-        assert_eq!(original.bundle, k.bundle);
         assert_eq!(original.key_id, k.key_id);
         assert_eq!(original.commitment, k.commitment);
         assert_eq!(original.used, k.used, "{}", k.path);
-        assert_eq!(k.bundle.len(), 2657);
+        // The cache holds no public key bundle; it is derived on demand.
+        assert!(k.bundle.is_empty() && original.bundle.is_empty());
+    }
+    for path in [
+        KeyPath::new(0, Purpose::Receive, 2),
+        KeyPath::new(0, Purpose::Change, 0),
+        KeyPath::new(0, Purpose::Mining, 0),
+    ] {
+        let bundle = restored.public_bundle(&path).expect("a cached key");
+        assert_eq!(bundle.len(), 2657);
+        assert_eq!(Some(bundle), a.public_bundle(&path));
     }
     let purposes: Vec<Purpose> = restored
         .state()

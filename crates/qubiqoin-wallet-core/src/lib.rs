@@ -43,6 +43,11 @@
 
 #![forbid(unsafe_code)]
 
+// The fixtures of the integration tests (`tests/common`) name this crate
+// from outside; the unit test that uses them needs the same name.
+#[cfg(test)]
+extern crate self as qubiqoin_wallet_core;
+
 pub mod chain;
 pub mod contracts;
 pub mod descriptor;
@@ -55,6 +60,8 @@ pub mod message;
 pub mod password;
 pub mod psqt;
 pub mod qid;
+#[cfg(test)]
+mod scale;
 pub mod scan;
 pub mod send;
 pub mod state;
@@ -66,4 +73,4 @@ pub use error::{PhraseError, Result, WalletError};
 pub use keys::{KeyPath, MasterSeed, Purpose, RecoveryPhrase};
 pub use psqt::Psqt;
 pub use send::{Plan, PlanSpec};
-pub use wallet::{Balance, SignOptions, VerifiedTx, Wallet, WalletOptions};
+pub use wallet::{Balance, Broadcast, SignOptions, Submission, VerifiedTx, Wallet, WalletOptions};

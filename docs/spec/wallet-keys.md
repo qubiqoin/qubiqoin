@@ -154,6 +154,13 @@ it and looks at the same block again.
 So that a restore finds everything, a wallet never hands out more unused
 addresses in a row than the gap limit: the request fails instead.
 
+A program that hands out addresses for a wallet without that bound (the
+wallet daemon does, for an exchange whose customers may never deposit)
+needs a look-ahead of its own and a scan that is repeated until a whole
+pass adds no key: a payment to a key that was not yet watched when its
+block was scanned is found only by scanning that block again
+(`Wallet::sync_restore`; `docs/integration/walletd.md` section 16).
+
 What the phrase (and passphrase) restores: every key, every single-owner
 output of the wallet, its names, its mining payouts.
 
@@ -178,23 +185,39 @@ were not yet used, hash-lock preimages. Those are in the recovery bundle.
   The same bounds apply when a file is created. Real wallets use 262,144 KiB,
   3 passes, 4 lanes.
 - A wrong password and a damaged file give the same error.
-- Writing: the new file is written to `<name>.tmp` in the same directory,
-  flushed to disk, and renamed over the old one. A crash leaves the old file
-  or the new one.
+- Writing: the new file is written to `<name>.<16 random hexadecimal
+  characters>.tmp` in the same directory (created exclusively, for its
+  owner only), flushed to disk, and renamed over the old one. A crash
+  leaves the old file or the new one. No file of another name is touched.
+- Files are created for their owner only: mode 0600 on Unix; on Windows
+  the access control list is reduced to the current user.
+- A container larger than 256 MiB is neither read nor written: a save that
+  would produce one fails and leaves the file on disk as it was.
 
 Plaintext:
 
-    plaintext = layout u8 (= 1)
+    plaintext = layout u8 (= 2)
              || has_entropy u8 || entropy [48]
              || n_items u32 || ( id [32] || value [32] )[n_items]
              || json_len u32 || json
+             || n_keys u32 || key [42][n_keys]
+    key       = account u32 || purpose u8 || index u32 || key_id [32] || flags u8
+    flags     = bit 0: used (an output to the key was seen in a block)
+                bit 1: issued (the key was handed out); other bits zero
+
+The key table lists every derived key, strictly ascending by path. The
+2,657-byte public key bundle of a key is not stored: it is derived from the
+phrase when it is needed, and the address is the commitment of
+`single(key_id)`. (Layout 1, written by the first version, had no key
+table: its `json` listed every key with its bundle, 5,563 bytes per key. A
+layout 1 file is still read and is written as layout 2 at the next save.)
 
 The first part holds everything secret: the entropy of the phrase and the
 32-byte secrets the wallet made itself, each under a public identifier (the
 salt of a name pre-commitment under its `commit_hash`; a hash-lock preimage
 under its lock). `json` is the wallet state: network, account, `wallet_id`,
-whether a passphrase is used, birthday height, the cache of derived public
-key bundles and addresses, labels, address book, the wallet's outputs,
+whether a passphrase is used, birthday height, labels, address book, the
+wallet's outputs,
 history, name pre-commitments, unconfirmed transactions, contracts, stored
 PSQTs, settings and the scan position with the last 288 block hashes.
 
@@ -202,7 +225,9 @@ The passphrase is **not** stored. A wallet that uses one needs it on every
 open and checks it against `wallet_id`.
 
 A backup is the same container at another path, with the same password or
-one of its own. A backup is never written over an existing file.
+one of its own. A backup is never written over an existing file: the
+destination itself is created exclusively, so a file that is there, or
+appears at any moment before, makes the backup fail and is left alone.
 
 ## 6. Signed messages ("Sign in with QUBIQOIN")
 

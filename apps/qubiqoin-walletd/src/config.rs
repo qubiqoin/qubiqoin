@@ -16,6 +16,14 @@ use zeroize::Zeroizing;
 
 /// The name of the configuration file inside the data directory.
 pub const CONF_FILE: &str = "walletd.conf";
+/// The relay minimum of the mempool policy every node ships with
+/// (`docs/spec/mempool-policy.md`), qubit per 1000 bytes. What this
+/// software knows without asking a node.
+pub const DEFAULT_RELAY_FEE_RATE: u64 = 1_000;
+/// The default of `maxfeerate`: ten times the default relay minimum.
+pub const DEFAULT_MAX_FEE_RATE: u64 = 10 * DEFAULT_RELAY_FEE_RATE;
+/// The default of `lookahead`.
+pub const DEFAULT_LOOKAHEAD: u32 = 1_000;
 
 #[derive(Parser, Debug, Clone)]
 #[command(
@@ -49,6 +57,12 @@ pub struct Args {
     /// Addresses kept ready for getnewaddress while the wallet is locked
     #[arg(long)]
     pub keypool: Option<u32>,
+    /// Addresses watched beyond the highest one that ever received a
+    /// payment (default 1000). A wallet restored from its recovery phrase
+    /// finds a payment only if fewer than this many addresses in a row
+    /// before it were never paid
+    #[arg(long)]
+    pub lookahead: Option<u32>,
     /// Milliseconds between two looks at the node
     #[arg(long)]
     pub poll_interval_ms: Option<u64>,
@@ -60,6 +74,15 @@ pub struct Args {
     /// The most one transaction may pay in fees, in QBQ
     #[arg(long)]
     pub maxtxfee: Option<String>,
+    /// The highest fee rate the daemon pays, in QBQ per 1000 bytes
+    /// (default 0.00010000, ten times the default relay minimum). It bounds
+    /// what a node's fee estimate can make a transaction cost
+    #[arg(long)]
+    pub maxfeerate: Option<String>,
+    /// Write backups (backupwallet) only into this directory; the method
+    /// then takes a file name, not a path
+    #[arg(long)]
+    pub backupdir: Option<PathBuf>,
     /// Allow --rpcbind to be an address that is not this computer. The
     /// interface can move all funds; anyone who reaches it and has the
     /// credentials can. Use a private network and a firewall
@@ -85,9 +108,15 @@ pub struct Config {
     pub rpcuser: Option<String>,
     pub rpcpassword: Option<Zeroizing<String>>,
     pub keypool: u32,
+    /// Keys watched beyond the highest receiving address that was paid.
+    pub lookahead: u32,
     pub poll: Duration,
     /// Qubit; `None` keeps the wallet's own ceiling (1 QBQ).
     pub max_tx_fee: Option<u64>,
+    /// Qubit per 1000 bytes: the highest rate a transaction is planned at.
+    pub max_fee_rate: u64,
+    /// Where `backupwallet` writes, if the operator confined it.
+    pub backup_dir: Option<PathBuf>,
     pub risk_bind: bool,
     pub stdin_control: bool,
     pub log_level: String,
@@ -105,6 +134,9 @@ impl core::fmt::Debug for Config {
             .field("rpcuser", &self.rpcuser)
             .field("rpcpassword", &self.rpcpassword.as_ref().map(|_| "<set>"))
             .field("keypool", &self.keypool)
+            .field("lookahead", &self.lookahead)
+            .field("max_fee_rate", &self.max_fee_rate)
+            .field("backup_dir", &self.backup_dir)
             .finish()
     }
 }
@@ -136,9 +168,12 @@ pub struct FileValues {
     pub rpcuser: Option<String>,
     pub rpcpassword: Option<Zeroizing<String>>,
     pub keypool: Option<u32>,
+    pub lookahead: Option<u32>,
     pub pollinterval: Option<u64>,
     pub mode: Option<String>,
     pub maxtxfee: Option<String>,
+    pub maxfeerate: Option<String>,
+    pub backupdir: Option<PathBuf>,
 }
 
 /// Parses the text of a configuration file.
@@ -183,8 +218,17 @@ pub fn parse_conf(text: &str) -> Result<FileValues, ConfigError> {
                         .map_err(|_| err("pollinterval is not a number"))?,
                 )
             }
+            "lookahead" => {
+                v.lookahead = Some(
+                    value
+                        .parse()
+                        .map_err(|_| err("lookahead is not a number"))?,
+                )
+            }
             "mode" => v.mode = Some(value.to_string()),
             "maxtxfee" => v.maxtxfee = Some(value.to_string()),
+            "maxfeerate" => v.maxfeerate = Some(value.to_string()),
+            "backupdir" => v.backupdir = Some(PathBuf::from(value)),
             _ => return Err(err("unknown option")),
         }
     }
@@ -296,6 +340,13 @@ pub fn resolve(args: &Args, file: FileValues) -> Result<Config, ConfigError> {
     if !(1..=100_000).contains(&keypool) {
         return Err(invalid("keypool must be between 1 and 100000"));
     }
+    let lookahead = args
+        .lookahead
+        .or(file.lookahead)
+        .unwrap_or(DEFAULT_LOOKAHEAD);
+    if lookahead > 1_000_000 {
+        return Err(invalid("lookahead must be at most 1000000"));
+    }
     let poll_ms = args.poll_interval_ms.or(file.pollinterval).unwrap_or(2_000);
     if !(50..=600_000).contains(&poll_ms) {
         return Err(invalid(
@@ -311,6 +362,17 @@ pub fn resolve(args: &Args, file: FileValues) -> Result<Config, ConfigError> {
         ),
         None => None,
     };
+    let max_fee_rate = match args.maxfeerate.clone().or(file.maxfeerate) {
+        Some(text) => parse_qbq(&text)
+            .ok()
+            .filter(|v| *v >= DEFAULT_RELAY_FEE_RATE)
+            .ok_or_else(|| {
+                invalid(
+                    "maxfeerate is not a fee rate in QBQ per 1000 bytes of at least the relay minimum (0.00001000)",
+                )
+            })?,
+        None => DEFAULT_MAX_FEE_RATE,
+    };
     Ok(Config {
         network,
         datadir: args.datadir.clone(),
@@ -321,8 +383,11 @@ pub fn resolve(args: &Args, file: FileValues) -> Result<Config, ConfigError> {
         rpcuser,
         rpcpassword,
         keypool,
+        lookahead,
         poll: Duration::from_millis(poll_ms),
         max_tx_fee,
+        max_fee_rate,
+        backup_dir: args.backupdir.clone().or(file.backupdir),
         risk_bind: args.risk_bind,
         stdin_control: args.stdin_control,
         log_level: args.log_level.clone(),
@@ -354,6 +419,9 @@ mod tests {
         assert_eq!(c.mode, Mode::LocalFullNode);
         assert!(c.rpcuser.is_none() && c.rpcpassword.is_none());
         assert_eq!(c.keypool, 100);
+        assert_eq!(c.lookahead, 1000);
+        assert_eq!(c.max_fee_rate, 10_000);
+        assert!(c.backup_dir.is_none());
         assert_eq!(c.poll, Duration::from_millis(2000));
         assert_eq!(default_rpc_port(Network::Mainnet), 40335);
         assert_eq!(default_rpc_port(Network::Testnet), 41335);
@@ -387,7 +455,7 @@ mod tests {
     #[test]
     fn the_file_is_parsed_strictly_and_the_command_line_wins() {
         let file = parse_conf(
-            "# a comment\n\nnetwork=devnet\nwallet=hot.qbq\nnode=http://127.0.0.1:1\nnode=http://127.0.0.1:2\nrpcuser=exchange\nrpcpassword=TEST-pw=with=equals\nrpcport=42660\nkeypool=7\npollinterval=300\nmaxtxfee=0.5\n",
+            "# a comment\n\nnetwork=devnet\nwallet=hot.qbq\nnode=http://127.0.0.1:1\nnode=http://127.0.0.1:2\nrpcuser=exchange\nrpcpassword=TEST-pw=with=equals\nrpcport=42660\nkeypool=7\nlookahead=5000\npollinterval=300\nmaxtxfee=0.5\nmaxfeerate=0.0005\nbackupdir=backups\n",
         )
         .unwrap();
         assert_eq!(file.nodes.len(), 2);
@@ -406,9 +474,26 @@ mod tests {
             "two nodes are never the own node"
         );
         assert_eq!(c.max_tx_fee, Some(50_000_000));
+        assert_eq!(c.lookahead, 5000);
+        assert_eq!(c.max_fee_rate, 50_000);
+        assert_eq!(c.backup_dir, Some(PathBuf::from("backups")));
         assert_eq!(c.rpcuser.as_deref(), Some("exchange"));
-        let c = resolve(&args(&["--rpcport", "42661", "--keypool", "9"]), file).unwrap();
+        let c = resolve(
+            &args(&[
+                "--rpcport",
+                "42661",
+                "--keypool",
+                "9",
+                "--lookahead",
+                "30",
+                "--maxfeerate",
+                "0.00002",
+            ]),
+            file,
+        )
+        .unwrap();
         assert_eq!((c.bind.port(), c.keypool), (42661, 9));
+        assert_eq!((c.lookahead, c.max_fee_rate), (30, 2_000));
         // The debug form does not show the password.
         assert!(!format!("{c:?}").contains("TEST-pw"));
 
@@ -438,6 +523,12 @@ mod tests {
         assert!(resolve(&devnet(&["--keypool", "0"]), none()).is_err());
         assert!(resolve(&devnet(&["--poll-interval-ms", "1"]), none()).is_err());
         assert!(resolve(&devnet(&["--maxtxfee", "1e-3"]), none()).is_err());
+        // A rate ceiling below what every node relays would stop every send.
+        assert!(resolve(&devnet(&["--maxfeerate", "0.00000999"]), none()).is_err());
+        assert!(resolve(&devnet(&["--maxfeerate", "0.00001"]), none()).is_ok());
+        assert!(resolve(&devnet(&["--maxfeerate", "much"]), none()).is_err());
+        assert!(resolve(&devnet(&["--lookahead", "1000001"]), none()).is_err());
+        assert!(resolve(&devnet(&["--lookahead", "0"]), none()).is_ok());
         // A remote node is never treated as the user's own without being told.
         let c = resolve(&devnet(&["--node", "https://node.example.org"]), none()).unwrap();
         assert_eq!(c.mode, Mode::RemoteLight);

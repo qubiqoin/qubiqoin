@@ -5,7 +5,9 @@
 //! Argon2id key derivation, XChaCha20-Poly1305, every header byte
 //! authenticated, key derivation parameters bounded before any work is done
 //! on open, and atomic replacement on write (temporary file, flush to disk,
-//! rename).
+//! rename). Files are created for their owner only (mode `0600` on Unix; on
+//! Windows the access control list is reduced to the current user), and a
+//! container is never written that is larger than this software reads.
 //!
 //! ```text
 //! file = header || ciphertext
@@ -45,6 +47,10 @@ pub const RECOVERY_MAGIC: &[u8] = b"qubiqoin-recovery";
 pub const FORMAT_VERSION: u32 = 1;
 /// Largest container this software reads.
 pub const MAX_FILE_BYTES: u64 = 256 * 1024 * 1024;
+/// Largest container this software writes ([`FileKey::seal`] refuses a
+/// larger one): 32 MiB below [`MAX_FILE_BYTES`], so that every file it
+/// writes opens again, with room to spare.
+pub const MAX_WRITE_BYTES: u64 = MAX_FILE_BYTES - 32 * 1024 * 1024;
 
 /// Bounds of the Argon2id parameters accepted on open and on create. A file
 /// asking for more is not ours, and opening it would only freeze the
@@ -220,7 +226,17 @@ impl FileKey {
     }
 
     /// Encrypts `plaintext` into a container with a fresh random nonce.
+    ///
+    /// Fails, without encrypting anything, if the container would be larger
+    /// than [`MAX_WRITE_BYTES`]: this software never writes a file it would
+    /// refuse to read.
     pub fn seal(&self, magic: &[u8], plaintext: &[u8]) -> Result<Vec<u8>> {
+        let sealed_len = magic.len() + HEADER_TAIL + plaintext.len() + aead::TAG_LEN;
+        if sealed_len as u64 > MAX_WRITE_BYTES {
+            return Err(WalletError::File(format!(
+                "the content needs a file of {sealed_len} bytes, more than the {MAX_WRITE_BYTES} bytes this software writes (it reads up to {MAX_FILE_BYTES}); nothing was written and the file on disk is unchanged"
+            )));
+        }
         let mut nonce = [0u8; aead::NONCE_LEN];
         os_random(&mut nonce)?;
         let ciphertext_len = (plaintext.len() + aead::TAG_LEN) as u64;
@@ -337,24 +353,169 @@ pub(crate) fn sibling(path: &Path, suffix: &str) -> PathBuf {
     path.with_file_name(name)
 }
 
+/// Hexadecimal characters in the random part of a temporary file's name.
+const TEMP_TAG_LEN: usize = 16;
+/// A temporary file older than this was left behind by a crash, not by a
+/// write that is still running.
+const STALE_TEMP_AGE: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// The name of a temporary file for a write to `path`:
+/// `<file name>.<16 random hexadecimal characters>.tmp`. Random, so that
+/// two programs saving the same file never share a temporary file and no
+/// file of another name pattern is ever touched.
+fn temp_sibling(path: &Path) -> Result<PathBuf> {
+    let mut tag = [0u8; TEMP_TAG_LEN / 2];
+    os_random(&mut tag)?;
+    Ok(sibling(path, &format!("{}.tmp", hex::encode(tag))))
+}
+
+/// Whether `candidate` is a temporary file this module made for `path`.
+fn is_temp_of(path: &Path, candidate: &Path) -> bool {
+    let (Some(name), Some(other)) = (
+        path.file_name().and_then(|n| n.to_str()),
+        candidate.file_name().and_then(|n| n.to_str()),
+    ) else {
+        return false;
+    };
+    other
+        .strip_prefix(name)
+        .and_then(|rest| rest.strip_prefix('.'))
+        .and_then(|rest| rest.strip_suffix(".tmp"))
+        .is_some_and(|tag| {
+            tag.len() == TEMP_TAG_LEN
+                && tag
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        })
+}
+
+/// Removes temporary files of earlier writes to `path` that a crash left
+/// behind (older than `min_age`).
+pub(crate) fn remove_stale_temps(path: &Path, min_age: std::time::Duration) {
+    let dir = match path.parent() {
+        Some(d) if !d.as_os_str().is_empty() => d,
+        _ => Path::new("."),
+    };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let candidate = entry.path();
+        if !is_temp_of(path, &candidate) {
+            continue;
+        }
+        // A modification time that is ahead of the clock is an age of zero.
+        let old_enough = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t.elapsed().unwrap_or_default() >= min_age);
+        if old_enough {
+            let _ = std::fs::remove_file(&candidate);
+        }
+    }
+}
+
+/// Creates the file at `path`, which must not exist, for its owner only:
+/// mode `0600` on Unix.
 #[cfg(unix)]
-fn open_private(path: &Path) -> std::io::Result<std::fs::File> {
+fn create_private(path: &Path) -> std::io::Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
     std::fs::OpenOptions::new()
         .write(true)
-        .create(true)
-        .truncate(true)
+        .create_new(true)
         .mode(0o600)
         .open(path)
 }
 
-#[cfg(not(unix))]
-fn open_private(path: &Path) -> std::io::Result<std::fs::File> {
+/// The account this process runs as, as `icacls` names it.
+#[cfg(windows)]
+fn current_user() -> Option<String> {
+    let name = std::env::var("USERNAME").ok().filter(|n| !n.is_empty())?;
+    Some(
+        match std::env::var("USERDOMAIN").ok().filter(|d| !d.is_empty()) {
+            Some(domain) => format!("{domain}\\{name}"),
+            None => name,
+        },
+    )
+}
+
+/// Creates the file at `path`, which must not exist, and restricts it to
+/// its owner while it is still empty: inheritance is removed from its
+/// access control list and the current user is the only entry (with the
+/// system tool `icacls`).
+///
+/// The restriction is best effort: on a file system without access control
+/// lists (a FAT-formatted stick) it cannot be made, and a wallet must still
+/// be saved there. The content of a wallet file is encrypted in any case.
+/// [`is_owner_only`] tells whether a file ended up restricted.
+#[cfg(windows)]
+fn create_private(path: &Path) -> std::io::Result<std::fs::File> {
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?;
+    if let Some(user) = current_user() {
+        let _ = std::process::Command::new("icacls")
+            .arg(path)
+            .arg("/inheritance:r")
+            .arg("/grant:r")
+            .arg(format!("{user}:(F)"))
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    }
+    Ok(file)
+}
+
+#[cfg(not(any(unix, windows)))]
+fn create_private(path: &Path) -> std::io::Result<std::fs::File> {
     std::fs::OpenOptions::new()
         .write(true)
-        .create(true)
-        .truncate(true)
+        .create_new(true)
         .open(path)
+}
+
+/// Whether only the owner of the file at `path` can read it, as far as
+/// this platform lets a program see it: no permission bit for group or
+/// others on Unix; on Windows an access control list without inherited
+/// entries that names nobody but the current user.
+pub fn is_owner_only(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(path).is_ok_and(|m| m.permissions().mode() & 0o077 == 0)
+    }
+    #[cfg(windows)]
+    {
+        let Some(user) = current_user() else {
+            return false;
+        };
+        let Ok(out) = std::process::Command::new("icacls")
+            .arg(path)
+            .stdin(std::process::Stdio::null())
+            .output()
+        else {
+            return false;
+        };
+        if !out.status.success() {
+            return false;
+        }
+        let text = String::from_utf8_lossy(&out.stdout).to_lowercase();
+        let user = user.to_lowercase();
+        // One line per entry, each `account:(rights)`; inherited entries
+        // carry `(I)`.
+        let entries: Vec<&str> = text.lines().filter(|l| l.contains(":(")).collect();
+        entries.len() == 1
+            && entries
+                .iter()
+                .all(|l| l.contains(&format!("{user}:(")) && !l.contains("(i)"))
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = path;
+        false
+    }
 }
 
 /// Makes the rename durable where the platform allows it.
@@ -376,17 +537,18 @@ fn sync_parent(_path: &Path) {}
 
 /// Replaces `path` with `bytes` so that a reader, or the next start after a
 /// crash, sees either the old file or the new one, never a partial write:
-/// the bytes go to a temporary file in the same directory, that file is
-/// flushed to disk, and it is then renamed over `path`.
+/// the bytes go to a new temporary file in the same directory (created for
+/// its owner only, under a random name), that file is flushed to disk, and
+/// it is then renamed over `path`.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     write_atomic_fault(path, bytes, WriteFault::None)
 }
 
 pub(crate) fn write_atomic_fault(path: &Path, bytes: &[u8], fault: WriteFault) -> Result<()> {
-    let tmp = sibling(path, "tmp");
+    let tmp = temp_sibling(path)?;
     let crashed = || std::io::Error::other("injected crash");
     let res = (|| -> std::io::Result<()> {
-        let mut f = open_private(&tmp)?;
+        let mut f = create_private(&tmp)?;
         if fault == WriteFault::AfterPartialWrite {
             f.write_all(bytes.get(..bytes.len() / 2).unwrap_or(bytes))?;
             return Err(crashed());
@@ -402,7 +564,10 @@ pub(crate) fn write_atomic_fault(path: &Path, bytes: &[u8], fault: WriteFault) -
         Ok(())
     })();
     match res {
-        Ok(()) => Ok(()),
+        Ok(()) => {
+            remove_stale_temps(path, STALE_TEMP_AGE);
+            Ok(())
+        }
         Err(e) => {
             // A real crash leaves the temporary file behind; an ordinary
             // failure removes it.
@@ -414,13 +579,34 @@ pub(crate) fn write_atomic_fault(path: &Path, bytes: &[u8], fault: WriteFault) -
     }
 }
 
-/// Writes `bytes` to a new file at `path`, atomically, refusing to replace
-/// an existing file (a backup must never overwrite something).
+/// Writes `bytes` to a new file at `path`, for its owner only, refusing to
+/// replace an existing file (a backup must never overwrite something).
+///
+/// The destination itself is created, exclusively: if a file of that name
+/// exists, or appears at any moment before this call creates it, the call
+/// fails and that file is untouched. No other file is created, written or
+/// removed. If the write fails, the incomplete file this call created is
+/// removed again.
 pub fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
-    if path.exists() {
-        return file_err("the destination exists already");
+    let mut f = match create_private(path) {
+        Ok(f) => f,
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            return file_err("the destination exists already");
+        }
+        Err(e) => return Err(WalletError::File(format!("write: {}", e.kind()))),
+    };
+    let written = f.write_all(bytes).and_then(|()| f.sync_all());
+    drop(f);
+    match written {
+        Ok(()) => {
+            sync_parent(path);
+            Ok(())
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(path);
+            Err(WalletError::File(format!("write: {}", e.kind())))
+        }
     }
-    write_atomic(path, bytes)
 }
 
 #[cfg(test)]
@@ -654,6 +840,14 @@ mod tests {
         );
     }
 
+    fn temps_of(path: &Path) -> Vec<PathBuf> {
+        std::fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| is_temp_of(path, p))
+            .collect()
+    }
+
     #[test]
     fn an_interrupted_write_leaves_the_old_file_intact() {
         let dir = tempfile::tempdir().unwrap();
@@ -665,7 +859,10 @@ mod tests {
             .seal(WALLET_MAGIC, b"new state, longer than the old")
             .unwrap();
 
-        for fault in [WriteFault::AfterPartialWrite, WriteFault::BeforeRename] {
+        for (n, fault) in [WriteFault::AfterPartialWrite, WriteFault::BeforeRename]
+            .into_iter()
+            .enumerate()
+        {
             assert!(matches!(
                 write_atomic_fault(&path, &new, fault),
                 Err(WalletError::File(_))
@@ -675,43 +872,145 @@ mod tests {
             let (_, pt) = FileKey::open_with_password(WALLET_MAGIC, &old, PW).unwrap();
             assert_eq!(&pt[..], b"old state");
             // The crash left its temporary file behind; it is not the wallet.
-            let tmp = sibling(&path, "tmp");
-            assert!(tmp.exists());
+            let temps = temps_of(&path);
+            assert_eq!(temps.len(), n + 1, "{fault:?}");
             if fault == WriteFault::AfterPartialWrite {
-                assert_eq!(std::fs::read(&tmp).unwrap().len(), new.len() / 2);
-                assert!(
-                    FileKey::open_with_password(WALLET_MAGIC, &std::fs::read(&tmp).unwrap(), PW)
-                        .is_err()
-                );
+                let partial = std::fs::read(&temps[0]).unwrap();
+                assert_eq!(partial.len(), new.len() / 2);
+                assert!(FileKey::open_with_password(WALLET_MAGIC, &partial, PW).is_err());
             }
         }
-        // The next save replaces the file and leaves no temporary behind.
+        // The next save replaces the file. What the crashes left behind is
+        // removed once it is old enough not to be a write still running.
         write_atomic(&path, &new).unwrap();
         let (_, pt) =
             FileKey::open_with_password(WALLET_MAGIC, &read_file(&path).unwrap(), PW).unwrap();
         assert_eq!(&pt[..], b"new state, longer than the old");
+        assert_eq!(temps_of(&path).len(), 2, "young temporary files are kept");
+        remove_stale_temps(&path, std::time::Duration::ZERO);
         let names: Vec<_> = std::fs::read_dir(dir.path())
             .unwrap()
             .map(|e| e.unwrap().file_name().into_string().unwrap())
             .collect();
         assert_eq!(names, vec!["w.wallet"]);
-        // An ordinary failure (the temporary name is taken by a directory)
-        // also keeps the old file.
-        std::fs::create_dir(sibling(&path, "tmp")).unwrap();
-        assert!(write_atomic(&path, &old).is_err());
+        // An ordinary failure (the destination is a directory) leaves no
+        // temporary file behind.
+        let blocked = dir.path().join("a-directory");
+        std::fs::create_dir(&blocked).unwrap();
+        assert!(write_atomic(&blocked, &old).is_err());
+        assert!(temps_of(&blocked).is_empty());
         assert_eq!(std::fs::read(&path).unwrap(), new);
+    }
+
+    #[test]
+    fn a_write_touches_no_file_of_another_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("w.wallet");
+        // Files a write must never mistake for its own temporary files.
+        let bystanders = [
+            "w.wallet.tmp",
+            "w.wallet.0123456789abcdef.tmp.bak",
+            "w.wallet.0123456789ABCDEF.tmp",
+            "w.wallet.0123456789abcde.tmp",
+            "x.wallet.0123456789abcdef.tmp",
+        ];
+        for name in bystanders {
+            std::fs::write(dir.path().join(name), name.as_bytes()).unwrap();
+        }
+        write_atomic(&path, b"one").unwrap();
+        write_atomic(&path, b"two").unwrap();
+        remove_stale_temps(&path, std::time::Duration::ZERO);
+        for name in bystanders {
+            assert_eq!(
+                std::fs::read(dir.path().join(name)).unwrap(),
+                name.as_bytes(),
+                "{name}"
+            );
+        }
+        assert_eq!(std::fs::read(&path).unwrap(), b"two");
+        // A real leftover of this file is recognised and removed. (Another
+        // tag than the bystander in capitals: on a file system that ignores
+        // case the two names would be one file.)
+        let leftover = dir.path().join("w.wallet.fedcba9876543210.tmp");
+        std::fs::write(&leftover, b"half a file").unwrap();
+        remove_stale_temps(&path, std::time::Duration::ZERO);
+        assert!(!leftover.exists());
+    }
+
+    #[test]
+    fn files_are_created_for_their_owner_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("w.wallet");
+        write_atomic(&path, b"first").unwrap();
+        assert!(is_owner_only(&path), "after the first write");
+        write_atomic(&path, b"second").unwrap();
+        assert!(is_owner_only(&path), "after a replacement");
+        let backup = dir.path().join("backup.wallet");
+        write_new(&backup, b"copy").unwrap();
+        assert!(is_owner_only(&backup), "a backup");
+        // An ordinary file is not (it inherits on Windows; 0644 on Unix).
+        let plain = dir.path().join("plain.txt");
+        std::fs::write(&plain, b"x").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&plain, std::fs::Permissions::from_mode(0o644)).unwrap();
+        }
+        assert!(!is_owner_only(&plain));
+    }
+
+    #[test]
+    fn a_container_that_could_not_be_read_is_not_written() {
+        let key = FileKey::from_password(PW, Argon2Params::TEST).unwrap();
+        let overhead = WALLET_MAGIC.len() + HEADER_TAIL + aead::TAG_LEN;
+        // One byte too many: refused before any encryption.
+        let too_large = vec![0u8; MAX_FILE_BYTES as usize - overhead + 1];
+        let started = std::time::Instant::now();
+        let e = key.seal(WALLET_MAGIC, &too_large).unwrap_err();
+        assert!(
+            matches!(&e, WalletError::File(m) if m.contains("nothing was written")),
+            "{e}"
+        );
+        assert!(started.elapsed() < std::time::Duration::from_secs(1));
+        // The write limit lies well below the read limit: one byte above it
+        // is refused, and the largest container written opens again.
+        let overhead = overhead as u64;
+        let at_limit = vec![0u8; (MAX_WRITE_BYTES - overhead) as usize];
+        let sealed = key.seal(WALLET_MAGIC, &at_limit).unwrap();
+        assert_eq!(sealed.len() as u64, MAX_WRITE_BYTES);
+        const { assert!(MAX_WRITE_BYTES + 16 * 1024 * 1024 <= MAX_FILE_BYTES) };
+        let (_, opened) = FileKey::open_with_password(WALLET_MAGIC, &sealed, PW).unwrap();
+        assert_eq!(opened.len(), at_limit.len());
+        drop((sealed, opened, at_limit));
+        let above = vec![0u8; (MAX_WRITE_BYTES - overhead + 1) as usize];
+        assert!(key.seal(WALLET_MAGIC, &above).is_err());
+        drop(above);
+        // And `save` leaves the file that is there alone.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("w.wallet");
+        key.save(WALLET_MAGIC, &path, b"small").unwrap();
+        let before = std::fs::read(&path).unwrap();
+        assert!(key.save(WALLET_MAGIC, &path, &too_large).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        assert!(temps_of(&path).is_empty());
     }
 
     #[test]
     fn a_backup_never_overwrites() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("backup.wallet");
+        // A file that only looks like a temporary file of the backup.
+        let neighbour = dir.path().join("backup.wallet.tmp");
+        std::fs::write(&neighbour, b"somebody else's").unwrap();
         write_new(&path, b"first").unwrap();
         assert_eq!(
             write_new(&path, b"second").unwrap_err(),
             WalletError::File("the destination exists already".into())
         );
         assert_eq!(std::fs::read(&path).unwrap(), b"first");
+        assert_eq!(std::fs::read(&neighbour).unwrap(), b"somebody else's");
+        let names: Vec<_> = std::fs::read_dir(dir.path()).unwrap().collect();
+        assert_eq!(names.len(), 2, "no other file was made");
         assert!(matches!(
             read_file(&dir.path().join("missing")),
             Err(WalletError::File(_))

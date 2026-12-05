@@ -6,9 +6,19 @@ use crate::json::Jv;
 /// Every method: its synopsis and what it does.
 pub const METHODS: &[(&str, &str, &str)] = &[
     (
+        "abandontransaction",
+        "abandontransaction \"txid\"",
+        "Forgets an unconfirmed transaction of the wallet and frees its coins. Only when every node the daemon uses answers that it does not know the transaction: one that a node has in its pool or in a block is refused (-5), and so is one whose nodes cannot all be asked (-1). A transaction that was given to the network earlier can still be confirmed through other nodes; a later send with the same request id spends one of its coins, so that the two cannot both be confirmed.",
+    ),
+    (
         "backupwallet",
         "backupwallet \"destination\"",
-        "Writes a copy of the encrypted wallet file to destination, which must not exist. The copy opens with the wallet's passphrase and holds the recovery phrase; with it and the chain the whole wallet can be rebuilt. Works while the wallet is locked.",
+        "Writes a copy of the encrypted wallet file to destination, a new file: the call fails (-4) if anything is there, and no other file is created, changed or removed. With backupdir configured, destination is a file name inside that directory (a path is refused, -8). The copy opens with the wallet's passphrase and holds the recovery phrase and every address made so far; with it and the chain the whole wallet can be rebuilt. Works while the wallet is locked.",
+    ),
+    (
+        "bumpfee",
+        "bumpfee \"txid\" ( {\"fee_rate\":rate} )",
+        "Replaces an unconfirmed transaction of the wallet by one with the same inputs and payments and a higher fee (taken from its change). fee_rate is in QBQ per 1000 bytes; without it, the rate the daemon would pay now and at least the old rate plus the relay minimum; never above maxfeerate. Returns {txid, origfee, fee, errors}. Needs the wallet unlocked.",
     ),
     (
         "combinepsqt",
@@ -48,12 +58,12 @@ pub const METHODS: &[(&str, &str, &str)] = &[
     (
         "gettransaction",
         "gettransaction \"txid\"",
-        "Returns {amount, fee, confirmations, blockhash, blockheight, blocktime, txid, time, timereceived, details, size, inputs, hex}. For a mining reward txid is the id of the payout outpoint and generated is true.",
+        "Returns {amount, fee, confirmations, broadcast, blockhash, blockheight, blocktime, txid, time, timereceived, details, size, inputs, hex}. broadcast is there while a transaction of the wallet is unconfirmed: accepted (a node has it), unknown (no node has said so; the daemon keeps handing it to the nodes; broadcast_detail says what happened) or rejected (a node refused it when it was handed over again; abandon or replace it). For a mining reward txid is the id of the payout outpoint and generated is true.",
     ),
     (
         "getwalletinfo",
         "getwalletinfo",
-        "Returns {walletname, txcount, keypoolsize, unlocked_until, paytxfee, scanning, lastprocessedblock, mode, nodes, ...}.",
+        "Returns {walletname, txcount, keypoolsize, unlocked_until, paytxfee, scanning, lastprocessedblock, mode, nodes, lookahead, addresses: {handed_out, paid_up_to, longest_unpaid_run}, first_scan: {active, waiting_for_keys}, unbroadcast, maxfeerate, warnings, ...}. longest_unpaid_run is the longest run of addresses in a row that were handed out and never paid: a restore from the recovery phrase finds everything only with a lookahead above it.",
     ),
     (
         "help",
@@ -98,7 +108,7 @@ pub const METHODS: &[(&str, &str, &str)] = &[
     (
         "name_register",
         "name_register \"name\" ( \"target\" )",
-        "Registers a Q-ID name: broadcasts the pre-commitment now and the registration by itself once the pre-commitment is old enough. Returns the progress; name_pending shows it later. The wallet must be unlocked at both moments.",
+        "Registers a Q-ID name: broadcasts the pre-commitment now and the registration by itself once the pre-commitment is old enough. target is the address the name will resolve to (the wallet's own owner address by default). The pre-commitment binds it: the registration that follows can only be made for this target, and it can be changed with name_update once the name is registered. Returns the progress; name_pending shows it later (a pre-commitment made by an earlier version, under the rule that did not bind the target, is reported as failed: register again). The wallet must be unlocked at both moments.",
     ),
     (
         "name_renew",
@@ -116,19 +126,24 @@ pub const METHODS: &[(&str, &str, &str)] = &[
         "Changes the address a name of the wallet resolves to. Returns the txid.",
     ),
     (
+        "rescanblockchain",
+        "rescanblockchain ( start_height )",
+        "Scans the chain again from start_height (the wallet's birthday by default), as the first scan after a restore does: until a whole scan ends with a full lookahead of unpaid addresses. Use it after raising lookahead, or after putting back an old copy of the data directory. Returns {start_height, stop_height} at once; getwalletinfo shows the progress, and the lists are incomplete until scanning is false. Nothing is reported as removed because of it.",
+    ),
+    (
         "sendmany",
-        "sendmany \"\" {\"address\":amount,...} ( minconf \"comment\" [\"address\",...] )",
-        "One transaction to several addresses. The fifth parameter lists the addresses the fee is taken from. Returns the txid.",
+        "sendmany \"\" {\"address\":amount,...} ( minconf \"comment\" [\"address\",...] \"request_id\" )",
+        "One transaction to several addresses. The fifth parameter lists the addresses the fee is taken from; the sixth is a request id, as for sendtoaddress. Returns the txid, with the same meaning as for sendtoaddress.",
     ),
     (
         "sendtoaddress",
-        "sendtoaddress \"address\" amount ( \"comment\" \"comment_to\" subtractfeefromamount )",
-        "Sends amount QBQ to an address or a Q-ID name. Returns the txid once a node has taken the fully signed and verified transaction; if the destination was a name, returns {txid, name, address}. Signing takes about two seconds per input.",
+        "sendtoaddress \"address\" amount ( \"comment\" \"comment_to\" subtractfeefromamount \"request_id\" )",
+        "Sends amount QBQ to an address or a Q-ID name. A txid as the answer means: the transaction is recorded on disk with its coins reserved, and the payment is made as far as the daemon can tell. Usually a node has it; if no node said what it did with it (gettransaction shows broadcast: unknown), the daemon keeps asking the nodes by its id and hands it to them again. Never send the payment again after a txid. An error means that nothing is recorded and no node holds a transaction: the coins are free. If the destination was a name, the answer is {txid, name, address}. request_id (1 to 64 printable characters, in the place of Bitcoin Core's replaceable, which is ignored) makes the send safe to repeat: a send with an id that was used returns the transaction made for it and builds nothing; if that one was refused by every node or abandoned, the new one spends one of its coins, so that the two can never both be confirmed. The same id with other destinations or amounts is refused (-8). An id is remembered until its transaction has 10080 confirmations. Signing takes about two seconds per input.",
     ),
     (
         "settxfee",
         "settxfee amount",
-        "Sets the fee rate in QBQ per 1000 bytes until the daemon stops; 0 goes back to the node's estimate.",
+        "Sets the fee rate in QBQ per 1000 bytes until the daemon stops; 0 goes back to the nodes' estimate. The rate set is the rate paid, whatever a node claims its minimum is (a node that wants more refuses the transaction, -26). It must be between the relay minimum (0.00001000) and maxfeerate. Without it the daemon pays the nodes' estimate (the median of their answers) and fails a send (-4) rather than pay more than maxfeerate.",
     ),
     ("stop", "stop", "Stops the daemon in order."),
     (
@@ -190,6 +205,9 @@ mod tests {
             "walletpassphrase",
             "walletlock",
             "backupwallet",
+            "abandontransaction",
+            "bumpfee",
+            "rescanblockchain",
             "getwalletinfo",
             "walletcreatefundedpsqt",
             "walletprocesspsqt",
