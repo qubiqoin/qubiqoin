@@ -180,7 +180,10 @@ The HTTP API is unchanged.
 ### Regression tests
 
 `apps/qubiqoind/tests/node/partition.rs`, run with
-`cargo test --release -p qubiqoind -p qubiqoin-p2p -p qubiqoin-store`. Times
+`cargo test --release -p qubiqoind -p qubiqoin-p2p -p qubiqoin-store`; the
+five long cases (b, c and d) are `#[ignore]`d there and run with
+`cargo test --release -p qubiqoind --test node -- --ignored partition::`, in
+CI by its partition step on Linux. Times
 are from the moment the sides are connected until all four nodes report the
 same tip and the same state digest, on the development machine, with the
 ten tests of the module running on their own (37 seconds in all, most of it

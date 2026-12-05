@@ -6,6 +6,11 @@
 //! side's tip. Honest peers that serve the heavier chain are never banned
 //! for it. A peer whose branch does not carry more work cannot make a node
 //! store it.
+//!
+//! The minimal case of the finding and its control run with every test run;
+//! the longer cases are `#[ignore]`d there and run by the partition step of
+//! CI: `cargo test --release --locked -p qubiqoind --test node -- --ignored
+//! partition::`.
 
 use crate::common::*;
 use crate::sync::RawClient;
@@ -290,6 +295,7 @@ async fn a_heavier_branch_of_much_lower_difficulty_is_adopted() {
 /// (the shape of the Docker run, where the lighter tip stood at 86,375,519)
 /// and with both sides at the same difficulty.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "long: run by the partition step of CI"]
 async fn thirty_two_blocks_against_six_hundred() {
     let r = partition_case(&Case {
         common: 8,
@@ -326,6 +332,7 @@ async fn thirty_two_blocks_against_six_hundred() {
 /// (c) Lighter side 40 own blocks (the first 32 of them fast, so that its
 /// tip difficulty is far above the heavier side's), heavier side 1,200.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "long: run by the partition step of CI"]
 async fn forty_blocks_against_twelve_hundred() {
     let r = partition_case(&Case {
         common: 8,
@@ -350,6 +357,7 @@ async fn forty_blocks_against_twelve_hundred() {
 /// work than its own, so it disconnects 1,001 blocks and connects more
 /// than 1,001 in one step. There is no limit on the depth.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "long: run by the partition step of CI"]
 async fn a_reorganization_deeper_than_a_thousand_blocks() {
     let r = partition_case(&Case {
         common: 8,
@@ -371,6 +379,7 @@ async fn a_reorganization_deeper_than_a_thousand_blocks() {
 /// heavier branch (more than two batches of hashes, proven by its headers)
 /// before it can switch, and then validates and connects it in one step.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "long: run by the partition step of CI"]
 async fn one_reorganization_connects_more_than_a_thousand_blocks() {
     let r = partition_case(&Case {
         common: 8,
@@ -393,6 +402,7 @@ async fn one_reorganization_connects_more_than_a_thousand_blocks() {
 /// side's. The proof by headers and the download run against a branch
 /// that keeps growing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "long: run by the partition step of CI"]
 async fn the_sides_meet_while_the_heavier_one_is_still_mining() {
     let nodes = nodes_with_low_fork(4, 8).await;
     let (l1, l2, h1, h2) = (&nodes[0], &nodes[1], &nodes[2], &nodes[3]);

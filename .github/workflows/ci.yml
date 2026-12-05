@@ -247,6 +247,18 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo sysctl -w net.ipv4.ip_local_port_range="49152 65535"
 
+      # TEMP and TMP point to C: on the Windows runner, its slow system disk;
+      # the chain databases of the tests in temporary directories made the
+      # store's unit tests take 18 minutes there (26 seconds on Linux), and
+      # the minimal partition test 11 minutes. RUNNER_TEMP is on D:, the
+      # runner's local disk, as is the workspace.
+      - name: Temporary files on the local disk (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+
       - name: Format
         run: cargo fmt --all --check
 
@@ -262,6 +274,14 @@ jobs:
       # optimised, and the consensus tests sign many.
       - name: Tests
         run: cargo test --release --locked --no-fail-fast ${{ matrix.scope }}
+
+      # The long partition cases of finding QBQ-N-1 (up to 2,000 blocks mined
+      # by four in-process nodes) are #[ignore]d in the run above; the
+      # minimal case and its control are not. They run here, on Linux.
+      - name: Long partition tests (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 30
+        run: cargo test --release --locked -p qubiqoind --test node -- --ignored partition::
 
       # The updater's end-to-end tests need a key to sign test releases with.
       # They are behind a feature that replaces the trust root with a public

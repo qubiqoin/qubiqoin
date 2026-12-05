@@ -257,7 +257,12 @@ pending shares only to a peer on its own chain within the window.
 ## 9. Tests
 
 `cargo test --release -p qubiqoind --test node partition::` (in-process
-nodes over real TCP on the loopback interface, development network):
+nodes over real TCP on the loopback interface, development network). The
+five long cases (`thirty_two_blocks_against_six_hundred`,
+`forty_blocks_against_twelve_hundred`, the two of more than 1,000 blocks and
+`the_sides_meet_while_the_heavier_one_is_still_mining`) are `#[ignore]`d in
+that run; `-- --ignored partition::` runs them, as the partition step of CI
+does on Linux. The minimal case and its control run on every platform.
 
 | Test | What it shows |
 |---|---|
