@@ -19,7 +19,7 @@ use crate::chain::retire_foreign_chain;
 use crate::error::ChainError;
 use crate::tables::BLOCKS;
 use crate::types::*;
-use crate::{Chain, StoreError};
+use crate::Chain;
 use qubiqoin_core::mmr::{self, MmrNode};
 use qubiqoin_core::reward::{Account, Payout};
 use qubiqoin_core::{Block, CoreError, Hash32, Network, consensus};

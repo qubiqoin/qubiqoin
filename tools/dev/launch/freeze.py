@@ -353,6 +353,8 @@ fn the_default_gap_limit_is_20() {
         Err(StoreError::Config(_))
     ));
 """, "", "store: mainnet has no genesis")
+    tr.replace("crates/qubiqoin-store/src/tests/upstream.rs", "use crate::{Chain, StoreError};",
+               "use crate::Chain;", "store: StoreError no longer used")
     tr.replace("crates/qubiqoin-client/src/source.rs", """        // Mainnet has no genesis block yet.
         assert!(NodeSource::remote(Network::Mainnet, &one("http://127.0.0.1:9")).is_err());
 """, "", "client: mainnet has no genesis")
