@@ -62,7 +62,7 @@ error of `POST /v1/tx`, and part of the message of `sendrawtransaction`.
 | `MIN_RELAY_FEE_PER_KB` | 1,000 qubit per 1,000 bytes | least fee rate relayed and mined |
 | `SINGLE_SIGNER_INPUT_BYTES` | 37,156 bytes | what one single-signer input adds to a transaction |
 | `DUST_THRESHOLD` | 111,468 qubit | least value of a PAY output |
-| `MAX_POOL_BYTES` | 268,435,456 bytes (256 MiB) | transactions held |
+| `MAX_POOL_BYTES` | 1,073,741,824 bytes (1 GiB; `--max-mempool`) | transactions held |
 | `EXPIRY_SECS` | 259,200 s (72 hours) | age at which a transaction is dropped |
 | `MAX_CHAIN_DEPTH` | 8 | longest chain of unconfirmed transactions |
 | `MAX_REPLACED` | 100 | transactions one replacement may evict |
@@ -112,7 +112,7 @@ name, not value, and commonly hold a small amount; DATA outputs hold none
 and never enter the unspent-output set. Consensus allows an output value of
 zero.
 
-### 3.3 Pool size: 256 MiB, lowest fee rate evicted first
+### 3.3 Pool size: 1 GiB, lowest fee rate evicted first
 
 When the pool holds more than `MAX_POOL_BYTES` of transactions, the entry
 with the lowest fee rate is removed together with everything that builds on
@@ -120,9 +120,13 @@ it, until the pool fits. Among equal rates the newest goes first. A new
 transaction that would itself be the one evicted is refused.
 
 Rationale. The pool must be bounded or it is a memory exhaustion attack.
-256 MiB is upstream's bound and holds about 64 full blocks, a little over
-an hour of backlog; a deeper backlog is better expressed as a rising fee
-than as memory. Evicting by fee rate keeps what miners would choose first.
+An ordinary transaction is about 37,250 bytes, so upstream's 256 MiB held
+only about 7,200 of them, a little over an hour of full blocks. 1 GiB holds
+about 28,800, four hours; a deeper backlog is better expressed as a rising
+fee than as memory. Evicting by fee rate keeps what miners would choose
+first. `--max-mempool <MiB>` (64 to 16384, environment `QUBIQOIN_MAX_MEMPOOL`)
+sets another bound, lower for a small computer, higher for a node that
+serves an exchange; `getmempoolinfo` reports it as `maxmempool`.
 
 ### 3.4 Expiry: 72 hours
 

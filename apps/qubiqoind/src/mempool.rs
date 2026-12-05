@@ -27,8 +27,12 @@ pub const SINGLE_SIGNER_INPUT_BYTES: u64 = 36 + 2 + 37 + 3 + 37_078;
 /// A PAY output below this value is dust: three times what spending it costs
 /// at the minimum relay fee.
 pub const DUST_THRESHOLD: u64 = 3 * SINGLE_SIGNER_INPUT_BYTES * MIN_RELAY_FEE_PER_KB / 1_000;
-/// Bytes of transactions the pool holds at most.
-pub const MAX_POOL_BYTES: usize = 256 * 1024 * 1024;
+/// Bytes of transactions the pool holds at most, unless `--max-mempool`
+/// says otherwise: about 28,000 ordinary transactions, four hours of full
+/// blocks.
+pub const MAX_POOL_BYTES: usize = 1024 * 1024 * 1024;
+/// The smallest and largest `--max-mempool`, in MiB.
+pub const POOL_MIB_RANGE: std::ops::RangeInclusive<u64> = 64..=16_384;
 /// A transaction older than this is dropped.
 pub const EXPIRY_SECS: u64 = 72 * 3600;
 /// Longest chain of unconfirmed transactions (the transaction included).

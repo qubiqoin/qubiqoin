@@ -121,6 +121,10 @@ pub struct Args {
     /// for the project's own nodes. A halted release stays halted
     #[arg(long, env = "QUBIQOIN_UPDATE_FIRST")]
     pub update_first: bool,
+    /// MiB of unconfirmed transactions the node keeps (64 to 16384); when it is full the
+    /// lowest fee rate is dropped first
+    #[arg(long, default_value_t = (crate::mempool::MAX_POOL_BYTES >> 20) as u64, env = "QUBIQOIN_MAX_MEMPOOL")]
+    pub max_mempool: u64,
     #[command(subcommand)]
     pub command: Option<Command>,
 }
@@ -153,6 +157,8 @@ pub enum ArgError {
     LogLevel(String),
     #[error("{0}")]
     UpdateInterval(String),
+    #[error("--max-mempool {0} is outside 64 to 16384 MiB")]
+    MaxMempool(u64),
     #[error("{0}")]
     Refused(#[from] StartError),
 }
@@ -181,7 +187,11 @@ pub fn config(a: &Args) -> Result<NodeConfig, ArgError> {
     };
     log_level(&a.log_level)?;
     crate::selfupdate::parse_interval(&a.update_interval).map_err(ArgError::UpdateInterval)?;
+    if !crate::mempool::POOL_MIB_RANGE.contains(&a.max_mempool) {
+        return Err(ArgError::MaxMempool(a.max_mempool));
+    }
     let mut cfg = NodeConfig::new(network);
+    cfg.options.policy.max_pool_bytes = (a.max_mempool << 20) as usize;
     cfg.data_dir = Some(
         a.data_dir
             .clone()
@@ -575,6 +585,20 @@ mod tests {
         assert!(
             Args::try_parse_from(["qubiqoind", "--trusted-proxy", "proxy.example.org"]).is_err()
         );
+    }
+
+    #[test]
+    fn the_pool_holds_1_gib_unless_told_otherwise() {
+        let c = config(&args(&["--network", "devnet"])).unwrap();
+        assert_eq!(c.options.policy.max_pool_bytes, 1 << 30);
+        let c = config(&args(&["--network", "devnet", "--max-mempool", "300"])).unwrap();
+        assert_eq!(c.options.policy.max_pool_bytes, 300 << 20);
+        for refused in ["63", "16385"] {
+            assert!(matches!(
+                config(&args(&["--network", "devnet", "--max-mempool", refused])),
+                Err(ArgError::MaxMempool(_))
+            ));
+        }
     }
 
     #[test]

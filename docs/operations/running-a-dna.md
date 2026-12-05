@@ -447,6 +447,15 @@ $ docker run --rm --network none --entrypoint ls -v qbq-sig-b:/d:ro qbq-qubiqoin
   file. Putting a `.retired` file back by hand was **NOT RUN**. The .deb
   avoids all this by using one directory per network.
 
+## Memory for unconfirmed transactions
+
+The node keeps up to 1 GiB of unconfirmed transactions (about 28,800
+ordinary ones, four hours of full blocks); when it is full, the lowest fee
+rate is dropped first and the sender's wallet hands its transaction to the
+nodes again later. `--max-mempool <MiB>` (64 to 16384; `QUBIQOIN_MAX_MEMPOOL`)
+sets another bound: 300 on a computer with little memory, more on a node
+that serves an exchange. It is memory only, used as the pool fills.
+
 ## Modes: full, archive, pruned
 
 `--mode full` (the default), `--mode archive`, or `--mode pruned`
