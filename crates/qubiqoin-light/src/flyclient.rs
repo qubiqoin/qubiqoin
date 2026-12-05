@@ -292,7 +292,10 @@ pub fn verify_flyclient(
                     h.height
                 ));
             }
-            if (complete || history.len() > WINDOW)
+            // Rule A reads the parent and the grandparent only; three
+            // known headers before this one (so it is at height 3 or above)
+            // are enough (audit finding QBQ-A2-6).
+            if (complete || history.len() >= 3)
                 && h.difficulty != expected_difficulty(params, &history)
             {
                 return bad(format!(

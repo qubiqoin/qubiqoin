@@ -414,6 +414,9 @@ pub struct Node {
     /// Our own transactions in the stem phase: (txid, first seen).
     stem: Mutex<Vec<(Hash32, Instant)>>,
     orphans: Mutex<Orphans>,
+    /// Blocks that were too early for this node's clock, offered again when
+    /// it admits them (QBQ-A2-3, [`crate::early`]).
+    pub(crate) early: Mutex<crate::early::EarlyBlocks>,
     /// Per peer: its requests' turn (one served at a time, in order).
     serving: Mutex<HashMap<PeerId, Turn>>,
     /// Per peer and kind of message: (tokens, last refill).
@@ -530,6 +533,7 @@ impl Node {
             header_stats: Mutex::new(Default::default()),
             stem: Mutex::new(Vec::new()),
             orphans: Mutex::new(Orphans::default()),
+            early: Mutex::new(crate::early::EarlyBlocks::default()),
             serving: Mutex::new(HashMap::new()),
             asks: Mutex::new(HashMap::new()),
             useless: Mutex::new(HashMap::new()),
@@ -910,6 +914,33 @@ impl Node {
     pub fn refresh_stats(&self) {
         let (chain, stats) = (self.chain.clone(), self.stats.clone());
         tokio::task::spawn_blocking(move || stats.lock().refresh(&*chain));
+    }
+
+    /// Runs until [`Node::stop`]: once a second, offers again the kept blocks
+    /// that this node's clock now admits ([`crate::early`]).
+    pub async fn early_blocks(self: Arc<Self>) {
+        loop {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            if self.stopping() {
+                return;
+            }
+            self.retry_early_blocks().await;
+        }
+    }
+
+    /// How many too-early blocks are kept.
+    pub fn early_len(&self) -> usize {
+        self.early.lock().len()
+    }
+
+    /// Offers again every kept block that is due now. A retried block is
+    /// handled as one this node asked for: it was found valid but for its
+    /// time, and is never held against the peer that sent it.
+    pub async fn retry_early_blocks(self: &Arc<Self>) {
+        let due = self.early.lock().take_due(self.now());
+        for (block, from, size) in due {
+            self.block_from(from, block, size, true).await;
+        }
     }
 
     /// Runs until [`Node::stop`]: sync retries, the fluff phase of local
@@ -1555,9 +1586,16 @@ impl Node {
                     }
                 }
                 // Too early for this node's clock: not the peer's fault, and
-                // the block is not remembered as invalid.
+                // the block is not remembered as invalid. It is kept and
+                // offered again when the clock admits it (QBQ-A2-3).
                 Err(ChainError::Invalid(CoreError::Future)) => {
                     self.net.report(from, Report::TooEarly);
+                    let now = self.now();
+                    if self.early.lock().add(block, from, size, now) {
+                        tracing::debug!(
+                            "peer {from}: block {height} is dated ahead of this clock; kept until it is due"
+                        );
+                    }
                 }
                 Err(e) if e.is_local() => {
                     tracing::error!("storage error: {e}");

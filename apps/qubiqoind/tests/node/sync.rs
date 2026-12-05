@@ -548,6 +548,45 @@ async fn an_early_block_is_not_held_against_the_peer() {
     other.stop().await;
 }
 
+/// QBQ-A2-3: a block that is valid but dated too far ahead of this node's
+/// clock is kept and connected as soon as the clock admits it, although the
+/// peer that sent it never sends it again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_early_block_is_kept_and_connected_when_it_is_due() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    let offset = std::sync::Arc::new(AtomicU64::new(0));
+    let base = clock();
+    let o = offset.clone();
+    let mut cfg = config();
+    cfg.options.clock =
+        std::sync::Arc::new(move || base().saturating_sub(o.load(Ordering::SeqCst)));
+    let a = start(cfg).await;
+    load_base(&a).await;
+    let other = node_with_base().await;
+    let block = mine(&other, 0, 1).await.remove(0);
+    other.stop().await;
+
+    // a's clock is 10 seconds short of admitting the block.
+    let now = (a.node.options.clock)();
+    offset.store(now - (block.header.timestamp - 310), Ordering::SeqCst);
+    let port = 45_995u16;
+    let mut client = RawClient::ready(a.p2p_addr.unwrap(), port).await;
+    client.send(&Message::Block(block.to_bytes())).await;
+    wait_for("the early block to be kept", 10, || a.node.early_len() == 1).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(tip(&a).0, BASE_HEIGHT, "not before it is due");
+    // The clock comes to the block's time; nobody sends it again.
+    offset.fetch_sub(10, Ordering::SeqCst);
+    wait_for("the kept block to be connected", 10, || {
+        tip(&a).0 == BASE_HEIGHT + 1
+    })
+    .await;
+    assert_eq!(tip(&a).1, block.hash());
+    assert_eq!(a.node.early_len(), 0);
+    assert!(!client.closed_within(Duration::from_millis(200)).await);
+    a.stop().await;
+}
+
 /// A tip that does not move is reported to the connection manager, which
 /// then looks for other peers; a new block clears the suspicion. Nothing is
 /// banned or dropped for it.

@@ -33,6 +33,7 @@ pub mod api;
 pub mod cache;
 pub mod chain;
 pub mod cli;
+pub mod early;
 pub mod geo;
 pub mod guard;
 pub mod headersync;

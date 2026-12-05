@@ -341,6 +341,7 @@ pub async fn start(cfg: NodeConfig) -> Result<Running, StartError> {
 
     let mut tasks = Vec::new();
     tasks.push(tokio::spawn(node.clone().housekeeping()));
+    tasks.push(tokio::spawn(node.clone().early_blocks()));
     // Only for a node listening on this computer's network address (all of
     // them, or one), never on loopback: nobody outside could reach it there.
     if cfg.portmap

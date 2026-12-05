@@ -29,10 +29,14 @@
 //!   only the headers that are new.
 //! * A header that breaks a rule is invalid data and is scored as such.
 //!
-//! Headers are taken only in answer to a question of this node, and a
-//! header in an epoch far from the tip is checked only within the budget of
-//! `crate::powgate` (a branch that spans several epochs is proven one epoch
-//! per half minute at worst).
+//! Headers are taken only in answer to a question of this node. The first
+//! new header of a proof, whose parent this node stores, is checked within
+//! the budget of `crate::powgate` when it is in an epoch far from the tip;
+//! the later headers of the same proof have their parents only in the proof
+//! session, so the gate lets them through (audit finding QBQ-A2-5). That is
+//! no amplification: each of them is linked, has the height and the
+//! difficulty of rule A checked before its proof of work, and reaching
+//! another epoch takes 16,384 consecutive headers with valid proof of work.
 //!
 //! Bounds: one proof at a time; at most [`MAX_CANDIDATE_HEADERS`] headers
 //! (32 bytes of memory each) in one proof; one question per peer per
