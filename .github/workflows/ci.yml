@@ -281,7 +281,8 @@ jobs:
       - name: Long partition tests (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 30
-        run: cargo test --release --locked -p qubiqoind --test node -- --ignored partition::
+        run: |
+          cargo test --release --locked -p qubiqoind --test node -- --ignored partition::
 
       # The updater's end-to-end tests need a key to sign test releases with.
       # They are behind a feature that replaces the trust root with a public
