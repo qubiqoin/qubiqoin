@@ -62,7 +62,7 @@ The release tool is part of the repository and is built from source. See [buildi
 
 - A download link that is not on the download page of qubiqoin.org.
 - A "new version" announced by a message, an advertisement or a stranger.
-- A file for macOS or iOS. Those are not released: coming soon is all that is true.
+- A file for macOS or iOS, or a desktop wallet for Linux. None of those is released.
 - A checksum that differs in even one character.
 - A site that looks like this one at a slightly different address.
 - Anyone asking for your recovery phrase "to verify your wallet".

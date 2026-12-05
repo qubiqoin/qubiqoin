@@ -74,7 +74,8 @@ import md            # noqa: E402
 import pages as P    # noqa: E402
 import release as R  # noqa: E402
 import seo           # noqa: E402
-from icons import ic  # noqa: E402
+import walletpage    # noqa: E402
+from icons import ic, os_logo  # noqa: E402
 
 REPO_ROOT = ROOT.parent
 DESIGN = REPO_ROOT / "design" / "assets"
@@ -93,7 +94,7 @@ DESIGN_REQUIRED = ["tokens.css", "fx.css", "fx.js", "theme-init.js", "loader/qbq
 NO_RELEASE_NOTE = ('<p><b>Today none of this can be downloaded.</b> No release has been signed, so this page offers no file for any platform. The Linux packages and the container image are still being built and checked; their page says what exists: <a href="/docs/install/linux-packages-and-docker/">Linux packages and Docker</a>. The DNA software, the miner, the command-line wallet and the wallet daemon can be built from the source code: <a href="/docs/developers/build-and-test/">building from source</a>.</p>')
 
 PLATFORMS = R.OS_NAMES
-SOON = ["macOS", "iOS"]
+SOON = [("Desktop wallet for Linux", "Planned"), ("macOS", "Planned"), ("iOS", "Coming soon")]
 
 def fail(message):
     raise SystemExit("build: " + message)
@@ -181,9 +182,9 @@ def size_text(n):
 
 def downloads_html(release):
     e = html.escape
-    soon = "".join(f'<li class="dl-soon"><span class="dl-os">{e(name)}</span><span class="pill">Coming soon</span></li>' for name in SOON)
+    soon = "".join(f'<li class="dl-soon"><span class="dl-os">{e(name)}</span><span class="pill">{e(state)}</span></li>' for name, state in SOON)
     if not release:
-        rows = "".join(f'<li><span class="dl-os">{e(name)}</span><span class="pill">Not published yet</span></li>' for name in PLATFORMS.values())
+        rows = "".join(f'<li><span class="dl-os">{os_logo(key)}{e(name)}</span><span class="pill">Not published yet</span></li>' for key, name in PLATFORMS.items())
         return ('<div class="notice warn" role="status">' + ic("info") +
                 '<div><b>No release has been published yet.</b> There is no file to download. When the first release is '
                 'published, this page lists every file from the signed release manifest with its checksums.</div></div>'
@@ -203,7 +204,7 @@ def downloads_html(release):
                    'working correctly with the network.</div></div>')
     for key, name in PLATFORMS.items():
         files = [a for a in release["assets"] if R.PLATFORMS[a["platform"]][0] == key]
-        out.append(f'<section class="glass dl-card" aria-labelledby="dl-{key}"><h2 class="t-h3" id="dl-{key}">{e(name)}</h2>')
+        out.append(f'<section class="glass dl-card" aria-labelledby="dl-{key}"><h2 class="t-h3 dl-os-h" id="dl-{key}">{os_logo(key)}{e(name)}</h2>')
         if not files:
             out.append('<p class="muted">No file for this platform in this release.</p>')
         for a in files:
@@ -270,7 +271,6 @@ class Build:
         com, org = self.site_base(site, "com"), self.site_base(site, "org")
         return {"com": com, "org": org, "repo": P.REPO, "upstream": P.UPSTREAM, "founder": P.FOUNDER, "api": self.api,
                 "com_host": "qubiqoin.com", "org_host": "qubiqoin.org",
-                "price_card": self.price_card(com, "compact"), "price_card_full": self.price_card(com, "full"),
                 "net_card": self.net_card(com), "steps": self.steps(com, org), "coin": self.coin(), "compare": self.compare(),
                 "search_card": self.search_card(com), "net_strip": self.net_strip(com), "release_state": self.release_state(org),
                 "economics": org + "/docs/mining/reward-economics/"}
@@ -321,22 +321,8 @@ class Build:
                 f'<tbody>{body}</tbody></table></div>')
 
     # ---- components shared by both landing pages. This markup is what a visitor without
-    # script sees, so it states only what is true without any data; price.js and site.js
+    # script sees, so it states only what is true without any data; site.js and home.js
     # replace it with the live state.
-
-    def price_card(self, com, size):
-        if self.launched:
-            pill, cls, main, sub, note = ("Unavailable", "", "Market data unavailable", "The market could not be read.",
-                                          "No price is shown rather than an old or invented one.")
-        else:
-            pill, cls, main, sub, note = ("Pre-launch", " info", "Price forming", "No verified trades yet.",
-                                          "Pre-launch: the network has not launched, so no trade can exist. A reference price "
-                                          "appears only after enough verified BTC/QBQ swaps.")
-        link = "" if size == "full" else f'<a class="pc-link" href="{com}/market/">Open the market</a>'
-        return (f'<section class="glass price-card" data-price-card data-size="{size}" data-state="{"unavailable" if self.launched else "forming"}" aria-label="QBQ price">'
-                '<div class="card-head"><h2 class="t-label">QBQ price <span class="pc-src">internal market, BTC/QBQ</span></h2>'
-                f'<span class="pill{cls}">{pill}</span></div>'
-                f'<p class="pc-main pc-words">{main}</p><p class="pc-sub">{sub}</p><p class="t-caption pc-note">{note}</p>{link}</section>')
 
     def net_card(self, com):
         pill = "Unavailable" if self.launched else "Pre-launch"
@@ -397,9 +383,10 @@ class Build:
                 'manifest, so until the first release it shows none. The programs can be built from the source code today.</p>')
 
     def steps(self, com, org):
-        first = ("Get the desktop wallet for Windows or Linux from the download page. Every file is listed with its checksum."
+        first = ("Get the desktop wallet for Windows from the download page. Every file is listed with its checksum. "
+                 "Linux gets the DNA and the miner; a Linux desktop wallet is planned."
                  if self.release else
-                 "The desktop wallet for Windows and Linux. No release has been published yet; the download page lists files only when one is.")
+                 "The desktop wallet for Windows. No release has been published yet; the download page lists files only when one is.")
         return ('<ol class="steps">'
                 f'<li class="glass"><h3 class="t-h3">Download the wallet</h3><p>{first}</p><a class="more" href="{org}/download/">Go to downloads{ic("arrow")}</a></li>'
                 '<li class="glass"><h3 class="t-h3">Create and back up your wallet</h3><p>Your keys are made on your device. Write the recovery phrase on paper: '
@@ -436,6 +423,8 @@ class Build:
             name = m.group(1)
             if name.startswith("ic:"):
                 return ic(name[3:])
+            if name.startswith("os:"):
+                return os_logo(name[3:])
             if name.startswith("diagram:"):
                 return diagrams.render(name[8:], self.docs.c)
             if name.startswith("spec:"):
@@ -580,6 +569,8 @@ class Build:
             extra["brand_files"] = self.brand_html()
         if "{{downloads}}" in text:
             extra["downloads"] = downloads_html(self.release)
+        if "{{wallet_downloads}}" in text:
+            extra.update(walletpage.blocks(self.release, self.docs.c, size_text))
         if "{{docs_index}}" in text:
             extra["docs_index"] = self.docs.hub(site)
         if "{{no_release_note}}" in text:
@@ -593,7 +584,8 @@ class Build:
     def lastmod(self, page):
         src = page["src"]
         if not page["doc"]:
-            files = [ROOT / "pages" / src] + ([ROOT / "faq.py"] if page["key"] == "faq" else []) + ([ROOT / "docsmap.py"] if page["key"] == "docs" else [])
+            files = ([ROOT / "pages" / src] + ([ROOT / "faq.py"] if page["key"] == "faq" else []) + ([ROOT / "docsmap.py"] if page["key"] == "docs" else [])
+                     + ([ROOT / "walletpage.py"] if page["key"] == "wallet" else []))
         elif src.startswith("@spec:") or src == "@protocol-index":
             files = [docsite.SPEC_MD]
         elif src.startswith("@api:"):

@@ -46,7 +46,7 @@ DNA is what QUBIQOIN Network calls a node. Before launch no live input exists. T
 - The payout queue and maturity. The calculator says what you would be credited, not when you can spend it. See [eligibility, payout queue and maturity]({{doc:mining-timeline}}).
 - Hardware faults, downtime, and the time spent building the dataset at each epoch.
 - The halving, if one falls inside the period. The next halving height is shown.
-- The value of QBQ. An amount in another currency appears only when the internal market has a reference price backed by enough verified trades, and it is the price now, not a forecast.
+- The value of QBQ. Every amount is in QBQ; the calculator shows no amount in another currency, because these sites show no price.
 
 ## Electricity
 

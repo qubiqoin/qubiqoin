@@ -67,6 +67,29 @@ ICONS = {
 
 SPRITE_PATH = "/s/icons.svg"
 
+# The platforms of a release, as simple filled glyphs that are recognisable at 20 to 32 px:
+# the four panes of Windows, a penguin for Linux, a honeycomb for Hive OS. They are written
+# inline into the page (filled with currentColor, so they follow the theme), not into the
+# sprite: the sprite holds line icons only.
+OS_LOGOS = {
+    "windows": '<path d="M3 3h8.4v8.4H3zM12.6 3H21v8.4h-8.4zM3 12.6h8.4V21H3zM12.6 12.6H21V21h-8.4z"/>',
+    "linux": ('<path fill-rule="evenodd" d="M12 2.2c-2.4 0-3.9 1.9-3.9 4.4 0 1.3.3 2.2-.4 3.4-.9 1.5-2.6 3.4-2.6 6.2 0 1.1.3 2 .8 2.7.9 1.2 '
+              '2.9 1.9 6.1 1.9s5.2-.7 6.1-1.9c.5-.7.8-1.6.8-2.7 0-2.8-1.7-4.7-2.6-6.2-.7-1.2-.4-2.1-.4-3.4 0-2.5-1.5-4.4-3.9-4.4Zm-1.4 3.3a.9.9 0 1 0 '
+              '0 1.8.9.9 0 0 0 0-1.8Zm2.8 0a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8Zm-2.5 2.7h2.2L12 9.5ZM12 10.4c-1.9 0-3.3 2.2-3.3 5 0 2.4 1.3 3.9 3.3 3.9s3.3-1.5 '
+              '3.3-3.9c0-2.8-1.4-5-3.3-5Z"/>'
+              '<path d="M4.9 19.8c.3-1 1.6-1.5 2.9-1.1 1.2.4 2 1.4 1.7 2.3-.3.9-1.6 1.3-2.9.9-1.2-.4-2-1.3-1.7-2.1ZM19.1 19.8c-.3-1-1.6-1.5-2.9-1.1-1.2.4-2 '
+              '1.4-1.7 2.3.3.9 1.6 1.3 2.9.9 1.2-.4 2-1.3 1.7-2.1Z"/>'),
+    "hiveos": ('<path d="M8.06 4.59 11.52 6.59v4L8.06 12.59 4.6 10.59v-4ZM15.94 4.59l3.46 2v4l-3.46 2-3.46-2v-4ZM12 11.41l3.46 2v4L12 19.41l-3.46-2v-4Z"/>'),
+}
+
+
+def os_logo(name, cls="os-logo"):
+    """The logo of a platform as an inline SVG. Decorative: the platform's name is always
+    written next to it."""
+    if name not in OS_LOGOS:
+        raise KeyError(f"unknown platform logo: {name}")
+    return f'<svg class="{cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{OS_LOGOS[name]}</svg>'
+
 
 def ic(name, cls="ic"):
     if name not in ICONS:

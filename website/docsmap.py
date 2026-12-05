@@ -201,8 +201,8 @@ COLLECTIONS = [
            "Any two of three parties decide where the coins go."),
          D("c-htlc", "/docs/contracts/htlc/", "tx/htlc.md", "Hash timelock (HTLC)", "Template: hash time-locked contract",
            "QUBIQOIN HTLC Policy: Hash Lock Claim and Timed Refund",
-           "The HTLC template used for BTC/QBQ atomic swaps: a claim branch with a SHA-256 hash lock and a refund branch after "
-           "a height. Structure, sizes, the public preimage and the race after the timeout.",
+           "The HTLC template of QScript v1, built for atomic swaps with bitcoin: a claim branch with a SHA-256 hash lock and a "
+           "refund branch after a height. Structure, sizes, the public preimage, the race after the timeout, and what the released programs do.",
            "Claim with a secret, or refund after a timeout. The building block of atomic swaps with bitcoin."),
          D("c-limits", "/docs/contracts/limits/", "tx/qscript-limits.md", "What QScript cannot do", "What QScript v1 deliberately cannot do",
            "What QScript v1 Cannot Do: No Loops, State or Covenants",
@@ -248,11 +248,6 @@ COLLECTIONS = [
            "What must be true before coins are sent to a Q-ID: the record is active on a verified chain, the resolved "
            "address is shown and stored, and a name is never resolved through an unverified server.",
            "A name is a pointer that its owner can move. Resolve it at the moment of payment, against a chain you verified."),
-         D("qid-market", "/docs/q-id/market/", "qid/market.md", "Name market and its limits", "The name market and its limits",
-           "Q-ID Name Market: Relay Between DNA and What Is Not Enforced",
-           "How Q-ID listings and offers travel between DNA as partially signed transactions, the relay limits, and what "
-           "consensus does not provide: no auction, no order book, no guarantee a listing is seen.",
-           "Listings are relayed, not recorded. Only a completed sale is on chain."),
          D("qid-rpc", "/docs/q-id/rpc/", "qid/rpc.md", "RPC for names", "RPC and REST for names",
            "Q-ID RPC and REST Methods: Resolve, Register, Update, Renew",
            "The name interfaces of the DNA and the wallet daemon: REST lookups, name_resolve, name_info, name_history, "
@@ -569,12 +564,12 @@ COLLECTIONS = [
          D("api", "/docs/api/", "@api:overview", "API overview", "API reference: DNA (full node) and wallet daemon",
            "QUBIQOIN API Reference: DNA (Full Node) REST and JSON-RPC",
            "The version 1 API contract of the QUBIQOIN DNA (full node) and wallet daemon: conventions, units, errors, "
-           "pagination, capabilities, default binds and the relay of name-market messages.",
+           "pagination, capabilities, default binds, limits and the public mode.",
            "Conventions that hold for every endpoint, rendered from docs/spec/api.md. The specification is a draft."),
          D("api-rest", "/docs/api/rest/", "@api:rest", "REST reference", "REST reference of the DNA (full node)",
            "QUBIQOIN REST API: Every /v1 Endpoint of the DNA (Full Node)",
-           "One section per REST endpoint of the QUBIQOIN DNA (full node): chain, addresses, Q-ID names, mining, network and "
-           "the swap board routes, with the fields each one returns.",
+           "One section per REST endpoint of the QUBIQOIN DNA (full node): chain, addresses, Q-ID names, mining and network, "
+           "with the fields each one returns.",
            "Every /v1 endpoint with its result, grouped as in the API contract."),
          D("api-rpc", "/docs/api/json-rpc/", "@api:rpc", "JSON-RPC reference", "JSON-RPC reference: DNA (full node) and wallet daemon",
            "QUBIQOIN JSON-RPC: Bitcoin-Core-Style DNA and Wallet Methods",

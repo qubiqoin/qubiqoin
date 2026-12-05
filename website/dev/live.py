@@ -240,14 +240,14 @@ class Run:
                     "return { state: c.getAttribute('data-state'), height: g('height'), hashrate: g('hashrate'), block_time: g('block_time'), issued: g('issued'), "
                     "pill: c.querySelector('[data-net-state]').textContent, note: c.querySelector('[data-net-note]').textContent, "
                     "status: document.querySelector('[data-net-status-text]').textContent, band: (document.querySelector('.prelaunch-band') || {innerText: ''}).innerText, "
-                    "cls: document.documentElement.className, price: document.querySelector('[data-price-card]').innerText }; })()")
+                    "cls: document.documentElement.className, price: !!document.querySelector('[data-price-card]') }; })()")
         heights = {n(info["height"]), n(info["height"] - 1), n(info["height"] + 1)}
         ok = (card["state"] in ("ok", "stale") and card["height"] in heights and "QBQ" in card["issued"] and "H/s" in card["hashrate"]
               and card["pill"] in ("Devnet", "Stale") and ("Devnet" in card["status"] or "Stale" in card["status"]))
         ok = ok and ("development network" in card["band"] or "Devnet data" in card["band"]) and "has not launched" in card["band"] and "has-data" in card["cls"] and "is-live" not in card["cls"]
-        ok = ok and "Price forming" in card["price"] and "swap board is not available" in card["price"]
+        ok = ok and not card["price"]
         self.check(f"{label}: live figures (height, hashrate, block time, issued) and the devnet label",
-                   ok, f"height {card['height']}, {card['hashrate']}, block time {card['block_time']}, issued {card['issued']}; header pill \"{card['status']}\"; price card: Price forming, no swap board")
+                   ok, f"height {card['height']}, {card['hashrate']}, block time {card['block_time']}, issued {card['issued']}; header pill \"{card['status']}\"; no price card")
 
     def home_sections(self):
         """The landing page's own live blocks: the strip, the latest blocks and transactions, and the search box on both sites."""
@@ -626,21 +626,9 @@ class Run:
         t.js(shots.fill_js({"cUnit": "kH/s", "cHash": "250", "cPower": "120", "cPrice": "0.22"}))
         got = t.wait("document.querySelectorAll('#calcOut tbody tr').length === 3", 6)
         out = t.text("#calcOut")
-        ok = ok and got and "QBQ" in out and "not a promise" in out and "BTC" not in out.replace("BTC or USD", "")
+        ok = ok and got and "QBQ" in out and "not a promise" in out and "BTC" not in out
         self.check("mining calculator fed by the node's real difficulty, hashrate, subsidy and fees", ok,
                    f"difficulty {live['difficulty']}, network hashrate filled in as {net}, subsidy {live['subsidy']}, fees {live['fees']}; an estimate in QBQ only (no price exists)")
-
-    def market(self):
-        t = self.tab
-        t.open(url("com", "/market/"))
-        ok = t.wait("!document.querySelector('main [aria-busy]')", 12)
-        text = t.text("main")
-        ok = ok and "The swap board is not running yet" in text and "Price forming" in text
-        t.js("document.querySelector('[data-tab=\"names\"]').click()")
-        time.sleep(0.3)
-        text = t.text("main")
-        self.check("market page: no swap board on this node (501), name listings and sales read from the node", ok and "No listings" in text and ("No sales recorded" in text or ".q" in text),
-                   "swap board: honest \"not running yet\"; name market: 0 listings; sales read from /v1/names/sales")
 
     def full_node(self):
         """The same pages on a DNA without the archive indexes: 501 is said plainly."""
@@ -683,7 +671,6 @@ class Run:
             ("explorer block page", "com", f"/explorer/#/block/{self.s['tip'] - 1}", "document.querySelector('#view [data-state=\"unavailable\"]') ? 'down' : document.querySelectorAll('#view .ex-card').length >= 4 ? 'up' : 'wait'", ("up",), ("up", "down")),
             ("network health and DNA Map", "com", "/network/", "document.querySelector('#health [data-health]') && document.querySelectorAll('#dnaTable tbody tr').length ? 'up' : document.querySelector('#health .state-box') && !document.querySelector('#health [aria-busy]') ? 'down' : 'wait'", ("up",), ("down",)),
             ("mining calculator live inputs", "com", "/mining/", "/devnet/.test(document.getElementById('cLiveState').textContent) ? 'up' : /unavailable|no live data/.test(document.getElementById('cLiveState').textContent) ? 'down' : 'wait'", ("up",), ("down",)),
-            ("market page", "com", "/market/", "document.querySelector('main [aria-busy]') ? 'wait' : /not running yet/.test(document.querySelector('main').innerText) ? 'up' : 'down'", ("up",), ("down",)),
         ]
         tabs = []
         for label, site, path, probe, up, down in pages:
@@ -691,7 +678,7 @@ class Run:
             tab.open(url(site, path))
             tabs.append(tab)
         ready = all(tab.wait(f"[{', '.join(json.dumps(x) for x in up)}].includes({probe})", 20) for tab, (_, _, _, probe, up, _) in zip(tabs, pages))
-        self.check("outage test: seven pages open with live data before the node is stopped", ready)
+        self.check("outage test: six pages open with live data before the node is stopped", ready)
 
         t0 = time.time()
         subprocess.run([sys.executable, str(DEV / "livenet.py"), "ctl", "node-stop", "0"], check=False, capture_output=True)
@@ -703,7 +690,7 @@ class Run:
                 down = ("down",)
             ok = tab.wait(f"[{', '.join(json.dumps(x) for x in down)}].includes({probe})", 75)
             text = tab.text("body")
-            says = "Network data unavailable" in text or "Market data unavailable" in text or "unavailable" in tab.js("document.getElementById('cLiveState') ? document.getElementById('cLiveState').textContent : ''")
+            says = "Network data unavailable" in text or "unavailable" in tab.js("document.getElementById('cLiveState') ? document.getElementById('cLiveState').textContent : ''")
             invented = bool(re.search(r"Block height\s*\n?\s*0\b", text))
             pill = tab.js("document.querySelector('[data-net-status-text]').textContent")
             self.rows.append((f"node stopped: {label}", "PASS" if ok and says and not invented else "FAIL",
@@ -755,7 +742,6 @@ class Run:
         self.mempool()
         self.search()
         self.calculator()
-        self.market()
         self.full_node()
 
 
@@ -784,7 +770,7 @@ def shot_jobs(s, widths, themes, only=()):
         ("com", "network", "/network/", None), ("com", "network-map-2d", "/network/", shots.MAP_VIEW % "2d"),
         ("com", "network-map-table", "/network/", shots.MAP_VIEW % "table"),
         ("com", "mining-calculator", "/mining/", shots.fill_js({"cUnit": "kH/s", "cHash": "250", "cPower": "120", "cPrice": "0.22"}) + "; document.getElementById('calculator').scrollIntoView(); true"),
-        ("com", "q-id", f"/q-id/?name={name}.q", None), ("com", "market", "/market/", None),
+        ("com", "q-id", f"/q-id/?name={name}.q", None),
         ("com-full", "full-node-address", f"/explorer/#/address/{s['miner']}", None),
         ("com-full", "full-node-dna-public-mode", "/explorer/#/dna", None),
         *([("com", "explorer-name-second", "/explorer/#/name/" + json.loads((WORK / "livechain.json").read_text(encoding="utf-8"))["names"][-1], None)]

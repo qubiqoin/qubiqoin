@@ -12,8 +12,8 @@ GROUPS = [
                          "Until a DNA answers, every live figure on these sites reads &ldquo;Network data unavailable&rdquo; instead of a number.",
             "launched": "Yes. Live figures are on the <a href=\"{{com}}/network/\">network page</a> and in the <a href=\"{{com}}/explorer/\">explorer</a>."}),
         ("Is QBQ listed on an exchange?",
-         "No. QBQ is not listed on any exchange, and these sites announce no listing. QBQ comes from mining; it can also be swapped "
-         "with bitcoin directly between two wallets, without a custodian. See <a href=\"{{com}}/swap/\">how swaps work</a>."),
+         "No. QBQ is not listed on any exchange, and these sites announce no listing and show no price. New QBQ comes only from mining. "
+         "There is no market and no swap service, on these sites or in the wallet."),
         ("Has QUBIQOIN been audited?",
          "No independent audit has been done. The status is: internally reviewed, not independently audited. "
          "Read the <a href=\"{{org}}/security/\">security page</a> before you trust the software with value."),
@@ -53,8 +53,10 @@ GROUPS = [
          "Size and time. A single-signer input is about 37 kB, so at most 113 such inputs fit in a 4 MiB block. Signing one input takes "
          "about 2 seconds; verifying one takes about 2.3 to 4 milliseconds. These are measurements on two machines, "
          "described in <a href=\"{{org}}/docs/post-quantum-security/\">the security model</a>."),
-        ("Do the signatures protect the bitcoin side of a swap?",
-         "No. In a BTC/QBQ swap the bitcoin is protected by Bitcoin's own rules and signatures. PQ-DUAL-v1 protects the QBQ side only."),
+        ("Would the signatures protect bitcoin in an atomic swap?",
+         "No. The protocol has a hash time-locked contract that could take part in an atomic swap with bitcoin, but no released program "
+         "carries out a swap. In any such swap the bitcoin would be protected by Bitcoin's own rules and signatures; PQ-DUAL-v1 protects "
+         "the QBQ side only."),
         ("Does mining depend on these signatures?",
          "No. Mining is proof of work with KryptoHash. There is no coinbase transaction and no miner signature; rewards are outputs "
          "created by consensus, and spending them later needs both signatures like any other spend."),
@@ -117,7 +119,8 @@ GROUPS = [
          "DNA is what QUBIQOIN Network calls a node. A Full DNA verifies every block, a Light DNA verifies headers and proofs, and a "
          "Seed DNA helps new DNA find peers. See <a href=\"{{org}}/docs/dna/\">DNA types</a>."),
         ("Which systems are supported?",
-         "Windows, Linux and Hive OS. macOS and iOS: coming soon, with no download today."),
+         "The desktop wallet runs on Windows. Linux gets the DNA and the miner, and Hive OS a miner package for mining rigs. Desktop "
+         "wallets for Linux and macOS are planned, with no date. iOS: coming soon. There is no download for any of them today."),
     ]),
     ("trust", "Trust and safety", [
         ("Is QBQ an investment?",

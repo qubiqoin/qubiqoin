@@ -44,6 +44,55 @@ REPO_EDITS = {
                    "3. **Known findings.** Two economic findings inherited from the\n   upstream reward design (share withholding, and a block finder's excess\n   share weight) were measured and reduced by one rule change, a share\n   inclusion window of 4 blocks. They are listed in `docs/known-reference-findings.md`.")]},
 }
 
+# The node's API contract and its recorded examples still describe a relay of name-market messages
+# (/v1/names/market) and the mount point of a swap board (/v1/swap/*, answering 501). Neither is a
+# service of QUBIQOIN, so these documents are rendered without those passages, and the page says so.
+WITHOUT_MARKET = {"docs/spec/api.md", "docs/integration/rpc-examples.md"}
+WITHOUT_MARKET_NOTE = "without the passages about a name-market relay and a swap board, which are not services of QUBIQOIN"
+_MARKET = re.compile(r"/v1/names/market|/v1/swap\b|name-market|[Ss]wap board|^\|\s*market\s*\|")
+
+
+def without_market(text):
+    """`text` (Markdown) without every heading section, paragraph and table row that is about the
+    name market or the swap board."""
+    out, para, skip, fence = [], [], None, False
+
+    def flush():
+        if not any(_MARKET.search(line) for line in para):
+            out.extend(para)
+        para.clear()
+
+    for line in text.replace("\r\n", "\n").split("\n"):
+        heading = None if fence else re.match(r"^(#{1,6})\s", line)
+        if line.startswith("```"):
+            fence = not fence
+        if heading:
+            flush()
+            level = len(heading.group(1))
+            if skip is not None and level > skip:
+                continue
+            skip = level if _MARKET.search(line) else None
+            if skip is None:
+                out.append(line)
+            continue
+        if skip is not None:
+            continue
+        if fence or line.startswith("```"):
+            flush()
+            out.append(line)
+        elif line.lstrip().startswith("|"):
+            flush()
+            if not _MARKET.search(line):
+                out.append(line.replace("`swap/*`, ", ""))
+        elif line.strip():
+            para.append(line)
+        else:
+            flush()
+            out.append(line)
+    flush()
+    return "\n".join(out)
+
+
 SPEC_RELATED = {
     "doc-spec-conventions": ["doc-tags", "doc-vectors"],
     "doc-spec-networks": ["doc-dna-ports", "doc-tx-addresses"],
@@ -81,7 +130,7 @@ class Docs:
                        "measured_very_slow_link_seconds": m["very_slow_link_seconds"], "measured_very_slow_link_loss_pct": m["very_slow_link_loss_pct"]})
         self.eras = specdata.eras(self.c)
         self.spec = SPEC_MD.read_text(encoding="utf-8")
-        self.api = API_MD.read_text(encoding="utf-8")
+        self.api = without_market(API_MD.read_text(encoding="utf-8"))
         self.by_key = {p["key"]: p for p in P.docs()}
         self.order = [self.by_key[d["key"]] for d in docsmap.reading_order()]
         self.index = {}             # key -> search entry
@@ -199,7 +248,8 @@ class Docs:
         f = (REPO_ROOT / path).resolve()
         if REPO_ROOT not in f.parents or not f.is_file():
             self.b.fail(f"include: {path} is not a document of this repository")
-        body = md.section(f.read_text(encoding="utf-8"), heading)
+        source = f.read_text(encoding="utf-8")
+        body = md.section(without_market(source) if path in WITHOUT_MARKET else source, heading)
         if body is None:
             self.b.fail(f"include: {path} has no heading '{heading}'")
         if mod:
@@ -311,7 +361,6 @@ class Docs:
 
         if part == "overview":
             text = ("## Conventions\n\n" + sec("1. Conventions") + "\n\n## Desktop wallet local API\n\n" + sec("5. Desktop wallet local API")
-                    + "\n\n## Relay of name-market messages\n\n" + sec("6. Relay of name-market messages")
                     + "\n\n## Limits, caching and the public mode of the node API\n\n" + sec("7. Limits, caching and the public mode of the node API")
                     + "\n\n## Countries on the network map: `--geo-db`\n\n" + sec("8. Countries on the network map: `--geo-db`"))
             more = (f'<h2 id="references">The references</h2><ul><li><a href="{org}/docs/api/rest/">REST reference</a>: every <code>/v1</code> endpoint of the DNA (full node).</li>'
@@ -330,9 +379,10 @@ class Docs:
         body = md.render(text, base_level=1, skip_title=False, toc=toc, anchors=True, ids=ids)
         body = body.replace("<code>docs/integration/exchanges.md</code>", f'<a href="{org}/docs/integration/exchanges/">the exchange integration guide</a>')
         toc.extend(toc_extra)
-        notice = ('<div class="notice" role="note">' + ic("info") + '<div><b>Draft contract.</b> Rendered from <code>docs/spec/api.md</code>. '
+        released = "" if self.b.release else "No release of the node software has been published yet. "
+        notice = ('<div class="notice" role="note">' + ic("info") + f'<div><b>Draft contract.</b> Rendered from <code>docs/spec/api.md</code>, {WITHOUT_MARKET_NOTE}. '
                   'In this reference a &ldquo;node&rdquo; is a DNA (full node): DNA is what QUBIQOIN Network calls a node. '
-                  'No release of the node software has been published yet. Request and response pairs recorded from a development network are on the '
+                  f'{released}Request and response pairs recorded from a development network are on the '
                   f'<a href="{org}/docs/integration/rest-examples/">REST examples</a> and <a href="{org}/docs/integration/rpc-examples/">JSON-RPC examples</a> pages.</div></div>')
         return notice + body + more
 
@@ -347,6 +397,9 @@ class Docs:
             if old not in text.replace("\r\n", "\n"):
                 self.b.fail(f"{path} no longer contains the passage this build replaces: {old[:50]}")
             text = text.replace("\r\n", "\n").replace(old, new)
+        if path in WITHOUT_MARKET:
+            text = without_market(text)
+            edited = {"note": "; ".join(x for x in ((edited or {}).get("note"), WITHOUT_MARKET_NOTE) if x)}
         if part:
             body = md.section(text, part)
             if body is None:

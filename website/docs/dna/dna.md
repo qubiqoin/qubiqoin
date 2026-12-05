@@ -20,7 +20,7 @@ DNA is what QUBIQOIN Network calls a node: a computer running the software that 
 | Pruned DNA | Everything a Full DNA does | Recent blocks and the set of unspent outputs; old blocks are discarded | No old blocks |
 | Mining DNA | Everything a Full DNA does | As a Full DNA | Work for miners, and it accepts their shares and blocks |
 | Bootstrap DNA | Everything a Full DNA does | As a Full DNA | A well-known first contact that tells new DNA about other peers |
-| Relay DNA | The messages it forwards | Documented with the release | Forwards blocks, transactions and name-market messages between peers |
+| Relay DNA | The messages it forwards | Documented with the release | Forwards blocks and transactions between peers |
 
 ### Full DNA
 
@@ -48,7 +48,7 @@ Also called a Seed DNA. A new DNA needs one address to find its first peers, and
 
 ### Relay DNA
 
-A DNA whose role is to forward valid blocks, transactions and name-market messages between peers. It appears as kind `relay` in the network map. Its configuration is documented with the released software.
+A DNA whose role is to forward valid blocks and transactions between peers. It appears as kind `relay` in the network map. Its configuration is documented with the released software.
 
 ## Tor
 

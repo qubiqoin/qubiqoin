@@ -2,12 +2,11 @@
 
    Live inputs come from /v1/info and /v1/stats. When the API does not answer, the calculator
    still works with a network hashrate typed in by hand, and says that the live value is
-   unavailable. A BTC or USD value is shown only while the price card is in its "sufficient"
-   state with at least moderate confidence; otherwise only QBQ. The device list is filled
-   from /data/devices.json, which holds measured entries only (and is empty until there are any). */
-import { config, get, listOf, whyUnavailable, html, setHTML, fmtInt, fmtHashrate, fmtDifficulty, fmtDuration, fmtBTC, fmtQBQ, qbq, num } from "./api.js";
+   unavailable. Amounts are in QBQ only: no price of QBQ exists anywhere on these sites. The
+   device list is filled from /data/devices.json, which holds measured entries only (and is
+   empty until there are any). */
+import { config, get, listOf, whyUnavailable, html, setHTML, fmtInt, fmtHashrate, fmtDifficulty, fmtDuration, fmtQBQ, qbq, num } from "./api.js";
 import { estimate, electricity, toHashrate, subsidyAt, nextHalvingHeight, HASH_UNITS, PERIODS } from "./calc.js";
-import { onPrice, fmtUsd } from "./price.js";
 
 const $ = (id) => document.getElementById(id);
 const form = $("calcForm");
@@ -15,7 +14,6 @@ const form = $("calcForm");
 if (form) {
   const out = $("calcOut");
   const live = { state: "loading", info: null, fees: null };
-  let price = { state: "loading", usable: false };
   let netTouched = false;
   let devices = [];
 
@@ -73,7 +71,7 @@ if (form) {
   }
   function money(v) { return "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
-  function row(name, p, cost, value) {
+  function row(name, p, cost) {
     const label = { day: "Per day", week: "Per week", month: "Per 30 days" }[name];
     const range = p.low === p.high ? est(p.low) + " QBQ" : est(p.low) + " to " + est(p.high) + " QBQ";
     return html`<tr>
@@ -81,7 +79,6 @@ if (form) {
       <td data-label="Expected" class="num">${est(p.expected)} QBQ</td>
       <td data-label="Range (90%)" class="num">${range}</td>
       <td data-label="Electricity" class="num">${cost === null ? "\u2014" : money(cost)}</td>
-      ${value ? html`<td data-label="Value of expected" class="num">${value.btc} BTC${value.usd ? html`<br><span class="muted">\u2248 ${value.usd}</span>` : ""}</td>` : ""}
     </tr>`;
   }
 
@@ -109,12 +106,6 @@ if (form) {
     if (!e.valid) { setHTML(out, html`<p class="calc-empty">Enter a hashrate and a network hashrate greater than zero.</p>`); return; }
     const el = power !== null && !Number.isNaN(power) && kwh !== null && !Number.isNaN(kwh) ? electricity({ powerW: power, pricePerKwh: kwh }) : null;
     const costs = el ? { day: el.costPerDay, week: el.costPerWeek, month: el.costPerMonth } : { day: null, week: null, month: null };
-    const worth = (q) => {
-      if (!price.usable) return null;
-      const sat = BigInt(q) * BigInt(price.satPerQbq) / 100000000n;
-      const usdv = price.fx === "ok" ? Number(sat) / 1e8 * price.btcUsd : null;
-      return { btc: fmtBTC(sat), usd: usdv !== null ? fmtUsd(usdv) : null };
-    };
     const pct = e.share * 100;
     const shareText = pct >= 0.01 ? pct.toLocaleString("en-US", { maximumFractionDigits: pct >= 10 ? 1 : 3 }) + "%" : "less than 0.01%";
     const d = e.periods.day;
@@ -128,10 +119,6 @@ if (form) {
     assumed.push("your hashrate added to the network hashrate you see above");
     assumed.push("every miner following the reference software (rewards are proportional only then)");
     const next = info ? nextHalvingHeight(height) : null;
-    const valueHead = price.usable ? html`<th scope="col" class="num">Value of expected</th>` : "";
-    const valueNote = price.usable
-      ? "Value at the internal market's reference price, which rests on verified trades. It is not a quote, and it changes."
-      : "Only QBQ is shown. A BTC or USD value appears here only while the internal market has a reference price backed by sufficient verified trades.";
     setHTML(out, html`
       <div class="calc-kpis">
         <div><span>Your share of the network</span><b class="tnum">${shareText}</b><em>with your hashrate added</em></div>
@@ -139,11 +126,11 @@ if (form) {
         <div><span>Electricity</span><b class="tnum">${el ? el.kwhPerDay.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " kWh a day" : "\u2014"}</b><em>${el ? "from the power draw you entered" : "enter power draw and price"}</em></div>
       </div>
       <div class="table-wrap"><table class="data calc-table">
-        <thead><tr><th scope="col">Period</th><th scope="col" class="num">Expected</th><th scope="col" class="num">Range (90%)</th><th scope="col" class="num">Electricity</th>${valueHead}</tr></thead>
-        <tbody>${PERIODS.map(([name]) => row(name, e.periods[name], costs[name], price.usable ? worth(e.periods[name].expected) : null))}</tbody>
+        <thead><tr><th scope="col">Period</th><th scope="col" class="num">Expected</th><th scope="col" class="num">Range (90%)</th><th scope="col" class="num">Electricity</th></tr></thead>
+        <tbody>${PERIODS.map(([name]) => row(name, e.periods[name], costs[name]))}</tbody>
       </table></div>
       <p class="t-small calc-note"><b>This is an expectation with a range, not a promise.</b> Mining is probabilistic. The range is the central 90% of a Poisson model of the shares you find; the true spread is wider, because difficulty, network hashrate and fees change and the model ignores them.</p>
-      <p class="t-small calc-note">${valueNote}</p>
+      <p class="t-small calc-note">Only QBQ is shown. These sites show no price of QBQ in any other currency.</p>
       <p class="t-caption calc-note">Assumes ${assumed.join("; ")}.${next ? " Next halving at block " + fmtInt(next) + "." : ""} Electricity is a cost you pay whatever you mine; nothing here says mining covers it.</p>`);
   }
 
@@ -199,7 +186,6 @@ if (form) {
   form.addEventListener("change", compute);
   form.addEventListener("submit", (e) => { e.preventDefault(); compute(); });
 
-  onPrice((s) => { price = s; compute(); });
   paintLive();
   compute();
   loadDevices();

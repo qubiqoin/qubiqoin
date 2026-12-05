@@ -34,7 +34,6 @@ A transaction's fee is the difference between what its inputs hold and what its 
 | Transaction fee | The reward pool |
 | Q-ID registration or renewal fee: {{spec:name_fee_qbq.3}}, {{spec:name_fee_qbq.4}} or {{spec:name_fee_qbq.5}} QBQ | Part of the transaction fee, so the reward pool |
 | Price of a name sold between two users | The seller. Not a fee |
-| Swap of BTC for QBQ | The counterparty. The protocol takes nothing |
 
 ## There is no coinbase transaction
 

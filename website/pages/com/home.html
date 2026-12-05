@@ -14,7 +14,6 @@
       {{coin}}
     </div>
     <div class="hero-cards hero-cards-find">
-      {{price_card}}
       {{search_card}}
     </div>
   </div>
@@ -181,7 +180,7 @@
         <li>Registered by commit, wait, then reveal, so nobody watching the network can take a name first.</li>
         <li>The fee goes to the miners' reward pool; Q-ID creates no coins.</li>
       </ul>
-      <p class="btn-row"><a class="btn btn-primary" href="/q-id/">{{ic:search}}Look a name up</a><a class="btn" href="/market/#names">Name market</a></p>
+      <p class="btn-row"><a class="btn btn-primary" href="/q-id/">{{ic:search}}Look a name up</a><a class="btn" href="{{org}}/docs/q-id/">How names work</a></p>
     </div>
     <div class="glass qid-card">
       <p class="t-label">Fee for one year, by length</p>
@@ -202,7 +201,7 @@
     <div class="section-head">
       <p class="eyebrow">{{ic:wallet}}The wallet</p>
       <h2 class="t-h2" id="wallet-h">One desktop app to hold, send and mine</h2>
-      <p>Your keys are made and kept on your device. The wallet checks the chain with its own DNA, shows every fee and both signatures before you send, mines, and registers names. Windows and Linux; Hive OS for mining rigs.</p>
+      <p>Your keys are made and kept on your device. The wallet checks the chain with its own DNA, shows every fee and both signatures before you send, mines, and registers names. The desktop wallet is for Windows; Linux and Hive OS get the DNA and the miner. Desktop wallets for Linux and macOS are planned, with no date.</p>
     </div>
     <div class="gallery">
       <figure class="shot shot-main">
@@ -245,8 +244,8 @@
     <div class="grid cols-4 reveal">
       <a class="glass doc-card" href="{{org}}/docs/integration/"><span class="tile">{{ic:swap}}</span><h3 class="t-h3">From zero to deposits</h3><p>Install, sync, accept a deposit, send a withdrawal.</p></a>
       <a class="glass doc-card" href="{{org}}/docs/api/"><span class="tile">{{ic:code}}</span><h3 class="t-h3">API reference</h3><p>Every endpoint, with integers above 2^53 as exact decimal strings.</p></a>
-      <a class="glass doc-card" href="/swap/"><span class="tile">{{ic:key}}</span><h3 class="t-h3">Atomic swaps</h3><p>BTC/QBQ by hash time-locked contracts, without a custodian.</p></a>
-      <a class="glass doc-card" href="/market/"><span class="tile">{{ic:chart}}</span><h3 class="t-h3">Reference price</h3><p>Built only from verified swaps. QBQ is listed on no exchange.</p></a>
+      <a class="glass doc-card" href="{{org}}/docs/integration/exchanges/"><span class="tile">{{ic:node}}</span><h3 class="t-h3">Exchange integration</h3><p>Deposits, withdrawals and confirmations through the DNA and the wallet daemon.</p></a>
+      <a class="glass doc-card" href="{{org}}/docs/integration/wallet-daemon/"><span class="tile">{{ic:key}}</span><h3 class="t-h3">Wallet daemon</h3><p>One wallet, Bitcoin Core's method names, locked by default, loopback only.</p></a>
     </div>
   </div>
 </section>

@@ -1,16 +1,18 @@
 # Roadmap
 
-This is not a calendar. The project publishes no dates, because a date would be a guess. It is a list of what stands between today and a launch, and of what each specification itself says is missing. Every list below the first section is taken word for word from the document named above it.
+This is not a calendar. The project publishes no dates, because a date would be a guess. It is a list of what is done, what comes next, and what each specification itself says is missing. Every list below the first sections is taken word for word from the document named above it.
 
-## Before a launch can happen
+## Done: the launch
 
-1. **Finish the applications.** The DNA software, the miner, the desktop wallet, the wallet daemon, the command-line wallet and the Linux packages run together on development networks. A public test network has not been run.
-2. **Run what has not been run.** Mainnet-size proof-of-work parameters through full validation, networking beyond loopback, real power-loss behaviour of the store.
-3. **Freeze the specification and build genesis.** The numbers marked "frozen at genesis" become immutable at that moment, not before.
-4. **Create the production release key** and publish its fingerprint, then the first signed release.
-5. **Seek independent review.** None has happened. The project will say "internally reviewed, not independently audited" until one has.
+The QUBIQOIN mainnet launched on 2026-12-05 with release 1.0.0: the genesis is frozen and anchored to a Bitcoin block, the release key's fingerprint is published, every release is signed, and wallets and DNAs update themselves from signed releases.
 
-One item that stood first on this list is done: the reward rule was decided on 2026-12-04. The share inclusion window is 4 blocks (decision 0002). See [measured reward economics]({{doc:mining-economics}}).
+## Next
+
+1. **More public DNAs.** Further seed nodes with other providers and in other countries, and DNAs at home that accept incoming connections, so that the network does not depend on one seed.
+2. **Independent review.** None has happened. The project says "internally reviewed, not independently audited" until one has.
+3. **A public test network** for trying changes before they reach mainnet.
+
+The reward rule was decided on 2026-12-04. The share inclusion window is 4 blocks (decision 0002). See [measured reward economics]({{doc:mining-economics}}).
 
 DNA is what QUBIQOIN Network calls a node.
 
@@ -69,7 +71,8 @@ design are in `docs/research/scaling.md` in the repository.
 
 ## Planned, with no promise of when
 
-- **macOS and iOS wallets.** Coming soon is all that can be said. Windows and Linux come first; Hive OS is supported for mining rigs.
+- **Desktop wallets for Linux and macOS.** Planned, with no date. In release 1.0.x the desktop wallet is for Windows only; the Linux packages carry the DNA software and the miner, and Hive OS has a miner package for rigs.
+- **An iOS wallet.** Coming soon is all that can be said.
 - **Tor support** for DNA, as an option. Specified as planned, not built.
 - **Release key rotation.** Designed, not implemented. See [key rotation]({{doc:rel-rotation}}).
 

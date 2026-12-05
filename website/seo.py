@@ -55,7 +55,7 @@ def wallet_app(release):
     org = P.SITES["org"]["url"]
     app = {"@type": "SoftwareApplication", "@id": WALLET_ID, "name": "QUBIQOIN Wallet",
            "applicationCategory": "FinanceApplication", "applicationSubCategory": "Cryptocurrency wallet and miner",
-           "operatingSystem": "Windows, Linux", "url": org + "/wallet/",
+           "operatingSystem": "Windows", "url": org + "/wallet/",
            "license": "https://spdx.org/licenses/MIT.html", "isAccessibleForFree": True,
            "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
            "publisher": {"@id": ORG_ID}}
@@ -230,7 +230,9 @@ def llms(site, launched, release):
         "- Scope: one coin (QBQ). Bitcoin-style contracts only (payment, multisig, timelock, hash timelock, "
         "inheritance, escrow) and Q-ID names such as alex.q. No tokens, no NFTs, no smart-contract platform.",
         "- Vocabulary: a node is called a DNA (Full DNA, Light DNA, Seed DNA).",
-        "- Platforms: Windows, Linux, Hive OS. macOS and iOS: coming soon.",
+        "- Platforms: the desktop wallet runs on Windows; Linux gets the DNA and the miner; Hive OS a miner package. "
+        "Desktop wallets for Linux and macOS: planned, no date. iOS: coming soon.",
+        "- No market: these sites and the wallet offer no exchange, no swap service, no name market and no price of QBQ.",
         f"- Founder: {P.FOUNDER}. Derived from Genoryn Krypton ({P.UPSTREAM}). Licence: MIT OR Apache-2.0.",
         f"- Source code: {P.REPO}",
         "",

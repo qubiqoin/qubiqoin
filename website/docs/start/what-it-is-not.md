@@ -28,7 +28,7 @@ The protocol and the software are internally reviewed, not independently audited
 
 ## Not an investment product
 
-Nothing here promises a price, a listing or a return. QBQ is not listed on any exchange. Mining pays whatever the rules, the hashrate and the market make of it, and nothing on these sites says that it covers its electricity.
+Nothing here promises a price, a listing or a return. QBQ is not listed on any exchange, and there is no market and no swap service on these sites or in the wallet. Mining earns QBQ according to the rules and the hashrate; what that QBQ is worth, these sites do not say, and nothing on them says that mining covers its electricity.
 
 ## Not run by a company with a key
 

@@ -9,8 +9,6 @@ Everything about Q-ID that software can ask or do, in one place. The routes and 
 | `GET /v1/name/{name}` | `name`, `state`, `registrable`, `owner`, `target`, `outpoint`, `registered`, `updated_height`, `expiry`, `grace_end`, `fee_to_register` | Any DNA (full node) |
 | `GET /v1/name/{name}/history` | Operations, newest first, paginated (`next`): `height`, `txid`, `op`, `owner`, `target` | Archive |
 | `GET /v1/names?owner=` | The records of one owner, paginated | Archive |
-| `GET /v1/names/market` | Listings and offers known to this DNA | Any |
-| `POST /v1/names/market` | Publishes a listing or offer | Any |
 | `GET /v1/names/sales` | Confirmed sales: `name`, `height`, `txid`, `price` | Archive |
 
 DNA is what QUBIQOIN Network calls a node. "Archive" means a DNA that keeps the indexes for history; a DNA reports its capabilities in `GET /v1/info`.

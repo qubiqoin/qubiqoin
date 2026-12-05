@@ -241,7 +241,7 @@ export const apply = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * 
 function mount(slot) {
   const canvas = slot.querySelector("canvas");
   if (!canvas || !fx.animate()) return;      // effects off or reduced motion: the still picture, and no context at all
-  if (!window.matchMedia("(min-width: 760px)").matches) return;      // phones keep the first screen for the action and the price
+  if (!window.matchMedia("(min-width: 760px)").matches) return;      // phones keep the first screen for the action and the search
   const ctx = start(canvas, VERT, FRAG, { antialias: false, depth: false, stencil: false });
   if (!ctx) return;
   const { gl } = ctx;

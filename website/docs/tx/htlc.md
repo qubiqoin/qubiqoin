@@ -2,6 +2,8 @@
 
 A payment that the recipient can claim only by revealing a secret, and that returns to the sender if the secret is not revealed in time. It is the building block of atomic swaps: two such contracts on two chains, locked to the same secret.
 
+**What the released programs do with it.** Consensus accepts this contract, but no released program carries out a swap: the command-line wallet has no command that makes a secret, takes one in or reveals one, and the desktop wallet has no contracts at all. There is no swap service on these sites or in the wallet. This page describes the template as the protocol defines it.
+
 {{diagram:htlc}}
 
 ## Exact policy

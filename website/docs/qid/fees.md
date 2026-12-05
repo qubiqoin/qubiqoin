@@ -37,7 +37,7 @@ There are few of them: 36 to the power of 3 is 46,656 possible three-character n
 ## What the fee does not do
 
 - **It does not judge who deserves a name.** There is no trademark check and no dispute process in the protocol. First valid registration wins.
-- **It does not follow the market.** The fee is a number in the consensus rules, in QBQ. If the value of QBQ changes a great deal, the fee becomes cheap or expensive in other terms, and only a network upgrade could change it.
+- **It does not follow the value of QBQ.** The fee is a number in the consensus rules, in QBQ. If the value of QBQ changes a great deal, the fee becomes cheap or expensive in other terms, and only a network upgrade could change it.
 - **It is not a deposit.** It is not returned when a name expires or is transferred.
 
 ## The total cost of registering

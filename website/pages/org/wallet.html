@@ -1,77 +1,604 @@
-<div class="wrap">
-  <header class="page-head">
-    <p class="eyebrow">Desktop wallet</p>
-    <h1 class="t-h1">QUBIQOIN wallet: a post-quantum desktop wallet with a miner</h1>
-    <p class="t-lead">One application for Windows and Linux that holds your keys, sends and receives QBQ, registers Q-ID names and mines. Every payment it makes is signed with two post-quantum signatures.</p>
-    <div class="btn-row">
-      <a class="btn btn-primary btn-lg" href="/download/">{{ic:download}}Download the wallet</a>
-      <a class="btn btn-lg" href="/start/">Get started</a>
+<section class="wl-top band tint" aria-labelledby="wl-h1">
+  <div class="band-bg" data-parallax aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="wl-hero">
+      <header class="wl-hero-copy">
+        <p class="eyebrow">{{ic:wallet}}QUBIQOIN Wallet</p>
+        <h1 class="t-h1" id="wl-h1">QUBIQOIN Wallet: a post-quantum desktop wallet with its own DNA and a miner</h1>
+        <p class="t-lead">The QUBIQOIN Wallet is a desktop application for Windows that keeps your keys on your computer and signs every payment with two post-quantum signatures, ML-DSA-87 and SLH-DSA-SHAKE-256s. It checks the chain with its own DNA, mines QBQ on your processor or graphics card, registers Q-ID names and installs signed updates by itself.</p>
+        <p class="t-small muted">DNA is what QUBIQOIN Network calls a node. The wallet runs a full one by default.</p>
+        <div class="btn-row wl-cta">{{wallet_cta}}</div>
+        <p class="wl-release">{{wallet_release}}</p>
+        <ul class="wl-trust" aria-label="In short">
+          <li>{{ic:shield}}Two signatures on every spend</li>
+          <li>{{ic:check}}Files listed from a signed manifest</li>
+          <li>{{ic:code}}Open source, MIT or Apache-2.0</li>
+          <li>{{ic:eye}}No account, no telemetry</li>
+        </ul>
+      </header>
+      <figure class="shot wl-hero-shot">
+        <img class="only-light" src="/s/img/wallet-overview-light.webp" width="960" height="645" decoding="async" alt="The wallet's Overview screen in the light theme: 159.59 QBQ available to spend, a note that no value in any other currency is shown, buttons to send, receive and see the history, four smaller balances (immature mining payouts, unconfirmed, held by names, unpaid mining credits), recent activity and the verification card of the wallet's own DNA.">
+        <img class="only-dark" src="/s/img/wallet-overview-dark.webp" width="960" height="645" decoding="async" alt="The wallet's Overview screen in the dark theme: the balance available to spend, the four smaller balances, recent activity and the verification card of the wallet's own DNA.">
+        <figcaption class="t-caption">The Overview in the theme you are reading this page in. The wallet has a light and a dark theme of its own. Development network, test coins.</figcaption>
+      </figure>
     </div>
-    <p class="t-small">{{release_line}}</p>
-  </header>
 
-  {{#prelaunch}}
-  <div class="notice warn" role="status">{{ic:info}}<div><b>Not released yet.</b> The wallet has not been published, so this page describes what its first release is specified to do, not a product you can install today. The wallet handbook is written against the released software.</div></div>
-  {{/prelaunch}}
+    {{wallet_unpublished}}
 
-  <section class="section" aria-labelledby="does-h">
-    <div class="section-head"><h2 class="t-h2" id="does-h">What the wallet does</h2></div>
+    <h2 class="sr-only" id="download">Download</h2>
+    <div class="wl-dl">
+      {{wallet_downloads}}
+    </div>
+    <p class="t-small wl-dl-foot">Every file of the release, with its SHA3-256 checksum as well, is on the <a href="/download/">download page</a>. Check a file before you run it: <a href="#verify">how to verify a download</a>. Desktop wallets for Linux and macOS are planned, with no date; iOS: coming soon. No file exists for them, and any file that claims to be one is not from this project.</p>
+  </div>
+</section>
+
+<div class="wrap wl">
+  <nav class="chip-row wl-toc" aria-label="On this page">
+    <a class="tag" href="#screens">Screens</a>
+    <a class="tag" href="#install-windows">Install on Windows</a>
+    <a class="tag" href="#install-linux">Linux</a>
+    <a class="tag" href="#hiveos">Hive OS</a>
+    <a class="tag" href="#first-start">First start</a>
+    <a class="tag" href="#dna-modes">Full or Light DNA</a>
+    <a class="tag" href="#verify">Verify a download</a>
+    <a class="tag" href="#features">Features</a>
+    <a class="tag" href="#requirements">Requirements</a>
+    <a class="tag" href="#privacy">Privacy</a>
+    <a class="tag" href="#safety">Security tips</a>
+    <a class="tag" href="#troubleshooting">Troubleshooting</a>
+    <a class="tag" href="#faq">FAQ</a>
+    <a class="tag" href="#guides">Guides</a>
+  </nav>
+  <section class="section" aria-labelledby="screens">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:image}}A look inside</p>
+      <h2 class="t-h2" id="screens">The wallet, screen by screen</h2>
+      <p>Real screenshots of the running wallet, taken from the program itself on a private development network (Devnet) with test coins that have no value. That is why every screen carries the badge "Devnet: test coins, no value"; on mainnet the same screens show mainnet. Where a recovery phrase would appear, a screenshot mode shows sample words such as <code>example-00</code>: no real phrase is on any picture.</p>
+    </div>
+    <div class="wl-tour">
+      <figure class="shot">
+        <img src="/s/img/wallet-send-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Send screen: a recipient address confirmed as a valid address of this network, the amount, fee choices Low, Normal, High and Custom with the fee explained, the fee ceiling and coin control, and the Transaction Guard reporting nothing unusual about this recipient, next to a note that payments are public.">
+        <figcaption class="t-caption"><b>Send.</b> Pay an address or a Q-ID name. Before you sign, the Transaction Guard checks for the mistakes and tricks that lose coins: a wrong network, an address you never paid, a look-alike of one you know, your whole balance, an unusual fee, and a name that changed hands, is about to expire or is easily confused.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img class="only-light" src="/s/img/wallet-review-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The review dialog before sending 2.50 QBQ: the full address paid, amount, network fee and total leaving the wallet; size 223,024 bytes, 6 coins spent, 2 outputs, 6 signatures to make with two post-quantum signatures each, an expected signing time of about 19 seconds, the fee ceiling, and the Transaction Guard reporting nothing unusual.">
+        <img class="only-dark" src="/s/img/wallet-review-dark.webp" width="960" height="645" loading="lazy" decoding="async" alt="The review dialog before sending, in the dark theme: address, amount, fee, size, coins spent, signatures to make and the expected signing time.">
+        <figcaption class="t-caption"><b>Review before sending.</b> Amount, fee and total; the size in bytes, the coins spent, the signatures to make (two per coin) and the signing time measured on this computer; the fee ceiling and the verdict of the Transaction Guard. Nothing is signed before you press Sign and send.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="/s/img/wallet-signing-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The signing dialog: a progress line for the inputs being signed and a button to stop signing.">
+        <figcaption class="t-caption"><b>Signing.</b> A progress line per input and a Stop button. Stopping sends nothing; the signatures already made are kept, and signing can continue later.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img class="only-light" src="/s/img/wallet-mining-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Mining screen while mining: searching on the CPU with 2 threads, a measured hashrate, accepted shares, stale and rejected shares, blocks found, the device selection and the reward stages.">
+        <img class="only-dark" src="/s/img/wallet-mining-dark.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Mining screen in the dark theme while mining: 325 kH/s measured, 99 accepted shares, 0 stale or rejected, 1 block found, the device list with a CPU limit of 50 percent, and the reward stages.">
+        <figcaption class="t-caption"><b>Mining.</b> Start, pause and stop; the measured hashrate; accepted, stale and rejected shares; the device (processor, NVIDIA through CUDA, or any GPU through OpenCL) with a CPU limit; and every stage a reward goes through before it can be spent.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="/s/img/wallet-receive-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Receive screen: a receiving address with its QR code and a copy button, a label field, a button for a new address, the list of the wallet's addresses with their state, and the separate mining address.">
+        <figcaption class="t-caption"><b>Receive.</b> A fresh address for every payment, with a QR code computed on this computer, a label kept in this wallet only, the list of your addresses, and the separate mining address that rewards are paid to.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="/s/img/wallet-history-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The History screen: pending and confirmed payments and mining payouts, each with its amount, confirmations and block.">
+        <figcaption class="t-caption"><b>History.</b> Pending and confirmed payments and mining payouts, with confirmations and block. A click opens the inputs and outputs of a transaction, read from the wallet's own DNA.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="/s/img/wallet-qid-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Q-ID screen: a field to find a name of 3 to 32 characters, and the table of the wallet's own names with state, expiry height and the address each resolves to, with buttons to renew, change the address and transfer.">
+        <figcaption class="t-caption"><b>Q-ID names.</b> Look up a name such as <code>alex.q</code>; register one; renew it, point it at another address or transfer it. The answer comes from the chain your wallet verifies.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="/s/img/wallet-dna-map-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The DNA screen: the DNA Map with its map and table views, the list of connected DNA, and a field to add a peer by hand.">
+        <figcaption class="t-caption"><b>DNA Map and peers.</b> The DNA your node observes on a world map or as a table, the DNA it is connected to right now, and peers you add by hand. No IP address is shown. On a development network the map stays empty, because no DNA there publishes a position.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img class="only-light" src="/s/img/wallet-security-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Security center: the signature profile PQ-DUAL-v1, the recovery phrase backup marked confirmed, wallet file encryption marked encrypted, and the automatic lock after 15 minutes.">
+        <img class="only-dark" src="/s/img/wallet-security-dark.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Security center in the dark theme: signature profile, recovery phrase backup, wallet file encryption and automatic lock.">
+        <figcaption class="t-caption"><b>Security center.</b> The real state of what protects the wallet, without a score: the two signature families, whether your backup was confirmed, the encryption of the wallet file (XChaCha20-Poly1305, with a key derived from your password by Argon2id using 256 MiB of memory) and the automatic lock.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="/s/img/wallet-command-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The command panel opened over the wallet, listing screens and actions that can be found by typing.">
+        <figcaption class="t-caption"><b>Command panel.</b> <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">K</kbd> finds any screen or action by its name. Several wallets can live side by side; the switcher in the top bar changes between them.</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="install-windows">
+    <div class="section-head">
+      <p class="eyebrow">{{os:windows}}Windows</p>
+      <h2 class="t-h2" id="install-windows">Install on Windows, step by step</h2>
+      <p>The installer puts the wallet, its DNA (<code>qubiqoind</code>), the miner, the command-line wallet and the wallet daemon into one folder of your own user account. It needs no administrator rights.</p>
+    </div>
+    <ol class="wl-steps">
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Download the installer</h3>
+          <p>Take <code>{{setup_name}}</code> from the Windows card above or from the <a href="/download/">download page</a>. Download it from nowhere else: qubiqoin.org lists files only from the signed release manifest, and the buttons lead to the project's own GitHub release.</p>
+        </div>
+      </li>
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Compare its SHA-256 checksum</h3>
+          <p>Open PowerShell in your Downloads folder and run:</p>
+          <pre class="code-block wrap"><code>Get-FileHash .\{{setup_name}} -Algorithm SHA256</code></pre>
+          <p>The hash it prints must equal the SHA-256 shown in the Windows card, character for character (PowerShell prints it in capitals; that does not matter). If it differs, do not run the file. The stronger check with the signed manifest is described under <a href="#verify">Verify a download</a>.</p>
+        </div>
+      </li>
+      <li class="glass has-figure">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Get past the SmartScreen warning</h3>
+          <p>The installer is not signed with a Windows code-signing certificate (Authenticode). Microsoft Defender SmartScreen therefore shows <b>Windows protected your PC</b> and calls the publisher unknown. This is expected for this release, and it is why the checksum matters.</p>
+          <ol class="plain-list">
+            <li>Click <b>More info</b> under the message.</li>
+            <li>Check that the app name is exactly <code>{{setup_name}}</code>.</li>
+            <li>Click <b>Run anyway</b>. Do this only if the checksum matched.</li>
+          </ol>
+          <p class="t-small muted">If there is no Run anyway button, a policy of your organisation blocks unsigned programs. Ask whoever manages the computer, or use another computer.</p>
+        </div>
+        <figure class="wl-mock">
+          <div class="wl-mock-row" aria-hidden="true">
+            <div class="wl-mock-win">
+              <b>Windows protected your PC</b>
+              <span>Microsoft Defender SmartScreen prevented an unrecognized app from starting.</span>
+              <span class="wl-mock-link">More info</span>
+              <span class="wl-mock-btns"><span class="wl-mock-btn">Don't run</span></span>
+            </div>
+            <span class="wl-mock-arrow">{{ic:arrow}}</span>
+            <div class="wl-mock-win">
+              <b>Windows protected your PC</b>
+              <span>App: {{setup_name}}<br>Publisher: Unknown publisher</span>
+              <span class="wl-mock-btns"><span class="wl-mock-btn is-go">Run anyway</span><span class="wl-mock-btn">Don't run</span></span>
+            </div>
+          </div>
+          <figcaption class="t-caption">An illustration of the two SmartScreen screens, not a screenshot: first More info, then Run anyway.</figcaption>
+        </figure>
+      </li>
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Install</h3>
+          <p>The setup window shows the install location, by default <code>%LOCALAPPDATA%\Programs\QUBIQOIN</code>, and three choices that are on unless you turn them off: <b>Desktop shortcut</b>, <b>Start menu entry</b> and <b>Launch the wallet when finished</b>. Press <b>Install</b>. The window then says what it is doing: installing node, miner and wallet, creating shortcuts, registering with Windows. Then <b>Finish</b>.</p>
+          <p>A folder that already holds other files is never used as it is: the installer makes a <code>QUBIQOIN Wallet</code> folder inside it.</p>
+        </div>
+      </li>
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">What the installer did, and did not do</h3>
+          <ul class="plain-list">
+            <li>It stopped QUBIQOIN programs that were running from that folder, then wrote the new programs. An upgrade writes every new file next to the old one first and switches them together; if anything fails, the previous version is put back.</li>
+            <li>It created a <b>QUBIQOIN Wallet</b> shortcut on the desktop, and a Start menu folder with the wallet and <b>Uninstall QUBIQOIN Wallet</b>.</li>
+            <li>It registered the wallet in Windows' list of installed apps, with the publisher "QUBIQOIN contributors".</li>
+            <li>It did not touch <code>%APPDATA%\QUBIQOIN</code>, where your wallets and the chain data live. No installer and no uninstaller ever writes there or deletes anything there.</li>
+          </ul>
+        </div>
+      </li>
+    </ol>
+    <div class="grid cols-2 wl-after">
+      <div class="glass pad stack">
+        <h3 class="t-h3">{{ic:blocks}}The portable archive</h3>
+        <p><code>{{portable_name}}</code> holds the same programs without an installer. Unpack it into a folder of its own and start <code>qubiqoin-wallet.exe</code>. Keep the programs together: the wallet starts <code>qubiqoind.exe</code> and <code>qubiqoin-miner.exe</code> from its own folder.</p>
+        <p>A portable copy does not replace itself with a new version: only a wallet put in place by the installer installs updates. It still tells you when a newer release exists.</p>
+      </div>
+      <div class="glass pad stack">
+        <h3 class="t-h3">{{ic:close}}Uninstall</h3>
+        <p>Use <b>Uninstall QUBIQOIN Wallet</b> in the Start menu, or the wallet's entry in Windows Settings, under installed apps. It stops the programs and removes the program files and shortcuts it installed, and nothing else: other files in the folder stay.</p>
+        <p>Your wallets in <code>%APPDATA%\QUBIQOIN</code> are kept. To remove a wallet for good, delete its file yourself, and only once you are sure your recovery phrase is on paper.</p>
+      </div>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="install-linux">
+    <div class="section-head">
+      <p class="eyebrow">{{os:linux}}Linux</p>
+      <h2 class="t-h2" id="install-linux">Linux: the DNA and the miner as services</h2>
+      <p>The Linux files of this release hold two programs, <code>qubiqoind</code> (the DNA) and <code>qubiqoin-miner</code>, with systemd units and an automatic update. They are for a computer or server that keeps the network running and mines. For the x86_64 architecture, with glibc 2.34 or later: Debian 12, Ubuntu 22.04 and later.</p>
+    </div>
+    <div class="notice warn wl-wide" role="note">{{ic:info}}<div><b>The desktop wallet is not in the Linux packages.</b> To hold and send QBQ, use the wallet on Windows, or build the wallet or the <a href="{{doc:cli-wallet}}">command-line wallet</a> from the source code (<a href="{{doc:dev-build}}">building from source</a>). On Linux the wallet opens its interface in the system browser. The miner needs only an address to pay, never a key.</div></div>
+
+    <h3 class="t-h3 wl-sub">The .deb package, for Debian and Ubuntu</h3>
+    <ol class="wl-steps">
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Download and check</h3>
+          <pre class="code-block wrap"><code>sha256sum {{deb_name}}</code></pre>
+          <p>Compare the result with the SHA-256 in the Linux card above.</p>
+        </div>
+      </li>
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Install</h3>
+          <pre class="code-block wrap"><code>sudo apt install ./{{deb_name}}</code></pre>
+          <p>The package creates the system user <code>qubiqoin</code> and the data folder <code>/var/lib/qubiqoin</code>, installs the settings files <code>/etc/qubiqoin/qubiqoind.env</code> and <code>/etc/qubiqoin/miner.env</code>, and enables the update timer. It starts neither the DNA nor the miner.</p>
+        </div>
+      </li>
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Start the DNA</h3>
+          <pre class="code-block wrap"><code>sudo systemctl enable --now qubiqoind
+journalctl -u qubiqoind -f</code></pre>
+          <p>It runs mainnet by default, as the unprivileged user <code>qubiqoin</code>, keeps its chain in <code>/var/lib/qubiqoin/mainnet</code> and answers its API on 127.0.0.1 only. Port {{p2p_port}} (peer-to-peer) is the only port other machines need to reach; opening it lets other DNA connect to yours. See <a href="{{doc:dna-ports}}">ports and firewall</a>.</p>
+        </div>
+      </li>
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Mine, if you want to</h3>
+          <p>Put your payout address in <code>/etc/qubiqoin/miner.env</code>, as <code>QUBIQOIN_MINER_ADDRESS=qbq1…</code>, then:</p>
+          <pre class="code-block wrap"><code>sudo systemctl enable --now qubiqoin-miner</code></pre>
+          <p>By default it mines on the CPU with at most half of its capacity (<code>--backend cpu --max-cpu 50</code>). Never put a recovery phrase, a password or a key in any file of this package: the miner takes an address and nothing else.</p>
+        </div>
+      </li>
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Automatic updates</h3>
+          <p><code>qubiqoin-update.timer</code> runs two minutes after boot and then every 15 minutes, plus a random delay of up to 5 minutes. It accepts only a release whose manifest is signed by the project's release key, for the network you run, newer than the installed one. The new DNA must start in a scratch folder first; then the two programs are replaced (the old ones are kept as <code>/usr/bin/*.previous</code>), the running services are restarted, and if the new DNA does not answer within 3 minutes the previous programs are put back.</p>
+          <pre class="code-block wrap"><code># what each run did
+journalctl -u qubiqoin-update
+# when it runs next
+systemctl list-timers qubiqoin-update
+# check now, change nothing
+sudo qubiqoind self-update --check-only</code></pre>
+          <p>To be told only, set <code>QUBIQOIN_AUTO_UPDATE=notify</code> in <code>/etc/qubiqoin/qubiqoind.env</code>. To turn it off: <code>sudo systemctl disable --now qubiqoin-update.timer</code>.</p>
+        </div>
+      </li>
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Remove</h3>
+          <p><code>sudo apt remove qubiqoin</code> removes the programs and keeps <code>/var/lib/qubiqoin</code> and <code>/etc/qubiqoin</code>. <code>sudo apt purge qubiqoin</code> deletes both, and <code>/var/lib/qubiqoin-update</code>, without asking.</p>
+        </div>
+      </li>
+    </ol>
+
+    <h3 class="t-h3 wl-sub">The .tar.gz archive, for other distributions</h3>
+    <div class="glass pad stack">
+      <pre class="code-block wrap"><code>tar -xzf {{tar_name}}
+cd {{tar_dir}}
+sha256sum -c SHA256SUMS
+./qubiqoind</code></pre>
+      <p>The archive holds the same two programs, the licences, a README, <code>SHA256SUMS</code> for the two programs, and a <code>systemd/</code> folder with the four unit files the .deb installs. <code>./qubiqoind</code> runs a mainnet DNA in the foreground (peer-to-peer port {{p2p_port}}, API on 127.0.0.1:{{api_port}}) and stops cleanly on Ctrl+C. The miner runs next to it with <code>./qubiqoin-miner --address qbq1…</code>.</p>
+      <p>The unit files expect the programs in <code>/usr/bin</code>, a system user <code>qubiqoin</code> and the settings files in <code>/etc/qubiqoin</code>. On Debian and Ubuntu the .deb sets all of that up for you. The full reference is <a href="{{doc:run-dna}}">Run a Full DNA</a>.</p>
+    </div>
+  </section>
+  <section class="section tight" aria-labelledby="hiveos">
+    <div class="grid cols-2 wl-hive">
+      <div class="stack">
+        <p class="eyebrow">{{os:hiveos}}Hive OS</p>
+        <h2 class="t-h2" id="hiveos">Mining rigs on Hive OS</h2>
+        <p><code>{{hive_name}}</code> is a Hive OS custom-miner package of the QUBIQOIN miner, for NVIDIA cards through CUDA, any GPU through OpenCL, or the CPU. A rig needs no wallet and no key: only your address, and a QUBIQOIN node whose API the rig can reach, your own on the farm's network or one on the rig. There is no pool and no pool fee.</p>
+        <p class="t-small muted">The package was tested in containers against a development network. It had not been run on a real Hive OS rig when its guide was written.</p>
+        <p><a class="more" href="{{com}}/mining/">How mining QBQ works{{ic:arrow}}</a></p>
+      </div>
+      <div class="glass pad">
+        <h3 class="t-h3">Flight Sheet</h3>
+        <dl class="kv">
+          <div><dt>Coin</dt><dd><code>QBQ</code></dd></div>
+          <div><dt>Wallet</dt><dd>your <code>qbq1…</code> address, never a Q-ID name</dd></div>
+          <div><dt>Miner</dt><dd>Custom; pool: configure in miner</dd></div>
+          <div><dt>Installation URL</dt><dd>the address of <code>{{hive_name}}</code> (the Hive OS button above)</dd></div>
+          <div><dt>Hash algorithm</dt><dd><code>kryptohash</code></dd></div>
+          <div><dt>Pool URL</dt><dd>the node's API, for example <code>http://192.168.1.10:{{api_port}}</code></dd></div>
+          <div><dt>Updates</dt><dd>nothing updates itself: put the URL of a new release into the Flight Sheet</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="first-start">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:flag}}First start</p>
+      <h2 class="t-h2" id="first-start">Your first start: create a wallet and back it up</h2>
+      <p>The wallet opens on mainnet. A short splash names the real stages: starting the DNA, checking the network, verifying headers, then verifying blocks, "N of M", while a Full DNA downloads and checks the chain.</p>
+    </div>
+    <ol class="wl-steps with-shots">
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Create or restore</h3>
+          <p>Choose <b>Create a new wallet</b> if this is your first QUBIQOIN wallet. Choose <b>Restore a wallet</b> if you already have a QUBIQOIN recovery phrase (see <a href="#restore">restore</a> below).</p>
+        </div>
+        <figure class="shot">
+          <img src="/s/img/wallet-welcome-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The welcome screen: Welcome to QUBIQOIN, with two choices, Create a new wallet and Restore a wallet.">
+          <figcaption class="t-caption">Welcome: create a new wallet or restore one.</figcaption>
+        </figure>
+      </li>
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Name the wallet and choose a password</h3>
+          <p>The password encrypts the wallet file on this computer and is asked for whenever you open the wallet. Use at least 12 characters, or four or more unrelated words; a short one is refused with the reason. Creating the wallet takes a few seconds: deriving the key from the password is deliberately slow.</p>
+          <p><b>The password cannot be reset.</b> It is not a backup either: on a new computer only the recovery phrase restores the wallet.</p>
+        </div>
+        <figure class="shot">
+          <img src="/s/img/wallet-create-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Create a wallet form: wallet name, password with a strength bar showing a weak password and the hint to use at least 12 characters or four or more unrelated words, password again, and the Create wallet button.">
+          <figcaption class="t-caption">Creating a wallet. The strength line reacts while you type.</figcaption>
+        </figure>
+      </li>
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Write the 24 words on paper</h3>
+          <p>The wallet shows your recovery phrase once: 24 lines, each a word, a hyphen and two digits from 00 to 63, for example <code>orbit-42</code>. <b>The two digits are part of the phrase</b>: a phrase without them cannot restore the wallet. The format is QUBIQOIN's own, not BIP-39.</p>
+          <ul class="plain-list">
+            <li>Write it by hand, in order, with the number after every word. Check it twice.</li>
+            <li>No photo, no screenshot, no cloud note, no e-mail, no password manager that syncs.</li>
+            <li>Keep it away from fire, water and other people. Two copies in two places are better than one.</li>
+          </ul>
+        </div>
+        <figure class="shot">
+          <img src="/s/img/wallet-phrase-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The recovery phrase screen with 24 numbered fields showing sample words example-00 to example-23, a notice that the two digits after every word are part of the phrase, and five lines of safe practice.">
+          <figcaption class="t-caption">The recovery phrase, here with the sample words of the screenshot mode, never a real phrase.</figcaption>
+        </figure>
+      </li>
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Prove the copy is right</h3>
+          <p>After you tick "I wrote down all 24 words with their numbers, in order", the wallet asks for four of them by position. A wrong answer is marked and named by its position. <b>Do this later</b> is allowed; a warning then stays at the top of every screen, and the Security center shows the backup as not confirmed, until you do it.</p>
+        </div>
+        <figure class="shot">
+          <img src="/s/img/wallet-confirm-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Confirm your backup form asking for words number 1, 2, 21 and 24, with wrong answers marked in red and a message naming positions 1, 2, 21 and 24.">
+          <figcaption class="t-caption">Confirming four words. Wrong answers are named by position.</figcaption>
+        </figure>
+      </li>
+      <li class="glass">
+        <div class="wl-step-text">
+          <h3 class="t-h3">Answer one question about your DNA</h3>
+          <p>Once, the wallet explains that it runs its own DNA, a full node that downloads the chain and checks every block itself, so that it has to trust nobody. <b>Let other DNAs connect to mine</b> is on: your DNA then helps others join and stay in sync, sharing blocks and transactions, which are public anyway, and never anything of your wallet. <b>Ask my router to open the port (UPnP)</b> is off unless you turn it on. Both can be changed later on the DNA tab.</p>
+        </div>
+        <figure class="shot">
+          <img src="/s/img/wallet-first-dna-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Your DNA dialog of the first start: the wallet runs its own DNA by default; a ticked box Let other DNAs connect to mine; an unticked box Ask my router to open the port (UPnP); and a Continue button.">
+          <figcaption class="t-caption">The DNA question of the first start. Here on Devnet, which stays on this computer.</figcaption>
+        </figure>
+      </li>
+    </ol>
+    <div class="grid cols-2 wl-after">
+      <div class="glass pad stack" id="restore">
+        <h3 class="t-h3">{{ic:key}}Restore from a recovery phrase</h3>
+        <p>On <b>Restore a wallet</b>, give the wallet a name, type or paste the 24 words in order, each with its hyphen and two digits, and choose a password for the wallet file on this computer. The phrase is checked on this computer and is never sent anywhere; the first wrong word is named by its position.</p>
+        <p><b>Scan from block</b> is 0 by default, which scans the whole chain and always finds everything. A later height is faster if you know the wallet is younger.</p>
+        <p>Before you receive anything of value, restore your paper copy once and check that the wallet shows the same addresses.</p>
+      </div>
+      <figure class="shot">
+        <img src="/s/img/wallet-restore-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Restore from a recovery phrase form: wallet name, the phrase field with an error saying that word 3 has no number, a password field, and Scan from block set to 0.">
+        <figcaption class="t-caption">Restoring: the wallet says exactly which position is wrong, here a word without its number.</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="dna-modes">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:node}}How the wallet verifies</p>
+      <h2 class="t-h2" id="dna-modes">Your own DNA or Light DNA</h2>
+      <p>The DNA tab offers two ways to check the chain. Switching between them takes seconds and keeps your balances; the chain data of your own DNA stays on disk when you switch to Light DNA.</p>
+    </div>
+    <div class="grid cols-2">
+      <article class="glass pad stack wl-mode">
+        <div class="card-head"><h3 class="t-h3">{{ic:node}}Full DNA</h3><span class="pill info">Default</span></div>
+        <p>The wallet runs its own node. It downloads the whole chain and checks every block, transaction and signature itself, so nobody is trusted, and your node helps others stay in sync. It needs disk space for the chain and time to synchronise the first time.</p>
+        <figure class="shot">
+          <img src="/s/img/wallet-dna-full-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The DNA screen in Full DNA mode: Full DNA selected as the default, the message Your DNA has verified every block itself, a Few connections badge with the text Connected to 2 DNA; looking for more outgoing connections, the status table and the network health card.">
+          <figcaption class="t-caption">Full DNA. "Few connections" shows while the DNA is still looking for peers.</figcaption>
+        </figure>
+      </article>
+      <article class="glass pad stack wl-mode">
+        <div class="card-head"><h3 class="t-h3">{{ic:globe}}Light DNA</h3><span class="pill">Optional</span></div>
+        <p>No node of your own. The wallet checks the proof of work of every header and every proof it uses, and trusts a node you choose for availability only: that node can withhold data, but it cannot show you a payment that is not in the chain. It needs almost no disk space. You type in the address of the node's API yourself; there is no list to choose from.</p>
+        <figure class="shot">
+          <img src="/s/img/wallet-dna-light-dark.webp" width="960" height="645" loading="lazy" decoding="async" alt="The DNA screen in Light DNA mode, dark theme: Light DNA selected, the node address field, the message headers and proofs verified; trusting a node for availability, and Connected.">
+          <figcaption class="t-caption">Light DNA, in the dark theme: headers and proofs verified, a node trusted for availability.</figcaption>
+        </figure>
+      </article>
+    </div>
+    <p class="t-small wl-note">When free disk space falls below 5 GiB, the wallet suggests Light DNA. More: <a href="{{doc:dna}}">DNA types</a>, <a href="{{doc:light}}">what a Light DNA verifies</a>, <a href="{{doc:light-levels}}">verification levels</a>.</p>
+  </section>
+  <section class="section" aria-labelledby="verify">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:check}}Verify</p>
+      <h2 class="t-h2" id="verify">Verify a download before you run it</h2>
+      <p>The updater verifies every update by itself. The first copy, and any file you fetch yourself, you check. There are two ways; the second is the strong one.</p>
+    </div>
+    <div class="grid cols-2">
+      <div class="glass pad stack">
+        <h3 class="t-h3">1. Compare the SHA-256 checksum</h3>
+        <p>On Windows, in PowerShell:</p>
+        <pre class="code-block wrap"><code>Get-FileHash .\{{setup_name}} -Algorithm SHA256</code></pre>
+        <p>On Linux:</p>
+        <pre class="code-block wrap"><code>sha256sum {{deb_name}}</code></pre>
+        <p>The result must equal the SHA-256 on this page or the download page. That proves the file was not damaged on the way. It does not prove much more: it trusts whatever showed you the checksum.</p>
+      </div>
+      <div class="glass pad stack">
+        <h3 class="t-h3">2. Check the signed manifest</h3>
+        <p>Every release is described by one small file, the release manifest: version, and for each file its name, size, SHA-256 and SHA3-256. It is signed with the project's release key, and the signature counts only if both of its parts verify, ML-DSA-87 and SLH-DSA-SHAKE-256s. {{wallet_manifest}}</p>
+        {{wallet_fingerprint}}
+        <p class="t-small muted">Compare this fingerprint through a second channel too: the release notes on GitHub, or <code>release-keys/production.pub</code> in the repository.</p>
+      </div>
+    </div>
+    <div class="glass pad stack wl-verify-run">
+      <p>Then run the project's release tool, built from the source code (<code>cargo build --release -p qubiqoin-release</code>; see <a href="{{doc:dev-build}}">building from source</a>), in a folder with the manifest, its signature and the file you downloaded:</p>
+      <pre class="code-block"><code>{{wallet_verify}}</code></pre>
+      <p>It refuses to go on if the key's fingerprint is not the one you expect, checks both signature parts over the exact bytes of the manifest, and only then compares your file's name, length, SHA-256 and SHA3-256. It must print <code>OK:</code> for the signature and for every file, and end with status 0. Anything else: do not install. Details: <a href="{{doc:rel-verify}}">verifying a download by hand</a> and <a href="{{doc:rel-key}}">what the release key can and cannot do</a>.</p>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="features">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:layers}}Features</p>
+      <h2 class="t-h2" id="features">What the wallet does</h2>
+      <p>Only what the released wallet really does, with the price of each where there is one.</p>
+    </div>
     <div class="grid cols-3">
       <article class="glass feature">
-        <span class="tile">{{ic:key}}</span>
-        <h3 class="t-h3">Your keys, on your device</h3>
-        <p>Keys are generated and kept on your computer in an encrypted wallet file. They are restored from a recovery phrase of 24 words, each with a two-digit number. This format is the project's own and is not BIP-39.</p>
-      </article>
-      <article class="glass feature">
         <span class="tile">{{ic:shield}}</span>
-        <h3 class="t-h3">Two signatures per input</h3>
-        <p>Each input is signed with ML-DSA-87 and SLH-DSA-SHAKE-256s. Signing one input takes about 2 seconds, so a payment that spends several outputs takes noticeably longer than on older coins.</p>
+        <h3 class="t-h3">Two post-quantum signatures</h3>
+        <p>Every coin you spend is signed with ML-DSA-87 (FIPS 204, a lattice scheme) and SLH-DSA-SHAKE-256s (FIPS 205, a hash-based scheme). A spend is valid only if both verify. The price: each coin spent adds an authorization of {{spec:auth_bytes}} bytes and a signature of a few seconds; the wallet makes four at a time, and one transaction spends at most {{max_inputs}} coins.</p>
+        <a class="more" href="{{com}}/post-quantum/">Post-quantum security{{ic:arrow}}</a>
       </article>
       <article class="glass feature">
         <span class="tile">{{ic:eye}}</span>
-        <h3 class="t-h3">A public ledger, shown as it is</h3>
-        <p>QUBIQOIN is transparent. The wallet shows confirmed, immature and unconfirmed balances separately, and everything it shows can be checked in the explorer by anyone.</p>
+        <h3 class="t-h3">A careful send</h3>
+        <p>Send to an address or a Q-ID name; the full address is repeated as soon as it is valid. The Transaction Guard checks the recipient, the amount and the fee. Fee choices low, normal, high or custom, a fee ceiling that refuses a typing mistake, and coin control. The review states size, signatures and signing time before anything is signed.</p>
+        <a class="more" href="{{doc:qid-send}}">Sending to a name safely{{ic:arrow}}</a>
       </article>
       <article class="glass feature">
-        <span class="tile">{{ic:chip}}</span>
-        <h3 class="t-h3">Mining built in</h3>
-        <p>Start mining on your CPU or GPU from the wallet. It shows mining credits, eligibility, queue position, maturity and spendable balance as separate things, because they are.</p>
+        <span class="tile">{{ic:download}}</span>
+        <h3 class="t-h3">Signed automatic updates</h3>
+        <p>The wallet looks for a release shortly after it starts and then every 15 minutes, plus up to five at random. It accepts only a manifest signed by the release key compiled into it, for its network and newer than itself, and checks the file's length, SHA-256 and SHA3-256. It installs when the window has not been used for two minutes, after showing "Updating to" the new version for ten seconds; mining that was running resumes afterwards. Turn automatic installation off to be told only.</p>
+        <a class="more" href="{{doc:rel}}">How updates are verified{{ic:arrow}}</a>
       </article>
       <article class="glass feature">
         <span class="tile">{{ic:at}}</span>
         <h3 class="t-h3">Q-ID names</h3>
-        <p>Register, renew, update and transfer names such as <code>alex.q</code>, and pay to a name: the wallet resolves it against the chain it has verified.</p>
+        <p>Look up, register, renew, re-point and transfer names such as <code>alex.q</code>, 3 to 32 characters. Registration is two steps, commit and then reveal, which the wallet carries out by itself and explains while it waits; the second step needs the wallet unlocked.</p>
+        <a class="more" href="{{com}}/q-id/">Q-ID{{ic:arrow}}</a>
       </article>
       <article class="glass feature">
-        <span class="tile">{{ic:node}}</span>
-        <h3 class="t-h3">Light by default, Full DNA if you want</h3>
-        <p>DNA is what QUBIQOIN Network calls a node. A light wallet verifies headers, proof of work and proofs instead of trusting a server, and finds its outputs with compact block filters. Running a Full DNA is optional.</p>
+        <span class="tile">{{ic:chip}}</span>
+        <h3 class="t-h3">Mining to your wallet</h3>
+        <p>One button starts the real miner on your processor or graphics card. It never starts by itself; resuming after a restart is off unless you turn it on, and the CPU limit is half the cores by default. Rewards go to the wallet's separate mining address, and the screen shows each stage: credits, eligibility, queue, maturity, spendable.</p>
+        <a class="more" href="{{doc:rewards}}">How rewards work{{ic:arrow}}</a>
+      </article>
+      <article class="glass feature">
+        <span class="tile">{{ic:map}}</span>
+        <h3 class="t-h3">DNA tab and DNA Map</h3>
+        <p>Your node's status, the DNA it is connected to, peers you add by hand, network health as your node sees it (indicators with published thresholds, no score) and a map of the DNA it observes. The map shows no IP address.</p>
+        <a class="more" href="{{doc:dna-map}}">The DNA Map and the no-IP rule{{ic:arrow}}</a>
+      </article>
+      <article class="glass feature">
+        <span class="tile">{{ic:lock}}</span>
+        <h3 class="t-h3">Security center and lock</h3>
+        <p>Shows the backup state, shows the phrase again with a countdown when you ask, changes the password, and locks the wallet after 1, 5, 15, 30 or 60 minutes without input; there is no "never". Locked, its keys are not in memory.</p>
+        <a class="more" href="/security/">Security model{{ic:arrow}}</a>
+      </article>
+      <article class="glass feature">
+        <span class="tile">{{ic:wallet}}</span>
+        <h3 class="t-h3">Several wallets, one window</h3>
+        <p>Keep more than one wallet and switch between them from the top bar. A command panel (<kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">K</kbd>) finds any screen. Light and dark themes, and a setting that reduces visual effects.</p>
+      </article>
+      <article class="glass feature">
+        <span class="tile">{{ic:terminal}}</span>
+        <h3 class="t-h3">Not in the desktop wallet</h3>
+        <p>Spending policies with several keys and partially signed transactions (PSQT), selling a name, raising the fee of a pending payment and signing messages are in the command-line wallet, not in the desktop wallet. There is no address book yet.</p>
+        <a class="more" href="{{doc:cli-wallet}}">The command-line wallet{{ic:arrow}}</a>
       </article>
     </div>
   </section>
-
-  <section class="section" aria-labelledby="platforms-h">
+  <section class="section" aria-labelledby="requirements">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:chip}}Requirements</p>
+      <h2 class="t-h2" id="requirements">System requirements</h2>
+    </div>
+    <div class="table-wrap">
+      <table class="data">
+        <caption class="sr-only">System requirements of the QUBIQOIN software</caption>
+        <thead><tr><th scope="col">What</th><th scope="col">Needs</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Desktop wallet</th><td data-label="Needs">Windows, 64-bit (x64). The window uses Microsoft WebView2; where it is missing, the wallet opens its interface in your default browser instead. Tested on Windows 11.</td></tr>
+          <tr><th scope="row">Disk</th><td data-label="Needs">A Full DNA keeps the whole chain, which grows with every block. Light DNA needs almost no disk space; the wallet suggests it when less than 5 GiB is free.</td></tr>
+          <tr><th scope="row">Memory</th><td data-label="Needs">Opening a wallet briefly uses 256 MiB to derive the key from your password. Mining needs the KryptoHash dataset in memory: 2 GiB at launch, growing slowly to a cap of 12 GiB, in RAM for the processor or in the graphics card's own memory.</td></tr>
+          <tr><th scope="row">Mining hardware</th><td data-label="Needs">The processor, with no extra software; an NVIDIA card through CUDA (the NVIDIA driver, no toolkit); other graphics cards through OpenCL. See <a href="{{doc:mining-hardware}}">hardware and drivers</a>.</td></tr>
+          <tr><th scope="row">Linux packages</th><td data-label="Needs">x86_64 with glibc 2.34 or later (Debian 12, Ubuntu 22.04 and later), systemd for the services. GPU mining loads the NVIDIA driver or an OpenCL loader (<code>libOpenCL.so.1</code>) when it starts.</td></tr>
+          <tr><th scope="row">Hive OS</th><td data-label="Needs">A Hive OS image based on Ubuntu 20.04 or later, and a QUBIQOIN node the rig can reach.</td></tr>
+          <tr><th scope="row">Network</th><td data-label="Needs">An internet connection. Outbound connections are enough; port {{p2p_port}} open for inbound connections is optional.</td></tr>
+          <tr><th scope="row">Linux and macOS desktops, iOS</th><td data-label="Needs">Desktop wallets for Linux and macOS: planned, with no date. iOS: coming soon. No file exists.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="privacy">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:eye}}Privacy</p>
+      <h2 class="t-h2" id="privacy">What the wallet sends, and what it never sends</h2>
+      <p>QUBIQOIN is a public ledger: amounts and addresses of every payment are visible to everyone, for ever. The wallet itself keeps what is yours on your computer.</p>
+    </div>
     <div class="grid cols-2">
       <div class="glass pad stack">
-        <h2 class="t-h3" id="platforms-h">Platforms</h2>
-        <p><b>Windows</b> and <b>Linux</b> for the wallet. <b>Hive OS</b> for mining rigs.</p>
-        <p><b>macOS</b> and <b>iOS</b>: coming soon. There is no download for them, and any file claiming to be one is not from this project.</p>
-        <p>The interface is in English, with a light theme by default and a dark one on request.</p>
+        <h3 class="t-h3">{{ic:globe}}What leaves your computer</h3>
+        <ul class="plain-list">
+          <li><b>Your DNA's traffic.</b> It connects to other DNA, which see your IP address, as on any internet connection, and exchanges blocks and transactions, which are public anyway. If you let other DNA connect, your DNA tells peers how to reach it.</li>
+          <li><b>Your payments,</b> when you send them: they are public once in a block.</li>
+          <li><b>With Light DNA,</b> the node you chose learns that a light wallet at your address downloads filters, and which blocks it then fetches. It does not learn your addresses: the compact block filters are tested on your computer. See <a href="{{doc:light-filters}}">what a server still learns</a>.</li>
+          <li><b>Update checks:</b> requests to the project's GitHub releases and to <code>updates.qubiqoin.org</code>. You can make them less frequent or turn them off in Settings.</li>
+          <li><b>Links you click,</b> such as "Open in the block explorer", open qubiqoin.com in your browser. Nothing is opened without a click.</li>
+        </ul>
       </div>
       <div class="glass pad stack">
-        <h2 class="t-h3">Before you trust it with value</h2>
-        <p>The wallet is internally reviewed, not independently audited.</p>
-        <p>Write the recovery phrase on paper, with its numbers, and keep it offline. Anyone who has it has your coins, and nobody can restore a wallet without it.</p>
-        <p>No maintainer will ever ask for your phrase, password or wallet file. <a href="/security/">Security</a>.</p>
+        <h3 class="t-h3">{{ic:lock}}What never leaves it</h3>
+        <ul class="plain-list">
+          <li>Your recovery phrase, your password and your keys. Restoring checks the phrase on this computer.</li>
+          <li>Labels you give addresses: they are kept in this wallet only.</li>
+          <li>QR codes: computed on this computer.</li>
+          <li>Telemetry: there is none, and there is no account.</li>
+          <li>The wallet's local interface listens on this computer only, on a random port, with a secret session token.</li>
+        </ul>
+        <p><a class="more" href="/privacy/">Privacy on these sites and on the chain{{ic:arrow}}</a></p>
       </div>
     </div>
   </section>
-
-  <section class="section" aria-labelledby="more-h">
-    <div class="glass pad stack">
-      <h2 class="t-h3" id="more-h">Guides</h2>
-      <p>Installation steps and the wallet handbook are published with the first release, because they have to match its screens exactly.</p>
-      <div class="btn-row"><a class="btn" href="/docs/install/">Install</a><a class="btn" href="/docs/wallet-handbook/">Wallet handbook</a><a class="btn" href="/docs/post-quantum-security/">Post-quantum security</a></div>
+  <section class="section" aria-labelledby="safety">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:shield}}Security tips</p>
+      <h2 class="t-h2" id="safety">Before you trust it with value</h2>
+    </div>
+    <div class="grid cols-3">
+      <div class="glass pad stack">
+        <h3 class="t-h3">{{ic:key}}The phrase is the wallet</h3>
+        <p>Whoever has the 24 words can spend your coins, from any computer. Never type them into a website, a chat or a form, and never store them online. The wallet shows the phrase only on its own Security center, with a countdown.</p>
+      </div>
+      <div class="glass pad stack">
+        <h3 class="t-h3">{{ic:ban}}Nobody will ask</h3>
+        <p>No maintainer will ever ask for your recovery phrase, your password or your wallet file. Anyone who does, however helpful they seem, is trying to steal from you. Report it: <a href="{{doc:sec-report}}">reporting and safety</a>.</p>
+      </div>
+      <div class="glass pad stack">
+        <h3 class="t-h3">{{ic:warn}}Microsoft Defender</h3>
+        <p>Every Windows file of this release was scanned with Microsoft Defender before publication and found clean. Defender's machine-learning verdicts change, and an unsigned program can be flagged later. If it removes <code>qubiqoind.exe</code>, the wallet's DNA stops: check the file's checksum as above, reinstall from this page, and report the false positive at <code>https://www.microsoft.com/wdsi/filesubmission</code>.</p>
+      </div>
+    </div>
+    <ul class="plain-list wl-tips">
+      <li>Download only from qubiqoin.org and the project's GitHub releases. A "new version" announced by a message, an advertisement or a stranger is not one.</li>
+      <li>The software is internally reviewed, not independently audited. Start with amounts you can afford to lose.</li>
+      <li>Choose a long password, and keep the computer that holds the wallet up to date. Malware already on a computer can change what you see.</li>
+      <li>Restore from your paper copy once, before you receive anything of value.</li>
+    </ul>
+  </section>
+  <section class="section" aria-labelledby="troubleshooting">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:bug}}Troubleshooting</p>
+      <h2 class="t-h2" id="troubleshooting">When something looks wrong</h2>
+    </div>
+    <div class="wl-qa">
+      <details class="glass qa"><summary>The DNA tab says "Few connections"</summary><div class="qa-a"><p>Your DNA is connected, but to fewer peers than it wants, and it keeps looking for more outgoing connections. {{#launched}}Mainnet launched on 2026-12-05, and in its first days there are few DNA to connect to, so this is normal.{{/launched}} The DNA keeps up to eight outbound connections and fills them as it learns addresses; a DNA that cannot reach anyone asks the DNS seeds. Leaving the wallet running helps, and so does allowing inbound connections.</p></div></details>
+      <details class="glass qa"><summary>Windows asks whether to allow access through the firewall</summary><div class="qa-a"><p>With "Let other DNAs connect to mine" on, the DNA listens on port {{p2p_port}}, and Windows may ask whether <code>qubiqoind.exe</code> may accept connections. Allowing it on private networks lets other DNA connect to yours. Denying it does not break the wallet: outbound connections need no open port. Behind a home router, inbound connections also need the port forwarded, which UPnP can ask the router to do if you turn it on.</p></div></details>
+      <details class="glass qa"><summary>Microsoft Defender removed a file, or the DNA stopped by itself</summary><div class="qa-a"><p>Look in Windows Security, under protection history. If <code>qubiqoind.exe</code> or another QUBIQOIN program was quarantined, download the release again from this page, compare its SHA-256 (or verify it with the signed manifest), reinstall, and report the false positive to Microsoft. Do not switch Defender off.</p></div></details>
+      <details class="glass qa"><summary>SmartScreen shows no "Run anyway" button</summary><div class="qa-a"><p>Click <b>More info</b> first: the button appears only on the second screen. If it is still missing, a policy of your organisation blocks programs that are not code-signed.</p></div></details>
+      <details class="glass qa"><summary>The window stays empty, or the wallet opened in my browser</summary><div class="qa-a"><p>The wallet's window needs Microsoft WebView2. Where it is missing, the wallet opens its interface in your default browser instead, on an address of this computer only. It works the same there.</p></div></details>
+      <details class="glass qa"><summary>"QUBIQOIN Wallet is already running"</summary><div class="qa-a"><p>Only one wallet may use a data folder at a time, so that two copies never overwrite each other's files. Starting it again brings the running window forward. If the running copy does not answer, wait a moment and try again.</p></div></details>
+      <details class="glass qa"><summary>I am mining but my balance stays at 0.00</summary><div class="qa-a"><p>Shares are not coins yet. On mainnet a payout becomes eligible {{spec:payout_interval}} blocks after the first credit of a round, is paid from a queue, and can be spent {{spec:maturity}} blocks after the block that paid it. At the {{spec:target_spacing}}-second target that is about six hours to the first payout and then about an hour and forty minutes until it can be spent. The Mining screen shows each stage with its real figure, and the immature balance on the Overview.</p></div></details>
+      <details class="glass qa"><summary>Sending takes long, or the fee is higher than I expected</summary><div class="qa-a"><p>Every coin spent needs its own two signatures and adds about 37 kB. A wallet that collected many small mining payouts pays for each of them when it spends them. The review shows the size, the number of signatures and the expected signing time before you sign, and Stop always means that nothing is sent.</p></div></details>
+      <details class="glass qa"><summary>I forgot my password</summary><div class="qa-a"><p>It cannot be reset, by you or by anyone. Restore the wallet from your recovery phrase and choose a new password.</p></div></details>
+      <details class="glass qa"><summary>Linux: the DNA or the miner service stays stopped</summary><div class="qa-a"><p>Read <code>journalctl -u qubiqoind</code> or <code>journalctl -u qubiqoin-miner</code>. Exit status 2 means a refused configuration, and the service is then not restarted in a loop. The miner service exits with status 2 while <code>QUBIQOIN_MINER_ADDRESS</code> in <code>/etc/qubiqoin/miner.env</code> is empty.</p></div></details>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="faq">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:help}}FAQ</p>
+      <h2 class="t-h2" id="faq">Questions people ask</h2>
+    </div>
+    <div class="wl-qa">
+      <details class="glass qa"><summary>Does anyone else hold my coins?</summary><div class="qa-a"><p>No. The keys are made on your computer and stay there, in a file encrypted with your password. There is no account and no server that holds anything of yours.</p></div></details>
+      <details class="glass qa"><summary>Where are my wallets stored?</summary><div class="qa-a"><p>On Windows in <code>%APPDATA%\QUBIQOIN</code>, one folder per network. Installing, upgrading and uninstalling never touch that folder.</p></div></details>
+      <details class="glass qa"><summary>Can I use the same wallet on two computers?</summary><div class="qa-a"><p>Yes: restore it from the recovery phrase on the second computer. Each computer then has its own wallet file with its own password.</p></div></details>
+      <details class="glass qa"><summary>Can I import a phrase from another wallet or coin?</summary><div class="qa-a"><p>No. The QUBIQOIN recovery phrase is its own format, 24 words each with two digits, not BIP-39, and keys of other coins are not post-quantum keys.</p></div></details>
+      <details class="glass qa"><summary>Can I turn automatic updates off?</summary><div class="qa-a"><p>Yes, in Settings. The wallet then installs nothing by itself, and keeps telling you when a newer or a mandatory release exists. You can also make the checks less frequent or switch them off.</p></div></details>
+      <details class="glass qa"><summary>Do I need a pool to mine?</summary><div class="qa-a"><p>No. Consensus keeps the accounts a pool would keep: shares are credited on the chain per mining address and paid out by consensus rules. Rewards are proportional to hashrate when miners follow the reference software; the <a href="{{economics}}">measured exceptions</a> are published.</p></div></details>
+      <details class="glass qa"><summary>Is it audited?</summary><div class="qa-a"><p>It is internally reviewed, not independently audited. What was reviewed and what was found is public: <a href="{{doc:sec-review}}">review status</a>.</p></div></details>
+      <details class="glass qa"><summary>Is there a Linux, macOS, iOS or Android version?</summary><div class="qa-a"><p>Desktop wallets for Linux and macOS are planned, with no date. iOS: coming soon. On Linux today you can run the DNA and the miner from the Linux packages. No other file exists, and any file that claims to be one is not from this project.</p></div></details>
+      <details class="glass qa"><summary>Who makes it?</summary><div class="qa-a"><p>QUBIQOIN was started by {{founder}} and is developed in the open, under MIT OR Apache-2.0: <a href="{{repo}}" rel="noopener">github.com/qubiqoin/qubiqoin</a>. You can build every program yourself.</p></div></details>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="guides">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:book}}Guides</p>
+      <h2 class="t-h2" id="guides">Read further</h2>
+    </div>
+    <div class="grid cols-3">
+      <a class="glass doc-card" href="{{doc:rel-verify}}"><span class="tile">{{ic:check}}</span><h3 class="t-h3">Verify a download by hand</h3><p>The key, the manifest, the file: three checks in order.</p></a>
+      <a class="glass doc-card" href="{{doc:rel}}"><span class="tile">{{ic:download}}</span><h3 class="t-h3">How updates are verified</h3><p>The steps the updater takes before it installs anything.</p></a>
+      <a class="glass doc-card" href="{{doc:pq}}"><span class="tile">{{ic:shield}}</span><h3 class="t-h3">Post-quantum security</h3><p>PQ-DUAL-v1: the two signatures, what they cost and what they do not protect.</p></a>
+      <a class="glass doc-card" href="{{doc:spec-wallet-keys}}"><span class="tile">{{ic:key}}</span><h3 class="t-h3">Wallet keys</h3><p>The recovery phrase, key derivation and the wallet file, specified.</p></a>
+      <a class="glass doc-card" href="{{doc:run-dna}}"><span class="tile">{{ic:node}}</span><h3 class="t-h3">Run a Full DNA</h3><p>The node's options, data, ports and services.</p></a>
+      <a class="glass doc-card" href="{{doc:mining-run}}"><span class="tile">{{ic:chip}}</span><h3 class="t-h3">Run the miner</h3><p>The miner on its own: backends, devices, events.</p></a>
+      <a class="glass doc-card" href="{{doc:cli-wallet}}"><span class="tile">{{ic:terminal}}</span><h3 class="t-h3">The command-line wallet</h3><p>Create, receive, send, names, PSQT and backup from a terminal.</p></a>
+      <a class="glass doc-card" href="{{doc:qid-send}}"><span class="tile">{{ic:at}}</span><h3 class="t-h3">Sending to a name safely</h3><p>What a wallet must check before paying a Q-ID name.</p></a>
+      <a class="glass doc-card" href="/start/"><span class="tile">{{ic:flag}}</span><h3 class="t-h3">Get started</h3><p>Download, back up, mine: the three steps in short.</p></a>
     </div>
   </section>
 </div>

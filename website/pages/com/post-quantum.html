@@ -38,7 +38,7 @@
     <h2 id="not">What it does not protect</h2>
     <ul>
       <li><b>It is not a guarantee for all time.</b> Both algorithms are standards designed against the known quantum attacks. Neither is proven secure, and future analysis can change the picture.</li>
-      <li><b>The bitcoin side of a swap.</b> In a BTC/QBQ atomic swap, bitcoin is protected by Bitcoin's own signatures. See <a href="/swap/">how swaps work</a>.</li>
+      <li><b>Bitcoin in an atomic swap.</b> The protocol's hash time-locked contract could be one side of an atomic swap with bitcoin; no released program carries out such a swap. The bitcoin side would be protected by Bitcoin's own signatures, not by these. See <a href="{{org}}/docs/post-quantum-security/#the-bitcoin-swap-boundary">the swap boundary</a>.</li>
       <li><b>Mistakes in software.</b> A correct algorithm can be implemented wrongly. QUBIQOIN is internally reviewed, not independently audited.</li>
       <li><b>Your device and your recovery phrase.</b> No signature scheme helps if someone copies your keys.</li>
       <li><b>Privacy.</b> Signatures prove who may spend. They hide nothing: amounts and addresses on QUBIQOIN are public.</li>

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  subsidyAt, eraOf, nextHalvingHeight, issuedAt, estimate, electricity, payoutStages, valueOf, toHashrate,
+  subsidyAt, eraOf, nextHalvingHeight, issuedAt, estimate, electricity, payoutStages, toHashrate,
   poissonQuantile, poissonInterval, TOTAL_ISSUANCE, MAX_SUPPLY, HALVING_INTERVAL, LAST_SUBSIDY_HEIGHT,
 } from "../shared/calc.js";
 
@@ -183,17 +183,6 @@ test("payout stages: 360 blocks eligibility, a queue of 64 per block, 100 blocks
   assert.equal(s[2].blocks, 100); assert.equal(s[2].seconds, 6000);
   assert.equal(payoutStages({ blockTime: 75 })[0].seconds, 27000);
   assert.equal(payoutStages({ blockTime: -3 })[0].seconds, 21600);
-});
-
-test("value of an amount is exact on the BTC side", () => {
-  const v = valueOf(7_200_000_000, { satPerQbq: 12_345, btcUsd: 100_000 });
-  assert.equal(v.sat, 888_840n, "72 QBQ at 12,345 sat");
-  assert.ok(Math.abs(v.usd - 888.84) < 1e-9);
-  assert.equal(valueOf(1, { satPerQbq: 1 }).sat, 0n, "truncated, never rounded up");
-  assert.equal(valueOf(100_000_000, { satPerQbq: 12_345 }).usd, null, "no dollar value without a BTC/USD rate");
-  assert.deepEqual(valueOf(0, { satPerQbq: 5 }), { sat: null, usd: null });
-  assert.deepEqual(valueOf(5, {}), { sat: null, usd: null });
-  assert.deepEqual(valueOf(1.5, { satPerQbq: 5 }), { sat: null, usd: null });
 });
 
 test("hashrate units", () => {

@@ -22,21 +22,22 @@ Linux:                  sha256sum the-file-you-downloaded</code></pre>
     <pre class="code-block"><code>qubiqoin-release verify --public release-key.pub --manifest qubiqoin-mainnet.manifest --sig qubiqoin-mainnet.manifest.sig --asset the-file-you-downloaded</code></pre>
     <p>The release key is not part of consensus. It cannot create coins, move anybody's coins or change the rules of the network. The wallet's automatic update trusts it, and can be switched to notify only.</p>
 
-    <h2 id="platforms">Platforms a release will cover</h2>
+    <h2 id="platforms">What each platform gets</h2>
     <ul>
-      <li><b>Windows</b> and <b>Linux:</b> the desktop wallet, the miner and the DNA software. DNA is what QUBIQOIN Network calls a node.</li>
+      <li><b>Windows:</b> the desktop wallet with its own DNA software, the miner, the command-line wallet and the wallet daemon, as an installer or a portable archive. DNA is what QUBIQOIN Network calls a node.</li>
+      <li><b>Linux:</b> the DNA software and the miner, as a package for Debian and Ubuntu or an archive for other systems, with systemd services and signed automatic updates. The desktop wallet is not part of the Linux files.</li>
       <li><b>Hive OS:</b> a miner package for rigs.</li>
-      <li><b>macOS</b> and <b>iOS:</b> coming soon. No file exists for them yet.</li>
+      <li><b>macOS</b> and a Linux desktop wallet: planned, with no date. <b>iOS:</b> coming soon. No file exists for any of them yet.</li>
     </ul>
     {{no_release_note}}
 
     <h2 id="safety">Stay safe</h2>
     <ul>
       <li>The software is internally reviewed, not independently audited.</li>
-      <li>The Windows installer is not signed with a Windows code-signing certificate, so Windows will warn about an unknown publisher. The checksum above is how you know the file is the right one.</li>
+      <li>The Windows installer is not signed with a Windows code-signing certificate, so Windows will warn about an unknown publisher: click <b>More info</b>, then <b>Run anyway</b>, once the checksum matched. The checksum above is how you know the file is the right one. <a href="/wallet/#install-windows">The Windows steps, with the warning explained</a>.</li>
       <li>No maintainer will ever ask for your recovery phrase, password or wallet file.</li>
       <li>The source code is at <a href="{{repo}}" rel="noopener">github.com/qubiqoin/qubiqoin</a>, under MIT OR Apache-2.0. You can build everything yourself.</li>
     </ul>
-    <p>Step-by-step installation is in the <a href="/docs/install/">install guide</a>, which is published with the first release.</p>
+    <p>Step-by-step installation on <a href="/wallet/#install-windows">Windows</a>, <a href="/wallet/#install-linux">Linux</a> and <a href="/wallet/#hiveos">Hive OS</a>, and what happens at the first start, is on the <a href="/wallet/">wallet page</a>.</p>
   </section>
 </div>

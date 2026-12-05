@@ -55,7 +55,7 @@ The fee is a minimum for the transaction's fee, and like every fee it goes to th
 
 A sale is one transaction: the seller's input spends the record, one output pays the seller, and the new name output names the buyer as owner. The seller can sign only their own input and the output that pays them; the buyer adds the funds and the name output. Either the whole transaction is in a block or none of it is.
 
-Listings and offers are partially signed transactions with an expiry. DNA is what QUBIQOIN Network calls a node: each DNA validates a listing against its own chain and relays it if it is valid. See the [name market]({{com}}/market/#names).
+Seller and buyer arrange a sale between themselves. The command-line wallet writes the seller's half-signed offer to a file (`name offer`), and the buyer completes it (`name accept`). There is no name market: the wallet and these sites list no names for sale. DNA is what QUBIQOIN Network calls a node. See [transfers and atomic sales]({{doc:qid-sales}}).
 
 ## Parameters by network
 

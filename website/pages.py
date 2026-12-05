@@ -51,22 +51,12 @@ PAGES = [
       "QUBIQOIN (QBQ): Mineable Post-Quantum Cryptocurrency",
       "QUBIQOIN (QBQ) is a transparent, quantum-resistant coin with its own network. Two post-quantum signatures "
       "on every spend, CPU and GPU mining, fair launch, no premine.",
-      "1.0", "daily", "WebPage", "Home", None, ["price.js", "coin3d.js", "home.js", "emission3d.js"]),
+      "1.0", "daily", "WebPage", "Home", None, ["coin3d.js", "home.js", "emission3d.js"]),
     P("com", "explorer", "/explorer/", "com/explorer.html",
       "QUBIQOIN Explorer: Blocks, Transactions, Addresses, Q-ID",
       "Search the QUBIQOIN Network by block height, hash, transaction id, address or name.q. Public amounts, "
       "mining payouts, rich list, distribution and network security status.",
       "0.8", "always", "WebPage", "Explorer", "explorer", ["explorer.js"]),
-    P("com", "market", "/market/", "com/market.html",
-      "QBQ Market: BTC/QBQ Reference Price and Q-ID Names",
-      "The internal QUBIQOIN market: a BTC/QBQ reference price built only from verified atomic swaps, best bid "
-      "and ask labelled as such, and the Q-ID name market. No custody.",
-      "0.8", "always", "WebPage", "Market", "market", ["price.js", "market.js"]),
-    P("com", "swap", "/swap/", "com/swap.html",
-      "Swap Bitcoin and QBQ: Atomic Swaps From Your Own Wallet",
-      "How BTC/QBQ atomic swaps work: hash time-locked contracts on both chains, no custodian, signed in the "
-      "QUBIQOIN wallet. What post-quantum signatures cover, and where Bitcoin's own rules apply.",
-      "0.7", "monthly", "WebPage", "Swap", "market"),
     P("com", "network", "/network/", "com/network.html",
       "QUBIQOIN Network Status and DNA Map (Node Map)",
       "Health of the QUBIQOIN Network as one observer sees it: hashrate, block time, concentration of work, "
@@ -76,7 +66,7 @@ PAGES = [
       "How to Mine QBQ: CPU and GPU Mining Calculator",
       "How to mine QBQ on a CPU or GPU with KryptoHash, without a mandatory pool. A calculator with a stated "
       "uncertainty range, electricity cost and the payout stages: eligibility, queue, maturity.",
-      "0.9", "weekly", "WebPage", "Mining", "mining", ["price.js", "calc-ui.js", "emission3d.js"]),
+      "0.9", "weekly", "WebPage", "Mining", "mining", ["calc-ui.js", "emission3d.js"]),
     P("com", "post-quantum", "/post-quantum/", "com/post-quantum.html",
       "Post-Quantum Security: ML-DSA and SLH-DSA on Every Spend",
       "PQ-DUAL-v1 requires two NIST-standardised signatures on every QUBIQOIN spend: ML-DSA-87 (FIPS 204) and "
@@ -100,7 +90,7 @@ PAGES = [
     P("com", "faq", "/faq/", "com/faq.html",
       "QUBIQOIN FAQ: Signatures, Mining, Supply, Q-ID, Status",
       "Direct answers about QUBIQOIN (QBQ): launch status, the two post-quantum signatures, what is public on "
-      "chain, how to mine QBQ, supply and halving, Q-ID names, swaps and review status.",
+      "chain, how to mine QBQ, supply and halving, Q-ID names and review status.",
       "0.8", "weekly", "FAQPage", "FAQ", "faq"),
     P("com", "brand", "/brand/", "com/brand.html",
       "QUBIQOIN Brand: Logo Downloads and Usage Rules",
@@ -117,16 +107,16 @@ PAGES = [
       "QUBIQOIN Wallet and Software: Download, Mine, Run a DNA",
       "Software for the QUBIQOIN Network: the desktop wallet with a built-in CPU and GPU miner, the DNA (full "
       "node) and the documentation. Open source under MIT OR Apache-2.0.",
-      "1.0", "daily", "WebPage", "Home", None, ["price.js", "coin3d.js", "home.js"]),
+      "1.0", "daily", "WebPage", "Home", None, ["coin3d.js", "home.js"]),
     P("org", "wallet", "/wallet/", "org/wallet.html",
       "QUBIQOIN Wallet: Post-Quantum Desktop Wallet With a Miner",
-      "The QUBIQOIN desktop wallet: your keys on your device, two post-quantum signatures on every spend, a "
-      "built-in miner, Q-ID names and an optional DNA. Windows and Linux.",
+      "The QUBIQOIN desktop wallet for Windows: your keys on your device, two post-quantum signatures on every "
+      "spend, its own DNA, a built-in miner, Q-ID names and signed updates. Install steps, checksums, screenshots.",
       "0.9", "weekly", "SoftwareApplication", "Wallet", "wallet"),
     P("org", "download", "/download/", "org/download.html",
       "Download QUBIQOIN for Windows, Linux and Hive OS",
       "Official QUBIQOIN downloads for Windows, Linux and Hive OS, listed only from the release manifest with "
-      "a SHA-256 checksum for every file. macOS and iOS: coming soon.",
+      "a SHA-256 checksum for every file. Desktop wallet for Windows; DNA and miner for Linux.",
       "0.9", "weekly", "SoftwareApplication", "Download", "download"),
     P("org", "start", "/start/", "org/start.html",
       "Get Started With QUBIQOIN: Wallet, Backup, Mining",
@@ -181,7 +171,6 @@ NAV_GROUPS = [
         ("Network and DNA Map", "com", "/network/", "network", "nodes", "Health indicators and the map of DNA"),
         ("Mining", "com", "/mining/", "mining", "chip", "How to mine QBQ, and the calculator"),
         ("Q-ID", "com", "/q-id/", "q-id", "at", "Readable names such as alex.q"),
-        ("Market", "com", "/market/", "market", "chart", "BTC/QBQ reference price and name market"),
     ]},
     {"id": "learn", "title": "Learn", "icon": "book", "home": ("org", "/docs/"), "items": [
         ("Docs", "org", "/docs/", "docs", "book", "The full documentation portal"),
@@ -199,7 +188,6 @@ NAV_GROUPS = [
 
 # Further destinations listed in the footer under the group they belong to.
 FOOTER_EXTRA = {
-    "network": [("Swap with bitcoin", "com", "/swap/", "swap")],
     "learn": [("API reference", "org", "/docs/api/", "code"), ("Protocol reference", "org", "/docs/protocol/", "layers")],
     "project": [("Privacy", "org", "/privacy/", "eye")],
 }
@@ -231,8 +219,6 @@ def nav_group_of(page):
         for _, site, path, key, _, _ in g["items"]:
             if page["nav"] == key or (page["site"] == site and page["path"] == path):
                 return g["id"]
-    if page["key"] == "swap":
-        return "network"
     if page["key"] == "privacy":
         return "project"
     return None

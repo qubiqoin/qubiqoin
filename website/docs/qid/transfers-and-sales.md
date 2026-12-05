@@ -42,9 +42,9 @@ The buyer then signs with ALL, which commits to the complete transaction.
 
 See [sighash flags]({{doc:tx-sighash}}).
 
-## A listing is a half-signed transaction
+## An offer is a half-signed transaction
 
-A seller can publish that half-signed transaction as an offer. Anyone can complete it. This is what the name market relays. See [the name market and its limits]({{doc:qid-market}}).
+The seller's half-signed transaction is an offer: anyone who has it can complete it. The command-line wallet writes one to a file with `name offer`, and a buyer completes it with `name accept`, which refuses to pay more than the buyer's `--max-price`. Seller and buyer hand the file over themselves. There is no name market: the wallet and these sites neither list nor publish offers. DNA is what QUBIQOIN Network calls a node.
 
 ## An open offer can be completed by anyone who sees it
 
@@ -72,14 +72,14 @@ Every signature then covers all inputs and all outputs. Nobody can put in anothe
 ## What to check as a seller
 
 - **Sign only the flag you mean.** A wallet that asks you to sign a name input with NONE is asking for a blank cheque.
-- **A published offer stays valid** until the name record is spent or the offer's expiry passes. To withdraw an offer for certain, move the name: an update to yourself spends the record and invalidates every signature made for the old one.
+- **An offer you gave away stays valid** until the name record is spent or the offer's expiry passes. To withdraw an offer for certain, move the name: an update to yourself spends the record and invalidates every signature made for the old one.
 - **An open offer goes to whoever completes it first**, and that can be someone who copied another buyer's completion. You are paid the signed amount either way. To sell to one particular buyer, use the two-round sale above.
 
 ## What a sale cannot do
 
 - It cannot be undone. There is no refund and no dispute process in the protocol.
 - It does not transfer anything outside the chain: no website, no trademark, no account.
-- It does not hide the price. The payment to the previous owner is public, and the API lists confirmed sales.
+- It does not hide the price. The payment to the previous owner is public on the chain.
 
 ## Related
 

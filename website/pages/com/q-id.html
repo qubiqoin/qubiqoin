@@ -42,12 +42,12 @@
     <ul>
       <li><b>Renew.</b> A registration lasts 525,600 blocks, about a year at the 60-second target. After expiry there is a grace period of 43,200 blocks, about 30 days, in which only the owner can renew.</li>
       <li><b>Update.</b> The owner can point the name at another address at any time.</li>
-      <li><b>Transfer or sell.</b> A sale is a single transaction that pays the seller and names the buyer as owner. Either all of it happens or none of it.</li>
+      <li><b>Transfer or sell.</b> A sale is a single transaction that pays the seller and names the buyer as owner. Either all of it happens or none of it. Seller and buyer arrange it between themselves: the command-line wallet's <code>name offer</code> writes a half-signed offer file, and <code>name accept</code> completes it. There is no name market.</li>
     </ul>
     <p>Every change spends the record, so it needs the owner's two post-quantum signatures like any other spend. There is no other authority over names.</p>
 
     <h2 id="when">When names open</h2>
     <p>On mainnet, registration opens at block 1,440, about a day after launch at the target block time. Before that height a lookup answers &ldquo;Opening soon&rdquo;.</p>
-    <p class="btn-row"><a class="btn" href="{{org}}/docs/q-id/">Q-ID reference</a><a class="btn" href="/market/#names">Name market</a></p>
+    <p class="btn-row"><a class="btn" href="{{org}}/docs/q-id/">Q-ID reference</a><a class="btn" href="{{org}}/docs/q-id/transfers-and-sales/">Transfers and sales</a></p>
   </article>
 </div>

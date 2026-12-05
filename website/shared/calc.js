@@ -204,21 +204,6 @@ export function payoutStages(input = {}) {
   ];
 }
 
-/* ------------------------------------------------------------------ value */
-
-/* What an amount of qubit is worth at a reference price. satPerQbq is an integer number of
-   satoshi per 1 QBQ. The BTC side is exact integer arithmetic (BigInt, truncated); the fiat
-   side is an approximation and is null without a BTC/USD rate. */
-export function valueOf(qubit, input = {}) {
-  let q, price;
-  try { q = BigInt(Number.isSafeInteger(qubit) || typeof qubit === "bigint" ? qubit : 0); } catch (e) { q = 0n; }
-  try { price = BigInt(Number.isSafeInteger(input.satPerQbq) || typeof input.satPerQbq === "bigint" ? input.satPerQbq : 0); } catch (e) { price = 0n; }
-  if (q <= 0n || price <= 0n) return { sat: null, usd: null };
-  const sat = q * price / BigInt(QUBIT_PER_QBQ);
-  const rate = clean(input.btcUsd, 1e12);
-  return { sat, usd: rate > 0 ? Number(sat) / 1e8 * rate : null };
-}
-
 /* A hashrate typed as a number and a unit ("H/s", "kH/s", "MH/s", "GH/s", "TH/s") in H/s. */
 export const HASH_UNITS = { "H/s": 1, "kH/s": 1e3, "MH/s": 1e6, "GH/s": 1e9, "TH/s": 1e12 };
 export function toHashrate(value, unit) {

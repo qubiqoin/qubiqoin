@@ -47,11 +47,11 @@ A **Q-ID** is a name such as `alex.q` that resolves to an address. Names are rec
 
 ## The software
 
-- **Wallet:** a desktop application for Windows and Linux that holds keys, signs, and can mine.
+- **Wallet:** a desktop application for Windows that holds keys, signs, and can mine. The Windows files also carry a command-line wallet and a wallet daemon.
 - **Miner:** for CPUs and GPUs, on Windows, Linux and Hive OS.
-- **DNA:** DNA is what QUBIQOIN Network calls a node. A Full DNA verifies every rule itself; a Light DNA verifies headers and proofs. See [DNA types]({{org}}/docs/dna/).
+- **DNA:** DNA is what QUBIQOIN Network calls a node. A Full DNA verifies every rule itself; a Light DNA verifies headers and proofs. On Linux, the release carries the DNA and the miner. See [DNA types]({{org}}/docs/dna/).
 
-macOS and iOS: coming soon.
+Desktop wallets for Linux and macOS are planned, with no date. iOS: coming soon.
 
 ## Status
 

@@ -20,13 +20,12 @@ What it does
      go below about 500 px on Windows);
   3. captures every page at widths 360, 390, 768, 1280 and 1920, in light and dark, for the
      scenarios "prelaunch" (the mock API is not running: connection refused) and "running"
-     (the mock API serves its fixture chain). Plus: the explorer's views, every state of the
-     price card, the scenarios fresh, stale, partial and prelaunch503, and the download page
-     with the fixture manifest;
+     (the mock API serves its fixture chain). Plus: the explorer's views, the scenarios fresh,
+     stale, partial and prelaunch503, and the download page with the fixture manifest;
   4. checks each capture and writes website/dev/shots/report.json: horizontal overflow, a
      loader or skeleton that never went away, script errors and CSP violations, a missing or
-     duplicated H1 and, on both landing pages at 390 x 844, whether the primary action and the
-     price card are on the first screen.
+     duplicated H1 and, on both landing pages at 390 x 844, whether the primary action is on
+     the first screen.
 
 Output: website/dev/shots/<scenario>/<site>/<page>/<width>-<theme>.png   the first screen
         website/dev/shots/<scenario>/<site>/<page>/<width>-<theme>.full.png   the whole page (widths 390 and 1280)
@@ -276,7 +275,7 @@ AUDIT_JS = r"""(async () => {
     preShown: [...document.querySelectorAll('.when-pre, [data-prelaunch]')].filter((e) => getComputedStyle(e).display !== 'none').length,
     liveShown: [...document.querySelectorAll('.when-live')].filter((e) => getComputedStyle(e).display !== 'none').length,
     saysPrelaunch: /has not launched|Pre-launch/.test(document.body.innerText),
-    cta: box('.hero-cta .btn-primary'), price: box('[data-price-card]'), priceState: (document.querySelector('[data-price-card]') || { getAttribute() { return null; } }).getAttribute('data-state'),
+    cta: box('.hero-cta .btn-primary'),
     status: (document.querySelector('[data-net-status-text]') || {}).textContent || '',
   };
 })()"""
@@ -399,7 +398,7 @@ class Worker:
         if audit.get("innerWidth") != width:
             problems.append(f"viewport is {audit.get('innerWidth')} px, wanted {width}")
         if job.get("landing") and width == 390:
-            for name, key in (("primary action", "cta"), ("price card", "price")):
+            for name, key in (("primary action", "cta"),):
                 b = audit.get(key)
                 if not b:
                     problems.append(name + " not found on the landing page")
@@ -445,8 +444,7 @@ class Worker:
                 problems.append(f"{job['assert'][0]}: expected true, got {ok!r}")
         problems += errors
         return {"probe": probe, "file": str(out.relative_to(SHOTS)).replace("\\", "/"), "url": url, "width": width, "theme": job["theme"], "problems": problems,
-                "status": audit.get("status"), "priceState": audit.get("priceState"), "pageHeight": audit.get("pageHeight"),
-                "cta": audit.get("cta"), "price": audit.get("price")}
+                "status": audit.get("status"), "pageHeight": audit.get("pageHeight"), "cta": audit.get("cta")}
 
     def close(self):
         try:
@@ -573,7 +571,7 @@ def review_jobs(running):
     if not running:
         s = "prelaunch"
         return [
-            # both landings with the 3D coin; the phone layout keeps the action and the price on the first screen
+            # both landings with the 3D coin; the phone layout keeps the primary action on the first screen
             shot(s, "com", "home", "page", "/", 1280, "light", full=True, landing=True, probe=True, expect_3d=True, expect_live=False),
             shot(s, "com", "home", "page", "/", 1280, "dark", landing=True),
             shot(s, "com", "home", "page", "/", 390, "light", landing=True, probe=True),
@@ -708,7 +706,7 @@ def main(argv=None):
     ap.add_argument("--quick", action="store_true", help="first-screen shots of the pages only")
     ap.add_argument("--workers", type=int, default=4, help="browser tabs working at once; never more than 4")
     ap.add_argument("--review", action="store_true", help="the reduced representative set, about 40 images")
-    ap.add_argument("--extras", action="store_true", help="with --only: also the explorer views, calculator, price-card states and other scenarios")
+    ap.add_argument("--extras", action="store_true", help="with --only: also the explorer views, calculator and other scenarios")
     ap.add_argument("--no-build", action="store_true", help="use the existing website/dev/dist")
     ap.add_argument("--keep", action="store_true", help="do not empty website/dev/shots first")
     ap.add_argument("--full-all", action="store_true", help="capture the whole page at every width, not only at 390 and 1280")
@@ -790,17 +788,9 @@ def main(argv=None):
                 phase("running explorer", route_jobs("running", routes, widths, themes, full))
                 phase("running calculator", route_jobs("running", [("filled", "/mining/")], (390, 1280), themes, True, page="mining", js=CALC_LIVE)
                       + route_jobs("running", [("tiny-miner", "/mining/")], (1280,), ("light",), True, page="mining", js=CALC_TINY))
-                phase("running other", route_jobs("running", [("names", "/market/#names")], (390, 1280), themes, True, page="market")
-                      + route_jobs("running", [("alex", "/q-id/?name=alex.q")], (390, 1280), themes, False, page="q-id"))
+                phase("running other", route_jobs("running", [("alex", "/q-id/?name=alex.q")], (390, 1280), themes, False, page="q-id"))
 
         if extras:
-            print("price card states", flush=True)
-            for state in mock_api.MARKETS:
-                mock.market = state
-                phase("market " + state, route_jobs("market-states", [(state, "/")], (390, 1280), ("light",), False, page="home")
-                      + route_jobs("market-states", [(state, "/market/")], (1280,), ("light",), True, page="market")
-                      + (route_jobs("market-states", [(state, "/mining/")], (1280,), ("light",), True, page="mining", js=CALC_LIVE) if state in ("low", "nofx", "stale") else []))
-            mock.market = None
             for scenario in ("fresh", "stale", "partial", "prelaunch503"):
                 mock.scenario = scenario
                 print("scenario " + scenario, flush=True)

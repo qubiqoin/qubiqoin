@@ -32,7 +32,7 @@ Connections between DNA are encrypted with a hybrid of X25519 and ML-KEM-768, an
 
 ## The other side of a swap
 
-In a BTC/QBQ atomic swap, the bitcoin side is protected by Bitcoin's own elliptic-curve signatures. PQ-DUAL protects only the QBQ side.
+In a BTC/QBQ atomic swap, the bitcoin side would be protected by Bitcoin's own elliptic-curve signatures. PQ-DUAL protects only the QBQ side. No released program carries out such a swap.
 
 ## Privacy
 
