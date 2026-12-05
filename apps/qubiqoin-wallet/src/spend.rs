@@ -485,7 +485,7 @@ fn sweep_coins(session: &Session, req: &PaymentRequest) -> Vec<OutPoint> {
     if let Some(c) = &req.coins {
         return c.clone();
     }
-    let worth = qubiqoin_wallet_core::send::dust_threshold(req.fee_rate);
+    let worth = qubiqoin_wallet_core::send::input_cost(req.fee_rate);
     let mut coins: Vec<(u64, OutPoint)> = session
         .wallet
         .spendable_coins()

@@ -19,7 +19,9 @@ use qubiqoin_wallet_core::WalletError;
 use qubiqoin_wallet_core::file::{self, WALLET_MAGIC};
 use qubiqoin_wallet_core::keys::{KeyPath, Purpose, RecoveryPhrase};
 use qubiqoin_wallet_core::psqt::{PartialAuth, Psqt};
-use qubiqoin_wallet_core::send::{SINGLE_OWNER_INPUT_BYTES, dust_threshold, fee_for};
+use qubiqoin_wallet_core::send::{
+    RELAY_DUST_THRESHOLD, SINGLE_OWNER_INPUT_BYTES, dust_threshold, fee_for,
+};
 use qubiqoin_wallet_core::wallet::{SignOptions, Wallet};
 use std::collections::HashSet;
 
@@ -554,7 +556,11 @@ fn the_fee_of_a_plan_is_bounded() {
                         plan.size
                     );
                     if plan.change.is_none() {
-                        assert!(dust_threshold(rate) == fee_for(SINGLE_OWNER_INPUT_BYTES, rate));
+                        assert!(
+                            dust_threshold(rate)
+                                == fee_for(SINGLE_OWNER_INPUT_BYTES, rate)
+                                    .max(RELAY_DUST_THRESHOLD)
+                        );
                     }
                 }
                 Err(WalletError::FeeAboveCeiling { fee, ceiling: c }) => {

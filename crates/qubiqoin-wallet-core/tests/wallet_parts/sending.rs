@@ -9,8 +9,8 @@ use qubiqoin_core::tx::{OutPoint, TxOut};
 use qubiqoin_wallet_core::WalletError;
 use qubiqoin_wallet_core::chain::ChainSource;
 use qubiqoin_wallet_core::send::{
-    CoinStrategy, PAY_OUTPUT_BYTES, Plan, PlanSpec, SINGLE_OWNER_INPUT_BYTES, dust_threshold,
-    fee_for, max_sweep_inputs,
+    CoinStrategy, PAY_OUTPUT_BYTES, Plan, PlanSpec, RELAY_DUST_THRESHOLD, SINGLE_OWNER_INPUT_BYTES,
+    dust_threshold, fee_for, input_cost, max_sweep_inputs,
 };
 use qubiqoin_wallet_core::state::PendingStatus;
 use qubiqoin_wallet_core::wallet::{SignOptions, Wallet};
@@ -43,7 +43,13 @@ fn fee_arithmetic() {
     assert_eq!(fee_for(37_156, 1000), 37_156);
     assert_eq!(fee_for(37_156, 2500), 92_890);
     assert_eq!(fee_for(usize::MAX, u64::MAX), u64::MAX);
-    assert_eq!(dust_threshold(1000), 37_156);
+    assert_eq!(input_cost(1000), 37_156);
+    // The nodes refuse a PAY output below 111,468 qubit at any rate.
+    assert_eq!(dust_threshold(1), RELAY_DUST_THRESHOLD);
+    assert_eq!(dust_threshold(1000), 111_468);
+    assert_eq!(dust_threshold(2999), 111_468);
+    assert_eq!(dust_threshold(3001), fee_for(37_156, 3001));
+    assert_eq!(dust_threshold(10_000), 371_560);
     assert_eq!(SINGLE_OWNER_INPUT_BYTES, 36 + 2 + 37 + 1 + 1 + 1 + 37_078);
     // 28 single-owner inputs fit into a transaction; 29 do not.
     assert_eq!(max_sweep_inputs(), 28);
@@ -153,6 +159,9 @@ fn coin_selection_minimises_inputs_then_change() {
     // threshold is made; one qubit less goes to the fee instead.
     let coin = coins[0];
     let dust = dust_threshold(RATE);
+    // At the minimum rate the nodes' relay rule decides, not the cost of
+    // spending (QBQ-SOAK-1: change of 89,991 qubit was refused by every node).
+    assert_eq!(dust, RELAY_DUST_THRESHOLD);
     let with_coin = |amount: u64| PlanSpec {
         coins: Some(vec![coin.1]),
         ..PlanSpec::pay(pay(amount, dest), RATE)
