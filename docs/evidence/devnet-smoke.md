@@ -52,6 +52,17 @@ one survivor in 0.5 s. The miner's log shows 930 accepted and 28 stale or
 rejected solutions, so shares are still being included in time with the
 shorter window on loopback. Latency on a real network is not covered.
 
+## Repeated under the difficulty rule of decision 0004
+
+The difficulty rule is part of the genesis commitment, so decision 0004
+changed the devnet genesis again (now `3f34fdb367b81939...`). The same
+driver was run on 2026-12-05 with binaries built from the exported index of
+the commits of that day (`--base-port 42450`): **20 checks passed, 0
+failed**; 30 blocks in 5 s (the difficulty now rises by at most 1.7 % a
+block, so a fresh devnet mines fast for longer); restart catch-up in 1.1 s;
+a new node synced from one survivor in 0.5 s; supply invariant on every
+node before and after the churn.
+
 ## What this shows
 
 - The real miner obtains work from the real node, and its blocks and shares
