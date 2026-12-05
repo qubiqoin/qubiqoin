@@ -1,0 +1,41 @@
+[package]
+name = "qbq-fuzz-harness"
+description = "Property checks for every parser of untrusted input in QUBIQOIN, shared by the libFuzzer targets and the stable smoke harness"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "qbq-fuzz-seedgen"
+path = "src/bin/seedgen.rs"
+test = false
+doc = false
+
+[dependencies]
+qubiqoin-crypto = { path = "../../crates/qubiqoin-crypto" }
+qubiqoin-core = { path = "../../crates/qubiqoin-core", features = ["testutil"] }
+qubiqoin-p2p = { path = "../../crates/qubiqoin-p2p" }
+qubiqoin-light = { path = "../../crates/qubiqoin-light", features = ["testutil"] }
+qubiqoin-wallet-core = { path = "../../crates/qubiqoin-wallet-core" }
+qubiqoin-client = { path = "../../crates/qubiqoin-client" }
+qubiqoin-update = { path = "../../crates/qubiqoin-update", default-features = false, features = ["test-trust-root"] }
+qubiqoin-pow = { path = "../../crates/qubiqoin-pow" }
+qubiqoin-store = { path = "../../crates/qubiqoin-store" }
+qubiqoind = { path = "../../apps/qubiqoind" }
+qubiqoin-walletd = { path = "../../apps/qubiqoin-walletd" }
+
+# Structured inputs.
+arbitrary = "1"
+# A counting global allocator without `unsafe` in this crate.
+cap = { version = "0.1", features = ["stats"] }
+
+serde_json = { version = "1", features = ["raw_value"] }
+hex = "0.4"
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.8", features = ["ws"] }
+tower = { version = "0.5", features = ["util"] }
+fips203 = "0.4"

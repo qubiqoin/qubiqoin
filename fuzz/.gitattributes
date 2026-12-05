@@ -1,0 +1,9 @@
+# Corpora, seeds and findings are byte-exact inputs: never convert line ends.
+seeds/** -text
+corpus/** -text
+findings/**/input* -text
+findings/**/*.bin -text
+
+# Scripts run inside the Linux container.
+*.sh text eol=lf
+docker/Dockerfile text eol=lf

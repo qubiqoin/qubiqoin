@@ -1,0 +1,21 @@
+[package]
+name = "qbq-fuzz-stable"
+description = "Deterministic stable-toolchain fuzz smoke harness for QUBIQOIN (seeds, systematic mutations, fixed-seed random inputs)"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+qbq-fuzz-harness = { path = "../harness" }
+
+# One test binary with its own `main`: it runs the targets one after another
+# on one thread, so the allocation counter is exact and the output lines are
+# always in the same order.
+[[test]]
+name = "fuzz_smoke"
+path = "tests/fuzz_smoke.rs"
+harness = false
