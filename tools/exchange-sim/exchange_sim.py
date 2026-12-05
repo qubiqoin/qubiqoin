@@ -38,6 +38,10 @@ What it checks (one PASS or FAIL line each; exit status 1 on any FAIL):
     daemon must answer with the transaction id (not with an error), the
     exchange's retry with the same request id must return the same
     transaction, and the customer must be paid exactly once;
+  * a client that times out while a withdrawal is being signed and closes
+    its connection: its retry with the same request id is told that the
+    send is being worked on, then gets the transaction id, and the customer
+    is paid exactly once;
   * more deposit addresses than one key pool, and at the end a second
     daemon over a wallet file restored from the recovery phrase on an empty
     data directory: it must find every deposit and agree with the ledger;
@@ -396,6 +400,23 @@ class Walletd:
         if body.get("error"):
             raise RpcError(body["error"]["code"], body["error"]["message"], status)
         return body["result"]
+
+    def call_and_give_up(self, method: str, params: list, seconds: float) -> bool:
+        """Sends a call like an HTTP client with a short timeout: if no
+        answer arrives within `seconds`, the connection is closed. Returns
+        whether the client gave up."""
+        body = json.dumps({"jsonrpc": "1.0", "id": "sim", "method": method, "params": params})
+        host, port = self.url.split("//")[1].rstrip("/").split(":")
+        conn = http.client.HTTPConnection(host, int(port), timeout=seconds)
+        try:
+            conn.request("POST", "/", body=body.encode(),
+                         headers={"Content-Type": "application/json", "Authorization": self.auth})
+            conn.getresponse().read()
+            return False
+        except (TimeoutError, socket.timeout):
+            return True
+        finally:
+            conn.close()
 
 
 class Customer:
@@ -830,6 +851,47 @@ class Sim:
                 and len(sends) == 1 and w5["amount"] == 10_000_000,
                 f"{len(paid)} output(s) of {qbq(sum(qubit(o['amount']) for o in paid))} QBQ at the customer's address, "
                 f"{len(sends)} send in the daemon's list")
+
+        # ---- a client that times out while the withdrawal is signed ----
+        # The exchange's HTTP client gives up after half a second (a send
+        # takes seconds) and closes the connection; its retry loop sends the
+        # same request with the same id until it gets an answer.
+        timed_to = customer.run("address", "--label", "timed-out")["address"]
+        request = [timed_to, "0.1", "user4 withdrawal 2", "", False, "sim-w2"]
+        t = time.time()
+        gave_up = rpc.call_and_give_up("sendtoaddress", request, 0.5)
+        busy, txid = 0, ""
+        while True:
+            try:
+                txid = rpc.call("sendtoaddress", *request)
+                break
+            except RpcError as e:
+                if e.code == -4 and "being worked on" in e.message and time.time() - t < 300:
+                    busy += 1
+                    time.sleep(0.2)
+                    continue
+                txid = f"error {e}"
+                break
+        seconds = time.time() - t
+        c.check("a client that times out during signing gets no answer; its retry with the same request id "
+                "is told the send is being worked on, then gets the transaction id",
+                gave_up and busy >= 1 and len(txid) == 64,
+                f"gave up: {gave_up}, {busy} answer(s) 'being worked on', then {txid[:80]} after {seconds:.2f} s")
+        # Whatever the first attempt still did, it did by now.
+        time.sleep(3)
+        w6 = ex.record_withdrawal({"user4": 10_000_000}, txid, seconds)
+        self.timings.append(f"a send whose client gave up after 0.5 s was answered to the retry after {seconds:.2f} s")
+        self.confirm(self.n1, [txid])
+        self.step(rpc, ex, "after the withdrawal whose client timed out")
+        paid = [o for o in customer.run("utxos")["outputs"] if o["address"] == timed_to]
+        sends = [x for x in rpc.call("listtransactions", "*", 1000)
+                 if x["category"] == "send" and x["address"] == timed_to]
+        state = rpc.call("getrequest", "sim-w2")
+        c.check("after a client timeout during signing and a retry with the same id the customer was paid exactly once",
+                len(paid) == 1 and qubit(paid[0]["amount"]) == 10_000_000 and len(sends) == 1
+                and state["state"] == "sent" and state["txid"] == txid and w6["amount"] == 10_000_000,
+                f"{len(paid)} output(s) of {qbq(sum(qubit(o['amount']) for o in paid))} QBQ at the customer's address, "
+                f"{len(sends)} send in the daemon's list, getrequest {state['state']}")
 
         # ---- the lock ----
         rpc.call("walletlock")

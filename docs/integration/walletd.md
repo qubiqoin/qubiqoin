@@ -91,6 +91,7 @@ the value.
 | `--maxtxfee` | `maxtxfee` | 1 QBQ | the most one transaction may pay in fees |
 | `--maxfeerate` | `maxfeerate` | 0.00010000 | the highest fee rate (QBQ per 1000 bytes) the daemon pays: ten times the default relay minimum. A node's estimate above it fails the send instead of being paid |
 | `--backupdir` | `backupdir` | none | if set, `backupwallet` takes a file name and writes only into this directory |
+| `--require-request-id` | `requirerequestid` (`0` or `1`) | off | refuse `sendtoaddress` and `sendmany` without a request id (`-8`); section 15 |
 | `--i-understand-the-risk-bind` | not available | off | allow a bind address that is not this computer |
 | `--stdin-control` | | off | stop on the line `stop` on standard input |
 | `--log-level` | | `info` | `error`, `warn`, `info`, `debug`, `trace` |
@@ -110,7 +111,8 @@ Files in the data directory:
 |---|---|
 | `wallet-state.qbq` | the watch-only copy of the wallet (no private key), encrypted with `state.key` |
 | `state.key` | a random key for that file, readable by its owner only |
-| `ledger.json` | what the daemon reported: one entry per output, the blocks of abandoned branches, name registrations in progress, comments |
+| `ledger.json` | what the daemon reported: one entry per output, the blocks of abandoned branches, name registrations in progress, comments, request ids |
+| `ledger-archive/` | entries of `ledger.json` that are buried under at least 1,000 blocks, moved there 10,000 at a time into files that are written once and never changed (`part-NNNNNNNN.json`). `ledger.json` names each part with its hash; a missing or changed part stops the daemon at start, as a damaged `ledger.json` does. The lists read them as if they were in `ledger.json`: nothing is dropped. Back them up with `ledger.json` |
 | `headers.dat` | verified block headers |
 | `.cookie` | the credentials of this run (cookie mode), removed at exit |
 | `.lock` | locked while a daemon runs on this directory |
@@ -250,6 +252,7 @@ Unknown transaction or block: `-5`. A hash of the wrong length: `-8`.
 |---|---|
 | `sendtoaddress "address" amount ( "comment" "comment_to" subtractfeefromamount "request_id" )` | the txid. If the destination was a Q-ID name: `{txid, name, address}` |
 | `sendmany "" {"address":amount,...} ( minconf "comment" ["address",...] "request_id" )` | the txid. The fifth parameter lists the addresses the fee is taken from |
+| `getrequest "request_id"` | `{request_id, state, txid, txids, broadcast, confirmations, error, created}`: where the payment of a request id stands, without starting anything (section 15). An id no send was started with, or one that was forgotten: `-5` |
 
 A send validates the fully signed transaction with the consensus code,
 records it on disk and hands it to the nodes. **Read section 15 for what
@@ -306,10 +309,11 @@ a name that is registered, and a name the wallet does not own are `-8`.
 
 ### Beyond `docs/spec/api.md` section 4
 
-`keypoolrefill`, `name_pending`, `lockunspent true` and `stop`; the object
-result of `sendtoaddress` for a name; the request id of `sendtoaddress` and
-`sendmany` (in the place of Bitcoin Core's `replaceable`, which is accepted
-as a boolean and ignored: every transaction can be replaced); the
+`keypoolrefill`, `name_pending`, `lockunspent true`, `getrequest` and
+`stop`; the object result of `sendtoaddress` for a name; the request id of
+`sendtoaddress` and `sendmany` (in the place of Bitcoin Core's
+`replaceable`, which is accepted as a boolean and ignored: every
+transaction can be replaced); the
 `broadcast` parameter of `finalizepsqt`; `size`, `inputs` and `broadcast`
 in `gettransaction`; `mine.names` in `getbalances`; the node, address and
 scan fields of `getwalletinfo`. `abandontransaction`, `bumpfee` and
@@ -321,10 +325,10 @@ scan fields of `getwalletinfo`. `abandontransaction`, `bumpfee` and
 |---:|---|
 | -1 | a node could not be asked, or another failure outside the wallet. For `abandontransaction`: not every node could be asked, nothing was released |
 | -3 | a parameter of the wrong type; an invalid amount |
-| -4 | wallet error (fee above the maximum, a fee estimate above `maxfeerate`, backup failed, a send with this request id is being worked on) |
-| -5 | invalid address, unknown transaction or block, name that does not resolve, a transaction that cannot be abandoned or bumped |
+| -4 | wallet error (fee above the maximum, a fee estimate above `maxfeerate`, backup failed); a send with this request id is being worked on (the message says "is being worked on"); a request id whose send failed because the daemon stopped before its transaction was recorded |
+| -5 | invalid address, unknown transaction or block, name that does not resolve, a transaction that cannot be abandoned or bumped, an unknown request id (`getrequest`) |
 | -6 | insufficient funds |
-| -8 | invalid, missing or duplicated parameter; a request id that was used for another payment |
+| -8 | invalid, missing or duplicated parameter; a request id that was used for another payment (the message says "another payment"); a send without a request id under `--require-request-id` |
 | -10 | the wallet has not caught up with the chain yet |
 | -12 | the key pool ran out |
 | -13 | the wallet is locked |
@@ -499,8 +503,8 @@ releases coins only when it knows that no node holds the transaction.
 | Answer | Meaning | What to do |
 |---|---|---|
 | a txid | The payment is made as far as the daemon can tell. The transaction is on disk with its coins reserved. Usually a node has it. If no node said what it did with it (a timeout, a broken connection, an error status), `gettransaction` shows `"broadcast": "unknown"`, and the daemon asks the nodes by its id and hands it to them again until one has it | Record the txid. Never send this payment again |
-| an error | Nothing is recorded and no node holds a transaction: none was made (`-3`, `-5`, `-6`, `-8`, `-13`, `-4`), or every node that was asked refused it by a rule (`-26`, with the rule). The coins are free | Fix the cause, send again |
-| no answer (your connection broke, your process died, the daemon stopped) | You cannot know | Send the same request again **with the same request id** |
+| an error | Nothing is recorded and no node holds a transaction: none was made (`-3`, `-5`, `-6`, `-8`, `-13`, `-4`), or every node that was asked refused it by a rule (`-26`, with the rule). The coins are free. With a request id, `-4` "is being worked on" is the exception: see below | Fix the cause, send again |
+| no answer (your connection broke, your client timed out, your process died, the daemon stopped) | You cannot know | Send the same request again **with the same request id**, or ask `getrequest` |
 
 **Request ids.** Give every withdrawal an id of your own (1 to 64 printable
 ASCII characters without spaces, for example your withdrawal number) as the
@@ -510,27 +514,75 @@ sixth parameter:
 sendtoaddress "dqbq1..." 0.25 "" "" false "withdrawal-81733"
 ```
 
-- A send with an id that was used returns the transaction that was made
-  for it and builds nothing. It is safe to repeat as often as you like,
-  also after the transaction is confirmed.
-- The same id with other destinations or amounts is refused (`-8`).
-- While a send with that id is being signed, a second one is answered `-4`
-  ("is being worked on"): ask again.
-- If the transaction made for the id no longer exists in the wallet (every
-  node refused it, or you abandoned it), a send with the id builds a new
-  one that **spends at least one coin of the earlier one**, so the two can
-  never both be confirmed, whatever became of the earlier one.
-- If you replaced it with `bumpfee`, the id returns the replacement.
-- An id is remembered until its transaction has 10,080 confirmations
-  (about a week), and it lives in the data directory, not in the wallet
-  file: after a restore on an empty data directory the daemon knows no
-  ids, so check `listtransactions` before you repeat a withdrawal whose
-  outcome you did not record.
+The id is **reserved on disk**, together with a digest of the destinations
+and amounts, before anything is signed: in the same step that chooses the
+coins, and written to disk (flushed) before the signer starts. From then
+on it is bound to exactly one outcome, whatever happens to your
+connection or to the daemon:
 
-A retry loop is therefore: send with the id; on a txid, record it; on
-`-26`, `-6` and the other errors, treat the withdrawal as not made; on no
-answer or `-4` "is being worked on", send again with the same id. Without
-a request id a repeated send is a second payment.
+| Outcome | `getrequest` `state` | What a send with the same id and the same payment answers |
+|---|---|---|
+| in progress: being signed, recorded or handed to the nodes | `in_progress` (`txid` is the transaction being made: a transaction id does not cover the signatures, so it is known before signing) | `-4` "is being worked on", naming that transaction. It starts nothing |
+| sent: its transaction is recorded on disk | `sent` (in a block, or a node has it) or `unknown` (no node is known to have it yet; the daemon keeps handing it to them) | that txid. It builds nothing |
+| failed before its transaction was recorded, so no node was ever handed one | `failed` (`error` holds the code and message) | the same error, with that code, **for good**. Nothing was sent; make the payment under a new id |
+
+- A send runs in a task of its own from its first step: a client that hangs up,
+  times out or is restarted stops nothing and frees nothing. Its retry
+  gets `-4` until the payment is recorded, then the txid.
+- Two connections with one id at the same moment: the daemon looks the id
+  up and reserves it in one step on one thread, so exactly one of them
+  makes the payment; the other gets `-4`.
+- The same id with other destinations or amounts is refused (`-8`, "used
+  for another payment"), in every state.
+- Errors **before** the reservation record nothing, and a retry with the
+  same id is the first attempt: invalid parameters, a locked wallet
+  (`-13`), a scan that is not finished (`-10`), insufficient funds (`-6`),
+  a fee estimate above `maxfeerate` (`-4`), a destination Transaction
+  Guard refuses. Failures **after** the reservation are recorded and
+  final: the signer failed (for example the unlock ran out during
+  signing, `-13`), the signed transaction could not be validated or
+  written to disk, or the daemon stopped (crash, kill, power loss) before
+  the transaction was recorded (`-4`, "the daemon stopped before the
+  transaction for this request was recorded").
+- **The daemon stops during a send.** At its next start it decides every
+  request that was in progress from what is on disk, before it answers
+  anything: if the transaction is recorded in the wallet state, the
+  request is sent (the daemon hands the transaction to the nodes as it does
+  for every unconfirmed transaction); otherwise no node can have it,
+  because a transaction is handed to a node only after it is recorded, and
+  the request is failed and its coins are free. This was run by killing
+  the daemon after the reservation, during signing, after signing, between
+  writing the wallet state and the ledger, after recording and before the
+  broadcast, and after the broadcast before its answer was recorded
+  (`apps/qubiqoin-walletd/tests/request_ids.rs`): in every case the
+  customer was paid exactly once.
+- **`-26`, abandoned, replaced.** If every node refused the transaction
+  made for the id, or you abandoned it, the request stays sent, and a send
+  with the id builds a new transaction that **spends at least one coin of
+  the earlier one**, so the two can never both be confirmed, whatever
+  became of the earlier one. If you replaced it with `bumpfee`, the id
+  returns the replacement.
+- An id is remembered until its transaction has 10,080 confirmations
+  (about a week; a failed id as long after it failed), and it lives in the
+  data directory, not in the wallet file: after a restore on an empty data
+  directory the daemon knows no ids, so check `listtransactions` before
+  you repeat a withdrawal whose outcome you did not record.
+
+A retry loop is therefore: send with the id; on a txid, record it; on no
+answer, or `-4` with "is being worked on", send again with the same id (or
+ask `getrequest`); on any other error, treat the withdrawal as not made
+under this id, fix the cause and send it again (under the same id if the
+error came before the reservation, as above; under a new id if it is the
+recorded failure, whose message says "stays bound to this outcome").
+
+**Without a request id a send is not idempotent**, as in Bitcoin Core: a
+repeated send is a second payment, and after a lost answer only
+`listtransactions` and your own records can tell whether it was made.
+Use a request id for every withdrawal. The daemon still accepts a send
+without one by default, because its methods are Bitcoin Core's and a
+Bitcoin Core client sends `sendtoaddress "address" amount`; start it with
+`--require-request-id` (or `requirerequestid=1`) to refuse such a send
+(`-8`), which is recommended for an exchange.
 
 **A refusal is not trusted further than it must be.** A node that answers
 `-26` may still hold and relay the transaction (a node in `light` mode is
@@ -659,6 +711,11 @@ address; it can only look ahead of the last address that was paid.
 - A restore with hundreds of thousands of real keys (the 200,000-address
   measurement uses made-up key ids for all but 24 keys), and a request id
   after a restore.
+- A power loss. The crash tests kill the process; the files are flushed
+  to disk before they replace the old ones, and on Windows the rename
+  itself is not flushed separately.
+- A ledger large enough to be archived in a process test: the archive is
+  run by unit tests of `ledger.rs` (parts of 500 entries).
 - Several nodes that disagree about a transaction (one has it, one refuses
   it).
 - The `429` answer over HTTP (the limit on failed attempts is covered by a

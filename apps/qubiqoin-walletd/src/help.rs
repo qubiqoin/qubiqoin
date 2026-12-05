@@ -8,7 +8,7 @@ pub const METHODS: &[(&str, &str, &str)] = &[
     (
         "abandontransaction",
         "abandontransaction \"txid\"",
-        "Forgets an unconfirmed transaction of the wallet and frees its coins. Only when every node the daemon uses answers that it does not know the transaction: one that a node has in its pool or in a block is refused (-5), and so is one whose nodes cannot all be asked (-1). A transaction that was given to the network earlier can still be confirmed through other nodes; a later send with the same request id spends one of its coins, so that the two cannot both be confirmed.",
+        "Forgets an unconfirmed transaction of the wallet and frees its coins. Only when every node the daemon uses answers that it does not know the transaction: one that a node has in its pool or in a block is refused (-5), and so is one whose nodes cannot all be asked (-1). A transaction that was given to the network earlier can still be confirmed through other nodes; a later send with the same request id spends one of its coins, so that the two cannot both be confirmed. Abandon a withdrawal only together with its request id.",
     ),
     (
         "backupwallet",
@@ -54,6 +54,11 @@ pub const METHODS: &[(&str, &str, &str)] = &[
         "getnewaddress",
         "getnewaddress ( \"label\" )",
         "A fresh receiving address. Works while the wallet is locked, as long as the key pool lasts.",
+    ),
+    (
+        "getrequest",
+        "getrequest \"request_id\"",
+        "Where the payment of a request id stands, without starting anything: {request_id, state, txid, txids, broadcast, confirmations, error, created}. state is in_progress (reserved and being signed or sent; txid is the transaction being made), sent (txid is in a block, or a node has it), unknown (txid was recorded and no node is known to have it: the daemon keeps handing it to the nodes, or it was refused or abandoned; never pay again under a new id) or failed (it ended before its transaction was recorded, so no node was handed one; error is the error a send with the id answers, for good). An id no send was started with, or one that was forgotten, is -5.",
     ),
     (
         "gettransaction",
@@ -138,7 +143,7 @@ pub const METHODS: &[(&str, &str, &str)] = &[
     (
         "sendtoaddress",
         "sendtoaddress \"address\" amount ( \"comment\" \"comment_to\" subtractfeefromamount \"request_id\" )",
-        "Sends amount QBQ to an address or a Q-ID name. A txid as the answer means: the transaction is recorded on disk with its coins reserved, and the payment is made as far as the daemon can tell. Usually a node has it; if no node said what it did with it (gettransaction shows broadcast: unknown), the daemon keeps asking the nodes by its id and hands it to them again. Never send the payment again after a txid. An error means that nothing is recorded and no node holds a transaction: the coins are free. If the destination was a name, the answer is {txid, name, address}. request_id (1 to 64 printable characters, in the place of Bitcoin Core's replaceable, which is ignored) makes the send safe to repeat: a send with an id that was used returns the transaction made for it and builds nothing; if that one was refused by every node or abandoned, the new one spends one of its coins, so that the two can never both be confirmed. The same id with other destinations or amounts is refused (-8). An id is remembered until its transaction has 10080 confirmations. Signing takes about two seconds per input.",
+        "Sends amount QBQ to an address or a Q-ID name. A txid as the answer means: the transaction is recorded on disk with its coins reserved, and the payment is made as far as the daemon can tell. Usually a node has it; if no node said what it did with it (gettransaction shows broadcast: unknown), the daemon keeps asking the nodes by its id and hands it to them again. Never send the payment again after a txid. An error means that nothing is recorded and no node holds a transaction: the coins are free. If the destination was a name, the answer is {txid, name, address}. request_id (1 to 64 printable characters, in the place of Bitcoin Core's replaceable, which is ignored) makes the send safe to repeat, also after your client timed out, from another connection at the same moment, or after the daemon stopped: the id is reserved on disk before anything is signed and is bound to one outcome. While it is being worked on, a send with it is answered -4 and starts nothing. Once its transaction is recorded, a send with it returns that transaction and builds nothing (if that one was refused by every node or abandoned, the new one spends one of its coins, so that the two can never both be confirmed). If it failed before its transaction was recorded (so no node was handed one), a send with it returns the same error for good: make the payment under a new id. The same id with other destinations or amounts is refused (-8). getrequest shows the outcome without starting anything. An id is remembered until its transaction has 10080 confirmations. Without a request id a repeated send is a second payment, as in Bitcoin Core (require-request-id makes the id mandatory). Signing takes about two seconds per input.",
     ),
     (
         "settxfee",
@@ -209,6 +214,7 @@ mod tests {
             "bumpfee",
             "rescanblockchain",
             "getwalletinfo",
+            "getrequest",
             "walletcreatefundedpsqt",
             "walletprocesspsqt",
             "finalizepsqt",

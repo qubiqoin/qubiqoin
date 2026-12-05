@@ -88,6 +88,10 @@ pub struct Args {
     /// credentials can. Use a private network and a firewall
     #[arg(long = "i-understand-the-risk-bind")]
     pub risk_bind: bool,
+    /// Refuse sendtoaddress and sendmany without a request id (-8). Without
+    /// an id a repeated send is a second payment, as in Bitcoin Core
+    #[arg(long)]
+    pub require_request_id: bool,
     /// Stop cleanly when a line `stop` arrives on standard input
     #[arg(long)]
     pub stdin_control: bool,
@@ -120,7 +124,17 @@ pub struct Config {
     pub risk_bind: bool,
     pub stdin_control: bool,
     pub log_level: String,
+    /// `sendtoaddress` and `sendmany` need a request id.
+    pub require_request_id: bool,
+    /// The armed test pause point (`QUBIQOIN_WALLETD_TEST_PAUSE`); always
+    /// `None` outside the development network.
+    pub test_pause: Option<String>,
 }
+
+/// The environment variable that arms a test pause point
+/// ([`crate::engine::pause_point`]). Ignored outside the development
+/// network.
+pub const TEST_PAUSE_ENV: &str = "QUBIQOIN_WALLETD_TEST_PAUSE";
 
 impl core::fmt::Debug for Config {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -137,6 +151,7 @@ impl core::fmt::Debug for Config {
             .field("lookahead", &self.lookahead)
             .field("max_fee_rate", &self.max_fee_rate)
             .field("backup_dir", &self.backup_dir)
+            .field("require_request_id", &self.require_request_id)
             .finish()
     }
 }
@@ -174,6 +189,7 @@ pub struct FileValues {
     pub maxtxfee: Option<String>,
     pub maxfeerate: Option<String>,
     pub backupdir: Option<PathBuf>,
+    pub requirerequestid: Option<bool>,
 }
 
 /// Parses the text of a configuration file.
@@ -229,6 +245,13 @@ pub fn parse_conf(text: &str) -> Result<FileValues, ConfigError> {
             "maxtxfee" => v.maxtxfee = Some(value.to_string()),
             "maxfeerate" => v.maxfeerate = Some(value.to_string()),
             "backupdir" => v.backupdir = Some(PathBuf::from(value)),
+            "requirerequestid" => {
+                v.requirerequestid = Some(match value {
+                    "1" => true,
+                    "0" => false,
+                    _ => return Err(err("requirerequestid is 0 or 1")),
+                })
+            }
             _ => return Err(err("unknown option")),
         }
     }
@@ -391,6 +414,12 @@ pub fn resolve(args: &Args, file: FileValues) -> Result<Config, ConfigError> {
         risk_bind: args.risk_bind,
         stdin_control: args.stdin_control,
         log_level: args.log_level.clone(),
+        require_request_id: args.require_request_id || file.requirerequestid.unwrap_or(false),
+        test_pause: if network == Network::Devnet {
+            std::env::var(TEST_PAUSE_ENV).ok().filter(|v| !v.is_empty())
+        } else {
+            None
+        },
     })
 }
 
@@ -506,6 +535,22 @@ mod tests {
         }
         assert!(parse_conf("no equals sign\n").is_err());
         assert!(parse_conf("rpcport=abc\n").is_err());
+    }
+
+    #[test]
+    fn a_request_id_is_optional_unless_the_operator_requires_it() {
+        let none = FileValues::default;
+        assert!(!resolve(&devnet(&[]), none()).unwrap().require_request_id);
+        assert!(
+            resolve(&devnet(&["--require-request-id"]), none())
+                .unwrap()
+                .require_request_id
+        );
+        let file = parse_conf("requirerequestid=1\n").unwrap();
+        assert!(resolve(&devnet(&[]), file).unwrap().require_request_id);
+        let file = parse_conf("requirerequestid=0\n").unwrap();
+        assert!(!resolve(&devnet(&[]), file).unwrap().require_request_id);
+        assert!(parse_conf("requirerequestid=yes\n").is_err());
     }
 
     #[test]

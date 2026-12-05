@@ -405,11 +405,26 @@ still has it.
   connection broke) means you cannot know.
 - **Give every withdrawal a request id** (your withdrawal number, as the
   sixth parameter of both methods) and make your retry loop send the same
-  request with the same id. A repeated id returns the transaction that was
-  made for it and builds nothing; if that transaction was refused by every
-  node or abandoned, the new one spends one of its coins, so that the two
-  can never both be confirmed. Without a request id a repeated send is a
-  second payment. A refusal (`-26`) is not taken on trust either: the next
+  request with the same id. The daemon reserves the id on disk, with a
+  digest of the payment, before it signs anything, and binds it to one
+  outcome: while the payment is being made a send with the id is answered
+  `-4` "is being worked on" and starts nothing; once its transaction is
+  recorded the id returns that transaction and builds nothing; if it
+  failed before its transaction was recorded (so no node can have it), the
+  id returns that error for good and the payment is made under a new id.
+  This holds when your HTTP client times out during the seconds a send
+  takes, when two of your workers send the same id at once, and when the
+  daemon is killed at any step and started again (it decides every
+  interrupted request from its files at start). `getrequest "id"` tells
+  the state without starting anything. If the transaction of an id was
+  refused by every node or abandoned, the next send with the id spends one
+  of its coins, so that the two can never both be confirmed. The same id
+  for another payment is refused (`-8`).
+- **Without a request id a send is not idempotent**, as in Bitcoin Core: a
+  repeated send is a second payment. The daemon accepts such a send by
+  default (Bitcoin Core clients send `sendtoaddress "address" amount`);
+  start it with `--require-request-id` to refuse every send without an id,
+  which we recommend. A refusal (`-26`) is not taken on trust either: the next
   payments spend one coin of every transaction the daemon signed and then
   released, so a node that said "refused" and relayed it anyway cannot get
   it confirmed next to them. The whole contract is
@@ -420,7 +435,9 @@ still has it.
   `docs/evidence/exchange-simulation.md` a withdrawal took 3.2 to 3.5
   seconds with 1, 2 and 5 inputs (inputs are signed in parallel). Reads are
   answered meanwhile. Do not time out a send after a few seconds; if you
-  do, retry with the same request id.
+  do, retry with the same request id: the payment goes on without your
+  connection, and the retry answers `-4` until it is recorded and then its
+  txid (the exchange simulator runs exactly this).
 - The fee rate is the rate set with `settxfee` (QBQ per 1000 bytes), which
   is then the rate paid whatever a node claims, or else the nodes' estimate
   (with several nodes the median). An estimate above `--maxfeerate`

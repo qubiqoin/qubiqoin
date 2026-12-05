@@ -38,8 +38,6 @@ pub struct Shared {
     /// `true` is sent when the daemon should stop.
     pub stop: tokio::sync::watch::Sender<bool>,
     pub started: Instant,
-    /// The request ids of the sends that are being worked on.
-    pub in_flight: std::sync::Mutex<HashSet<String>>,
 }
 
 impl Shared {
@@ -1070,6 +1068,7 @@ pub async fn dispatch(sh: &Arc<Shared>, method: &str, params: Vec<Param>) -> Rr<
         | "bumpfee"
         | "sendtoaddress"
         | "sendmany"
+        | "getrequest"
         | "walletcreatefundedpsqt"
         | "walletprocesspsqt"
         | "finalizepsqt"

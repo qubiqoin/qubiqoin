@@ -4,19 +4,21 @@
 //! # How a send runs
 //!
 //! ```text
-//! engine thread   plan: resolve destinations, choose coins, exact fee,
-//!                 Transaction Guard, reserve the coins
+//! engine thread   look up the request id; plan: resolve destinations,
+//!                 choose coins, exact fee, Transaction Guard; reserve the
+//!                 coins and the request id; write the state to disk
 //! signer thread   sign every input (about two seconds each, in parallel)
 //! engine thread   dry run with the consensus code, record the transaction
-//!                 as pending, write the state to disk
+//!                 as pending and as the request's, write the state to disk
 //! blocking pool   hand the transaction to the nodes
 //! engine thread   record what they answered
 //! ```
 //!
 //! The engine is free while the signer works and while the nodes are
-//! asked, so balances and lists are answered during a send. The work runs
-//! in a task of its own, so a client that hangs up while its send is being
-//! signed does not leave it half done.
+//! asked, so balances and lists are answered during a send. Everything
+//! from the first step on runs in a task of its own: a client that hangs
+//! up stops nothing and frees nothing, and its retry finds the request in
+//! progress, and then its outcome.
 //!
 //! # What the answer of a send means
 //!
@@ -33,18 +35,33 @@
 //!
 //! No answer at all (the caller's connection broke, the daemon stopped) is
 //! the one case in which the caller cannot know. For that a caller gives
-//! each payment a **request id** of its own: a send with an id that was
-//! used before returns the transaction made for it and builds nothing, and
-//! if that transaction was refused or abandoned, the next one spends one
-//! of its coins, so that the two can never both be confirmed.
+//! each payment a **request id** of its own. The id is reserved on disk,
+//! with the digest of the payment, before anything is signed, and is bound
+//! to one outcome from then on:
+//!
+//! * **in progress**: a send with the id is answered `-4` and starts
+//!   nothing;
+//! * **sent**: the transaction made for it is the answer, and nothing is
+//!   built; if that transaction was refused by every node or abandoned,
+//!   the next send with the id builds one that spends one of its coins,
+//!   so that the two can never both be confirmed (as `bumpfee` does);
+//! * **failed** before its transaction was recorded (so before any node
+//!   could have it): the same error is the answer, for good.
+//!
+//! A daemon that stops while a request is in progress decides it at its
+//! next start from what is on disk: sent if its transaction is recorded in
+//! the wallet, failed otherwise ([`crate::ledger::Ledger::recover_requests`]).
+//! Errors before the reservation (parameters, a locked wallet, a scan
+//! that is not finished, funds, the fee, Transaction Guard) record
+//! nothing: a retry with the same id is the first attempt.
 
-use crate::engine::{Core, KeyNeeds, Planned};
+use crate::engine::{Core, KeyNeeds, Planned, pause_point};
 use crate::error::{
     RPC_DESERIALIZATION_ERROR, RPC_INVALID_PARAMETER, RPC_TYPE_ERROR, RPC_VERIFY_ERROR,
     RPC_WALLET_ERROR, RpcError, Rr,
 };
 use crate::json::{Jv, Param};
-use crate::ledger::{NameJob, Stage};
+use crate::ledger::{Broadcast, NameJob, Request, RequestState, Stage};
 use crate::obj;
 use crate::rpc::{Args, Shared, parse_hash, resolve_destination};
 use crate::signer::MAX_UNLOCK_SECS;
@@ -223,14 +240,45 @@ fn request_digest(dests: &[Dest]) -> String {
     hex::encode(out)
 }
 
+/// The answer to a send whose request id is being worked on.
+fn in_progress(request: &Request) -> RpcError {
+    RpcError::wallet(format!(
+        "a send with this request id is being worked on (transaction {}, reserved at unix time {}): this call started nothing; ask again in a moment for its outcome",
+        request.planned.as_deref().unwrap_or("not known yet"),
+        request.created
+    ))
+}
+
+/// The answer to a send whose request id failed before its transaction
+/// was recorded: the same error, for good.
+fn recorded_failure(request: &Request) -> RpcError {
+    let (code, message) = request
+        .error
+        .as_ref()
+        .map_or((RPC_WALLET_ERROR, "the send failed"), |e| {
+            (e.code, e.message.as_str())
+        });
+    RpcError::new(
+        code,
+        format!(
+            "the send with this request id failed before its transaction was recorded, and no node was handed one: {message}. The request id stays bound to this outcome; make the payment under a new request id"
+        ),
+    )
+}
+
 fn earlier_attempt(core: &Core, id: &str, digest: &str) -> Rr<Earlier> {
     let Some(request) = core.ledger.requests.get(id) else {
         return Ok(Earlier::Nothing);
     };
     if request.digest != digest {
         return Err(RpcError::param(
-            "this request id was used for another payment (other destinations or amounts)",
+            "this request id was used for another payment (other destinations or amounts); nothing was sent",
         ));
+    }
+    match request.state {
+        RequestState::InProgress => return Err(in_progress(request)),
+        RequestState::Failed => return Err(recorded_failure(request)),
+        RequestState::Sent => {}
     }
     let w = core.wallet_ref()?;
     let Some(last) = request
@@ -292,11 +340,76 @@ fn earlier_attempt(core: &Core, id: &str, digest: &str) -> Rr<Earlier> {
     Ok(Earlier::Dead(still_ours))
 }
 
-/// Plans a payment and reserves its coins.
+/// `getrequest "request_id"`: where the payment of a request id stands.
+/// It reads only.
+fn getrequest(core: &Core, id: &str) -> Rr<Jv> {
+    check_request_id(id)?;
+    let request = core.ledger.requests.get(id).ok_or_else(|| {
+        RpcError::address("Unknown request id: no send with it was started, or it was forgotten")
+    })?;
+    let error = request
+        .error
+        .as_ref()
+        .map(|e| obj! {"code" => e.code, "message" => e.message.clone()});
+    let (state, txid, broadcast, confirmations): (&str, Option<String>, Option<&str>, i64) =
+        match request.state {
+            RequestState::InProgress => ("in_progress", request.planned.clone(), None, 0),
+            RequestState::Failed => ("failed", None, None, 0),
+            RequestState::Sent => {
+                let mut current = request
+                    .txids
+                    .last()
+                    .and_then(|t| parse_hash(t, "txid").ok());
+                let pending = core.wallet.as_ref().map(Wallet::pending).unwrap_or(&[]);
+                for _ in 0..64 {
+                    match current
+                        .and_then(|t| pending.iter().find(|p| p.txid == t))
+                        .map(|p| p.status)
+                    {
+                        Some(PendingStatus::Replaced { by }) => current = Some(by),
+                        _ => break,
+                    }
+                }
+                let height = current.and_then(|t| {
+                    core.ledger
+                        .entries
+                        .iter()
+                        .find(|e| e.txid == t)
+                        .map(|e| e.height)
+                });
+                let broadcast = current.and_then(|t| core.ledger.broadcast_of(&t));
+                let state = if height.is_some() || broadcast == Some(&Broadcast::Accepted) {
+                    "sent"
+                } else {
+                    "unknown"
+                };
+                (
+                    state,
+                    current.map(hex::encode),
+                    broadcast.map(Broadcast::name),
+                    height.map_or(0, |h| core.confirmations(h)),
+                )
+            }
+        };
+    Ok(obj! {
+        "request_id" => id.to_string(),
+        "state" => state,
+        "txid" => txid,
+        "txids" => request.txids.iter().cloned().map(Jv::from).collect::<Vec<Jv>>(),
+        "broadcast" => broadcast,
+        "confirmations" => confirmations,
+        "error" => error,
+        "created" => request.created,
+    })
+}
+
+/// Plans a payment and reserves its coins and its request id (`(id,
+/// digest)`), on disk, before anything is signed.
 fn plan_payment(
     core: &mut Core,
     dests: &[Dest],
     forced: &[OutPoint],
+    request: Option<&(String, String)>,
 ) -> Rr<(Planned, Vec<Resolved>)> {
     core.require_synced()?;
     if dests.is_empty() {
@@ -358,9 +471,60 @@ fn plan_payment(
         }
     }
     let planned = planned_of(&plan);
+    let unsigned = planned.psqt.txid();
     core.reserve(&planned.psqt)?;
-    core.save()?;
+    let before = request.and_then(|(id, _)| core.ledger.requests.get(id).cloned());
+    if let Some((id, digest)) = request {
+        core.ledger
+            .reserve_request(id, digest, &unsigned, qubiqoin_core::now());
+    }
+    if let Err(e) = core.save() {
+        // Not on disk: nothing is reserved.
+        if let Some(w) = core.wallet.as_mut() {
+            w.drop_psqt(&unsigned);
+        }
+        if let Some((id, _)) = request {
+            match before {
+                Some(b) => core.ledger.requests.insert(id.clone(), b),
+                None => core.ledger.requests.remove(id),
+            };
+        }
+        return Err(e);
+    }
     Ok((planned, resolved))
+}
+
+/// What the first step of a send found.
+enum Begun {
+    /// The request id was used: its transaction is the answer.
+    Answered(Hash32),
+    /// Planned, with the coins and the request id reserved on disk.
+    Planned(Box<Planned>, Vec<Resolved>),
+}
+
+/// The first step of a send, on the engine thread: the request id is
+/// looked up and, unless that answers the send, the payment is planned
+/// and reserved. The engine runs one step at a time, so two sends with
+/// one id cannot both pass the lookup.
+fn begin_payment(
+    core: &mut Core,
+    dests: &[Dest],
+    request: Option<&(String, String)>,
+    unlocked: bool,
+) -> Rr<Begun> {
+    let mut forced: Vec<OutPoint> = Vec::new();
+    if let Some((id, digest)) = request {
+        match earlier_attempt(core, id, digest)? {
+            Earlier::Made(txid) => return Ok(Begun::Answered(txid)),
+            Earlier::Dead(coins) => forced = coins,
+            Earlier::Nothing => {}
+        }
+    }
+    if !unlocked {
+        return Err(RpcError::locked());
+    }
+    let (planned, resolved) = plan_payment(core, dests, &forced, request)?;
+    Ok(Begun::Planned(Box::new(planned), resolved))
 }
 
 /// Records a signed transaction and hands it to the nodes: the second
@@ -375,13 +539,29 @@ async fn commit_and_submit(
     to: Option<String>,
     request: Option<(String, String)>,
 ) -> Rr<Hash32> {
-    let (txid, tx, source) = sh
+    let request_id = request.as_ref().map(|(id, _)| id.clone());
+    let unsigned = psqt.txid();
+    let committed = sh
         .engine
         .call(move |c| {
             c.commit(psqt, planned, ceiling, comment, to, request)
                 .map(|(txid, tx)| (txid, tx, c.source.clone()))
         })
-        .await??;
+        .await;
+    let (txid, tx, source) = match committed {
+        Ok(Ok(v)) => v,
+        Ok(Err(e)) | Err(e) => {
+            if request_id.is_some() {
+                let failure = e.clone();
+                let _ = sh
+                    .engine
+                    .call(move |c| c.abort_send(&unsigned, request_id.as_deref(), &failure))
+                    .await;
+            }
+            return Err(e);
+        }
+    };
+    pause_point(&sh.cfg, "committed");
     // The nodes are asked off the engine's thread: a node that answers
     // slowly keeps no balance query waiting.
     let outcome = tokio::task::spawn_blocking(move || source.submit_tx(&tx))
@@ -391,10 +571,12 @@ async fn commit_and_submit(
                 "the submission was interrupted".into(),
             ))
         });
+    pause_point(&sh.cfg, "submitted");
     sh.engine.call(move |c| c.settle(txid, outcome)).await?
 }
 
-/// Signs a planned transaction and sends it, or releases its coins.
+/// Signs a planned transaction and sends it, or releases its coins (and
+/// fails its request).
 async fn sign_and_send(
     sh: &Arc<Shared>,
     planned: Planned,
@@ -412,6 +594,7 @@ async fn sign_and_send(
     let sign_ms = started.elapsed().as_millis();
     let result = match signed {
         Ok(p) => {
+            pause_point(&sh.cfg, "signed");
             commit_and_submit(
                 sh,
                 p,
@@ -424,7 +607,12 @@ async fn sign_and_send(
             .await
         }
         Err(e) => {
-            let _ = sh.engine.call(move |c| c.release(&unsigned)).await;
+            let request_id = request.map(|(id, _)| id);
+            let failure = e.clone();
+            let _ = sh
+                .engine
+                .call(move |c| c.abort_send(&unsigned, request_id.as_deref(), &failure))
+                .await;
             Err(e)
         }
     };
@@ -452,18 +640,28 @@ async fn detached<T: Send + 'static>(
     }
 }
 
-/// Removes a request id from the set of those being worked on.
-struct InFlight<'a> {
-    sh: &'a Shared,
-    id: Option<String>,
-}
-
-impl Drop for InFlight<'_> {
-    fn drop(&mut self) {
-        if let (Some(id), Ok(mut set)) = (&self.id, self.sh.in_flight.lock()) {
-            set.remove(id);
-        }
-    }
+/// A whole send: the request id is looked up and reserved, the payment
+/// planned, signed, recorded and handed to the nodes.
+async fn pay(
+    sh: &Arc<Shared>,
+    dests: Vec<Dest>,
+    comment: Option<String>,
+    to: Option<String>,
+    request: Option<(String, String)>,
+) -> Rr<(Hash32, Vec<Resolved>)> {
+    let unlocked = sh.is_unlocked();
+    let r = request.clone();
+    let begun = sh
+        .engine
+        .call(move |c| begin_payment(c, &dests, r.as_ref(), unlocked))
+        .await??;
+    let (planned, resolved) = match begun {
+        Begun::Answered(txid) => return Ok((txid, Vec::new())),
+        Begun::Planned(planned, resolved) => (*planned, resolved),
+    };
+    pause_point(&sh.cfg, "reserved");
+    let txid = sign_and_send(sh, planned, comment, to, request).await?;
+    Ok((txid, resolved))
 }
 
 async fn send(
@@ -473,54 +671,24 @@ async fn send(
     to: Option<String>,
     request_id: Option<String>,
 ) -> Rr<Jv> {
-    let mut forced: Vec<OutPoint> = Vec::new();
-    let mut request = None;
-    // Two requests with one id at the same moment: the second waits its
-    // turn by asking again.
-    let _in_flight = match &request_id {
+    let request = match request_id {
         Some(id) => {
-            check_request_id(id)?;
-            let fresh = sh
-                .in_flight
-                .lock()
-                .map(|mut set| set.insert(id.clone()))
-                .unwrap_or(false);
-            if !fresh {
-                return Err(RpcError::wallet(
-                    "a send with this request id is being worked on; ask again in a moment",
-                ));
-            }
-            let guard = InFlight {
-                sh,
-                id: Some(id.clone()),
-            };
+            check_request_id(&id)?;
             let digest = request_digest(&dests);
-            let (i, d) = (id.clone(), digest.clone());
-            match sh
-                .engine
-                .call(move |c| earlier_attempt(c, &i, &d))
-                .await??
-            {
-                Earlier::Made(txid) => return Ok(hex::encode(txid).into()),
-                Earlier::Dead(coins) => forced = coins,
-                Earlier::Nothing => {}
-            }
-            request = Some((id.clone(), digest));
-            guard
+            Some((id, digest))
         }
-        None => InFlight { sh, id: None },
+        None if sh.cfg.require_request_id => {
+            return Err(RpcError::param(
+                "this daemon runs with require-request-id: a send needs a request id (the sixth parameter); nothing was sent",
+            ));
+        }
+        None => None,
     };
-    sh.require_unlocked()?;
     let sh2 = sh.clone();
-    let (txid, resolved) = detached(async move {
-        let (planned, resolved) = sh2
-            .engine
-            .call(move |c| plan_payment(c, &dests, &forced))
-            .await??;
-        let txid = sign_and_send(&sh2, planned, comment, to, request).await?;
-        Ok((txid, resolved))
-    })
-    .await?;
+    // From its first step on, the send runs in a task of its own: a client
+    // that hangs up stops nothing and frees nothing.
+    let (txid, resolved) =
+        detached(async move { pay(&sh2, dests, comment, to, request).await }).await?;
     refill_if_low(sh).await;
     // A destination given as a name: the result says what it resolved to.
     let named: Vec<Jv> = resolved
@@ -1414,6 +1582,11 @@ pub async fn dispatch(sh: &Arc<Shared>, method: &str, a: &Args<'_>) -> Rr<Jv> {
             }
             let comment = a.opt_str(3, "comment")?;
             send(sh, dests, comment, None, request_id_param(a, 5)?).await
+        }
+        "getrequest" => {
+            a.max(1, method)?;
+            let id = a.str(0, "request_id")?;
+            sh.engine.call(move |c| getrequest(c, &id)).await?
         }
         "walletcreatefundedpsqt" => {
             let params: Vec<Param> = a.0.to_vec();

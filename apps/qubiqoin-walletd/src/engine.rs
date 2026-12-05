@@ -14,7 +14,8 @@
 //! |---|---|
 //! | `wallet-state.qbq` | the watch-only wallet: addresses, coins, pending transactions, labels, the salts of name pre-commitments. No key and no phrase |
 //! | `state.key` | the key `wallet-state.qbq` is sealed with. It lies beside the file it opens, so it protects nothing from someone who can read the directory; it is there because the wallet file format is always sealed, and it makes a damaged or exchanged state file detectable |
-//! | `ledger.json` | one line per received and sent output, abandoned blocks, `name_register` jobs, request ids, whether a node has each unconfirmed transaction, the inputs of signed transactions that were released (refused or abandoned) |
+//! | `ledger.json` | one line per received and sent output, abandoned blocks, `name_register` jobs, request ids and their outcome, whether a node has each unconfirmed transaction, the inputs of signed transactions that were released (refused or abandoned) |
+//! | `ledger-archive/` | the lines of `ledger.json` that are buried at least [`crate::ledger::ARCHIVE_DEPTH`] blocks deep, in parts that are written once ([`crate::ledger::Ledger::save`]) |
 //! | `headers.dat` | the verified header chain |
 //! | `.cookie` | the authentication cookie, while the daemon runs |
 //! | `.lock` | held while a daemon runs on this directory |
@@ -55,7 +56,7 @@ use crate::config::Config;
 use crate::error::{
     RPC_CLIENT_IN_INITIAL_DOWNLOAD, RPC_MISC_ERROR, RPC_WALLET_ERROR, RpcError, Rr,
 };
-use crate::ledger::{Broadcast, Ledger, Request};
+use crate::ledger::{Broadcast, Ledger};
 use qubiqoin_client::private_file::write_private;
 use qubiqoin_client::{Mode, NodeSource, NodeSourceOptions, SyncStatus};
 use qubiqoin_core::Hash32;
@@ -310,6 +311,12 @@ impl Core {
         // A send that was being signed when the daemon stopped left its
         // coins reserved; nothing is signing now.
         core.release_reservations();
+        core.recover_requests();
+        if let Some(point) = &core.cfg.test_pause {
+            tracing::warn!(
+                "test pause point {point:?} is armed (QUBIQOIN_WALLETD_TEST_PAUSE, development network only)"
+            );
+        }
         Ok(core)
     }
 
@@ -349,14 +356,113 @@ impl Core {
         self.wallet.as_ref().and_then(Wallet::height)
     }
 
+    /// Writes the watch-only wallet, then the ledger, each atomically and
+    /// flushed to disk.
     pub fn save(&mut self) -> Rr<()> {
+        self.save_parts(None)
+    }
+
+    /// As [`Core::save`], with the test pause point `point` between the two
+    /// files.
+    fn save_pausing_between(&mut self, point: &str) -> Rr<()> {
+        self.save_parts(Some(point))
+    }
+
+    fn save_parts(&mut self, between: Option<&str>) -> Rr<()> {
         if let Some(w) = &self.wallet {
             w.save()?;
+            if let Some(point) = between {
+                pause_point(&self.cfg, point);
+            }
+            let path = self.path(LEDGER_FILE);
             self.ledger
-                .save(&self.path(LEDGER_FILE))
+                .save(&path)
                 .map_err(|e| RpcError::new(RPC_WALLET_ERROR, e))?;
         }
         Ok(())
+    }
+
+    /// Decides the requests that were in progress when the daemon stopped
+    /// (see [`Ledger::recover_requests`]).
+    fn recover_requests(&mut self) {
+        let Some(w) = self.wallet.as_ref() else {
+            return;
+        };
+        let tip = w.height().unwrap_or(0);
+        let entries: HashSet<Hash32> = self.ledger.entries.iter().map(|e| e.txid).collect();
+        let recorded = |txid: &Hash32| -> Option<Vec<String>> {
+            let inputs = |tx: &Transaction| {
+                tx.inputs
+                    .iter()
+                    .map(|i| format!("{}:{}", hex::encode(i.txid), i.index))
+                    .collect::<Vec<_>>()
+            };
+            if let Some(p) = w.pending().iter().find(|p| p.txid == *txid) {
+                return Some(inputs(&p.tx));
+            }
+            (entries.contains(txid) || w.state().history.iter().any(|h| h.txid == *txid))
+                .then(Vec::new)
+        };
+        let decided = self.ledger.recover_requests(recorded, tip);
+        if decided.is_empty() {
+            return;
+        }
+        for (id, outcome) in &decided {
+            match outcome {
+                crate::ledger::Recovered::Sent(txid) => {
+                    // The ledger was not written after the transaction was
+                    // recorded: what is known about its broadcast is
+                    // nothing.
+                    if let Some(t) = hex::decode(txid)
+                        .ok()
+                        .and_then(|v| Hash32::try_from(v).ok())
+                    {
+                        self.ledger.note_sent(&t, None, None);
+                        if self.ledger.broadcast_of(&t).is_none() {
+                            self.ledger.set_broadcast(
+                                &t,
+                                Broadcast::Unknown("recorded before the daemon stopped".into()),
+                            );
+                        }
+                    }
+                    tracing::info!(
+                        "request {id:?} was in progress when the daemon stopped; its transaction {txid} is recorded: sent"
+                    );
+                }
+                crate::ledger::Recovered::Failed => tracing::warn!(
+                    "request {id:?} was in progress when the daemon stopped before its transaction was recorded: failed, nothing was sent"
+                ),
+                crate::ledger::Recovered::Earlier => tracing::info!(
+                    "request {id:?}: a replacement was being made when the daemon stopped; its earlier transaction stands"
+                ),
+            }
+        }
+        if let Err(e) = self.save() {
+            // Decided again from the same files at the next start.
+            self.note_error(format!("save: {}", e.message));
+        }
+    }
+
+    /// Ends a payment that was planned and not recorded: its coins are
+    /// free again, and its request (if any) is failed, or back to its
+    /// earlier transaction. If that cannot be written, the request stays in
+    /// progress until the next start decides it from what is on disk: the
+    /// answer to a retry never runs ahead of the files.
+    pub fn abort_send(&mut self, unsigned_txid: &Hash32, request: Option<&str>, e: &RpcError) {
+        if let Some(w) = self.wallet.as_mut() {
+            w.drop_psqt(unsigned_txid);
+        }
+        let before = request.and_then(|id| self.ledger.requests.get(id).cloned());
+        if let Some(id) = request {
+            let tip = self.wallet_tip().unwrap_or(0);
+            self.ledger.request_failed(id, e.code, &e.message, tip);
+        }
+        if let Err(se) = self.save() {
+            if let (Some(id), Some(b)) = (request, before) {
+                self.ledger.requests.insert(id.to_string(), b);
+            }
+            self.note_error(format!("save: {}", se.message));
+        }
     }
 
     /// How many keys the watch-only wallet should hold on each chain: the
@@ -1034,22 +1140,10 @@ impl Core {
             }
         }
         if let Some((request_id, digest)) = request {
-            let r = self
-                .ledger
-                .requests
-                .entry(request_id)
-                .or_insert_with(|| Request {
-                    digest,
-                    txids: Vec::new(),
-                    inputs: Vec::new(),
-                    height: None,
-                    created: qubiqoin_core::now(),
-                });
-            r.txids.push(id.clone());
-            r.inputs = inputs;
-            r.height = None;
+            self.ledger
+                .request_sent(&request_id, &digest, &txid, inputs);
         }
-        if let Err(e) = self.save() {
+        if let Err(e) = self.save_pausing_between("saved-wallet-state") {
             // Not on disk: it must not leave the daemon.
             if let Some(w) = self.wallet.as_mut() {
                 w.uncommit(&committed);
@@ -1172,6 +1266,20 @@ impl Core {
             hex::encode(txid)
         );
         self.save()
+    }
+}
+
+/// A test hook for the crash tests: when `point` is the armed pause point
+/// (`QUBIQOIN_WALLETD_TEST_PAUSE`, honoured on the development network
+/// only), says so on standard error and blocks the calling thread for
+/// good, so that the test can kill the process at exactly this point.
+pub fn pause_point(cfg: &Config, point: &str) {
+    if cfg.test_pause.as_deref() != Some(point) {
+        return;
+    }
+    eprintln!("qubiqoin-walletd: paused at test point {point}");
+    loop {
+        std::thread::sleep(Duration::from_secs(3600));
     }
 }
 

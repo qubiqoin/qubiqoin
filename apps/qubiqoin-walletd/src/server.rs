@@ -537,69 +537,127 @@ fn warn_if_readable_by_others(cfg: &Config) {
     }
 }
 
-/// Runs the daemon until it is told to stop. Returns the process exit code.
-pub async fn run(args: Args) -> i32 {
+/// What the daemon prepared before its asynchronous runtime starts.
+pub struct Prepared {
+    cfg: Arc<Config>,
+    core: Core,
+    listener: std::net::TcpListener,
+    auth: Auth,
+    /// The lock of the data directory, held until the process ends.
+    _lock: std::fs::File,
+}
+
+/// Everything of the start that blocks: the configuration (which may look
+/// at the node URLs), the lock of the data directory, the state and the
+/// node clients, the port and the credentials. It runs before the
+/// asynchronous runtime does, because the blocking HTTP client of the node
+/// source must not be made or dropped on a runtime thread (a build with
+/// debug assertions stops there). Returns the exit code on failure.
+pub fn prepare(args: &Args) -> Result<Prepared, i32> {
     let Some(filter) = log_filter(&args.log_level) else {
         eprintln!("qubiqoin-walletd: unknown log level: use error, warn, info, debug or trace");
-        return 2;
+        return Err(2);
     };
     let _ = tracing_subscriber::fmt()
         .with_env_filter(filter)
         .with_writer(std::io::stderr)
         .try_init();
-    let cfg: Config = match crate::config::read_conf(&args)
-        .and_then(|file| crate::config::resolve(&args, file))
-    {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("qubiqoin-walletd: {e}");
-            return 2;
-        }
-    };
+    let cfg: Config =
+        match crate::config::read_conf(args).and_then(|file| crate::config::resolve(args, file)) {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("qubiqoin-walletd: {e}");
+                return Err(2);
+            }
+        };
     if !cfg.wallet.is_file() {
         eprintln!(
             "qubiqoin-walletd: there is no wallet file at {}; make one with `qubiqoin-wallet-cli new`",
             cfg.wallet.display()
         );
-        return 1;
+        return Err(1);
     }
     let cfg = Arc::new(cfg);
     // One daemon per data directory. The lock is taken before anything in
     // the directory is read or written, and is held until the process
     // ends: a second start touches nothing of the first, not its cookie
     // and not its state.
-    let _lock = match lock_datadir(&cfg.datadir) {
-        Ok(lock) => lock,
-        Err(e) => {
-            eprintln!("qubiqoin-walletd: {e}");
-            return 1;
-        }
-    };
-    let core = match Core::open(cfg.clone()) {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("qubiqoin-walletd: {e}");
-            return 1;
-        }
-    };
+    let lock = lock_datadir(&cfg.datadir).map_err(|e| {
+        eprintln!("qubiqoin-walletd: {e}");
+        1
+    })?;
+    let core = Core::open(cfg.clone()).map_err(|e| {
+        eprintln!("qubiqoin-walletd: {e}");
+        1
+    })?;
     // The port before the cookie: a daemon that cannot listen writes no
     // credentials.
-    let listener = match TcpListener::bind(cfg.bind).await {
-        Ok(l) => l,
-        Err(e) => {
+    let listener = std::net::TcpListener::bind(cfg.bind)
+        .and_then(|l| l.set_nonblocking(true).map(|()| l))
+        .map_err(|e| {
             eprintln!("qubiqoin-walletd: cannot listen on {}: {e}", cfg.bind);
+            1
+        })?;
+    let auth = match (&cfg.rpcuser, &cfg.rpcpassword) {
+        (Some(user), Some(password)) => Auth::with_password(user, password),
+        _ => Auth::with_cookie(&cfg.datadir).map_err(|e| {
+            eprintln!("qubiqoin-walletd: {e}");
+            1
+        })?,
+    };
+    Ok(Prepared {
+        cfg,
+        core,
+        listener,
+        auth,
+        _lock: lock,
+    })
+}
+
+/// Starts the daemon and runs it until it is told to stop: [`prepare`]
+/// outside the runtime, then [`serve`] in it. Returns the process exit
+/// code.
+pub fn main_with(args: &Args) -> i32 {
+    let prepared = match prepare(args) {
+        Ok(p) => p,
+        Err(code) => return code,
+    };
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(r) => r,
+        Err(e) => {
+            prepared.auth.remove_cookie();
+            eprintln!("qubiqoin-walletd: cannot start: {e}");
             return 1;
         }
     };
-    let auth = match (&cfg.rpcuser, &cfg.rpcpassword) {
-        (Some(user), Some(password)) => Auth::with_password(user, password),
-        _ => match Auth::with_cookie(&cfg.datadir) {
-            Ok(a) => a,
-            Err(e) => {
-                eprintln!("qubiqoin-walletd: {e}");
-                return 1;
-            }
-        },
+    let code = runtime.block_on(serve(prepared));
+    // A thread blocked on the console must not keep the process alive.
+    runtime.shutdown_background();
+    code
+}
+
+/// Runs a prepared daemon until it is told to stop. Returns the process
+/// exit code.
+pub async fn serve(prepared: Prepared) -> i32 {
+    let Prepared {
+        cfg,
+        core,
+        listener,
+        auth,
+        _lock,
+    } = prepared;
+    let listener = match TcpListener::from_std(listener) {
+        Ok(l) => l,
+        Err(e) => {
+            auth.remove_cookie();
+            eprintln!("qubiqoin-walletd: cannot listen on {}: {e}", cfg.bind);
+            // The node clients are not dropped on a runtime thread.
+            let _ = tokio::task::spawn_blocking(move || drop(core)).await;
+            return 1;
+        }
     };
     warn_if_readable_by_others(&cfg);
     let address = listener.local_addr().unwrap_or(cfg.bind);
@@ -639,7 +697,6 @@ pub async fn run(args: Args) -> i32 {
         auth,
         stop: stop_tx.clone(),
         started: Instant::now(),
-        in_flight: std::sync::Mutex::new(std::collections::HashSet::new()),
     });
     if cfg.stdin_control {
         stdin_stop(stop_tx.clone());
