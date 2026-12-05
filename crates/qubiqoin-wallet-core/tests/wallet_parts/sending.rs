@@ -44,10 +44,10 @@ fn fee_arithmetic() {
     assert_eq!(fee_for(37_156, 2500), 92_890);
     assert_eq!(fee_for(usize::MAX, u64::MAX), u64::MAX);
     assert_eq!(input_cost(1000), 37_156);
-    // The nodes refuse a PAY output below 111,468 qubit at any rate.
+    // The nodes refuse a PAY output below 37,156 qubit at any rate.
     assert_eq!(dust_threshold(1), RELAY_DUST_THRESHOLD);
-    assert_eq!(dust_threshold(1000), 111_468);
-    assert_eq!(dust_threshold(2999), 111_468);
+    assert_eq!(dust_threshold(1000), 37_156);
+    assert_eq!(dust_threshold(2999), fee_for(37_156, 2999));
     assert_eq!(dust_threshold(3001), fee_for(37_156, 3001));
     assert_eq!(dust_threshold(10_000), 371_560);
     assert_eq!(SINGLE_OWNER_INPUT_BYTES, 36 + 2 + 37 + 1 + 1 + 1 + 37_078);

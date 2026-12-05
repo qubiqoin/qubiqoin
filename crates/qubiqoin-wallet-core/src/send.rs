@@ -48,13 +48,14 @@ pub fn fee_for(size: usize, rate: u64) -> u64 {
     u64::try_from(fee).unwrap_or(u64::MAX)
 }
 
-/// The nodes' relay rule (`DUST_THRESHOLD` of the node's pool): a
-/// transaction with a PAY output below this is refused whatever its fee
-/// rate. Three times the cost of spending one input at the minimum relay
-/// fee of 1,000 qubit per 1000 bytes.
-pub const RELAY_DUST_THRESHOLD: u64 = 3 * SINGLE_OWNER_INPUT_BYTES as u64;
+/// The nodes' relay rule (`DUST_THRESHOLD` of the node's pool) since 1.0.2:
+/// a transaction with a PAY output below this is refused whatever its fee
+/// rate. The cost of spending one input at the minimum relay fee of 1,000
+/// qubit per 1000 bytes. Nodes of 1.0.0 and 1.0.1 refuse below 111,468;
+/// a wallet takes the larger of this and the threshold its node reports.
+pub const RELAY_DUST_THRESHOLD: u64 = SINGLE_OWNER_INPUT_BYTES as u64;
 
-const _: () = assert!(RELAY_DUST_THRESHOLD == 111_468);
+const _: () = assert!(RELAY_DUST_THRESHOLD == 37_156);
 
 /// What it costs to spend one single-owner coin at `rate`.
 pub fn input_cost(rate: u64) -> u64 {

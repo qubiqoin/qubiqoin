@@ -639,7 +639,7 @@ Response: `200`
 
 ```json
 {
-  "dust_threshold": 111468,
+  "dust_threshold": 37156,
   "estimates": {
     "day": 1000,
     "next": 1000,

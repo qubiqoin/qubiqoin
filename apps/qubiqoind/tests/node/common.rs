@@ -353,7 +353,7 @@ fn build_fix() -> Fix {
     };
     let dust = Plan {
         inputs: vec![reward(1)],
-        outputs: vec![pay_out(100_000, 1), pay_out(v(1) - 100_000 - FEE, 0)],
+        outputs: vec![pay_out(30_000, 1), pay_out(v(1) - 30_000 - FEE, 0)],
     };
     let low_fee = Plan {
         inputs: vec![reward(1)],

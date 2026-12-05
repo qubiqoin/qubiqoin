@@ -24,9 +24,9 @@ pub const MIN_RELAY_FEE_PER_KB: u64 = 1_000;
 /// the witness header (2 + 37-byte policy + branch + preimage flag + count)
 /// and one authorization (37,078).
 pub const SINGLE_SIGNER_INPUT_BYTES: u64 = 36 + 2 + 37 + 3 + 37_078;
-/// A PAY output below this value is dust: three times what spending it costs
+/// A PAY output below this value is dust: less than what spending it costs
 /// at the minimum relay fee.
-pub const DUST_THRESHOLD: u64 = 3 * SINGLE_SIGNER_INPUT_BYTES * MIN_RELAY_FEE_PER_KB / 1_000;
+pub const DUST_THRESHOLD: u64 = SINGLE_SIGNER_INPUT_BYTES * MIN_RELAY_FEE_PER_KB / 1_000;
 /// Bytes of transactions the pool holds at most, unless `--max-mempool`
 /// says otherwise: about 28,000 ordinary transactions, four hours of full
 /// blocks.
@@ -700,7 +700,7 @@ mod tests {
     #[test]
     fn the_dust_threshold_is_three_times_the_cost_of_spending() {
         assert_eq!(SINGLE_SIGNER_INPUT_BYTES, 37_156);
-        assert_eq!(DUST_THRESHOLD, 111_468);
+        assert_eq!(DUST_THRESHOLD, 37_156);
     }
 
     #[test]

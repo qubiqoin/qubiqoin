@@ -329,8 +329,8 @@ Consequences:
   0.00037 QBQ per input when blocks are not full. Outputs are 41 bytes and
   practically free; batching many withdrawals into one transaction
   (`sendmany`) costs almost nothing extra.
-- **Dust is large.** A node does not relay a payment output below 111,468
-  qubit (0.00111468 QBQ): spending it would cost more than a third of its
+- **Dust is large.** A node does not relay a payment output below 37,156
+  qubit (0.00037156 QBQ; 111,468 before 1.0.2): spending it would cost more than its
   value. Set your minimum withdrawal and your minimum deposit well above
   that; a deposit smaller than the fee to move it is a loss.
 - **Signing takes time.** Producing one authorization takes about two

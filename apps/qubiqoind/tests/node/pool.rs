@@ -39,7 +39,7 @@ async fn relay_policy_is_enforced() {
     let a = node_with_base().await;
 
     // Dust: a payment output below the threshold.
-    const { assert!(100_000 < DUST_THRESHOLD) };
+    const { assert!(30_000 < DUST_THRESHOLD && DUST_THRESHOLD < 100_000) };
     assert_eq!(rule(accept(&a, &f.dust).await), "dust");
     // A fee below one qubit per byte.
     assert_eq!(rule(accept(&a, &f.low_fee).await), "fee_too_low");

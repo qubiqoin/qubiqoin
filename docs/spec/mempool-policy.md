@@ -61,7 +61,7 @@ error of `POST /v1/tx`, and part of the message of `sendrawtransaction`.
 |---|---:|---|
 | `MIN_RELAY_FEE_PER_KB` | 1,000 qubit per 1,000 bytes | least fee rate relayed and mined |
 | `SINGLE_SIGNER_INPUT_BYTES` | 37,156 bytes | what one single-signer input adds to a transaction |
-| `DUST_THRESHOLD` | 111,468 qubit | least value of a PAY output |
+| `DUST_THRESHOLD` | 37,156 qubit | least value of a PAY output |
 | `MAX_POOL_BYTES` | 1,073,741,824 bytes (1 GiB; `--max-mempool`) | transactions held |
 | `EXPIRY_SECS` | 259,200 s (72 hours) | age at which a transaction is dropped |
 | `MAX_CHAIN_DEPTH` | 8 | longest chain of unconfirmed transactions |
@@ -90,10 +90,15 @@ The whole fee counts, including the part that consensus requires as a name
 fee (section 7): a registration that pays its 1 QBQ name fee is far above
 the relay floor.
 
-### 3.2 Dust threshold: 111,468 qubit, PAY outputs only
+### 3.2 Dust threshold: 37,156 qubit, PAY outputs only
 
-    DUST_THRESHOLD = 3 * SINGLE_SIGNER_INPUT_BYTES * MIN_RELAY_FEE_PER_KB / 1,000
-                   = 3 * 37,156 * 1,000 / 1,000 = 111,468 qubit      (0.00111468 QBQ)
+    DUST_THRESHOLD = SINGLE_SIGNER_INPUT_BYTES * MIN_RELAY_FEE_PER_KB / 1,000
+                   = 37,156 * 1,000 / 1,000 = 37,156 qubit      (0.00037156 QBQ)
+
+Until 1.0.1 the threshold was three times this (111,468 qubit); 1.0.2 lowered
+it so that payments of 0.001 QBQ relay. A wallet uses the larger of this
+value and the `dust_threshold` its node reports in `/v1/fee`, so that it
+never signs what an older node refuses.
 
 `SINGLE_SIGNER_INPUT_BYTES` is the outpoint (36 bytes), the witness header
 (2-byte policy length, a 37-byte single-owner policy, the branch, the
@@ -101,11 +106,13 @@ preimage flag and the authorization count) and one authorization (37,078
 bytes).
 
 Rationale. An output worth less than the fee needed to spend it will never
-be spent, and stays in every node's unspent-output set forever. The factor
-of three is the margin Bitcoin uses for the same purpose: an output is dust
-when spending it would cost more than a third of its value at the minimum
-rate. Because inputs are so large here, the threshold is far higher than on
-other chains; a wallet must not create change below it.
+be spent, and stays in every node's unspent-output set forever. Bitcoin uses
+a margin of three for the same purpose; QUBIQOIN uses the break-even point
+itself, because its inputs are so large that a factor of three made ordinary
+small payments impossible. Both this threshold and the minimum relay fee are
+relay policy, not consensus: a later release can lower them together if a
+qubit becomes worth more. A wallet must not create change below the
+threshold.
 
 Only PAY outputs are checked. NAME_COMMIT and NAME outputs exist to carry a
 name, not value, and commonly hold a small amount; DATA outputs hold none
