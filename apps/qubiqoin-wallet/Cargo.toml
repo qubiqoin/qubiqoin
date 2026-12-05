@@ -1,0 +1,63 @@
+[package]
+name = "qubiqoin-wallet"
+description = "QUBIQOIN desktop wallet: runs its own DNA (full node) by default, optional Light DNA and miner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+build = "build.rs"
+
+[lib]
+name = "qubiqoin_wallet"
+path = "src/lib.rs"
+
+[[bin]]
+name = "qubiqoin-wallet"
+path = "src/main.rs"
+
+[features]
+# TEST ONLY. Passes the feature of the same name on to `qubiqoin-update`, so
+# that the unit tests of `install.rs` can run the whole update path with a
+# release signed by the public TEST key. Never enabled by default; a wallet
+# built with it still refuses to start an installer (`install::key_permits`).
+test-trust-root = ["qubiqoin-update/test-trust-root"]
+
+[dependencies]
+qubiqoin-core.workspace = true
+qubiqoin-crypto.workspace = true
+qubiqoin-wallet-core.workspace = true
+# The node client and the verifying chain source (headers checked from the
+# genesis block in both DNA modes).
+qubiqoin-client = { path = "../../crates/qubiqoin-client" }
+qubiqoin-update = { path = "../../crates/qubiqoin-update" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+hex.workspace = true
+tokio.workspace = true
+axum.workspace = true
+clap.workspace = true
+rand.workspace = true
+zeroize.workspace = true
+parking_lot.workspace = true
+# For what the wallet only shows about its node (health, peers, the map).
+reqwest = { workspace = true, features = ["blocking"] }
+# Free disk space, before suggesting Light DNA. Version as upstream.
+fs4 = { version = "1.1", default-features = false }
+# QR codes are computed here, on this computer. Version as upstream.
+qrcode = { version = "0.14", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+# The native window (versions as upstream krypton-wallet).
+wry = "0.57"
+tao = "0.37"
+png = "0.17"
+
+[build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+tempfile.workspace = true

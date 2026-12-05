@@ -1,0 +1,2111 @@
+// Derived from Genoryn Krypton (apps/krypton-wallet/src/main.rs: `serve`,
+// `local_only`, `check`); see NOTICE.
+
+//! The wallet's local server: the page and its API, for the wallet's own
+//! window and nothing else.
+//!
+//! Upstream's model is kept and its gap is closed:
+//!
+//! * It listens on `127.0.0.1` only, on a port the system picks.
+//! * Every request must carry the `Host` of exactly this server. A page
+//!   that points its own domain at 127.0.0.1 (DNS rebinding) is refused
+//!   before anything else is looked at.
+//! * Every request that carries an `Origin` must carry this server's own
+//!   (upstream did not check it), and a browser's `Sec-Fetch-Site` must say
+//!   the request comes from this page.
+//! * Everything under `/api/` needs the session token in a header. The
+//!   token is 256 random bits made at start, handed to the window in the
+//!   URL fragment (which a browser never sends to a server) and kept by the
+//!   page in memory.
+//! * There is no CORS header on any answer, so no other origin can read
+//!   one.
+//! * The Content-Security-Policy allows this origin only: no inline script
+//!   or style, no other host, no framing, no form posts, no plugins.
+//!
+//! Passwords and recovery phrases arrive in JSON bodies only, never in a
+//! URL, and no handler hands a body to the log.
+
+use crate::app::{App, Stage, UiCmd};
+use crate::settings::{self, DnaMode};
+use crate::{amount, assets, miner, qidjobs, spend, update, vault};
+use axum::extract::{DefaultBodyLimit, Query, Request, State};
+use axum::http::{HeaderValue, Method, StatusCode, header};
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use qubiqoin_wallet_core::{ChainSource, RecoveryPhrase, Wallet, password};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::sync::Arc;
+use std::time::Duration;
+
+/// The header the page sends the session token in.
+pub const TOKEN_HEADER: &str = "x-qbq-token";
+/// What `GET /api/ping` answers: how a second start recognises a running
+/// wallet.
+pub const PING: &str = "qubiqoin-wallet";
+/// Largest request body: a recovery phrase and a password fit many times.
+const MAX_BODY: usize = 64 * 1024;
+
+pub const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+type S = State<Arc<App>>;
+
+fn err(status: StatusCode, message: impl Into<String>) -> Response {
+    (status, Json(json!({"error": message.into()}))).into_response()
+}
+
+fn bad(message: impl Into<String>) -> Response {
+    err(StatusCode::BAD_REQUEST, message)
+}
+
+fn ok(v: Value) -> Response {
+    Json(v).into_response()
+}
+
+/// Runs `f` off the async runtime (it may read the node or the disk).
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, Response> {
+    tokio::task::spawn_blocking(f).await.map_err(|_| {
+        err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "The wallet could not finish that.",
+        )
+    })
+}
+
+/// Constant time: the comparison does not reveal how many characters matched.
+pub fn same(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+fn secure(mut r: Response) -> Response {
+    let h = r.headers_mut();
+    h.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(CSP),
+    );
+    h.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    h.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    h.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    h.insert(
+        "cross-origin-resource-policy",
+        HeaderValue::from_static("same-origin"),
+    );
+    h.insert(
+        "cross-origin-opener-policy",
+        HeaderValue::from_static("same-origin"),
+    );
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    // Never any CORS header: no other origin may read an answer.
+    h.remove(header::ACCESS_CONTROL_ALLOW_ORIGIN);
+    r
+}
+
+/// The rules every request passes before any handler sees it.
+async fn guard(State(app): S, req: Request, next: Next) -> Response {
+    let origin = app.origin.lock().clone();
+    let host = origin.strip_prefix("http://").unwrap_or("");
+    let headers = req.headers();
+    // Exactly one Host header, and it is this server's own address.
+    let mut hosts = headers.get_all(header::HOST).iter();
+    let host_ok = !host.is_empty()
+        && hosts
+            .next()
+            .is_some_and(|h| h.as_bytes() == host.as_bytes())
+        && hosts.next().is_none();
+    if !host_ok {
+        return secure(err(StatusCode::FORBIDDEN, "not a request of this wallet"));
+    }
+    // A browser names the page a request comes from. It must be this page.
+    let origin_ok = headers
+        .get_all(header::ORIGIN)
+        .iter()
+        .all(|o| o.as_bytes() == origin.as_bytes());
+    let site_ok = headers
+        .get("sec-fetch-site")
+        .is_none_or(|v| v.as_bytes() == b"same-origin" || v.as_bytes() == b"none");
+    if !origin_ok || !site_ok {
+        return secure(err(
+            StatusCode::FORBIDDEN,
+            "requests from other pages are refused",
+        ));
+    }
+    if req.method() != Method::GET && req.method() != Method::POST {
+        return secure(err(StatusCode::METHOD_NOT_ALLOWED, "method not allowed"));
+    }
+    let path = req.uri().path();
+    if path.starts_with("/api/") && path != "/api/ping" {
+        let given = headers
+            .get(TOKEN_HEADER)
+            .map(|v| v.as_bytes())
+            .unwrap_or_default();
+        if !same(given, app.token.as_bytes()) {
+            return secure(err(StatusCode::UNAUTHORIZED, "missing session token"));
+        }
+        // The token belongs in the header. A request that also carries it in
+        // its address would leave it in places addresses end up in.
+        if req.uri().query().is_some_and(|q| q.contains(&app.token)) {
+            return secure(bad("the session token must not be part of an address"));
+        }
+        if req.method() == Method::POST {
+            let json = headers
+                .get(header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .is_some_and(|v| v.starts_with("application/json"));
+            if !json {
+                return secure(err(
+                    StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                    "requests carry JSON",
+                ));
+            }
+            // A request the page sends because a person did something.
+            if path != "/api/activity" || headers.contains_key("x-qbq-input") {
+                app.touch();
+            }
+        }
+    }
+    secure(next.run(req).await)
+}
+
+/// Development builds only: the page's own files (`ui/`) read from a
+/// directory, so they can be edited without building again. A release build
+/// serves the embedded files and nothing else.
+#[cfg(debug_assertions)]
+fn dev_file(path: &str) -> Option<Response> {
+    let dir = std::env::var_os("QUBIQOIN_WALLET_DEV_UI_DIR")?;
+    let name = path.strip_prefix("ui/")?;
+    if !name
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+    {
+        return None;
+    }
+    let bytes = std::fs::read(std::path::Path::new(&dir).join(name)).ok()?;
+    Some(([(header::CONTENT_TYPE, assets::content_type(name))], bytes).into_response())
+}
+
+async fn index() -> Response {
+    #[cfg(debug_assertions)]
+    if let Some(r) = dev_file("ui/index.html") {
+        return r;
+    }
+    (
+        [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+        assets::index(),
+    )
+        .into_response()
+}
+
+async fn asset(req: Request) -> Response {
+    let path = req.uri().path().trim_start_matches('/');
+    #[cfg(debug_assertions)]
+    if let Some(r) = dev_file(path) {
+        return r;
+    }
+    match assets::get(path) {
+        Some((bytes, ct)) => ([(header::CONTENT_TYPE, ct)], bytes).into_response(),
+        None => err(StatusCode::NOT_FOUND, "not found"),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+
+fn net_state_text(state: &str, inbound: u64, outbound: u64) -> (&'static str, String) {
+    let n = inbound + outbound;
+    match state {
+        "Connected" => (
+            "ok",
+            format!("Connected: {n} DNA connected ({outbound} outgoing, {inbound} incoming)."),
+        ),
+        "Degraded" => (
+            "warn",
+            format!("Connected to {n} DNA; looking for more outgoing connections."),
+        ),
+        "Bootstrapping" => ("info", "Searching for peers: no other DNA found yet.".into()),
+        "Isolated" => (
+            "warn",
+            "Every peer was lost. Searching for peers again.".into(),
+        ),
+        "PartitionSuspected" => (
+            "bad",
+            "Your DNA suspects it is cut off from part of the network: the chain has not advanced for longer than normal. It is looking for new peers.".into(),
+        ),
+        _ => ("info", "The state of the network connection is not known yet.".into()),
+    }
+}
+
+fn chain_json(app: &App) -> Value {
+    let c = app.chain.lock().clone();
+    let mode = app.settings.lock().dna_mode;
+    let full = mode == DnaMode::Full;
+    let dna = app.dna.view();
+    let info = &c.info;
+    let node_height = info["height"].as_u64();
+    let best = info["best_peer_height"].as_u64().unwrap_or(0);
+    // The height shown is the one whose headers this wallet verified itself,
+    // in both modes; in Full DNA the node has also validated every block.
+    let height = c.verified_height;
+    // The wallet's own DNA is still downloading and validating blocks.
+    let dna_behind = full && node_height.is_some_and(|h| h < best);
+    let (have, want) = if dna_behind {
+        (node_height.unwrap_or(0), best)
+    } else {
+        (c.verified_height.unwrap_or(0), node_height.unwrap_or(0))
+    };
+    let progress = match c.stage {
+        Stage::VerifyingHeaders => (want > 0).then(|| (have as f64 / want as f64).clamp(0.0, 1.0)),
+        _ => None,
+    };
+    let stage_text = match (c.stage, full) {
+        (Stage::Off, _) if !app.launched => "The QUBIQOIN Network has not launched yet".to_string(),
+        (Stage::Off, _) => "Light DNA has no node to read from".to_string(),
+        (Stage::StartingDna, _) => "Starting the DNA".to_string(),
+        (Stage::CheckingNetwork, _) => "Checking the network".to_string(),
+        (Stage::VerifyingHeaders, _) if dna_behind => {
+            format!("Verifying blocks: {have} of {want}")
+        }
+        (Stage::VerifyingHeaders, _) => format!("Verifying headers: {have} of {want}"),
+        (Stage::Ready, _) => "Ready".to_string(),
+        (Stage::Failed, true) => "The DNA is not running".to_string(),
+        (Stage::Failed, false) => "The node does not answer".to_string(),
+    };
+    let verification = if full {
+        match c.stage {
+            Stage::Ready => json!({
+                "level": "full",
+                "title": "Your DNA has verified every block itself",
+                "text": "This wallet reads from its own DNA on this computer. Every block, transaction and signature up to the height shown was checked by that DNA against the consensus rules, and the wallet checked every header again itself. Nobody is trusted.",
+            }),
+            Stage::VerifyingHeaders => json!({
+                "level": "full_syncing",
+                "title": "Your DNA is still verifying the chain",
+                "text": format!(
+                    "{}: {have} of {want}. Balances are as of the block that has been reached.",
+                    if dna_behind { "Blocks verified by your DNA" } else { "Headers checked by the wallet" },
+                ),
+            }),
+            _ => json!({
+                "level": "none",
+                "title": "Not connected",
+                "text": "The wallet is not reading from a node now, so nothing new is verified. Balances shown are from the last verified block.",
+            }),
+        }
+    } else if c.reachable {
+        json!({
+            "level": "light",
+            "title": "Light: headers and proofs verified; trusting a node for availability",
+            "text": "This wallet checks the proof of work, difficulty and linkage of every header itself, from the genesis block, and checks every filter, block and payout it uses against those headers. It does not validate every transaction of every block: for that it relies on the proof of work. The node can withhold data, but it cannot make the wallet see a payment that is not in the chain.",
+        })
+    } else {
+        json!({
+            "level": "none",
+            "title": "Not connected",
+            "text": "The Light DNA node does not answer. Balances shown are from the last verified block.",
+        })
+    };
+    let connection = if !app.launched {
+        json!({"tone": "info", "text": "The network has not launched."})
+    } else if full {
+        use crate::dna::DnaPhase;
+        match dna.phase {
+            DnaPhase::Off => json!({"tone": "info", "text": "Your DNA is off."}),
+            DnaPhase::Starting => json!({"tone": "info", "text": "Starting your DNA."}),
+            DnaPhase::Failed => {
+                json!({"tone": "bad", "text": dna.problem.clone().unwrap_or_default()})
+            }
+            DnaPhase::Restarting => json!({
+                "tone": "warn",
+                "text": format!(
+                    "Your DNA stopped and is started again in {} s (attempt {}).",
+                    dna.restart_in_secs.unwrap_or(0),
+                    dna.quick_exits + 1
+                ),
+            }),
+            DnaPhase::Running if !c.reachable => json!({
+                "tone": "warn",
+                "text": format!("Reconnecting to your DNA (attempt {}).", c.failures.max(1)),
+            }),
+            DnaPhase::Running => {
+                let (tone, text) = net_state_text(
+                    c.node_self["state"].as_str().unwrap_or(""),
+                    c.node_self["inbound"].as_u64().unwrap_or(0),
+                    c.node_self["outbound"].as_u64().unwrap_or(0),
+                );
+                json!({"tone": tone, "text": text})
+            }
+        }
+    } else if c.reachable {
+        json!({"tone": "ok", "text": "Connected to the Light DNA node."})
+    } else if c.stage == Stage::Off {
+        json!({"tone": "warn", "text": "Light DNA has no node to read from. Add one below."})
+    } else {
+        json!({
+            "tone": "warn",
+            "text": format!("Reconnecting to the node (attempt {}).", c.failures.max(1)),
+        })
+    };
+    json!({
+        "mode": mode.as_str(),
+        "stage": c.stage.word(),
+        "stage_text": stage_text,
+        "progress": progress,
+        "reachable": c.reachable,
+        "error": c.error,
+        "attempts": c.failures,
+        "height": height,
+        "node_height": node_height,
+        "best_peer_height": best,
+        "synced": c.stage == Stage::Ready,
+        "peers": info["peers"].as_u64(),
+        "difficulty": info["difficulty"].as_str().map(|s| crate::chain::clean_text(s, 60)),
+        "hashrate": info["hashrate"].as_f64(),
+        "block_time_avg": info["block_time_avg"].as_f64(),
+        "mempool_count": info["mempool"]["count"].as_u64(),
+        "subsidy": info["subsidy"].as_u64(),
+        "issued": info["issued"].as_u64(),
+        "pool": info["pool"].as_u64(),
+        "qid_open_height": info["qid_open_height"].as_u64(),
+        "node_version": info["version"].as_str().map(|s| crate::chain::clean_text(s, 60)),
+        "verification": verification,
+        "connection": connection,
+        "node_label": if full { Value::Null } else { json!(c.node_label) },
+        "free_disk": c.free_disk,
+        "storage_bytes": c.storage_bytes,
+        "low_disk": c.free_disk.is_some_and(|f| f < settings::LOW_DISK_BYTES),
+        "dna": {
+            "phase": dna.phase,
+            "pid": dna.pid,
+            "uptime_secs": dna.uptime_secs,
+            "problem": dna.problem,
+            "listening": c.node_self["listening"].as_bool(),
+            "listen_port": c.node_self["listen_port"].as_u64(),
+            "inbound": c.node_self["inbound"].as_u64(),
+            "outbound": c.node_self["outbound"].as_u64(),
+            "store_mode": c.node_self["mode"].as_str(),
+            "portmap": c.node_self["portmap"],
+            "known_peers": c.node_self["peer_book"]["tried"].as_u64().unwrap_or(0)
+                + c.node_self["peer_book"]["new"].as_u64().unwrap_or(0),
+            "net_state": c.node_self["state"].as_str(),
+        },
+    })
+}
+
+fn settings_json(app: &App) -> Value {
+    let s = app.settings.lock().clone();
+    json!({
+        "dna_mode": s.dna_mode.as_str(),
+        "light_nodes": s.light_nodes,
+        "first_run_done": s.first_run_done,
+        "allow_inbound": s.allow_inbound,
+        "upnp": s.upnp,
+        "manual_peers": s.manual_peers,
+        "mining": {
+            "backend": s.mining.backend,
+            "max_cpu": s.mining.max_cpu,
+            "threads": s.mining.threads,
+            "resume": s.mining.resume,
+        },
+        "auto_update": s.auto_update,
+        "update_check_minutes": s.update_check_minutes,
+        "update_check_choices": settings::UPDATE_CHECK_CHOICES,
+        "auto_lock_minutes": s.auto_lock_minutes,
+        "auto_lock_choices": settings::AUTO_LOCK_CHOICES,
+        "measured_sign_secs": s.measured_sign_secs,
+        "light_node_example": format!(
+            "http://127.0.0.1:{} for a node on this computer, or https://node.example.org",
+            app.network.params().api_port
+        ),
+    })
+}
+
+pub fn state_json(app: &App) -> Value {
+    let (wallets, active) = {
+        let v = app.vault.lock();
+        let active = v.registry.active.clone();
+        let list: Vec<Value> = v
+            .registry
+            .wallets
+            .iter()
+            .map(|e| {
+                json!({
+                    "id": e.id,
+                    "name": e.name,
+                    "backup_confirmed": e.backup_confirmed,
+                    "active": Some(&e.id) == active.as_ref(),
+                    "has_mining_address": e.mining_address.is_some(),
+                })
+            })
+            .collect();
+        (list, active)
+    };
+    let snapshot = app.snapshot.lock().clone();
+    let unlocked = snapshot.is_some();
+    let params = app.network.params();
+    let update_state = app.update.lock().clone();
+    let automatic = app.settings.lock().auto_update;
+    let screen = update::screen(&update_state, automatic);
+    let jobs = match (&active, unlocked) {
+        (Some(id), _) => qidjobs::views(app, id, snapshot.as_ref()),
+        _ => Vec::new(),
+    };
+    // The plan under review, or the one that is being signed right now.
+    let plan = app
+        .plan
+        .lock()
+        .as_ref()
+        .map(|p| p.summary.clone())
+        .or_else(|| app.signing.summary());
+    json!({
+        "app": {
+            "name": "QUBIQOIN Wallet",
+            "version": env!("CARGO_PKG_VERSION"),
+            "network": app.network.as_str(),
+            "network_name": params.name,
+            "ticker": "QBQ",
+            "launched": app.launched,
+            "devnet": app.devnet(),
+            "fixture": app.opts.fixture,
+            "headless": app.opts.headless,
+            "has_public_explorer": app.network == qubiqoin_core::Network::Mainnet && app.launched,
+            "data_dir": crate::settings::shown_path(&app.dir, crate::settings::home_dir().as_deref()),
+            "address_prefix": params.address_hrp,
+            "signature_profile": "PQ-DUAL-v1",
+        },
+        "wallets": wallets,
+        "active": active,
+        "unlocked": unlocked,
+        "wallet": snapshot,
+        "chain": chain_json(app),
+        "miner": app.miner.view(),
+        "miner_account": app.miner_account.lock().clone(),
+        "signing": app.signing.view(),
+        "plan": plan,
+        "qid_jobs": jobs,
+        "update": {"state": update_state, "screen": screen},
+        "settings": settings_json(app),
+        "sync_error": app.sync_error.lock().clone(),
+        "locks_in_secs": app.locks_in(),
+    })
+}
+
+async fn state(State(app): S) -> Response {
+    ok(state_json(&app))
+}
+
+async fn activity() -> Response {
+    ok(json!({"ok": true}))
+}
+
+async fn quit(State(app): S) -> Response {
+    app.quit.notify_one();
+    ok(json!({"ok": true}))
+}
+
+// ---------------------------------------------------------------------------
+// Links and the network choice
+// ---------------------------------------------------------------------------
+
+/// The address a link of the page may open in the system browser. The page
+/// never passes an address: it names a target of this list, and only a
+/// 64-character hexadecimal id, a height or a valid name becomes part of it.
+pub fn link_for(app: &App, target: &str, id: &str) -> Option<String> {
+    let hex64 = id.len() == 64 && id.bytes().all(|c| c.is_ascii_hexdigit());
+    let explorer = app.network == qubiqoin_core::Network::Mainnet && app.launched;
+    Some(match target {
+        "website" => "https://qubiqoin.com/".into(),
+        "docs" => "https://qubiqoin.org/docs/".into(),
+        "download" => "https://qubiqoin.org/download/".into(),
+        "security" => "https://qubiqoin.org/security/".into(),
+        "source" => "https://github.com/qubiqoin/qubiqoin".into(),
+        "releases" => "https://github.com/qubiqoin/qubiqoin/releases".into(),
+        "explorer" if explorer => "https://qubiqoin.com/explorer/".into(),
+        "explorer-tx" if explorer && hex64 => format!(
+            "https://qubiqoin.com/explorer/#/tx/{}",
+            id.to_ascii_lowercase()
+        ),
+        "explorer-block"
+            if explorer
+                && !id.is_empty()
+                && id.len() <= 12
+                && id.bytes().all(|c| c.is_ascii_digit()) =>
+        {
+            format!("https://qubiqoin.com/explorer/#/block/{id}")
+        }
+        "explorer-name" if explorer && qubiqoin_core::names::is_valid_name(id.as_bytes()) => {
+            format!("https://qubiqoin.com/explorer/#/name/{id}")
+        }
+        "release" => match &*app.update.lock() {
+            update::UpdateState::Available { release_page, .. }
+            | update::UpdateState::Ready { release_page, .. }
+                if project_link(release_page) =>
+            {
+                release_page.clone()
+            }
+            _ => return None,
+        },
+        _ => return None,
+    })
+}
+
+/// Links the wallet may hand to the system browser: QUBIQOIN's own sites
+/// and its repository, nothing else.
+pub fn project_link(url: &str) -> bool {
+    let Some(path) = url.strip_prefix("https://") else {
+        return false;
+    };
+    let allowed = ["qubiqoin.com/", "qubiqoin.org/", "github.com/qubiqoin/"]
+        .iter()
+        .any(|p| path.starts_with(p));
+    allowed
+        && url
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"-._~:/?#=+".contains(&c))
+        // No dot segments or empty segments: `github.com/qubiqoin/../x` is
+        // another repository.
+        && !path.split(['/', '?', '#']).any(|seg| seg == ".." || seg == ".")
+        && !path.contains("//")
+}
+
+pub fn open_browser(url: &str) {
+    if !project_link(url) {
+        return;
+    }
+    #[cfg(windows)]
+    let _ = crate::proc::hidden(
+        std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]),
+    )
+    .spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(url).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+}
+
+#[derive(Deserialize)]
+struct OpenReq {
+    target: String,
+    #[serde(default)]
+    id: String,
+}
+
+async fn open_link(State(app): S, Json(r): Json<OpenReq>) -> Response {
+    let Some(url) = link_for(&app, &r.target, &r.id) else {
+        return bad("unknown link");
+    };
+    // Without a window (tests, scripts) nothing is opened.
+    let opened = !app.opts.headless;
+    if opened {
+        open_browser(&url);
+    }
+    ok(json!({"ok": true, "url": url, "opened": opened}))
+}
+
+#[derive(Deserialize)]
+struct NetworkReq {
+    network: String,
+}
+
+async fn set_network(State(app): S, Json(r): Json<NetworkReq>) -> Response {
+    let Some(network) = qubiqoin_core::Network::parse(&r.network) else {
+        return bad("unknown network");
+    };
+    if network == qubiqoin_core::Network::Testnet {
+        return bad("The test network has no public seed yet: choose mainnet or devnet.");
+    }
+    let base = settings::BaseSettings {
+        network: network.as_str().into(),
+    };
+    if let Err(e) = settings::save_base(&app.opts.base_dir, &base) {
+        return bad(format!("The choice could not be saved: {e}"));
+    }
+    app.log
+        .line("network_chosen", &[("network", &network.as_str())]);
+    if network == app.network {
+        return ok(json!({"ok": true, "restart": false}));
+    }
+    // With a window the wallet starts again on the chosen network by
+    // itself; without one (scripts) the caller starts it again.
+    let relaunch = !app.opts.headless && crate::relaunch(&app, network);
+    if relaunch {
+        app.quit.notify_one();
+    }
+    ok(json!({"ok": true, "restart": true, "relaunched": relaunch}))
+}
+
+// ---------------------------------------------------------------------------
+// Wallets
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+struct PasswordReq {
+    password: String,
+}
+
+async fn password_strength(Json(r): Json<PasswordReq>) -> Response {
+    let s = password::strength(&r.password);
+    ok(json!({"bits": s.bits, "ok": s.ok, "hint": s.hint}))
+}
+
+#[derive(Deserialize)]
+struct PhraseReq {
+    phrase: String,
+}
+
+/// Checks a typed recovery phrase position by position. The answer names
+/// the position of a problem, never a word.
+async fn phrase_check(Json(r): Json<PhraseReq>) -> Response {
+    let words = r.phrase.split_whitespace().count();
+    let answer = match RecoveryPhrase::parse(&r.phrase) {
+        Ok(_) => json!({"ok": true, "words": words}),
+        Err(e) => {
+            use qubiqoin_wallet_core::PhraseError as P;
+            let position = match e {
+                P::NonAscii { position }
+                | P::MissingSuffix { position }
+                | P::UnknownWord { position }
+                | P::BadSuffix { position }
+                | P::Position { position } => Some(position),
+                _ => None,
+            };
+            let mut message = e.to_string();
+            if let Some(f) = message.get(..1) {
+                message = format!("{}{}.", f.to_uppercase(), &message[1..]);
+            }
+            json!({"ok": false, "words": words, "position": position, "message": message})
+        }
+    };
+    ok(answer)
+}
+
+#[derive(Deserialize)]
+struct CreateReq {
+    name: String,
+    password: String,
+}
+
+fn tokens_of(app: &App, phrase: &RecoveryPhrase) -> Vec<String> {
+    if app.opts.fixture {
+        // Screenshot fixture mode: sample words, never the real phrase.
+        return vault::fixture_tokens();
+    }
+    phrase.tokens().iter().map(|t| t.to_string()).collect()
+}
+
+fn refuse_unlaunched(app: &App) -> Option<Response> {
+    (!app.launched).then(|| {
+        bad("The QUBIQOIN Network has not launched yet. There is no chain a wallet could be for.")
+    })
+}
+
+async fn wallet_create(State(app): S, Json(r): Json<CreateReq>) -> Response {
+    if let Some(x) = refuse_unlaunched(&app) {
+        return x;
+    }
+    let strength = password::strength(&r.password);
+    if !strength.ok {
+        return bad(strength.hint);
+    }
+    let a = app.clone();
+    let result = blocking(move || -> Result<Value, String> {
+        if a.signing.is_active() {
+            return Err("The wallet is signing. Wait for it to finish.".into());
+        }
+        a.lock_wallet("another wallet");
+        // A new wallet has no history: it scans from the current height.
+        let birthday = a.chain.lock().info["height"].as_u64().unwrap_or(0);
+        let phrase = RecoveryPhrase::generate().map_err(|e| e.to_string())?;
+        let (entry, wallet) = a
+            .vault
+            .lock()
+            .add(a.network, &r.name, &phrase, &r.password, birthday, false)
+            .map_err(|e| e.to_string())?;
+        a.open_session(&entry.id, wallet);
+        a.log.line("wallet_created", &[("wallet", &entry.id)]);
+        Ok(json!({
+            "id": entry.id,
+            "name": entry.name,
+            "tokens": tokens_of(&a, &phrase),
+            "fixture": a.opts.fixture,
+        }))
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => ok(v),
+        Ok(Err(e)) => bad(e),
+        Err(x) => x,
+    }
+}
+
+#[derive(Deserialize)]
+struct RestoreReq {
+    name: String,
+    password: String,
+    phrase: String,
+    #[serde(default)]
+    birthday: u64,
+}
+
+async fn wallet_restore(State(app): S, Json(r): Json<RestoreReq>) -> Response {
+    if let Some(x) = refuse_unlaunched(&app) {
+        return x;
+    }
+    let strength = password::strength(&r.password);
+    if !strength.ok {
+        return bad(strength.hint);
+    }
+    let phrase = match RecoveryPhrase::parse(&r.phrase) {
+        Ok(p) => p,
+        // The error names a position, never a word.
+        Err(e) => return bad(format!("Recovery phrase: {e}.")),
+    };
+    let a = app.clone();
+    let result = blocking(move || -> Result<Value, String> {
+        if a.signing.is_active() {
+            return Err("The wallet is signing. Wait for it to finish.".into());
+        }
+        a.lock_wallet("another wallet");
+        // Whoever restores has the phrase: its backup exists.
+        let (entry, wallet) = a
+            .vault
+            .lock()
+            .add(a.network, &r.name, &phrase, &r.password, r.birthday, true)
+            .map_err(|e| e.to_string())?;
+        a.open_session(&entry.id, wallet);
+        a.log.line("wallet_restored", &[("wallet", &entry.id)]);
+        Ok(json!({"id": entry.id, "name": entry.name}))
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => ok(v),
+        Ok(Err(e)) => bad(e),
+        Err(x) => x,
+    }
+}
+
+/// Which words the owner is asked to type back: four positions, chosen
+/// here, different every time.
+async fn backup_quiz(State(app): S) -> Response {
+    let Some(id) = app
+        .snapshot
+        .lock()
+        .as_ref()
+        .and_then(|s| s["id"].as_str().map(str::to_string))
+    else {
+        return err(StatusCode::LOCKED, "Unlock the wallet first.");
+    };
+    let mut positions: Vec<usize> = Vec::new();
+    while positions.len() < 4 {
+        let p = 1 + (rand::random::<u32>() as usize) % qubiqoin_wallet_core::keys::PHRASE_WORDS;
+        if !positions.contains(&p) {
+            positions.push(p);
+        }
+    }
+    positions.sort_unstable();
+    *app.quiz.lock() = Some((id, positions.clone()));
+    ok(json!({"positions": positions}))
+}
+
+#[derive(Deserialize)]
+struct Answer {
+    position: usize,
+    token: String,
+}
+
+#[derive(Deserialize)]
+struct ConfirmReq {
+    answers: Vec<Answer>,
+}
+
+async fn confirm_backup(State(app): S, Json(r): Json<ConfirmReq>) -> Response {
+    let Some((quiz_id, positions)) = app.quiz.lock().clone() else {
+        return bad("Ask for the words to confirm first.");
+    };
+    let a = app.clone();
+    let result = blocking(move || -> Result<Value, (StatusCode, String)> {
+        let guard = a.session.try_lock_for(Duration::from_secs(5)).ok_or((
+            StatusCode::CONFLICT,
+            "The wallet is busy. Try again in a moment.".to_string(),
+        ))?;
+        let Some(session) = guard.as_ref() else {
+            return Err((StatusCode::LOCKED, "Unlock the wallet first.".into()));
+        };
+        if session.id != quiz_id {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "These words were asked for another wallet.".into(),
+            ));
+        }
+        let tokens: Vec<String> = if a.opts.fixture {
+            vault::fixture_tokens()
+        } else {
+            session
+                .wallet
+                .recovery_phrase()
+                .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?
+                .tokens()
+                .iter()
+                .map(|t| t.to_string())
+                .collect()
+        };
+        let mut wrong = Vec::new();
+        for p in &positions {
+            let given = r
+                .answers
+                .iter()
+                .find(|x| x.position == *p)
+                .map(|x| x.token.trim().to_ascii_lowercase());
+            let expect = tokens.get(p - 1).map(|t| t.to_ascii_lowercase());
+            if given.is_none() || given != expect {
+                wrong.push(*p);
+            }
+        }
+        if !wrong.is_empty() {
+            // Positions only: the answer never repeats a word.
+            return Ok(json!({"ok": false, "wrong": wrong}));
+        }
+        let id = session.id.clone();
+        drop(guard);
+        {
+            let mut v = a.vault.lock();
+            if let Some(e) = v.entry_mut(&id) {
+                e.backup_confirmed = true;
+            }
+            let _ = v.save();
+        }
+        if let Some(s) = a.snapshot.lock().as_mut()
+            && let Some(o) = s.as_object_mut()
+        {
+            o.insert("backup_confirmed".into(), json!(true));
+        }
+        *a.quiz.lock() = None;
+        a.log.line("backup_confirmed", &[("wallet", &id)]);
+        Ok(json!({"ok": true}))
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => ok(v),
+        Ok(Err((s, e))) => err(s, e),
+        Err(x) => x,
+    }
+}
+
+#[derive(Deserialize)]
+struct UnlockReq {
+    id: String,
+    password: String,
+}
+
+async fn unlock(State(app): S, Json(r): Json<UnlockReq>) -> Response {
+    if let Some(x) = refuse_unlaunched(&app) {
+        return x;
+    }
+    let a = app.clone();
+    let result = blocking(move || -> Result<Value, String> {
+        let Some(path) = a.vault.lock().path_of(&r.id) else {
+            return Err("No such wallet.".into());
+        };
+        if a.signing.is_active() {
+            return Err("The wallet is signing. Wait for it to finish.".into());
+        }
+        match Wallet::open(&path, &r.password, None) {
+            Ok(wallet) => {
+                a.lock_wallet("another wallet");
+                let _ = a.vault.lock().set_active(&r.id);
+                a.open_session(&r.id, wallet);
+                a.log.line("wallet_unlocked", &[("wallet", &r.id)]);
+                Ok(json!({"ok": true}))
+            }
+            Err(e) => {
+                // Guessing through this door is slow.
+                std::thread::sleep(Duration::from_millis(700));
+                a.log.line("unlock_failed", &[("wallet", &r.id)]);
+                Err(match e {
+                    qubiqoin_wallet_core::WalletError::Unlock => {
+                        "Wrong password, or the wallet file is damaged.".into()
+                    }
+                    other => format!("The wallet could not be opened: {other}."),
+                })
+            }
+        }
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => ok(v),
+        Ok(Err(e)) => bad(e),
+        Err(x) => x,
+    }
+}
+
+async fn lock(State(app): S) -> Response {
+    let a = app.clone();
+    match blocking(move || {
+        if a.signing.is_active() {
+            return false;
+        }
+        a.lock_wallet("by hand");
+        true
+    })
+    .await
+    {
+        Ok(true) => ok(json!({"ok": true})),
+        Ok(false) => err(
+            StatusCode::CONFLICT,
+            "The wallet is signing a transaction. Stop the signing first, or wait for it.",
+        ),
+        Err(x) => x,
+    }
+}
+
+#[derive(Deserialize)]
+struct UseReq {
+    id: String,
+}
+
+/// Makes another wallet the active one. The open wallet is locked: every
+/// wallet opens with its own password.
+async fn wallet_use(State(app): S, Json(r): Json<UseReq>) -> Response {
+    let a = app.clone();
+    match blocking(move || -> Result<(), String> {
+        if a.signing.is_active() {
+            return Err("The wallet is signing. Wait for it to finish.".into());
+        }
+        if a.vault.lock().entry(&r.id).is_none() {
+            return Err("No such wallet.".into());
+        }
+        a.lock_wallet("another wallet");
+        a.vault.lock().set_active(&r.id).map_err(|e| e.to_string())
+    })
+    .await
+    {
+        Ok(Ok(())) => ok(json!({"ok": true})),
+        Ok(Err(e)) => bad(e),
+        Err(x) => x,
+    }
+}
+
+#[derive(Deserialize)]
+struct RenameReq {
+    id: String,
+    name: String,
+}
+
+async fn wallet_rename(State(app): S, Json(r): Json<RenameReq>) -> Response {
+    let renamed = app.vault.lock().rename(&r.id, &r.name);
+    match renamed {
+        Ok(()) => {
+            let name = app.vault.lock().entry(&r.id).map(|e| e.name.clone());
+            if let Some(s) = app.snapshot.lock().as_mut()
+                && s["id"] == r.id.as_str()
+                && let Some(o) = s.as_object_mut()
+            {
+                o.insert("name".into(), json!(name));
+            }
+            ok(json!({"ok": true, "name": name}))
+        }
+        Err(e) => bad(e.to_string()),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Things that need the open wallet
+// ---------------------------------------------------------------------------
+
+type WalletResult = Result<Value, (StatusCode, String)>;
+
+/// Runs `f` with the open wallet and the node, off the async runtime. The
+/// page's copy of the wallet is refreshed afterwards.
+async fn with_wallet(
+    app: &Arc<App>,
+    need_node: bool,
+    f: impl FnOnce(
+        &Arc<App>,
+        &mut crate::app::Session,
+        Option<&crate::chain::NodeSource>,
+    ) -> WalletResult
+    + Send
+    + 'static,
+) -> Response {
+    let a = app.clone();
+    let result = blocking(move || -> WalletResult {
+        let source = match a.source() {
+            Ok(s) => Some(s),
+            Err(e) if need_node => return Err((StatusCode::SERVICE_UNAVAILABLE, e)),
+            Err(_) => None,
+        };
+        let mut guard = a.session.try_lock_for(Duration::from_secs(5)).ok_or((
+            StatusCode::CONFLICT,
+            "The wallet is busy signing. Try again in a moment.".to_string(),
+        ))?;
+        // Checked under the wallet's lock: the automatic installation sets
+        // this flag under the same lock (`App::maybe_install_update`).
+        if a.updating.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err((
+                StatusCode::CONFLICT,
+                "The wallet is installing an update and restarts in a moment.".to_string(),
+            ));
+        }
+        let Some(session) = guard.as_mut() else {
+            return Err((StatusCode::LOCKED, "Unlock the wallet first.".into()));
+        };
+        let out = f(&a, session, source.as_ref());
+        *a.snapshot.lock() = Some(a.snapshot_of(session));
+        out
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => ok(v),
+        Ok(Err((s, e))) => err(s, e),
+        Err(x) => x,
+    }
+}
+
+fn b400(e: impl ToString) -> (StatusCode, String) {
+    (StatusCode::BAD_REQUEST, e.to_string())
+}
+
+#[derive(Deserialize)]
+struct LabelReq {
+    #[serde(default)]
+    label: String,
+    #[serde(default)]
+    address: String,
+}
+
+fn clean_label(l: &str) -> String {
+    l.trim()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(60)
+        .collect()
+}
+
+async fn receive_new(State(app): S, Json(r): Json<LabelReq>) -> Response {
+    with_wallet(&app, false, move |_, session, _| {
+        let label = clean_label(&r.label);
+        let address = session
+            .wallet
+            .new_address((!label.is_empty()).then_some(label.as_str()))
+            .map_err(|e| {
+                b400(match e {
+                    qubiqoin_wallet_core::WalletError::Refused(_) => "Twenty addresses in a row have not received anything yet. Use one of them first: a wallet restored from the recovery phrase would not look further than that.".to_string(),
+                    other => other.to_string(),
+                })
+            })?;
+        session.wallet.save().map_err(b400)?;
+        Ok(json!({"address": address.encode()}))
+    })
+    .await
+}
+
+async fn receive_label(State(app): S, Json(r): Json<LabelReq>) -> Response {
+    with_wallet(&app, false, move |_, session, _| {
+        let known = session
+            .wallet
+            .addresses()
+            .iter()
+            .any(|a| a.address == r.address);
+        if !known {
+            return Err(b400("That is not an address of this wallet."));
+        }
+        session.wallet.set_label(&r.address, &clean_label(&r.label));
+        session.wallet.save().map_err(b400)?;
+        Ok(json!({"ok": true}))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct QrQ {
+    d: String,
+}
+
+/// A QR code as rows of modules, computed here: nothing leaves this
+/// computer and the page draws it itself.
+async fn qr(Query(q): Query<QrQ>) -> Response {
+    match crate::qr::matrix(&q.d) {
+        Ok(v) => ok(v),
+        Err(e) => bad(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct CheckReq {
+    recipient: String,
+    #[serde(default)]
+    amount: String,
+}
+
+async fn send_check(State(app): S, Json(r): Json<CheckReq>) -> Response {
+    with_wallet(&app, true, move |_, session, source| {
+        let source = source.ok_or_else(|| b400("no node"))?;
+        spend::check_recipient(session, source, &r.recipient, &r.amount).map_err(b400)
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct RateQ {
+    #[serde(default)]
+    rate: u64,
+}
+
+async fn send_options(State(app): S, Query(q): Query<RateQ>) -> Response {
+    with_wallet(&app, true, move |_, session, source| {
+        let source = source.ok_or_else(|| b400("no node"))?;
+        let mut v = spend::options(session, source).map_err(b400)?;
+        let rate = if q.rate > 0 {
+            q.rate
+        } else {
+            v["rates"]["normal"].as_u64().unwrap_or(1000)
+        };
+        if let Some(o) = v.as_object_mut() {
+            o.insert("max".into(), spend::max_amount(session, rate));
+            o.insert("rate".into(), json!(rate));
+        }
+        Ok(v)
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct PlanReq {
+    recipient: String,
+    #[serde(default)]
+    amount: String,
+    #[serde(default)]
+    max: bool,
+    fee_rate: u64,
+    #[serde(default)]
+    coins: Option<Vec<String>>,
+}
+
+async fn send_plan(State(app): S, Json(r): Json<PlanReq>) -> Response {
+    if app.signing.is_active() {
+        return err(StatusCode::CONFLICT, "The wallet is signing already.");
+    }
+    with_wallet(&app, true, move |a, session, source| {
+        let source = source.ok_or_else(|| b400("no node"))?;
+        let coins = match r.coins {
+            Some(list) if !list.is_empty() => Some(
+                list.iter()
+                    .map(|s| {
+                        crate::chain::parse_outpoint(s)
+                            .ok_or_else(|| b400("A chosen coin is not valid."))
+                    })
+                    .collect::<Result<Vec<_>, _>>()?,
+            ),
+            _ => None,
+        };
+        let req = spend::PaymentRequest {
+            recipient: r.recipient,
+            amount: r.amount,
+            max: r.max,
+            fee_rate: r.fee_rate,
+            coins,
+        };
+        let pending = spend::plan_payment(a, session, source, &req).map_err(b400)?;
+        let summary = pending.summary.clone();
+        *a.plan.lock() = Some(pending);
+        a.signing.reset();
+        Ok(summary)
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct ExecuteReq {
+    id: String,
+    #[serde(default)]
+    acknowledged: bool,
+}
+
+async fn send_execute(State(app): S, Json(r): Json<ExecuteReq>) -> Response {
+    if app.snapshot.lock().is_none() {
+        return err(StatusCode::LOCKED, "Unlock the wallet first.");
+    }
+    match spend::start(&app, &r.id, r.acknowledged) {
+        Ok(()) => ok(json!({"started": true})),
+        Err(e) => bad(e),
+    }
+}
+
+async fn send_cancel(State(app): S) -> Response {
+    // True only while signatures are being made. Later the transaction is
+    // already being checked and handed to the network, and the page says so.
+    let stopping = app.signing.request_stop();
+    ok(json!({"ok": true, "stopping": stopping}))
+}
+
+async fn send_discard(State(app): S) -> Response {
+    if app.signing.is_active() {
+        return err(StatusCode::CONFLICT, "Stop the signing first.");
+    }
+    *app.plan.lock() = None;
+    app.signing.reset();
+    ok(json!({"ok": true}))
+}
+
+#[derive(Deserialize)]
+struct FeeCeilingReq {
+    /// In QBQ, as typed.
+    ceiling: String,
+}
+
+async fn set_fee_ceiling(State(app): S, Json(r): Json<FeeCeilingReq>) -> Response {
+    let ceiling = match amount::parse(&r.ceiling) {
+        Ok(v) => v,
+        Err(e) => return bad(e.to_string()),
+    };
+    with_wallet(&app, false, move |_, session, _| {
+        session.wallet.settings_mut().fee_ceiling = ceiling;
+        session.wallet.save().map_err(b400)?;
+        Ok(json!({"fee_ceiling": ceiling}))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct IdQ {
+    id: String,
+}
+
+fn clean_tx_json(v: &Value, own: &dyn Fn(&str) -> bool) -> Value {
+    let c = |x: &Value, n: usize| x.as_str().map(|s| crate::chain::clean_text(s, n));
+    let inputs: Vec<Value> = v["inputs"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .take(200)
+        .map(|i| {
+            let address = c(&i["address"], 120);
+            json!({
+                "txid": c(&i["txid"], 64),
+                "index": i["index"].as_u64(),
+                "value": i["value"].as_u64(),
+                "mine": address.as_deref().is_some_and(own),
+                "address": address,
+                "reward": i["reward"].as_bool(),
+            })
+        })
+        .collect();
+    let outputs: Vec<Value> = v["outputs"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .take(200)
+        .map(|o| {
+            let address = c(&o["address"], 120);
+            json!({
+                "index": o["index"].as_u64(),
+                "kind": c(&o["kind"], 20),
+                "value": o["value"].as_u64(),
+                "mine": address.as_deref().is_some_and(own),
+                "address": address,
+                // Text from the chain: shown as text, never as markup.
+                "name": c(&o["name"], 40),
+                "op": c(&o["op"], 20),
+                "target": c(&o["target"], 120),
+                "data": c(&o["data"], 200),
+                "spent": !o["spent_by"].is_null(),
+            })
+        })
+        .collect();
+    json!({
+        "size": v["size"].as_u64(),
+        "fee": v["fee"].as_u64(),
+        "status": c(&v["status"], 20),
+        "height": v["height"].as_u64(),
+        "block": c(&v["block"], 64),
+        "confirmations": v["confirmations"].as_u64(),
+        "inputs": inputs,
+        "outputs": outputs,
+    })
+}
+
+async fn history_detail(State(app): S, Query(q): Query<IdQ>) -> Response {
+    if q.id.len() != 64 || !q.id.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return bad("not a transaction id");
+    }
+    let a = app.clone();
+    let result = blocking(move || -> WalletResult {
+        let snapshot = a.snapshot.lock().clone();
+        let Some(snapshot) = snapshot else {
+            return Err((StatusCode::LOCKED, "Unlock the wallet first.".into()));
+        };
+        let row = snapshot["history"]
+            .as_array()
+            .and_then(|rows| rows.iter().find(|r| r["id"] == q.id.as_str()).cloned());
+        let Some(row) = row else {
+            return Err(b400("That transaction is not in this wallet's history."));
+        };
+        let own: Vec<String> = {
+            let guard = a.session.try_lock_for(Duration::from_secs(2));
+            guard
+                .as_ref()
+                .and_then(|g| g.as_ref())
+                .map(|s| s.wallet.addresses().into_iter().map(|x| x.address).collect())
+                .unwrap_or_default()
+        };
+        let is_own = |addr: &str| own.iter().any(|o| o == addr);
+        // A mining payout is made by consensus: there is no transaction.
+        let tx = if row["kind"] == "mined" {
+            Value::Null
+        } else {
+            match a.source() {
+                Ok(s) => s
+                    .get_json(&format!("/v1/tx/{}", q.id))
+                    .map(|v| clean_tx_json(&v, &is_own))
+                    .unwrap_or(Value::Null),
+                Err(_) => Value::Null,
+            }
+        };
+        let full = a.settings.lock().dna_mode == DnaMode::Full;
+        Ok(json!({
+            "row": row,
+            "tx": tx,
+            "note": if row["kind"] == "mined" {
+                "A mining payout is created by the consensus rules in the block itself; it has no inputs and pays no fee."
+            } else if full {
+                "Inputs and outputs as your own DNA holds them."
+            } else {
+                "Inputs and outputs as the Light DNA node reports them. The wallet's own figures above come from blocks it checked against verified headers."
+            },
+        }))
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => ok(v),
+        Ok(Err((s, e))) => err(s, e),
+        Err(x) => x,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Q-ID
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+struct NameQ {
+    name: String,
+}
+
+async fn qid_lookup(State(app): S, Query(q): Query<NameQ>) -> Response {
+    let name = match spend::clean_name(&q.name) {
+        Ok(n) => n,
+        Err(e) => return bad(e),
+    };
+    with_wallet(&app, true, move |a, session, source| {
+        let source = source.ok_or_else(|| b400("no node"))?;
+        let params = a.network.params();
+        let next = session.wallet.next_height();
+        let info = source.name_record(name.as_bytes()).map_err(b400)?;
+        let live = info
+            .as_ref()
+            .filter(|i| i.record.is_live(next, params.qid_grace));
+        let fee = qubiqoin_core::names::name_fee_for_len(name.len());
+        let mine = session.wallet.names().iter().any(|n| n.name == name);
+        let confusable = spend::confusable_with(session, &name);
+        let (state, text) = match live {
+            Some(i) if i.record.is_active(next) => (
+                "active",
+                format!("{name}.q is registered until height {}.", i.record.expiry),
+            ),
+            Some(i) => (
+                "grace",
+                format!(
+                    "{name}.q expired at height {} and is in its grace period until height {}: only its last owner can renew it. After that anyone can register it.",
+                    i.record.expiry,
+                    i.record.expiry.saturating_add(params.qid_grace)
+                ),
+            ),
+            None if next < params.qid_open_height => (
+                "opening_soon",
+                format!(
+                    "Name registration opens at height {}. The next block is {next}.",
+                    params.qid_open_height
+                ),
+            ),
+            None => ("available", format!("{name}.q is available.")),
+        };
+        let (owner, target) = match live.map(|i| &i.output) {
+            Some(qubiqoin_core::tx::TxOut::Name {
+                commitment, target, ..
+            }) => (
+                Some(crate::view::address_of(a.network, commitment)),
+                Some(crate::view::address_of(a.network, target)),
+            ),
+            _ => (None, None),
+        };
+        Ok(json!({
+            "name": name,
+            "state": state,
+            "text": text,
+            "owner": owner,
+            "target": target,
+            "registered": live.map(|i| i.record.registered),
+            "expiry": live.map(|i| i.record.expiry),
+            "fee_to_register": fee,
+            "open_height": params.qid_open_height,
+            "next_height": next,
+            "mine": mine,
+            "confusable_with": confusable,
+            "registering": a.qid_jobs.lock().iter().any(|j| j.wallet == session.id && j.name == name
+                && matches!(j.state, qidjobs::JobState::CommitSent | qidjobs::JobState::RegisterSent)),
+            "verification": spend::verification_note(source),
+        }))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct NamePlanReq {
+    /// `register`, `renew`, `update` or `transfer`.
+    op: String,
+    name: String,
+    #[serde(default)]
+    address: String,
+    #[serde(default)]
+    fee_rate: u64,
+}
+
+async fn qid_plan(State(app): S, Json(r): Json<NamePlanReq>) -> Response {
+    if app.signing.is_active() {
+        return err(StatusCode::CONFLICT, "The wallet is signing already.");
+    }
+    with_wallet(&app, true, move |a, session, source| {
+        let source = source.ok_or_else(|| b400("no node"))?;
+        let req = match r.op.as_str() {
+            "register" => spend::NameRequest::Commit { name: r.name },
+            "renew" => spend::NameRequest::Renew { name: r.name },
+            "update" => spend::NameRequest::Update {
+                name: r.name,
+                target: r.address,
+            },
+            "transfer" => spend::NameRequest::Transfer {
+                name: r.name,
+                owner: r.address,
+            },
+            _ => return Err(b400("unknown operation")),
+        };
+        let rate = if r.fee_rate > 0 {
+            r.fee_rate
+        } else {
+            source
+                .fee_estimate()
+                .map(|f| f.six.max(f.min_relay))
+                .map_err(b400)?
+        };
+        let pending = spend::plan_name(a, session, source, &req, rate).map_err(b400)?;
+        // The salt of a new commitment is in the wallet now: keep it.
+        session.wallet.save().map_err(b400)?;
+        let summary = pending.summary.clone();
+        *a.plan.lock() = Some(pending);
+        a.signing.reset();
+        Ok(summary)
+    })
+    .await
+}
+
+async fn qid_dismiss(State(app): S, Json(r): Json<NameQ>) -> Response {
+    let Some(id) = app.vault.lock().registry.active.clone() else {
+        return bad("No wallet.");
+    };
+    qidjobs::dismiss(&app, &id, &r.name);
+    ok(json!({"ok": true}))
+}
+
+// ---------------------------------------------------------------------------
+// Mining
+// ---------------------------------------------------------------------------
+
+async fn mining_devices(State(app): S) -> Response {
+    if let Some(x) = refuse_unlaunched(&app) {
+        return x;
+    }
+    let result = blocking(|| -> Result<Value, String> {
+        let out = crate::proc::hidden(
+            std::process::Command::new(crate::proc::sibling("qubiqoin-miner"))
+                .args(["--list-devices", "--json"]),
+        )
+        .output()
+        .map_err(|e| format!("The miner program could not be started: {e}."))?;
+        miner::devices_from_json(&String::from_utf8_lossy(&out.stdout))
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => ok(v),
+        Ok(Err(e)) => bad(e),
+        Err(x) => x,
+    }
+}
+
+#[derive(Deserialize)]
+struct MineReq {
+    backend: String,
+    #[serde(default = "half")]
+    max_cpu: u32,
+    #[serde(default)]
+    threads: u32,
+}
+
+fn half() -> u32 {
+    50
+}
+
+/// The Start button. Mining starts here and, if the owner turned "resume
+/// after restart" on, at the next start; nowhere else.
+async fn mining_start(State(app): S, Json(r): Json<MineReq>) -> Response {
+    if let Some(x) = refuse_unlaunched(&app) {
+        return x;
+    }
+    if !miner::backend_ok(&r.backend) {
+        return bad("Unknown mining device.");
+    }
+    let a = app.clone();
+    let result = blocking(move || -> Result<Value, String> {
+        // The payout address: from the open wallet, or the one this wallet
+        // was mining to before it was locked. Never a key.
+        let address = {
+            let v = a.vault.lock();
+            v.active().and_then(|e| e.mining_address.clone())
+        };
+        let Some(address) = address else {
+            return Err("Unlock the wallet once so the miner knows which address to pay.".into());
+        };
+        a.start_miner(
+            &address,
+            &r.backend,
+            r.max_cpu.clamp(1, 100),
+            r.threads.min(1024),
+        )?;
+        a.log.line("mining_started", &[("backend", &r.backend)]);
+        Ok(json!({"ok": true, "address": address}))
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => ok(v),
+        Ok(Err(e)) => bad(e),
+        Err(x) => x,
+    }
+}
+
+async fn mining_stop(State(app): S) -> Response {
+    let a = app.clone();
+    match blocking(move || {
+        let outcome = a.stop_miner();
+        a.log
+            .line("mining_stopped", &[("how", &format!("{outcome:?}"))]);
+        outcome
+    })
+    .await
+    {
+        Ok(outcome) => ok(json!({
+            "ok": true,
+            "clean": outcome != crate::proc::StopOutcome::Killed,
+        })),
+        Err(x) => x,
+    }
+}
+
+#[derive(Deserialize)]
+struct PauseReq {
+    paused: bool,
+}
+
+async fn mining_pause(State(app): S, Json(r): Json<PauseReq>) -> Response {
+    if app.miner.send(if r.paused { "pause" } else { "resume" }) {
+        ok(json!({"ok": true}))
+    } else {
+        bad("The miner is not running.")
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The DNA
+// ---------------------------------------------------------------------------
+
+fn clean_health(v: &Value) -> Value {
+    let c = |x: &Value, n: usize| x.as_str().map(|s| crate::chain::clean_text(s, n));
+    let reasons: Vec<String> = v["reasons"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .take(12)
+        .filter_map(|r| c(r, 200))
+        .collect();
+    let versions: Vec<Value> = v["versions"]
+        .as_object()
+        .map(|m| {
+            m.iter()
+                .take(20)
+                .map(|(k, n)| json!({"version": crate::chain::clean_text(k, 40), "nodes": n.as_u64()}))
+                .collect()
+        })
+        .unwrap_or_default();
+    json!({
+        "status": c(&v["status"], 20),
+        "reasons": reasons,
+        "hashrate": v["hashrate"].as_f64(),
+        "hashrate_change_24h_ppm": v["hashrate_change_24h_ppm"].as_i64(),
+        "block_time_avg": v["block_time_avg"].as_f64(),
+        "top1_share_ppm": v["top1_share_ppm"].as_u64(),
+        "top3_share_ppm": v["top3_share_ppm"].as_u64(),
+        "reorgs_24h": {
+            "count": v["reorgs_24h"]["count"].as_u64(),
+            "max_depth": v["reorgs_24h"]["max_depth"].as_u64(),
+        },
+        "nodes_observed": v["nodes_observed"].as_u64(),
+        "peers": v["peers"].as_u64(),
+        "versions": versions,
+        "thresholds": {
+            "block_time_min": v["thresholds"]["block_time_min"].as_f64(),
+            "block_time_max": v["thresholds"]["block_time_max"].as_f64(),
+            "peers_min": v["thresholds"]["peers_min"].as_u64(),
+        },
+    })
+}
+
+fn clean_peers(v: &Value) -> Vec<Value> {
+    let c = |x: &Value, n: usize| x.as_str().map(|s| crate::chain::clean_text(s, n));
+    v["peers"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .take(200)
+        .map(|p| {
+            json!({
+                "direction": c(&p["direction"], 10),
+                "height": p["height"].as_u64(),
+                // A peer names itself: shown as text, bounded.
+                "user_agent": c(&p["user_agent"], 60),
+                "capabilities": p["capabilities"].as_array().map(|a| a.iter().take(8).filter_map(|x| c(x, 16)).collect::<Vec<_>>()),
+                "connected_for": p["connected_for"].as_u64(),
+            })
+        })
+        .collect()
+}
+
+fn clean_netmap(v: &Value) -> Value {
+    let c = |x: &Value, n: usize| x.as_str().map(|s| crate::chain::clean_text(s, n));
+    let nodes: Vec<Value> = v["nodes"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .take(2000)
+        .map(|n| {
+            json!({
+                // A keyed hash, not an address; shortened for display.
+                "id": c(&n["id"], 12),
+                "kind": c(&n["kind"], 12),
+                "version": c(&n["version"], 40),
+                "country": c(&n["country"], 3),
+                "lat": n["lat"].as_f64().filter(|x| (-90.0..=90.0).contains(x)),
+                "lon": n["lon"].as_f64().filter(|x| (-180.0..=180.0).contains(x)),
+                "state": c(&n["state"], 12),
+                "last_seen": n["last_seen"].as_u64(),
+            })
+        })
+        .collect();
+    json!({
+        "nodes": nodes,
+        "nodes_total": v["nodes_total"].as_u64(),
+        "observer": c(&v["observer"], 400),
+        "at": v["at"].as_u64(),
+    })
+}
+
+async fn dna_details(State(app): S) -> Response {
+    if let Some(x) = refuse_unlaunched(&app) {
+        return x;
+    }
+    let a = app.clone();
+    let result = blocking(move || -> Value {
+        match a.source() {
+            Ok(s) => json!({
+                "available": true,
+                "health": s.get_json("/v1/health").map(|v| clean_health(&v)).unwrap_or(Value::Null),
+                "peers": s.get_json("/v1/peers").map(|v| clean_peers(&v)).unwrap_or_default(),
+                "netmap": s.get_json("/v1/netmap").map(|v| clean_netmap(&v)).unwrap_or(Value::Null),
+            }),
+            Err(e) => json!({"available": false, "why": e}),
+        }
+    })
+    .await;
+    match result {
+        Ok(v) => ok(v),
+        Err(x) => x,
+    }
+}
+
+#[derive(Deserialize)]
+struct ModeReq {
+    mode: String,
+    #[serde(default)]
+    node: String,
+}
+
+/// The single switch between Full DNA and Light DNA. Wallet files, the
+/// wallet's history and the DNA's chain data all stay where they are.
+async fn dna_mode(State(app): S, Json(r): Json<ModeReq>) -> Response {
+    if let Some(x) = refuse_unlaunched(&app) {
+        return x;
+    }
+    let mode = match r.mode.as_str() {
+        "full" => DnaMode::Full,
+        "light" => DnaMode::Light,
+        _ => return bad("unknown mode"),
+    };
+    let node = r.node.trim().trim_end_matches('/').to_string();
+    if !node.is_empty() && !settings::node_url_ok(&node) {
+        return bad(
+            "A node address is https://host, or http://host:port on this computer or your own network.",
+        );
+    }
+    let a = app.clone();
+    let result = blocking(move || -> Result<Value, String> {
+        if a.signing.is_active() {
+            return Err("The wallet is signing. Wait for it to finish.".into());
+        }
+        {
+            let mut s = a.settings.lock();
+            if !node.is_empty() {
+                s.light_nodes = vec![node.clone()];
+            }
+            if mode == DnaMode::Light && s.light_nodes.is_empty() {
+                return Err(
+                    "Light DNA needs the address of a node to read from. Enter one first.".into(),
+                );
+            }
+            s.dna_mode = mode;
+            settings::save(&a.dir, &s).map_err(|e| e.to_string())?;
+        }
+        // A miner that is running keeps mining, on the node of the new mode.
+        let mining = a.miner.is_running().then(|| a.miner.view());
+        if mining.is_some() {
+            a.miner.stop();
+        }
+        a.forget_source();
+        a.apply_dna_mode();
+        if let Some(m) = mining {
+            let s = a.settings.lock().mining.clone();
+            let _ = a.start_miner(&m.address, &m.backend, s.max_cpu, s.threads);
+        }
+        a.log.line("dna_mode", &[("mode", &mode.as_str())]);
+        Ok(json!({"ok": true, "mode": mode.as_str()}))
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => ok(v),
+        Ok(Err(e)) => bad(e),
+        Err(x) => x,
+    }
+}
+
+#[derive(Deserialize)]
+struct FirstRunReq {
+    allow_inbound: bool,
+    upnp: bool,
+}
+
+/// The answer to the first-run question, and later the same two switches in
+/// Settings: may other DNAs connect, and may the router be asked to open
+/// the port. The DNA is started again with the new answer.
+async fn dna_inbound(State(app): S, Json(r): Json<FirstRunReq>) -> Response {
+    if let Some(x) = refuse_unlaunched(&app) {
+        return x;
+    }
+    let a = app.clone();
+    let result = blocking(move || -> Result<Value, String> {
+        {
+            let mut s = a.settings.lock();
+            s.allow_inbound = r.allow_inbound;
+            // The router is only ever asked when inbound is allowed.
+            s.upnp = r.upnp && r.allow_inbound;
+            s.first_run_done = true;
+            settings::save(&a.dir, &s).map_err(|e| e.to_string())?;
+        }
+        a.restart_dna();
+        Ok(json!({"ok": true}))
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => ok(v),
+        Ok(Err(e)) => bad(e),
+        Err(x) => x,
+    }
+}
+
+#[derive(Deserialize)]
+struct PeerReq {
+    peer: String,
+    #[serde(default)]
+    remove: bool,
+}
+
+async fn dna_peer(State(app): S, Json(r): Json<PeerReq>) -> Response {
+    if let Some(x) = refuse_unlaunched(&app) {
+        return x;
+    }
+    let peer = r.peer.trim().to_string();
+    if !settings::peer_ok(&peer) {
+        return bad("A peer is host:port, such as 203.0.113.7:40333.");
+    }
+    let a = app.clone();
+    let result = blocking(move || -> Result<Value, String> {
+        {
+            let mut s = a.settings.lock();
+            s.manual_peers.retain(|p| p != &peer);
+            if !r.remove {
+                if s.manual_peers.len() >= 16 {
+                    return Err("At most 16 peers can be added by hand.".into());
+                }
+                s.manual_peers.push(peer);
+            }
+            settings::save(&a.dir, &s).map_err(|e| e.to_string())?;
+        }
+        // The DNA takes its peers at start: it is started again.
+        a.restart_dna();
+        let peers = a.settings.lock().manual_peers.clone();
+        Ok(json!({"ok": true, "peers": peers}))
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => ok(v),
+        Ok(Err(e)) => bad(e),
+        Err(x) => x,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Settings, security, updates
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+struct SettingsReq {
+    auto_lock_minutes: Option<u32>,
+    auto_update: Option<bool>,
+    update_check_minutes: Option<u32>,
+    resume_mining: Option<bool>,
+    max_cpu: Option<u32>,
+    backend: Option<String>,
+}
+
+async fn save_settings(State(app): S, Json(r): Json<SettingsReq>) -> Response {
+    let mut s = app.settings.lock();
+    if let Some(m) = r.auto_lock_minutes {
+        if !settings::AUTO_LOCK_CHOICES.contains(&m) {
+            return bad("Choose one of the offered times.");
+        }
+        s.auto_lock_minutes = m;
+    }
+    if let Some(v) = r.auto_update {
+        s.auto_update = v;
+    }
+    if let Some(m) = r.update_check_minutes {
+        if !settings::UPDATE_CHECK_CHOICES.contains(&m) {
+            return bad("Choose one of the offered times.");
+        }
+        s.update_check_minutes = m;
+    }
+    if let Some(v) = r.resume_mining {
+        s.mining.resume = v;
+        s.mining.was_running = app.miner.is_running();
+    }
+    if let Some(v) = r.max_cpu {
+        s.mining.max_cpu = v.clamp(1, 100);
+    }
+    if let Some(b) = r.backend {
+        if !miner::backend_ok(&b) {
+            return bad("Unknown mining device.");
+        }
+        s.mining.backend = b;
+    }
+    if let Err(e) = settings::save(&app.dir, &s) {
+        return bad(format!("The settings could not be saved: {e}"));
+    }
+    drop(s);
+    ok(settings_json(&app))
+}
+
+/// Shows the recovery phrase again, after the password was typed again.
+/// The phrase leaves in the body of this one answer and is never logged.
+async fn reveal(State(app): S, Json(r): Json<PasswordReq>) -> Response {
+    let a = app.clone();
+    let result = blocking(move || -> Result<Value, (StatusCode, String)> {
+        let Some(id) = a
+            .snapshot
+            .lock()
+            .as_ref()
+            .and_then(|s| s["id"].as_str().map(str::to_string))
+        else {
+            return Err((StatusCode::LOCKED, "Unlock the wallet first.".into()));
+        };
+        let Some(path) = a.vault.lock().path_of(&id) else {
+            return Err(b400("No such wallet."));
+        };
+        // The password is checked against the file, not against memory.
+        let wallet = Wallet::open(&path, &r.password, None).map_err(|_| {
+            std::thread::sleep(Duration::from_millis(700));
+            b400("Wrong password.")
+        })?;
+        let phrase = wallet.recovery_phrase().map_err(b400)?;
+        a.log.line("phrase_revealed", &[("wallet", &id)]);
+        Ok(json!({
+            "tokens": tokens_of(&a, &phrase),
+            "fixture": a.opts.fixture,
+            "seconds": 60,
+        }))
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => ok(v),
+        Ok(Err((s, e))) => err(s, e),
+        Err(x) => x,
+    }
+}
+
+#[derive(Deserialize)]
+struct ChangePasswordReq {
+    current: String,
+    new: String,
+}
+
+async fn change_password(State(app): S, Json(r): Json<ChangePasswordReq>) -> Response {
+    let strength = password::strength(&r.new);
+    if !strength.ok {
+        return bad(strength.hint);
+    }
+    with_wallet(&app, false, move |a, session, _| {
+        let Some(path) = a.vault.lock().path_of(&session.id) else {
+            return Err(b400("No such wallet."));
+        };
+        if Wallet::open(&path, &r.current, None).is_err() {
+            std::thread::sleep(Duration::from_millis(700));
+            return Err(b400("The current password is wrong."));
+        }
+        session
+            .wallet
+            .save_as(&path, &r.new, vault::kdf())
+            .map_err(b400)?;
+        a.log.line("password_changed", &[("wallet", &session.id)]);
+        Ok(json!({"ok": true}))
+    })
+    .await
+}
+
+async fn update_check(State(app): S) -> Response {
+    let a = app.clone();
+    match blocking(move || {
+        let state = a.look_for_update();
+        let automatic = a.settings.lock().auto_update;
+        json!({"state": state, "screen": update::screen(&state, automatic)})
+    })
+    .await
+    {
+        Ok(v) => ok(v),
+        Err(x) => x,
+    }
+}
+
+/// "Install and restart": `install::run`, which says in its first lines why
+/// a build without the production release key never gets further.
+async fn update_install(State(app): S) -> Response {
+    let a = app.clone();
+    match blocking(move || crate::install::run(&a, &crate::install::OsStarter)).await {
+        Ok(Ok(version)) => ok(json!({"started": true, "version": version})),
+        Ok(Err(why)) => {
+            app.log
+                .line("install_refused", &[("why", &format!("{why:?}"))]);
+            err(StatusCode::CONFLICT, why.text())
+        }
+        Err(x) => x,
+    }
+}
+
+/// Shows the main window again (a second start of the wallet asks for it).
+async fn window_show(State(app): S) -> Response {
+    let native = app
+        .ui
+        .lock()
+        .as_ref()
+        .is_some_and(|ask| ask(UiCmd::ShowMain));
+    ok(json!({"ok": true, "native": native}))
+}
+
+pub fn router(app: Arc<App>) -> Router {
+    Router::new()
+        .route("/", get(index))
+        .route("/ui/{*path}", get(asset))
+        .route("/assets/{*path}", get(asset))
+        .route("/api/ping", get(|| async { PING }))
+        .route("/api/state", get(state))
+        .route("/api/activity", post(activity))
+        .route("/api/quit", post(quit))
+        .route("/api/open", post(open_link))
+        .route("/api/network", post(set_network))
+        .route("/api/window", post(window_show))
+        .route("/api/password/strength", post(password_strength))
+        .route("/api/phrase/check", post(phrase_check))
+        .route("/api/wallets/create", post(wallet_create))
+        .route("/api/wallets/restore", post(wallet_restore))
+        .route("/api/wallets/backup-quiz", post(backup_quiz))
+        .route("/api/wallets/confirm-backup", post(confirm_backup))
+        .route("/api/wallets/use", post(wallet_use))
+        .route("/api/wallets/rename", post(wallet_rename))
+        .route("/api/unlock", post(unlock))
+        .route("/api/lock", post(lock))
+        .route("/api/receive/new", post(receive_new))
+        .route("/api/receive/label", post(receive_label))
+        .route("/api/qr", get(qr))
+        .route("/api/send/options", get(send_options))
+        .route("/api/send/check", post(send_check))
+        .route("/api/send/plan", post(send_plan))
+        .route("/api/send/execute", post(send_execute))
+        .route("/api/send/cancel", post(send_cancel))
+        .route("/api/send/discard", post(send_discard))
+        .route("/api/send/fee-ceiling", post(set_fee_ceiling))
+        .route("/api/history/detail", get(history_detail))
+        .route("/api/qid/lookup", get(qid_lookup))
+        .route("/api/qid/plan", post(qid_plan))
+        .route("/api/qid/dismiss", post(qid_dismiss))
+        .route("/api/mining/devices", get(mining_devices))
+        .route("/api/mining/start", post(mining_start))
+        .route("/api/mining/stop", post(mining_stop))
+        .route("/api/mining/pause", post(mining_pause))
+        .route("/api/dna/details", get(dna_details))
+        .route("/api/dna/mode", post(dna_mode))
+        .route("/api/dna/inbound", post(dna_inbound))
+        .route("/api/dna/peer", post(dna_peer))
+        .route("/api/settings", post(save_settings))
+        .route("/api/security/reveal", post(reveal))
+        .route("/api/security/password", post(change_password))
+        .route("/api/update/check", post(update_check))
+        .route("/api/update/install", post(update_install))
+        .fallback(|| async { err(StatusCode::NOT_FOUND, "not found") })
+        .layer(DefaultBodyLimit::max(MAX_BODY))
+        .layer(axum::middleware::from_fn_with_state(app.clone(), guard))
+        .with_state(app)
+}
+
+/// Checks the headers of a request the way [`guard`] does, for callers that
+/// have no router (the window's navigation rule uses the same origin).
+pub fn same_origin(app: &App, url: &str) -> bool {
+    let origin = app.origin.lock().clone();
+    !origin.is_empty() && (url == origin || url.starts_with(&format!("{origin}/")))
+}

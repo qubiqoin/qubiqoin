@@ -1,0 +1,606 @@
+{
+ "date": "2026-12-04",
+ "network": "devnet (private chain on loopback, ports 42740-42751)",
+ "binaries": {
+  "directory": ".local/devnet/wallet-app-target/release",
+  "profile": "release",
+  "source": {
+   "commit": "c73966163be120beb5bbce14702bb07dcfe53d54ff5ba43f4f4f66e866f38d3a",
+   "note": "the working tree at that commit; apps/qubiqoin-wallet itself is not committed"
+  },
+  "qubiqoin-wallet": {
+   "bytes": 11254272,
+   "sha256": "573015250619cd587c103da51e81d27d02705f85f98c3a5acd34b541735e229f"
+  },
+  "qubiqoind": {
+   "bytes": 11110400,
+   "sha256": "7b2cf0425b29915a3b4617f94f1775438048a5fc02781584a53656bea1b22c03"
+  },
+  "qubiqoin-miner": {
+   "bytes": 5656576,
+   "sha256": "93ea7ab6749a875b4e4b4d899285a9ff7bf2e08c89041f45bd289126041461ec"
+  }
+ },
+ "observed": {
+  "share_window_blocks": 4,
+  "genesis_reported_by_the_second_node": "fabd4908f16cc2b3d5c8003eab493f0db74f630f09eadb3539448a9a01609a37"
+ },
+ "miner": "CPU backend, 2 threads",
+ "passed": 94,
+ "failed": 0,
+ "completed": true,
+ "timings": {
+  "wallet_start_to_dna_ready_s": 2.91,
+  "create_wallet_s": 3.93,
+  "dna_restart_and_peer_connected_s": 1.02,
+  "start_mining_to_first_accepted_share_s": 0.45,
+  "start_mining_to_first_payout_s": 3.99,
+  "start_mining_to_first_spendable_payout_s": 4.0,
+  "sign_and_send_one_input_s": 11.61,
+  "sign_one_input_phases": [
+   [
+    "signing",
+    0,
+    1
+   ],
+   [
+    "signing",
+    1,
+    1
+   ],
+   [
+    "broadcasting",
+    1,
+    1
+   ],
+   [
+    "done",
+    1,
+    1
+   ]
+  ],
+  "send_to_confirmed_s": 37.24,
+  "interrupted_after_signatures": 4,
+  "sign_six_inputs_first_part_s": 14.62,
+  "sign_six_inputs_rest_and_send_s": 23.75,
+  "sign_six_inputs_progress": [
+   [
+    "signing",
+    0,
+    6
+   ],
+   [
+    "signing",
+    1,
+    6
+   ],
+   [
+    "signing",
+    2,
+    6
+   ],
+   [
+    "signing",
+    3,
+    6
+   ],
+   [
+    "interrupted",
+    4,
+    6
+   ],
+   [
+    "signing",
+    0,
+    6
+   ],
+   [
+    "signing",
+    1,
+    2
+   ],
+   [
+    "verifying",
+    2,
+    2
+   ],
+   [
+    "broadcasting",
+    2,
+    2
+   ],
+   [
+    "done",
+    2,
+    2
+   ]
+  ],
+  "measured_seconds_per_signature_batch": 9.41,
+  "register_name_two_steps_s": 151.27,
+  "register_name_progress": [
+   "Step 1 of 2: the commitment was sent and is waiting to be in a block.",
+   "Step 1 of 2 is in block 48. The rules ask for 2 blocks before the name is revealed: the registration can be in block 50, and the next block is 49.",
+   "Step 2 of 2: the registration was sent and is waiting to be in a block.",
+   "The registration of e2e-06202.q is complete: both steps are in the chain. What the name is today is shown under Your names."
+  ],
+  "switch_to_light_dna_s": 1.59,
+  "light_dna_first_new_block_verified_s": 6.54,
+  "switch_back_to_full_dna_s": 1.03,
+  "stop_mining_s": 0.03,
+  "auto_lock_after_idle_s": 64.11,
+  "quit_s": 0.1,
+  "whole_run_s": 1367.72
+ },
+ "checks": [
+  {
+   "check": "port 42740 is free",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "port 42741 is free",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "port 42750 is free",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "port 42751 is free",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "Devnet is labelled as Devnet",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "Full DNA is the default",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the wallet started its own DNA as a child process",
+   "ok": true,
+   "detail": "52796"
+  },
+  {
+   "check": "the DNA is a full node on loopback",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "mining did not start with the wallet",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "updates are honestly unavailable in this build",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "no wallet exists yet",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the new wallet shows 24 words once",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "every word carries its two digits",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "a new wallet is unlocked, empty and not backed up",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the backup is confirmed by typing four words back",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the backup is now confirmed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "a receiving address is ready",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "mining did not start with the wallet being unlocked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the share window the wallet states is the consensus constant",
+   "ok": true,
+   "detail": "4 blocks"
+  },
+  {
+   "check": "UPnP is off until the user allows it",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the DNA is connected to a peer added by hand",
+   "ok": true,
+   "detail": "Connected to 2 DNA; looking for more outgoing connections."
+  },
+  {
+   "check": "the peer list carries no address",
+   "ok": true,
+   "detail": "[{'capabilities': ['full', 'mining'], 'connected_for': 0, 'direction': 'outbound', 'height': 0, 'user_agent': 'qubiqoind/0.1.0'}, {'capabilities': ['full', 'mining'], 'connected_for': 0, 'direction': 'inbound', 'height': 0, 'user_agent': 'qubiqoind/0.1.0'}]"
+  },
+  {
+   "check": "health comes from /v1/health",
+   "ok": true,
+   "detail": "ok"
+  },
+  {
+   "check": "the DNA Map has an honest answer",
+   "ok": true,
+   "detail": "1 observed"
+  },
+  {
+   "check": "devices come from the miner's own list",
+   "ok": true,
+   "detail": "32 threads, 3 GPU entries, suggested auto"
+  },
+  {
+   "check": "the miner is the real one, on the CPU with 2 threads",
+   "ok": true,
+   "detail": "['CPU, 2 threads']"
+  },
+  {
+   "check": "the miner was given the mining address",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the miner's file holds the address and nothing else",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "a mature payout is spendable",
+   "ok": true,
+   "detail": "270284711 qubit at height 10"
+  },
+  {
+   "check": "the second wallet's backup is confirmed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "two wallet files, the new one active",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "mining goes on while the first wallet is locked",
+   "ok": true,
+   "detail": "mining"
+  },
+  {
+   "check": "a wrong password is refused",
+   "ok": true,
+   "detail": "Wrong password, or the wallet file is damaged."
+  },
+  {
+   "check": "the first wallet is open again",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the guard shows the full address and warns about a new recipient",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "an address of another network is not accepted silently",
+   "ok": true,
+   "detail": "Invalid: not a QUBIQOIN address: decode: address checksum mismatch."
+  },
+  {
+   "check": "the review states size, fee, inputs and signing time",
+   "ok": true,
+   "detail": "37244 bytes, fee 37244 qubit, 1 input(s), about 2.0 s"
+  },
+  {
+   "check": "the review says once that the payment is public",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the payment was signed, checked and sent",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "it shows as pending until a block confirms it",
+   "ok": true,
+   "detail": "pending"
+  },
+  {
+   "check": "the detail lists inputs, outputs, fee, size and confirmations",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the second time the recipient is known",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "six small coins to spend together",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "coin control spends exactly the chosen coins",
+   "ok": true,
+   "detail": "222983 bytes"
+  },
+  {
+   "check": "signing can be interrupted",
+   "ok": true,
+   "detail": "{'done': 4, 'message': 'Signing was stopped after 4 of 6 signatures. Nothing was sent. You can continue or discard the payment.', 'result': 'interrupted', 'total': 6}"
+  },
+  {
+   "check": "after an interruption nothing was sent and the plan is still there",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "signing continues and the payment is sent",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "progress came from the signer, input by input",
+   "ok": true,
+   "detail": "[0, 1, 2, 3, 4]"
+  },
+  {
+   "check": "the name is available",
+   "ok": true,
+   "detail": "e2e-06202.q is available."
+  },
+  {
+   "check": "an invalid name is refused",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the registration review explains both steps and the fee",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "step 1 (the commitment) was sent",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the name is registered to this wallet",
+   "ok": true,
+   "detail": "expires at height 111"
+  },
+  {
+   "check": "the wallet waited the required blocks and said so",
+   "ok": true,
+   "detail": "4 progress texts"
+  },
+  {
+   "check": "the name is not available any more",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the name's target was changed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the name resolves to the full address through the wallet's own chain view",
+   "ok": true,
+   "detail": "Resolved by your own DNA, which verified every block itself."
+  },
+  {
+   "check": "the review of a payment to a name shows the address it resolves to",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the guard reports what it found about the name",
+   "ok": true,
+   "detail": "['name_expiring', 'name_history_unknown']"
+  },
+  {
+   "check": "the payment to the name was sent",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "a renewal carries the name fee",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the renewal was sent",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the renewal moved the expiry",
+   "ok": true,
+   "detail": "111 -> 171"
+  },
+  {
+   "check": "a transfer needs an explicit confirmation",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "a transfer is not signed without the confirmation",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the transfer was sent",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the name left the first wallet",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "Full DNA: the wallet's own DNA verified every block",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "Light DNA stopped the wallet's own DNA",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "Light DNA says what it verifies and what it trusts",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the chain data of the DNA was kept",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "balances are unchanged in Light DNA",
+   "ok": true,
+   "detail": "height 61, available 15959261900 qubit"
+  },
+  {
+   "check": "Light DNA verified new headers itself",
+   "ok": true,
+   "detail": "height 62"
+  },
+  {
+   "check": "balances are unchanged back in Full DNA",
+   "ok": true,
+   "detail": "height 62, available 15959261900 qubit"
+  },
+  {
+   "check": "the wallet's own DNA runs again",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the second wallet received the three payments",
+   "ok": true,
+   "detail": "9528174561 qubit"
+  },
+  {
+   "check": "the second wallet owns the transferred name",
+   "ok": true,
+   "detail": "e2e-06202"
+  },
+  {
+   "check": "its history shows what it received",
+   "ok": true,
+   "detail": "['name', 'received']"
+  },
+  {
+   "check": "the miner stopped in order",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "locked: no balance, no history, no address is shown",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the miner still runs while the wallet is locked",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "a locked wallet plans nothing",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the wallet locked itself after a minute without input",
+   "ok": true,
+   "detail": "64 s"
+  },
+  {
+   "check": "the miner still runs after the automatic lock",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the automatic lock is back at its default",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the wallet ended with status 0",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the miner is gone",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the wallet's DNA is gone",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the wallet is gone",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the DNA's ports are closed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "the log says both children ended in order",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "no password is in the wallet's log",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "no password is in what the wallet printed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "no word of a recovery phrase is in the log or in what the wallet printed",
+   "ok": true,
+   "detail": "48 words looked for"
+  }
+ ]
+}

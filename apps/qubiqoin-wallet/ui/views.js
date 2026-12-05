@@ -1,0 +1,899 @@
+/* QUBIQOIN Wallet: the sections of the page (Overview, Send, Receive, History, Q-ID, Mining,
+   DNA, Settings, Security, About).
+
+   Every section is built once and then updated from the polled state. Parts a person types
+   into are never rebuilt by an update. All text goes into the document as text nodes.
+
+   The mining calculator is the website's own module (website/shared/calc.js), served here
+   unchanged, so the site and the wallet compute the same numbers. The DNA Map uses the
+   website's own stylised world (website/shared/worldmap.js) in the same way. */
+
+import { estimate } from "/assets/calc.js";
+import { MAP, project, landDots } from "/assets/worldmap.js";
+
+export function buildViews(c) {
+  const { h, icon, svgEl, put, setText, api, toast, fail, openModal, closeModal, confirmModal, button, field, notice, pill, hashbox, qbq, int, hashrate, bytes, duration, when, go, refreshNow, openLink } = c;
+  const S = () => c.state();
+  const view = (id, ...kids) => ({ id, root: h("section", { class: "view", id: "view-" + id, hidden: true }, ...kids) });
+  const card = (title, ic, ...kids) => h("div", { class: "card" }, title ? h("h3", null, ic ? icon(ic) : null, title) : null, ...kids);
+  const row = (label, value, sans) => h("div", { class: "row" }, h("span", { text: label }), h("b", { class: sans ? "sans" : null }, value));
+  const kpi = (label, id, note, ic) => h("div", { class: "card kpi" }, h("span", { class: "k-label" }, ic ? icon(ic) : null, label), h("span", { class: "k-value", id }), note ? h("span", { class: "k-note", id: id + "Note", text: note }) : h("span", { class: "k-note", id: id + "Note" }));
+  const amount = (q) => [qbq(q), h("small", { text: "QBQ" })];
+  const empty = (ic, title, text) => h("div", { class: "empty" }, icon(ic), h("b", { text: title }), text ? h("p", { text }) : null);
+  const need = (s) => !!(s && s.wallet);
+  /* An amount with its direction; when nothing moved (a name update, for example) it has no sign. */
+  const signed = (r) => (r.amount === 0 ? "" : r.direction === "in" ? "+" : "\u2212") + qbq(r.amount);
+
+  // ================================================================ the review dialog
+
+  /* One dialog for every transaction: the plan, the warnings, the signing progress and the
+     result. `plan` is the summary the server made. */
+  function openReview(plan) {
+    let timer = 0, finished = false;
+    const body = h("div", { class: "stack" });
+    const acts = h("div", { class: "cluster-end grow" });
+    const ack = h("input", { type: "checkbox" });
+    const stop = () => { clearInterval(timer); timer = 0; };
+    const d = plan.detail || {};
+
+    function summary() {
+      const rows = [];
+      if (plan.kind === "payment") {
+        rows.push(h("div", { class: "resolved" },
+          h("span", { class: "t-label" }, icon("user"), d.name ? "Pays " + d.name + ".q, which resolves to this address" : "Pays this address"),
+          h("span", { class: "addr", text: d.address }),
+          d.name ? h("span", { class: "faint", text: d.verification }) : null));
+        rows.push(h("div", { class: "rows" },
+          row("Amount", qbq(d.amount) + " QBQ"),
+          row("Network fee", qbq(plan.fee) + " QBQ"),
+          row("Total leaving your wallet", qbq(d.total) + " QBQ")));
+      } else {
+        rows.push(h("div", { class: "resolved" }, h("span", { class: "t-label" }, icon("qid"), "Name"), h("span", { class: "addr", text: d.name + ".q" }),
+          d.address ? h("span", { class: "addr", text: d.address }) : null));
+        if (d.steps) rows.push(h("ul", { class: "practices" }, d.steps.map((s) => h("li", { text: s }))));
+        if (d.fee_note) rows.push(h("p", { class: "muted", text: d.fee_note }));
+        if (d.note) rows.push(h("p", { class: "muted", text: d.note }));
+        rows.push(h("div", { class: "rows" },
+          d.set_aside ? row("Set aside for the registration", qbq(d.set_aside) + " QBQ") : null,
+          plan.name_fee ? row("Name fee (to miners)", qbq(plan.name_fee) + " QBQ") : null,
+          row("Network fee of this transaction", qbq(plan.network_fee) + " QBQ")));
+      }
+      rows.push(h("div", { class: "rows" },
+        row("Size", int(plan.size) + " bytes"),
+        row("Inputs", int(plan.inputs) + (plan.inputs === 1 ? " coin" : " coins")),
+        row("Outputs", int(plan.outputs.length) + (plan.change ? " (one is your change: " + qbq(plan.change) + " QBQ)" : "")),
+        row("Signatures to make", int(plan.signatures) + " (two post-quantum signatures each)"),
+        row("Expected signing time", "about " + (plan.expected_secs < 10 ? plan.expected_secs.toFixed(1) + " s" : duration(Math.round(plan.expected_secs))) + ": " + plan.threads + (plan.threads === 1 ? " signature" : " signatures") + " at a time, " + (plan.measured ? plan.per_signature_secs.toFixed(1) + " s a round when last measured on this computer" : "about 2 s a round (not measured on this computer yet)"), true),
+        row("Fee ceiling", qbq(plan.fee_ceiling) + " QBQ")));
+      const g = plan.guard;
+      rows.push(h("h3", { class: "card-title" }, icon("security"), "Transaction Guard"));
+      rows.push(g.warnings.length
+        ? h("div", { class: "guard-list" }, g.warnings.map((w) => notice(w.severity === "danger" ? "bad" : w.severity === "caution" ? "warn" : "info", w.title, w.text)))
+        : notice("ok", "Nothing unusual found", "The recipient, the amount and the fee passed every check of the guard."));
+      rows.push(notice("info", "This transaction is public", plan.public_notice));
+      if (plan.needs_acknowledgement) rows.push(h("label", { class: "switch" }, ack, h("span", null, h("b", { text: "I have read the warning above and want to continue" }), h("small", { text: "Signing stays disabled until this is ticked." }))));
+      return rows;
+    }
+
+    function showReview() {
+      stop();
+      body.replaceChildren(...summary());
+      const sign = button(plan.signatures > 0 ? "Sign and send" : "Send", { kind: "btn-primary", id: "signBtn", on: async () => {
+        await api("/api/send/execute", { id: plan.id, acknowledged: ack.checked });
+        await refreshNow();
+        showProgress();
+      } });
+      if (plan.needs_acknowledgement) { sign.disabled = true; ack.addEventListener("change", () => { sign.disabled = !ack.checked; }); }
+      acts.replaceChildren(button("Discard", { on: async () => { await api("/api/send/discard", {}); finished = true; closeModal(); await refreshNow(); } }), sign);
+    }
+
+    function showProgress() {
+      const title = h("b", { class: "mine-words" });
+      const bar = h("i");
+      const sub = h("p", { class: "muted" });
+      const cancel = button("Stop signing", { on: async () => { const r = await api("/api/send/cancel", {}); toast(r.stopping ? "Signing stops after the signatures that are being made now. Nothing will be sent." : "Too late to stop: every signature is made and the transaction is being checked and sent.", !r.stopping); } });
+      body.replaceChildren(h("div", { class: "stack" }, title, h("div", { class: "progress", role: "progressbar", "aria-label": "Signing progress" }, bar), sub,
+        notice("info", "Nothing has been sent yet", "The transaction is handed to the network only after every input is signed and the wallet has checked the result against the consensus rules.")));
+      acts.replaceChildren(cancel);
+      const tick = () => {
+        const s = S() && S().signing;
+        if (!s) return;
+        if (s.active) {
+          const words = s.phase === "signing" ? "Signing input " + s.current + " of " + s.total : s.phase === "verifying" ? "Checking the signed transaction" : "Handing it to the network";
+          setText(title, words);
+          bar.style.transform = "scaleX(" + (s.total ? Math.min(1, s.done / s.total) : 0) + ")";
+          setText(sub, s.done + " of " + s.total + " signatures made \u00b7 " + duration((s.elapsed_ms || 0) / 1000) + " so far");
+          cancel.hidden = s.phase !== "signing";
+          return;
+        }
+        if (s.outcome) { stop(); showOutcome(s.outcome); }
+      };
+      tick();
+      timer = setInterval(tick, 200);
+    }
+
+    function showOutcome(o) {
+      if (o.result === "sent") {
+        finished = true;
+        body.replaceChildren(notice("ok", "Sent", "The network took the transaction. It shows as pending in History until a block confirms it."),
+          h("div", { class: "rows" }, row("Fee paid", qbq(o.fee) + " QBQ"), row("Size", int(o.size) + " bytes")),
+          h("div", { class: "field" }, h("span", { class: "field-label", text: "Transaction id" }), hashbox(o.txid)));
+        acts.replaceChildren(button("Open History", { on: () => { closeModal(); go("history"); } }), button("Done", { kind: "btn-primary", on: () => closeModal() }));
+      } else if (o.result === "interrupted") {
+        body.replaceChildren(notice("warn", "Signing was stopped", o.message), h("p", { class: "muted", text: "The signatures already made are kept. Continue to finish and send the payment, or discard it. Nothing was broadcast." }));
+        acts.replaceChildren(button("Discard", { on: async () => { await api("/api/send/discard", {}); finished = true; closeModal(); await refreshNow(); } }),
+          button(o.done >= o.total ? "Continue and send" : "Continue signing", { kind: "btn-primary", on: async () => { await api("/api/send/execute", { id: plan.id, acknowledged: true }); await refreshNow(); showProgress(); } }));
+      } else {
+        finished = true;
+        body.replaceChildren(notice(o.result === "unknown" ? "warn" : "bad", o.result === "unknown" ? "The wallet does not know whether it was sent" : "Not sent", o.message));
+        acts.replaceChildren(button("Open History", { on: () => { closeModal(); go("history"); } }), button("Close", { kind: "btn-primary", on: () => closeModal() }));
+      }
+      refreshNow();
+    }
+
+    /* A plan can be discarded from the page under the dialog, and it goes away when the wallet
+       locks. A review of a plan that no longer exists is closed, not left standing. */
+    let known = false;      // the polled state has shown this plan: only then can it be seen to go away
+    const watch = setInterval(() => {
+      const st = S();
+      if (finished || !st) return;
+      const sg = st.signing || {};
+      if (st.plan && st.plan.id === plan.id) { known = true; return; }
+      if (known && !sg.active && !sg.outcome) { finished = true; closeModal(); }
+    }, 600);
+    openModal({ title: plan.title, body, actions: [acts], wide: true, onClose: () => { stop(); clearInterval(watch); if (!finished) refreshNow(); } });
+    const s = S() && S().signing;
+    if (s && s.active) showProgress();
+    else if (s && s.outcome && s.outcome.result === "interrupted") showOutcome(s.outcome);
+    else showReview();
+  }
+
+  // ================================================================ Overview
+
+  const ov = view("overview",
+    h("div", { class: "layered" }, h("div", { class: "card hero lift" },
+      h("div", null,
+        h("span", { class: "t-label", text: "Available to spend" }),
+        h("p", { class: "figure lg" }, h("span", { id: "ovAvail", text: "0.00" }), h("span", { class: "unit", text: "QBQ" })),
+        h("div", { class: "hero-sub" }, h("span", { class: "tag accent", text: "Price forming" }), h("span", { class: "faint", id: "ovPrice", text: "There is no reference price yet, so no value in any other currency is shown." })),
+        h("div", { class: "hero-acts" }, button("Send", { kind: "btn-primary", icon: "send", on: () => go("send") }), button("Receive", { icon: "receive", on: () => go("receive") }), button("History", { icon: "history", on: () => go("history") }))),
+      c.emblem("lg"))),
+    h("div", { class: "grid-4" },
+      kpi("Immature (mining)", "ovImm", "Mining payouts that cannot be spent yet", "mining"),
+      kpi("Unconfirmed", "ovUnc", "Your own change and payments to yourself, not in a block yet", "history"),
+      kpi("Held by names", "ovNames", "Inside Q-ID name records and commitments", "qid"),
+      kpi("Unpaid mining credits", "ovUnpaid", "", "coins")),
+    h("div", { class: "grid-side" },
+      h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", null, icon("history"), "Recent activity"), h("button", { class: "linkbtn", type: "button", text: "All history", on: { click: () => go("history") } })), h("div", { id: "ovRecent" })),
+      h("div", { class: "stack" },
+        h("div", { class: "card" }, h("h3", null, icon("security"), "Verification"), h("div", { id: "ovVerify", class: "stack-sm" })),
+        h("div", { class: "card" }, h("h3", null, icon("dna"), "Network"), h("div", { id: "ovNet", class: "rows" })))));
+  const ovEl = (id) => ov.root.querySelector("#" + id);
+  function activityRow(r) {
+    const mined = r.kind === "mined", incoming = r.direction === "in";
+    const label = mined ? "Mining payout" : r.kind === "name" ? "Q-ID name operation" : r.kind === "internal" ? "To yourself" : incoming ? "Received" : "Sent";
+    const state = { pending: "Pending", confirmed: r.confirmations + " confirmations", replaced: "Replaced", conflicted: "Conflicted", reorged: "Reorganised out", immature: "Immature until height " + r.spendable_at, spendable: "Mature" }[r.state] || r.state;
+    return h("div", { class: "act" }, h("span", { class: "act-ic " + (mined ? "mine" : incoming ? "in" : "out") }, icon(mined ? "mining" : r.kind === "name" ? "qid" : incoming ? "receive" : "send")),
+      h("span", { class: "act-t" }, h("b", { text: label }), h("small", { text: state + (r.height ? " \u00b7 block " + int(r.height) : "") })));
+  }
+  ov.update = (s) => {
+    if (!need(s)) return;
+    const w = s.wallet, b = w.balance, ch = s.chain;
+    setText(ovEl("ovAvail"), qbq(b.available));
+    put(ovEl("ovImm"), b.immature, () => amount(b.immature));
+    put(ovEl("ovUnc"), b.unconfirmed, () => amount(b.unconfirmed));
+    put(ovEl("ovNames"), b.names, () => amount(b.names));
+    const acct = s.miner_account;
+    put(ovEl("ovUnpaid"), acct ? acct.unpaid : null, () => (acct ? amount(acct.unpaid) : ["-"]));
+    setText(ovEl("ovUnpaidNote"), !acct ? "Known once your DNA answers" : acct.unpaid > 0 && acct.next_payout_height ? "Credited by consensus; eligible for payout at height " + int(acct.next_payout_height) : "Earned by shares; none waiting now");
+    put(ovEl("ovRecent"), w.history.slice(0, 6), (rows) => rows.length
+      ? h("table", null, h("tbody", null, rows.map((r) => h("tr", { class: "clickable", on: { click: () => openDetail(r.id) } }, h("td", null, activityRow(r)),
+          h("td", { class: "num" }, h("span", { class: "amt " + (r.direction === "in" ? "in" : "") }, signed(r), h("small", { text: "QBQ" })))))))
+      : empty("history", "Nothing yet", "Payments you receive or send and mining payouts appear here."));
+    put(ovEl("ovVerify"), [ch.verification, ch.mode, ch.height, ch.stage], () => [
+      h("div", { class: "cluster" }, pill(ch.verification.level === "full" ? "ok" : ch.verification.level === "none" ? "bad" : ch.verification.level === "light" ? "info" : "warn", ch.mode === "full" ? "Full DNA" : "Light DNA", "dna"),
+        h("span", { class: "faint", text: ch.height === null ? "" : "verified to block " + int(ch.height) })),
+      h("b", { text: ch.verification.title }), h("p", { class: "muted", text: ch.verification.text })]);
+    put(ovEl("ovNet"), [ch.mode, ch.height, ch.peers, ch.difficulty, ch.block_time_avg, ch.reachable], () => [
+      row("Verified height", ch.height === null ? "-" : int(ch.height)),
+      ch.mode === "full" ? row("DNA connected", ch.peers === null ? "-" : int(ch.peers)) : row("DNA connected to the node you read from", ch.peers === null ? "-" : int(ch.peers)),
+      row("Difficulty", ch.difficulty || "-"),
+      row("Block time (recent average)", ch.block_time_avg ? ch.block_time_avg.toFixed(1) + " s" : "-")]);
+  };
+
+  // ================================================================ History detail (also opened from Overview)
+
+  async function openDetail(id) {
+    let d;
+    try { d = await api("/api/history/detail?id=" + encodeURIComponent(id)); } catch (e) { fail(e); return; }
+    const r = d.row, tx = d.tx;
+    const stateTone = { pending: "warn", confirmed: "ok", replaced: "warn", conflicted: "bad", reorged: "warn", immature: "warn", spendable: "ok" }[r.state] || "info";
+    const stateWord = { pending: "Pending", confirmed: "Confirmed", replaced: "Replaced", conflicted: "Conflicted", reorged: "Reorganised out", immature: "Immature", spendable: "Mature" }[r.state] || r.state;
+    const io = (list, isOut) => list.length ? h("div", { class: "table-wrap" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: isOut ? "Output" : "Input" }), h("th", { text: "Address" }), h("th", { class: "num", text: "QBQ" }))),
+      h("tbody", null, list.map((x, i) => h("tr", null,
+        h("td", { class: "nowrap" }, isOut ? "#" + (x.index ?? i) + " " + (x.kind || "") : (x.reward ? "reward" : "coin")),
+        h("td", null, h("span", { class: "addr", text: x.address || (x.data ? "data: " + x.data : "-") }), x.mine ? [" ", h("span", { class: "tag accent", text: "yours" })] : null, x.name ? [" ", h("span", { class: "tag", text: x.name + ".q " + (x.op || "") })] : null),
+        h("td", { class: "num", text: x.value === null || x.value === undefined ? "-" : qbq(x.value) })))))) : h("p", { class: "faint", text: "None." });
+    const body = [
+      h("div", { class: "cluster" }, pill(stateTone, stateWord), h("span", { class: "muted", text: r.note })),
+      h("div", { class: "rows" },
+        row(r.direction === "in" ? "Received" : r.kind === "internal" ? "Moved" : "Sent to others", qbq(r.amount) + " QBQ"),
+        r.fee !== null && r.fee !== undefined ? row("Fee", qbq(r.fee) + " QBQ") : null,
+        tx && tx.size ? row("Size", int(tx.size) + " bytes") : r.size ? row("Size", int(r.size) + " bytes") : null,
+        row("Confirmations", int(r.confirmations)),
+        r.height ? row("Block", int(r.height)) : null,
+        r.time ? row("Block time", when(r.time), true) : null,
+        r.spendable_at ? row("Spendable from height", int(r.spendable_at)) : null),
+      h("div", { class: "field" }, h("span", { class: "field-label", text: r.kind === "mined" ? "Payout id" : "Transaction id" }), hashbox(r.id)),
+    ];
+    if (tx) body.push(h("h3", { class: "card-title", text: "Inputs" }), io(tx.inputs, false), h("h3", { class: "card-title", text: "Outputs" }), io(tx.outputs, true));
+    else if (r.kind !== "mined") body.push(notice("info", "Inputs and outputs are not available now", "The node did not return this transaction (it may not be reachable, or the transaction is no longer in its memory pool)."));
+    body.push(h("p", { class: "faint", text: d.note }));
+    const a = S().app;
+    const acts = [];
+    if (a.has_public_explorer) acts.push(button("Open in the block explorer", { icon: "external", on: () => openLink(r.kind === "mined" ? "explorer-block" : "explorer-tx", r.kind === "mined" ? String(r.height) : r.id) }));
+    else body.push(h("p", { class: "faint", text: a.devnet ? "Devnet is a private chain on this computer: the public block explorer does not show it." : "The public block explorer shows mainnet only." }));
+    acts.push(button("Close", { kind: "btn-primary", on: () => closeModal() }));
+    openModal({ title: r.kind === "mined" ? "Mining payout" : "Transaction", body, actions: acts, wide: true });
+  }
+
+  // ================================================================ Send
+
+  const sendTo = h("input", { type: "text", id: "sendTo", autocomplete: "off", spellcheck: "false", autocapitalize: "off", placeholder: "An address, or a Q-ID name such as alice.q" });
+  const sendAmt = h("input", { type: "text", id: "sendAmt", inputmode: "decimal", autocomplete: "off", placeholder: "0.00" });
+  const sendResolved = h("div", { id: "sendResolved" });
+  const sendGuard = h("div", { class: "guard-list", id: "sendGuard" });
+  const feeSeg = h("div", { class: "seg", role: "group", "aria-label": "Fee" });
+  const feeCustom = h("input", { type: "number", min: "1", step: "1", id: "feeCustom", inputmode: "numeric", hidden: true, "aria-label": "Fee rate in qubit per 1000 bytes" });
+  const feeNote = h("div", { class: "field-hint", id: "feeNote" });
+  const ceilingIn = h("input", { type: "text", inputmode: "decimal", id: "ceilingIn" });
+  const coinBox = h("div", { class: "coin-list", id: "coinBox" });
+  const sendPending = h("div", { id: "sendPending" });
+  const maxNote = h("div", { class: "field-hint", id: "maxNote" });
+  let sendOpts = null, feeChoice = "normal", useMax = false, pickedCoins = new Set(), checkSeq = 0, checkTimer = 0;
+  const feeRate = () => (feeChoice === "custom" ? Math.max(1, Math.trunc(Number(feeCustom.value) || 0)) : sendOpts ? sendOpts.rates[feeChoice] : 0);
+  function renderFee() {
+    feeSeg.replaceChildren(...[["low", "Low"], ["normal", "Normal"], ["high", "High"], ["custom", "Custom"]].map(([k, label]) =>
+      h("button", { type: "button", "aria-pressed": feeChoice === k ? "true" : "false", text: label, on: { click: () => { feeChoice = k; feeCustom.hidden = k !== "custom"; if (k === "custom" && !feeCustom.value && sendOpts) feeCustom.value = String(sendOpts.rates.normal); renderFee(); loadMax(); } } })));
+    if (!sendOpts) { setText(feeNote, "Fee suggestions come from your node."); return; }
+    const rate = feeRate();
+    const typical = Math.ceil(sendOpts.typical_size * rate / 1000);
+    setText(feeNote, rate + " qubit per 1000 bytes: about " + qbq(typical) + " QBQ for a payment with one input (" + int(sendOpts.typical_size) + " bytes; every further input adds " + int(sendOpts.input_bytes) + " bytes). Lowest the network relays: " + sendOpts.min_relay + ". Hard ceiling for the fee of one transaction: " + qbq(sendOpts.fee_ceiling) + " QBQ.");
+  }
+  async function loadOpts() {
+    try { sendOpts = await api("/api/send/options?rate=" + (feeChoice === "custom" ? feeRate() : 0)); if (!ceilingIn.value) ceilingIn.value = qbq(sendOpts.fee_ceiling); renderFee(); renderMax(); }
+    catch (e) { sendOpts = null; setText(feeNote, e.message); }
+  }
+  async function loadMax() { if (!sendOpts) return; try { const o = await api("/api/send/options?rate=" + feeRate()); sendOpts.max = o.max; renderMax(); } catch (e) { /* shown at review */ } }
+  function renderMax() {
+    if (!useMax || !sendOpts || !sendOpts.max) { setText(maxNote, ""); return; }
+    const m = sendOpts.max;
+    if (m.amount === null) { setText(maxNote, "There is nothing that can be sent at this fee."); return; }
+    sendAmt.value = qbq(m.amount);
+    setText(maxNote, m.transactions_for_everything > 1
+      ? "This is the most one transaction can carry (" + m.inputs + " coins; the limit is " + sendOpts.max_inputs + "). Your wallet holds " + m.coins_total + " coins, so the rest stays for a second payment."
+      : "Everything this wallet can spend now, less the fee of " + qbq(m.fee) + " QBQ (" + m.inputs + (m.inputs === 1 ? " coin)." : " coins)."));
+  }
+  function liveCheck() {
+    clearTimeout(checkTimer);
+    const mine = ++checkSeq;
+    const text = sendTo.value.trim();
+    if (!text) { sendResolved.replaceChildren(); sendGuard.replaceChildren(h("p", { class: "muted", text: "Enter a recipient: the guard checks it as you type." })); return; }
+    checkTimer = setTimeout(async () => {
+      try {
+        const r = await api("/api/send/check", { recipient: text, amount: sendAmt.value });
+        if (mine !== checkSeq) return;
+        sendResolved.replaceChildren(h("div", { class: "resolved" },
+          h("span", { class: "t-label" }, icon(r.is_name ? "qid" : "check"), r.is_name ? r.name + ".q resolves to this address" : "A valid address of this network"),
+          h("span", { class: "addr", id: "resolvedAddr", text: r.address }),
+          r.is_name ? h("span", { class: "faint", text: r.verification }) : null));
+        sendGuard.replaceChildren(...(r.warnings.length ? r.warnings.map((w) => notice(w.severity === "danger" ? "bad" : w.severity === "caution" ? "warn" : "info", w.title, w.text)) : [notice("ok", "Nothing unusual about this recipient", "Amount and fee are checked when you review.")]));
+      } catch (e) {
+        if (mine !== checkSeq) return;
+        sendResolved.replaceChildren();
+        sendGuard.replaceChildren(notice("bad", "This recipient cannot be paid", e.message));
+      }
+    }, 420);
+  }
+  sendTo.addEventListener("input", liveCheck);
+  sendAmt.addEventListener("input", () => { useMax = false; setText(maxNote, ""); });
+  feeCustom.addEventListener("input", () => { renderFee(); loadMax(); });
+  const send = view("send",
+    sendPending,
+    h("div", { class: "grid-side" },
+      h("div", { class: "card" },
+        h("div", { class: "field" }, h("label", { for: "sendTo", text: "Recipient" }), sendTo, sendResolved),
+        h("div", { class: "field" }, h("label", { for: "sendAmt", text: "Amount" }),
+          h("div", { class: "field-row" }, h("div", { class: "input-suffix" }, sendAmt, h("span", { text: "QBQ" })),
+            button("Max", { id: "maxBtn", on: async () => { useMax = true; await loadMax(); renderMax(); } })),
+          h("div", { class: "field-hint", id: "sendAvail" }), maxNote),
+        h("div", { class: "field" }, h("span", { class: "field-label", text: "Fee" }), h("div", { class: "field-row" }, feeSeg, feeCustom), feeNote),
+        h("details", { class: "adv", id: "sendAdv" }, h("summary", null, icon("chevron"), "Advanced: fee ceiling and coin control"),
+          h("div", { class: "stack" },
+            h("div", { class: "field" }, h("label", { for: "ceilingIn", text: "Fee ceiling" }),
+              h("div", { class: "field-row" }, h("div", { class: "input-suffix" }, ceilingIn, h("span", { text: "QBQ" })),
+                button("Save", { on: async () => { const r = await api("/api/send/fee-ceiling", { ceiling: ceilingIn.value }); ceilingIn.value = qbq(r.fee_ceiling); toast("Fee ceiling saved."); await loadOpts(); } })),
+              h("div", { class: "field-hint", text: "The wallet refuses to build any transaction whose network fee is above this, whatever fee rate is chosen. It guards against a typing mistake." })),
+            h("div", { class: "field" }, h("span", { class: "field-label", text: "Coin control" }),
+              h("div", { class: "field-hint", text: "Leave everything unticked and the wallet chooses as few coins as possible. Tick coins to spend exactly those. Every coin spent adds about 37 kB and one signature." }), coinBox))),
+        h("div", { class: "cluster" }, button("Review payment", { kind: "btn-primary btn-lg", id: "reviewBtn", on: async () => {
+          const plan = await api("/api/send/plan", { recipient: sendTo.value, amount: sendAmt.value, max: useMax, fee_rate: feeRate(), coins: pickedCoins.size ? [...pickedCoins] : null });
+          await refreshNow();
+          openReview(plan);
+        } }), h("span", { class: "faint", text: "Nothing is signed or sent until you confirm the review." }))),
+      h("div", { class: "stack" },
+        h("div", { class: "card" }, h("h3", null, icon("security"), "Transaction Guard"), h("p", { class: "muted", text: "Before you sign, the wallet checks the payment for the mistakes and tricks that lose coins: a wrong network, an address you never paid, a look-alike of one you know, your whole balance, an unusual fee, and a name that changed hands, is about to expire or is easily confused." }), sendGuard),
+        notice("info", "Payments are public", "QUBIQOIN is a transparent ledger. Addresses, amounts and times are visible to everyone, permanently."))));
+  send.shown = () => { loadOpts(); liveCheck(); };
+  send.update = (s) => {
+    if (!need(s)) return;
+    setText(send.root.querySelector("#sendAvail"), "Available: " + qbq(s.wallet.balance.available) + " QBQ");
+    put(sendPending, s.plan && !s.signing.active ? [s.plan.id, s.signing.phase] : s.signing.active ? "signing" : null, () => {
+      if (s.signing.active) return [notice("info", "The wallet is signing a transaction", "Open the progress to follow it or to stop it.", h("div", { class: "cluster" }, button("Show progress", { small: true, on: () => openReview(s.plan || { title: "Signing", kind: "payment", detail: {}, outputs: [], guard: { warnings: [] } }) })))];
+      if (!s.plan) return [];
+      return [notice("warn", "A transaction is waiting for your decision", s.plan.title + ". Nothing has been sent.", h("div", { class: "cluster" },
+        button("Review", { small: true, kind: "btn-primary", on: () => openReview(s.plan) }),
+        button("Discard", { small: true, on: async () => { await api("/api/send/discard", {}); await refreshNow(); } })))];
+    });
+    put(coinBox, s.wallet.coins, (coins) => {
+      for (const k of [...pickedCoins]) if (!coins.some((x) => x.outpoint === k)) pickedCoins.delete(k);
+      return coins.length ? coins.map((coin) => {
+        const box = h("input", { type: "checkbox", checked: pickedCoins.has(coin.outpoint) });
+        box.addEventListener("change", () => { if (box.checked) pickedCoins.add(coin.outpoint); else pickedCoins.delete(coin.outpoint); });
+        return h("label", { class: "coin-item" }, box, h("span", { class: "amt", text: qbq(coin.value) }), h("span", { class: "addr", text: (coin.reward ? "mining payout, block " : "block ") + coin.height + " \u00b7 " + coin.outpoint }));
+      }) : [h("p", { class: "faint", text: "No coin can be spent now." })];
+    });
+  };
+  renderFee();
+
+  // ================================================================ Receive
+
+  const qrBox = h("div", { class: "qr-box", id: "qrBox" });
+  const recvAddr = h("div", { id: "recvAddr" });
+  const recvLabel = h("input", { type: "text", maxlength: "60", id: "recvLabel", placeholder: "For example: invoice 12" });
+  const recvList = h("div", { id: "recvList" });
+  const recvMining = h("div", { id: "recvMining" });
+  let qrFor = "";
+  const receive = view("receive",
+    h("div", { class: "card" },
+      h("div", { class: "recv" }, qrBox,
+        h("div", { class: "stack" },
+          h("div", { class: "field" }, h("span", { class: "field-label", text: "Your receiving address" }), recvAddr,
+            h("div", { class: "field-hint", text: "This address has not received anything yet. When it does, the wallet shows a new one: one address per payment keeps your payments apart on the public ledger." })),
+          h("div", { class: "field" }, h("label", { for: "recvLabel", text: "Label (kept in this wallet only)" }),
+            h("div", { class: "field-row" }, recvLabel, button("Save label", { on: async () => { const a = S().wallet.receive.current; if (!a) return; await api("/api/receive/label", { address: a, label: recvLabel.value }); recvLabel.value = ""; toast("Label saved."); await refreshNow(); } }))),
+          h("div", { class: "cluster" }, button("New address", { icon: "plus", id: "newAddrBtn", on: async () => { await api("/api/receive/new", { label: recvLabel.value }); recvLabel.value = ""; await refreshNow(); toast("A new address is ready."); } }))))),
+    h("div", { class: "card" }, h("h3", null, icon("receive"), "Addresses of this wallet"), recvList),
+    h("div", { class: "card" }, h("h3", null, icon("mining"), "Mining address"), recvMining));
+  receive.update = (s) => {
+    if (!need(s)) return;
+    const r = s.wallet.receive;
+    put(recvAddr, r.current, (a) => (a ? [hashbox(a, "Copy address")] : [h("p", { class: "muted", text: "The wallet is preparing an address." })]));
+    if (r.current && qrFor !== r.current) {
+      qrFor = r.current;
+      api("/api/qr?d=" + encodeURIComponent(r.current)).then((m) => { if (qrFor === r.current) qrBox.replaceChildren(c.drawQr(m)); }).catch(() => { qrFor = ""; });
+    }
+    put(recvList, r.addresses, (list) => list.length ? h("div", { class: "table-wrap" }, h("table", null,
+      h("thead", null, h("tr", null, h("th", { text: "#" }), h("th", { text: "Address" }), h("th", { text: "Label" }), h("th", { text: "State" }))),
+      h("tbody", null, [...list].reverse().map((a) => h("tr", null, h("td", { text: String(a.index + 1) }), h("td", null, h("span", { class: "addr", text: a.address })), h("td", { text: a.label || "" }),
+        h("td", null, a.used ? pill("ok", "Used") : pill("info", "Not used yet"))))))) : empty("receive", "No address yet", ""));
+    put(recvMining, s.wallet.mining.address, (a) => [
+      h("p", { class: "muted", text: "Mining rewards are paid by consensus to this separate address, so mining income is not mixed with the addresses you hand out. The miner is given this address and nothing else: it never has a key." }),
+      a ? hashbox(a, "Copy address") : h("p", { class: "faint", text: "Made when the wallet is first unlocked." })]);
+  };
+
+  // ================================================================ History
+
+  let histFilter = "all";
+  const histSeg = h("div", { class: "seg", role: "group", "aria-label": "Filter" });
+  const histBody = h("div", { id: "histBody" });
+  const history = view("history", h("div", { class: "card" }, h("div", { class: "card-head" }, histSeg, h("span", { class: "faint", id: "histCount" })), histBody));
+  const FILTERS = [["all", "All", () => true], ["pending", "Not confirmed", (r) => ["pending", "replaced", "conflicted", "reorged"].includes(r.state)], ["in", "Received", (r) => r.direction === "in" && r.kind !== "mined"], ["out", "Sent", (r) => r.direction === "out" && r.kind !== "name"], ["mined", "Mining", (r) => r.kind === "mined"], ["name", "Names", (r) => r.kind === "name"]];
+  function renderHistSeg() { histSeg.replaceChildren(...FILTERS.map(([k, label]) => h("button", { type: "button", "aria-pressed": histFilter === k ? "true" : "false", text: label, on: { click: () => { histFilter = k; renderHistSeg(); histBody._memo = null; history.update(S()); } } }))); }
+  renderHistSeg();
+  history.update = (s) => {
+    if (!need(s)) return;
+    const f = FILTERS.find((x) => x[0] === histFilter)[2];
+    const rows = s.wallet.history.filter(f);
+    setText(history.root.querySelector("#histCount"), rows.length + (rows.length === 1 ? " entry" : " entries"));
+    put(histBody, [histFilter, rows], () => rows.length ? h("div", { class: "table-wrap" }, h("table", null,
+      h("thead", null, h("tr", null, h("th", { text: "What" }), h("th", { text: "State" }), h("th", { text: "When" }), h("th", { class: "num", text: "Amount" }))),
+      h("tbody", null, rows.map((r) => {
+        const tone = { pending: "warn", confirmed: "ok", replaced: "warn", conflicted: "bad", reorged: "warn", immature: "warn", spendable: "ok" }[r.state] || "info";
+        const word = { pending: "Pending", confirmed: "Confirmed", replaced: "Replaced", conflicted: "Conflicted", reorged: "Reorganised out", immature: "Immature until " + r.spendable_at, spendable: "Mature" }[r.state] || r.state;
+        return h("tr", { class: "clickable", tabindex: "0", on: { click: () => openDetail(r.id), keydown: (e) => { if (e.key === "Enter") openDetail(r.id); } } },
+          h("td", null, activityRow(r)), h("td", null, pill(tone, word)),
+          h("td", { class: "nowrap" }, r.height ? h("span", null, "Block " + int(r.height), h("br"), h("small", { class: "faint", text: when(r.time) })) : h("span", { class: "faint", text: "Not in a block" })),
+          h("td", { class: "num" }, h("span", { class: "amt " + (r.direction === "in" ? "in" : "") }, signed(r), h("small", { text: "QBQ" })),
+            r.fee ? [h("br"), h("small", { class: "faint", text: "fee " + qbq(r.fee) })] : null));
+      })))) : empty("history", histFilter === "all" ? "No transactions yet" : "Nothing of this kind", histFilter === "all" ? "Payments you receive or send and mining payouts appear here, each with its state." : ""));
+  };
+
+  // ================================================================ Q-ID
+
+  const qidIn = h("input", { type: "text", id: "qidIn", maxlength: "34", autocomplete: "off", spellcheck: "false", autocapitalize: "off", placeholder: "a name, 3 to 32 characters" });
+  const qidResult = h("div", { id: "qidResult" });
+  const qidJobs = h("div", { id: "qidJobs" });
+  const qidMine = h("div", { id: "qidMine" });
+  let qidShown = null;
+  async function lookup() {
+    const r = await api("/api/qid/lookup?name=" + encodeURIComponent(qidIn.value.trim()));
+    qidShown = r;
+    renderLookup();
+  }
+  function renderLookup() {
+    const r = qidShown;
+    if (!r) { qidResult.replaceChildren(); return; }
+    const tone = { available: "ok", active: "info", grace: "warn", opening_soon: "warn" }[r.state];
+    const word = { available: "Available", active: "Registered", grace: "Expired, in grace period", opening_soon: "Opening soon" }[r.state];
+    const kids = [h("div", { class: "cluster" }, h("b", { class: "t-h3", text: r.name + ".q" }), pill(tone, word), r.mine ? h("span", { class: "tag accent", text: "yours" }) : null), h("p", { class: "muted", text: r.text })];
+    if (r.target) kids.push(h("div", { class: "resolved" }, h("span", { class: "t-label", text: "Resolves to" }), h("span", { class: "addr", text: r.target }), h("span", { class: "faint", text: r.verification })));
+    for (const other of r.confusable_with) kids.push(notice("bad", "Easily confused with " + other + ".q", "You own or have paid " + other + ".q. The two names differ only by characters that look alike (0 and o, 1 and l, rn and m). Make sure this is the name you mean."));
+    if (r.state === "available") {
+      kids.push(h("p", { class: "muted", text: "Registration costs " + qbq(r.fee_to_register) + " QBQ: 50 QBQ for a name of 3 characters, 10 for 4, 1 for 5 or more. The fee is paid to miners through the reward pool. A name is yours for a fixed number of blocks and can be renewed." }));
+      kids.push(h("div", { class: "cluster" }, r.registering ? pill("info", "Registration in progress") : button("Register " + r.name + ".q", { kind: "btn-primary", id: "qidRegister", on: async () => { const plan = await api("/api/qid/plan", { op: "register", name: r.name }); await refreshNow(); openReview(plan); } })));
+    }
+    qidResult.replaceChildren(h("div", { class: "card inset stack" }, kids));
+  }
+  qidIn.addEventListener("keydown", (e) => { if (e.key === "Enter") lookup().catch(fail); });
+  function nameAction(kind, n) {
+    const input = h("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: "An address of this network" });
+    const texts = {
+      update: ["Point " + n.name + ".q to another address", "Payments to the name will go to this address. You stay the owner.", "New target address", "Review"],
+      transfer: ["Transfer " + n.name + ".q", "The name gets a new owner. After the transfer is confirmed you cannot change or take it back.", "Address of the new owner", "Review transfer"],
+    }[kind];
+    openModal({ title: texts[0], body: [h("p", { class: "muted", text: texts[1] }), field(texts[2], input)],
+      actions: [button("Cancel", { on: () => closeModal() }), button(texts[3], { kind: "btn-primary", on: async () => { const plan = await api("/api/qid/plan", { op: kind, name: n.name, address: input.value }); await refreshNow(); openReview(plan); } })] });
+  }
+  const qid = view("qid",
+    h("div", { class: "card" }, h("h3", null, icon("search"), "Find a name"),
+      h("div", { class: "field-row" }, h("div", { class: "input-suffix" }, qidIn, h("span", { text: ".q" })), button("Look up", { kind: "btn-primary", id: "qidLookup", on: lookup })),
+      h("div", { class: "field-hint", text: "Letters a to z, digits and single hyphens inside. The answer comes from the chain your wallet verifies." }), qidResult),
+    qidJobs,
+    h("div", { class: "card" }, h("h3", null, icon("qid"), "Your names"), qidMine));
+  qid.update = (s) => {
+    if (!need(s)) return;
+    put(qidJobs, s.qid_jobs, (jobs) => jobs.length ? [h("div", { class: "card" }, h("h3", null, icon("refresh"), "Registrations"), jobs.map((j) => h("div", { class: "stack-sm" },
+      h("div", { class: "cluster" }, h("b", { text: j.name + ".q" }), pill(j.state === "done" ? "ok" : j.state === "failed" ? "bad" : "info", j.state === "done" ? "Registered" : j.state === "failed" ? "Failed" : "Step " + j.step + " of 2"),
+        j.state === "done" || j.state === "failed" ? h("button", { class: "linkbtn", type: "button", text: "Dismiss", on: { click: async () => { try { await api("/api/qid/dismiss", { name: j.name }); await refreshNow(); } catch (e) { fail(e); } } } }) : null),
+      h("p", { class: "muted", text: j.text }),
+      j.progress !== null && j.state !== "done" ? h("div", { class: "progress" }, Object.assign(h("i"), { _p: j.progress })) : null,
+      j.error ? h("p", { class: "warn", text: j.error }) : null)))] : []);
+    for (const bar of qidJobs.querySelectorAll(".progress i")) bar.style.transform = "scaleX(" + Math.max(0, Math.min(1, bar._p || 0)) + ")";
+    put(qidMine, [s.wallet.names, s.wallet.next_height], () => s.wallet.names.length ? h("div", { class: "table-wrap" }, h("table", null,
+      h("thead", null, h("tr", null, h("th", { text: "Name" }), h("th", { text: "State" }), h("th", { text: "Expires" }), h("th", { text: "Resolves to" }), h("th", { text: "" }))),
+      h("tbody", null, s.wallet.names.map((n) => h("tr", null,
+        h("td", null, h("b", { text: n.name + ".q" })),
+        h("td", null, pill(n.state === "active" ? "ok" : n.state === "grace" ? "warn" : "info", { active: "Active", grace: "Grace period", expired: "Expired", unknown: "Checking" }[n.state])),
+        h("td", { class: "nowrap" }, n.expiry === null ? "-" : h("span", null, "Height " + int(n.expiry), h("br"), h("small", { class: "faint", text: n.state === "active" ? int(n.blocks_left) + " blocks left" : n.state === "grace" ? "renew before height " + int(n.grace_until) : "" }))),
+        h("td", null, h("span", { class: "addr", text: n.target }), n.points_to_this_wallet ? [" ", h("span", { class: "tag accent", text: "this wallet" })] : null),
+        h("td", null, h("div", { class: "cluster-end" },
+          button("Renew", { small: true, on: async () => { const plan = await api("/api/qid/plan", { op: "renew", name: n.name }); await refreshNow(); openReview(plan); } }),
+          button("Change address", { small: true, disabled: n.state !== "active", on: () => nameAction("update", n) }),
+          button("Transfer", { small: true, disabled: n.state !== "active", on: () => nameAction("transfer", n) })))))))) : empty("qid", "You own no name yet", "Look a name up above. If it is available you can register it; the wallet does both steps for you."));
+  };
+
+  // ================================================================ Mining
+
+  const mineState = h("div", { id: "mineState" });
+  const mineCtl = h("div", { id: "mineCtl", class: "cluster" });
+  const deviceSel = h("select", { id: "deviceSel", "aria-label": "Mining device" });
+  const cpuRange = h("input", { type: "range", min: "5", max: "100", step: "5", id: "cpuRange" });
+  const cpuOut = h("output", { for: "cpuRange" });
+  const threadsIn = h("input", { type: "number", min: "0", max: "512", step: "1", id: "threadsIn", value: "0", inputmode: "numeric" });
+  const deviceNote = h("div", { class: "field-hint", id: "deviceNote", text: "Looking for devices that can mine." });
+  const resumeBox = h("input", { type: "checkbox", id: "resumeBox" });
+  const mineStages = h("div", { class: "stage-list", id: "mineStages" });
+  const mineCalc = h("div", { id: "mineCalc" });
+  const spark = svgEl("svg", { class: "spark", viewBox: "0 0 300 64", preserveAspectRatio: "none", "aria-hidden": "true" });
+  let devices = null, samples = [], cpuTouched = false, devicesAsked = false;
+  cpuRange.addEventListener("input", () => { cpuTouched = true; setText(cpuOut, cpuRange.value + " %"); });
+  cpuRange.addEventListener("change", () => api("/api/settings", { max_cpu: Number(cpuRange.value) }).catch(fail));
+  deviceSel.addEventListener("change", () => api("/api/settings", { backend: deviceSel.value }).catch(fail));
+  resumeBox.addEventListener("change", async () => { try { await api("/api/settings", { resume_mining: resumeBox.checked }); await refreshNow(); } catch (e) { fail(e); } });
+  async function loadDevices(s) {
+    if (devicesAsked) return;
+    devicesAsked = true;
+    try {
+      devices = await api("/api/mining/devices");
+      const usable = (b) => devices.gpus.some((g) => g.backend === b && g.usable);
+      const any = devices.gpus.some((g) => g.usable);
+      const opts = [["auto", "Automatic: " + (any ? "the graphics card" : "the CPU (no usable graphics card found)")], ["cpu", "CPU (" + devices.cpu_threads + " logical cores)"]];
+      if (usable("cuda")) opts.push(["cuda", "NVIDIA graphics card (CUDA) only"]);
+      if (usable("opencl")) opts.push(["opencl", "Graphics card (OpenCL) only"]);
+      deviceSel.replaceChildren(...opts.map(([v, t]) => h("option", { value: v, text: t })));
+      deviceSel.value = s.settings.mining.backend || devices.suggested.backend;
+      if (!s.settings.mining.backend) await api("/api/settings", { backend: deviceSel.value });
+      const names = devices.gpus.map((g) => g.name + " (" + g.backend.toUpperCase() + (g.usable ? "" : ", not usable: " + (g.error || "unknown reason")) + ")");
+      setText(deviceNote, devices.suggested.why + (names.length ? " Found: " + names.join("; ") + "." : ""));
+    } catch (e) { devicesAsked = false; setText(deviceNote, e.message); deviceSel.replaceChildren(h("option", { value: "cpu", text: "CPU" })); }
+  }
+  const mining = view("mining",
+    h("div", { class: "card lift" }, mineState, mineCtl),
+    h("div", { class: "grid-4" }, kpi("Hashrate", "mHash", "", "mining"), kpi("Accepted shares", "mAcc", "", "check"), kpi("Stale / rejected", "mBad", "", "alert"), kpi("Blocks found", "mBlocks", "", "box")),
+    h("div", { class: "grid-side" },
+      h("div", { class: "stack" },
+        h("div", { class: "card" }, h("h3", null, icon("overview"), "Rewards, stage by stage"), h("p", { class: "muted", id: "mineRule" }), mineStages),
+        h("div", { class: "card" }, h("h3", null, icon("mining"), "Calculator"), mineCalc)),
+      h("div", { class: "stack" },
+        h("div", { class: "card" }, h("h3", null, icon("settings"), "Device"),
+          h("div", { class: "field" }, h("label", { for: "deviceSel", text: "Mine with" }), deviceSel, deviceNote),
+          h("div", { class: "field" }, h("label", { for: "cpuRange", text: "CPU limit" }), h("div", { class: "range-row" }, cpuRange, cpuOut), h("div", { class: "field-hint", text: "The share of the processor's cores the miner may use when it mines on the CPU. Half by default, so the computer stays usable." })),
+          h("details", { class: "adv" }, h("summary", null, icon("chevron"), "Advanced"), h("div", { class: "stack" }, field("CPU threads (0: from the limit above)", threadsIn))),
+          h("label", { class: "switch" }, resumeBox, h("span", null, h("b", { text: "Resume mining after a restart" }), h("small", { text: "Off by default. Mining never starts by itself: not when the wallet is installed, started or unlocked. With this on, it starts again after a restart only if it was running when the wallet closed." })))),
+        h("div", { class: "card" }, h("h3", null, icon("overview"), "Hashrate"), spark, h("p", { class: "faint", id: "sparkNote", text: "Measured by the miner while it searches. Kept in this window only." })),
+        notice("info", "The miner never has a key", "It is given the address of your DNA and your payout address, nothing else. Rewards are credited by consensus to the address inside the mined header."))));
+  const mEl = (id) => mining.root.querySelector("#" + id);
+  mining.shown = (s) => { if (s) loadDevices(s); };
+  mining.update = (s) => {
+    if (!need(s) && !s.wallets.length) return;
+    const m = s.miner, ph = m.phase;
+    const running = !["stopped", "error"].includes(ph);
+    const orb = ph === "mining" ? "on" : ph === "error" ? "err" : running ? "wait" : "";
+    put(mineState, [ph, m.reason, m.next_step, m.problem, m.attempt, m.devices, m.last_event, m.height], () => [h("div", { class: "mine-state" },
+      h("span", { class: "mine-orb " + orb }, icon("mining")),
+      h("div", { class: "mine-words" }, h("b", { id: "mineWords", text: m.phase_words }),
+        h("span", { class: "muted", text: ph === "mining" ? "Searching at height " + int(m.height) + (m.devices.length ? " on " + m.devices.join(", ") : "") + (m.last_event ? ". " + m.last_event + "." : ".")
+          : ph === "stopped" ? "Not mining. Press Start to mine to this wallet's mining address."
+          : ph === "paused" ? "Paused. The mining data is kept; press Resume to continue."
+          : m.reason ? m.reason + (m.attempt ? " (attempt " + m.attempt + ")" : "") : m.phase_words + "." }))),
+      m.problem ? notice(m.problem.fatal ? "bad" : "warn", m.problem.fatal ? "The miner stopped" : "The miner reported a problem", m.problem.message, h("p", { text: "Next step: " + m.problem.next_step })) : null,
+      !m.problem && m.next_step && running ? notice("info", "What happens next", m.next_step) : null]);
+    put(mineCtl, [running, ph, s.unlocked, s.chain.stage], () => {
+      const out = [];
+      if (!running) out.push(button(ph === "error" ? "Start again" : "Start mining", { kind: "btn-primary btn-lg", icon: "play", id: "mineStart", on: async () => {
+        await api("/api/mining/start", { backend: deviceSel.value || "cpu", max_cpu: Number(cpuRange.value) || 50, threads: Number(threadsIn.value) || 0 });
+        samples = []; await refreshNow();
+      } }));
+      else {
+        out.push(button("Stop mining", { kind: "btn-lg", icon: "stop", id: "mineStop", on: async () => { await api("/api/mining/stop", {}); await refreshNow(); } }));
+        if (ph === "mining") out.push(button("Pause", { icon: "pause", on: async () => { await api("/api/mining/pause", { paused: true }); await refreshNow(); } }));
+        if (ph === "paused") out.push(button("Resume", { icon: "play", on: async () => { await api("/api/mining/pause", { paused: false }); await refreshNow(); } }));
+      }
+      if (s.chain.stage !== "ready" && !running) out.push(h("span", { class: "faint", text: "Your node is not ready yet; the miner would wait for it." }));
+      return out;
+    });
+    put(mEl("mHash"), [ph, m.hashrate_hs], () => (m.hashrate_hs ? [hashrate(m.hashrate_hs)] : ["-"]));
+    setText(mEl("mHashNote"), ph === "mining" && !m.hashrate_hs ? "The first measurement arrives a few seconds after the search starts" : ph === "mining" ? "Measured over the last report" : "No hashrate while the miner is not searching");
+    setText(mEl("mAcc"), int(m.accepted_shares)); setText(mEl("mAccNote"), m.last_share_at ? "Last accepted " + when(m.last_share_at) : "Counted when your node accepts them");
+    setText(mEl("mBad"), int(m.stale_shares) + " / " + int(m.rejected_shares)); setText(mEl("mBadNote"), "Stale shares came too late to be included; rejected ones were refused");
+    setText(mEl("mBlocks"), int(m.blocks)); setText(mEl("mBlocksNote"), "Shares that were also blocks");
+    if (!cpuTouched) { cpuRange.value = String(s.settings.mining.max_cpu); setText(cpuOut, cpuRange.value + " %"); }
+    if (resumeBox.checked !== s.settings.mining.resume) resumeBox.checked = s.settings.mining.resume;
+    // The hashrate as it was measured, one point per poll while searching.
+    if (ph === "mining" && m.hashrate_hs) { const last = samples[samples.length - 1]; if (!last || last !== m.hashrate_hs) samples.push(m.hashrate_hs); if (samples.length > 120) samples.shift(); }
+    spark.style.display = samples.length < 2 ? "none" : "";
+    setText(mEl("sparkNote"), samples.length < 2
+      ? (ph === "mining" ? "The line is drawn from the second measurement the miner reports; one has arrived so far or none." : "Nothing to draw while the miner is not searching. The line shows the hashrate the miner measures, in this window only.")
+      : "Measured by the miner while it searches. Kept in this window only.");
+    put(spark, samples.slice(), (pts) => {
+      if (pts.length < 2) return [];
+      const max = Math.max(...pts) * 1.15, w = 300, hh = 64;
+      const xy = pts.map((v, i) => [(i / (pts.length - 1)) * w, hh - (v / max) * (hh - 6) - 2]);
+      const line = "M" + xy.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L");
+      return [svgEl("path", { class: "a", d: line + "L" + w + " " + hh + "L0 " + hh + "Z" }), svgEl("path", { class: "l", d: line })];
+    });
+    const w = s.wallet, acct = s.miner_account, ch = s.chain;
+    const mi = w ? w.mining : null;
+    setText(mEl("mineRule"), "A share is not money yet. Shares must be included within " + (mi ? mi.share_window : "a fixed number of") + " blocks; rewards are proportional when miners follow the reference software. After that a share goes through these stages, each a rule of consensus that anyone can check.");
+    put(mineStages, [acct, mi ? [mi.immature, mi.spendable, mi.payouts, mi.maturity, mi.payout_interval] : null, ch.height], () => {
+      const unpaid = acct ? acct.unpaid : null, due = acct && acct.next_payout_height ? acct.next_payout_height : null;
+      const queued = unpaid > 0 && due !== null && ch.height !== null && ch.height + 1 >= due;
+      const item = (n, has, title, text, value) => h("div", { class: "stage-item" + (has ? " has" : "") }, h("span", { class: "stage-n", text: String(n) }), h("div", null, h("b", { text: title }), h("p", { text })), h("span", { class: "stage-v", text: value }));
+      return [
+        item(1, unpaid > 0, "Unpaid credits", "What your accepted shares have earned and consensus has not paid out yet. Kept on the chain per mining address, not by anyone's server.", unpaid === null ? "-" : qbq(unpaid) + " QBQ"),
+        item(2, unpaid > 0 && !queued, "Eligible at height", "Credits are paid as one output " + (mi ? mi.payout_interval : "a fixed number of") + " blocks after the first credit of a round.", due === null ? "-" : int(due)),
+        item(3, queued, "Queued", "Due and waiting for a block. A block pays at most 64 miners; when more are due, the longest-waiting go first.", queued ? qbq(unpaid) + " QBQ" : "nothing"),
+        item(4, mi && mi.immature_total > 0, "Immature", mi && mi.immature.length ? "Paid out, in a block, but not spendable yet. Next: " + qbq(mi.immature[0].value) + " QBQ can be spent from height " + int(mi.immature[0].spendable_at) + "." : "A payout can be spent " + (mi ? mi.maturity : "some") + " blocks after its block.", mi ? qbq(mi.immature_total) + " QBQ" : "-"),
+        item(5, mi && mi.spendable > 0, "Spendable", "Mature payouts not spent yet. They are part of the available balance. Payouts so far: " + (mi ? mi.payouts : 0) + ".", mi ? qbq(mi.spendable) + " QBQ" : "-")];
+    });
+    put(mineCalc, [m.hashrate_hs, ch.hashrate, ch.height, ch.subsidy, s.app.devnet], () => {
+      if (!m.hashrate_hs) return [empty("mining", "Start mining to measure your hashrate", "The calculator uses the hashrate your own miner measures and the live figures of the network. It shows nothing it would have to guess.")];
+      const e = estimate({ hashrate: m.hashrate_hs, networkHashrate: ch.hashrate || 0, includesOwn: true, height: (ch.height || 0) + 1, subsidy: ch.subsidy });
+      if (!e.valid) return [notice("info", "The network's hashrate is not known yet", "Your node estimates it from recent blocks. With too few blocks there is nothing to compute an expectation from.")];
+      const line = (name, p) => h("tr", null, h("td", { text: name }), h("td", { class: "num", text: qbq(p.expected) }), h("td", { class: "num", text: qbq(p.low) + " to " + qbq(p.high) }), h("td", { class: "num", text: p.shares.toFixed(p.shares < 10 ? 1 : 0) }));
+      return [
+        h("div", { class: "rows" }, row("Your hashrate (measured)", hashrate(m.hashrate_hs)), row("Network hashrate (your node's estimate)", hashrate(ch.hashrate)), row("Your share of the network", (e.share * 100).toFixed(e.share < 0.01 ? 4 : 2) + " %"), row("Reward per block", qbq(e.rewardPerBlock) + " QBQ")),
+        h("div", { class: "table-wrap" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Period" }), h("th", { class: "num", text: "Expected QBQ" }), h("th", { class: "num", text: "9 times in 10" }), h("th", { class: "num", text: "Shares" }))),
+          h("tbody", null, line("Day", e.periods.day), line("Week", e.periods.week), line("Month", e.periods.month)))),
+        h("p", { class: "faint", text: "A statistical expectation at today's difficulty and reward, not a promise: your hashrate, the network's hashrate and fees all change. The same calculator as on qubiqoin.com." + (s.app.devnet ? " On Devnet these are test coins without value, and one computer is the whole network." : "") }),
+        h("p", { class: "faint", text: "Price forming: no value in another currency is shown until a reference price exists." })];
+    });
+  };
+
+  // ================================================================ DNA
+
+  const dnaMode = h("div", { class: "choice", id: "dnaMode" });
+  const lightIn = h("input", { type: "text", id: "lightIn", autocomplete: "off", spellcheck: "false" });
+  const dnaStatus = h("div", { class: "rows", id: "dnaStatus" });
+  const dnaConn = h("div", { id: "dnaConn" });
+  const dnaHealth = h("div", { id: "dnaHealth" });
+  const dnaMap = h("div", { id: "dnaMap" });
+  const dnaPeers = h("div", { id: "dnaPeers" });
+  const dnaManual = h("div", { id: "dnaManual" });
+  const peerIn = h("input", { type: "text", id: "peerIn", autocomplete: "off", spellcheck: "false", placeholder: "host:port" });
+  const inboundBox = h("input", { type: "checkbox", id: "inboundBox" });
+  const upnpBox = h("input", { type: "checkbox", id: "upnpBox" });
+  const mapSeg = h("div", { class: "seg", role: "group", "aria-label": "Map view" });
+  let details = null, detailsAt = 0, mapMode = "map";
+  async function setMode(mode) {
+    const s = S();
+    if (s.settings.dna_mode === mode) return;
+    const light = mode === "light";
+    const node = lightIn.value.trim();
+    if (light && !node && !s.settings.light_nodes.length) { toast("Enter the address of a node for Light DNA first.", true); lightIn.focus(); return; }
+    const okd = await confirmModal({ title: light ? "Switch to Light DNA?" : "Switch to Full DNA?", ok: light ? "Use Light DNA" : "Use Full DNA",
+      text: light
+        ? "Your own DNA is stopped; its chain data stays on disk. The wallet then verifies every header and every proof it uses, and trusts the node below for availability only. Your wallet, its history and its balances are not touched."
+        : "The wallet starts its own DNA again and reads from it once it has caught up. It verifies every block itself. Your wallet, its history and its balances are not touched." });
+    if (!okd) return;
+    await api("/api/dna/mode", { mode, node });
+    toast(light ? "Light DNA is on." : "Full DNA is starting.");
+    details = null; detailsAt = 0;
+    await refreshNow();
+  }
+  async function saveInbound() { try { await api("/api/dna/inbound", { allow_inbound: inboundBox.checked, upnp: upnpBox.checked && inboundBox.checked }); toast("Saved. Your DNA starts again with the new setting."); await refreshNow(); } catch (e) { fail(e); } }
+  inboundBox.addEventListener("change", saveInbound);
+  upnpBox.addEventListener("change", saveInbound);
+  function renderMapSeg() { mapSeg.replaceChildren(...[["map", "Map"], ["table", "Table"]].map(([k, t]) => h("button", { type: "button", "aria-pressed": mapMode === k ? "true" : "false", text: t, on: { click: () => { mapMode = k; renderMapSeg(); dnaMap._memo = null; dna.update(S()); } } }))); }
+  renderMapSeg();
+  function drawMap(nodes) {
+    const svg = svgEl("svg", { viewBox: "0 0 " + MAP.width + " " + MAP.height, role: "img", "aria-label": "Map of the DNAs this node observes" });
+    for (const [x, y] of landDots(3)) svg.appendChild(svgEl("circle", { class: "map-land", cx: x.toFixed(1), cy: y.toFixed(1), r: "1.5" }));
+    for (const n of nodes) { if (n.lat === null || n.lon === null) continue; const [x, y] = project(n.lon, n.lat); svg.appendChild(svgEl("circle", { class: "map-node " + (n.state === "connected" ? "" : n.state || ""), cx: x.toFixed(1), cy: y.toFixed(1), r: "4" })); }
+    return svg;
+  }
+  const dna = view("dna",
+    h("div", { class: "card lift" }, h("h3", null, icon("dna"), "How this wallet verifies"), dnaMode,
+      h("div", { class: "field", id: "lightField" }, h("label", { for: "lightIn", text: "Node for Light DNA" }),
+        h("div", { class: "field-row" }, lightIn, button("Save node", { on: async () => { const s = S(); await api("/api/dna/mode", { mode: s.settings.dna_mode, node: lightIn.value.trim() }); toast("Saved."); await refreshNow(); } })),
+        h("div", { class: "field-hint", id: "lightHint" })),
+      dnaConn),
+    h("div", { class: "grid-2" },
+      h("div", { class: "card" }, h("h3", null, icon("overview"), "Status"), dnaStatus),
+      h("div", { class: "card" }, h("h3", null, icon("security"), "Network health, as this node sees it"), dnaHealth)),
+    h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", null, icon("globe"), "DNA Map"), mapSeg), dnaMap),
+    h("div", { class: "grid-2" },
+      h("div", { class: "card" }, h("h3", null, icon("dna"), "Connected DNA"), dnaPeers),
+      h("div", { class: "card" }, h("h3", null, icon("settings"), "Connections"),
+        h("label", { class: "switch" }, inboundBox, h("span", null, h("b", { text: "Let other DNAs connect to mine" }), h("small", { id: "inboundNote", text: "" }))),
+        h("label", { class: "switch" }, upnpBox, h("span", null, h("b", { text: "Ask my router to open the port (UPnP)" }), h("small", { text: "Off until you allow it. Only used together with the switch above." }))),
+        h("div", { class: "field" }, h("label", { for: "peerIn", text: "Add a peer by hand" }),
+          h("div", { class: "field-row" }, peerIn, button("Add", { on: async () => { await api("/api/dna/peer", { peer: peerIn.value.trim() }); peerIn.value = ""; toast("Added. Your DNA starts again to connect to it."); await refreshNow(); } })),
+          h("div", { class: "field-hint", text: "The address of another DNA, as host:port. Your DNA finds peers by itself; this is for when you know one." })),
+        dnaManual)));
+  const dEl = (id) => dna.root.querySelector("#" + id);
+  dna.shown = () => { detailsAt = 0; };
+  dna.update = (s) => {
+    const ch = s.chain, st = s.settings, full = st.dna_mode === "full";
+    put(dnaMode, [st.dna_mode, ch.low_disk], () => [
+      h("button", { class: "choice-btn", type: "button", id: "modeFull", "aria-pressed": full ? "true" : "false", on: { click: () => setMode("full").catch(fail) } },
+        h("b", null, icon("dna"), "Full DNA"), h("span", { class: "tag", text: "Default" }),
+        h("span", { text: "The wallet runs its own node. It downloads the whole chain and checks every block, transaction and signature itself. Nobody is trusted, and your node helps others stay in sync. Needs disk space for the chain." })),
+      h("button", { class: "choice-btn", type: "button", id: "modeLight", "aria-pressed": full ? "false" : "true", on: { click: () => setMode("light").catch(fail) } },
+        h("b", null, icon("globe"), "Light DNA"), ch.low_disk ? h("span", { class: "tag accent", text: "Suggested: disk is low" }) : null,
+        h("span", { text: "No node of your own. The wallet checks the proof of work of every header and every proof it uses, and trusts a node you choose for availability only: that node can withhold data, but cannot show you a payment that is not in the chain. Needs almost no disk space." }))]);
+    if (document.activeElement !== lightIn && !lightIn.value && st.light_nodes.length) lightIn.value = st.light_nodes[0];
+    setText(dEl("lightHint"), "The address of a QUBIQOIN node's API you trust to be available, such as " + st.light_node_example + ". Used only in Light DNA mode." + (st.light_nodes.length ? "" : " None is set yet."));
+    /* Two different facts, shown apart: what is verified, and how the node is connected. */
+    put(dnaConn, [ch.connection, ch.verification.title, ch.verification.level], () => {
+      const lv = ch.verification.level, tone = ch.connection.tone;
+      const word = { ok: "Connected", info: "Connecting", warn: "Few connections", bad: "Not running" }[tone] || "Connecting";
+      return [h("div", { class: "stack-sm" },
+        notice(lv === "full" || lv === "light" ? "ok" : lv === "none" ? "warn" : "info", ch.verification.title, ""),
+        h("div", { class: "cluster" }, pill(tone, word), h("span", { class: "muted", text: ch.connection.text })))];
+    });
+    const d = ch.dna;
+    put(dnaStatus, [ch.mode, ch.height, ch.best_peer_height, d, ch.storage_bytes, ch.free_disk, ch.node_label, ch.stage_text, ch.node_version], () => [
+      row("Mode", full ? "Full DNA (own node)" : "Light DNA", true),
+      row("State", ch.stage_text, true),
+      row("Verified height", ch.height === null ? "-" : int(ch.height)),
+      full ? row("Highest height a peer reports", (d.outbound ?? 0) + (d.inbound ?? 0) > 0 ? int(ch.best_peer_height) : "no peer connected") : row("Reads from", ch.node_label || "-", true),
+      full ? row("Connected DNA", (d.outbound ?? 0) + " outgoing, " + (d.inbound ?? 0) + " incoming") : null,
+      full ? row("Accepts incoming connections", d.listening === null ? "-" : d.listening ? "Listening on port " + d.listen_port + (d.inbound > 0 ? "; reached by " + d.inbound : "; nobody has connected yet") : "No", true) : null,
+      full ? row("Storage used by the chain", bytes(ch.storage_bytes)) : null,
+      row("Free disk space", bytes(ch.free_disk)),
+      full && d.uptime_secs !== null ? row("Running for", duration(d.uptime_secs), true) : null,
+      ch.node_version ? row("Node software", ch.node_version, true) : null]);
+    setText(dEl("inboundNote"), s.app.devnet ? "On Devnet the DNA always listens on this computer only." : "Your DNA shares blocks and transactions, which are public. It never shares anything of your wallet.");
+    if (document.activeElement !== inboundBox) inboundBox.checked = st.allow_inbound;
+    if (document.activeElement !== upnpBox) upnpBox.checked = st.upnp;
+    upnpBox.disabled = !st.allow_inbound;
+    put(dnaManual, st.manual_peers, (peers) => peers.length ? [h("div", { class: "rows" }, peers.map((p) => h("div", { class: "row" }, h("span", { class: "addr", text: p }), h("button", { class: "linkbtn", type: "button", text: "Remove", on: { click: async () => { try { await api("/api/dna/peer", { peer: p, remove: true }); await refreshNow(); } catch (e) { fail(e); } } } }))))] : [h("p", { class: "faint", text: "No peer was added by hand." })]);
+    // Health, peers and the map are asked for while this tab is open.
+    if (!dna.root.hidden && Date.now() - detailsAt > 6000) {
+      detailsAt = Date.now();
+      api("/api/dna/details").then((x) => { details = x; dna.update(S()); }).catch(() => { details = { available: false, why: "The wallet's server did not answer." }; });
+    }
+    put(dnaHealth, details, (x) => {
+      if (!x) return [h("span", { class: "skel" }, "loading")];
+      if (!x.available || !x.health) return [empty("dna", "Not available now", x.why || "The node did not answer.")];
+      const hl = x.health, ppm = (v) => (v === null ? "-" : (v / 10000).toFixed(1) + " %");
+      return [h("div", { class: "cluster" }, pill(hl.status === "ok" ? "ok" : hl.status === "warning" ? "bad" : "warn", { ok: "Healthy", degraded: "Degraded", warning: "Warning" }[hl.status] || hl.status), h("span", { class: "faint", text: "Indicators with published thresholds; there is no score." })),
+        hl.reasons.length ? h("ul", { class: "practices" }, hl.reasons.map((r) => h("li", { text: r }))) : null,
+        h("div", { class: "rows" }, row("Network hashrate", hashrate(hl.hashrate)), row("Average block time", hl.block_time_avg ? hl.block_time_avg.toFixed(1) + " s (normal: " + hl.thresholds.block_time_min + " to " + hl.thresholds.block_time_max + " s)" : "-"),
+          row("Largest miner's share of recent work", ppm(hl.top1_share_ppm)), row("Three largest together", ppm(hl.top3_share_ppm)),
+          row("Reorganisations in 24 h", int(hl.reorgs_24h.count) + (hl.reorgs_24h.count ? " (deepest " + hl.reorgs_24h.max_depth + ")" : "")), row("DNA observed", int(hl.nodes_observed)))];
+    });
+    put(dnaPeers, details ? details.peers : null, (peers) => {
+      if (peers === null) return [h("span", { class: "skel" }, "loading")];
+      if (!peers || !peers.length) return [empty("dna", "No DNA connected", s.app.devnet ? "Devnet is a private chain on this computer. Add a peer by hand to connect two test DNAs." : "Your DNA is looking for peers.")];
+      return [h("div", { class: "table-wrap" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Direction" }), h("th", { text: "Software" }), h("th", { class: "num", text: "Height" }), h("th", { class: "num", text: "Connected" }))),
+        h("tbody", null, peers.map((p) => h("tr", null, h("td", { text: p.direction === "inbound" ? "Incoming" : "Outgoing" }), h("td", null, h("span", { class: "addr", text: p.user_agent || "unknown" })), h("td", { class: "num", text: int(p.height) }), h("td", { class: "num", text: p.connected_for ? "about " + duration(p.connected_for) : "under an hour" })))))),
+        h("p", { class: "faint", text: "No address of a peer is shown or kept here." })];
+    });
+    put(dnaMap, [details ? details.netmap : null, mapMode], () => {
+      const nm = details ? details.netmap : null;
+      if (!details) return [h("span", { class: "skel" }, "loading")];
+      if (!nm) return [empty("globe", "The map is not available now", details.why || "")];
+      const placed = nm.nodes.filter((n) => n.lat !== null && n.lon !== null);
+      if (mapMode === "table") {
+        return nm.nodes.length ? [h("div", { class: "table-wrap" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Node" }), h("th", { text: "Kind" }), h("th", { text: "Software" }), h("th", { text: "Country" }), h("th", { text: "State" }), h("th", { text: "Last seen" }))),
+          h("tbody", null, nm.nodes.map((n) => h("tr", null, h("td", null, h("span", { class: "addr", text: n.id || "-" })), h("td", { text: n.kind || "-" }), h("td", null, h("span", { class: "addr", text: n.version || "-" })), h("td", { text: n.country || "not disclosed" }), h("td", { text: n.state || "-" }), h("td", { text: when(n.last_seen) })))))), h("p", { class: "faint", text: nm.observer })]
+          : [empty("globe", "No DNA observed yet", nm.observer)];
+      }
+      return [h("div", { class: "map-box" }, drawMap(placed),
+        placed.length ? null : h("div", { class: "map-note" }, h("div", null, h("b", { text: nm.nodes.length ? "No observed DNA discloses a position" : "No DNA observed yet" }),
+          h("span", { text: nm.nodes.length ? nm.nodes.length + " observed; a position is shown only when a node publishes a rounded one. See the table." : "This is what your own node observes from its connections, not a census. A node on a private Devnet observes nobody." })))),
+        h("p", { class: "faint", text: (nm.observer || "") + " Positions are rounded and optional; addresses are never shown." })];
+    });
+  };
+
+  // ================================================================ Settings
+
+  const themeSeg = h("div", { class: "seg", role: "group", "aria-label": "Theme" });
+  const fxSeg = h("div", { class: "seg", role: "group", "aria-label": "Effects" });
+  const lockSel = h("select", { id: "lockSel" });
+  const autoUpd = h("input", { type: "checkbox", id: "autoUpd" });
+  const updSel = h("select", { id: "updSel" });
+  const resume2 = h("input", { type: "checkbox", id: "resume2" });
+  const setUpd = h("div", { id: "setUpd" });
+  const setNet = h("div", { id: "setNet" });
+  const setDna = h("div", { id: "setDna" });
+  function renderThemeSeg() {
+    const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+    themeSeg.replaceChildren(...[["light", "Light"], ["dark", "Dark"]].map(([k, t]) => h("button", { type: "button", id: "theme-" + k, "aria-pressed": cur === k ? "true" : "false", text: t, on: { click: () => { window.qbqSetTheme(k); renderThemeSeg(); } } })));
+    const fx = document.documentElement.getAttribute("data-fx") === "low" ? "low" : "high";
+    fxSeg.replaceChildren(...[["high", "Full effects"], ["low", "Reduced motion and effects"]].map(([k, t]) => h("button", { type: "button", id: "fx-" + k, "aria-pressed": fx === k ? "true" : "false", text: t, on: { click: () => { try { localStorage.setItem("qbq-fx", k); } catch (e) { /* this window only */ } document.documentElement.setAttribute("data-fx", k); renderThemeSeg(); c.placeCoin(); } } })));
+  }
+  window.addEventListener("qbq-theme", renderThemeSeg);
+  renderThemeSeg();
+  lockSel.addEventListener("change", async () => { try { await api("/api/settings", { auto_lock_minutes: Number(lockSel.value) }); await refreshNow(); toast("The wallet now locks after " + lockSel.value + " minutes without input."); } catch (e) { fail(e); } });
+  autoUpd.addEventListener("change", async () => { try { await api("/api/settings", { auto_update: autoUpd.checked }); await refreshNow(); } catch (e) { fail(e); } });
+  updSel.addEventListener("change", async () => { try { await api("/api/settings", { update_check_minutes: Number(updSel.value) }); await refreshNow(); } catch (e) { fail(e); } });
+  const checkLabel = (m) => m === 0 ? "Never by itself" : m === 15 ? "Every 15 minutes (default)" : m < 60 ? "Every " + m + " minutes" : m === 60 ? "Every hour" : m === 1440 ? "Once a day" : "Every " + (m / 60) + " hours";
+  resume2.addEventListener("change", async () => { try { await api("/api/settings", { resume_mining: resume2.checked }); await refreshNow(); } catch (e) { fail(e); } });
+  const settings = view("settings",
+    h("div", { class: "grid-2" },
+      card("Appearance", "theme",
+        h("div", { class: "field" }, h("span", { class: "field-label", text: "Theme" }), themeSeg, h("div", { class: "field-hint", text: "Light is the default. Your choice is remembered on this computer." })),
+        h("div", { class: "field" }, h("span", { class: "field-label", text: "Effects" }), fxSeg, h("div", { class: "field-hint", text: "Reduced turns off blur, the moving background and every animation, including the turning 3D coin, which is then a still picture. The system's reduced-motion setting does the same." }))),
+      card("Locking", "lock",
+        h("div", { class: "field" }, h("label", { for: "lockSel", text: "Lock the wallet after" }), lockSel, h("div", { class: "field-hint", text: "Counted from your last click or key press in this window. Locking removes the keys from memory; mining continues." })),
+        h("div", { class: "cluster" }, button("Lock now", { icon: "lock", on: c.lockNow })))),
+    h("div", { class: "grid-2" },
+      card("Your DNA", "dna", setDna),
+      card("Mining", "mining",
+        h("label", { class: "switch" }, resume2, h("span", null, h("b", { text: "Resume mining after a restart" }), h("small", { text: "Off by default. Mining never starts by itself otherwise." }))),
+        h("div", { class: "cluster" }, button("Open Mining", { on: () => go("mining") })))),
+    h("div", { class: "grid-2" },
+      card("Updates", "refresh",
+        h("label", { class: "switch" }, autoUpd, h("span", null, h("b", { text: "Automatic updates" }), h("small", { id: "autoUpdNote", text: "" }))),
+        h("div", { class: "field" }, h("label", { for: "updSel", text: "Look for updates" }), updSel, h("div", { class: "field-hint", text: "Plus up to 5 minutes at random. Looking costs a few hundred bytes when nothing changed. Turned off, the wallet warns after 7 days without current release information." })),
+        setUpd),
+      card("Network and data (Advanced)", "settings", setNet)),
+    card("About and licences", "about", h("p", { class: "muted", text: "Version, the project this software is derived from, and the licences of the code and fonts." }), h("div", { class: "cluster" }, button("Open About", { on: () => go("about") }))));
+  settings.update = (s) => {
+    const st = s.settings, scr = s.update.screen;
+    put(lockSel, st.auto_lock_choices, (list) => list.map((m) => h("option", { value: String(m), text: m === 1 ? "1 minute" : m + " minutes" })));
+    if (document.activeElement !== lockSel) lockSel.value = String(st.auto_lock_minutes);
+    if (document.activeElement !== autoUpd) autoUpd.checked = st.auto_update;
+    autoUpd.disabled = !scr.policy_has_effect;
+    put(updSel, st.update_check_choices, (list) => list.map((m) => h("option", { value: String(m), text: checkLabel(m) })));
+    if (document.activeElement !== updSel) updSel.value = String(st.update_check_minutes);
+    updSel.disabled = !scr.policy_has_effect;
+    setText(settings.root.querySelector("#autoUpdNote"), scr.policy_has_effect ? "On by default: the wallet downloads and verifies a newer release by itself and installs it at a safe moment, never while a transaction is being signed, a payment is being prepared or the wallet is busy; it says \"Updating to\" first and restarts into the new version. When off, it shows every newer or mandatory release with a button to install it, and downloads nothing until you press it." : "Has no effect in this build: it cannot verify a release (see below).");
+    if (document.activeElement !== resume2) resume2.checked = st.mining.resume;
+    put(setUpd, scr, () => [notice(scr.tone === "ok" ? "ok" : scr.tone === "bad" ? "bad" : scr.tone === "warn" ? "warn" : "info", scr.title, scr.text),
+      h("div", { class: "cluster" },
+        /* Present only when the server says pressing it would do something: a release whose
+           signature was verified, in a wallet that can install it. The server verifies the
+           file again immediately before it starts the installer, and refuses otherwise. */
+        scr.install ? button(scr.install, { kind: "btn-primary", icon: "download", id: "installBtn", on: async () => {
+          if (!(await confirmModal({ title: scr.install + "?", text: "The wallet checks the downloaded file against the signed release once more, stops the miner and your DNA in order, starts the installer and closes. The installer starts the new wallet when it is done; mining resumes there if it was running.", ok: scr.install }))) return;
+          openModal({ title: "Installing", locked: true, body: h("p", { class: "muted", text: "Downloading if needed, verifying and starting the installer. If anything does not match the signed release, nothing is started and this wallet keeps running." }) });
+          try { await api("/api/update/install", {}); } catch (e) { closeModal(); fail(e); await refreshNow(); }
+        } }) : null,
+        scr.can_check ? button("Check now", { on: async () => { await api("/api/update/check", {}); await refreshNow(); } }) : null,
+        scr.release_page ? button("Open the release page", { icon: "external", on: () => openLink("release") }) : null)]);
+    put(setDna, [st.dna_mode, st.allow_inbound, st.upnp, st.manual_peers.length], () => [h("div", { class: "rows" },
+      row("Mode", st.dna_mode === "full" ? "Full DNA (default)" : "Light DNA", true),
+      row("Other DNAs may connect", st.allow_inbound ? "Yes" : "No", true),
+      row("Router port mapping (UPnP)", st.upnp ? "Allowed" : "Off", true),
+      row("Peers added by hand", String(st.manual_peers.length), true)),
+      h("div", { class: "cluster" }, button("Open the DNA tab to change these", { on: () => go("dna") }))]);
+    put(setNet, [s.app.network, s.app.data_dir], () => [h("div", { class: "rows" }, row("Network", s.app.devnet ? "Devnet (private test chain on this computer)" : s.app.network_name, true), row("Data directory", s.app.data_dir, true)),
+      h("p", { class: "muted", text: s.app.devnet ? "Mainnet has not launched. Switching back shows that, and nothing else." : "Devnet is a private test chain for trying the wallet. Its coins have no value." }),
+      h("div", { class: "cluster" }, s.app.devnet ? button("Switch to Mainnet", { on: () => c.switchNetwork("mainnet") }) : button("Switch to Devnet", { on: () => c.switchNetwork("devnet") }))]);
+  };
+
+  // ================================================================ Security
+
+  const secBody = h("div", { class: "stack", id: "secBody" });
+  const security = view("security", secBody);
+  function changePassword() {
+    const cur = h("input", { type: "password", autocomplete: "current-password" });
+    const nw = h("input", { type: "password", autocomplete: "new-password" });
+    const nw2 = h("input", { type: "password", autocomplete: "new-password" });
+    const hint = h("div", { class: "field-hint" });
+    nw.addEventListener("input", async () => { try { const r = await api("/api/password/strength", { password: nw.value }); setText(hint, r.ok ? "Strong enough: about " + Math.round(r.bits) + " bits." : r.hint); } catch (e) { /* advice only */ } });
+    openModal({ title: "Change the wallet password", body: [h("p", { class: "muted", text: "The wallet file is encrypted again with the new password. The recovery phrase stays the same." }), field("Current password", cur), h("div", { class: "field" }, h("label", { for: "npw", text: "New password" }), Object.assign(nw, { id: "npw" }), hint), field("New password again", nw2)],
+      actions: [button("Cancel", { on: () => closeModal() }), button("Change password", { kind: "btn-primary", on: async () => {
+        if (nw.value !== nw2.value) throw new Error("The two new passwords are not the same.");
+        await api("/api/security/password", { current: cur.value, new: nw.value });
+        closeModal(); toast("The password was changed.");
+      } })] });
+  }
+  async function reveal() {
+    const r = await c.revealFlow("Show the recovery phrase");
+    if (!r) return;
+    let left = r.seconds;
+    const count = h("span", { class: "countdown", text: left + " s" });
+    const t = setInterval(() => { left -= 1; setText(count, left + " s"); if (left <= 0) closeModal(); }, 1000);
+    openModal({ title: "Recovery phrase", wide: true, onClose: () => clearInterval(t),
+      body: [h("div", { class: "card-head" }, h("span", { class: "muted" }, "Hidden again in ", count), r.fixture ? h("span", { class: "sample-mark", text: "Sample words, not a real phrase" }) : null),
+        notice("warn", "Anyone who sees these words can take the coins", "Screen recording, screen sharing, remote support tools and cameras all count. The wallet cannot detect them: check for yourself before you look."),
+        c.wordsGrid(r.tokens), c.practices()],
+      actions: [button("Hide now", { kind: "btn-primary", on: () => closeModal() })] });
+  }
+  security.update = (s) => {
+    if (!need(s)) return;
+    const w = s.wallet, ch = s.chain, scr = s.update.screen, st = s.settings;
+    put(secBody, [w.backup_confirmed, w.warnings, ch.verification, st.auto_lock_minutes, scr, st.dna_mode, s.app.version], () => {
+      const item = (ic, title, tone, word, text, ...acts) => h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", null, icon(ic), title), pill(tone, word)), h("p", { class: "muted", text }), acts.length ? h("div", { class: "cluster" }, acts) : null);
+      const weak = w.warnings.includes("weak_file_protection");
+      return [
+        item("security", "Signature profile", "info", s.app.signature_profile, "Every spend from this wallet carries two independent post-quantum signatures: ML-DSA-87 (a lattice scheme) and SLH-DSA-SHAKE-256s (a hash-based scheme). A transaction is valid only if both verify, so a break of one family alone does not let anyone spend your coins. The price is size and time: about 37 kB and about two seconds per input."),
+        item("key", "Recovery phrase backup", w.backup_confirmed ? "ok" : "warn", w.backup_confirmed ? "Confirmed" : "Not confirmed", w.backup_confirmed ? "You typed back words of the phrase when asked, or restored this wallet from it. Keep the paper copy safe: it is the only way to recover the wallet." : "Nobody has checked that your paper copy is right. Until then, a lost or broken computer may mean lost coins.",
+          w.backup_confirmed ? null : button("Confirm the backup now", { kind: "btn-primary", on: c.startBackupCheck }), button("Show the recovery phrase", { icon: "eye", id: "revealBtn", on: reveal })),
+        item("lock", "Wallet file encryption", weak ? "bad" : "ok", weak ? "Weak" : "Encrypted", weak ? "The wallet file is protected with test-strength password hashing. Change the password to encrypt it again with the strong setting." : "The wallet file is encrypted with XChaCha20-Poly1305 under a key derived from your password with Argon2id (256 MiB of memory). Without the password the file cannot be read; a weak password can still be guessed offline, so length matters.",
+          button("Change password", { id: "changePwBtn", on: changePassword })),
+        item("lock", "Automatic lock", "ok", st.auto_lock_minutes + " min", "The wallet locks itself after " + st.auto_lock_minutes + " minutes without input. Locked, its keys are not in memory.", button("Change in Settings", { on: () => go("settings") }), button("Lock now", { on: c.lockNow })),
+        item("dna", "DNA mode and verification", ch.verification.level === "full" ? "ok" : ch.verification.level === "light" ? "info" : "warn", st.dna_mode === "full" ? "Full DNA" : "Light DNA", ch.verification.title + ". " + ch.verification.text, button("Open the DNA tab", { on: () => go("dna") })),
+        item("refresh", "Software and updates", scr.tone === "ok" ? "ok" : scr.tone === "bad" ? "bad" : scr.tone === "warn" ? "warn" : "info", "Version " + s.app.version, scr.title + ". " + scr.text, button("Open Settings", { on: () => go("settings") })),
+      ];
+    });
+  };
+
+  // ================================================================ About
+
+  async function showLicence(title, path) {
+    try {
+      const r = await fetch(path, { cache: "no-store" });
+      const text = await r.text();
+      openModal({ title, wide: true, body: h("div", { class: "license", text }), actions: [button("Close", { kind: "btn-primary", on: () => closeModal() })] });
+    } catch (e) { fail(e); }
+  }
+  const aboutBody = h("div", { class: "stack", id: "aboutBody" });
+  const about = view("about", aboutBody);
+  about.update = (s) => {
+    put(aboutBody, [s.app.version, s.app.network, s.chain.node_version], () => [
+      h("div", { class: "card lift" }, h("div", { class: "prelaunch-top" }, c.emblem("sm"),
+        h("div", null, h("h2", { class: "t-h2", text: "QUBIQOIN Wallet" }), h("p", { class: "muted", text: "Version " + s.app.version + " \u00b7 " + (s.app.devnet ? "Devnet" : s.app.network_name) + (s.chain.node_version ? " \u00b7 node " + s.chain.node_version : "") }),
+          h("p", { class: "muted", text: "A desktop wallet for QUBIQOIN (QBQ), a transparent proof-of-work ledger whose every spend carries two post-quantum signatures. The wallet runs its own DNA and verifies the chain itself." })))),
+      card("Origin", "info",
+        h("p", { class: "muted", text: "QUBIQOIN is derived from the open-source project Genoryn Krypton. The structure of this wallet (a native window on a local server, one page, the node and miner as supervised child processes) and parts of its code come from Genoryn Krypton's wallet, by the Genoryn Krypton contributors, used under the MIT and Apache 2.0 licences. QUBIQOIN is a separate network with its own rules; it is not affiliated with or endorsed by Genoryn Krypton." })),
+      card("Licences", "about",
+        h("p", { class: "muted", text: "The software is licensed under MIT or Apache 2.0, at your option. Copyright the QUBIQOIN contributors and the Genoryn Krypton contributors. It comes without any warranty." }),
+        h("p", { class: "muted", text: "Fonts: Inter, Space Grotesk and JetBrains Mono, each under the SIL Open Font License 1.1 and shipped inside the wallet; nothing is loaded from the network." }),
+        h("div", { class: "cluster" }, button("Inter licence (OFL)", { small: true, on: () => showLicence("Inter: SIL Open Font License 1.1", "/assets/fonts/Inter-OFL.txt") }),
+          button("Space Grotesk licence (OFL)", { small: true, on: () => showLicence("Space Grotesk: SIL Open Font License 1.1", "/assets/fonts/SpaceGrotesk-OFL.txt") }),
+          button("JetBrains Mono licence (OFL)", { small: true, on: () => showLicence("JetBrains Mono: SIL Open Font License 1.1", "/assets/fonts/JetBrainsMono-OFL.txt") }))),
+      card("Links", "external", h("p", { class: "muted", text: "These open in your browser. The wallet opens only QUBIQOIN's own sites and its source repository." }),
+        h("div", { class: "cluster" }, button("qubiqoin.com", { icon: "external", on: () => openLink("website") }), button("Documentation", { icon: "external", on: () => openLink("docs") }), button("Source code", { icon: "external", on: () => openLink("source") }), button("Security", { icon: "external", on: () => openLink("security") })))]);
+  };
+
+  const all = { overview: ov, send, receive, history, qid, mining, dna, settings, security, about };
+  for (const v of Object.values(all)) if (!v.update) v.update = () => {};
+  return all;
+}

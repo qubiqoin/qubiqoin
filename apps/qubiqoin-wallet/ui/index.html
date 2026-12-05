@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>QUBIQOIN Wallet</title>
+<link rel="icon" type="image/png" href="/assets/icons/favicon-32.png">
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/fx.css">
+<link rel="stylesheet" href="/assets/loader/qbq-loader.css">
+<link rel="stylesheet" href="/ui/app.css">
+<script src="/assets/theme-init.js"></script>
+<script src="/assets/loader/qbq-loader.js"></script>
+</head>
+<body>
+<div class="qbq-loader" data-qbq-loader="splash" role="status" aria-live="polite" id="splash">
+  <div class="qbq-loader__box">
+    <svg class="qbq-loader__mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <path class="qbq-loader__track" d="M24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10Z"/>
+      <path class="qbq-loader__track-tail" d="M36 36H44L60 52V60H52L36 44Z"/>
+      <path class="qbq-loader__ring" pathLength="100" d="M45.9 45.9A14 14 0 0 1 36 50H24A14 14 0 0 1 10 36V24A14 14 0 0 1 24 10H36A14 14 0 0 1 50 24V36A14 14 0 0 1 45.9 45.9"/>
+      <path class="qbq-loader__tail" d="M36 36H44L60 52V60H52L36 44Z"/>
+    </svg>
+    <p class="qbq-loader__status">Starting the wallet</p>
+    <div class="qbq-loader__bar" role="progressbar" aria-label="Start-up progress" aria-valuemin="0" aria-valuemax="100" hidden>
+      <div class="qbq-loader__bar-fill"></div>
+    </div>
+    <ol class="splash-stages" id="splashStages" aria-label="Start-up stages"></ol>
+  </div>
+</div>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <!-- The line icons of the websites, vendored: the geometry below, up to the end marker, is
+       copied from website/icons.py by tests/sync_icons.py and compared with it by a test.
+       Original artwork of this project; MIT OR Apache-2.0. -->
+  <!-- icons:website begin -->
+  <symbol id="i-overview" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8Z"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.25V12l3 1.9"/></symbol>
+  <symbol id="i-qid" viewBox="0 0 24 24"><rect x="4" y="4" width="13" height="13" rx="4.5"/><path d="m13.5 13.5 6 6"/></symbol>
+  <symbol id="i-mining" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><rect x="10" y="10" width="4" height="4" rx=".75"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/></symbol>
+  <symbol id="i-dna" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="2.25"/><circle cx="5.5" cy="17.5" r="2.25"/><circle cx="18.5" cy="17.5" r="2.25"/><path d="M10.9 7.5 6.6 15.5M13.1 7.5l4.3 8M7.75 17.5h8.5"/></symbol>
+  <symbol id="i-security" viewBox="0 0 24 24"><path d="M12 3.5 5 6.25v5.25c0 4.3 2.9 7.7 7 9 4.1-1.3 7-4.7 7-9V6.25Z"/><path d="m9 12 2.1 2.1L15 10.2"/></symbol>
+  <symbol id="i-about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.75h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.75h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.25 4.25"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6A2 2 0 0 0 13.5 4H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.75 4.5L19 7.25"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.25 2.9 19.5h18.2Z"/><path d="M12 10v4.5M12 17h.01"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M13.5 4.5h6v6M19.5 4.5 11 13"/><path d="M17.5 14v4a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V8A1.5 1.5 0 0 1 6 6.5h4"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3.5 8.5A2.5 2.5 0 0 1 6 6h10.5a1.5 1.5 0 0 1 1.5 1.5V9"/><path d="M3.5 8.5v8A2.5 2.5 0 0 0 6 19h12.5a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 18.5 9H6a2.5 2.5 0 0 1-2.5-2.5"/><path d="M16 14h.01"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="3.75"/><path d="m10.75 12.75 9-9M16.5 7l2.75 2.75M13.75 9.75l2 2"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7.5 10 4.5 4.5 4.5-4.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6.25 6.25 11.5 11.5M17.75 6.25l-11.5 11.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.75 12c1.2-2.3 4.4-6 9.25-6s8.05 3.7 9.25 6c-1.2 2.3-4.4 6-9.25 6s-8.05-3.7-9.25-6Z"/><circle cx="12" cy="12" r="2.75"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.5 3.6 5.3 3.6 8.5s-1.2 6-3.6 8.5c-2.4-2.5-3.6-5.3-3.6-8.5s1.2-6 3.6-8.5Z"/></symbol>
+  <symbol id="i-pick" viewBox="0 0 24 24"><path d="M4 9.5C8 5 15 4 20 6.5 15.5 6.6 11.5 8.3 8.5 11.5"/><path d="m11 9 9 9.5-1.5 1.5L9.2 10.8"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 3.25 7.75 4.4v8.7L12 20.75l-7.75-4.4v-8.7Z"/><path d="m4.25 7.65 7.75 4.4 7.75-4.4M12 12.05v8.7"/></symbol>
+  <symbol id="i-coins" viewBox="0 0 24 24"><ellipse cx="9" cy="7" rx="5.5" ry="2.75"/><path d="M3.5 7v4.5c0 1.5 2.5 2.75 5.5 2.75M3.5 11.5V16c0 1.5 2.5 2.75 5.5 2.75"/><ellipse cx="15.5" cy="14" rx="5" ry="2.5"/><path d="M10.5 14v3.5c0 1.4 2.25 2.5 5 2.5s5-1.1 5-2.5V14"/></symbol>
+  <symbol id="i-node" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="6.5" rx="2"/><rect x="3.5" y="13" width="17" height="6.5" rx="2"/><path d="M7.25 7.75h.01M7.25 16.25h.01M11 7.75h5.5M11 16.25h5.5"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="m3.5 6.5 5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2Z"/><path d="M9 4.5v13M15 6.5v13"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12.2V4.5h7.7l9.3 9.3-7.7 7.7Z"/><circle cx="7.75" cy="8.75" r="1.25"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v10.5M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19.5h14"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5Z"/><path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19"/><path d="M9 8.5h6"/></symbol>
+  <!-- icons:website end -->
+  <!-- Icons only the wallet needs, drawn on the same 24 x 24 grid in the same manner. -->
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></symbol>
+  <symbol id="i-receive" viewBox="0 0 24 24"><path d="M17 7 7 17"/><path d="M15.5 17H7V8.5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8"/><path d="M6.6 7a8 8 0 1 0 10.8 0"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 14.5a7.8 7.8 0 1 1-1.9-8.1l2.9 2.7"/><path d="M20.5 4.6v4.6h-4.6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c.8-3.4 3.6-5 7-5s6.2 1.6 7 5"/></symbol>
+</svg>
+
+<div id="shell" hidden>
+  <header class="topbar float" id="topbar">
+    <div class="brand">
+      <img class="brand-mark" src="/assets/brand/qubiqoin-tile-blue.svg" alt="" width="30" height="30">
+      <span class="brand-name">QUBIQOIN <small>Wallet</small></span>
+    </div>
+    <span class="tag net-tag" id="netTag"></span>
+    <button class="tag chip-btn" id="walletChip" type="button" hidden aria-haspopup="dialog" title="Switch wallet">
+      <svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><b id="walletChipName"></b><svg class="ic caret" aria-hidden="true"><use href="#i-chevron"/></svg>
+    </button>
+    <span class="spacer"></span>
+    <button class="pill sync-pill" id="syncPill" type="button" hidden title="Open the DNA tab"><span class="dot"></span><span id="syncText"></span></button>
+    <button class="nav-search" id="cmdBtn" type="button" hidden aria-label="Search and commands" aria-keyshortcuts="Control+K">
+      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span>Search</span><span class="kbd">Ctrl K</span>
+    </button>
+    <button class="btn btn-icon" type="button" data-qbq-theme-toggle aria-label="Switch between light and dark theme" title="Light or dark theme">
+      <svg class="ic" aria-hidden="true"><use href="#i-theme"/></svg>
+    </button>
+    <button class="btn" id="lockBtn" type="button" hidden title="Lock this wallet now">
+      <svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg><span class="lbl">Lock</span>
+    </button>
+    <button class="btn" id="quitBtn" type="button" title="Close the wallet; the miner and the DNA are stopped in order">
+      <svg class="ic" aria-hidden="true"><use href="#i-power"/></svg><span class="lbl">Quit</span>
+    </button>
+  </header>
+
+  <div id="banners" class="banners" aria-live="polite"></div>
+
+  <main id="stage">
+    <section id="prelaunch" class="center-stage" hidden></section>
+    <section id="onboard" class="center-stage" hidden></section>
+    <section id="backup" class="center-stage" hidden></section>
+    <section id="unlock" class="center-stage" hidden></section>
+    <div id="app" class="app" hidden>
+      <nav class="rail-nav" id="rail" aria-label="Wallet sections"></nav>
+      <div class="page" id="page">
+        <div class="pg-head">
+          <div class="pg-head-t"><h1 id="pgTitle" class="t-h2"></h1><p id="pgSub" class="t-small"></p></div>
+          <div class="pg-head-a" id="pgActions"></div>
+        </div>
+        <div id="views"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-backdrop" id="modalBackdrop"></div>
+  <div class="dialog modal-card" id="modalCard">
+    <div class="modal-head"><h2 class="t-h3" id="modalTitle"></h2>
+      <button class="btn btn-ghost btn-icon btn-sm" id="modalClose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-acts" id="modalActs"></div>
+  </div>
+</div>
+
+<div id="switcher" class="pop switcher" hidden role="dialog" aria-label="Wallets"></div>
+<div id="toast" class="toast pop" hidden role="status" aria-live="polite"></div>
+
+<div id="cmdk" class="cmdk" hidden role="dialog" aria-modal="true" aria-label="Search and commands">
+  <div class="cmdk-veil" id="cmdkVeil"></div>
+  <div class="cmdk-panel">
+    <div class="cmdk-in"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="cmdkInput" type="text" autocomplete="off" spellcheck="false" placeholder="Go to a section or run a command" aria-label="Search sections and commands"></div>
+    <div class="cmdk-list" id="cmdkList" role="listbox"></div>
+    <div class="cmdk-foot"><span><span class="kbd">Enter</span> open</span><span><span class="kbd">Esc</span> close</span><span>Nothing typed here leaves this computer</span></div>
+  </div>
+</div>
+
+<script src="/assets/fx.js" defer></script>
+<script type="module" src="/ui/app.js"></script>
+</body>
+</html>

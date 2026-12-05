@@ -1,0 +1,407 @@
+{
+ "what": "Screenshots of the real running QUBIQOIN wallet (release build), taken in headless Microsoft Edge from the wallet's own local server.",
+ "how": "python apps/qubiqoin-wallet/tests/screenshots.py (after e2e_devnet.py)",
+ "data_sources": {
+  "devnet-run": "the state the end-to-end run left on a private Devnet of this computer; test coins without value",
+  "fixture": "the wallet started with --screenshot-fixture: sample words (example-00 ...) stand in for a recovery phrase; no real phrase is on any screenshot",
+  "mainnet (not launched)": "the wallet on mainnet, which has no chain yet"
+ },
+ "screenshots": [
+  {
+   "file": "01-splash-starting-dna-light.png",
+   "screen": "Splash: starting the DNA",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 18089
+  },
+  {
+   "file": "02-unlock-light.png",
+   "screen": "Unlock",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 236536
+  },
+  {
+   "file": "03-overview-light.png",
+   "screen": "Overview",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 356927
+  },
+  {
+   "file": "04-overview-lower-light.png",
+   "screen": "Overview: recent activity, verification, network",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 292427
+  },
+  {
+   "file": "05-mining-stopped-light.png",
+   "screen": "Mining: stopped, device detection, reward stages",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 309938
+  },
+  {
+   "file": "06-mining-running-light.png",
+   "screen": "Mining: running, measured hashrate, shares",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 319087
+  },
+  {
+   "file": "07-mining-rewards-calculator-light.png",
+   "screen": "Mining: reward stages and the calculator",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 304970
+  },
+  {
+   "file": "09-send-recipient-guard-light.png",
+   "screen": "Send: resolved address, guard, coin control",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 357608
+  },
+  {
+   "file": "10-send-review-light.png",
+   "screen": "Send: review (size, fee, inputs, signing time, guard)",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 183162
+  },
+  {
+   "file": "11-send-signing-light.png",
+   "screen": "Send: signing progress",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 197603
+  },
+  {
+   "file": "12-send-interrupted-light.png",
+   "screen": "Send: signing interrupted, nothing sent, recoverable",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 214284
+  },
+  {
+   "file": "13-send-sent-light.png",
+   "screen": "Send: sent",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 181402
+  },
+  {
+   "file": "14-receive-light.png",
+   "screen": "Receive: fresh address, QR, used addresses, mining address",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 256244
+  },
+  {
+   "file": "15-history-light.png",
+   "screen": "History: pending, confirmed, mining payouts",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 288152
+  },
+  {
+   "file": "16-history-detail-light.png",
+   "screen": "History: transaction detail",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 164199
+  },
+  {
+   "file": "17-qid-lookup-available-light.png",
+   "screen": "Q-ID: an available name",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 243892
+  },
+  {
+   "file": "18-dna-full-light.png",
+   "screen": "DNA: Full DNA (default), status, health",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 304443
+  },
+  {
+   "file": "19-dna-map-peers-light.png",
+   "screen": "DNA: map (honest empty state), connected DNA, manual peers",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 235718
+  },
+  {
+   "file": "20-settings-light.png",
+   "screen": "Settings",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 266601
+  },
+  {
+   "file": "21-settings-updates-network-light.png",
+   "screen": "Settings: updates (not available in this build), network",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 224330
+  },
+  {
+   "file": "22-security-light.png",
+   "screen": "Security center",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 275705
+  },
+  {
+   "file": "23-about-light.png",
+   "screen": "About: origin and licences",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 286074
+  },
+  {
+   "file": "24-command-panel-light.png",
+   "screen": "Command panel (Ctrl+K)",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 200239
+  },
+  {
+   "file": "25-wallet-switcher-light.png",
+   "screen": "Wallet switcher",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 284201
+  },
+  {
+   "file": "26-overview-dark.png",
+   "screen": "Overview",
+   "theme": "dark",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 399348
+  },
+  {
+   "file": "27-send-review-dark.png",
+   "screen": "Send: review",
+   "theme": "dark",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 159850
+  },
+  {
+   "file": "28-overview-reduced-effects-dark.png",
+   "screen": "Overview with effects reduced: the still coin, no blur, nothing animated",
+   "theme": "dark",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 300650
+  },
+  {
+   "file": "29-mining-running-dark.png",
+   "screen": "Mining: running",
+   "theme": "dark",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 364819
+  },
+  {
+   "file": "30-security-dark.png",
+   "screen": "Security center",
+   "theme": "dark",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 324514
+  },
+  {
+   "file": "31-dna-switch-to-light-dialog-dark.png",
+   "screen": "DNA: switching to Light DNA, what changes",
+   "theme": "dark",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 180236
+  },
+  {
+   "file": "32-dna-light-dark.png",
+   "screen": "DNA: Light DNA, headers and proofs verified",
+   "theme": "dark",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 348147
+  },
+  {
+   "file": "34-qid-your-names-light.png",
+   "screen": "Q-ID: names of the second wallet (renew, change address, transfer)",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 256692
+  },
+  {
+   "file": "35-overview-narrow-light.png",
+   "screen": "Overview, narrow window",
+   "theme": "light",
+   "size": "430x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 143829
+  },
+  {
+   "file": "38-receive-narrow-dark.png",
+   "screen": "Receive, narrow window",
+   "theme": "dark",
+   "size": "430x860",
+   "data_source": "devnet-run",
+   "date": "2026-12-04",
+   "bytes": 121241
+  },
+  {
+   "file": "40-onboarding-welcome-light.png",
+   "screen": "Onboarding: welcome",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "fixture",
+   "date": "2026-12-04",
+   "bytes": 239847
+  },
+  {
+   "file": "41-onboarding-restore-validation-light.png",
+   "screen": "Onboarding: restore, per-position validation",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "fixture",
+   "date": "2026-12-04",
+   "bytes": 249802
+  },
+  {
+   "file": "42-onboarding-create-weak-password-light.png",
+   "screen": "Onboarding: create, password strength hint",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "fixture",
+   "date": "2026-12-04",
+   "bytes": 231464
+  },
+  {
+   "file": "43-backup-phrase-sample-light.png",
+   "screen": "Backup: the 24 words (SAMPLE words of the fixture mode)",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "fixture",
+   "date": "2026-12-04",
+   "bytes": 333000
+  },
+  {
+   "file": "45-backup-confirm-wrong-light.png",
+   "screen": "Backup: confirming four words, wrong answers marked by position",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "fixture",
+   "date": "2026-12-04",
+   "bytes": 253248
+  },
+  {
+   "file": "46-first-run-dna-light.png",
+   "screen": "First run: the DNA question (inbound connections, UPnP off)",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "fixture",
+   "date": "2026-12-04",
+   "bytes": 281188
+  },
+  {
+   "file": "47-overview-empty-light.png",
+   "screen": "Overview of an empty wallet",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "fixture",
+   "date": "2026-12-04",
+   "bytes": 318277
+  },
+  {
+   "file": "50-security-reveal-sample-light.png",
+   "screen": "Security: the phrase with its countdown (SAMPLE words of the fixture mode)",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "fixture",
+   "date": "2026-12-04",
+   "bytes": 227474
+  },
+  {
+   "file": "60-mainnet-not-launched-light.png",
+   "screen": "Mainnet before launch: the whole window",
+   "theme": "light",
+   "size": "1280x860",
+   "data_source": "mainnet (not launched)",
+   "date": "2026-12-04",
+   "bytes": 278439
+  },
+  {
+   "file": "61-mainnet-not-launched-dark.png",
+   "screen": "Mainnet before launch: the whole window",
+   "theme": "dark",
+   "size": "1280x860",
+   "data_source": "mainnet (not launched)",
+   "date": "2026-12-04",
+   "bytes": 323900
+  }
+ ]
+}

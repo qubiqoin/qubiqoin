@@ -1,0 +1,403 @@
+// Derived from Genoryn Krypton (apps/krypton-wallet/src/assets.rs); see NOTICE.
+
+//! Everything the window loads, embedded into the wallet binary: the shared
+//! design assets (`design/assets`), the wallet's own page (`ui/`), and four
+//! modules of the website, the very same files, read at build time and never
+//! edited here: the mining calculator (`website/shared/calc.js`, so site and
+//! wallet compute the same numbers), the stylised world of the DNA Map
+//! (`worldmap.js`) and the 3D coin with its small WebGL layer (`coin3d.js`,
+//! `gl.js`). The line icons in `ui/index.html` are the website's geometry too
+//! (`website/icons.py`), vendored and checked by a test below.
+//!
+//! Nothing is loaded from the network and nothing is inline: the page works
+//! under a Content-Security-Policy that allows this origin only.
+
+macro_rules! design {
+    ($p:literal) => {
+        (
+            concat!("assets/", $p),
+            include_bytes!(concat!("../../../design/assets/", $p)).as_slice(),
+        )
+    };
+}
+
+macro_rules! ui {
+    ($p:literal) => {
+        (
+            concat!("ui/", $p),
+            include_bytes!(concat!("../ui/", $p)).as_slice(),
+        )
+    };
+}
+
+const FILES: &[(&str, &[u8])] = &[
+    design!("tokens.css"),
+    design!("fx.css"),
+    design!("fx.js"),
+    design!("theme-init.js"),
+    design!("noise.png"),
+    design!("loader/qbq-loader.css"),
+    design!("loader/qbq-loader.js"),
+    design!("brand/qubiqoin-mark.svg"),
+    design!("brand/qubiqoin-mark-blue.svg"),
+    design!("brand/qubiqoin-mark-on-dark.svg"),
+    design!("brand/qubiqoin-mark-on-light.svg"),
+    design!("brand/qubiqoin-tile-blue.svg"),
+    design!("icons/favicon-32.png"),
+    design!("fonts/inter-400.woff2"),
+    design!("fonts/inter-600.woff2"),
+    design!("fonts/inter-latin-ext.woff2"),
+    design!("fonts/inter-cyrillic.woff2"),
+    design!("fonts/space-grotesk-600.woff2"),
+    design!("fonts/space-grotesk-700.woff2"),
+    design!("fonts/space-grotesk-latin-ext.woff2"),
+    design!("fonts/jetbrains-mono-400.woff2"),
+    design!("fonts/jetbrains-mono-latin-ext.woff2"),
+    design!("fonts/jetbrains-mono-cyrillic.woff2"),
+    design!("fonts/Inter-OFL.txt"),
+    design!("fonts/SpaceGrotesk-OFL.txt"),
+    design!("fonts/JetBrainsMono-OFL.txt"),
+    (
+        "assets/calc.js",
+        include_bytes!("../../../website/shared/calc.js").as_slice(),
+    ),
+    // The website's stylised world for the DNA Map, unchanged.
+    (
+        "assets/worldmap.js",
+        include_bytes!("../../../website/shared/worldmap.js").as_slice(),
+    ),
+    // The website's 3D coin and the WebGL layer it stands on, unchanged
+    // (source: website/shared/coin3d.js and website/shared/gl.js). The coin
+    // imports "./gl.js", so both are served from the same directory.
+    (
+        "assets/coin3d.js",
+        include_bytes!("../../../website/shared/coin3d.js").as_slice(),
+    ),
+    (
+        "assets/gl.js",
+        include_bytes!("../../../website/shared/gl.js").as_slice(),
+    ),
+    ui!("index.html"),
+    ui!("app.css"),
+    ui!("app.js"),
+    ui!("views.js"),
+    ui!("qr.js"),
+    ui!("coin.js"),
+];
+
+/// Wallet icon id and the name of the same icon in `website/icons.py`. The
+/// same list is in `tests/sync_icons.py`, which writes the vendored block.
+pub const WEBSITE_ICONS: &[(&str, &str)] = &[
+    ("overview", "layers"),
+    ("history", "clock"),
+    ("qid", "q"),
+    ("mining", "chip"),
+    ("dna", "nodes"),
+    ("security", "shield"),
+    ("about", "info"),
+    ("info", "info"),
+    ("lock", "lock"),
+    ("search", "search"),
+    ("theme", "theme"),
+    ("copy", "copy"),
+    ("check", "check"),
+    ("alert", "warn"),
+    ("external", "external"),
+    ("wallet", "wallet"),
+    ("key", "key"),
+    ("chevron", "caret"),
+    ("x", "close"),
+    ("eye", "eye"),
+    ("globe", "globe"),
+    ("pick", "pickaxe"),
+    ("box", "cube"),
+    ("coins", "coins"),
+    ("node", "node"),
+    ("map", "map"),
+    ("list", "list"),
+    ("tag", "tag"),
+    ("download", "download"),
+    ("book", "book"),
+];
+
+/// The mining calculator exactly as the website ships it.
+pub const CALC_JS: &[u8] = include_bytes!("../../../website/shared/calc.js");
+
+pub fn content_type(path: &str) -> &'static str {
+    match path.rsplit('.').next().unwrap_or("") {
+        "html" => "text/html; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "js" => "text/javascript; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "woff2" => "font/woff2",
+        "txt" => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    }
+}
+
+/// The embedded file at `path` (without a leading slash) and its type.
+pub fn get(path: &str) -> Option<(&'static [u8], &'static str)> {
+    let (name, bytes) = FILES.iter().find(|(p, _)| *p == path)?;
+    Some((bytes, content_type(name)))
+}
+
+pub fn index() -> &'static [u8] {
+    get("ui/index.html").map_or(b"", |(b, _)| b)
+}
+
+/// Every embedded path, for the tests.
+pub fn paths() -> Vec<&'static str> {
+    FILES.iter().map(|(p, _)| *p).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(path: &str) -> String {
+        String::from_utf8(get(path).unwrap().0.to_vec()).unwrap()
+    }
+
+    #[test]
+    fn the_page_and_its_parts_are_embedded() {
+        for p in [
+            "ui/index.html",
+            "ui/app.css",
+            "ui/app.js",
+            "assets/tokens.css",
+            "assets/fx.css",
+            "assets/theme-init.js",
+            "assets/loader/qbq-loader.js",
+            "assets/fonts/inter-400.woff2",
+            "assets/calc.js",
+            "assets/coin3d.js",
+            "assets/gl.js",
+            "ui/coin.js",
+        ] {
+            let (bytes, ct) = get(p).unwrap_or_else(|| panic!("{p} is missing"));
+            assert!(!bytes.is_empty(), "{p}");
+            assert_ne!(ct, "application/octet-stream", "{p}");
+        }
+        assert!(get("ui/../Cargo.toml").is_none());
+        assert!(get("").is_none());
+        assert_eq!(
+            get("assets/calc.js").unwrap().1,
+            "text/javascript; charset=utf-8"
+        );
+    }
+
+    #[test]
+    fn the_wallet_uses_the_same_calculator_file_as_the_website() {
+        let on_disk = std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../website/shared/calc.js"),
+        )
+        .unwrap();
+        assert_eq!(get("assets/calc.js").unwrap().0, on_disk.as_slice());
+        assert_eq!(CALC_JS, on_disk.as_slice());
+        assert!(text("ui/views.js").contains("/assets/calc.js"));
+    }
+
+    fn website(file: &str) -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../website")
+            .join(file);
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    }
+
+    #[test]
+    fn the_coin_is_the_websites_coin_and_stays_off_when_effects_are_reduced() {
+        assert_eq!(text("assets/coin3d.js"), website("shared/coin3d.js"));
+        assert_eq!(text("assets/gl.js"), website("shared/gl.js"));
+        // The module the page loads is the one embedded here, and it finds its
+        // WebGL layer next to itself.
+        let coin = text("ui/coin.js");
+        assert!(coin.contains("import(\"/assets/coin3d.js\")"));
+        assert!(text("assets/coin3d.js").contains("from \"./gl.js\""));
+        // It is loaded only after the three conditions were checked: effects
+        // not reduced in Settings, no reduced motion asked by the system, a
+        // wide window.
+        let load = coin.find("import(\"/assets/coin3d.js\")").unwrap();
+        let before = &coin[..load];
+        for needed in [
+            "data-fx",
+            "prefers-reduced-motion: reduce",
+            "min-width: 760px",
+            "if (quiet())",
+        ] {
+            assert!(before.contains(needed), "coin.js checks {needed} first");
+        }
+        // The website's layer refuses by itself as well.
+        let gl = text("assets/gl.js");
+        assert!(gl.contains("if (!fx.allowed()) return null;"));
+        // Without a drawn frame the static coin stays: the style hides it only
+        // under a slot the module marked.
+        assert!(text("ui/app.css").contains(".emblem:has(.coin-live.is-3d) .coin-static"));
+    }
+
+    #[test]
+    fn the_icons_are_the_websites_icons() {
+        let source = website("icons.py");
+        let html = text("ui/index.html");
+        let begin = html.find("<!-- icons:website begin -->").unwrap();
+        let end = html.find("<!-- icons:website end -->").unwrap();
+        let block = &html[begin..end];
+        assert_eq!(block.matches("<symbol ").count(), WEBSITE_ICONS.len());
+        for (id, name) in WEBSITE_ICONS {
+            // In icons.py:  "name": '<geometry>',
+            let key = format!("    \"{name}\": '");
+            let at = source
+                .find(&key)
+                .unwrap_or_else(|| panic!("website/icons.py has no icon {name}"));
+            let geometry = source[at + key.len()..].split('\'').next().unwrap();
+            let symbol = format!("<symbol id=\"i-{id}\" viewBox=\"0 0 24 24\">{geometry}</symbol>");
+            assert!(
+                block.contains(&symbol),
+                "icon {id} differs from website/icons.py ({name}); run tests/sync_icons.py"
+            );
+        }
+        // Every icon the page asks for exists in the sprite.
+        for file in ["ui/index.html", "ui/app.js", "ui/views.js"] {
+            let t = text(file);
+            for part in t.split("icon(\"").skip(1) {
+                let name = part.split('"').next().unwrap();
+                assert!(
+                    html.contains(&format!("<symbol id=\"i-{name}\"")),
+                    "{file} uses the icon {name}, which is not in the sprite"
+                );
+            }
+            for part in t.split("icon: \"").skip(1) {
+                let name = part.split('"').next().unwrap();
+                assert!(
+                    html.contains(&format!("<symbol id=\"i-{name}\"")),
+                    "{file} uses the icon {name}, which is not in the sprite"
+                );
+            }
+            for part in t.split("href=\"#i-").skip(1) {
+                let name = part.split('"').next().unwrap();
+                assert!(
+                    html.contains(&format!("<symbol id=\"i-{name}\"")),
+                    "{file} uses the icon {name}, which is not in the sprite"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_inline_and_nothing_from_elsewhere() {
+        let html = text("ui/index.html");
+        let lower = html.to_lowercase();
+        // No inline script, no inline style, no event handler attributes.
+        assert!(!lower.contains("<style"), "no <style> element");
+        assert!(!lower.contains(" style="), "no style attribute");
+        for part in lower.split("<script").skip(1) {
+            let tag = part.split('>').next().unwrap_or("");
+            assert!(
+                tag.contains("src="),
+                "every script has a src: <script{tag}>"
+            );
+            let body = part.split_once('>').map_or("", |x| x.1);
+            let inline = body.split("</script>").next().unwrap_or("");
+            assert!(inline.trim().is_empty(), "no inline script body");
+        }
+        for attr in [
+            " onclick=",
+            " onload=",
+            " onerror=",
+            " oninput=",
+            " onchange=",
+            " onkeydown=",
+            " onsubmit=",
+        ] {
+            assert!(!lower.contains(attr), "no {attr} attribute");
+        }
+        assert!(!lower.contains("javascript:"));
+        // Nothing is loaded from another origin.
+        for file in [
+            "ui/index.html",
+            "ui/app.css",
+            "ui/app.js",
+            "ui/views.js",
+            "ui/qr.js",
+            "ui/coin.js",
+            "assets/coin3d.js",
+            "assets/gl.js",
+            "assets/calc.js",
+            "assets/worldmap.js",
+        ] {
+            let t = text(file);
+            for (i, _) in t.match_indices("http") {
+                let rest = &t[i..(i + 60).min(t.len())];
+                if rest.starts_with("http://") || rest.starts_with("https://") {
+                    // The only absolute address in the page is the XML
+                    // namespace of SVG, which is a name and is never fetched.
+                    assert!(
+                        rest.starts_with("http://www.w3.org/"),
+                        "{file} mentions {rest:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn english_only_and_no_emojis() {
+        for file in ["ui/index.html", "ui/app.js", "ui/views.js", "ui/app.css"] {
+            let t = text(file);
+            // Upstream's language machinery is gone.
+            for word in ["GKI18N", "setLanguage", "i18n", "data-i18n", "locale"] {
+                assert!(!t.contains(word), "{file} still has {word}");
+            }
+            for c in t.chars() {
+                let u = c as u32;
+                let emoji = (0x1F000..=0x1FAFF).contains(&u)
+                    || (0x2600..=0x27BF).contains(&u)
+                    || (0xFE00..=0xFE0F).contains(&u);
+                assert!(!emoji, "{file} contains the emoji {c:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_page_never_writes_network_text_as_markup() {
+        // The page has one way to put text into the document: text nodes.
+        // `innerHTML`, `outerHTML`, `insertAdjacentHTML` and `document.write`
+        // are not used anywhere.
+        for file in [
+            "ui/app.js",
+            "ui/views.js",
+            "ui/qr.js",
+            "ui/coin.js",
+            "assets/coin3d.js",
+            "assets/gl.js",
+            "assets/calc.js",
+            "assets/worldmap.js",
+        ] {
+            let t = text(file);
+            for forbidden in [
+                "innerHTML",
+                "outerHTML",
+                "insertAdjacentHTML",
+                "document.write",
+                "eval(",
+                "new Function",
+            ] {
+                assert!(!t.contains(forbidden), "{file} uses {forbidden}");
+            }
+        }
+    }
+
+    #[test]
+    fn unfinished_features_are_not_in_the_page() {
+        let html = text("ui/index.html").to_lowercase();
+        let js = text("ui/views.js").to_lowercase() + &text("ui/app.js").to_lowercase();
+        for phrase in ["coming soon", "data-tab=\"swap\"", "data-tab=\"market\""] {
+            assert!(!html.contains(phrase) && !js.contains(phrase), "{phrase}");
+        }
+        // No fiat value anywhere; the price is said to be forming.
+        for sign in ["usd", "eur", "$ "] {
+            assert!(!js.contains(&format!("\"{sign}")), "{sign}");
+        }
+        assert!(js.contains("price forming"));
+    }
+}
