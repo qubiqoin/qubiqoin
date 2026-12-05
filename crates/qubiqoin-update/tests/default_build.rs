@@ -23,6 +23,8 @@ impl Transport for Eager {
         Ok(Response {
             status: 200,
             location: None,
+            etag: None,
+            last_modified: None,
             body: Box::new(std::io::Cursor::new(vec![0x51; 4096])),
         })
     }

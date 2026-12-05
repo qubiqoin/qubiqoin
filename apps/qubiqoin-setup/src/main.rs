@@ -75,6 +75,8 @@ fn system() -> Box<dyn System> {
         }
         fn unregister(&self) {}
         fn remove_uninstaller_later(&self, _: &Path) {}
+        // `protect_dir`: the default. The installer is a Windows program;
+        // elsewhere it only builds.
     }
     Box::new(Elsewhere)
 }
@@ -128,10 +130,14 @@ fn run_silent(args: &args::Args) -> i32 {
             &p,
         )
     };
-    let line = match &result {
+    let mut line = match &result {
         Ok(()) => format!("ok {}\n", dir.display()),
         Err(e) => format!("error {e:#}\n"),
     };
+    // What did not stop the work and the user should still know.
+    for note in p.notes() {
+        line.push_str(&format!("note {note}\n"));
+    }
     let log = args
         .log
         .clone()

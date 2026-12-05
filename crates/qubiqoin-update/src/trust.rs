@@ -1,19 +1,24 @@
 // Derived from Genoryn Krypton (apps/krypton-wallet/src/update.rs, `RELEASE_KEY_HEX` and `signed_sums`); see NOTICE.
 
-//! The trust root: the one release public key this build accepts.
+//! The trust root: the keys this build accepts.
 //!
 //! There is no function, parameter, environment variable or configuration
-//! file through which a caller can hand the updater a different key. The key
-//! is whatever was compiled in:
+//! file through which a caller can hand the updater a different key. The keys
+//! are whatever was compiled in:
 //!
-//! * the production key, if `release-keys/production.pub` existed at the
-//!   repository root when this crate was built;
+//! * the production keys, if `release-keys/production.pub` existed at the
+//!   repository root when this crate was built: the **release key**, which
+//!   signs manifests; `release-keys/root.pub`, the **root key**, whose only
+//!   use is to replace or revoke the release key ([`crate::rotation`]); and,
+//!   after a rotation, `release-keys/rotation.record` with its signature,
+//!   which proves the epoch of the release key in the build;
 //! * nothing otherwise: [`updates_available`] is false and every check
 //!   returns [`crate::UpdateError::NoTrustRoot`];
-//! * with the `test-trust-root` feature, the public TEST key of
+//! * with the `test-trust-root` feature, the public TEST keys of
 //!   [`crate::testkit`] instead of either. A test trust root refuses mainnet.
 
 use crate::manifest::Network;
+use crate::rotation::{KeyAction, KeyRecord};
 use qubiqoin_crypto::pqdual::{self, KeyBundle};
 
 /// Which release key this build trusts.
@@ -27,10 +32,17 @@ pub enum TrustRootKind {
     TestOnly,
 }
 
-/// A release public key together with what it may be used for.
+/// The compiled-in keys together with what they may be used for.
 #[derive(Clone, Debug)]
 pub(crate) struct TrustRoot {
+    /// The release key: verifies manifests.
     key: KeyBundle,
+    /// The epoch of `key`: 0, or the epoch of the key record that introduced
+    /// it. Key records at or below this epoch are ignored.
+    epoch: u64,
+    /// The root key: verifies key records. Without one, no key record is
+    /// ever accepted and none is asked for.
+    root: Option<KeyBundle>,
     kind: TrustRootKind,
 }
 
@@ -40,16 +52,21 @@ impl TrustRoot {
     pub(crate) fn test_only() -> Self {
         Self {
             key: crate::testkit::test_only_public_key(),
+            epoch: 0,
+            root: Some(crate::testkit::test_only_root_public_key()),
             kind: TrustRootKind::TestOnly,
         }
     }
 
-    /// A trust root for an arbitrary key, marked TEST. Unit tests use it to
-    /// show that a signature by one key is not accepted under another.
+    /// A trust root for arbitrary keys, marked TEST. Unit tests use it to
+    /// show that a signature by one key is not accepted under another, and to
+    /// stand for a later build whose compiled-in key has a higher epoch.
     #[cfg(test)]
-    pub(crate) fn test_only_with_key(key: KeyBundle) -> Self {
+    pub(crate) fn test_only_with(key: KeyBundle, epoch: u64, root: Option<KeyBundle>) -> Self {
         Self {
             key,
+            epoch,
+            root,
             kind: TrustRootKind::TestOnly,
         }
     }
@@ -64,9 +81,19 @@ impl TrustRoot {
         !(self.kind == TrustRootKind::TestOnly && network == Network::Mainnet)
     }
 
-    /// Both signature components over the exact manifest bytes.
-    pub(crate) fn verify(&self, manifest: &[u8], signature: &[u8]) -> bool {
-        verify_detached(&self.key, manifest, signature)
+    /// The compiled-in release key.
+    pub(crate) fn release_key(&self) -> &KeyBundle {
+        &self.key
+    }
+
+    /// The epoch of the compiled-in release key.
+    pub(crate) fn epoch(&self) -> u64 {
+        self.epoch
+    }
+
+    /// The root key, if the build has one.
+    pub(crate) fn root_key(&self) -> Option<&KeyBundle> {
+        self.root.as_ref()
     }
 
     pub(crate) fn fingerprint(&self) -> String {
@@ -74,15 +101,60 @@ impl TrustRoot {
     }
 }
 
+/// Puts a production trust root together from the files the build script
+/// embedded. `None` whenever anything about them is not exactly right: a
+/// build never trusts half of what it was given.
+///
+/// * `bundle`: the release key bundle;
+/// * `root`: the root key bundle, or empty;
+/// * `record`, `signature`: the newest key record and the root key's
+///   signature over it, or both empty. A record must be a replacement that
+///   names exactly `bundle`, and its signature must verify under `root`.
+#[cfg_attr(not(any(test, qubiqoin_production_trust_root)), allow(dead_code))]
+fn assemble(bundle: &[u8], root: &[u8], record: &[u8], signature: &[u8]) -> Option<TrustRoot> {
+    let key = KeyBundle::from_bytes(bundle).ok()?;
+    let root = match root {
+        [] => None,
+        bytes => Some(KeyBundle::from_bytes(bytes).ok()?),
+    };
+    // One key must never hold both roles: stealing it would defeat rotation.
+    if root.as_ref() == Some(&key) {
+        return None;
+    }
+    let epoch = match (record, signature) {
+        ([], []) => 0,
+        (record, signature) => {
+            if !verify_detached(root.as_ref()?, record, signature) {
+                return None;
+            }
+            let record = KeyRecord::parse(record).ok()?;
+            match &record.action {
+                KeyAction::Replace(named) if *named == key => record.epoch,
+                _ => return None,
+            }
+        }
+    };
+    Some(TrustRoot {
+        key,
+        epoch,
+        root,
+        kind: TrustRootKind::Production,
+    })
+}
+
 fn production() -> Option<TrustRoot> {
     #[cfg(qubiqoin_production_trust_root)]
     {
         static BUNDLE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/production.bundle"));
-        // A key that does not parse leaves the build without a trust root.
-        KeyBundle::from_bytes(BUNDLE).ok().map(|key| TrustRoot {
-            key,
-            kind: TrustRootKind::Production,
-        })
+        static ROOT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/root.bundle"));
+        static RECORD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rotation.record"));
+        static SIGNATURE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rotation.record.sig"));
+        // Verifying the embedded key record costs two signature checks; once
+        // per process is enough.
+        static ROOT_OF_TRUST: std::sync::OnceLock<Option<TrustRoot>> = std::sync::OnceLock::new();
+        ROOT_OF_TRUST
+            .get_or_init(|| assemble(BUNDLE, ROOT, RECORD, SIGNATURE))
+            .clone()
     }
     #[cfg(not(qubiqoin_production_trust_root))]
     {
@@ -94,7 +166,7 @@ fn production() -> Option<TrustRoot> {
 pub(crate) fn built_in() -> Option<TrustRoot> {
     #[cfg(feature = "test-trust-root")]
     {
-        // The feature replaces the production key; it never adds to it.
+        // The feature replaces the production keys; it never adds to them.
         let _ = production;
         Some(TrustRoot::test_only())
     }
@@ -127,17 +199,31 @@ pub fn trust_root_fingerprint() -> Option<String> {
     built_in().map(|t| t.fingerprint())
 }
 
-/// The public fingerprint of a release key: SHA3-256 of the 2657-byte key
-/// bundle, in lower-case hexadecimal.
+/// Fingerprint of the compiled-in root key, for display next to the
+/// fingerprint the project publishes. `None` when the build has no root key:
+/// such a build can never follow a key rotation.
+pub fn root_key_fingerprint() -> Option<String> {
+    built_in().and_then(|t| t.root_key().map(fingerprint))
+}
+
+/// The epoch of the compiled-in release key: 0 for the first release key,
+/// otherwise the epoch of the key record that introduced it.
+pub fn trust_root_epoch() -> Option<u64> {
+    built_in().map(|t| t.epoch())
+}
+
+/// The public fingerprint of a release key or root key: SHA3-256 of the
+/// 2657-byte key bundle, in lower-case hexadecimal.
 pub fn fingerprint(key: &KeyBundle) -> String {
     hex::encode(crate::digest::sha3_256(&key.to_bytes()))
 }
 
-/// Verifies a detached release signature (`ml_sig || slh_sig`,
+/// Verifies a detached PQ-DUAL signature (`ml_sig || slh_sig`,
 /// [`pqdual::RELEASE_SIG_LEN`] bytes) over `message` with an explicit key.
 /// True only if the ML-DSA-87 **and** the SLH-DSA-SHAKE-256s component both
 /// verify. This is a tool for `qubiqoin-release` and for tests; the updater
-/// itself only ever uses the compiled-in key.
+/// itself only ever uses the compiled-in keys and keys the compiled-in root
+/// key has signed.
 pub fn verify_detached(key: &KeyBundle, message: &[u8], signature: &[u8]) -> bool {
     signature.len() == pqdual::RELEASE_SIG_LEN && pqdual::verify_release(key, message, signature)
 }
@@ -170,12 +256,17 @@ mod tests {
     use super::*;
     use crate::testkit;
 
+    fn repository_file(name: &str) -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../release-keys")
+            .join(name)
+    }
+
     #[test]
     fn the_build_matches_the_key_file() {
-        // If this fails after the production key was added, the build script
-        // output is stale: run `cargo clean -p qubiqoin-update`.
-        let key_file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../release-keys/production.pub");
+        // If this fails after a key file was added or changed, the build
+        // script output is stale: run `cargo clean -p qubiqoin-update`.
+        let key_file = repository_file("production.pub");
         let embedded = production().is_some();
         assert_eq!(
             embedded,
@@ -191,10 +282,28 @@ mod tests {
                 root.fingerprint(),
                 fingerprint(&parse_public_key_text(&text).unwrap())
             );
-            // The production key is never one of the public test keys.
-            assert_ne!(
-                root.fingerprint(),
-                fingerprint(&testkit::test_only_public_key())
+            // The production keys are never the public test keys.
+            let test_keys = [
+                fingerprint(&testkit::test_only_public_key()),
+                fingerprint(&testkit::test_only_other_public_key()),
+                fingerprint(&testkit::test_only_root_public_key()),
+            ];
+            assert!(!test_keys.contains(&root.fingerprint()));
+            // The root key and the rotation record follow their files too.
+            let root_file = repository_file("root.pub");
+            assert_eq!(root.root_key().is_some(), root_file.is_file());
+            if let Some(root_key) = root.root_key() {
+                let text = std::fs::read_to_string(&root_file).unwrap();
+                assert_eq!(
+                    fingerprint(root_key),
+                    fingerprint(&parse_public_key_text(&text).unwrap())
+                );
+                assert!(!test_keys.contains(&fingerprint(root_key)));
+                assert_ne!(fingerprint(root_key), root.fingerprint());
+            }
+            assert_eq!(
+                root.epoch() > 0,
+                repository_file("rotation.record").is_file()
             );
         }
     }
@@ -211,10 +320,16 @@ mod tests {
                 trust_root_fingerprint().unwrap(),
                 fingerprint(&testkit::test_only_public_key())
             );
+            assert_eq!(
+                root_key_fingerprint().unwrap(),
+                fingerprint(&testkit::test_only_root_public_key())
+            );
+            assert_eq!(trust_root_epoch(), Some(0));
         } else {
             assert_ne!(trust_root_kind(), TrustRootKind::TestOnly);
             assert_eq!(updates_available(), production().is_some());
             assert_eq!(trust_root_fingerprint().is_some(), production().is_some());
+            assert_eq!(trust_root_epoch().is_some(), production().is_some());
         }
     }
 
@@ -225,6 +340,72 @@ mod tests {
         assert!(!root.permits(Network::Mainnet));
         assert!(root.permits(Network::Testnet));
         assert!(root.permits(Network::Devnet));
+        assert_ne!(
+            fingerprint(root.release_key()),
+            fingerprint(root.root_key().unwrap())
+        );
+    }
+
+    /// What a production build does with the files of `release-keys/`,
+    /// shown with the public TEST keys standing in for them.
+    #[test]
+    fn a_production_trust_root_is_all_or_nothing() {
+        let release = testkit::test_only_public_key().to_bytes();
+        let next = testkit::test_only_other_public_key();
+        let root = testkit::test_only_root_public_key().to_bytes();
+
+        // Release key alone: epoch 0, no rotation possible.
+        let alone = assemble(&release, &[], &[], &[]).unwrap();
+        assert_eq!(alone.kind(), TrustRootKind::Production);
+        assert_eq!((alone.epoch(), alone.root_key().is_some()), (0, false));
+        assert!(alone.permits(Network::Mainnet));
+        // With the root key.
+        let both = assemble(&release, &root, &[], &[]).unwrap();
+        assert_eq!((both.epoch(), both.root_key().is_some()), (0, true));
+        // The same key in both roles, or a damaged key: nothing.
+        assert!(assemble(&release, &release, &[], &[]).is_none());
+        assert!(assemble(&release[1..], &root, &[], &[]).is_none());
+        assert!(assemble(&release, &root[1..], &[], &[]).is_none());
+        assert!(assemble(&[], &root, &[], &[]).is_none());
+
+        // After a rotation the build carries the next key and the record
+        // that introduced it.
+        let record = KeyRecord {
+            epoch: 4,
+            created: 1_800_000_000,
+            action: KeyAction::Replace(next.clone()),
+        }
+        .encode()
+        .unwrap();
+        let signature = testkit::sign_key_record_with_test_only_root_key(&record);
+        let rotated = assemble(&next.to_bytes(), &root, &record, &signature).unwrap();
+        assert_eq!(rotated.epoch(), 4);
+        assert_eq!(rotated.release_key(), &next);
+        // The record names another key than the one in the build.
+        assert!(assemble(&release, &root, &record, &signature).is_none());
+        // No root key to check it with, a missing or damaged signature, a
+        // signature by the release key, a changed record.
+        assert!(assemble(&next.to_bytes(), &[], &record, &signature).is_none());
+        assert!(assemble(&next.to_bytes(), &root, &record, &[]).is_none());
+        assert!(assemble(&next.to_bytes(), &root, &[], &signature).is_none());
+        let mut damaged = signature.clone();
+        damaged[100] ^= 1;
+        assert!(assemble(&next.to_bytes(), &root, &record, &damaged).is_none());
+        let by_release_key = testkit::sign_with_test_only_key(&record);
+        assert!(assemble(&next.to_bytes(), &root, &record, &by_release_key).is_none());
+        let mut changed = record.clone();
+        changed[19] = 5;
+        assert!(assemble(&next.to_bytes(), &root, &changed, &signature).is_none());
+        // A revocation cannot be compiled in as the state of a release key.
+        let revoke = KeyRecord {
+            epoch: 5,
+            created: 1_800_000_000,
+            action: KeyAction::Revoke,
+        }
+        .encode()
+        .unwrap();
+        let revoke_signature = testkit::sign_key_record_with_test_only_root_key(&revoke);
+        assert!(assemble(&next.to_bytes(), &root, &revoke, &revoke_signature).is_none());
     }
 
     #[test]

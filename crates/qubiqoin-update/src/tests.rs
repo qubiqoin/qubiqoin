@@ -9,13 +9,15 @@ use crate::digest;
 use crate::download::DownloadRejection;
 use crate::fetch::FetchError;
 use crate::manifest::{
-    Asset, MAX_MANIFEST_LEN, Manifest, ManifestError, NameError, Network, Platform,
+    Asset, DEFAULT_LIFETIME, MAX_MANIFEST_LEN, Manifest, ManifestError, NameError, Network,
+    Platform,
 };
 use crate::policy::UpdatePolicy;
 use crate::source::{Source, manifest_asset_name, signature_asset_name};
 use crate::state::{Accepted, FileSequenceStore, MemorySequenceStore, SequenceStore};
 use crate::testkit::{
-    MemoryTransport, Route, TEST_ONLY_OTHER_SEED, TEST_ONLY_RELEASE_SEED, test_only_public_key,
+    MemoryTransport, Route, TEST_ONLY_OTHER_SEED, TEST_ONLY_RELEASE_SEED, TestClock,
+    test_only_public_key,
 };
 use crate::trust::TrustRoot;
 use crate::version::Version;
@@ -24,34 +26,41 @@ use qubiqoin_crypto::pqdual::{self, ML_SIG_LEN, RELEASE_SIG_LEN, SecretBundle};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-const GITHUB_LIST: &str = "https://api.github.com/repos/qubiqoin/qubiqoin/releases?per_page=5";
-const WINDOWS: Platform = Platform::WindowsX64Setup;
+pub(crate) const GITHUB_LIST: &str =
+    "https://api.github.com/repos/qubiqoin/qubiqoin/releases?per_page=5";
+pub(crate) const WINDOWS: Platform = Platform::WindowsX64Setup;
+/// Issue time of the manifest with sequence 0 in these tests.
+pub(crate) const ISSUED: u64 = 1_800_000_000;
+/// What the clock of a test wallet shows unless a test sets it: one day
+/// after the manifests were issued, well inside their lifetime of 30 days.
+pub(crate) const NOW: u64 = ISSUED + 86_400;
 
-fn v(text: &str) -> Version {
+pub(crate) fn v(text: &str) -> Version {
     Version::parse(text).unwrap()
 }
 
 /// Signs `bytes` with the TEST key derived from `seed`, once per distinct input.
-fn sign_with(seed: &'static [u8; pqdual::SEED_LEN], bytes: &[u8]) -> Vec<u8> {
-    type Cache = Mutex<HashMap<(u8, Vec<u8>), Arc<OnceLock<Vec<u8>>>>>;
+pub(crate) fn sign_with(seed: &'static [u8; pqdual::SEED_LEN], bytes: &[u8]) -> Vec<u8> {
+    type Cache = Mutex<HashMap<([u8; 2], Vec<u8>), Arc<OnceLock<Vec<u8>>>>>;
     static CACHE: OnceLock<Cache> = OnceLock::new();
-    // The two TEST seeds differ in byte 19 ("release" / "second ").
+    // The TEST seeds differ in bytes 19 and 20 ("re" of release, "se" of
+    // second, "ro" of root).
     let slot = CACHE
         .get_or_init(Default::default)
         .lock()
         .unwrap()
-        .entry((seed[19], bytes.to_vec()))
+        .entry(([seed[19], seed[20]], bytes.to_vec()))
         .or_default()
         .clone();
     slot.get_or_init(|| pqdual::sign_release(&SecretBundle::from_seed(seed), bytes))
         .clone()
 }
 
-fn sign(bytes: &[u8]) -> Vec<u8> {
+pub(crate) fn sign(bytes: &[u8]) -> Vec<u8> {
     sign_with(&TEST_ONLY_RELEASE_SEED, bytes)
 }
 
-fn asset_name(version: &str, platform: Platform) -> String {
+pub(crate) fn asset_name(version: &str, platform: Platform) -> String {
     match platform {
         Platform::WindowsX64Setup => format!("QUBIQOIN-{version}-windows-x64-setup.exe"),
         Platform::WindowsX64Portable => format!("QUBIQOIN-{version}-windows-x64-portable.zip"),
@@ -61,13 +70,13 @@ fn asset_name(version: &str, platform: Platform) -> String {
     }
 }
 
-fn asset_bytes(version: &str, platform: Platform) -> Vec<u8> {
+pub(crate) fn asset_bytes(version: &str, platform: Platform) -> Vec<u8> {
     format!("QUBIQOIN {version} for {platform}: test payload, not a program.\n")
         .repeat(300)
         .into_bytes()
 }
 
-fn asset(version: &str, platform: Platform) -> Asset {
+pub(crate) fn asset(version: &str, platform: Platform) -> Asset {
     let d = digest::of_bytes(&asset_bytes(version, platform));
     Asset {
         platform,
@@ -78,14 +87,16 @@ fn asset(version: &str, platform: Platform) -> Asset {
     }
 }
 
-/// A testnet release with a Windows installer and a Linux archive.
-fn manifest(version: &str, sequence: u64) -> Manifest {
+/// A testnet release with a Windows installer and a Linux archive, issued
+/// `sequence` seconds after [`ISSUED`] for 30 days.
+pub(crate) fn manifest(version: &str, sequence: u64) -> Manifest {
     Manifest {
         network: Network::Testnet,
         version: v(version),
         min_supported: v("1.0.0"),
         sequence,
-        created: 1_800_000_000 + sequence,
+        created: ISSUED + sequence,
+        lifetime: DEFAULT_LIFETIME,
         mandatory: false,
         notes_url: format!("https://qubiqoin.org/releases/{version}"),
         assets: vec![
@@ -96,55 +107,66 @@ fn manifest(version: &str, sequence: u64) -> Manifest {
 }
 
 /// `(manifest bytes, signature by the TEST release key)`.
-fn signed(m: &Manifest) -> (Vec<u8>, Vec<u8>) {
+pub(crate) fn signed(m: &Manifest) -> (Vec<u8>, Vec<u8>) {
     let bytes = m.encode().unwrap();
     let signature = sign(&bytes);
     (bytes, signature)
 }
 
 /// The two releases most tests use: 1.1.0 (sequence 2) and 1.2.0 (sequence 3).
-fn release_1_1() -> (Manifest, Vec<u8>, Vec<u8>) {
+pub(crate) fn release_1_1() -> (Manifest, Vec<u8>, Vec<u8>) {
     let m = manifest("1.1.0", 2);
     let (bytes, signature) = signed(&m);
     (m, bytes, signature)
 }
 
-fn release_1_2() -> (Manifest, Vec<u8>, Vec<u8>) {
+pub(crate) fn release_1_2() -> (Manifest, Vec<u8>, Vec<u8>) {
     let m = manifest("1.2.0", 3);
     let (bytes, signature) = signed(&m);
     (m, bytes, signature)
 }
 
-fn mirror_manifest_url(network: Network) -> String {
+pub(crate) fn mirror_manifest_url(network: Network) -> String {
     format!("https://updates.qubiqoin.org/{network}/latest.manifest")
 }
 
-fn github_manifest_url(version: &str, network: Network) -> String {
+pub(crate) fn github_manifest_url(version: &str, network: Network) -> String {
     format!(
         "https://github.com/qubiqoin/qubiqoin/releases/download/v{version}/{}",
         manifest_asset_name(network)
     )
 }
 
-/// A network and a wallet's stored state.
-struct World {
-    transport: MemoryTransport,
-    store: MemorySequenceStore,
+/// A network, a wallet's stored state and its clock.
+pub(crate) struct World {
+    pub(crate) transport: MemoryTransport,
+    pub(crate) store: MemorySequenceStore,
+    pub(crate) clock: TestClock,
 }
 
 impl World {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             transport: MemoryTransport::new(),
             store: MemorySequenceStore::default(),
+            clock: TestClock::at(NOW),
         }
     }
 
-    fn updater(&self) -> Updater<&MemoryTransport, &MemorySequenceStore> {
-        Updater::with_trust_root(Some(TrustRoot::test_only()), &self.transport, &self.store)
+    pub(crate) fn updater(&self) -> Updater<&MemoryTransport, &MemorySequenceStore> {
+        self.updater_trusting(TrustRoot::test_only())
     }
 
-    fn mirror(&self, network: Network, manifest: &[u8], signature: &[u8]) {
+    /// A wallet of this world whose build has another trust root.
+    pub(crate) fn updater_trusting(
+        &self,
+        trust: TrustRoot,
+    ) -> Updater<&MemoryTransport, &MemorySequenceStore> {
+        Updater::with_trust_root(Some(trust), &self.transport, &self.store)
+            .with_test_only_clock(self.clock.clone())
+    }
+
+    pub(crate) fn mirror(&self, network: Network, manifest: &[u8], signature: &[u8]) {
         let url = mirror_manifest_url(network);
         self.transport.route(&url, Route::Body(manifest.to_vec()));
         self.transport
@@ -152,7 +174,7 @@ impl World {
     }
 
     /// Publishes releases on GitHub, newest first: `(version, manifest, signature)`.
-    fn github(&self, network: Network, releases: &[(&str, &[u8], &[u8])]) {
+    pub(crate) fn github(&self, network: Network, releases: &[(&str, &[u8], &[u8])]) {
         let list: Vec<_> = releases
             .iter()
             .map(|(version, _, _)| {
@@ -179,7 +201,7 @@ impl World {
     }
 
     /// Serves the true files of `m` from `source`.
-    fn assets(&self, source: Source, m: &Manifest) {
+    pub(crate) fn assets(&self, source: Source, m: &Manifest) {
         for a in &m.assets {
             self.transport.route(
                 &source.asset_url(m.network, &m.version, &a.name).to_string(),
@@ -188,13 +210,13 @@ impl World {
         }
     }
 
-    fn report(&self, current: &str) -> crate::CheckReport {
+    pub(crate) fn report(&self, current: &str) -> crate::CheckReport {
         self.updater()
             .check_detailed(&v(current), Network::Testnet, WINDOWS, &Source::defaults())
             .unwrap()
     }
 
-    fn reasons(&self, current: &str) -> Vec<(Source, Rejection)> {
+    pub(crate) fn reasons(&self, current: &str) -> Vec<(Source, Rejection)> {
         let report = self.report(current);
         assert!(report.release.is_none(), "nothing must be accepted");
         report
@@ -206,7 +228,7 @@ impl World {
 
     /// The single reason the mirror's manifest was turned down, with GitHub
     /// offering nothing.
-    fn mirror_reason(&self, current: &str) -> Rejection {
+    pub(crate) fn mirror_reason(&self, current: &str) -> Rejection {
         let reasons = self.reasons(current);
         assert_eq!(reasons.len(), 2, "{reasons:?}");
         assert_eq!(
@@ -235,6 +257,11 @@ fn valid_release_accepted() {
     assert_eq!(release.network(), Network::Testnet);
     assert_eq!(release.sequence(), 2);
     assert_eq!(release.created(), 1_800_000_002);
+    assert_eq!(
+        release.expires(),
+        1_800_000_002 + u64::from(DEFAULT_LIFETIME)
+    );
+    assert_eq!(release.key_epoch(), 0);
     assert!(!release.mandatory());
     assert_eq!(release.notes_url(), "https://qubiqoin.org/releases/1.1.0");
     assert_eq!(
@@ -361,11 +388,7 @@ fn signature_by_a_different_key_rejected() {
     // other key.
     let (_, _, ours) = release_1_1();
     world.mirror(Network::Testnet, &bytes, &ours);
-    let other_wallet = Updater::with_trust_root(
-        Some(TrustRoot::test_only_with_key(other_key)),
-        &world.transport,
-        &world.store,
-    );
+    let other_wallet = world.updater_trusting(TrustRoot::test_only_with(other_key, 0, None));
     let report = other_wallet
         .check_detailed(&v("1.0.0"), Network::Testnet, WINDOWS, &[Source::Mirror])
         .unwrap();
@@ -378,7 +401,8 @@ fn signature_by_a_different_key_rejected() {
 fn manifest_altered_by_one_byte_rejected() {
     let (_, bytes, signature) = release_1_1();
     // One bit in the magic, the format, the project, the network, the version,
-    // the sequence, the mandatory flag, an asset name, an asset hash, the last byte.
+    // the sequence, the issue time, the lifetime, the mandatory flag, an asset
+    // name, an asset hash, the last byte.
     let name_at = bytes
         .windows(8)
         .position(|w| w == b"QUBIQOIN")
@@ -390,7 +414,9 @@ fn manifest_altered_by_one_byte_rejected() {
         19,
         21,
         32,
+        40,
         48,
+        52,
         name_at,
         bytes.len() - 40,
         bytes.len() - 1,
@@ -444,7 +470,9 @@ fn older_version_rejected() {
         );
     }
     assert_eq!(world.report("1.2.0").signed_manifests, 1);
-    assert_eq!(world.store.load().unwrap(), Accepted::default());
+    // It was seen under a valid signature, so it is remembered, although the
+    // wallet has no use for it.
+    assert_eq!(world.store.load().unwrap().sequence, 2);
 }
 
 #[test]
@@ -491,13 +519,15 @@ fn prerelease_rules() {
             offered: v("1.3.0-rc.1")
         }
     );
-    // A pre-release is older than its own final release.
+    // A wallet on the final release is not on the beta channel either.
     assert_eq!(
         world.mirror_reason("1.3.0"),
-        Rejection::NotNewer {
+        Rejection::PrereleaseNotOffered {
             offered: v("1.3.0-rc.1")
         }
     );
+    // To a wallet on the beta channel, a pre-release is not newer than
+    // itself or a later pre-release.
     assert_eq!(
         world.mirror_reason("1.3.0-rc.1"),
         Rejection::NotNewer {
@@ -604,6 +634,7 @@ fn the_sequence_record_survives_a_restart() {
     let world = World {
         transport: transport.clone(),
         store: MemorySequenceStore::default(),
+        clock: TestClock::at(NOW),
     };
     let (_, new_bytes, new_signature) = release_1_2();
     let (_, old_bytes, old_signature) = release_1_1();
@@ -614,6 +645,7 @@ fn the_sequence_record_survives_a_restart() {
             &transport,
             FileSequenceStore::new(&path),
         )
+        .with_test_only_clock(TestClock::at(NOW))
         .check_detailed(&v(current), Network::Testnet, WINDOWS, &[Source::Mirror])
     };
     world.mirror(Network::Testnet, &new_bytes, &new_signature);
@@ -631,9 +663,10 @@ fn the_sequence_record_survives_a_restart() {
     // A damaged record stops updates instead of resetting the protection.
     std::fs::write(&path, "garbage").unwrap();
     assert!(matches!(check("1.0.0"), Err(UpdateError::State(_))));
+    // Each check asked for the manifest, its signature and a key record.
     assert_eq!(
         transport.requests().len(),
-        4,
+        6,
         "no request after the state error"
     );
 }
@@ -648,8 +681,8 @@ fn wrong_network_rejected() {
         let world = World::new();
         world.mirror(network, &bytes, &signature);
         world.github(network, &[("1.1.0", &bytes, &signature)]);
-        let trust = TrustRoot::test_only_with_key(test_only_public_key());
-        let updater = Updater::with_trust_root(Some(trust), &world.transport, &world.store);
+        let trust = TrustRoot::test_only_with(test_only_public_key(), 0, None);
+        let updater = world.updater_trusting(trust);
         if network == Network::Mainnet {
             // The TEST key is not even consulted for mainnet.
             assert_eq!(
@@ -697,14 +730,19 @@ fn wrong_project_id_rejected() {
 #[test]
 fn unsupported_manifest_format_rejected() {
     let (_, mut bytes, _) = release_1_1();
-    bytes[8] = 2;
-    let signature = sign(&bytes);
-    let world = World::new();
-    world.mirror(Network::Testnet, &bytes, &signature);
-    assert_eq!(
-        world.mirror_reason("1.0.0"),
-        Rejection::Malformed(ManifestError::UnsupportedFormat(2))
-    );
+    // A later format, the one that had no product and channel, and the one
+    // that had no lifetime.
+    for format in [4u8, 2, 1] {
+        bytes[8] = format;
+        let signature = sign(&bytes);
+        let world = World::new();
+        world.mirror(Network::Testnet, &bytes, &signature);
+        assert_eq!(
+            world.mirror_reason("1.0.0"),
+            Rejection::Malformed(ManifestError::UnsupportedFormat(format.into()))
+        );
+        assert_eq!(world.store.load().unwrap(), Accepted::default());
+    }
 }
 
 #[test]
@@ -725,8 +763,9 @@ fn asset_for_another_platform_not_offered() {
         assert!(report.release.is_none(), "{platform}");
         assert_eq!(report.rejections[0].reason, Rejection::NoAssetForPlatform);
     }
-    // Refusing it did not use up the sequence number.
-    assert_eq!(world.store.load().unwrap(), Accepted::default());
+    // The manifest was seen and is remembered; the very same manifest stays
+    // acceptable for a wallet it has a file for.
+    assert_eq!(world.store.load().unwrap().sequence, 2);
     let release = world.report("1.0.0").release.unwrap();
     assert_eq!(release.asset().platform, WINDOWS);
 }
@@ -770,7 +809,17 @@ fn a_stale_source_does_not_hide_a_newer_release() {
     let report = world.report("1.0.0");
     assert_eq!(report.release.unwrap().version(), &v("1.2.0"));
     assert_eq!(report.signed_manifests, 2);
-    assert!(report.rejections.is_empty());
+    // The older one is superseded by what the same check saw.
+    assert_eq!(
+        report.rejections,
+        [crate::SourceRejection {
+            source: Source::GitHubReleases,
+            reason: Rejection::SequenceNotNewer {
+                offered: 2,
+                accepted: 3
+            },
+        }]
+    );
     // The other way round.
     let world = World::new();
     world.github(Network::Testnet, &[("1.2.0", &new_bytes, &new_signature)]);
@@ -779,8 +828,7 @@ fn a_stale_source_does_not_hide_a_newer_release() {
         world.report("1.0.0").release.unwrap().version(),
         &v("1.2.0")
     );
-    // The older one is older than the running version: it is turned down and
-    // the newer one is still found.
+    // The same for a wallet that already runs the older one.
     let world = World::new();
     world.github(Network::Testnet, &[("1.1.0", &old_bytes, &old_signature)]);
     world.mirror(Network::Testnet, &new_bytes, &new_signature);
@@ -788,8 +836,9 @@ fn a_stale_source_does_not_hide_a_newer_release() {
     assert_eq!(report.release.unwrap().version(), &v("1.2.0"));
     assert_eq!(
         report.rejections[0].reason,
-        Rejection::NotNewer {
-            offered: v("1.1.0")
+        Rejection::SequenceNotNewer {
+            offered: 2,
+            accepted: 3
         }
     );
     // GitHub lists an older release first and the newer one second.
@@ -1116,9 +1165,19 @@ fn download_verifies_and_returns_the_signed_file() {
     assert_eq!(private_name.len(), 32);
     assert!(private_name.bytes().all(|b| b.is_ascii_hexdigit()));
     assert_eq!(std::fs::read_dir(private).unwrap().count(), 1);
-    // A second download gets a different directory; nothing is overwritten.
+    // The file is held open, verified through that handle, for the start.
+    let held = file.hold().unwrap();
+    assert_eq!(held.path(), file.path());
+    assert_eq!(held.file().metadata().unwrap().len(), want.len() as u64);
+    drop(held);
+    // A second download gets a different directory, and the first download
+    // is removed: one copy at most (audit finding QBQ-S-11).
     let second = world.updater().download(&release, &dest).unwrap();
     assert_ne!(second.path(), file.path());
+    assert!(!file.path().exists() && !private.exists());
+    assert_eq!(std::fs::read_dir(&dest).unwrap().count(), 1);
+    assert!(matches!(file.hold(), Err(UpdateError::Io(_))));
+    let file = second;
     // GitHub answered 404 first; the mirror delivered.
     assert!(world.transport.requests().contains(
         &"https://github.com/qubiqoin/qubiqoin/releases/download/v1.1.0/QUBIQOIN-1.1.0-windows-x64-setup.exe"
@@ -1131,10 +1190,128 @@ fn download_verifies_and_returns_the_signed_file() {
     tampered[10] ^= 1;
     std::fs::write(file.path(), &tampered).unwrap();
     assert_eq!(file.reverify(), Err(UpdateError::ChangedOnDisk));
+    assert!(matches!(file.hold(), Err(UpdateError::ChangedOnDisk)));
     std::fs::write(file.path(), &want[..want.len() - 1]).unwrap();
     assert_eq!(file.reverify(), Err(UpdateError::ChangedOnDisk));
+    assert!(matches!(file.hold(), Err(UpdateError::ChangedOnDisk)));
     std::fs::remove_file(file.path()).unwrap();
     assert!(matches!(file.reverify(), Err(UpdateError::Io(_))));
+    assert!(matches!(file.hold(), Err(UpdateError::Io(_))));
+    // A directory in the place of the file is not a file.
+    std::fs::create_dir(file.path()).unwrap();
+    assert!(file.hold().is_err());
+}
+
+/// Between the last verification and the start of the installer the file
+/// cannot change: while it is held, nobody can write to it, replace it,
+/// delete it or move its directory away (audit finding QBQ-S-22). Windows
+/// enforces this through the handle; elsewhere the directory mode does.
+#[cfg(windows)]
+#[test]
+fn a_held_file_cannot_be_changed_until_it_is_released() {
+    let world = World::new();
+    let release = accepted_release(&world);
+    let (m, _, _) = release_1_1();
+    world.assets(Source::Mirror, &m);
+    let dir = tempfile::tempdir().unwrap();
+    let file = world.updater().download(&release, dir.path()).unwrap();
+    let want = asset_bytes("1.1.0", WINDOWS);
+    let open_for_writing = || std::fs::OpenOptions::new().write(true).open(file.path());
+    let held = file.hold().unwrap();
+    assert!(open_for_writing().is_err(), "writable while held");
+    assert!(std::fs::write(file.path(), b"other").is_err());
+    assert!(std::fs::remove_file(file.path()).is_err());
+    assert!(std::fs::rename(file.path(), file.path().with_extension("moved")).is_err());
+    let private = file.path().parent().unwrap();
+    assert!(
+        std::fs::rename(private, private.with_extension("moved")).is_err(),
+        "the directory could be moved away while the file was held"
+    );
+    // Reading it, which is what starting it needs, is still possible.
+    assert_eq!(std::fs::read(held.path()).unwrap(), want);
+    // A second hold on the same file works (both only read).
+    drop(file.hold().unwrap());
+    drop(held);
+    // Released: the file is an ordinary file again.
+    assert!(open_for_writing().is_ok());
+    // Someone who is writing to the file keeps it from being held.
+    let writer = open_for_writing().unwrap();
+    assert!(matches!(file.hold(), Err(UpdateError::Io(_))));
+    drop(writer);
+    drop(file.hold().unwrap());
+}
+
+/// Audit finding QBQ-S-11: what `download` and `remove_old_downloads` take
+/// away, and what they leave alone.
+#[test]
+fn earlier_downloads_are_removed_and_nothing_else() {
+    let dir = tempfile::tempdir().unwrap();
+    let dest = dir.path().join("updates");
+    let old = dest.join("0123456789abcdef0123456789abcdef");
+    let keep = dest.join("ffffffffffffffffffffffffffffffff");
+    let outside = dir.path().join("outside");
+    for d in [&old, &keep, &outside, &dest.join("not-a-download")] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    std::fs::write(old.join("QUBIQOIN-1.0.0-windows-x64-setup.exe"), b"old").unwrap();
+    std::fs::write(outside.join("precious.txt"), b"mine").unwrap();
+    std::fs::write(dest.join("note.txt"), b"mine").unwrap();
+    // Names that only look similar: upper case, too short, a file.
+    std::fs::create_dir_all(dest.join("ABCDEFABCDEFABCDEFABCDEFABCDEF12")).unwrap();
+    std::fs::create_dir_all(dest.join("0123456789abcdef")).unwrap();
+    std::fs::write(dest.join("abcdefabcdefabcdefabcdefabcdefab"), b"a file").unwrap();
+    // A link with a download's name that leads out of the folder.
+    let link = dest.join("11111111111111111111111111111111");
+    #[cfg(windows)]
+    {
+        let cmd = std::path::PathBuf::from(
+            std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into()),
+        )
+        .join("System32\\cmd.exe");
+        let made = std::process::Command::new(cmd)
+            .args(["/C", "mklink", "/J"])
+            .arg(&link)
+            .arg(&outside)
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{made:?}");
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&outside, &link).unwrap();
+
+    assert_eq!(crate::remove_old_downloads(&dest, Some(&keep)), 2);
+    assert!(!old.exists(), "the earlier download is gone");
+    assert!(keep.is_dir(), "the one to keep stays");
+    assert!(
+        std::fs::symlink_metadata(&link).is_err(),
+        "the link is gone"
+    );
+    assert_eq!(
+        std::fs::read(outside.join("precious.txt")).unwrap(),
+        b"mine",
+        "what the link pointed at was not touched"
+    );
+    let mut left: Vec<String> = std::fs::read_dir(&dest)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    left.sort();
+    assert_eq!(
+        left,
+        [
+            "0123456789abcdef",
+            "ABCDEFABCDEFABCDEFABCDEFABCDEF12",
+            "abcdefabcdefabcdefabcdefabcdefab",
+            "ffffffffffffffffffffffffffffffff",
+            "not-a-download",
+            "note.txt",
+        ]
+    );
+    // A folder that does not exist: nothing to do.
+    assert_eq!(
+        crate::remove_old_downloads(&dir.path().join("missing"), None),
+        0
+    );
 }
 
 #[test]
@@ -1580,6 +1757,7 @@ fn the_test_trust_root_refuses_mainnet() {
         asset: m.assets[0].clone(),
         sources: Source::defaults().to_vec(),
         mandatory: false,
+        key_epoch: 0,
         manifest: m,
     };
     let dir = tempfile::tempdir().unwrap();
@@ -1662,4 +1840,76 @@ fn a_version_below_the_minimum_supported_makes_the_release_mandatory() {
     // 1.0.0 and 1.0.5 are supported: optional.
     assert!(!world.report("1.0.0").release.unwrap().mandatory());
     assert!(!world.report("1.0.5").release.unwrap().mandatory());
+}
+
+// ------------------------------------------------------ conditional requests
+
+#[test]
+fn a_check_that_finds_nothing_new_sends_conditional_requests_and_verifies_again() {
+    let world = World::new();
+    let (_, bytes, signature) = release_1_1();
+    let url = mirror_manifest_url(Network::Testnet);
+    let sig_url = format!("{url}.sig");
+    world.transport.route(
+        &url,
+        Route::Tagged {
+            body: bytes.clone(),
+            etag: "\"m2\"".into(),
+        },
+    );
+    world.transport.route(
+        &sig_url,
+        Route::Tagged {
+            body: signature.clone(),
+            etag: "\"s2\"".into(),
+        },
+    );
+    // One updater for the life of the program, as the wallet and node keep it.
+    let updater = world.updater();
+    let check = || {
+        updater
+            .check_detailed(&v("1.0.0"), Network::Testnet, WINDOWS, &[Source::Mirror])
+            .unwrap()
+    };
+    let first = check();
+    let digest = first.release.expect("the release").manifest_digest();
+    let after_first = world.transport.body_bytes_read();
+    world.transport.clear_requests();
+
+    let second = check();
+    assert_eq!(second.release.expect("again").manifest_digest(), digest);
+    assert_eq!(second.signed_manifests, 1, "the kept bytes were verified");
+    assert_eq!(
+        world.transport.body_bytes_read(),
+        after_first,
+        "neither the manifest nor its signature was sent again"
+    );
+    let sent = world.transport.requests_with_validators();
+    assert!(
+        sent.contains(&(url.clone(), Some("\"m2\"".to_string()))),
+        "{sent:?}"
+    );
+    assert!(
+        sent.contains(&(sig_url.clone(), Some("\"s2\"".to_string()))),
+        "{sent:?}"
+    );
+
+    // What changes at the source is fetched in full and judged in full.
+    world.transport.route(
+        &sig_url,
+        Route::Tagged {
+            body: vec![0u8; RELEASE_SIG_LEN],
+            etag: "\"s3\"".into(),
+        },
+    );
+    let third = check();
+    assert!(third.release.is_none());
+    assert!(
+        third
+            .rejections
+            .iter()
+            .any(|r| r.reason == Rejection::BadSignature),
+        "{:?}",
+        third.rejections
+    );
 }

@@ -4,12 +4,21 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Once a day, for the dependency job alone: an advisory can be published
+  # against a crate in Cargo.lock on a day nobody pushes.
+  schedule:
+    - cron: "23 4 * * *"
 
+# Every job only reads the repository. No job uses a secret, a token it was
+# not given by default, or a third-party action; the default token can do
+# nothing but read.
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The daily run has a group of its own, so that it never takes the place of
+  # a waiting run of a push.
+  group: ci-${{ github.event_name == 'schedule' && 'schedule' || github.ref }}
   # A running job is allowed to finish; only the newest waiting run is kept.
   # Cancelling on every push meant that frequent pushes never produced a
   # complete result.
@@ -18,27 +27,72 @@ concurrency:
 jobs:
   hygiene:
     name: repository hygiene
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       # This repository uses git's SHA-256 object format. actions/checkout v4
       # initialises a SHA-1 repository and then cannot find the commit, so the
       # source is fetched with plain git instead. No credentials are stored:
       # the repository is public and the job only reads it.
-      - name: Fetch source (SHA-256 repository)
+      #
+      # What is fetched is the commit this run was started for, by its id, so
+      # that a check is never reported for a commit other than the one that
+      # was examined (audit finding QBQ-S-16). If the server does not hand out
+      # a commit by id, the ref is fetched and must be that commit.
+      - name: Fetch source (SHA-256 repository, the exact commit)
         run: |
           set -e
           git init -q --object-format=sha256 .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git fetch -q --depth=1 origin "$GITHUB_SHA" || git fetch -q --depth=1 origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
           echo "checked out $(git rev-parse HEAD)"
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
-            echo "fetched commit differs from the commit that triggered this run" >&2
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "the fetched commit is not the commit this run was started for ($GITHUB_SHA)" >&2
             exit 1
           fi
 
+      - name: Secret scanner self-test
+        run: sh tools/secret-scan-test.sh
+
       - name: Secret scan (whole tree)
         run: sh tools/secret-scan.sh tree
+
+      # The tree shows what is there now. A secret that was committed and
+      # removed again is still in the history, so every commit that this
+      # push or pull request brings is scanned as well, merge commits
+      # included. When what is new cannot be told (a new branch, a forced
+      # push), the whole history is scanned.
+      - name: Secret scan (every commit of this push or pull request)
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -e
+          # The first step fetched one commit. The history behind it is
+          # needed now (unless that one commit is the whole history).
+          if [ -f "$(git rev-parse --git-dir)/shallow" ]; then
+            git fetch -q --unshallow origin "$GITHUB_SHA" || git fetch -q --unshallow origin "$GITHUB_REF"
+          fi
+          known() {
+            case "$1" in
+              ''|*[!0-9a-f]*) return 1 ;;
+            esac
+            case "$1" in
+              *[!0]*) git cat-file -e "$1^{commit}" 2>/dev/null ;;
+              *) return 1 ;;
+            esac
+          }
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && known "$BASE_SHA"; then
+            range="$BASE_SHA..HEAD"
+          elif [ "$GITHUB_EVENT_NAME" = push ] && known "$BEFORE"; then
+            range="$BEFORE..HEAD"
+          else
+            range=HEAD
+          fi
+          echo "scanning $range"
+          sh tools/secret-scan.sh range "$range"
 
       - name: License and attribution files are present
         run: |
@@ -65,8 +119,87 @@ jobs:
           # The committed vectors must be exactly what the generator produces.
           python3 tools/refimpl/gen_vectors.py --check
 
+  # What the programs are built from (audit finding QBQ-S-16): known
+  # advisories, licences, unwanted or duplicated crates, sources other than
+  # crates.io, and the list of third-party crates in the documentation.
+  #
+  # The two tools are not compiled here (that takes several minutes per run).
+  # Their published release binaries are downloaded and must have the SHA-256
+  # written below; a binary that differs is not run. To move to a newer
+  # version, change the version and the checksum together. The checksum of
+  # cargo-deny is the one its release publishes next to the archive; the
+  # release of cargo-audit publishes none, so its checksum is that of the
+  # archive as downloaded on 2026-12-04.
+  dependencies:
+    name: dependencies (cargo deny, cargo audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_DENY_VERSION: 0.22.3
+      CARGO_DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+      CARGO_AUDIT_VERSION: 0.23.0
+      CARGO_AUDIT_SHA256: 4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811
+    steps:
+      - name: Fetch source (SHA-256 repository, the exact commit)
+        run: |
+          set -e
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_SHA" || git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          echo "checked out $(git rev-parse HEAD)"
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "the fetched commit is not the commit this run was started for ($GITHUB_SHA)" >&2
+            exit 1
+          fi
+
+      - name: Toolchain (pinned by rust-toolchain.toml)
+        run: |
+          set -e
+          rustup show active-toolchain || rustup toolchain install
+          cargo -V
+
+      - name: cargo-deny and cargo-audit (release binaries, checked by SHA-256)
+        run: |
+          set -e
+          tools="$RUNNER_TEMP/dependency-tools"
+          mkdir -p "$tools/bin"
+          cd "$tools"
+          deny="cargo-deny-$CARGO_DENY_VERSION-x86_64-unknown-linux-musl"
+          audit="cargo-audit-x86_64-unknown-linux-musl-v$CARGO_AUDIT_VERSION"
+          fetch() { curl --proto '=https' --tlsv1.2 -sSfL --retry 3 --max-time 120 -o "$1" "$2"; }
+          fetch deny.tar.gz "https://github.com/EmbarkStudios/cargo-deny/releases/download/$CARGO_DENY_VERSION/$deny.tar.gz"
+          fetch audit.tgz "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv$CARGO_AUDIT_VERSION/$audit.tgz"
+          printf '%s  %s\n' "$CARGO_DENY_SHA256" deny.tar.gz "$CARGO_AUDIT_SHA256" audit.tgz | sha256sum -c -
+          tar -xzf deny.tar.gz "$deny/cargo-deny"
+          tar -xzf audit.tgz "$audit/cargo-audit"
+          install -m 755 "$deny/cargo-deny" "$audit/cargo-audit" "$tools/bin/"
+          echo "$tools/bin" >> "$GITHUB_PATH"
+          "$tools/bin/cargo-deny" --version
+          "$tools/bin/cargo-audit" --version
+
+      # Decided by the repository alone: the same commit gives the same answer.
+      - name: Licences, banned and duplicated crates, sources (deny.toml)
+        run: cargo deny --locked check bans licenses sources
+
+      - name: Third-party crate list matches Cargo.lock
+        run: python3 tools/dev/third-party-crates.py --check
+
+      # Decided by the repository and by the advisory database of the day: a
+      # new advisory against a crate in Cargo.lock turns this step red until
+      # the crate is upgraded or the advisory is answered in deny.toml and
+      # .cargo/audit.toml. The two tools read the same database; cargo-audit
+      # also checks for yanked versions against the crates.io index.
+      - name: Advisories (RustSec database)
+        run: |
+          set -e
+          cargo deny --locked check advisories
+          cargo audit --deny warnings
+
   rust:
     name: rust (${{ matrix.os }})
+    if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -86,14 +219,18 @@ jobs:
       CARGO_TERM_COLOR: never
       CARGO_INCREMENTAL: "0"
     steps:
-      - name: Fetch source (SHA-256 repository)
+      - name: Fetch source (SHA-256 repository, the exact commit)
         run: |
           set -e
           git init -q --object-format=sha256 .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git fetch -q --depth=1 origin "$GITHUB_SHA" || git fetch -q --depth=1 origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
           echo "checked out $(git rev-parse HEAD)"
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "the fetched commit is not the commit this run was started for ($GITHUB_SHA)" >&2
+            exit 1
+          fi
 
       - name: Toolchain (pinned by rust-toolchain.toml)
         run: |
@@ -117,3 +254,10 @@ jobs:
       # optimised, and the consensus tests sign many.
       - name: Tests
         run: cargo test --release --locked --no-fail-fast ${{ matrix.scope }}
+
+      # The updater's end-to-end tests need a key to sign test releases with.
+      # They are behind a feature that replaces the trust root with a public
+      # TEST key, so the run above compiles them to nothing ("running 0
+      # tests"). This run enables the feature for the updater alone.
+      - name: Updater tests with the TEST trust root
+        run: cargo test --release --locked --no-fail-fast -p qubiqoin-update --features test-trust-root

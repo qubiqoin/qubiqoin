@@ -1,0 +1,192 @@
+# cargo-deny configuration for the QUBIQOIN workspace.
+#
+#   cargo deny --locked check
+#
+# CI runs this with cargo-deny 0.22.3 (.github/workflows/ci.yml). It checks
+# the committed Cargo.lock against four rules: no known advisory, only
+# licences that allow distribution under MIT OR Apache-2.0 with notices, no
+# unwanted or duplicated security-critical crate, and no source other than
+# crates.io.
+#
+# Every exception below is written down with its reason, and is removed as
+# soon as its reason is gone. cargo-deny prints a warning for an exception
+# that no longer matches anything (an ignored advisory that is not found, an
+# allowed licence that no crate has): read the warnings when the lock file
+# changes.
+#
+# The same advisories are listed in .cargo/audit.toml for `cargo audit`.
+# Keep the two files in step.
+#
+# This file covers the whole workspace, the desktop wallet included. A crate
+# that is added later has to pass these rules or bring its own, justified,
+# exception.
+
+[graph]
+# What is built and shipped: Windows and Linux on x86-64. Crates that are
+# only pulled in for other targets (macOS, Android, WebAssembly) are not
+# part of any QUBIQOIN binary and are not checked.
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+all-features = false
+
+[advisories]
+# A yanked crate is an error: its author withdrew it.
+yanked = "deny"
+# An unmaintained crate anywhere in the graph is reported.
+unmaintained = "all"
+ignore = [
+    # curve25519-dalek 4.1.3, "Scalar Multiplication Arithmetic Bug in AVX-512
+    # Backend". Not reachable in any QUBIQOIN binary, for two independent
+    # reasons:
+    #   1. In 4.0.0..=4.1.3 the AVX-512 backend is compiled only by a nightly
+    #      compiler (every use is behind `cfg(nightly)`, which the crate's
+    #      build script sets for nightly rustc only). The toolchain is pinned
+    #      to stable 1.98.0 in rust-toolchain.toml, and CI builds with it.
+    #   2. The only user is x25519-dalek (qubiqoin-crypto `kem.rs`,
+    #      qubiqoin-p2p `session.rs`): a Montgomery ladder on the peer's
+    #      point and a fixed-base multiplication for the public key. The
+    #      advisory states that the x-only multiplication of x25519-dalek is
+    #      not affected; the bug needs a variable-base Edwards or Ristretto
+    #      multiplication on an attacker's point.
+    # Why it is not upgraded: the fix is curve25519-dalek >= 5.1.0, which
+    # needs x25519-dalek 3. With x25519-dalek 3.0.0 qubiqoin-crypto does not
+    # compile (`StaticSecret` no longer implements `Zeroize`, which
+    # `kem.rs` derives through). That is a change in the key-exchange code
+    # and is tracked for its owner; see docs/audit/2026-12-04-supply-chain.md,
+    # "Resolution". Remove this entry with that upgrade, and at once if the
+    # toolchain is ever changed to nightly.
+    { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend is not compiled on stable Rust, and x25519 is not affected; fix needs x25519-dalek 3, which qubiqoin-crypto does not compile with yet" },
+    # ttf-parser 0.25.1 is unmaintained (no vulnerability is reported). It is
+    # in the Windows installer only (eframe -> epaint -> ab_glyph ->
+    # owned_ttf_parser) and parses exactly the font files that are compiled
+    # into the installer (epaint_default_fonts); the installer never opens a
+    # font from the machine or from the network, so no untrusted input
+    # reaches it. There is no maintained release of ttf-parser to move to;
+    # the way out is an eframe release whose text stack no longer uses it.
+    # Remove this entry when eframe is upgraded to such a release.
+    { id = "RUSTSEC-2026-0192", reason = "unmaintained, no fixed version exists; parses only the fonts compiled into the installer" },
+    # proc-macro-error 1.0.4 is unmaintained (no vulnerability is reported).
+    # It is a procedural macro of glib-macros, in the GTK stack that wry and
+    # tao use on Linux. The desktop wallet depends on wry and tao for Windows
+    # only (`[target.'cfg(windows)'.dependencies]`), where they use WebView2
+    # and no GTK; `cargo tree -i proc-macro-error` for
+    # x86_64-pc-windows-msvc and for x86_64-unknown-linux-gnu prints nothing.
+    # cargo-deny sees it because it joins the edges of both targets (tao from
+    # the Windows graph, tao's GTK edge from the Linux one). It is compiled
+    # into no QUBIQOIN program, and a procedural macro would only run inside
+    # the compiler. Remove this entry when wry and tao leave GTK 0.18 or the
+    # wallet gains a Linux window.
+    { id = "RUSTSEC-2024-0370", reason = "unmaintained proc macro of the Linux GTK stack of wry/tao; the wallet uses wry/tao on Windows only, where it is not in the build graph" },
+]
+
+[licenses]
+# Licences under which a crate may be linked into binaries that are
+# distributed under MIT OR Apache-2.0: permissive licences only, each of
+# which asks for no more than its notice to be kept (the notices are in
+# docs/third-party-licenses.md). No copyleft licence is on this list.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unicode-3.0",
+    # webpki-roots: the Mozilla root certificates as data.
+    "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.9
+exceptions = [
+    # The fonts the setup window is drawn with, embedded by egui: Ubuntu
+    # Light (Ubuntu Font Licence 1.0), Hack (MIT, with Bitstream Vera
+    # terms), Noto Emoji (OFL-1.1) and emoji-icon-font (MIT). Font licences,
+    # not code licences: both allow embedding in a program and redistribution
+    # with it, and ask that the licence travels with the font. Their texts
+    # are named in docs/third-party-licenses.md. Allowed for this one crate
+    # only, so that no other crate can bring a font licence in unnoticed.
+    { crate = "epaint_default_fonts", allow = ["OFL-1.1", "LicenseRef-UFL-1.0"] },
+    # option-ext 0.2.0, MPL-2.0 (a file-level copyleft), via wry -> dirs ->
+    # dirs-sys. wry uses dirs on its GTK targets only, and the desktop wallet
+    # uses wry on Windows only: `cargo tree -i option-ext` for
+    # x86_64-pc-windows-msvc and x86_64-unknown-linux-gnu prints nothing, and
+    # tools/dev/third-party-crates.py does not list it. cargo-deny sees it
+    # because it joins the edges of both targets (see RUSTSEC-2024-0370
+    # above). Linked into no QUBIQOIN program. If it ever is, MPL-2.0 allows
+    # that for an unmodified copy (sections 3.2 and 3.3: the larger work may
+    # be under any licence; recipients must be able to get the MPL source,
+    # which is on crates.io), and docs/third-party-licenses.md must then name
+    # it. Allowed for this one crate only.
+    { crate = "option-ext", allow = ["MPL-2.0"] },
+]
+
+[bans]
+# A path dependency inside the workspace has no version, which cargo-deny
+# calls a wildcard. Every wildcard it finds here is such a path dependency;
+# every dependency from crates.io has a version requirement. cargo-deny can tell
+# the two apart only for crates marked `publish = false`
+# (`allow-wildcard-paths`), and the workspace crates are not marked. Until
+# they are, wildcards are reported and not refused; once they are, set this
+# to "deny".
+wildcards = "warn"
+allow-wildcard-paths = true
+# Two versions of one crate are reported, not refused: most duplicates here
+# come from the windowing stack of the installer and from windows-sys, and
+# cannot be removed without forking a dependency. The crates listed below
+# under `deny-multiple-versions` are the exception.
+multiple-versions = "warn"
+deny = [
+    # TLS and cryptography are rustls + ring and the RustCrypto crates. A
+    # second TLS stack or a C cryptography library must not arrive through a
+    # feature flag of some dependency.
+    { crate = "openssl", reason = "TLS is rustls; no OpenSSL" },
+    { crate = "openssl-sys", reason = "TLS is rustls; no OpenSSL" },
+    { crate = "native-tls", reason = "TLS is rustls; the system TLS library is not used" },
+    { crate = "aws-lc-rs", reason = "the rustls crypto provider is ring" },
+    { crate = "aws-lc-sys", reason = "the rustls crypto provider is ring" },
+    # Certificates are checked against the compiled-in Mozilla roots
+    # (webpki-roots), not the machine's store, which a local administrator or
+    # malware can add a root to.
+    { crate = "rustls-native-certs", reason = "the update transport trusts the compiled-in roots only" },
+    { crate = "rustls-platform-verifier", reason = "the update transport trusts the compiled-in roots only" },
+    # Fetching code at build time.
+    { crate = "git2", reason = "no build step fetches from git" },
+    { crate = "libgit2-sys", reason = "no build step fetches from git" },
+
+    # One version only of everything a signature, a key, a hash of a release
+    # or a TLS connection depends on: two versions of such a crate in one
+    # binary mean two implementations to review, and a fix applied to one.
+    { crate = "ring", deny-multiple-versions = true },
+    { crate = "rustls", deny-multiple-versions = true },
+    { crate = "rustls-webpki", deny-multiple-versions = true },
+    { crate = "webpki-roots", deny-multiple-versions = true },
+    { crate = "reqwest", deny-multiple-versions = true },
+    { crate = "hyper", deny-multiple-versions = true },
+    { crate = "tokio", deny-multiple-versions = true },
+    { crate = "fips203", deny-multiple-versions = true },
+    { crate = "fips204", deny-multiple-versions = true },
+    { crate = "fips205", deny-multiple-versions = true },
+    { crate = "sha2", deny-multiple-versions = true },
+    { crate = "sha3", deny-multiple-versions = true },
+    { crate = "blake3", deny-multiple-versions = true },
+    { crate = "argon2", deny-multiple-versions = true },
+    # Not `chacha20`: there are two versions of it, with two different jobs.
+    # 0.9 is the cipher of chacha20poly1305 (key files, the P2P channel);
+    # 0.10 is the generator inside rand 0.10, which only test code uses.
+    { crate = "poly1305", deny-multiple-versions = true },
+    { crate = "chacha20poly1305", deny-multiple-versions = true },
+    { crate = "curve25519-dalek", deny-multiple-versions = true },
+    { crate = "x25519-dalek", deny-multiple-versions = true },
+    { crate = "subtle", deny-multiple-versions = true },
+    { crate = "zeroize", deny-multiple-versions = true },
+    { crate = "rpassword", deny-multiple-versions = true },
+    { crate = "zip", deny-multiple-versions = true },
+]
+
+[sources]
+# crates.io and nothing else: no git dependency, no other registry.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

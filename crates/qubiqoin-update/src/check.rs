@@ -2,37 +2,50 @@
 
 //! Looking for a newer release.
 //!
-//! Order of work for every manifest a source offers
+//! Order of work for one check
 //! (`docs/spec/releases-and-upgrades.md`, "Verification order"):
 //!
-//! 1. fetch the manifest bytes and the signature bytes, each through a
-//!    bounded reader;
-//! 2. verify both signature components over the exact manifest bytes with the
-//!    compiled-in release key. Until this has succeeded, not one byte of the
-//!    manifest is interpreted;
-//! 3. parse the manifest (format version, project identifier, canonical
-//!    encoding);
-//! 4. require the network of this wallet;
-//! 5. require a version strictly newer than the running one;
-//! 6. require a sequence number above everything accepted before;
-//! 7. require an asset for this platform.
+//! 1. **Fetch.** Every source is asked for its manifests and their
+//!    signatures, and for a key record and its signature, each through a
+//!    bounded reader. Nothing fetched is interpreted yet.
+//! 2. **Key records.** Each key record is verified with the compiled-in root
+//!    key over its exact bytes, then parsed. The one with the highest epoch
+//!    above the installation's epoch is stored and decides the release key
+//!    from then on; a revocation ends the check.
+//! 3. **Signatures.** Both signature components of each manifest are
+//!    verified over its exact bytes with the release key in force. Until this
+//!    has succeeded, not one byte of the manifest is interpreted.
+//! 4. **Parse**: format version, project identifier, product, canonical
+//!    encoding (which binds the channel to the version).
+//! 5. **Network and channel**: the wallet's own network; the stable channel,
+//!    or either channel for a wallet that runs a pre-release.
+//! 6. **Sequence.** The highest sequence number among everything that passed
+//!    steps 3 to 5, and everything stored, is the only one that can be
+//!    accepted, and at the stored number only the stored manifest. Whatever
+//!    is seen is stored, whether or not the wallet can use it.
+//! 7. **Expiry**: the clock must be before `created + lifetime`.
+//! 8. **Version**: strictly newer than the running one.
+//! 9. **Platform**: a file for this wallet.
 //!
-//! Every source is asked every time, and the acceptable manifest with the
-//! highest sequence number wins. A source that is down, slow, lying or stale
-//! can therefore withhold only what no other source has.
+//! Every source is asked every time. A source that is down, slow, lying or
+//! stale can therefore withhold only what no other source has, and a
+//! manifest that reaches step 7 unexpired tells the wallet that its picture
+//! of the release line is current ([`Freshness`]).
 
+use crate::clock::{Clock, utc_text};
 use crate::digest;
 use crate::fetch::{self, FetchError};
 use crate::manifest::{Asset, MAX_MANIFEST_LEN, Manifest, ManifestError, Network, Platform};
-use crate::source::{self, Source};
-use crate::state::{Accepted, SequenceStore};
+use crate::rotation::{KeyAction, KeyRecord, KeyRecordError, MAX_KEY_RECORD_LEN};
+use crate::source::{self, Candidate, Source};
+use crate::state::{SequenceStore, StoredKey, UpdateRecord};
 use crate::transport::Transport;
-use crate::trust::TrustRoot;
+use crate::trust::{TrustRoot, verify_detached};
 use crate::version::Version;
-use crate::{METADATA_TIMEOUT, UpdateError};
-use qubiqoin_crypto::pqdual::RELEASE_SIG_LEN;
+use crate::{METADATA_TIMEOUT, STALE_AFTER, UpdateError};
+use qubiqoin_crypto::pqdual::{KeyBundle, RELEASE_SIG_LEN};
 
-/// Why one manifest, or one whole source, was not used.
+/// Why one manifest, one key record, or one whole source, was not used.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Rejection {
     #[error("the source could not be read: {0}")]
@@ -55,10 +68,29 @@ pub enum Rejection {
     NotNewer { offered: Version },
     #[error("version {offered} is a pre-release and this wallet runs a final release")]
     PrereleaseNotOffered { offered: Version },
-    #[error("sequence {offered} is not above the highest accepted sequence {accepted}")]
+    #[error(
+        "sequence {offered} is not the highest sequence seen ({accepted}), or is another manifest with that number"
+    )]
     SequenceNotNewer { offered: u64, accepted: u64 },
+    #[error("the manifest expired on {}", utc_text(*.expired))]
+    Expired {
+        /// `created + lifetime` of the manifest, Unix seconds.
+        expired: u64,
+    },
     #[error("the release has no file for this platform")]
     NoAssetForPlatform,
+    #[error("the key record could not be fetched: {0}")]
+    KeyRecord(FetchError),
+    #[error("the signature of the key record could not be fetched: {0}")]
+    KeyRecordSignature(FetchError),
+    #[error("the root key did not sign this key record (both signature components are required)")]
+    KeyRecordBadSignature,
+    #[error("the key record is not acceptable: {0}")]
+    KeyRecordMalformed(KeyRecordError),
+    #[error("key record epoch {offered} is not above this installation's epoch {current}")]
+    KeyRecordNotNewer { offered: u64, current: u64 },
+    #[error("the key record names the root key as the release key")]
+    KeyRecordNamesRootKey,
 }
 
 /// A rejection and the source it concerns.
@@ -78,6 +110,7 @@ pub struct VerifiedRelease {
     pub(crate) asset: Asset,
     pub(crate) sources: Vec<Source>,
     pub(crate) mandatory: bool,
+    pub(crate) key_epoch: u64,
 }
 
 impl VerifiedRelease {
@@ -93,9 +126,22 @@ impl VerifiedRelease {
         self.manifest.sequence
     }
 
-    /// Creation time of the manifest, Unix seconds (UTC), as signed.
+    /// Issue time of the manifest, Unix seconds (UTC), as signed.
     pub fn created(&self) -> u64 {
         self.manifest.created
+    }
+
+    /// When the manifest stops being believed, Unix seconds (UTC): the signed
+    /// issue time plus the signed lifetime. It was in the future when the
+    /// release was checked.
+    pub fn expires(&self) -> u64 {
+        self.manifest.expires()
+    }
+
+    /// The epoch of the release key that signed the manifest: 0 for the
+    /// first release key, higher after each key record.
+    pub fn key_epoch(&self) -> u64 {
+        self.key_epoch
     }
 
     /// Whether this release is mandatory for the wallet that asked: the
@@ -146,7 +192,109 @@ pub struct CheckReport {
     /// How many manifests carried a valid signature of the release key. Zero
     /// together with an empty `release` means the check learned nothing: the
     /// wallet should say "could not check", not "up to date".
+    ///
+    /// A number above zero does **not** mean the wallet is up to date: a
+    /// validly signed manifest can be expired or superseded (it is then in
+    /// `rejections`). Ask [`crate::Updater::freshness`] after the check; only
+    /// [`FreshnessState::Fresh`] together with an empty `release` means "this
+    /// is the newest release".
     pub signed_manifests: usize,
+}
+
+/// Whether the wallet's picture of the release line is current.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FreshnessState {
+    /// No check has delivered a current, unexpired manifest yet, and the
+    /// first check was less than [`STALE_AFTER`] ago (or there has been none).
+    /// The wallet says "could not check" or "not checked yet".
+    Unknown,
+    /// A current, unexpired manifest was verified within [`STALE_AFTER`], and
+    /// it has not expired since.
+    Fresh,
+    /// The newest manifest this wallet has seen has expired (also on the
+    /// first check, if that is all the sources offer), or no current manifest
+    /// could be obtained for longer than [`STALE_AFTER`]. The wallet must show
+    /// a warning: it may be kept from seeing a newer release.
+    Stale,
+}
+
+/// What the installation knows about how current its release information is.
+/// Read it with [`crate::Updater::freshness`] after every check.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Freshness {
+    pub state: FreshnessState,
+    /// When a current, unexpired manifest was last verified (by the clock of
+    /// this machine), Unix seconds.
+    pub last_fresh: Option<u64>,
+    /// When the newest manifest seen under a valid signature expires, Unix
+    /// seconds. Once this has passed the state is [`FreshnessState::Stale`],
+    /// also when no current manifest ever reached this wallet.
+    pub fresh_until: Option<u64>,
+    /// The time this answer is for: the clock of the machine, or the newest
+    /// issue time ever seen in a signed manifest if that is later (a clock
+    /// that was set back does not make old manifests current again).
+    pub now: u64,
+}
+
+impl Freshness {
+    pub(crate) fn of(record: &UpdateRecord, clock_now: u64) -> Self {
+        let now = clock_now.max(record.newest_created);
+        let stale_after = STALE_AFTER.as_secs();
+        let state = if record.fresh_until > 0 && now >= record.fresh_until {
+            FreshnessState::Stale
+        } else if record.last_fresh > 0 {
+            if now.saturating_sub(record.last_fresh) > stale_after {
+                FreshnessState::Stale
+            } else {
+                FreshnessState::Fresh
+            }
+        } else if record.first_check > 0 && now.saturating_sub(record.first_check) > stale_after {
+            FreshnessState::Stale
+        } else {
+            FreshnessState::Unknown
+        };
+        Self {
+            state,
+            last_fresh: (record.last_fresh > 0).then_some(record.last_fresh),
+            fresh_until: (record.fresh_until > 0).then_some(record.fresh_until),
+            now,
+        }
+    }
+
+    /// Whether the wallet must warn the user.
+    pub fn is_stale(&self) -> bool {
+        self.state == FreshnessState::Stale
+    }
+
+    /// The warning to show while the state is [`FreshnessState::Stale`]: what
+    /// is known, and what it can mean. `None` in the other states.
+    pub fn warning(&self) -> Option<String> {
+        if !self.is_stale() {
+            return None;
+        }
+        let what = match (self.last_fresh, self.fresh_until) {
+            (_, Some(until)) if self.now >= until => format!(
+                "The newest release information this wallet has received expired on {}, and no \
+                 update source has delivered current information since.",
+                utc_text(until)
+            ),
+            (Some(last), _) => format!(
+                "This wallet has not been able to confirm the newest release since {} ({} days).",
+                utc_text(last),
+                self.now.saturating_sub(last) / 86_400
+            ),
+            _ => format!(
+                "This wallet has not been able to obtain signed release information for more \
+                 than {} days.",
+                STALE_AFTER.as_secs() / 86_400
+            ),
+        };
+        Some(format!(
+            "{what} It may be missing a newer release, including security fixes. Check the \
+             internet connection and the date and time of this computer, and compare the \
+             version of this wallet with the one on the project's website."
+        ))
+    }
 }
 
 /// What the caller of [`check`] is and runs.
@@ -154,83 +302,217 @@ pub(crate) struct Context<'a> {
     pub(crate) trust: Option<&'a TrustRoot>,
     pub(crate) transport: &'a dyn Transport,
     pub(crate) store: &'a dyn SequenceStore,
+    pub(crate) clock: &'a dyn Clock,
     pub(crate) current: &'a Version,
     pub(crate) network: Network,
     pub(crate) platform: Platform,
+    pub(crate) cache: &'a fetch::ConditionalCache,
 }
 
-/// Whether `manifest` may be accepted given what was accepted before: a
-/// strictly higher sequence number, or the very same manifest again.
-fn sequence_acceptable(accepted: &Accepted, sequence: u64, manifest_digest: &[u8; 32]) -> bool {
-    sequence > accepted.sequence
-        || (sequence == accepted.sequence
-            && accepted.manifest_digest.as_ref() == Some(manifest_digest))
-}
-
-/// Steps 1 to 7 for one offered manifest.
-fn evaluate(
-    cx: &Context<'_>,
-    trust: &TrustRoot,
-    accepted: &Accepted,
+/// A signed file as it came from a source: bytes that mean nothing yet.
+struct Fetched {
     source: Source,
-    candidate: &source::Candidate,
-    signed_manifests: &mut usize,
-) -> Result<(Manifest, [u8; 32], Asset), Rejection> {
+    bytes: Vec<u8>,
+    signature: Vec<u8>,
+}
+
+/// A manifest that carries a valid signature of the release key in force, is
+/// canonical and is for this wallet's network.
+struct Signed {
+    source: Source,
+    manifest: Manifest,
+    digest: [u8; 32],
+}
+
+/// The release key in force for an installation.
+enum KeyInForce {
+    Key(KeyBundle),
+    Revoked,
+}
+
+fn reject(rejections: &mut Vec<SourceRejection>, source: Source, reason: Rejection) {
+    rejections.push(SourceRejection { source, reason });
+}
+
+/// Whether a failed manifest fetch still says that the source is there. A
+/// source that cannot be reached, redirects somewhere it may not, or sends
+/// too much is not asked for anything else in this check.
+fn source_answers(result: &Result<Vec<u8>, FetchError>) -> bool {
+    matches!(result, Ok(_) | Err(FetchError::Status(_)))
+}
+
+/// Step 1 for one source: its manifests with their signatures, then its key
+/// records with theirs. What goes wrong with a key record is listed apart
+/// (`key_rejections`), after everything about manifests.
+fn fetch_source(
+    cx: &Context<'_>,
+    source: Source,
+    want_key_records: bool,
+    manifests: &mut Vec<Fetched>,
+    key_records: &mut Vec<Fetched>,
+    rejections: &mut Vec<SourceRejection>,
+    key_rejections: &mut Vec<SourceRejection>,
+) {
     let hosts = source.redirect_hosts();
-    let manifest_bytes = fetch::fetch_bounded(
-        cx.transport,
-        &candidate.manifest,
-        hosts,
-        None,
-        METADATA_TIMEOUT,
-        MAX_MANIFEST_LEN as u64,
-    )
-    .map_err(Rejection::Manifest)?;
-    let signature = fetch::fetch_bounded(
-        cx.transport,
-        &candidate.signature,
-        hosts,
-        None,
-        METADATA_TIMEOUT,
-        RELEASE_SIG_LEN as u64,
-    )
-    .map_err(Rejection::Signature)?;
-    if signature.len() != RELEASE_SIG_LEN {
-        return Err(Rejection::SignatureLength);
+    let get = |url, limit: usize| {
+        fetch::fetch_bounded_cached(
+            cx.transport,
+            url,
+            hosts,
+            None,
+            METADATA_TIMEOUT,
+            limit as u64,
+            cx.cache,
+        )
+    };
+    let offers = match source.offers(cx.transport, cx.network, METADATA_TIMEOUT, cx.cache) {
+        Ok(offers) => offers,
+        Err(e) => {
+            reject(rejections, source, Rejection::SourceUnavailable(e));
+            return;
+        }
+    };
+    if offers.manifests.is_empty() {
+        reject(rejections, source, Rejection::NothingOffered);
     }
-    // Nothing of the manifest is looked at before this line.
-    if !trust.verify(&manifest_bytes, &signature) {
-        return Err(Rejection::BadSignature);
+    let mut answers = true;
+    for Candidate {
+        manifest,
+        signature,
+    } in &offers.manifests
+    {
+        let bytes = get(manifest, MAX_MANIFEST_LEN);
+        answers &= source_answers(&bytes);
+        let bytes = match bytes {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                reject(rejections, source, Rejection::Manifest(e));
+                continue;
+            }
+        };
+        match get(signature, RELEASE_SIG_LEN) {
+            Ok(signature) => manifests.push(Fetched {
+                source,
+                bytes,
+                signature,
+            }),
+            Err(e) => reject(rejections, source, Rejection::Signature(e)),
+        }
     }
-    *signed_manifests += 1;
-    let manifest = Manifest::parse(&manifest_bytes).map_err(Rejection::Malformed)?;
-    if manifest.network != cx.network {
-        return Err(Rejection::WrongNetwork {
-            signed: manifest.network,
-        });
+    if !want_key_records || !answers {
+        return;
     }
-    if manifest.version <= *cx.current {
-        return Err(Rejection::NotNewer {
-            offered: manifest.version,
-        });
+    for Candidate {
+        manifest: record,
+        signature,
+    } in &offers.key_records
+    {
+        let bytes = match get(record, MAX_KEY_RECORD_LEN) {
+            Ok(bytes) => bytes,
+            // No key record at this source: the usual state, not a rejection.
+            Err(FetchError::Status(404)) => continue,
+            Err(e) => {
+                reject(key_rejections, source, Rejection::KeyRecord(e));
+                continue;
+            }
+        };
+        match get(signature, RELEASE_SIG_LEN) {
+            Ok(signature) => key_records.push(Fetched {
+                source,
+                bytes,
+                signature,
+            }),
+            Err(e) => reject(key_rejections, source, Rejection::KeyRecordSignature(e)),
+        }
     }
-    if manifest.version.is_prerelease() && !cx.current.is_prerelease() {
-        return Err(Rejection::PrereleaseNotOffered {
-            offered: manifest.version,
-        });
+}
+
+/// Step 2: the key record with the highest epoch above `release_epoch` that
+/// the root key signed, with its hash. `in_force` is the hash of the record
+/// that set the key in force, if a record did: sources keep serving the
+/// newest record, and meeting it again is not worth a rejection.
+fn newest_key_record(
+    root: &KeyBundle,
+    release_epoch: u64,
+    in_force: Option<[u8; 32]>,
+    fetched: Vec<Fetched>,
+    rejections: &mut Vec<SourceRejection>,
+) -> Option<(KeyRecord, [u8; 32])> {
+    let mut best: Option<(KeyRecord, [u8; 32])> = None;
+    for Fetched {
+        source,
+        bytes,
+        signature,
+    } in fetched
+    {
+        // Nothing of the record is looked at before this line.
+        if !verify_detached(root, &bytes, &signature) {
+            reject(rejections, source, Rejection::KeyRecordBadSignature);
+            continue;
+        }
+        let record = match KeyRecord::parse(&bytes) {
+            Ok(record) => record,
+            Err(e) => {
+                reject(rejections, source, Rejection::KeyRecordMalformed(e));
+                continue;
+            }
+        };
+        if record.release_key() == Some(root) {
+            reject(rejections, source, Rejection::KeyRecordNamesRootKey);
+            continue;
+        }
+        let record_digest = digest::sha3_256(&bytes);
+        if record.epoch <= release_epoch {
+            // The record of the epoch the installation is at: the one it
+            // follows, or the one its build was made with.
+            let known = record.epoch == release_epoch
+                && in_force.is_none_or(|digest| digest == record_digest);
+            if !known {
+                reject(
+                    rejections,
+                    source,
+                    Rejection::KeyRecordNotNewer {
+                        offered: record.epoch,
+                        current: release_epoch,
+                    },
+                );
+            }
+            continue;
+        }
+        // Highest epoch wins; the earlier source wins a tie.
+        if best.as_ref().is_none_or(|(b, _)| record.epoch > b.epoch) {
+            best = Some((record, record_digest));
+        }
     }
-    let manifest_digest = digest::sha3_256(&manifest_bytes);
-    if !sequence_acceptable(accepted, manifest.sequence, &manifest_digest) {
-        return Err(Rejection::SequenceNotNewer {
-            offered: manifest.sequence,
-            accepted: accepted.sequence,
-        });
+    best
+}
+
+/// The key in force for `record`, given the compiled-in trust root. A stored
+/// key counts only if its epoch is above the compiled-in one: a newer build
+/// supersedes what an older build stored.
+fn key_in_force(trust: &TrustRoot, record: &UpdateRecord) -> Result<KeyInForce, UpdateError> {
+    if record.key_epoch <= trust.epoch() {
+        return Ok(KeyInForce::Key(trust.release_key().clone()));
     }
-    let asset = manifest
-        .asset_for(cx.platform)
-        .cloned()
-        .ok_or(Rejection::NoAssetForPlatform)?;
-    Ok((manifest, manifest_digest, asset))
+    match &record.key {
+        StoredKey::Replaced(bundle) => {
+            KeyBundle::from_bytes(bundle)
+                .map(KeyInForce::Key)
+                .map_err(|_| {
+                    UpdateError::State(crate::StateError::Corrupt(
+                        "the stored release key".to_string(),
+                    ))
+                })
+        }
+        StoredKey::Revoked => Ok(KeyInForce::Revoked),
+        // An epoch above the build's with the build's key: a record written
+        // by a newer build, read by an older one that was put back. The
+        // older build does not have that key and must not guess.
+        StoredKey::BuiltIn => Err(UpdateError::NewerInstallationRecord {
+            stored: record.key_epoch,
+            built_in: trust.epoch(),
+        }),
+    }
 }
 
 pub(crate) fn check(cx: &Context<'_>, sources: &[Source]) -> Result<CheckReport, UpdateError> {
@@ -241,71 +523,218 @@ pub(crate) fn check(cx: &Context<'_>, sources: &[Source]) -> Result<CheckReport,
     if sources.is_empty() {
         return Err(UpdateError::NoSources);
     }
-    let accepted = cx.store.load()?;
+    let stored = cx.store.load_record()?;
+    let mut record = stored.clone();
+    // A build whose compiled-in key has a later epoch than the stored one
+    // starts that epoch: its sequence numbers begin again.
+    if record.key_epoch < trust.epoch() {
+        record.key_epoch = trust.epoch();
+        record.key = StoredKey::BuiltIn;
+        record.key_record_digest = None;
+        record.sequence = 0;
+        record.manifest_digest = None;
+    }
+    let clock_now = cx.clock.now();
+    if record.first_check == 0 {
+        record.first_check = clock_now;
+    }
 
+    // Step 1: fetch everything; interpret nothing.
     let mut rejections = Vec::new();
-    let mut signed_manifests = 0;
-    let mut best: Option<(Manifest, [u8; 32], Asset)> = None;
+    let mut key_rejections = Vec::new();
+    let mut manifests = Vec::new();
+    let mut key_records = Vec::new();
     for &source in sources {
-        let candidates = match source.candidates(cx.transport, cx.network, METADATA_TIMEOUT) {
-            Ok(candidates) if candidates.is_empty() => {
-                rejections.push(SourceRejection {
-                    source,
-                    reason: Rejection::NothingOffered,
-                });
-                continue;
+        fetch_source(
+            cx,
+            source,
+            trust.root_key().is_some(),
+            &mut manifests,
+            &mut key_records,
+            &mut rejections,
+            &mut key_rejections,
+        );
+    }
+
+    // Step 2: key records. A new epoch is stored at once, so that it holds
+    // even if nothing else in this check succeeds.
+    if let Some(root) = trust.root_key()
+        && let Some((key_record, key_record_digest)) = newest_key_record(
+            root,
+            record.key_epoch,
+            record.key_record_digest,
+            key_records,
+            &mut key_rejections,
+        )
+    {
+        record.key_epoch = key_record.epoch;
+        record.key = match &key_record.action {
+            KeyAction::Replace(key) => StoredKey::Replaced(key.to_bytes().to_vec()),
+            KeyAction::Revoke => StoredKey::Revoked,
+        };
+        record.key_record_digest = Some(key_record_digest);
+        record.sequence = 0;
+        record.manifest_digest = None;
+        cx.store.store_record(&record)?;
+    }
+    let key = match key_in_force(trust, &record)? {
+        KeyInForce::Key(key) => key,
+        KeyInForce::Revoked => {
+            if record != stored {
+                cx.store.store_record(&record)?;
             }
-            Ok(candidates) => candidates,
+            return Err(UpdateError::ReleaseKeyRevoked {
+                epoch: record.key_epoch,
+            });
+        }
+    };
+
+    // Steps 3 to 5: signature, canonical form, network.
+    let mut signed_manifests = 0;
+    let mut signed: Vec<Signed> = Vec::new();
+    for Fetched {
+        source,
+        bytes,
+        signature,
+    } in manifests
+    {
+        if signature.len() != RELEASE_SIG_LEN {
+            reject(&mut rejections, source, Rejection::SignatureLength);
+            continue;
+        }
+        // Nothing of the manifest is looked at before this line.
+        if !verify_detached(&key, &bytes, &signature) {
+            reject(&mut rejections, source, Rejection::BadSignature);
+            continue;
+        }
+        signed_manifests += 1;
+        let manifest = match Manifest::parse(&bytes) {
+            Ok(manifest) => manifest,
             Err(e) => {
-                rejections.push(SourceRejection {
-                    source,
-                    reason: Rejection::SourceUnavailable(e),
-                });
+                reject(&mut rejections, source, Rejection::Malformed(e));
                 continue;
             }
         };
-        for candidate in &candidates {
-            match evaluate(
-                cx,
-                trust,
-                &accepted,
+        if manifest.network != cx.network {
+            reject(
+                &mut rejections,
                 source,
-                candidate,
-                &mut signed_manifests,
-            ) {
-                Ok(found) => {
-                    // Highest sequence wins; the earlier source wins a tie.
-                    let better = best.as_ref().is_none_or(|(current, _, _)| {
-                        (found.0.sequence, &found.0.version) > (current.sequence, &current.version)
-                    });
-                    if better {
-                        best = Some(found);
-                    }
-                }
-                Err(reason) => rejections.push(SourceRejection { source, reason }),
-            }
+                Rejection::WrongNetwork {
+                    signed: manifest.network,
+                },
+            );
+            continue;
         }
+        // A beta manifest is not part of a stable wallet's release line: it
+        // must neither offer it a pre-release nor withdraw a stable release.
+        if !manifest.channel().followed_by(cx.current) {
+            reject(
+                &mut rejections,
+                source,
+                Rejection::PrereleaseNotOffered {
+                    offered: manifest.version,
+                },
+            );
+            continue;
+        }
+        signed.push(Signed {
+            source,
+            manifest,
+            digest: digest::sha3_256(&bytes),
+        });
     }
 
-    let release = match best {
-        None => None,
-        Some((manifest, manifest_digest, asset)) => {
-            if manifest.sequence > accepted.sequence {
-                cx.store.store(&Accepted {
-                    sequence: manifest.sequence,
-                    manifest_digest: Some(manifest_digest),
-                })?;
-            }
-            let mandatory = manifest.mandatory || *cx.current < manifest.min_supported;
-            Some(VerifiedRelease {
-                manifest,
-                manifest_digest,
-                asset,
-                sources: sources.to_vec(),
-                mandatory,
-            })
+    // Step 6: whatever was seen under a valid signature is remembered, usable
+    // or not. A release line only moves forward.
+    for seen in &signed {
+        if seen.manifest.sequence > record.sequence {
+            record.sequence = seen.manifest.sequence;
+            record.manifest_digest = Some(seen.digest);
         }
-    };
+        // The issue time is a lower bound for the real time, but never one
+        // that runs ahead of this machine's own clock.
+        record.newest_created = record
+            .newest_created
+            .max(seen.manifest.created.min(clock_now));
+    }
+    // The expiry of the newest manifest seen. Once it has passed, the
+    // wallet's picture of the release line is stale, also when no current
+    // manifest ever reached it (a first check that only sees an old one).
+    if let Some(newest) = signed.iter().find(|s| {
+        s.manifest.sequence == record.sequence && Some(s.digest) == record.manifest_digest
+    }) {
+        record.fresh_until = newest.manifest.expires();
+    }
+    let now = clock_now.max(record.newest_created);
+
+    let mut release = None;
+    for Signed {
+        source,
+        manifest,
+        digest,
+    } in signed
+    {
+        if manifest.sequence != record.sequence || Some(digest) != record.manifest_digest {
+            reject(
+                &mut rejections,
+                source,
+                Rejection::SequenceNotNewer {
+                    offered: manifest.sequence,
+                    accepted: record.sequence,
+                },
+            );
+            continue;
+        }
+        // Step 7.
+        if now >= manifest.expires() {
+            reject(
+                &mut rejections,
+                source,
+                Rejection::Expired {
+                    expired: manifest.expires(),
+                },
+            );
+            continue;
+        }
+        // The newest statement of the release key, unexpired: the wallet's
+        // picture of the release line is current as of now.
+        record.last_fresh = now;
+        record.fresh_until = manifest.expires();
+        if release.is_some() {
+            // The same manifest from a second source.
+            continue;
+        }
+        // Step 8.
+        if manifest.version <= *cx.current {
+            reject(
+                &mut rejections,
+                source,
+                Rejection::NotNewer {
+                    offered: manifest.version,
+                },
+            );
+            continue;
+        }
+        // Step 9.
+        let Some(asset) = manifest.asset_for(cx.platform).cloned() else {
+            reject(&mut rejections, source, Rejection::NoAssetForPlatform);
+            continue;
+        };
+        let mandatory = manifest.mandatory || *cx.current < manifest.min_supported;
+        release = Some(VerifiedRelease {
+            manifest,
+            manifest_digest: digest,
+            asset,
+            sources: sources.to_vec(),
+            mandatory,
+            key_epoch: record.key_epoch,
+        });
+    }
+
+    if record != stored {
+        cx.store.store_record(&record)?;
+    }
+    rejections.append(&mut key_rejections);
     Ok(CheckReport {
         release,
         rejections,

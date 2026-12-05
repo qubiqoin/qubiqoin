@@ -6,180 +6,168 @@ release key. The format and the rules it relies on are in
 the release key can ship code to every wallet that updates automatically.
 Treat it like the keys of a wallet that holds everybody's money.
 
+How the keys are made, where they are kept, how a backup is checked, and how
+the release key is replaced or revoked is a document of its own:
+`docs/operations/key-ceremony.md`. This document is about making a release
+with keys that exist.
+
 This document contains no secret and must never contain one. Do not paste key
-material, fingerprints of secret files, passwords or tokens into it, into an
-issue, into a chat or into a script.
+material, passphrases, passwords or tokens into it, into an issue, into a
+chat or into a script.
 
 ## 0. Rules that do not bend
 
-- The secret key is generated on the owner's own machine and never leaves the
-  owner's control. Nobody else generates it, holds a copy or "keeps it safe".
-- The secret key is never inside the repository, never inside a folder that
-  is synchronised to a cloud service (OneDrive, Dropbox, Google Drive,
-  iCloud), never in an e-mail, a chat or a password manager shared with
-  anybody, and never on a build server or in CI.
-  **The repository itself may be inside a synchronised folder. The secret
+- The secret keys are generated on the owner's own machine and never leave
+  the owner's control. Nobody else generates them, holds a copy or "keeps
+  them safe".
+- A secret key is never on a disk in the clear. The tool writes it encrypted
+  under a passphrase, and the passphrase is typed on the terminal, each time
+  the key is used. It is never given as an argument, in an environment
+  variable, in a file or through a pipe, and it is never written down next
+  to the key file.
+- The key files, encrypted as they are, are never inside the repository,
+  never inside a folder that is synchronised to a cloud service (OneDrive,
+  Dropbox, Google Drive, iCloud), never in an e-mail, a chat or a password
+  manager shared with anybody, and never on a build server or in CI.
+  **The repository itself may be inside a synchronised folder. The key files
   must not be.**
-- Only the public key (`release-keys/production.pub`) is committed.
-- A sequence number is used once. It never goes down and is never reused,
-  not even for a manifest that was signed and then not published.
+- Only the public keys (`release-keys/production.pub`, `release-keys/root.pub`)
+  and, after a rotation, the key record are committed.
+- A sequence number is used once. It never goes down and is never reused.
+  The tool keeps the log and refuses a number that is not above the last one.
 - A release is verified before it is published, with the committed public
   key, preferably on a second machine.
+- A manifest expires. The newest release is re-issued before its manifest
+  runs out (section 8), or every wallet starts to warn its user.
 - There is no emergency path with one signature and no spare key with weaker
-  rules. If the key is lost, see section 8.
+  rules. If a key is lost or stolen, see `key-ceremony.md`, sections 8 to 10.
 
 ## 1. Build the tool
 
 From a checkout whose commit you have reviewed:
 
 ```powershell
-cargo build --release -p qubiqoin-release
+cargo build --release --locked -p qubiqoin-release
 ```
 
 The program is `target\release\qubiqoin-release.exe`. Every command below
 exits with a non-zero status if anything is wrong; check it
-(`$LASTEXITCODE` in PowerShell, `$?` in a Unix shell).
+(`$LASTEXITCODE` in PowerShell, `$?` in a Unix shell). Warnings are printed
+to standard error and begin with `qubiqoin-release: warning:`; read them.
 
-## 2. Generate the key (once, at launch)
+In the commands below, `<SECRETS>` is the folder that holds the key files:
+`$env:USERPROFILE\QUBIQOIN-secrets\release-keys`.
 
-Do this on the owner's machine, offline if possible (network cable out, Wi-Fi
-off), with nobody watching the screen.
+## 2. Build the release files
 
-1. Choose a folder for the secret that is **outside** the repository and
-   **outside** every synchronised folder, on an encrypted disk. Create it and
-   make sure only your account can open it. In the commands below it is
-   written `<SECRETS>`.
-2. Create the folder for the public key in the repository:
+Release files are built on a machine that serves nothing to the public: not
+on the host that runs the website and the seed node
+(`deploy/server/02-build-env.sh` refuses to run there). Build from the tagged
+commit, with `--locked`.
 
-   ```powershell
-   New-Item -ItemType Directory release-keys
-   ```
-
-3. Generate:
-
-   ```powershell
-   qubiqoin-release keygen `
-     --out-secret <SECRETS>\qubiqoin-release.secret `
-     --out-public release-keys\production.pub
-   ```
-
-   The tool takes 128 bytes from the operating system's random number
-   generator, tests that the new key signs and verifies, writes the secret
-   file so that only its owner can read it (on Windows an access list with a
-   single entry for the owner; on Unix mode 0600), writes the public file,
-   and prints one line: the **fingerprint** of the public key. It prints
-   nothing else. It refuses to overwrite an existing file.
-
-4. Write the fingerprint down by hand as well. It is public. Check it:
-
-   ```powershell
-   qubiqoin-release fingerprint --public release-keys\production.pub
-   ```
-
-Never open the secret file in an editor, never print it, never `type` or
-`cat` it in a terminal whose history or scrollback is kept.
-
-## 3. Back up the secret, offline
-
-A lost key cannot be replaced (section 8), so make backups before the first
-release:
-
-1. Copy `<SECRETS>\qubiqoin-release.secret` to at least two encrypted
-   removable media (for example BitLocker To Go or VeraCrypt volumes) that
-   are otherwise empty and are never plugged into another machine.
-2. Store them in two different physical places that only the owner can reach.
-3. Test each backup once: from the backup copy, sign a throwaway **devnet**
-   manifest (section 5 with `--network devnet` and a dummy file) and verify
-   it with `release-keys\production.pub` (section 6). A backup that has not
-   been restored once is not a backup. Delete the throwaway manifest and
-   signature afterwards and never publish them. Use a devnet sequence number
-   for this, from the devnet column of your sequence log.
-4. Do not keep further copies. Every copy is a place the key can be stolen
-   from.
-
-## 4. Put the public key into the build
-
-1. Commit `release-keys/production.pub` (and nothing else from this
-   procedure).
-2. Rebuild the updater from clean once, because cargo does not notice a file
-   that appears for the first time:
-
-   ```powershell
-   cargo clean -p qubiqoin-update
-   cargo test -p qubiqoin-update
-   ```
-
-   The test `the_build_matches_the_key_file` fails if the build and the file
-   disagree.
-3. Publish the fingerprint where users can find it independently of the
-   download: the website, the repository README, the release notes, and at
-   least one channel that does not depend on the same account as the others.
-4. Builds that are shipped to mainnet users are made with
-   `QUBIQOIN_BUILD_NETWORK=mainnet` in the environment. Such a build fails if
-   the production key is missing or if the `test-trust-root` feature is on.
-
-## 5. Make and sign a release
-
-Keep a **sequence log**: a plain list of every sequence number ever signed,
-per network, with date, version and the SHA3-256 of the manifest. It is
-public information; keep it somewhere it cannot silently be lost. The next
-number is the last one plus one.
-
-1. Build the release files and give them their conventional names (see the
-   specification, section 4). Put them in one folder, here `dist`.
-   For the Windows installer, the programs are embedded at build time:
+1. Give the files their conventional names (the specification, section 4)
+   and put them in one folder, here `dist`.
+2. The Windows installer carries the programs as a payload, and a shipped
+   installer is linked with the static C runtime, so that it starts on a
+   machine without the Visual C++ runtime. The build fails if the payload is
+   given without it:
 
    ```powershell
    $env:QUBIQOIN_SETUP_PAYLOAD = "<path>\payload.zip"
    $env:QUBIQOIN_BUILD_NETWORK = "mainnet"
-   cargo build --release -p qubiqoin-setup
+   $env:RUSTFLAGS = "-C target-feature=+crt-static"
+   cargo build --release --locked -p qubiqoin-setup
+   cargo test --release --locked -p qubiqoin-setup --test loader
    ```
 
-2. Build the manifest. All of these are required:
+   The test reads the built installer and fails unless it is linked to load
+   its DLLs from the Windows system folder only and without the C runtime
+   DLL. Close the console afterwards, so that the three variables do not
+   stay set for other builds.
+3. `QUBIQOIN_BUILD_NETWORK=mainnet` makes every build that contains the
+   updater fail unless `release-keys/production.pub` and
+   `release-keys/root.pub` exist and the test key feature is off.
 
-   ```powershell
-   qubiqoin-release manifest `
-     --version 1.2.3 `
-     --network mainnet `
-     --mandatory false `
-     --notes-url https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.3 `
-     --min-supported 1.0.0 `
-     --sequence 42 `
-     --out dist\qubiqoin-mainnet.manifest `
-     dist\QUBIQOIN-1.2.3-windows-x64-setup.exe `
-     dist\QUBIQOIN-1.2.3-windows-x64-portable.zip `
-     dist\qubiqoin_1.2.3_amd64.deb `
-     dist\qubiqoin-1.2.3-linux-x64.tar.gz `
-     dist\qubiqoin-1.2.3-hiveos-x64.tar.gz
-   ```
+## 3. Make the manifest
 
-   A file with another name is given as `PLATFORM=FILE`. The tool prints
-   every field and every hash. **Read them.** In particular: the network, the
-   version, the sequence number, and `mandatory`. Set `--mandatory true` only
-   for a release that old wallets really cannot do without; it puts a
-   persistent warning into every wallet with automatic updates off.
-   Include a file for every platform you support in every manifest: a wallet
-   takes the highest sequence number it is offered, and a manifest without a
-   file for its platform gives it nothing.
+All of these are required except `--lifetime-days`:
 
-3. Sign. Connect the medium with the secret only for this step.
+```powershell
+qubiqoin-release manifest `
+  --version 1.2.3 `
+  --network mainnet `
+  --mandatory false `
+  --notes-url https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.3 `
+  --min-supported 1.0.0 `
+  --sequence 42 `
+  --lifetime-days 30 `
+  --out dist\qubiqoin-mainnet.manifest `
+  dist\QUBIQOIN-1.2.3-windows-x64-setup.exe `
+  dist\QUBIQOIN-1.2.3-windows-x64-portable.zip `
+  dist\qubiqoin_1.2.3_amd64.deb `
+  dist\qubiqoin-1.2.3-linux-x64.tar.gz `
+  dist\qubiqoin-1.2.3-hiveos-x64.tar.gz
+```
 
-   ```powershell
-   qubiqoin-release sign `
-     --secret <SECRETS>\qubiqoin-release.secret `
-     --manifest dist\qubiqoin-mainnet.manifest `
-     --out dist\qubiqoin-mainnet.manifest.sig
-   ```
+A file with another name is given as `PLATFORM=FILE`; its name must still
+carry the version as a part of its own (`name-1.2.3.ext`). The tool prints
+every field and every hash. **Read them.** In particular:
 
-   `--secret -` reads the hexadecimal seed from standard input instead, so
-   that it never has to be stored on the signing machine. The tool refuses to
-   sign anything that is not a canonical manifest, verifies its own signature
-   before writing it, and prints the fingerprint of the key it used. The
-   signature file is 34419 bytes.
+- the network, the version and `mandatory`. Set `--mandatory true` only for a
+  release that old wallets really cannot do without; it puts a persistent
+  warning into every wallet with automatic updates off;
+- the sequence number: the last number in the signing log of this network
+  plus one (`<SECRETS>\qubiqoin-release.secret.signing-log`). Numbers start
+  again at 1 after the release key was replaced;
+- `created` and `expires`. The manifest is issued now and wallets believe it
+  for `--lifetime-days` days (1 to 90, default 30). Write the expiry date
+  into your calendar: section 8;
+- that there is a file for every platform you support. A wallet that sees
+  this manifest never takes an older one, so a manifest without a file for a
+  platform leaves the wallets of that platform with nothing. The tool warns
+  when a platform of the last manifest is missing.
 
-4. Add the line to the sequence log.
+Do not sign a pre-release for mainnet: it would supersede the final release
+for every mainnet wallet. Pre-releases are for testnet and devnet.
 
-## 6. Verify before publishing
+## 4. Sign
+
+Connect the medium with the key file only for this step, in a console window
+you opened yourself, without a pipe or a redirection.
+
+```powershell
+qubiqoin-release sign `
+  --secret <SECRETS>\qubiqoin-release.secret `
+  --manifest dist\qubiqoin-mainnet.manifest `
+  --out dist\qubiqoin-mainnet.manifest.sig
+```
+
+The tool
+
+1. refuses anything that is not a canonical manifest;
+2. reads the signing log next to the key file and refuses a sequence number
+   that is not above the last one signed for this network (signing exactly
+   the same manifest again is allowed);
+3. asks for the passphrase of the release key. Nothing is shown while you
+   type;
+4. signs, verifies its own signature, adds the line to the signing log, and
+   writes the signature file (34419 bytes);
+5. prints the manifest again, the fingerprint of the key it used and the
+   path of the signing log.
+
+If the passphrase is wrong, nothing is signed and nothing is logged; run the
+command again.
+
+`--secret -` reads the bare hexadecimal seed from standard input instead of
+a key file, for a key that is kept on an offline medium or device and never
+stored on the signing machine; then `--log FILE` names the signing log. This
+is not the normal way and is not needed with the key files of
+`key-ceremony.md`.
+
+Back up the signing log with your other records after each release
+(`key-ceremony.md`, section 5). It holds nothing secret.
+
+## 5. Verify before publishing
 
 On a second machine if you have one, with the public key from the
 repository, not from the signing machine:
@@ -199,8 +187,9 @@ qubiqoin-release verify `
 
 It must print `OK:` for the signature and for every file and exit with
 status 0. It checks both signature components, and for each file its exact
-name, length, SHA-256 and SHA3-256. If anything fails, do not publish; find
-out why.
+name, length, SHA-256 and SHA3-256. A line that begins with `NOTE:` says that
+the manifest is old, issued in the future or expired by this machine's clock;
+find out why before you publish. If anything fails, do not publish.
 
 Then install the release on a clean machine from exactly these files and
 start the wallet.
@@ -214,7 +203,7 @@ qubiqoin-release sums dist
 This writes `dist\SHA256SUMS`. It is not signed and the wallet never reads
 it.
 
-## 7. Publish
+## 6. Publish
 
 Upload the release files first and the manifest and signature **last**, so
 that no wallet ever sees a manifest whose files are not there yet.
@@ -223,52 +212,68 @@ GitHub, repository `qubiqoin/qubiqoin`, tag `v1.2.3` (exactly `v` and the
 version):
 
 - the release files, under exactly the names in the manifest;
-- `qubiqoin-mainnet.manifest` and `qubiqoin-mainnet.manifest.sig`.
+- `qubiqoin-mainnet.manifest` and `qubiqoin-mainnet.manifest.sig`;
+- if a key record exists (`key-ceremony.md`, section 8):
+  `qubiqoin-release-key.rotation` and `qubiqoin-release-key.rotation.sig`,
+  with **every** release from then on. Wallets look for the record in the
+  five newest releases.
 
 Mirror `updates.qubiqoin.org`:
 
 - `/mainnet/1.2.3/<each release file>`;
 - then `/mainnet/latest.manifest` and `/mainnet/latest.manifest.sig`
-  (copies of the two files above).
+  (copies of the two files above);
+- if a key record exists: `/qubiqoin-release-key.rotation` and
+  `/qubiqoin-release-key.rotation.sig`, at the top of the site, not under a
+  network.
 
 Use `testnet` or `devnet` in the file names and paths for those networks; a
 manifest is valid for one network only.
 
 After publishing, fetch the manifest and signature back from both places and
-run section 6 on what you downloaded. Check with a wallet of the previous
+run section 5 on what you downloaded. Check with a wallet of the previous
 version that it finds the release.
 
-If a published release is faulty: do not delete or replace files under the
-same sequence number. Build the fix (or the previous good version under a new
-version number), make a manifest with the **next** sequence number, sign,
-verify, publish. Wallets that see the new manifest never take the old one.
+## 7. Withdraw a faulty release
 
-## 8. If the key is lost or stolen
+Do not delete or replace files under the same sequence number. Build the fix
+(or the previous good version under a new version number), make a manifest
+with the **next** sequence number, sign, verify, publish. A wallet that sees
+the new manifest never takes the old one.
 
-**Lost** (all copies gone): nobody can sign a release that existing wallets
-accept. Automatic update stops for every existing installation, for good.
-Generate a new key (section 2), put it into the build, and publish a new
-version that users must install by hand, built from source or downloaded and
-checked against a fingerprint and checksums that you publish through several
-independent channels. Say this openly; there is no technical way around it.
+## 8. Re-issue before a manifest expires
 
-**Stolen or possibly copied**: assume the thief can ship code to every wallet
-that updates automatically. Immediately tell users through every channel to
-turn automatic updates off and not to install anything until they hear
-otherwise from several independent channels; take the sources down if you
-can; then proceed as for a lost key. A key rotation would not help: whoever
-holds the key can rotate it too.
+Wallets believe a manifest until its `expires` time and warn their users
+when they have had no current manifest for seven days. If no new release
+came out, the newest one is issued again **at least ten days before its
+manifest expires**:
 
-Key rotation for a healthy key (introducing the next key with a statement
-signed by the current one) is designed in the specification, section 12, and
-is not implemented yet.
+1. Run section 3 again with the **same** files, the same version, the next
+   sequence number, and no `--created` (the issue time is now).
+2. Sign (section 4), verify (section 5).
+3. Replace the manifest and its signature at both sources (section 6); the
+   release files stay as they are.
+
+For a wallet that already runs this version nothing changes except that it
+knows its information is current. With the default lifetime of 30 days this
+is a task for every third week. A shorter lifetime means a shorter time in
+which a wallet can be held on an old release unnoticed, and more frequent
+signing; 30 days is the balance chosen here.
+
+If you miss it: wallets refuse the expired manifest and show "the newest
+release information this wallet has received expired on ...". Nothing is
+lost; re-issue and the warning goes away at each wallet's next check.
 
 ## 9. Never
 
 - Never sign something you did not build and read the manifest of.
 - Never sign on a machine you do not control, in CI, or over a remote
   session.
-- Never reuse or lower a sequence number.
-- Never commit, upload, e-mail or paste the secret file or its content.
-- Never use a TEST key (`test-trust-root`, the seeds in the test code) for
-  anything users receive. Anyone can sign with those.
+- Never type a passphrase into anything but the prompt of this tool, in a
+  console you opened yourself.
+- Never edit or delete the signing log to get a number through.
+- Never commit, upload, e-mail or paste a key file, a seed or a passphrase.
+- Never use a TEST key (`keygen --test-only`, the `test-trust-root` feature,
+  the seeds in the test code) for anything users receive. Anyone can sign
+  with the seeds in the code, and the tool refuses to sign for mainnet with a
+  TEST key file.

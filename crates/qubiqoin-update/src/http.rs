@@ -23,7 +23,17 @@ pub struct HttpTransport {
 }
 
 impl HttpTransport {
+    /// The HTTPS transport. In a build with the `test-trust-root` feature
+    /// this is always an error: such a build trusts public TEST keys, can
+    /// accept nothing that is really published, and must not send requests
+    /// to the real sources (its tests use `testkit::MemoryTransport`).
     pub fn new() -> Result<Self, TransportError> {
+        if cfg!(feature = "test-trust-root") {
+            return Err(TransportError(
+                "this build trusts the public TEST release key and makes no network request"
+                    .to_string(),
+            ));
+        }
         Self::build(Self::builder().https_only(true))
     }
 
@@ -39,25 +49,50 @@ impl HttpTransport {
         Ok(Self { client })
     }
 
+    #[cfg(test)]
     fn get_text_url(
         &self,
         url: &str,
         accept: Option<&'static str>,
         timeout: Duration,
     ) -> Result<Response, TransportError> {
+        self.get_conditional(url, accept, timeout, None, None)
+    }
+
+    fn get_conditional(
+        &self,
+        url: &str,
+        accept: Option<&'static str>,
+        timeout: Duration,
+        if_none_match: Option<&str>,
+        if_modified_since: Option<&str>,
+    ) -> Result<Response, TransportError> {
         let mut request = self.client.get(url).timeout(timeout);
         if let Some(accept) = accept {
             request = request.header(reqwest::header::ACCEPT, accept);
         }
+        if let Some(tag) = if_none_match {
+            request = request.header(reqwest::header::IF_NONE_MATCH, tag);
+        }
+        if let Some(date) = if_modified_since {
+            request = request.header(reqwest::header::IF_MODIFIED_SINCE, date);
+        }
         let response = request.send().map_err(|e| TransportError(e.to_string()))?;
-        let location = response
-            .headers()
-            .get(reqwest::header::LOCATION)
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_string);
+        let header = |name: reqwest::header::HeaderName| {
+            response
+                .headers()
+                .get(name)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_string)
+        };
+        let location = header(reqwest::header::LOCATION);
+        let etag = header(reqwest::header::ETAG);
+        let last_modified = header(reqwest::header::LAST_MODIFIED);
         Ok(Response {
             status: response.status().as_u16(),
             location,
+            etag,
+            last_modified,
             body: Box::new(response),
         })
     }
@@ -65,7 +100,13 @@ impl HttpTransport {
 
 impl Transport for HttpTransport {
     fn get(&self, request: &Request) -> Result<Response, TransportError> {
-        self.get_text_url(&request.url.to_string(), request.accept, request.timeout)
+        self.get_conditional(
+            &request.url.to_string(),
+            request.accept,
+            request.timeout,
+            request.if_none_match.as_deref(),
+            request.if_modified_since.as_deref(),
+        )
     }
 }
 
@@ -133,6 +174,35 @@ mod tests {
     }
 
     #[test]
+    fn conditional_requests_send_and_read_the_validators() {
+        let (url, server) = serve_once(
+            b"HTTP/1.1 304 Not Modified\r\nETag: \"m-7\"\r\nLast-Modified: Sat, 05 Dec 2026 00:00:00 GMT\r\nConnection: close\r\n\r\n",
+            Duration::ZERO,
+        );
+        let response = loopback()
+            .get_conditional(
+                &url,
+                None,
+                Duration::from_secs(10),
+                Some("\"m-6\""),
+                Some("Fri, 04 Dec 2026 00:00:00 GMT"),
+            )
+            .unwrap();
+        assert_eq!(response.status, 304);
+        assert_eq!(response.etag.as_deref(), Some("\"m-7\""));
+        assert_eq!(
+            response.last_modified.as_deref(),
+            Some("Sat, 05 Dec 2026 00:00:00 GMT")
+        );
+        let request = server.join().unwrap().to_ascii_lowercase();
+        assert!(request.contains("if-none-match: \"m-6\"\r\n"), "{request}");
+        assert!(
+            request.contains("if-modified-since: fri, 04 dec 2026 00:00:00 gmt\r\n"),
+            "{request}"
+        );
+    }
+
+    #[test]
     fn redirects_are_reported_not_followed() {
         let (url, server) = serve_once(
             b"HTTP/1.1 302 Found\r\nLocation: https://evil.example/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
@@ -162,6 +232,11 @@ mod tests {
 
     #[test]
     fn plain_http_is_refused_by_the_real_transport() {
+        if cfg!(feature = "test-trust-root") {
+            let error = HttpTransport::new().unwrap_err().0;
+            assert!(error.contains("makes no network request"), "{error}");
+            return;
+        }
         // Nothing listens here; the request must fail before any connection.
         let result = HttpTransport::new().unwrap().get_text_url(
             "http://127.0.0.1:9/x",

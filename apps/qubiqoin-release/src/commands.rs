@@ -1,35 +1,58 @@
 // Derived from Genoryn Krypton (apps/krypton-release/src/main.rs); see NOTICE.
 
 //! The subcommands. Each returns the text for standard output, or an error;
-//! `main` turns an error into a non-zero exit status.
+//! `main` turns an error into a non-zero exit status. Warnings go to standard
+//! error.
 //!
-//! Nothing here ever puts secret key material into an error message, a return
-//! value or standard output.
+//! Nothing here ever puts secret key material or a passphrase into an error
+//! message, a return value, standard output or standard error.
 
-use crate::cli::{Cli, Command};
+use crate::cli::{Cli, Command, KeyRole};
+use crate::keyfile::{self, Class, KeyFile, Role};
+use crate::passphrase::Passphrases;
 use crate::secure_file::create_private;
+use crate::signlog::{Entry, SigningLog, Verdict};
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use qubiqoin_crypto::pqdual::{self, RELEASE_SIG_LEN, SEED_LEN, SecretBundle};
+use qubiqoin_crypto::pqdual::{self, KeyBundle, RELEASE_SIG_LEN, SEED_LEN, SecretBundle};
 use qubiqoin_update::manifest::{
     Asset, MAX_MANIFEST_LEN, Manifest, Network, PROJECT_ID, Platform, validate_asset_name,
 };
-use qubiqoin_update::{Version, digest, fingerprint, parse_public_key_text, public_key_text};
+use qubiqoin_update::rotation::MAX_KEY_RECORD_LEN;
+use qubiqoin_update::{
+    KeyAction, KeyRecord, Version, digest, fingerprint, parse_public_key_text, public_key_text,
+    utc_text,
+};
 use rand_core::{OsRng, RngCore as _};
 use std::fmt::Write as _;
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use zeroize::Zeroizing;
 
-/// Largest secret or public key file that is read: the text is 257 and 5315
+/// Largest secret or public key file that is read: the text is 449 and 5315
 /// bytes; anything much longer is not a key file.
 const MAX_KEY_FILE_LEN: u64 = 16 * 1024;
 
-pub fn run(cli: Cli) -> Result<String> {
+pub fn run(cli: Cli, passphrases: &mut dyn Passphrases) -> Result<String> {
     match cli.command {
         Command::Keygen {
             out_secret,
             out_public,
-        } => keygen(&out_secret, &out_public),
+            role,
+            test_only,
+        } => keygen(
+            &out_secret,
+            &out_public,
+            match role {
+                KeyRole::Release => Role::Release,
+                KeyRole::Root => Role::Root,
+            },
+            if test_only {
+                Class::Test
+            } else {
+                Class::Production
+            },
+            passphrases,
+        ),
         Command::Fingerprint { public } => fingerprint_of(&public),
         Command::Manifest {
             version,
@@ -39,6 +62,7 @@ pub fn run(cli: Cli) -> Result<String> {
             min_supported,
             sequence,
             created,
+            lifetime_days,
             out,
             assets,
         } => manifest(
@@ -50,6 +74,7 @@ pub fn run(cli: Cli) -> Result<String> {
                 min_supported: &min_supported,
                 sequence,
                 created,
+                lifetime_days,
                 assets: &assets,
             },
             &out,
@@ -58,7 +83,8 @@ pub fn run(cli: Cli) -> Result<String> {
             secret,
             manifest,
             out,
-        } => sign(&secret, &manifest, &out),
+            log,
+        } => sign(&secret, &manifest, &out, log.as_deref(), passphrases),
         Command::Verify {
             public,
             manifest,
@@ -72,6 +98,44 @@ pub fn run(cli: Cli) -> Result<String> {
             &asset,
             expect_fingerprint.as_deref(),
         ),
+        Command::Rotate {
+            root_secret,
+            epoch,
+            new_public,
+            out,
+            log,
+            created,
+        } => key_record(
+            &root_secret,
+            epoch,
+            Some(&new_public),
+            &out,
+            log.as_deref(),
+            created,
+            passphrases,
+        ),
+        Command::Revoke {
+            root_secret,
+            epoch,
+            out,
+            log,
+            created,
+        } => key_record(
+            &root_secret,
+            epoch,
+            None,
+            &out,
+            log.as_deref(),
+            created,
+            passphrases,
+        ),
+        Command::VerifyKeyRecord {
+            root_public,
+            record,
+            sig,
+            expect_fingerprint,
+        } => verify_key_record(&root_public, &record, &sig, expect_fingerprint.as_deref()),
+        Command::CheckKey { secret, public } => check_key(&secret, &public, passphrases),
         Command::Sums { dir } => sums(&dir),
     }
 }
@@ -79,6 +143,13 @@ pub fn run(cli: Cli) -> Result<String> {
 fn exists(path: &Path) -> bool {
     // Also true for a dangling symbolic link.
     path.symlink_metadata().is_ok()
+}
+
+fn now() -> Result<u64> {
+    Ok(std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .context("the system clock is before 1970")?
+        .as_secs())
 }
 
 /// Reads a whole file of at most `max` bytes.
@@ -108,15 +179,169 @@ fn write_new(path: &Path, data: &[u8]) -> Result<()> {
         .with_context(|| path.display().to_string())
 }
 
+/// `path` with `suffix` added to its file name.
+fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
+    name.push(suffix);
+    path.with_file_name(name)
+}
+
+// ------------------------------------------------------------- secret keys
+
+/// A key that is ready to sign.
+struct Unlocked {
+    key: SecretBundle,
+    public: KeyBundle,
+}
+
+/// Where a secret key comes from, examined without needing the secret: the
+/// file's header, or the fact that it will be read from standard input.
+enum SecretSource {
+    Stdin,
+    File { path: PathBuf, file: Box<KeyFile> },
+}
+
+impl SecretSource {
+    /// Looks at `source` (a path, or `-`). Reads the key file's header; asks
+    /// for nothing and decrypts nothing.
+    fn examine(source: &str, role: Role) -> Result<Self> {
+        if source == "-" {
+            return Ok(SecretSource::Stdin);
+        }
+        let path = PathBuf::from(source);
+        // The error names the file, never its content.
+        let bytes = read_bounded(&path, MAX_KEY_FILE_LEN).map_err(|e| {
+            anyhow!(
+                "cannot read the secret key file {source}: {}",
+                e.root_cause()
+            )
+        })?;
+        let bytes = Zeroizing::new(bytes);
+        let text = std::str::from_utf8(&bytes)
+            .map_err(|_| anyhow!("{source} is not a secret key file of this tool"))?;
+        let file = KeyFile::parse(text).with_context(|| source.to_string())?;
+        ensure!(
+            file.header.role == role,
+            "{source} holds a {} key; this command needs the {} key",
+            file.header.role.as_str(),
+            role.as_str()
+        );
+        Ok(SecretSource::File {
+            path,
+            file: Box::new(file),
+        })
+    }
+
+    /// What kind of key file this is; `None` for a key from standard input.
+    fn class(&self) -> Option<Class> {
+        match self {
+            SecretSource::Stdin => None,
+            SecretSource::File { file, .. } => Some(file.header.class),
+        }
+    }
+
+    /// The signing log of this key: the one named, or the one next to the
+    /// key file. A key from standard input has no place of its own.
+    fn log_path(&self, named: Option<&Path>) -> Result<PathBuf> {
+        match (named, self) {
+            (Some(path), _) => Ok(path.to_path_buf()),
+            (None, SecretSource::File { path, .. }) => Ok(SigningLog::beside(path)),
+            (None, SecretSource::Stdin) => bail!(
+                "--log FILE is required when the key is read from standard input: the tool \
+                 must know what this key has signed before"
+            ),
+        }
+    }
+
+    /// Asks for the passphrase (or reads the seed from standard input) and
+    /// returns the key.
+    fn unlock(self, role: Role, passphrases: &mut dyn Passphrases) -> Result<Unlocked> {
+        let seed = match self {
+            SecretSource::Stdin => read_seed_from_stdin()?,
+            SecretSource::File { path, file } => {
+                let what = format!("the {} key in {}", role.as_str(), path.display());
+                let passphrase = passphrases.unlock(file.header.class, &what)?;
+                file.open(&passphrase)
+                    .with_context(|| path.display().to_string())?
+            }
+        };
+        let key = SecretBundle::from_seed(&seed);
+        drop(seed);
+        let public = key.public();
+        Ok(Unlocked { key, public })
+    }
+}
+
+/// Reads the bare 128-byte seed, as hexadecimal, from standard input: the
+/// way in for a key that is kept on an offline medium or device and is never
+/// stored on this machine.
+fn read_seed_from_stdin() -> Result<Zeroizing<[u8; SEED_LEN]>> {
+    let mut text = Zeroizing::new(String::with_capacity(MAX_KEY_FILE_LEN as usize + 1));
+    std::io::stdin()
+        .lock()
+        .take(MAX_KEY_FILE_LEN)
+        .read_to_string(&mut text)
+        .map_err(|e| {
+            anyhow!(
+                "cannot read the secret key from standard input: {}",
+                e.kind()
+            )
+        })?;
+    parse_seed(&text)
+}
+
+fn parse_seed(text: &str) -> Result<Zeroizing<[u8; SEED_LEN]>> {
+    // A byte-order mark is not part of the key (Windows PowerShell adds one to pipes).
+    let hex_text = text.trim().trim_start_matches('\u{feff}').trim();
+    let mut seed = Zeroizing::new([0u8; SEED_LEN]);
+    ensure!(
+        hex_text.len() == 2 * SEED_LEN && hex::decode_to_slice(hex_text, &mut *seed).is_ok(),
+        "the secret key on standard input is not {SEED_LEN} bytes of hexadecimal"
+    );
+    Ok(seed)
+}
+
+/// A TEST key signs nothing that mainnet wallets would act on.
+fn refuse_test_key_on_mainnet(class: Option<Class>, network: Network) -> Result<()> {
+    ensure!(
+        !(class == Some(Class::Test) && network == Network::Mainnet),
+        "this is a TEST key (made with --test-only); it does not sign anything for mainnet"
+    );
+    Ok(())
+}
+
+/// Both signature components over `message`, checked before they are used.
+fn sign_checked(key: &Unlocked, message: &[u8]) -> Result<Vec<u8>> {
+    let signature =
+        pqdual::try_sign_release(&key.key, message).map_err(|_| anyhow!("signing failed"))?;
+    ensure!(
+        signature.len() == RELEASE_SIG_LEN
+            && qubiqoin_update::verify_detached(&key.public, message, &signature),
+        "the fresh signature does not verify; nothing was written"
+    );
+    Ok(signature)
+}
+
 // ------------------------------------------------------------------ keygen
 
-/// `keygen`: a new release key from 128 bytes of operating-system randomness.
-/// The returned text is the public fingerprint and a newline, nothing else.
-pub fn keygen(out_secret: &Path, out_public: &Path) -> Result<String> {
+/// `keygen`: a new key from 128 bytes of operating-system randomness, written
+/// encrypted under a passphrase. The returned text is the public fingerprint
+/// and a newline, nothing else.
+pub fn keygen(
+    out_secret: &Path,
+    out_public: &Path,
+    role: Role,
+    class: Class,
+    passphrases: &mut dyn Passphrases,
+) -> Result<String> {
     ensure!(
         out_secret != out_public,
         "the secret and the public key need two different files"
     );
+    // Before anything is asked or generated: a key file is never replaced.
     for path in [out_secret, out_public] {
         ensure!(
             !exists(path),
@@ -124,6 +349,8 @@ pub fn keygen(out_secret: &Path, out_public: &Path) -> Result<String> {
             path.display()
         );
     }
+    let passphrase = passphrases.choose(class, &format!("the new {} key", role.as_str()))?;
+
     let mut seed = Zeroizing::new([0u8; SEED_LEN]);
     OsRng
         .try_fill_bytes(&mut *seed)
@@ -143,14 +370,27 @@ pub fn keygen(out_secret: &Path, out_public: &Path) -> Result<String> {
         qubiqoin_update::verify_detached(&public, probe, &signature),
         "the new key failed its self-test; nothing was written"
     );
+    drop(key);
 
-    let mut secret_text = Zeroizing::new(String::with_capacity(2 * SEED_LEN + 1));
-    for byte in seed.iter() {
-        write!(secret_text, "{byte:02x}").expect("writing to a string");
-    }
-    secret_text.push('\n');
+    let cost = match class {
+        Class::Production => keyfile::PRODUCTION_COST,
+        Class::Test => keyfile::TEST_COST,
+    };
+    let secret_text = keyfile::seal(&seed, &passphrase, class, role, cost)?;
+    // What will be written must open with the passphrase that was typed and
+    // give back the key, before a single byte is on disk.
+    let reopened = KeyFile::parse(&secret_text)
+        .and_then(|file| file.open(&passphrase))
+        .context("internal error: the new key file does not open")?;
+    ensure!(
+        *reopened == *seed,
+        "internal error: the new key file holds another key"
+    );
+    drop(reopened);
+    drop(seed);
+    drop(passphrase);
 
-    // The file is created owner-only first; the key goes in afterwards.
+    // The file is created owner-only first; the encrypted key goes in afterwards.
     let mut file = create_private(out_secret).with_context(|| {
         format!(
             "{}: cannot create the secret key file",
@@ -169,10 +409,17 @@ pub fn keygen(out_secret: &Path, out_public: &Path) -> Result<String> {
         let _ = std::fs::remove_file(out_secret);
         return Err(e);
     }
+    if class == Class::Test {
+        eprintln!(
+            "qubiqoin-release: note: this is a TEST {} key. It never signs anything for \
+             mainnet. Do not use it for anything users receive.",
+            role.as_str()
+        );
+    }
     Ok(format!("{}\n", fingerprint(&public)))
 }
 
-fn read_public(path: &Path) -> Result<qubiqoin_crypto::pqdual::KeyBundle> {
+fn read_public(path: &Path) -> Result<KeyBundle> {
     let bytes = read_bounded(path, MAX_KEY_FILE_LEN)?;
     let text = std::str::from_utf8(&bytes)
         .map_err(|_| anyhow!("{} is not a public key file", path.display()))?;
@@ -184,29 +431,52 @@ pub fn fingerprint_of(public: &Path) -> Result<String> {
     Ok(format!("{}\n", fingerprint(&read_public(public)?)))
 }
 
-/// Reads the 128-byte seed from a secret key file, or from standard input
-/// when `source` is `-`.
-fn read_seed(source: &str) -> Result<Zeroizing<[u8; SEED_LEN]>> {
-    let mut text = Zeroizing::new(String::with_capacity(MAX_KEY_FILE_LEN as usize + 1));
-    let read = if source == "-" {
-        std::io::stdin()
-            .lock()
-            .take(MAX_KEY_FILE_LEN)
-            .read_to_string(&mut text)
-    } else {
-        std::fs::File::open(source)
-            .and_then(|file| file.take(MAX_KEY_FILE_LEN).read_to_string(&mut text))
-    };
-    // The error text names the source, never its content.
-    read.map_err(|e| anyhow!("cannot read the secret key from {source}: {}", e.kind()))?;
-    // A byte-order mark is not part of the key (Windows PowerShell adds one to pipes).
-    let hex_text = text.trim().trim_start_matches('\u{feff}').trim();
-    let mut seed = Zeroizing::new([0u8; SEED_LEN]);
+/// `check-key`: opens a secret key file (or a backup copy of one) and says
+/// whether it holds the secret half of `public`. Writes nothing.
+pub fn check_key(
+    secret: &Path,
+    public: &Path,
+    passphrases: &mut dyn Passphrases,
+) -> Result<String> {
+    let expected = read_public(public)?;
+    let source = secret
+        .to_str()
+        .ok_or_else(|| anyhow!("{} is not a usable path", secret.display()))?;
     ensure!(
-        hex_text.len() == 2 * SEED_LEN && hex::decode_to_slice(hex_text, &mut *seed).is_ok(),
-        "the secret key in {source} is not {SEED_LEN} bytes of hexadecimal"
+        source != "-",
+        "check-key reads a secret key file, not standard input"
     );
-    Ok(seed)
+    // Either role is fine here; the file says which it is.
+    let examined = SecretSource::examine(source, Role::Release)
+        .or_else(|_| SecretSource::examine(source, Role::Root))?;
+    let SecretSource::File { file, .. } = &examined else {
+        bail!("check-key reads a secret key file");
+    };
+    let header = file.header.clone();
+    let unlocked = examined.unlock(header.role, passphrases)?;
+    ensure!(
+        unlocked.public == expected,
+        "MISMATCH: {} opens with this passphrase, but the key in it ({}) is not the secret \
+         half of {} ({})",
+        secret.display(),
+        fingerprint(&unlocked.public),
+        public.display(),
+        fingerprint(&expected)
+    );
+    sign_checked(&unlocked, b"qubiqoin-release check-key self-test")?;
+    Ok(format!(
+        "OK: {} opens with this passphrase and holds the secret half of the {}{} key {}\n\
+         OK: the key signs and its signature verifies with {}\n",
+        secret.display(),
+        if header.class == Class::Test {
+            "TEST "
+        } else {
+            ""
+        },
+        header.role.as_str(),
+        fingerprint(&expected),
+        public.display(),
+    ))
 }
 
 // ---------------------------------------------------------------- manifest
@@ -220,6 +490,7 @@ pub struct ManifestRequest<'a> {
     pub min_supported: &'a str,
     pub sequence: u64,
     pub created: Option<u64>,
+    pub lifetime_days: u32,
     pub assets: &'a [String],
 }
 
@@ -271,11 +542,12 @@ pub fn build_manifest(request: &ManifestRequest<'_>) -> Result<Manifest> {
     ensure!(request.sequence >= 1, "--sequence must be at least 1");
     let created = match request.created {
         Some(created) => created,
-        None => std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .context("the system clock is before 1970")?
-            .as_secs(),
+        None => now()?,
     };
+    let lifetime = request
+        .lifetime_days
+        .checked_mul(86_400)
+        .context("--lifetime-days")?;
     let mut assets = Vec::new();
     for spec in request.assets {
         let (platform, path) = resolve_asset(spec, &version)?;
@@ -299,6 +571,7 @@ pub fn build_manifest(request: &ManifestRequest<'_>) -> Result<Manifest> {
         min_supported,
         sequence: request.sequence,
         created,
+        lifetime,
         mandatory: request.mandatory,
         notes_url: request.notes_url.to_string(),
         assets,
@@ -315,13 +588,24 @@ fn describe(manifest: &Manifest, bytes: &[u8]) -> String {
     };
     line("project", PROJECT_ID.to_string());
     line("network", manifest.network.to_string());
+    line("product", manifest.product().to_string());
+    line("channel", manifest.channel().to_string());
     line("version", manifest.version.to_string());
     line("sequence", manifest.sequence.to_string());
     line("mandatory", manifest.mandatory.to_string());
     line("min-supported", manifest.min_supported.to_string());
     line(
         "created",
-        format!("{} (Unix seconds, UTC)", manifest.created),
+        format!("{} ({})", manifest.created, utc_text(manifest.created)),
+    );
+    line(
+        "expires",
+        format!(
+            "{} ({}), {} days after it was created",
+            manifest.expires(),
+            utc_text(manifest.expires()),
+            manifest.lifetime / 86_400
+        ),
     );
     line("notes", manifest.notes_url.clone());
     for asset in &manifest.assets {
@@ -341,6 +625,42 @@ fn describe(manifest: &Manifest, bytes: &[u8]) -> String {
     out
 }
 
+/// What is odd about the times of a manifest, seen from this machine's
+/// clock. Nothing here stops the tool: the operator may have a reason, and a
+/// wrong clock on this machine must not block a release. It is said aloud.
+fn time_warnings(manifest: &Manifest, now: u64) -> Vec<String> {
+    let mut warnings = Vec::new();
+    let day = 86_400;
+    if manifest.created > now.saturating_add(day) {
+        warnings.push(format!(
+            "the manifest is issued {} days in the future ({}); wallets will believe it until \
+             {}. Is the clock of this machine right, and --created what you meant?",
+            (manifest.created - now) / day,
+            utc_text(manifest.created),
+            utc_text(manifest.expires())
+        ));
+    } else if manifest.created.saturating_add(day) < now {
+        warnings.push(format!(
+            "the manifest was issued {} days ago ({}); part of its lifetime is already gone",
+            (now - manifest.created) / day,
+            utc_text(manifest.created)
+        ));
+    }
+    if manifest.expires() <= now {
+        warnings.push(format!(
+            "the manifest expired on {}: every wallet refuses it",
+            utc_text(manifest.expires())
+        ));
+    }
+    warnings
+}
+
+fn warn(warnings: &[String]) {
+    for warning in warnings {
+        eprintln!("qubiqoin-release: warning: {warning}");
+    }
+}
+
 /// `manifest`: writes the canonical manifest bytes to `out`.
 pub fn manifest(request: &ManifestRequest<'_>, out: &Path) -> Result<String> {
     ensure!(
@@ -356,6 +676,7 @@ pub fn manifest(request: &ManifestRequest<'_>, out: &Path) -> Result<String> {
         "internal error: the manifest does not round-trip"
     );
     write_new(out, &bytes)?;
+    warn(&time_warnings(&manifest, now()?));
     Ok(format!(
         "wrote {}\n{}",
         out.display(),
@@ -367,7 +688,13 @@ pub fn manifest(request: &ManifestRequest<'_>, out: &Path) -> Result<String> {
 
 /// `sign`: both signature components over the exact bytes of the manifest
 /// file, written as `ml_sig || slh_sig`.
-pub fn sign(secret: &str, manifest_path: &Path, out: &Path) -> Result<String> {
+pub fn sign(
+    secret: &str,
+    manifest_path: &Path,
+    out: &Path,
+    log: Option<&Path>,
+    passphrases: &mut dyn Passphrases,
+) -> Result<String> {
     ensure!(
         !exists(out),
         "{} exists; refusing to overwrite",
@@ -381,28 +708,52 @@ pub fn sign(secret: &str, manifest_path: &Path, out: &Path) -> Result<String> {
             manifest_path.display()
         )
     })?;
-    let seed = read_seed(secret)?;
-    let key = SecretBundle::from_seed(&seed);
-    drop(seed);
-    let public = key.public();
-    let signature =
-        pqdual::try_sign_release(&key, &bytes).map_err(|_| anyhow!("signing failed"))?;
+    // Everything that can be refused is refused before the key is touched.
+    let source = SecretSource::examine(secret, Role::Release)?;
+    refuse_test_key_on_mainnet(source.class(), manifest.network)?;
+    let mut log = SigningLog::open(&source.log_path(log)?)?;
+    let verdict = log.judge(Entry::of_manifest(&manifest, &bytes))?;
+    let mut warnings = time_warnings(&manifest, now()?);
+    let dropped = log.dropped_platforms(&manifest);
+    if !dropped.is_empty() {
+        warnings.push(format!(
+            "the last manifest signed for {} had a file for {}, this one has none: wallets on \
+             {} get nothing from it and, once they have seen it, nothing older either",
+            manifest.network,
+            dropped
+                .iter()
+                .map(|p| p.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
+            if dropped.len() == 1 {
+                "that platform"
+            } else {
+                "those platforms"
+            }
+        ));
+    }
+
+    let key = source.unlock(Role::Release, passphrases)?;
+    let signature = sign_checked(&key, &bytes)?;
+    let key_fingerprint = fingerprint(&key.public);
     drop(key);
-    ensure!(
-        signature.len() == RELEASE_SIG_LEN
-            && qubiqoin_update::verify_detached(&public, &bytes, &signature),
-        "the fresh signature does not verify; nothing was written"
-    );
+    // The log first: a signature must never exist without its entry.
+    if let Verdict::New(entry) = verdict {
+        log.append(entry)?;
+    }
     write_new(out, &signature)?;
+    warn(&warnings);
     Ok(format!(
-        "signed {}\n{}  {:<14}{}\n  {:<14}{} ({} bytes: ML-DSA-87 + SLH-DSA-SHAKE-256s)\n",
+        "signed {}\n{}  {:<14}{}\n  {:<14}{} ({} bytes: ML-DSA-87 + SLH-DSA-SHAKE-256s)\n  {:<14}{}\n",
         manifest_path.display(),
         describe(&manifest, &bytes),
         "key",
-        fingerprint(&public),
+        key_fingerprint,
         "signature",
         out.display(),
         signature.len(),
+        "signing log",
+        log.path().display(),
     ))
 }
 
@@ -476,7 +827,171 @@ pub fn verify(
         )
         .expect("writing to a string");
     }
+    // The signature is what `verify` answers for. Whether wallets still
+    // believe the manifest today is said as well, and does not fail the run:
+    // an old release stays verifiable.
+    for warning in time_warnings(&manifest, now()?) {
+        writeln!(out, "NOTE: {warning}").expect("writing to a string");
+    }
     Ok(out)
+}
+
+// -------------------------------------------------------------- key records
+
+/// A readable account of a key record.
+fn describe_key_record(record: &KeyRecord, bytes: &[u8]) -> String {
+    let mut out = String::new();
+    let mut line = |name: &str, value: String| {
+        writeln!(out, "  {name:<14}{value}").expect("writing to a string");
+    };
+    line("project", PROJECT_ID.to_string());
+    line("epoch", record.epoch.to_string());
+    line(
+        "created",
+        format!("{} ({})", record.created, utc_text(record.created)),
+    );
+    match &record.action {
+        KeyAction::Replace(key) => {
+            line("action", "replace the release key".to_string());
+            line("release key", fingerprint(key));
+        }
+        KeyAction::Revoke => {
+            line(
+                "action",
+                "revoke the release key; no update is accepted until a later record names one"
+                    .to_string(),
+            );
+        }
+    }
+    line(
+        "key record",
+        format!(
+            "{} bytes, sha3-256 {}",
+            bytes.len(),
+            hex::encode(digest::sha3_256(bytes))
+        ),
+    );
+    out
+}
+
+/// `rotate` (with `new_public`) and `revoke` (without): a key record signed
+/// by the root key, written to `out`, and its signature to `<out>.sig`.
+pub fn key_record(
+    root_secret: &str,
+    epoch: u64,
+    new_public: Option<&Path>,
+    out: &Path,
+    log: Option<&Path>,
+    created: Option<u64>,
+    passphrases: &mut dyn Passphrases,
+) -> Result<String> {
+    let signature_path = with_suffix(out, ".sig");
+    for path in [out, signature_path.as_path()] {
+        ensure!(
+            !exists(path),
+            "{} exists; refusing to overwrite",
+            path.display()
+        );
+    }
+    ensure!(epoch >= 1, "--epoch must be at least 1");
+    let action = match new_public {
+        Some(path) => KeyAction::Replace(read_public(path)?),
+        None => KeyAction::Revoke,
+    };
+    let record = KeyRecord {
+        epoch,
+        created: match created {
+            Some(created) => created,
+            None => now()?,
+        },
+        action,
+    };
+    let bytes = record.encode()?;
+    ensure!(
+        KeyRecord::parse(&bytes).ok().as_ref() == Some(&record),
+        "internal error: the key record does not round-trip"
+    );
+
+    let source = SecretSource::examine(root_secret, Role::Root)?;
+    let mut log = SigningLog::open(&source.log_path(log)?)?;
+    let verdict = log.judge(Entry::of_key_record(&record, &bytes))?;
+
+    let key = source.unlock(Role::Root, passphrases)?;
+    // One key must never hold both roles: stealing it would defeat rotation,
+    // and wallets refuse such a record.
+    ensure!(
+        record.release_key() != Some(&key.public),
+        "the new release key is the root key itself; the release key must be another key"
+    );
+    let signature = sign_checked(&key, &bytes)?;
+    let root_fingerprint = fingerprint(&key.public);
+    drop(key);
+    if let Verdict::New(entry) = verdict {
+        log.append(entry)?;
+    }
+    write_new(out, &bytes)?;
+    if let Err(e) = write_new(&signature_path, &signature) {
+        // A record without its signature is of no use.
+        let _ = std::fs::remove_file(out);
+        return Err(e);
+    }
+    Ok(format!(
+        "signed key record {}\n{}  {:<14}{}\n  {:<14}{} ({} bytes: ML-DSA-87 + SLH-DSA-SHAKE-256s)\n  {:<14}{}\n",
+        out.display(),
+        describe_key_record(&record, &bytes),
+        "root key",
+        root_fingerprint,
+        "signature",
+        signature_path.display(),
+        signature.len(),
+        "signing log",
+        log.path().display(),
+    ))
+}
+
+/// `verify-key-record`: the root signature first, then the record.
+pub fn verify_key_record(
+    root_public: &Path,
+    record_path: &Path,
+    signature_path: &Path,
+    expect_fingerprint: Option<&str>,
+) -> Result<String> {
+    let root = read_public(root_public)?;
+    let root_fingerprint = fingerprint(&root);
+    if let Some(expected) = expect_fingerprint {
+        ensure!(
+            expected.trim().eq_ignore_ascii_case(&root_fingerprint),
+            "the root public key has fingerprint {root_fingerprint}, not the expected one"
+        );
+    }
+    let bytes = read_bounded(record_path, MAX_KEY_RECORD_LEN as u64)?;
+    let signature = read_bounded(signature_path, RELEASE_SIG_LEN as u64)?;
+    ensure!(
+        signature.len() == RELEASE_SIG_LEN,
+        "INVALID: {} is {} bytes, a signature is {RELEASE_SIG_LEN}",
+        signature_path.display(),
+        signature.len()
+    );
+    ensure!(
+        qubiqoin_update::verify_detached(&root, &bytes, &signature),
+        "INVALID signature: this root key did not sign {} with both ML-DSA-87 and \
+         SLH-DSA-SHAKE-256s",
+        record_path.display()
+    );
+    let record = KeyRecord::parse(&bytes).with_context(|| {
+        format!(
+            "INVALID: {} is signed but is not a canonical key record",
+            record_path.display()
+        )
+    })?;
+    ensure!(
+        record.release_key() != Some(&root),
+        "INVALID: the key record names the root key itself as the release key"
+    );
+    Ok(format!(
+        "OK: valid ML-DSA-87 + SLH-DSA-SHAKE-256s signature by root key {root_fingerprint}\n{}",
+        describe_key_record(&record, &bytes)
+    ))
 }
 
 // -------------------------------------------------------------------- sums
@@ -520,9 +1035,13 @@ pub fn sums(dir: &Path) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::passphrase::testing::Scripted;
 
     /// TEST ONLY. A public seed for a throwaway key; not a secret.
     const TEST_ONLY_SEED: [u8; SEED_LEN] = [0x54; SEED_LEN];
+    /// TEST ONLY. Public passphrases for throwaway key files; not secrets.
+    const TEST_ONLY_PASSPHRASE: &str = "TEST-ONLY passphrase one, public";
+    const TEST_ONLY_ROOT_PASSPHRASE: &str = "TEST-ONLY passphrase two, public";
 
     fn request<'a>(assets: &'a [String]) -> ManifestRequest<'a> {
         ManifestRequest {
@@ -533,6 +1052,7 @@ mod tests {
             min_supported: "1.0.0",
             sequence: 9,
             created: Some(1_800_000_000),
+            lifetime_days: 30,
             assets,
         }
     }
@@ -541,6 +1061,35 @@ mod tests {
         let path = dir.join(name);
         std::fs::write(&path, content).unwrap();
         path.display().to_string()
+    }
+
+    /// A manifest file for `network` with `sequence`, made by the tool.
+    fn manifest_file(dir: &Path, name: &str, network: &str, sequence: u64) -> PathBuf {
+        let assets = [format!(
+            "linux-x64-deb={}",
+            file(dir, &format!("{name}-1.2.3.deb"), name.as_bytes())
+        )];
+        let out = dir.join(format!("{name}.manifest"));
+        let mut r = request(&assets);
+        r.network = network;
+        r.sequence = sequence;
+        manifest(&r, &out).unwrap();
+        out
+    }
+
+    /// A TEST key pair made by `keygen`: `(secret file, public file)`.
+    fn test_key(dir: &Path, name: &str, role: Role, passphrase: &str) -> (PathBuf, PathBuf) {
+        let secret = dir.join(format!("{name}.secret"));
+        let public = dir.join(format!("{name}.pub"));
+        keygen(
+            &secret,
+            &public,
+            role,
+            Class::Test,
+            &mut Scripted::new(&[passphrase, passphrase]),
+        )
+        .unwrap();
+        (secret, public)
     }
 
     #[test]
@@ -563,9 +1112,10 @@ mod tests {
         assert_eq!(m.version, Version::parse("1.2.3").unwrap());
         assert_eq!(m.min_supported, Version::parse("1.0.0").unwrap());
         assert_eq!(
-            (m.sequence, m.created, m.mandatory),
-            (9, 1_800_000_000, false)
+            (m.sequence, m.created, m.lifetime, m.mandatory),
+            (9, 1_800_000_000, 2_592_000, false)
         );
+        assert_eq!(m.expires(), 1_802_592_000);
         assert_eq!(m.assets.len(), 2);
         assert_eq!(m.assets[0].platform, Platform::WindowsX64Setup);
         assert_eq!(m.assets[0].name, "QUBIQOIN-1.2.3-windows-x64-setup.exe");
@@ -586,6 +1136,52 @@ mod tests {
         let mut now = request(&assets);
         now.created = None;
         assert!(build_manifest(&now).unwrap().created > 1_700_000_000);
+        // The lifetime is what was asked for, within the limits of the format.
+        for (days, ok) in [(1, true), (90, true), (0, false), (91, false)] {
+            let mut r = request(&assets);
+            r.lifetime_days = days;
+            let built = build_manifest(&r);
+            assert_eq!(built.is_ok(), ok, "{days}");
+            if let Ok(built) = built {
+                assert_eq!(built.lifetime, days * 86_400);
+            }
+        }
+        // The description names both times in words.
+        let text = describe(&m, &bytes);
+        assert!(
+            text.contains("created       1800000000 (2027-01-15 08:00 UTC)"),
+            "{text}"
+        );
+        assert!(
+            text.contains("expires       1802592000 (2027-02-14 08:00 UTC), 30 days after"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn odd_times_are_said_aloud_and_stop_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let assets = [format!(
+            "linux-x64-deb={}",
+            file(dir.path(), "a-1.2.3.deb", b"x")
+        )];
+        let m = build_manifest(&request(&assets)).unwrap();
+        let day = 86_400;
+        assert!(time_warnings(&m, m.created).is_empty());
+        assert!(time_warnings(&m, m.created + day).is_empty());
+        assert!(time_warnings(&m, m.created - day).is_empty());
+        let future = time_warnings(&m, m.created - 40 * day);
+        assert_eq!(future.len(), 1);
+        assert!(future[0].contains("40 days in the future"), "{future:?}");
+        let old = time_warnings(&m, m.created + 10 * day);
+        assert_eq!(old.len(), 1);
+        assert!(old[0].contains("issued 10 days ago"), "{old:?}");
+        let expired = time_warnings(&m, m.expires());
+        assert_eq!(expired.len(), 2);
+        assert!(
+            expired[1].contains("expired on 2027-02-14 08:00 UTC"),
+            "{expired:?}"
+        );
     }
 
     #[test]
@@ -606,6 +1202,14 @@ mod tests {
         assert_eq!(platforms, Platform::ALL);
         for asset in &m.assets {
             assert_eq!(asset.name, conventional_name(asset.platform, &version));
+        }
+        // Pre-release versions have conventional names as well.
+        let rc = Version::parse("1.3.0-rc.1").unwrap();
+        for p in Platform::ALL {
+            assert!(qubiqoin_update::manifest::name_carries_version(
+                &conventional_name(p, &rc),
+                "1.3.0-rc.1"
+            ));
         }
     }
 
@@ -635,8 +1239,12 @@ mod tests {
         assert!(fails(&|r| r.notes_url = "http://qubiqoin.org/notes"));
         assert!(fails(&|r| r.notes_url = ""));
         assert!(fails(&|r| r.notes_url = "https://qubiqoin.org/a/../b"));
+        assert!(fails(&|r| r.lifetime_days = 0));
+        assert!(fails(&|r| r.lifetime_days = u32::MAX));
         // The version in the request must be the version in the file name.
         assert!(fails(&|r| r.version = "1.2.4"));
+        // Audit finding QBQ-S-12: as a delimited part, not as a substring.
+        assert!(fails(&|r| r.version = "2.3"));
 
         let bad_assets: Vec<Vec<String>> = vec![
             // No way to tell the platform.
@@ -647,6 +1255,11 @@ mod tests {
             vec![format!(
                 "windows-x64-setup={}",
                 file(dir.path(), "setup.exe", b"x")
+            )],
+            // A name of another version that contains this one as text.
+            vec![format!(
+                "windows-x64-setup={}",
+                file(dir.path(), "setup-11.2.3.exe", b"x")
             )],
             // A name with a character that is not allowed.
             vec![format!(
@@ -679,38 +1292,529 @@ mod tests {
     }
 
     #[test]
-    fn seed_files_are_read_strictly_and_never_echoed() {
-        let dir = tempfile::tempdir().unwrap();
+    fn a_seed_from_standard_input_is_read_strictly_and_never_echoed() {
         let hex_seed = hex::encode(TEST_ONLY_SEED);
-        let good = file(
-            dir.path(),
-            "test-only.secret",
-            format!("{hex_seed}\n").as_bytes(),
+        assert_eq!(
+            *parse_seed(&format!("{hex_seed}\n")).unwrap(),
+            TEST_ONLY_SEED
         );
-        assert_eq!(*read_seed(&good).unwrap(), TEST_ONLY_SEED);
         // Windows PowerShell output: byte-order mark and CRLF.
-        let bom = file(
-            dir.path(),
-            "bom.secret",
-            format!("\u{feff}{hex_seed}\r\n").as_bytes(),
+        assert_eq!(
+            *parse_seed(&format!("\u{feff}{hex_seed}\r\n")).unwrap(),
+            TEST_ONLY_SEED
         );
-        assert_eq!(*read_seed(&bom).unwrap(), TEST_ONLY_SEED);
         for (name, content) in [
-            ("short.secret", hex_seed[2..].to_string()),
-            ("long.secret", format!("{hex_seed}00")),
-            ("nothex.secret", hex_seed.replacen("54", "zz", 1)),
-            ("empty.secret", String::new()),
-            ("two.secret", format!("{hex_seed}\n{hex_seed}\n")),
+            ("short", hex_seed[2..].to_string()),
+            ("long", format!("{hex_seed}00")),
+            ("nothex", hex_seed.replacen("54", "zz", 1)),
+            ("empty", String::new()),
+            ("two", format!("{hex_seed}\n{hex_seed}\n")),
         ] {
-            let path = file(dir.path(), name, content.as_bytes());
-            let error = format!("{:#}", read_seed(&path).unwrap_err());
+            let error = format!("{:#}", parse_seed(&content).unwrap_err());
             assert!(
                 !error.contains(&hex_seed[..16]),
                 "{name}: the key leaked into {error}"
             );
             assert!(!error.contains("5454"), "{name}: {error}");
         }
-        assert!(read_seed(&dir.path().join("missing.secret").display().to_string()).is_err());
+    }
+
+    /// Audit finding QBQ-S-2, with the real cost of a production key: the
+    /// file `keygen` writes is not the seed, opens only with the passphrase
+    /// that was typed twice, and signs.
+    #[test]
+    fn a_production_key_is_encrypted_under_the_typed_passphrase() {
+        let dir = tempfile::tempdir().unwrap();
+        let secret = dir.path().join("release.secret");
+        let public = dir.path().join("release.pub");
+        let passphrase = "TEST-ONLY: five random words here";
+        let mut typed = Scripted::new(&[passphrase, passphrase]);
+        let printed = keygen(
+            &secret,
+            &public,
+            Role::Release,
+            Class::Production,
+            &mut typed,
+        )
+        .unwrap();
+        // Asked twice, as a production key.
+        assert_eq!(typed.asked.len(), 2);
+        assert!(
+            typed.asked.iter().all(|(class, what)| {
+                *class == Class::Production && what == "the new release key"
+            })
+        );
+        let key = read_public(&public).unwrap();
+        assert_eq!(printed, format!("{}\n", fingerprint(&key)));
+
+        let text = std::fs::read_to_string(&secret).unwrap();
+        assert_eq!(text.len(), keyfile::TEXT_LEN + 1);
+        assert!(!keyfile::looks_like_a_bare_seed(&text));
+        let parsed = KeyFile::parse(&text).unwrap();
+        assert_eq!(parsed.header.class, Class::Production);
+        assert_eq!(parsed.header.role, Role::Release);
+        assert_eq!(parsed.header.cost, keyfile::PRODUCTION_COST);
+        // The passphrase is not in the file, and the file is not the key.
+        assert!(!text.contains(passphrase));
+        let seed = parsed.open(passphrase).unwrap();
+        assert_eq!(SecretBundle::from_seed(&seed).public(), key);
+        let file_bytes = hex::decode(text.trim()).unwrap();
+        assert!(
+            !file_bytes
+                .windows(16)
+                .any(|w| seed.windows(16).any(|s| s == w)),
+            "a piece of the seed is in the file"
+        );
+
+        // It signs a mainnet manifest after the passphrase was asked once,
+        // and nothing with a wrong one.
+        let m = manifest_file(dir.path(), "main", "mainnet", 1);
+        let source = secret.display().to_string();
+        let wrong = sign(
+            &source,
+            &m,
+            &dir.path().join("wrong.sig"),
+            None,
+            &mut Scripted::new(&["TEST-ONLY: five random words her"]),
+        )
+        .unwrap_err();
+        let wrong = format!("{wrong:#}");
+        assert!(wrong.contains("wrong passphrase"), "{wrong}");
+        assert!(!wrong.contains("five random"), "{wrong}");
+        assert!(!dir.path().join("wrong.sig").exists());
+        assert!(
+            !SigningLog::beside(&secret).exists(),
+            "nothing was signed, nothing is logged"
+        );
+        let mut typed = Scripted::new(&[passphrase]);
+        let out = dir.path().join("main.sig");
+        let said = sign(&source, &m, &out, None, &mut typed).unwrap();
+        assert_eq!(typed.asked.len(), 1);
+        assert_eq!(typed.asked[0].0, Class::Production);
+        assert!(
+            typed.asked[0].1.starts_with("the release key in "),
+            "{:?}",
+            typed.asked
+        );
+        assert!(!said.contains(passphrase));
+        assert!(
+            verify(&public, &m, &out, &[], None)
+                .unwrap()
+                .starts_with("OK:")
+        );
+        // The backup check opens the file and compares the key.
+        let checked = check_key(&secret, &public, &mut Scripted::new(&[passphrase])).unwrap();
+        assert!(checked.starts_with("OK:"), "{checked}");
+        assert!(checked.contains(&fingerprint(&key)), "{checked}");
+        assert!(check_key(&secret, &public, &mut Scripted::new(&["no"])).is_err());
+    }
+
+    #[test]
+    fn keygen_refuses_weak_or_mistyped_passphrases_and_existing_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let secret = dir.path().join("release.secret");
+        let public = dir.path().join("release.pub");
+        let nothing_written = || !secret.exists() && !public.exists();
+        // Too short for a production key.
+        let error = keygen(
+            &secret,
+            &public,
+            Role::Release,
+            Class::Production,
+            &mut Scripted::new(&["too short", "too short"]),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("at least 16 characters"), "{error}");
+        assert!(!error.contains("too short"), "{error}");
+        assert!(nothing_written());
+        // Typed differently the second time.
+        let error = keygen(
+            &secret,
+            &public,
+            Role::Release,
+            Class::Production,
+            &mut Scripted::new(&[
+                "TEST-ONLY passphrase A, public",
+                "TEST-ONLY passphrase B, public",
+            ]),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("not the same"), "{error}");
+        assert!(nothing_written());
+        // An existing file is refused before any passphrase is asked for.
+        for existing in [&secret, &public] {
+            std::fs::write(existing, b"keep").unwrap();
+            let mut typed = Scripted::new(&["x", "x"]);
+            let error = keygen(&secret, &public, Role::Release, Class::Test, &mut typed)
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains("refusing to overwrite a key file"),
+                "{error}"
+            );
+            assert!(typed.asked.is_empty(), "asked before refusing");
+            assert_eq!(std::fs::read(existing).unwrap(), b"keep");
+            std::fs::remove_file(existing).unwrap();
+        }
+        assert!(nothing_written());
+    }
+
+    #[test]
+    fn a_test_key_never_signs_for_mainnet_and_roles_are_not_exchanged() {
+        let dir = tempfile::tempdir().unwrap();
+        let (secret, public) = test_key(dir.path(), "release", Role::Release, TEST_ONLY_PASSPHRASE);
+        let (root_secret, root_public) =
+            test_key(dir.path(), "root", Role::Root, TEST_ONLY_ROOT_PASSPHRASE);
+        let source = secret.display().to_string();
+        let root_source = root_secret.display().to_string();
+        let parsed = KeyFile::parse(&std::fs::read_to_string(&secret).unwrap()).unwrap();
+        assert_eq!(parsed.header.class, Class::Test);
+        assert_eq!(parsed.header.cost, keyfile::TEST_COST);
+
+        // Mainnet: refused before the passphrase is asked for.
+        let mainnet = manifest_file(dir.path(), "main", "mainnet", 1);
+        let mut typed = Scripted::new(&[TEST_ONLY_PASSPHRASE]);
+        let error = sign(
+            &source,
+            &mainnet,
+            &dir.path().join("m.sig"),
+            None,
+            &mut typed,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("TEST key"), "{error}");
+        assert!(typed.asked.is_empty());
+        // Testnet and devnet: signed.
+        for network in ["testnet", "devnet"] {
+            let m = manifest_file(dir.path(), network, network, 1);
+            let out = dir.path().join(format!("{network}.sig"));
+            sign(
+                &source,
+                &m,
+                &out,
+                None,
+                &mut Scripted::new(&[TEST_ONLY_PASSPHRASE]),
+            )
+            .unwrap();
+            verify(&public, &m, &out, &[], None).unwrap();
+        }
+        // The root key file where the release key is needed, and the reverse.
+        let m = manifest_file(dir.path(), "second", "testnet", 2);
+        let mut typed = Scripted::new(&[TEST_ONLY_ROOT_PASSPHRASE]);
+        let error = sign(
+            &root_source,
+            &m,
+            &dir.path().join("r.sig"),
+            None,
+            &mut typed,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("holds a root key; this command needs the release key"),
+            "{error}"
+        );
+        assert!(typed.asked.is_empty());
+        let mut typed = Scripted::new(&[TEST_ONLY_PASSPHRASE]);
+        let error = key_record(
+            &source,
+            1,
+            Some(&public),
+            &dir.path().join("x.rotation"),
+            None,
+            None,
+            &mut typed,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("holds a release key; this command needs the root key"),
+            "{error}"
+        );
+        assert!(typed.asked.is_empty());
+        assert!(!dir.path().join("x.rotation").exists());
+        // The public key, a manifest, an old plain seed file: not key files.
+        std::fs::write(dir.path().join("plain.secret"), hex::encode(TEST_ONLY_SEED)).unwrap();
+        for not_a_key in [&public, &m, &dir.path().join("plain.secret"), &root_public] {
+            let error = format!(
+                "{:#}",
+                sign(
+                    &not_a_key.display().to_string(),
+                    &m,
+                    &dir.path().join("n.sig"),
+                    None,
+                    &mut Scripted::new(&[TEST_ONLY_PASSPHRASE]),
+                )
+                .unwrap_err()
+            );
+            assert!(!error.contains("5454"), "{error}");
+        }
+        assert!(!dir.path().join("n.sig").exists());
+        // check-key tells a release key from a root key and a key from another.
+        let checked = check_key(
+            &secret,
+            &public,
+            &mut Scripted::new(&[TEST_ONLY_PASSPHRASE]),
+        )
+        .unwrap();
+        assert!(checked.contains("TEST release key"), "{checked}");
+        let checked = check_key(
+            &root_secret,
+            &root_public,
+            &mut Scripted::new(&[TEST_ONLY_ROOT_PASSPHRASE]),
+        )
+        .unwrap();
+        assert!(checked.contains("TEST root key"), "{checked}");
+        let error = check_key(
+            &secret,
+            &root_public,
+            &mut Scripted::new(&[TEST_ONLY_PASSPHRASE]),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.starts_with("MISMATCH"), "{error}");
+    }
+
+    /// Audit finding QBQ-S-21, through the tool: the log next to the key.
+    #[test]
+    fn sign_keeps_the_signing_log_and_obeys_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (secret, _) = test_key(dir.path(), "release", Role::Release, TEST_ONLY_PASSPHRASE);
+        let source = secret.display().to_string();
+        let log_path = SigningLog::beside(&secret);
+        let sign_it = |manifest: &Path, out: &str| {
+            sign(
+                &source,
+                manifest,
+                &dir.path().join(out),
+                None,
+                &mut Scripted::new(&[TEST_ONLY_PASSPHRASE]),
+            )
+        };
+        let seven = manifest_file(dir.path(), "seven", "testnet", 7);
+        let said = sign_it(&seven, "seven.sig").unwrap();
+        assert!(said.contains(&log_path.display().to_string()), "{said}");
+        let log = std::fs::read_to_string(&log_path).unwrap();
+        assert!(
+            log.starts_with("qubiqoin-signing-log 1\nmanifest testnet 7 "),
+            "{log}"
+        );
+        assert_eq!(log.lines().count(), 2);
+        // Another manifest with the same number, and a lower one.
+        for (name, sequence) in [("seven-again", 7), ("six", 6)] {
+            let m = manifest_file(dir.path(), name, "testnet", sequence);
+            let error = sign_it(&m, &format!("{name}.sig")).unwrap_err().to_string();
+            assert!(error.contains("is not above 7"), "{error}");
+            assert!(!dir.path().join(format!("{name}.sig")).exists());
+        }
+        assert_eq!(std::fs::read_to_string(&log_path).unwrap(), log);
+        // The same manifest once more (a lost signature file): signed, and
+        // the log does not grow.
+        sign_it(&seven, "seven-2.sig").unwrap();
+        assert_eq!(std::fs::read_to_string(&log_path).unwrap(), log);
+        // The next number, and another network from 1.
+        sign_it(
+            &manifest_file(dir.path(), "eight", "testnet", 8),
+            "eight.sig",
+        )
+        .unwrap();
+        sign_it(&manifest_file(dir.path(), "dev", "devnet", 1), "dev.sig").unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&log_path).unwrap().lines().count(),
+            4
+        );
+        // A damaged log: nothing is signed.
+        std::fs::write(&log_path, "garbage\n").unwrap();
+        let error = sign_it(&manifest_file(dir.path(), "nine", "testnet", 9), "nine.sig")
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("damaged"), "{error}");
+        assert!(!dir.path().join("nine.sig").exists());
+        // A log given by name is used instead.
+        let elsewhere = dir.path().join("elsewhere.log.txt");
+        sign(
+            &source,
+            &manifest_file(dir.path(), "three", "testnet", 3),
+            &dir.path().join("three.sig"),
+            Some(&elsewhere),
+            &mut Scripted::new(&[TEST_ONLY_PASSPHRASE]),
+        )
+        .unwrap();
+        assert!(
+            std::fs::read_to_string(&elsewhere)
+                .unwrap()
+                .contains("manifest testnet 3 ")
+        );
+    }
+
+    /// Rotation and revocation with the tool: the root key signs, the record
+    /// verifies against the root public key and against nothing else.
+    #[test]
+    fn the_root_key_replaces_and_revokes_the_release_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let (release_secret, release_public) =
+            test_key(dir.path(), "release", Role::Release, TEST_ONLY_PASSPHRASE);
+        let (_, next_public) = test_key(dir.path(), "next", Role::Release, TEST_ONLY_PASSPHRASE);
+        let (root_secret, root_public) =
+            test_key(dir.path(), "root", Role::Root, TEST_ONLY_ROOT_PASSPHRASE);
+        let root_source = root_secret.display().to_string();
+        let root = || Scripted::new(&[TEST_ONLY_ROOT_PASSPHRASE]);
+
+        let record = dir.path().join("qubiqoin-release-key.rotation");
+        let signature = dir.path().join("qubiqoin-release-key.rotation.sig");
+        let said = key_record(
+            &root_source,
+            1,
+            Some(&next_public),
+            &record,
+            None,
+            Some(1_800_000_000),
+            &mut root(),
+        )
+        .unwrap();
+        let next = read_public(&next_public).unwrap();
+        assert!(said.contains("replace the release key"), "{said}");
+        assert!(said.contains(&fingerprint(&next)), "{said}");
+        assert!(said.contains(&signature.display().to_string()), "{said}");
+        let bytes = std::fs::read(&record).unwrap();
+        assert_eq!(bytes.len(), qubiqoin_update::rotation::REPLACE_LEN);
+        assert_eq!(
+            KeyRecord::parse(&bytes).unwrap(),
+            KeyRecord {
+                epoch: 1,
+                created: 1_800_000_000,
+                action: KeyAction::Replace(next.clone()),
+            }
+        );
+        assert_eq!(
+            std::fs::metadata(&signature).unwrap().len(),
+            RELEASE_SIG_LEN as u64
+        );
+        // It verifies with the root public key, with the right fingerprint
+        // expected, and with nothing else.
+        let root_key = read_public(&root_public).unwrap();
+        let verified = verify_key_record(
+            &root_public,
+            &record,
+            &signature,
+            Some(&fingerprint(&root_key)),
+        )
+        .unwrap();
+        assert!(verified.starts_with("OK:"), "{verified}");
+        assert!(verified.contains("epoch         1"), "{verified}");
+        assert!(
+            verify_key_record(&root_public, &record, &signature, Some(&"0".repeat(64))).is_err()
+        );
+        for other in [&release_public, &next_public] {
+            let error = verify_key_record(other, &record, &signature, None)
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains("INVALID signature"), "{error}");
+        }
+        // A key record is not a manifest: `verify` refuses it even under the
+        // key that signed it, and `sign` does not sign it.
+        let error = format!(
+            "{:#}",
+            verify(&root_public, &record, &signature, &[], None).unwrap_err()
+        );
+        assert!(error.contains("not a canonical manifest"), "{error}");
+        assert!(
+            sign(
+                &release_secret.display().to_string(),
+                &record,
+                &dir.path().join("no.sig"),
+                None,
+                &mut Scripted::new(&[TEST_ONLY_PASSPHRASE]),
+            )
+            .is_err()
+        );
+        // And a manifest is not a key record.
+        let m = manifest_file(dir.path(), "m", "testnet", 1);
+        let m_sig = dir.path().join("m.sig");
+        sign(
+            &release_secret.display().to_string(),
+            &m,
+            &m_sig,
+            None,
+            &mut Scripted::new(&[TEST_ONLY_PASSPHRASE]),
+        )
+        .unwrap();
+        let error = format!(
+            "{:#}",
+            verify_key_record(&release_public, &m, &m_sig, None).unwrap_err()
+        );
+        assert!(error.contains("not a canonical key record"), "{error}");
+
+        // The epoch rule, from the root key's signing log.
+        let again = dir.path().join("again.rotation");
+        for epoch in [1, 0] {
+            let error = key_record(
+                &root_source,
+                epoch,
+                Some(&release_public),
+                &again,
+                None,
+                Some(1_800_000_000),
+                &mut root(),
+            )
+            .unwrap_err()
+            .to_string();
+            assert!(
+                error.contains("is not above 1") || error.contains("at least 1"),
+                "{error}"
+            );
+            assert!(!again.exists() && !with_suffix(&again, ".sig").exists());
+        }
+        // The root key cannot name itself.
+        let error = key_record(
+            &root_source,
+            2,
+            Some(&root_public),
+            &again,
+            None,
+            None,
+            &mut root(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("the root key itself"), "{error}");
+        assert!(!again.exists());
+        // Existing output files are never overwritten.
+        let error = key_record(&root_source, 2, None, &record, None, None, &mut root())
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("refusing to overwrite"), "{error}");
+
+        // Revocation: epoch 2, no key.
+        let revocation = dir.path().join("revoke.rotation");
+        let said = key_record(
+            &root_source,
+            2,
+            None,
+            &revocation,
+            None,
+            Some(1_800_000_500),
+            &mut root(),
+        )
+        .unwrap();
+        assert!(said.contains("revoke the release key"), "{said}");
+        let bytes = std::fs::read(&revocation).unwrap();
+        assert_eq!(bytes.len(), qubiqoin_update::rotation::REVOKE_LEN);
+        assert_eq!(KeyRecord::parse(&bytes).unwrap().action, KeyAction::Revoke);
+        verify_key_record(
+            &root_public,
+            &revocation,
+            &with_suffix(&revocation, ".sig"),
+            None,
+        )
+        .unwrap();
+        let log = std::fs::read_to_string(SigningLog::beside(&root_secret)).unwrap();
+        assert_eq!(log.lines().count(), 3, "{log}");
+        assert!(log.contains("\nkey-record 1 "), "{log}");
+        assert!(log.contains(" revoke -\n"), "{log}");
     }
 
     #[test]

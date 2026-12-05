@@ -8,6 +8,11 @@
 //! signed length; the result must have exactly the signed length, SHA-256 and
 //! SHA3-256. The file is then read back from disk and hashed again before it
 //! is handed to the caller. This module never runs anything.
+//!
+//! Earlier downloads are removed when a new one begins (audit finding
+//! QBQ-S-11), so at most one copy is ever kept. Between the verification and
+//! the moment the caller starts the file, [`VerifiedFile::hold`] keeps it
+//! from being changed (audit finding QBQ-S-22).
 
 use crate::check::VerifiedRelease;
 use crate::digest::{self, Digests, DualHasher};
@@ -56,6 +61,26 @@ pub struct VerifiedFile {
     expected: Digests,
 }
 
+/// A verified file that is held open so that it cannot be changed. See
+/// [`VerifiedFile::hold`]. Dropping it releases the file.
+#[derive(Debug)]
+pub struct HeldFile {
+    file: std::fs::File,
+    path: PathBuf,
+}
+
+impl HeldFile {
+    /// The path to start. It is the path of the [`VerifiedFile`].
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// The open handle the verification read through.
+    pub fn file(&self) -> &std::fs::File {
+        &self.file
+    }
+}
+
 impl VerifiedFile {
     /// Where the file is. Its directory was created for this download alone.
     pub fn path(&self) -> &Path {
@@ -79,8 +104,56 @@ impl VerifiedFile {
         self.expected.sha3_256
     }
 
+    /// Opens the file, verifies it once more **through that handle**, and
+    /// returns the handle. The caller starts the installer while it holds the
+    /// result and drops it afterwards:
+    ///
+    /// ```text
+    /// let held = file.hold()?;                 // verified, cannot change now
+    /// std::process::Command::new(held.path())  // start it
+    ///     .spawn()?;
+    /// drop(held);
+    /// ```
+    ///
+    /// On Windows the handle is opened for shared reading only: until it is
+    /// dropped nobody can write to the file, rename it, delete it, or rename
+    /// the directory it is in, so what is started is what was verified. On
+    /// other systems there is no such lock; there the protection is the
+    /// download directory, which is created with mode 0700, and this call is
+    /// the last comparison before the start.
+    ///
+    /// The path must still be a regular file, not a link.
+    pub fn hold(&self) -> Result<HeldFile, UpdateError> {
+        let failed = |e: std::io::Error| UpdateError::Io(format!("{}: {e}", self.path.display()));
+        let listed = std::fs::symlink_metadata(&self.path).map_err(failed)?;
+        if !listed.file_type().is_file() {
+            return Err(UpdateError::ChangedOnDisk);
+        }
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt as _;
+            // FILE_SHARE_READ alone: no FILE_SHARE_WRITE, no FILE_SHARE_DELETE.
+            options.share_mode(0x0000_0001);
+        }
+        let mut file = options.open(&self.path).map_err(failed)?;
+        if !file.metadata().map_err(failed)?.is_file() {
+            return Err(UpdateError::ChangedOnDisk);
+        }
+        match digest::of_reader(&mut file) {
+            Ok(found) if found == self.expected => Ok(HeldFile {
+                file,
+                path: self.path.clone(),
+            }),
+            Ok(_) => Err(UpdateError::ChangedOnDisk),
+            Err(e) => Err(failed(e)),
+        }
+    }
+
     /// Reads the file from disk again and compares it with the signed values.
-    /// The caller runs this immediately before it starts the installer.
+    /// This does not keep the file from changing afterwards; a caller that is
+    /// about to start the file uses [`VerifiedFile::hold`] instead.
     pub fn reverify(&self) -> Result<(), UpdateError> {
         match digest::of_file(&self.path) {
             Ok(found) if found == self.expected => Ok(()),
@@ -92,6 +165,54 @@ impl VerifiedFile {
 
 fn io(e: std::io::Error) -> DownloadRejection {
     DownloadRejection::Io(e.to_string())
+}
+
+/// Whether `name` is the name of a directory [`download`] makes: 32
+/// lower-case hexadecimal digits.
+fn is_download_dir_name(name: &std::ffi::OsStr) -> bool {
+    name.to_str().is_some_and(|n| {
+        n.len() == 32
+            && n.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    })
+}
+
+/// Removes earlier downloads from `dest_dir`: every directory directly in it
+/// whose name is 32 lower-case hexadecimal digits (what [`crate::Updater::download`]
+/// creates), except `keep`. Nothing else in `dest_dir` is touched, a link or
+/// junction with such a name is removed as a link and never followed, and a
+/// directory that cannot be removed (a file in it is in use) is left for the
+/// next time. Returns how many directories were removed.
+///
+/// `download` calls this before it creates the directory of a new download,
+/// so a [`VerifiedFile`] of an earlier download does not exist any more once
+/// a later download has begun.
+pub fn remove_old_downloads(dest_dir: &Path, keep: Option<&Path>) -> usize {
+    let Ok(entries) = std::fs::read_dir(dest_dir) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !is_download_dir_name(&entry.file_name()) || Some(path.as_path()) == keep {
+            continue;
+        }
+        let Ok(meta) = std::fs::symlink_metadata(&path) else {
+            continue;
+        };
+        let done = if meta.file_type().is_symlink() {
+            // A link or junction: the link goes, what it points at stays.
+            std::fs::remove_dir(&path)
+                .or_else(|_| std::fs::remove_file(&path))
+                .is_ok()
+        } else if meta.is_dir() {
+            std::fs::remove_dir_all(&path).is_ok()
+        } else {
+            false
+        };
+        removed += usize::from(done);
+    }
+    removed
 }
 
 /// A new directory under `dest_dir` whose name is 128 random bits. It is
@@ -209,6 +330,8 @@ pub(crate) fn download(
     if asset.length == 0 || asset.length > MAX_ASSET_LEN {
         return Err(UpdateError::AssetLength);
     }
+    // At most one download is kept: the one that is about to be made.
+    remove_old_downloads(dest_dir, None);
     let dir = private_dir(dest_dir).map_err(|e| UpdateError::Io(e.to_string()))?;
     let path = dir.join(name);
     debug_assert_eq!(path.parent(), Some(dir.as_path()));

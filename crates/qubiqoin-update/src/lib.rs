@@ -9,15 +9,25 @@
 //!
 //! * a manifest names the file by exact name, length, SHA-256 and SHA3-256;
 //! * the manifest bytes carry a valid ML-DSA-87 **and** a valid
-//!   SLH-DSA-SHAKE-256s signature of the release key compiled into this build
-//!   ([`updates_available`]); the signature is checked before anything in the
-//!   manifest is interpreted;
-//! * the manifest is for this project and this network, in a format this build
-//!   understands;
+//!   SLH-DSA-SHAKE-256s signature of the release key in force: the one
+//!   compiled into this build ([`updates_available`]), or the one the
+//!   compiled-in root key has put in its place with a key record
+//!   ([`rotation`]); the signature is checked before anything in the manifest
+//!   is interpreted;
+//! * the manifest is for this project, this network, the wallet product and a
+//!   channel this wallet follows (stable only, unless it runs a pre-release),
+//!   in a format this build understands;
+//! * no manifest with a higher sequence number has ever been seen by this
+//!   installation under a valid signature ([`state`]);
+//! * the manifest has not expired: the clock is before its issue time plus
+//!   its lifetime;
 //! * its version is strictly newer than the running one, compared as numbers;
-//! * its sequence number is above every sequence number this installation has
-//!   accepted before ([`state`]);
 //! * it has a file for this platform.
+//!
+//! When no current, unexpired manifest can be obtained for longer than
+//! [`STALE_AFTER`], [`Updater::freshness`] says so, and the wallet must show
+//! it: silence would let whoever controls the network path keep a wallet on
+//! an old release.
 //!
 //! The normative description is `docs/spec/releases-and-upgrades.md`.
 //!
@@ -45,8 +55,13 @@
 //!     &Source::defaults(),
 //! )? {
 //!     let file = updater.download(&release, std::path::Path::new("updates"))?;
-//!     // The caller, not this crate, decides whether and when to run it.
-//!     file.reverify()?;
+//!     // The caller, not this crate, decides whether and when to run it. It
+//!     // starts the file while it holds `held`, then drops it.
+//!     let held = file.hold()?;
+//!     drop(held);
+//! }
+//! if let Some(warning) = updater.freshness()?.warning() {
+//!     eprintln!("{warning}");
 //! }
 //! # Ok(())
 //! # }
@@ -55,6 +70,7 @@
 #![forbid(unsafe_code)]
 
 mod check;
+mod clock;
 pub mod digest;
 mod download;
 mod fetch;
@@ -62,43 +78,63 @@ mod fetch;
 pub mod http;
 pub mod manifest;
 mod policy;
+pub mod rotation;
+pub mod schedule;
 mod source;
 pub mod state;
 #[cfg(any(test, feature = "test-trust-root"))]
 pub mod testkit;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_keys;
 pub mod transport;
 mod trust;
 pub mod url;
 pub mod version;
 
-pub use check::{CheckReport, Rejection, SourceRejection, VerifiedRelease};
-pub use download::{DownloadFailure, DownloadRejection, VerifiedFile};
-pub use fetch::{FetchError, MAX_REDIRECTS};
-pub use manifest::{Asset, Manifest, ManifestError, NameError, Network, Platform};
-pub use policy::{Decision, UpdateNotice, UpdatePolicy};
-pub use source::{
-    GITHUB_API_HOST, GITHUB_ASSET_HOSTS, GITHUB_HOST, GITHUB_REPOSITORY, MAX_CANDIDATES_PER_SOURCE,
-    MAX_RELEASE_LIST_LEN, MIRROR_HOST, Source, manifest_asset_name, release_page,
-    signature_asset_name,
+pub use check::{
+    CheckReport, Freshness, FreshnessState, Rejection, SourceRejection, VerifiedRelease,
 };
-pub use state::{Accepted, FileSequenceStore, MemorySequenceStore, SequenceStore, StateError};
+pub use clock::utc_text;
+pub use download::{
+    DownloadFailure, DownloadRejection, HeldFile, VerifiedFile, remove_old_downloads,
+};
+pub use fetch::{ConditionalCache, FetchError, MAX_REDIRECTS};
+pub use manifest::{
+    Asset, Channel, Manifest, ManifestError, NameError, Network, Platform, Product,
+};
+pub use policy::{Decision, UpdateNotice, UpdatePolicy};
+pub use rotation::{KeyAction, KeyRecord, KeyRecordError};
+pub use source::{
+    GITHUB_API_HOST, GITHUB_ASSET_HOSTS, GITHUB_HOST, GITHUB_REPOSITORY, KEY_RECORD_NAME,
+    MAX_CANDIDATES_PER_SOURCE, MAX_RELEASE_LIST_LEN, MIRROR_HOST, Source,
+    key_record_signature_name, manifest_asset_name, release_page, signature_asset_name,
+};
+pub use state::{
+    Accepted, FileSequenceStore, MemorySequenceStore, SequenceStore, StateError, StoredKey,
+    UpdateRecord,
+};
 pub use transport::{Request, Response, Transport, TransportError};
 pub use trust::{
     KeyFileError, TrustRootKind, fingerprint, parse_public_key_text, public_key_text,
-    trust_root_fingerprint, trust_root_kind, updates_available, updates_available_on,
-    verify_detached,
+    root_key_fingerprint, trust_root_epoch, trust_root_fingerprint, trust_root_kind,
+    updates_available, updates_available_on, verify_detached,
 };
 pub use version::{Version, VersionError};
 
 use std::path::Path;
 use std::time::Duration;
 
-/// Deadline for one request of a manifest, a signature or the release list.
+/// Deadline for fetching one manifest, signature, key record or release
+/// list, redirects included.
 pub const METADATA_TIMEOUT: Duration = Duration::from_secs(30);
-/// Deadline for the download of one asset.
+/// Deadline for the download of one asset from one source, redirects
+/// included.
 pub const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+/// How long a wallet may go without verifying a current, unexpired manifest
+/// before [`Updater::freshness`] reports [`FreshnessState::Stale`]: 7 days.
+pub const STALE_AFTER: Duration = Duration::from_secs(7 * 86_400);
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum UpdateError {
@@ -110,6 +146,21 @@ pub enum UpdateError {
     TestTrustRootOnMainnet,
     #[error("no update source was given")]
     NoSources,
+    /// The project's root key has revoked the release key and has not named
+    /// a new one yet. Nothing is accepted until it does.
+    #[error(
+        "the release key was revoked by the project's root key (key epoch {epoch}); no update \
+         is accepted until the root key names a new release key"
+    )]
+    ReleaseKeyRevoked { epoch: u64 },
+    /// The update record was written by a later build (release key epoch
+    /// `stored`) than the one that is running (`built_in`), and does not
+    /// carry that later key. This build cannot verify anything current.
+    #[error(
+        "the update record belongs to a later build (release key epoch {stored}, this build \
+         has epoch {built_in}); install the current release"
+    )]
+    NewerInstallationRecord { stored: u64, built_in: u64 },
     #[error(transparent)]
     State(#[from] StateError),
     #[error("release file name refused: {0}")]
@@ -133,16 +184,25 @@ pub struct Updater<T, S> {
     trust: Option<trust::TrustRoot>,
     transport: T,
     store: S,
+    clock: Box<dyn clock::Clock>,
+    cache: ConditionalCache,
 }
 
 impl<T: Transport, S: SequenceStore> Updater<T, S> {
     /// An updater that trusts the release key compiled into this build. If
     /// there is none, every check returns [`UpdateError::NoTrustRoot`].
+    ///
+    /// Keep one `Updater` for the life of the program: it remembers the
+    /// `ETag` and `Last-Modified` of what each source sent last
+    /// ([`ConditionalCache`]), so that a check that finds nothing new costs a
+    /// few conditional requests.
     pub fn new(transport: T, store: S) -> Self {
         Self {
             trust: trust::built_in(),
             transport,
             store,
+            clock: Box::new(clock::SystemClock),
+            cache: ConditionalCache::new(),
         }
     }
 
@@ -153,7 +213,24 @@ impl<T: Transport, S: SequenceStore> Updater<T, S> {
             trust,
             transport,
             store,
+            clock: Box::new(clock::SystemClock),
+            cache: ConditionalCache::new(),
         }
+    }
+
+    /// The transport this updater sends its requests through.
+    pub fn transport(&self) -> &T {
+        &self.transport
+    }
+
+    /// TEST ONLY. Replaces the system clock, so that tests of expiry and
+    /// staleness do not depend on the day they run. This method exists only
+    /// in test builds and in builds with the `test-trust-root` feature, which
+    /// refuse mainnet; a production build always reads the system clock.
+    #[cfg(any(test, feature = "test-trust-root"))]
+    pub fn with_test_only_clock(mut self, clock: testkit::TestClock) -> Self {
+        self.clock = Box::new(clock);
+        self
     }
 
     /// Looks for a release newer than `current_version`.
@@ -165,8 +242,12 @@ impl<T: Transport, S: SequenceStore> Updater<T, S> {
     /// an acceptable release, which includes sources that could not be
     /// reached; use [`Updater::check_detailed`] to tell the cases apart.
     ///
-    /// An accepted release raises the stored sequence number, so that an older
-    /// manifest is never accepted afterwards.
+    /// Every validly signed manifest of this network that a check sees raises
+    /// the stored sequence number, whether or not the wallet can use it, so
+    /// that an older manifest is never accepted afterwards.
+    ///
+    /// `Ok(None)` alone does not mean "up to date": see
+    /// [`Updater::freshness`].
     pub fn check(
         &self,
         current_version: &Version,
@@ -192,23 +273,48 @@ impl<T: Transport, S: SequenceStore> Updater<T, S> {
                 trust: self.trust.as_ref(),
                 transport: &self.transport,
                 store: &self.store,
+                clock: self.clock.as_ref(),
                 current: current_version,
                 network,
                 platform,
+                cache: &self.cache,
             },
             sources,
         )
     }
 
+    /// How current this installation's release information is, from what the
+    /// checks so far have stored and the clock. It makes no request.
+    ///
+    /// Call it after every check. While the state is
+    /// [`FreshnessState::Stale`] the wallet must show [`Freshness::warning`]:
+    /// it has not been able to obtain a current manifest for longer than
+    /// [`STALE_AFTER`], or the newest one it has seen has expired, which is
+    /// what a wallet sees when somebody keeps newer releases from it. Only
+    /// [`FreshnessState::Fresh`] together with a check that returned no
+    /// release means that the running version is the newest one.
+    pub fn freshness(&self) -> Result<Freshness, UpdateError> {
+        if self.trust.is_none() {
+            return Err(UpdateError::NoTrustRoot);
+        }
+        let record = self.store.load_record()?;
+        Ok(Freshness::of(&record, self.clock.now()))
+    }
+
     /// Downloads the file of `release` for this platform into a new private
     /// directory under `dest_dir` and verifies it.
+    ///
+    /// Directories of earlier downloads in `dest_dir` are removed first
+    /// ([`remove_old_downloads`]), so at most one copy is kept.
     ///
     /// The download is streamed and cut off one byte past the signed length.
     /// The result has exactly the signed length, SHA-256 and SHA3-256, was
     /// created by this call under exactly the signed file name, and has been
     /// read back from disk and hashed again. Nothing is executed. `dest_dir`
-    /// should be a directory only the user can write to, for example inside
-    /// the wallet's data directory.
+    /// must be a directory only the user can write to, for example inside
+    /// the user's profile: on Unix the new directory is created with mode
+    /// 0700, on Windows it inherits the access list of `dest_dir`. Start the
+    /// file through [`VerifiedFile::hold`].
     pub fn download(
         &self,
         release: &VerifiedRelease,

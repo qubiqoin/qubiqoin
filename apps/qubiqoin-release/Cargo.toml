@@ -20,6 +20,13 @@ clap.workspace = true
 hex.workspace = true
 rand_core.workspace = true
 zeroize.workspace = true
+# The secret key file: Argon2id for the passphrase, XChaCha20-Poly1305 for the
+# seed. The same crates, in the same versions, as the wallet's key encryption.
+argon2.workspace = true
+chacha20poly1305.workspace = true
+# Reads a passphrase from the terminal without echo. Same crate and version as
+# the command-line wallet.
+rpassword = "7"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [

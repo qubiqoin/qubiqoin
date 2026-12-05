@@ -3,9 +3,10 @@
 //! Where manifests, signatures and assets are fetched from.
 //!
 //! A source is a place, not an authority. Nothing a source returns is believed
-//! until the release key's signature over the manifest has verified, and the
-//! only things taken from a source before that are the manifest bytes, the
-//! signature bytes and, for GitHub, the names of release tags.
+//! until the release key's signature over the manifest (or the root key's
+//! signature over a key record) has verified, and the only things taken from
+//! a source before that are those bytes, their signature bytes and, for
+//! GitHub, the names of release tags.
 
 use crate::fetch::{self, FetchError};
 use crate::manifest::Network;
@@ -48,11 +49,32 @@ pub enum Source {
     Mirror,
 }
 
-/// One manifest a source offers, not yet fetched or verified.
+/// One signed file a source offers (a manifest or a key record), not yet
+/// fetched or verified.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Candidate {
     pub(crate) manifest: HttpsUrl,
     pub(crate) signature: HttpsUrl,
+}
+
+/// What a source offers in one check.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Offers {
+    /// Manifests for the wallet's network.
+    pub(crate) manifests: Vec<Candidate>,
+    /// Key records ([`crate::rotation`]). They are not per network: the
+    /// release key is the same for all of them.
+    pub(crate) key_records: Vec<Candidate>,
+}
+
+/// File name of a key record among the assets of a GitHub release, and last
+/// path segment of the key record on the mirror.
+pub const KEY_RECORD_NAME: &str = "qubiqoin-release-key.rotation";
+
+/// File name of the detached root signature that belongs to
+/// [`KEY_RECORD_NAME`].
+pub fn key_record_signature_name() -> String {
+    format!("{KEY_RECORD_NAME}.sig")
 }
 
 /// File name of the manifest of `network` among the assets of a GitHub release.
@@ -86,34 +108,56 @@ impl Source {
         }
     }
 
-    /// The manifests this source currently offers for `network`.
-    pub(crate) fn candidates(
+    /// The manifests for `network` and the key records this source currently
+    /// offers. The mirror has fixed addresses for both; whether anything is
+    /// there shows when it is fetched.
+    pub(crate) fn offers(
         self,
         transport: &dyn Transport,
         network: Network,
         timeout: Duration,
-    ) -> Result<Vec<Candidate>, FetchError> {
+        cache: &fetch::ConditionalCache,
+    ) -> Result<Offers, FetchError> {
         match self {
             Source::Mirror => {
                 let base = format!("https://{MIRROR_HOST}/{network}/latest.manifest");
-                Ok(vec![Candidate {
-                    signature: url(format!("{base}.sig")),
-                    manifest: url(base),
-                }])
+                let record = format!("https://{MIRROR_HOST}/{KEY_RECORD_NAME}");
+                Ok(Offers {
+                    manifests: vec![Candidate {
+                        signature: url(format!("{base}.sig")),
+                        manifest: url(base),
+                    }],
+                    key_records: vec![Candidate {
+                        signature: url(format!("{record}.sig")),
+                        manifest: url(record),
+                    }],
+                })
             }
             Source::GitHubReleases => {
                 let list = url(format!(
                     "https://{GITHUB_API_HOST}/repos/{GITHUB_REPOSITORY}/releases?per_page={RELEASE_LIST_PAGE}"
                 ));
-                let body = fetch::fetch_bounded(
+                let body = fetch::fetch_bounded_cached(
                     transport,
                     &list,
                     &[],
                     Some("application/vnd.github+json"),
                     timeout,
                     MAX_RELEASE_LIST_LEN,
+                    cache,
                 )?;
-                Ok(github_candidates(&body, network))
+                Ok(Offers {
+                    manifests: github_candidates(
+                        &body,
+                        &manifest_asset_name(network),
+                        &signature_asset_name(network),
+                    ),
+                    key_records: github_candidates(
+                        &body,
+                        KEY_RECORD_NAME,
+                        &key_record_signature_name(),
+                    ),
+                })
             }
         }
     }
@@ -137,15 +181,15 @@ pub fn release_page(version: &Version) -> String {
 }
 
 /// Reads the GitHub release list. The answer is untrusted: the only thing
-/// taken from it is which strictly formed `v<version>` tags have both manifest
-/// files for `network`. The download URLs are built here from the tag, never
-/// copied from the answer. Anything unexpected is skipped.
-fn github_candidates(body: &[u8], network: Network) -> Vec<Candidate> {
+/// taken from it is which strictly formed `v<version>` tags have both the
+/// file `manifest_name` and its signature `signature_name`. The download URLs
+/// are built here from the tag, never copied from the answer. Anything
+/// unexpected is skipped. The newest releases come first, at most
+/// [`MAX_CANDIDATES_PER_SOURCE`] of them.
+fn github_candidates(body: &[u8], manifest_name: &str, signature_name: &str) -> Vec<Candidate> {
     let Ok(serde_json::Value::Array(releases)) = serde_json::from_slice(body) else {
         return Vec::new();
     };
-    let manifest_name = manifest_asset_name(network);
-    let signature_name = signature_asset_name(network);
     let mut found = Vec::new();
     for release in &releases {
         if found.len() == MAX_CANDIDATES_PER_SOURCE {
@@ -167,7 +211,7 @@ fn github_candidates(body: &[u8], network: Network) -> Vec<Candidate> {
             continue;
         };
         let has = |name: &str| assets.iter().any(|a| a["name"].as_str() == Some(name));
-        if !has(&manifest_name) || !has(&signature_name) {
+        if !has(manifest_name) || !has(signature_name) {
             continue;
         }
         let base =
@@ -183,6 +227,67 @@ fn github_candidates(body: &[u8], network: Network) -> Vec<Candidate> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testkit::{MemoryTransport, Route};
+
+    #[test]
+    fn key_records_are_offered_next_to_manifests() {
+        let transport = MemoryTransport::new();
+        let timeout = Duration::from_secs(5);
+        let cache = fetch::ConditionalCache::new();
+        // The mirror: fixed addresses, no request to learn them.
+        let mirror = Source::Mirror
+            .offers(&transport, Network::Testnet, timeout, &cache)
+            .unwrap();
+        assert!(transport.requests().is_empty());
+        assert_eq!(mirror.manifests.len(), 1);
+        assert_eq!(
+            mirror.manifests[0].manifest.to_string(),
+            "https://updates.qubiqoin.org/testnet/latest.manifest"
+        );
+        assert_eq!(mirror.key_records.len(), 1);
+        assert_eq!(
+            mirror.key_records[0].manifest.to_string(),
+            "https://updates.qubiqoin.org/qubiqoin-release-key.rotation"
+        );
+        assert_eq!(
+            mirror.key_records[0].signature.to_string(),
+            "https://updates.qubiqoin.org/qubiqoin-release-key.rotation.sig"
+        );
+        // GitHub: one list request tells both. A key record is taken only
+        // from a release that has the record and its signature.
+        let record = KEY_RECORD_NAME;
+        let record_sig = key_record_signature_name();
+        let list = serde_json::json!([
+            release("v1.3.0", false, &[M, S, record, &record_sig]),
+            release("v1.2.0", false, &[M, S, record]),
+            release("v1.1.0", true, &[record, &record_sig]),
+            release("v1.0.0", false, &[record, &record_sig]),
+        ]);
+        transport.route(
+            "https://api.github.com/repos/qubiqoin/qubiqoin/releases?per_page=5",
+            Route::Body(list.to_string().into_bytes()),
+        );
+        let github = Source::GitHubReleases
+            .offers(&transport, Network::Testnet, timeout, &cache)
+            .unwrap();
+        assert_eq!(transport.requests().len(), 1);
+        assert_eq!(github.manifests.len(), 2);
+        let records: Vec<String> = github
+            .key_records
+            .iter()
+            .map(|c| {
+                assert_eq!(c.signature.to_string(), format!("{}.sig", c.manifest));
+                c.manifest.to_string()
+            })
+            .collect();
+        assert_eq!(
+            records,
+            [
+                "https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.0/qubiqoin-release-key.rotation",
+                "https://github.com/qubiqoin/qubiqoin/releases/download/v1.0.0/qubiqoin-release-key.rotation",
+            ]
+        );
+    }
 
     fn release(tag: &str, draft: bool, assets: &[&str]) -> serde_json::Value {
         serde_json::json!({
@@ -199,8 +304,16 @@ mod tests {
     const M: &str = "qubiqoin-testnet.manifest";
     const S: &str = "qubiqoin-testnet.manifest.sig";
 
+    fn manifests(body: &[u8]) -> Vec<Candidate> {
+        github_candidates(
+            body,
+            &manifest_asset_name(Network::Testnet),
+            &signature_asset_name(Network::Testnet),
+        )
+    }
+
     fn candidates(list: serde_json::Value) -> Vec<String> {
-        github_candidates(list.to_string().as_bytes(), Network::Testnet)
+        manifests(list.to_string().as_bytes())
             .into_iter()
             .map(|c| {
                 assert_eq!(c.signature.to_string(), format!("{}.sig", c.manifest));
@@ -254,7 +367,7 @@ mod tests {
             b"[{\"tag_name\": \"v1.0.0\", \"assets\": []}]",
             b"[{\"tag_name\": \"v1.0.0\", \"draft\": \"false\", \"assets\": []}]",
         ] {
-            assert!(github_candidates(garbage, Network::Testnet).is_empty());
+            assert!(manifests(garbage).is_empty());
         }
         // A release without an explicit `draft: false` is not used.
         let mut no_flag = release("v1.0.0", false, &[M, S]);
@@ -288,6 +401,11 @@ mod tests {
         assert_eq!(
             signature_asset_name(Network::Mainnet),
             "qubiqoin-mainnet.manifest.sig"
+        );
+        assert_eq!(KEY_RECORD_NAME, "qubiqoin-release-key.rotation");
+        assert_eq!(
+            key_record_signature_name(),
+            "qubiqoin-release-key.rotation.sig"
         );
         assert_eq!(Source::defaults(), [Source::GitHubReleases, Source::Mirror]);
         assert!(Source::Mirror.redirect_hosts().is_empty());

@@ -1,9 +1,11 @@
 //! The release manifest and its canonical byte encoding.
 //!
-//! The manifest is the one thing the release key signs. It names the release
-//! (project, network, version, sequence number) and binds every asset by exact
-//! file name, platform, length, SHA-256 and SHA3-256. The normative description
-//! is `docs/spec/releases-and-upgrades.md`; this module is its implementation.
+//! The manifest is what the release key signs. It names the release (project,
+//! network, product, channel, version, sequence number), says when it was
+//! issued and for how long it may be believed, and binds every asset by exact
+//! file name, platform, length, SHA-256 and SHA3-256. The normative
+//! description is `docs/spec/releases-and-upgrades.md`; this module is its
+//! implementation.
 //!
 //! The encoding is canonical: there is exactly one byte string for a given
 //! manifest, [`Manifest::parse`] accepts only that byte string, and
@@ -12,13 +14,17 @@
 //!
 //! ```text
 //! magic            8 bytes   "QBQMANIF"
-//! format_version   u16       1
+//! format_version   u16       3
 //! project_id       u8 n, n bytes            "qubiqoin"
 //! network          u8        1 mainnet, 2 testnet, 3 devnet
+//! product          u8        1 wallet (the only product)
+//! channel          u8        1 stable (final version), 2 beta (pre-release);
+//!                            must agree with the version
 //! version          u8 n, n bytes            canonical version text
 //! min_supported    u8 n, n bytes            canonical version text
 //! sequence         u64       >= 1
-//! created          u64       Unix time in seconds, UTC
+//! created          u64       issue time, Unix seconds, UTC
+//! lifetime         u32       seconds, 3600..=7776000; expires at created + lifetime
 //! mandatory        u8        0 or 1
 //! notes_url        u16 n, n bytes           https URL
 //! asset_count      u8        1..=16
@@ -34,16 +40,26 @@ use crate::url::HttpsUrl;
 use crate::version::{Version, VersionError};
 use std::fmt;
 
-/// First eight bytes of every manifest. A key rotation statement, which is
-/// signed by the same key under the same context strings, starts with
-/// different bytes ([`ROTATION_MAGIC`]) and can therefore never be read as a
-/// manifest, nor a manifest as a rotation statement.
+/// First eight bytes of every manifest: its domain-separation tag. A key
+/// record, which the root key signs under the same signature context strings,
+/// starts with different bytes ([`ROTATION_MAGIC`]) and can therefore never be
+/// read as a manifest, nor a manifest as a key record.
 pub const MAGIC: [u8; 8] = *b"QBQMANIF";
-/// First eight bytes reserved for a key rotation statement
-/// (`docs/spec/releases-and-upgrades.md`, "Key rotation"). Not implemented.
+/// First eight bytes of a key record ([`crate::rotation`]). The manifest
+/// parser refuses them.
 pub const ROTATION_MAGIC: [u8; 8] = *b"QBQROTAT";
-/// The only manifest format this code reads and writes.
-pub const FORMAT_VERSION: u16 = 1;
+/// The only manifest format this code reads and writes. Format 1 had no
+/// lifetime, format 2 no product and channel; neither was ever signed by a
+/// production key and both are refused.
+pub const FORMAT_VERSION: u16 = 3;
+/// Shortest lifetime of a manifest, in seconds: one hour.
+pub const MIN_LIFETIME: u32 = 3600;
+/// Longest lifetime of a manifest, in seconds: 90 days. A manifest cannot be
+/// made to be believed for longer than this after its issue time.
+pub const MAX_LIFETIME: u32 = 90 * 86_400;
+/// The lifetime `qubiqoin-release manifest` gives a manifest unless told
+/// otherwise: 30 days.
+pub const DEFAULT_LIFETIME: u32 = 30 * 86_400;
 /// The project identifier a manifest must carry.
 pub const PROJECT_ID: &str = "qubiqoin";
 /// Largest manifest, in bytes. Anything longer is refused before any other work.
@@ -170,6 +186,104 @@ impl std::str::FromStr for Platform {
     }
 }
 
+/// What a release is a release of. Each product has its own sequence line
+/// per network and its own update record.
+///
+/// There is one product: the QUBIQOIN wallet distribution, which is the
+/// desktop wallet together with the DNA node and the miner it runs, released
+/// under one version. The byte exists so that a later, separately versioned
+/// product can never be taken for this one: an updater refuses every product
+/// byte it does not know at parse time, before the manifest counts for
+/// anything.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Product {
+    Wallet,
+}
+
+impl Product {
+    pub const ALL: [Product; 1] = [Product::Wallet];
+
+    /// The byte that encodes this product in a manifest.
+    pub fn id(self) -> u8 {
+        match self {
+            Product::Wallet => 1,
+        }
+    }
+
+    pub fn from_id(id: u8) -> Option<Self> {
+        Self::ALL.into_iter().find(|p| p.id() == id)
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Product::Wallet => "wallet",
+        }
+    }
+}
+
+impl fmt::Display for Product {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// The release line a manifest belongs to. Signed, and bound to the version:
+/// a final version is always `Stable`, a pre-release always `Beta`, so the
+/// two can never disagree.
+///
+/// A wallet on a final release follows `Stable` only and refuses a `Beta`
+/// manifest before it counts for anything, as it refuses another network:
+/// publishing a pre-release therefore never withdraws a stable release from
+/// stable wallets. A wallet on a pre-release follows both.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Channel {
+    Stable,
+    Beta,
+}
+
+impl Channel {
+    pub const ALL: [Channel; 2] = [Channel::Stable, Channel::Beta];
+
+    /// The channel of a version: `Beta` for a pre-release, `Stable` otherwise.
+    pub fn of(version: &Version) -> Self {
+        if version.is_prerelease() {
+            Channel::Beta
+        } else {
+            Channel::Stable
+        }
+    }
+
+    /// Whether a wallet running `current` takes manifests of this channel.
+    pub fn followed_by(self, current: &Version) -> bool {
+        self == Channel::Stable || Channel::of(current) == Channel::Beta
+    }
+
+    /// The byte that encodes this channel in a manifest.
+    pub fn id(self) -> u8 {
+        match self {
+            Channel::Stable => 1,
+            Channel::Beta => 2,
+        }
+    }
+
+    pub fn from_id(id: u8) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.id() == id)
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Channel::Stable => "stable",
+            Channel::Beta => "beta",
+        }
+    }
+}
+
+impl fmt::Display for Channel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum NameError {
     #[error("file name is empty or longer than {MAX_NAME_LEN} bytes")]
@@ -238,6 +352,15 @@ pub enum ManifestError {
     UnknownNetwork(u8),
     #[error("network must be mainnet, testnet or devnet")]
     UnknownNetworkName,
+    #[error("manifest names an unknown product ({0})")]
+    UnknownProduct(u8),
+    #[error("manifest names an unknown channel ({0})")]
+    UnknownChannel(u8),
+    #[error(
+        "the channel of the manifest does not agree with its version (stable is for a final \
+         version, beta for a pre-release)"
+    )]
+    ChannelMismatch,
     #[error("manifest names an unknown platform ({0})")]
     UnknownPlatform(u8),
     #[error(
@@ -268,8 +391,16 @@ pub enum ManifestError {
     AssetName(String, NameError),
     #[error("two assets have the same file name")]
     DuplicateName,
-    #[error("asset name {0:?} does not contain the release version")]
+    #[error(
+        "asset name {0:?} does not carry the release version as a delimited part (for example \
+         name-<version>-windows-..., name_<version>_..., name-<version>.ext)"
+    )]
     NameWithoutVersion(String),
+    #[error(
+        "the lifetime must be between {MIN_LIFETIME} and {MAX_LIFETIME} seconds and must not \
+         carry the expiry past the end of time"
+    )]
+    Lifetime,
     #[error("an asset is empty or longer than {MAX_ASSET_LEN} bytes")]
     AssetLength,
     #[error("manifest has bytes after its last field")]
@@ -299,8 +430,11 @@ pub struct Manifest {
     /// Operator-supplied, strictly increasing over the life of the release
     /// key. The updater never accepts a sequence it has already passed.
     pub sequence: u64,
-    /// Creation time, Unix seconds (UTC).
+    /// Issue time, Unix seconds (UTC).
     pub created: u64,
+    /// How long after `created` the manifest may be believed, in seconds
+    /// ([`MIN_LIFETIME`]..=[`MAX_LIFETIME`]). See [`Manifest::expires`].
+    pub lifetime: u32,
     pub mandatory: bool,
     pub notes_url: String,
     pub assets: Vec<Asset>,
@@ -326,6 +460,10 @@ impl<'a> Reader<'a> {
 
     fn u16(&mut self) -> Result<u16, ManifestError> {
         Ok(u16::from_le_bytes(self.take(2)?.try_into().expect("2")))
+    }
+
+    fn u32(&mut self) -> Result<u32, ManifestError> {
+        Ok(u32::from_le_bytes(self.take(4)?.try_into().expect("4")))
     }
 
     fn u64(&mut self) -> Result<u64, ManifestError> {
@@ -354,7 +492,55 @@ fn put_text8(out: &mut Vec<u8>, text: &str) {
     out.extend_from_slice(&text.as_bytes()[..len]);
 }
 
+/// Words an operating-system part of a file name starts with. After the
+/// version, a `-` must be followed by one of them.
+const PLATFORM_WORDS: [&str; 3] = ["windows", "linux", "hiveos"];
+
+/// Whether `name` carries exactly `version` as a delimited part.
+///
+/// Before the version text: the start of the name, `-` or `_`. After it: the
+/// end of the name; or `_`; or `.` followed by a character that is not a
+/// digit (an extension); or `-` followed by `windows`, `linux` or `hiveos`
+/// (the platform part). A plain substring test would accept the file of
+/// release 11.2.3, 1.2.30 or 1.2.3-rc.1 in the manifest of release 1.2.3
+/// (audit finding QBQ-S-12).
+pub fn name_carries_version(name: &str, version: &str) -> bool {
+    if version.is_empty() {
+        return false;
+    }
+    let bytes = name.as_bytes();
+    name.match_indices(version).any(|(at, _)| {
+        let before_ok = at == 0 || matches!(bytes[at - 1], b'-' | b'_');
+        let rest = &name[at + version.len()..];
+        let after_ok = match rest.as_bytes() {
+            [] | [b'_', ..] => true,
+            [b'.', next, ..] => !next.is_ascii_digit(),
+            [b'-', ..] => PLATFORM_WORDS.iter().any(|w| rest[1..].starts_with(w)),
+            _ => false,
+        };
+        before_ok && after_ok
+    })
+}
+
 impl Manifest {
+    /// The product, as signed. Always [`Product::Wallet`]: a manifest of any
+    /// other product does not parse.
+    pub fn product(&self) -> Product {
+        Product::Wallet
+    }
+
+    /// The channel, as signed: [`Channel::of`] the version, which
+    /// [`Manifest::parse`] checks against the signed byte.
+    pub fn channel(&self) -> Channel {
+        Channel::of(&self.version)
+    }
+
+    /// When the manifest stops being believed: `created + lifetime`, Unix
+    /// seconds (UTC). An updater whose clock is at or past this refuses it.
+    pub fn expires(&self) -> u64 {
+        self.created.saturating_add(u64::from(self.lifetime))
+    }
+
     /// The asset for `platform`, if the release has one.
     pub fn asset_for(&self, platform: Platform) -> Option<&Asset> {
         self.assets.iter().find(|a| a.platform == platform)
@@ -367,6 +553,11 @@ impl Manifest {
         }
         if self.min_supported > self.version {
             return Err(ManifestError::MinSupportedAboveRelease);
+        }
+        if !(MIN_LIFETIME..=MAX_LIFETIME).contains(&self.lifetime)
+            || self.created.checked_add(u64::from(self.lifetime)).is_none()
+        {
+            return Err(ManifestError::Lifetime);
         }
         if self.notes_url.is_empty()
             || self.notes_url.len() > MAX_NOTES_URL_LEN
@@ -384,9 +575,10 @@ impl Manifest {
             }
             validate_asset_name(&asset.name)
                 .map_err(|e| ManifestError::AssetName(asset.name.clone(), e))?;
-            // Upstream audit finding M-9: the file name is bound to the
-            // version, so files of different releases can never be confused.
-            if !asset.name.contains(&version) {
+            // Upstream audit finding M-9 and audit finding QBQ-S-12: the file
+            // name is bound to the version, as a delimited part of the name,
+            // so files of different releases can never be confused.
+            if !name_carries_version(&asset.name, &version) {
                 return Err(ManifestError::NameWithoutVersion(asset.name.clone()));
             }
             if self.assets[..i]
@@ -420,10 +612,13 @@ impl Manifest {
         out.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
         put_text8(&mut out, PROJECT_ID);
         out.push(self.network.id());
+        out.push(self.product().id());
+        out.push(self.channel().id());
         put_text8(&mut out, &self.version.to_string());
         put_text8(&mut out, &self.min_supported.to_string());
         out.extend_from_slice(&self.sequence.to_le_bytes());
         out.extend_from_slice(&self.created.to_le_bytes());
+        out.extend_from_slice(&self.lifetime.to_le_bytes());
         out.push(self.mandatory as u8);
         let notes = &self.notes_url.as_bytes()[..self.notes_url.len().min(u16::MAX as usize)];
         out.extend_from_slice(&(notes.len() as u16).to_le_bytes());
@@ -465,11 +660,19 @@ impl Manifest {
         }
         let network = r.u8()?;
         let network = Network::from_id(network).ok_or(ManifestError::UnknownNetwork(network))?;
+        let product = r.u8()?;
+        Product::from_id(product).ok_or(ManifestError::UnknownProduct(product))?;
+        let channel = r.u8()?;
+        let channel = Channel::from_id(channel).ok_or(ManifestError::UnknownChannel(channel))?;
         let version = Version::parse(r.text8("version")?).map_err(ManifestError::Version)?;
+        if channel != Channel::of(&version) {
+            return Err(ManifestError::ChannelMismatch);
+        }
         let min_supported = Version::parse(r.text8("min_supported")?)
             .map_err(ManifestError::MinSupportedVersion)?;
         let sequence = r.u64()?;
         let created = r.u64()?;
+        let lifetime = r.u32()?;
         let mandatory = match r.u8()? {
             0 => false,
             1 => true,
@@ -507,6 +710,7 @@ impl Manifest {
             min_supported,
             sequence,
             created,
+            lifetime,
             mandatory,
             notes_url,
             assets,
@@ -537,6 +741,7 @@ mod tests {
             min_supported: Version::parse("1.0.0").unwrap(),
             sequence: 7,
             created: 1_800_000_000,
+            lifetime: DEFAULT_LIFETIME,
             mandatory: true,
             notes_url: "https://qubiqoin.org/releases/1.2.3".to_string(),
             assets: vec![
@@ -566,16 +771,19 @@ mod tests {
         };
         let mut want = Vec::new();
         want.extend_from_slice(b"QBQMANIF");
-        want.extend_from_slice(&[0x01, 0x00]);
+        want.extend_from_slice(&[0x03, 0x00]);
         want.push(8);
         want.extend_from_slice(b"qubiqoin");
         want.push(2);
+        want.push(1);
+        want.push(1);
         want.push(5);
         want.extend_from_slice(b"1.2.3");
         want.push(5);
         want.extend_from_slice(b"1.0.0");
         want.extend_from_slice(&[7, 0, 0, 0, 0, 0, 0, 0]);
         want.extend_from_slice(&[0x00, 0xd2, 0x49, 0x6b, 0, 0, 0, 0]);
+        want.extend_from_slice(&[0x00, 0x8d, 0x27, 0x00]);
         want.push(1);
         want.extend_from_slice(&[35, 0]);
         want.extend_from_slice(b"https://qubiqoin.org/releases/1.2.3");
@@ -590,8 +798,75 @@ mod tests {
             1_800_000_000u64.to_le_bytes(),
             [0x00, 0xd2, 0x49, 0x6b, 0, 0, 0, 0]
         );
+        assert_eq!(2_592_000u32.to_le_bytes(), [0x00, 0x8d, 0x27, 0x00]);
+        assert_eq!(want.len(), 191);
         assert_eq!(m.encode().unwrap(), want);
         assert_eq!(Manifest::parse(&want).unwrap(), m);
+        assert_eq!(m.expires(), 1_802_592_000);
+        assert_eq!(
+            (m.product(), m.channel()),
+            (Product::Wallet, Channel::Stable)
+        );
+    }
+
+    /// Product and channel are signed bytes at offsets 20 and 21. The channel
+    /// is bound to the version, so a pre-release cannot be signed as stable
+    /// nor a final release as beta, and an unknown product or channel is
+    /// refused at parse time.
+    #[test]
+    fn product_and_channel_are_signed_and_bound_to_the_version() {
+        let stable = sample().encode().unwrap();
+        assert_eq!((stable[19], stable[20], stable[21]), (2, 1, 1));
+        let beta = Manifest {
+            version: Version::parse("1.3.0-rc.1").unwrap(),
+            assets: vec![asset(
+                Platform::LinuxX64Tar,
+                "qubiqoin-1.3.0-rc.1-linux-x64.tar.gz",
+                0x22,
+            )],
+            ..sample()
+        };
+        assert_eq!(beta.channel(), Channel::Beta);
+        let beta_bytes = beta.encode().unwrap();
+        assert_eq!(beta_bytes[21], 2);
+        assert_eq!(Manifest::parse(&beta_bytes).unwrap(), beta);
+        let with = |bytes: &[u8], at: usize, value: u8| {
+            let mut changed = bytes.to_vec();
+            changed[at] = value;
+            Manifest::parse(&changed)
+        };
+        assert_eq!(with(&stable, 21, 2), Err(ManifestError::ChannelMismatch));
+        assert_eq!(
+            with(&beta_bytes, 21, 1),
+            Err(ManifestError::ChannelMismatch)
+        );
+        for value in [0, 3, 255] {
+            assert_eq!(
+                with(&stable, 21, value),
+                Err(ManifestError::UnknownChannel(value))
+            );
+        }
+        for value in [0, 2, 255] {
+            assert_eq!(
+                with(&stable, 20, value),
+                Err(ManifestError::UnknownProduct(value))
+            );
+        }
+        for c in Channel::ALL {
+            assert_eq!(Channel::from_id(c.id()), Some(c));
+        }
+        assert_eq!(
+            Product::from_id(Product::Wallet.id()),
+            Some(Product::Wallet)
+        );
+        let (final_release, pre_release) = (
+            Version::parse("1.2.0").unwrap(),
+            Version::parse("1.3.0-rc.1").unwrap(),
+        );
+        assert!(Channel::Stable.followed_by(&final_release));
+        assert!(!Channel::Beta.followed_by(&final_release));
+        assert!(Channel::Stable.followed_by(&pre_release));
+        assert!(Channel::Beta.followed_by(&pre_release));
     }
 
     #[test]
@@ -659,12 +934,22 @@ mod tests {
         assert_eq!(Manifest::parse(&rotation), Err(ManifestError::BadMagic));
         // An unknown format is refused even when everything after it is garbage.
         let mut future = bytes.clone();
-        future[8] = 2;
+        future[8] = 4;
         future.truncate(12);
         assert_eq!(
             Manifest::parse(&future),
-            Err(ManifestError::UnsupportedFormat(2))
+            Err(ManifestError::UnsupportedFormat(4))
         );
+        // Format 1 (no lifetime) and format 2 (no product and channel) are
+        // not read as format 3.
+        for old_format in [1, 2] {
+            let mut old = bytes.clone();
+            old[8] = old_format;
+            assert_eq!(
+                Manifest::parse(&old),
+                Err(ManifestError::UnsupportedFormat(old_format.into()))
+            );
+        }
         let mut zero = bytes.clone();
         zero[8] = 0;
         assert_eq!(
@@ -698,6 +983,14 @@ mod tests {
             &|m| m.min_supported = Version::parse("1.2.4").unwrap(),
             ManifestError::MinSupportedAboveRelease,
         );
+        check(&|m| m.lifetime = 0, ManifestError::Lifetime);
+        check(&|m| m.lifetime = MIN_LIFETIME - 1, ManifestError::Lifetime);
+        check(&|m| m.lifetime = MAX_LIFETIME + 1, ManifestError::Lifetime);
+        check(&|m| m.lifetime = u32::MAX, ManifestError::Lifetime);
+        check(
+            &|m| m.created = u64::MAX - u64::from(DEFAULT_LIFETIME) + 1,
+            ManifestError::Lifetime,
+        );
         check(&|m| m.notes_url = String::new(), ManifestError::NotesUrl);
         check(
             &|m| m.notes_url = "http://qubiqoin.org/x".into(),
@@ -713,7 +1006,7 @@ mod tests {
             ManifestError::AssetOrder,
         );
         check(
-            &|m| m.assets[1].name = "qubiqoin-1.2.3-WINDOWS-x64-setup.EXE".into(),
+            &|m| m.assets[1].name = "qubiqoin-1.2.3-windows-X64-setup.EXE".into(),
             ManifestError::DuplicateName,
         );
         check(
@@ -739,30 +1032,31 @@ mod tests {
             Err(ManifestError::AssetCount)
         );
         let bytes = sample().encode().unwrap();
-        // version text starts at offset 21 ("1.2.3"), min_supported at 27,
-        // sequence at 32, created at 40, mandatory at 48.
-        assert_eq!(&bytes[21..26], b"1.2.3");
-        assert_eq!(bytes[48], 1);
+        // version text starts at offset 23 ("1.2.3"), min_supported at 29,
+        // sequence at 34, created at 42, lifetime at 50, mandatory at 54.
+        assert_eq!(&bytes[23..28], b"1.2.3");
+        assert_eq!(bytes[50..54], DEFAULT_LIFETIME.to_le_bytes());
+        assert_eq!(bytes[54], 1);
         let mut mandatory = bytes.clone();
-        mandatory[48] = 2;
+        mandatory[54] = 2;
         assert_eq!(
             Manifest::parse(&mandatory),
             Err(ManifestError::Mandatory(2))
         );
         let mut leading = bytes.clone();
-        leading[21..26].copy_from_slice(b"01.2.");
+        leading[23..28].copy_from_slice(b"01.2.");
         assert_eq!(
             Manifest::parse(&leading),
             Err(ManifestError::Version(VersionError::LeadingZero))
         );
         let mut prefixed = bytes.clone();
-        prefixed[21..26].copy_from_slice(b"v1.2.");
+        prefixed[23..28].copy_from_slice(b"v1.2.");
         assert!(matches!(
             Manifest::parse(&prefixed),
             Err(ManifestError::Version(_))
         ));
         let mut text = bytes.clone();
-        text[21] = 0xff;
+        text[23] = 0xff;
         assert_eq!(Manifest::parse(&text), Err(ManifestError::Text("version")));
     }
 
@@ -770,7 +1064,7 @@ mod tests {
     fn too_many_assets_or_too_long_a_manifest() {
         let mut m = sample();
         m.assets = (0..MAX_ASSETS + 1)
-            .map(|i| asset(Platform::WindowsX64Setup, &format!("a-1.2.3-{i}"), i as u8))
+            .map(|i| asset(Platform::WindowsX64Setup, &format!("a{i}-1.2.3"), i as u8))
             .collect();
         assert_eq!(m.encode(), Err(ManifestError::AssetCount));
         assert_eq!(
@@ -801,6 +1095,49 @@ mod tests {
             .collect();
         let bytes = m.encode().unwrap();
         assert!(bytes.len() < MAX_MANIFEST_LEN / 4, "{}", bytes.len());
+    }
+
+    #[test]
+    fn the_version_is_a_delimited_part_of_the_name() {
+        for (name, version) in [
+            ("QUBIQOIN-1.2.3-windows-x64-setup.exe", "1.2.3"),
+            ("QUBIQOIN-1.2.3-windows-x64-portable.zip", "1.2.3"),
+            ("qubiqoin_1.2.3_amd64.deb", "1.2.3"),
+            ("qubiqoin-1.2.3-linux-x64.tar.gz", "1.2.3"),
+            ("qubiqoin-1.2.3-hiveos-x64.tar.gz", "1.2.3"),
+            ("miner-1.2.3.tgz", "1.2.3"),
+            ("1.2.3.exe", "1.2.3"),
+            ("setup-1.2.3", "1.2.3"),
+            ("1.2.3", "1.2.3"),
+            ("QUBIQOIN-1.2.3-rc.1-windows-x64-setup.exe", "1.2.3-rc.1"),
+            ("qubiqoin_1.2.3-rc.1_amd64.deb", "1.2.3-rc.1"),
+            // The wrong version first, the right one later.
+            ("old-1.2.30_new-1.2.3.bin", "1.2.3"),
+        ] {
+            assert!(name_carries_version(name, version), "{name} / {version}");
+        }
+        for (name, version) in [
+            // Audit finding QBQ-S-12.
+            ("QUBIQOIN-11.2.3-windows-x64-setup.exe", "1.2.3"),
+            ("QUBIQOIN-1.2.30-windows-x64-setup.exe", "1.2.3"),
+            ("QUBIQOIN-1.2.3-rc.1-windows-x64-setup.exe", "1.2.3"),
+            ("QUBIQOIN-2.1.2.3-windows-x64-setup.exe", "1.2.3"),
+            // Other pre-release spellings, and a longer pre-release.
+            ("QUBIQOIN-1.2.3-rc1-windows-x64-setup.exe", "1.2.3"),
+            ("QUBIQOIN-1.2.3-alpha-windows-x64-setup.exe", "1.2.3"),
+            ("QUBIQOIN-1.2.3-0-windows-x64-setup.exe", "1.2.3"),
+            ("QUBIQOIN-1.2.3-rc.10-windows-x64-setup.exe", "1.2.3-rc.1"),
+            ("QUBIQOIN-1.2.3-rc.1.2-windows-x64-setup.exe", "1.2.3-rc.1"),
+            ("QUBIQOIN-1.2.3.4.exe", "1.2.3"),
+            ("QUBIQOINv1.2.3.exe", "1.2.3"),
+            ("QUBIQOIN.1.2.3.exe", "1.2.3"),
+            ("QUBIQOIN-1.2.3x.exe", "1.2.3"),
+            ("QUBIQOIN-1.2.3-macos.dmg", "1.2.3"),
+            ("setup.exe", "1.2.3"),
+            ("setup.exe", ""),
+        ] {
+            assert!(!name_carries_version(name, version), "{name} / {version}");
+        }
     }
 
     #[test]

@@ -10,6 +10,21 @@
 //                 or a mirror of them if that file is absent.
 //   qubiqoin.ico  the application icon from design/assets/icons, or empty.
 //   icon.png      the same icon as a picture for the window, or empty.
+//
+// And sets how the program is linked on Windows (audit finding QBQ-S-6):
+//
+//   /DEPENDENTLOADFLAG:0x800   The DLLs a program imports are loaded by
+//                 Windows before any of its code runs, by default from the
+//                 folder the program is in first. An installer is started
+//                 from Downloads, where anybody's file can sit. With this
+//                 flag (LOAD_LIBRARY_SEARCH_SYSTEM32) the loader looks for
+//                 every imported DLL in the Windows system folder only.
+//   static C runtime           Required for an installer that carries a
+//                 payload, that is, one that is shipped: it must start on a
+//                 machine that has no Visual C++ runtime installed, and with
+//                 the flag above a runtime DLL next to the program would not
+//                 be found either. Build it with
+//                 RUSTFLAGS="-C target-feature=+crt-static".
 
 #[path = "build/tokens.rs"]
 mod tokens;
@@ -108,7 +123,28 @@ fn main() {
         &out.join("icon.png"),
     );
 
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+    let windows = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
+    let msvc = std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
+    println!("cargo::rerun-if-env-changed=CARGO_CFG_TARGET_FEATURE");
+    let static_runtime = std::env::var("CARGO_CFG_TARGET_FEATURE")
+        .is_ok_and(|features| features.split(',').any(|f| f == "crt-static"));
+    if windows && msvc {
+        // The installer program only: not its build script, not its tests.
+        println!("cargo::rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+    }
+    if windows && has_payload && !static_runtime {
+        panic!(
+            "an installer with a payload is one that is shipped, and a shipped installer is \
+             linked with the static C runtime: set RUSTFLAGS=\"-C target-feature=+crt-static\" \
+             for this build (see docs/operations/release-signing.md)"
+        );
+    }
+    println!(
+        "cargo::rustc-env=QUBIQOIN_SETUP_STATIC_RUNTIME={}",
+        if static_runtime { "1" } else { "0" }
+    );
+
+    if windows {
         let mut res = winresource::WindowsResource::new();
         if has_ico {
             res.set_icon(&ico.display().to_string());

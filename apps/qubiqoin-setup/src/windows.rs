@@ -5,8 +5,15 @@
 //! Upstream audit finding R-2: the installer once started `powershell` and
 //! `cmd` by name, and Windows looks for a program named that way in the
 //! installer's own folder first (often Downloads). Every program this file
-//! starts is named by its full path inside the Windows system folder, and
-//! DLLs are loaded from the system folder only.
+//! starts is named by its full path inside the Windows system folder.
+//!
+//! DLLs are loaded from the system folder only, in two steps (audit finding
+//! QBQ-S-6). The DLLs the program itself imports are loaded by Windows
+//! before any of its code runs, so the rule for them is in the program
+//! file: `build.rs` links with `/DEPENDENTLOADFLAG:0x800`
+//! (`LOAD_LIBRARY_SEARCH_SYSTEM32`), which the loader applies to every
+//! import. [`system_dlls_only`] then sets the same rule for everything that
+//! is loaded while the program runs.
 
 use crate::install::{self, PRODUCT_NAME, System, UninstallEntry};
 use anyhow::Result;
@@ -24,8 +31,11 @@ unsafe extern "system" {
     fn AttachConsole(process_id: u32) -> i32;
 }
 
-/// DLLs load from the system folder only, not from the folder the installer
-/// runs in (usually Downloads, where a planted one could sit).
+/// DLLs that are loaded from now on come from the system folder only, not
+/// from the folder the installer runs in (usually Downloads, where a planted
+/// one could sit). The DLLs in the program's import table were loaded before
+/// this call; for those the same rule is linked into the program file (see
+/// the module text).
 pub fn system_dlls_only() {
     const LOAD_LIBRARY_SEARCH_SYSTEM32: u32 = 0x0000_0800;
     // SAFETY: a plain Win32 call with a constant flag; it only changes the
@@ -94,6 +104,29 @@ pub fn removal_command(dir: &Path) -> Option<(PathBuf, String)> {
     Some((system_tool("cmd.exe"), format!("/D /S /C \"{script}\"")))
 }
 
+/// The access list [`WindowsSystem::protect_dir`] gives the install folder,
+/// as arguments of `icacls`: nothing inherited from the folder above, and
+/// full access, inherited by everything inside, for three identities only:
+/// the owner of the folder (`S-1-3-4`, "owner rights": the account that
+/// installs), the system (`S-1-5-18`) and administrators (`S-1-5-32-544`).
+pub const PRIVATE_DIR_GRANTS: [&str; 3] = [
+    "*S-1-3-4:(OI)(CI)F",
+    "*S-1-5-18:(OI)(CI)F",
+    "*S-1-5-32-544:(OI)(CI)F",
+];
+
+/// Program and arguments that restrict `dir` to the installing account.
+pub fn protect_command(dir: &Path) -> (PathBuf, Vec<std::ffi::OsString>) {
+    let mut args: Vec<std::ffi::OsString> = vec![dir.as_os_str().to_os_string()];
+    args.push("/inheritance:r".into());
+    args.push("/grant:r".into());
+    args.extend(PRIVATE_DIR_GRANTS.iter().map(std::ffi::OsString::from));
+    // /Q: no success messages. The folder is given as one argument, never
+    // as part of a command line that something could interpret.
+    args.push("/Q".into());
+    (system_tool("icacls.exe"), args)
+}
+
 /// Expands `%NAME%` references the way Explorer does for shell folders.
 fn expand_env(raw: &str) -> String {
     let mut out = String::new();
@@ -143,6 +176,30 @@ pub fn local_app_data() -> Option<PathBuf> {
 pub struct WindowsSystem;
 
 impl System for WindowsSystem {
+    /// A program folder that other accounts of the computer can write to
+    /// lets them replace the wallet a user starts. The default folder is in
+    /// the user's profile and is private already; a folder the user chose
+    /// (another drive, a shared folder) often is not, because it inherits
+    /// what the folder above it allows. So the install folder gets an access
+    /// list of its own.
+    fn protect_dir(&self, dir: &Path) -> Result<()> {
+        let (program, args) = protect_command(dir);
+        let output = std::process::Command::new(&program)
+            .args(args)
+            .current_dir(system_dir())
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| anyhow::anyhow!("{}: {e}", program.display()))?;
+        if !output.status.success() {
+            anyhow::bail!(
+                "icacls ended with {}: {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr).trim()
+            );
+        }
+        Ok(())
+    }
+
     fn desktop_dir(&self) -> Option<PathBuf> {
         shell_folder("Desktop").or_else(|| self.legacy_desktop_dir())
     }
@@ -288,6 +345,80 @@ mod tests {
         // the path that would be started is still the system one.
         assert_eq!(system_tool("cmd.exe"), system.join("cmd.exe"));
         assert_ne!(system_tool("cmd.exe"), PathBuf::from("cmd.exe"));
+    }
+
+    /// The install folder is restricted to the installing account, the
+    /// system and administrators, whatever the folder above it allows; what
+    /// is created in it afterwards inherits that. Run against a temporary
+    /// folder; the access list is read back through PowerShell.
+    #[test]
+    fn the_install_folder_gets_an_access_list_of_its_own() {
+        let tmp = tempfile::tempdir().unwrap();
+        // A folder name with a space and a quote character in it.
+        let dir = tmp.path().join("Program Files of O'Brien");
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::write(dir.join("before.txt"), b"x").unwrap();
+        let (program, args) = protect_command(&dir);
+        assert_eq!(program, system_dir().join("icacls.exe"));
+        assert!(program.is_file(), "{}", program.display());
+        assert_eq!(args[0], dir.as_os_str());
+        WindowsSystem.protect_dir(&dir).unwrap();
+        std::fs::write(dir.join("after.txt"), b"x").unwrap();
+        std::fs::create_dir(dir.join("sub")).unwrap();
+        std::fs::write(dir.join("sub").join("deep.txt"), b"x").unwrap();
+
+        let sddl = |path: &Path| {
+            let script = format!(
+                "(Get-Acl -LiteralPath '{}').Sddl",
+                path.display().to_string().replace('\'', "''")
+            );
+            let output =
+                std::process::Command::new(system_tool(r"WindowsPowerShell\v1.0\powershell.exe"))
+                    .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+                    .output()
+                    .unwrap();
+            assert!(output.status.success(), "{output:?}");
+            String::from_utf8_lossy(&output.stdout).trim().to_string()
+        };
+        let folder = sddl(&dir);
+        let dacl = folder.split("D:").nth(1).expect("an access list");
+        // Protected (nothing inherited), three entries, each full access
+        // that objects and containers inside inherit.
+        assert!(dacl.starts_with("PAI") || dacl.starts_with('P'), "{folder}");
+        assert_eq!(dacl.matches("(A;").count(), 3, "{folder}");
+        for who in ["OW", "SY", "BA"] {
+            assert!(
+                dacl.contains(&format!("(A;OICI;FA;;;{who})")),
+                "{who}: {folder}"
+            );
+        }
+        // Nobody else: not Users, not Authenticated Users, not Everyone.
+        for other in [";;;BU)", ";;;AU)", ";;;WD)"] {
+            assert!(!dacl.contains(other), "{other}: {folder}");
+        }
+        // Files and folders inside, old and new, have exactly the same three
+        // entries, inherited.
+        for inside in ["before.txt", "after.txt", "sub", "sub\\deep.txt"] {
+            let inner = sddl(&dir.join(inside));
+            let dacl = inner.split("D:").nth(1).expect("an access list");
+            assert_eq!(dacl.matches("(A;").count(), 3, "{inside}: {inner}");
+            for who in ["OW", "SY", "BA"] {
+                assert!(
+                    dacl.contains(&format!(";;;{who})")),
+                    "{inside} {who}: {inner}"
+                );
+            }
+            assert!(dacl.contains("ID;"), "{inside}: inherited, {inner}");
+        }
+        // The owner can still read and write there.
+        assert_eq!(std::fs::read(dir.join("before.txt")).unwrap(), b"x");
+        std::fs::remove_file(dir.join("after.txt")).unwrap();
+        // A folder that does not exist: an error, not a panic.
+        assert!(
+            WindowsSystem
+                .protect_dir(&tmp.path().join("missing"))
+                .is_err()
+        );
     }
 
     #[test]

@@ -18,14 +18,25 @@ pub struct Request {
     pub accept: Option<&'static str>,
     /// Upper bound for the whole exchange, including reading the body.
     pub timeout: Duration,
+    /// Value of the `If-None-Match` header, if any: the `ETag` of an earlier
+    /// answer for the same URL. A transport that cannot send it may ignore it.
+    pub if_none_match: Option<String>,
+    /// Value of the `If-Modified-Since` header, if any: the `Last-Modified`
+    /// of an earlier answer for the same URL.
+    pub if_modified_since: Option<String>,
 }
 
 /// The answer to one request.
 pub struct Response {
-    /// HTTP status code.
+    /// HTTP status code. 304 is an answer to a conditional request: the body
+    /// of the earlier answer is still current.
     pub status: u16,
     /// Value of the `Location` header, if any.
     pub location: Option<String>,
+    /// Value of the `ETag` header, if any.
+    pub etag: Option<String>,
+    /// Value of the `Last-Modified` header, if any.
+    pub last_modified: Option<String>,
     /// The body. The updater reads it through a bounded reader and never
     /// trusts a declared length.
     pub body: Box<dyn Read + Send>,

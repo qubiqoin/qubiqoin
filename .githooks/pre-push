@@ -1,6 +1,11 @@
 #!/usr/bin/env sh
 # Blocks a push whose outgoing commits contain something that looks like a secret.
 # Enable once per clone:  git config core.hooksPath .githooks
+#
+# For every ref that is pushed, the commits the remote does not have yet are
+# scanned (tools/secret-scan.sh range), merge commits included. Whatever
+# cannot be worked out blocks the push: a range that cannot be read is never
+# treated as "nothing to scan".
 top=$(git rev-parse --show-toplevel)
 status=0
 
@@ -19,9 +24,13 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   is_zero "$local_sha" && continue                # deleting a ref
   if is_zero "$remote_sha"; then
     # New ref: scan everything reachable from it that no remote already has.
-    commits=$(git rev-list "$local_sha" --not --remotes 2>/dev/null)
-    if [ -z "$commits" ]; then
+    if ! commits=$(git rev-list "$local_sha" --not --remotes 2>/dev/null); then
+      echo "pre-push: cannot list the commits of $local_ref; refusing to push them unscanned" >&2
+      status=1
       continue
+    fi
+    if [ -z "$commits" ]; then
+      continue                                     # every commit is on a remote already
     fi
     oldest=$(echo "$commits" | tail -1)
     if git rev-parse -q --verify "$oldest^" >/dev/null 2>&1; then
@@ -30,7 +39,25 @@ while read -r local_ref local_sha remote_ref remote_sha; do
       range="$local_sha"                           # history starts at a root commit
     fi
   else
-    range="$remote_sha..$local_sha"
+    if ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+      # The remote's commit is not in this clone (somebody else pushed and it
+      # was not fetched): what is new cannot be told apart, so everything
+      # that no remote-tracking branch has is scanned.
+      if ! commits=$(git rev-list "$local_sha" --not --remotes 2>/dev/null); then
+        echo "pre-push: cannot list the commits of $local_ref; refusing to push them unscanned" >&2
+        status=1
+        continue
+      fi
+      [ -n "$commits" ] || continue
+      oldest=$(echo "$commits" | tail -1)
+      if git rev-parse -q --verify "$oldest^" >/dev/null 2>&1; then
+        range="$oldest^..$local_sha"
+      else
+        range="$local_sha"
+      fi
+    else
+      range="$remote_sha..$local_sha"
+    fi
   fi
   sh "$top/tools/secret-scan.sh" range "$range" || status=1
 done

@@ -16,6 +16,23 @@
 //! * The wallet's data folder (`%APPDATA%\QUBIQOIN`: wallets, chain data) is
 //!   never written to and never removed. Installing into it, above it or
 //!   below it is refused.
+//!
+//! And three findings of the supply-chain audit of 2026-12-04:
+//!
+//! * QBQ-S-8: an upgrade used to replace the files one after the other, so
+//!   one that stopped in the middle left two versions mixed. Now every file
+//!   is first written, and flushed, next to the one it replaces (`.new`);
+//!   only when all of them are there does the switch begin, and it is two
+//!   renames per file under a journal ([`JOURNAL`]). A failure before the
+//!   switch changes nothing; a failure during it is undone at once; a switch
+//!   that was cut off (power loss) is undone by the next run of the
+//!   installer, which finds the journal. After any of these the folder holds
+//!   the complete previous version.
+//! * QBQ-S-13: uninstalling never deletes through a link or junction inside
+//!   the install folder, the same rule as for installing.
+//! * The installer's own working names next to its files (`<file>.new`,
+//!   `<file>.old-<digits>`) are never payload names, and something it cannot
+//!   remove under such a name stops an install before anything is changed.
 
 use crate::extract::{self, ExtractError};
 use anyhow::{Context, Result, bail};
@@ -48,6 +65,22 @@ pub const ICON_FILE: &str = "qubiqoin.ico";
 /// Every file an install put into the folder (one relative path per line):
 /// uninstalling removes these and nothing else.
 pub const FILE_LIST: &str = "installed-files.txt";
+/// Present only while an upgrade switches files, and afterwards if it was cut
+/// off: the files that were being switched. While this file exists the
+/// installation is incomplete; the next run of the installer puts the
+/// previous version back before it does anything else.
+///
+/// ```text
+/// qubiqoin-setup-journal 1
+/// tag 4242
+/// = qubiqoin-wallet.exe
+/// + qubiqoin-miner.exe
+/// ```
+///
+/// `tag` is the number in the names of the backups (`<file>.old-<tag>`).
+/// `=` marks a file that replaces an installed one, `+` a file that is new.
+pub const JOURNAL: &str = "upgrade-journal.txt";
+const JOURNAL_HEADER: &str = "qubiqoin-setup-journal 1";
 
 #[derive(Clone, Debug)]
 pub struct Options {
@@ -61,9 +94,22 @@ pub struct Options {
 pub struct Progress {
     pub permille: AtomicU32,
     step: Mutex<String>,
+    notes: Mutex<Vec<String>>,
 }
 
 impl Progress {
+    /// Things that did not stop the work and that the user should know.
+    pub fn notes(&self) -> Vec<String> {
+        self.notes.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn note(&self, text: String) {
+        self.notes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(text);
+    }
+
     pub fn set_step(&self, text: &str) {
         *self.step.lock().unwrap_or_else(|e| e.into_inner()) = text.to_string();
     }
@@ -94,6 +140,14 @@ pub struct UninstallEntry {
 
 /// The machine outside the install folder.
 pub trait System {
+    /// Makes `dir` a folder only the installing user, the system and
+    /// administrators can change, whatever the folder above it allows.
+    /// `Err` says why that could not be done; the install goes on, and the
+    /// reason is kept in [`Progress::notes`]. The default does nothing: where
+    /// there are no access lists there is nothing to restrict.
+    fn protect_dir(&self, _dir: &Path) -> Result<()> {
+        Ok(())
+    }
     /// The user's Desktop folder, if there is one.
     fn desktop_dir(&self) -> Option<PathBuf>;
     /// The unredirected Desktop location; a stale shortcut there is removed.
@@ -224,46 +278,286 @@ fn write_file_list(dir: &Path, files: &[PathBuf]) -> Result<()> {
     std::fs::write(dir.join(FILE_LIST), list).context("write the list of installed files")
 }
 
-/// Removes leftovers of interrupted or in-place upgrades: the `.new` and
-/// `.old-*` copies [`replace_file`] makes of the program's own files, and no
-/// other file.
-fn sweep(dir: &Path, files: &[PathBuf]) {
+fn all_digits(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// `path` with `suffix` added to its file name.
+fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
+    name.push(suffix);
+    path.with_file_name(name)
+}
+
+/// Whether `name` is one of the installer's own working names: a file being
+/// staged (`.new`), a backup (`.old-<digits>`), the list or the journal. A
+/// payload cannot use them.
+fn reserved_name(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower == FILE_LIST
+        || lower == JOURNAL
+        || lower.ends_with(".new")
+        || lower
+            .rsplit_once(".old-")
+            .is_some_and(|(_, tag)| all_digits(tag))
+}
+
+/// Removes leftovers of interrupted upgrades next to the program's own
+/// files, and no other file: for a file `name.ext`, the staged `name.ext.new`
+/// and the backups `name.ext.old-<digits>` (and, as an earlier version of
+/// this installer named them, `name.new` and `name.old-<digits>`).
+///
+/// Returns what is in the way under such a name and could not be removed (a
+/// folder, a link, a file in use). Nothing is ever removed through a link or
+/// junction: a file whose path leads through one is skipped.
+fn sweep(dir: &Path, files: &[PathBuf]) -> Vec<PathBuf> {
+    let mut stuck = Vec::new();
     for rel in files.iter().filter(|f| inside(f)) {
-        let dest = dir.join(rel);
-        let _ = std::fs::remove_file(dest.with_extension("new"));
-        let (Some(parent), Some(stem)) = (dest.parent(), dest.file_stem()) else {
+        let Ok(dest) = extract::destination(dir, rel) else {
             continue;
         };
-        let aside = format!("{}.old-", stem.to_string_lossy());
+        let (Some(parent), Some(name), Some(stem)) =
+            (dest.parent(), dest.file_name(), dest.file_stem())
+        else {
+            continue;
+        };
+        let (name, stem) = (name.to_string_lossy(), stem.to_string_lossy());
+        let mut leftovers = vec![
+            parent.join(format!("{name}.new")),
+            parent.join(format!("{stem}.new")),
+        ];
         if let Ok(rd) = std::fs::read_dir(parent) {
             for e in rd.flatten() {
                 let n = e.file_name().to_string_lossy().into_owned();
-                if n.strip_prefix(&aside)
-                    .is_some_and(|pid| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()))
-                {
-                    let _ = std::fs::remove_file(e.path());
+                let backup = [format!("{name}.old-"), format!("{stem}.old-")]
+                    .iter()
+                    .any(|prefix| n.strip_prefix(prefix.as_str()).is_some_and(all_digits));
+                if backup {
+                    leftovers.push(e.path());
                 }
             }
         }
+        for leftover in leftovers {
+            if std::fs::symlink_metadata(&leftover).is_ok()
+                && std::fs::remove_file(&leftover).is_err()
+                && !stuck.contains(&leftover)
+            {
+                stuck.push(leftover);
+            }
+        }
+    }
+    stuck
+}
+
+/// One file of an upgrade: where it goes, where it waits, and where the file
+/// it replaces is kept until the upgrade is complete.
+struct Staged {
+    rel: PathBuf,
+    dest: PathBuf,
+    new: PathBuf,
+    backup: PathBuf,
+    /// Whether an installed file is replaced (and so has a backup).
+    replaces: bool,
+}
+
+/// Writes `data` to the waiting place of `rel` and flushes it to the disk.
+/// The installed file is not touched.
+fn stage(dir: &Path, rel: &Path, data: &[u8], tag: u32) -> Result<Staged> {
+    use std::io::Write as _;
+    // Checked again right before the write: the folder may have changed.
+    let dest = extract::destination(dir, rel)?;
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let new = with_suffix(&dest, ".new");
+    let written = (|| -> std::io::Result<()> {
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&new)?;
+        file.write_all(data)?;
+        // On the disk, not in a cache: after a power loss a file that was
+        // renamed into place must not turn out to be empty.
+        file.sync_all()
+    })();
+    if let Err(e) = written {
+        let _ = std::fs::remove_file(&new);
+        return Err(e).with_context(|| format!("write {}", new.display()));
+    }
+    let replaces = match std::fs::symlink_metadata(&dest) {
+        Ok(meta) if meta.is_file() => true,
+        Ok(_) => {
+            let _ = std::fs::remove_file(&new);
+            bail!(
+                "{} is in the way and is not a file; nothing was changed",
+                dest.display()
+            );
+        }
+        Err(_) => false,
+    };
+    Ok(Staged {
+        rel: rel.to_path_buf(),
+        backup: with_suffix(&dest, &format!(".old-{tag}")),
+        dest,
+        new,
+        replaces,
+    })
+}
+
+fn discard(staged: &[Staged]) {
+    for item in staged {
+        let _ = std::fs::remove_file(&item.new);
     }
 }
 
-/// Replaces `dest` with `data`, even if `dest` is a running executable
-/// (Windows lets a running .exe be renamed, not overwritten).
-fn replace_file(dest: &Path, data: &[u8]) -> Result<()> {
-    let tmp = dest.with_extension("new");
-    std::fs::write(&tmp, data).with_context(|| format!("write {}", tmp.display()))?;
-    if dest.exists() && std::fs::remove_file(dest).is_err() {
-        let aside = dest.with_extension(format!("old-{}", std::process::id()));
-        std::fs::rename(dest, &aside).with_context(|| {
-            format!(
-                "{} is in use; close {PRODUCT_NAME} and retry",
-                dest.display()
-            )
-        })?;
+fn write_journal(dir: &Path, staged: &[Staged], tag: u32) -> Result<()> {
+    use std::io::Write as _;
+    let mut text = format!("{JOURNAL_HEADER}\ntag {tag}\n");
+    for item in staged {
+        let mark = if item.replaces { '=' } else { '+' };
+        text.push_str(&format!(
+            "{mark} {}\n",
+            item.rel.display().to_string().replace('\\', "/")
+        ));
     }
-    std::fs::rename(&tmp, dest).with_context(|| format!("replace {}", dest.display()))?;
+    let path = dir.join(JOURNAL);
+    let mut file = std::fs::File::create(&path).context("write the upgrade journal")?;
+    file.write_all(text.as_bytes())
+        .and_then(|()| file.sync_all())
+        .context("write the upgrade journal")
+}
+
+/// Puts back what a switch has moved, newest first, and removes what it
+/// brought. `items` are `(dest, new, backup, replaces)` of every file the
+/// switch was to move, switched or not.
+fn undo(items: &[(PathBuf, PathBuf, PathBuf, bool)]) -> Result<()> {
+    let mut failed = Vec::new();
+    for (dest, new, backup, replaces) in items.iter().rev() {
+        let restored = if *replaces {
+            if backup.exists() {
+                // Switched, or caught between its two renames.
+                let _ = std::fs::remove_file(dest);
+                std::fs::rename(backup, dest).is_ok()
+            } else {
+                // Not switched yet: the installed file is still in place.
+                true
+            }
+        } else if new.exists() {
+            // Not switched yet: there was no such file before.
+            true
+        } else {
+            // Switched: the file is new and goes.
+            std::fs::remove_file(dest).is_ok() || !dest.exists()
+        };
+        let _ = std::fs::remove_file(new);
+        if !restored {
+            failed.push(dest.display().to_string());
+        }
+    }
+    if !failed.is_empty() {
+        bail!(
+            "could not put back {}; close {PRODUCT_NAME} and run the installer again",
+            failed.join(", ")
+        );
+    }
     Ok(())
+}
+
+/// The switch: under the journal, each installed file is moved aside and the
+/// new one takes its name. If any step fails, everything is put back.
+fn commit(dir: &Path, staged: &[Staged], tag: u32) -> Result<()> {
+    write_journal(dir, staged, tag)?;
+    let items: Vec<_> = staged
+        .iter()
+        .map(|s| (s.dest.clone(), s.new.clone(), s.backup.clone(), s.replaces))
+        .collect();
+    let switched = (|| -> Result<()> {
+        for item in staged {
+            if item.replaces {
+                // Windows lets a running program be renamed, not overwritten.
+                std::fs::rename(&item.dest, &item.backup).with_context(|| {
+                    format!(
+                        "{} is in use; close {PRODUCT_NAME} and retry",
+                        item.dest.display()
+                    )
+                })?;
+            }
+            std::fs::rename(&item.new, &item.dest)
+                .with_context(|| format!("replace {}", item.dest.display()))?;
+        }
+        Ok(())
+    })();
+    if let Err(e) = switched {
+        return match undo(&items) {
+            Ok(()) => {
+                let _ = std::fs::remove_file(dir.join(JOURNAL));
+                Err(e.context("the upgrade failed and the previous version was put back"))
+            }
+            // The journal stays: the next run tries again.
+            Err(again) => Err(e.context(again)),
+        };
+    }
+    // From here on the new version is complete. The journal goes first, so
+    // that a run cut off now is not undone; the backups are only clutter.
+    std::fs::remove_file(dir.join(JOURNAL)).context("remove the upgrade journal")?;
+    for item in staged.iter().filter(|s| s.replaces) {
+        let _ = std::fs::remove_file(&item.backup);
+    }
+    Ok(())
+}
+
+/// Undoes an upgrade that was cut off while it switched files (the journal
+/// is still there): the previous version is put back. Returns whether there
+/// was anything to undo. Paths in the journal that are not plain relative
+/// paths, or that lead through a link, are ignored.
+pub fn recover(dir: &Path) -> Result<bool> {
+    let path = dir.join(JOURNAL);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e).context("read the upgrade journal"),
+    };
+    let mut lines = text.lines();
+    let tag = (lines.next() == Some(JOURNAL_HEADER))
+        .then(|| lines.next())
+        .flatten()
+        .and_then(|l| l.strip_prefix("tag "))
+        .filter(|t| all_digits(t))
+        .and_then(|t| t.parse::<u32>().ok());
+    let Some(tag) = tag else {
+        // Not a journal this installer wrote (it is flushed before the first
+        // rename, so it is never half-written): nothing can be learned from
+        // it. The install that follows writes every file again.
+        std::fs::remove_file(&path).context("remove the unreadable upgrade journal")?;
+        return Ok(false);
+    };
+    let mut items = Vec::new();
+    for line in lines {
+        let (replaces, rel) = match line.split_once(' ') {
+            Some(("=", rel)) => (true, rel),
+            Some(("+", rel)) => (false, rel),
+            _ => continue,
+        };
+        let rel = PathBuf::from(rel);
+        if !inside(&rel) {
+            continue;
+        }
+        let Ok(dest) = extract::destination(dir, &rel) else {
+            continue;
+        };
+        items.push((
+            dest.clone(),
+            with_suffix(&dest, ".new"),
+            with_suffix(&dest, &format!(".old-{tag}")),
+            replaces,
+        ));
+    }
+    undo(&items)?;
+    std::fs::remove_file(&path).context("remove the upgrade journal")?;
+    Ok(true)
 }
 
 fn add(files: &mut Vec<PathBuf>, file: PathBuf) {
@@ -291,12 +585,30 @@ pub fn install(
     }
     check_not_data_dir(&opts.dir, sys.data_dir().as_deref())?;
     // Every destination is worked out, and checked, before the first write.
-    let mut destinations = Vec::with_capacity(entries.len());
     for entry in &entries {
-        destinations.push(extract::destination(&opts.dir, &entry.rel)?);
+        extract::destination(&opts.dir, &entry.rel)?;
+        let name = entry
+            .rel
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if reserved_name(&name) {
+            bail!(
+                "the installer payload has an entry with a name the installer uses for its \
+                 own work: {}",
+                entry.rel.display()
+            );
+        }
     }
 
     std::fs::create_dir_all(&opts.dir).context("create install directory")?;
+    if let Err(e) = sys.protect_dir(&opts.dir) {
+        p.note(format!(
+            "the access list of {} could not be restricted to this account ({e:#}); other \
+             accounts of this computer may be able to change the programs in it",
+            opts.dir.display()
+        ));
+    }
     let own_icon = !icon.is_empty() && !entries.iter().any(|e| e.rel == Path::new(ICON_FILE));
     let mut files = read_file_list(&opts.dir);
     for entry in entries.iter().filter(|e| !e.is_dir) {
@@ -306,47 +618,72 @@ pub fn install(
     if own_icon {
         add(&mut files, PathBuf::from(ICON_FILE));
     }
+
+    p.at(20, "Preparing");
+    sys.stop_running(&opts.dir);
+    // An upgrade that was cut off while it switched files: the previous
+    // version is put back first, so that whatever happens next starts from a
+    // complete installation.
+    if recover(&opts.dir)? {
+        p.note("an earlier upgrade had been cut off; it was undone first".to_string());
+    }
+    let stuck = sweep(&opts.dir, &files);
+    if !stuck.is_empty() {
+        bail!(
+            "{} is in the way of the installer and cannot be removed; nothing was changed. \
+             Close {PRODUCT_NAME} and retry, or remove it by hand",
+            stuck[0].display()
+        );
+    }
     // The list is on disk before the files are, so an install that is cut
     // short can still be removed completely.
     write_file_list(&opts.dir, &files)?;
 
-    p.at(20, "Preparing");
-    sys.stop_running(&opts.dir);
-    sweep(&opts.dir, &files);
+    // First everything is written next to what it will replace. Until the
+    // switch below nothing of the installed version has changed.
+    let tag = std::process::id();
     let total: u64 = entries.iter().map(|e| e.size).sum::<u64>().max(1);
     let mut done = 0u64;
-    for (entry, dest) in entries.iter().zip(&destinations) {
-        // Checked again right before the write: the folder may have changed.
-        let dest_now = extract::destination(&opts.dir, &entry.rel)?;
-        debug_assert_eq!(&dest_now, dest);
-        if entry.is_dir {
-            std::fs::create_dir_all(&dest_now)?;
-            continue;
-        }
-        p.set_step(&format!(
-            "Installing {}",
-            dest_now.file_name().and_then(|n| n.to_str()).unwrap_or("")
-        ));
-        if let Some(parent) = dest_now.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let data = extract::read_entry(&mut archive, entry)?;
-        replace_file(&dest_now, &data)?;
-        done += data.len() as u64;
-        p.permille
-            .store(20 + (done * 860 / total) as u32, Ordering::Relaxed);
-    }
-    if own_icon {
-        replace_file(&opts.dir.join(ICON_FILE), icon).context("write the icon")?;
-    }
-
-    p.set_step("Creating the uninstaller");
+    let mut staged: Vec<Staged> = Vec::new();
     let me = sys.current_exe()?;
     let uninst = opts.dir.join(UNINSTALLER);
-    if me != uninst {
-        replace_file(&uninst, &std::fs::read(&me)?).context("copy uninstaller")?;
+    let staging = (|| -> Result<()> {
+        for entry in &entries {
+            if entry.is_dir {
+                std::fs::create_dir_all(extract::destination(&opts.dir, &entry.rel)?)?;
+                continue;
+            }
+            p.set_step(&format!(
+                "Unpacking {}",
+                entry.rel.file_name().and_then(|n| n.to_str()).unwrap_or("")
+            ));
+            let data = extract::read_entry(&mut archive, entry)?;
+            staged.push(stage(&opts.dir, &entry.rel, &data, tag)?);
+            done += data.len() as u64;
+            p.permille
+                .store(20 + (done * 800 / total) as u32, Ordering::Relaxed);
+        }
+        if own_icon {
+            staged
+                .push(stage(&opts.dir, Path::new(ICON_FILE), icon, tag).context("write the icon")?);
+        }
+        if me != uninst {
+            let image = std::fs::read(&me).context("read the installer")?;
+            staged.push(
+                stage(&opts.dir, Path::new(UNINSTALLER), &image, tag)
+                    .context("copy uninstaller")?,
+            );
+        }
+        Ok(())
+    })();
+    if let Err(e) = staging {
+        discard(&staged);
+        return Err(e.context("nothing of the installed version was changed"));
     }
-    sweep(&opts.dir, &files);
+
+    p.at(860, "Installing");
+    commit(&opts.dir, &staged, tag)?;
+    let _ = sweep(&opts.dir, &files);
     write_file_list(&opts.dir, &files)?;
 
     p.at(920, "Creating shortcuts");
@@ -428,6 +765,9 @@ pub fn uninstall(dir: &Path, payload: &[u8], sys: &dyn System, p: &Arc<Progress>
     }
     p.at(0, &format!("Stopping {PRODUCT_NAME}"));
     sys.stop_running(dir);
+    // An upgrade that was cut off: its staged files and backups go with the
+    // rest, whichever version they are.
+    let _ = recover(dir);
 
     p.at(200, "Removing shortcuts");
     for lnk in [
@@ -469,26 +809,40 @@ pub fn uninstall(dir: &Path, payload: &[u8], sys: &dyn System, p: &Arc<Progress>
     Ok(())
 }
 
-/// Deletes the listed files (and the folders they leave empty) and the list;
-/// the uninstaller itself goes after it exits.
+/// Deletes the listed files (and the folders they leave empty), the list and
+/// the journal; the uninstaller itself goes after it exits.
+///
+/// A listed path that leads through a link or junction is left alone (audit
+/// finding QBQ-S-13): the list is a text file in the install folder, and a
+/// folder of the installation that has become a junction must not take the
+/// uninstaller somewhere else, least of all into the wallet data folder.
 pub fn remove_installed(dir: &Path, files: &[PathBuf]) {
     let files: Vec<PathBuf> = files
         .iter()
         .filter(|f| inside(f) && f.as_os_str() != UNINSTALLER)
         .cloned()
         .collect();
-    sweep(dir, &files);
+    let _ = sweep(dir, &files);
+    let mut removed_from = Vec::new();
     for rel in &files {
-        let _ = std::fs::remove_file(dir.join(rel));
+        // The same check as for installing: no component, and not the file
+        // itself, may be a link.
+        let Ok(dest) = extract::destination(dir, rel) else {
+            continue;
+        };
+        let _ = std::fs::remove_file(&dest);
+        removed_from.push(dest);
     }
-    for rel in &files {
-        let mut d = dir.join(rel);
+    for mut d in removed_from {
         while d.pop() && d != dir && d.starts_with(dir) {
-            if std::fs::remove_dir(&d).is_err() {
+            // Only a real, empty folder; a link is not ours to remove.
+            let is_link = std::fs::symlink_metadata(&d).is_ok_and(|m| m.file_type().is_symlink());
+            if is_link || std::fs::remove_dir(&d).is_err() {
                 break;
             }
         }
     }
+    let _ = std::fs::remove_file(dir.join(JOURNAL));
     let _ = std::fs::remove_file(dir.join(FILE_LIST));
 }
 
@@ -1286,5 +1640,424 @@ mod tests {
                 "{hostile}"
             );
         }
+    }
+
+    // ----------------------------------------------- upgrades (QBQ-S-8)
+
+    fn v1() -> Vec<u8> {
+        payload(&[
+            (WALLET_EXE, b"wallet v1"),
+            ("qubiqoind.exe", b"node v1"),
+            ("lib/a.dll", b"dll v1"),
+        ])
+    }
+
+    fn v2() -> Vec<u8> {
+        payload(&[
+            (WALLET_EXE, b"wallet v2"),
+            ("qubiqoind.exe", b"node v2"),
+            ("lib/a.dll", b"dll v2"),
+            ("qubiqoin-miner.exe", b"miner v2"),
+        ])
+    }
+
+    fn read(dir: &Path, rel: &str) -> String {
+        String::from_utf8_lossy(&std::fs::read(dir.join(rel)).unwrap()).into_owned()
+    }
+
+    /// The folder holds exactly the files of version 1, and nothing of an
+    /// upgrade: no staged file, no backup, no journal.
+    fn assert_is_v1(dir: &Path) {
+        assert_eq!(
+            tree(dir),
+            [
+                "Uninstall QUBIQOIN Wallet.exe",
+                "installed-files.txt",
+                "lib/a.dll",
+                "qubiqoin-wallet.exe",
+                "qubiqoind.exe",
+            ]
+        );
+        assert_eq!(read(dir, WALLET_EXE), "wallet v1");
+        assert_eq!(read(dir, "qubiqoind.exe"), "node v1");
+        assert_eq!(read(dir, "lib/a.dll"), "dll v1");
+    }
+
+    #[test]
+    fn an_upgrade_replaces_every_file_and_leaves_no_working_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sys = FakeSystem::new(tmp.path());
+        let dir = tmp.path().join("app");
+        install(&options(&dir), &v1(), b"", &sys, &progress()).unwrap();
+        assert_is_v1(&dir);
+        let p = progress();
+        install(&options(&dir), &v2(), b"", &sys, &p).unwrap();
+        assert_eq!(
+            tree(&dir),
+            [
+                "Uninstall QUBIQOIN Wallet.exe",
+                "installed-files.txt",
+                "lib/a.dll",
+                "qubiqoin-miner.exe",
+                "qubiqoin-wallet.exe",
+                "qubiqoind.exe",
+            ]
+        );
+        assert_eq!(read(&dir, WALLET_EXE), "wallet v2");
+        assert_eq!(read(&dir, "qubiqoind.exe"), "node v2");
+        assert_eq!(read(&dir, "lib/a.dll"), "dll v2");
+        assert_eq!(read(&dir, "qubiqoin-miner.exe"), "miner v2");
+        assert!(p.notes().is_empty(), "{:?}", p.notes());
+    }
+
+    /// Files that differ only in their extension do not get in each other's
+    /// way while they wait to be switched.
+    #[test]
+    fn files_with_one_stem_are_staged_side_by_side() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sys = FakeSystem::new(tmp.path());
+        let dir = tmp.path().join("app");
+        let zip = payload(&[
+            (WALLET_EXE, b"wallet"),
+            ("qubiqoind.exe", b"node program"),
+            ("qubiqoind.pdb", b"node symbols"),
+            ("qubiqoind", b"node without extension"),
+        ]);
+        for _ in 0..2 {
+            install(&options(&dir), &zip, b"", &sys, &progress()).unwrap();
+            assert_eq!(read(&dir, "qubiqoind.exe"), "node program");
+            assert_eq!(read(&dir, "qubiqoind.pdb"), "node symbols");
+            assert_eq!(read(&dir, "qubiqoind"), "node without extension");
+        }
+    }
+
+    /// A failure while the new files are being written: the installed
+    /// version was not touched and nothing of the new one stays.
+    #[test]
+    fn a_failure_before_the_switch_changes_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sys = FakeSystem::new(tmp.path());
+        let dir = tmp.path().join("app");
+        install(&options(&dir), &v1(), b"", &sys, &progress()).unwrap();
+        // The new miner cannot be written: a folder has its name.
+        std::fs::create_dir(dir.join("qubiqoin-miner.exe")).unwrap();
+        let error = install(&options(&dir), &v2(), b"", &sys, &progress()).unwrap_err();
+        assert!(
+            format!("{error:#}").contains("nothing of the installed version was changed"),
+            "{error:#}"
+        );
+        std::fs::remove_dir(dir.join("qubiqoin-miner.exe")).unwrap();
+        // The list already names the file that was to come (so that a cut
+        // short install can be removed completely); the files are version 1.
+        assert_eq!(read(&dir, WALLET_EXE), "wallet v1");
+        assert_eq!(read(&dir, "qubiqoind.exe"), "node v1");
+        assert_eq!(read(&dir, "lib/a.dll"), "dll v1");
+        assert_eq!(
+            tree(&dir),
+            [
+                "Uninstall QUBIQOIN Wallet.exe",
+                "installed-files.txt",
+                "lib/a.dll",
+                "qubiqoin-wallet.exe",
+                "qubiqoind.exe",
+            ]
+        );
+        // The same upgrade then goes through.
+        install(&options(&dir), &v2(), b"", &sys, &progress()).unwrap();
+        assert_eq!(read(&dir, "qubiqoind.exe"), "node v2");
+    }
+
+    /// A failure in the middle of the switch (here: a file another program
+    /// holds open cannot be moved aside): the files that were already
+    /// switched are switched back.
+    #[cfg(windows)]
+    #[test]
+    fn a_failure_during_the_switch_is_undone_at_once() {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        let tmp = tempfile::tempdir().unwrap();
+        let sys = FakeSystem::new(tmp.path());
+        let dir = tmp.path().join("app");
+        install(&options(&dir), &v1(), b"", &sys, &progress()).unwrap();
+        // Another program holds the node open and allows nobody to move it.
+        // The wallet comes before it in the payload and is switched first.
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(dir.join("qubiqoind.exe"))
+            .unwrap();
+        let error = install(&options(&dir), &v2(), b"", &sys, &progress()).unwrap_err();
+        let text = format!("{error:#}");
+        assert!(text.contains("the previous version was put back"), "{text}");
+        assert!(text.contains("is in use"), "{text}");
+        drop(held);
+        assert_is_v1(&dir);
+        install(&options(&dir), &v2(), b"", &sys, &progress()).unwrap();
+        assert_eq!(read(&dir, WALLET_EXE), "wallet v2");
+    }
+
+    /// A switch that was cut off (power loss, a killed process): the folder
+    /// is left exactly as the switch leaves it at each of its steps, and the
+    /// next run of the installer puts version 1 back.
+    #[test]
+    fn a_switch_that_was_cut_off_is_undone_by_the_next_run() {
+        // What the switch does, step by step, for three files: the wallet
+        // (replaced), the node (replaced), the miner (new).
+        type Step = fn(&Path);
+        let steps: [Step; 7] = [
+            |d| std::fs::rename(d.join(WALLET_EXE), d.join("qubiqoin-wallet.exe.old-77")).unwrap(),
+            |d| std::fs::rename(d.join("qubiqoin-wallet.exe.new"), d.join(WALLET_EXE)).unwrap(),
+            |d| std::fs::rename(d.join("qubiqoind.exe"), d.join("qubiqoind.exe.old-77")).unwrap(),
+            |d| std::fs::rename(d.join("qubiqoind.exe.new"), d.join("qubiqoind.exe")).unwrap(),
+            |d| std::fs::rename(d.join("lib/a.dll"), d.join("lib/a.dll.old-77")).unwrap(),
+            |d| std::fs::rename(d.join("lib/a.dll.new"), d.join("lib/a.dll")).unwrap(),
+            |d| {
+                std::fs::rename(
+                    d.join("qubiqoin-miner.exe.new"),
+                    d.join("qubiqoin-miner.exe"),
+                )
+                .unwrap()
+            },
+        ];
+        for cut_after in 0..=steps.len() {
+            let tmp = tempfile::tempdir().unwrap();
+            let sys = FakeSystem::new(tmp.path());
+            let dir = tmp.path().join("app");
+            install(&options(&dir), &v1(), b"", &sys, &progress()).unwrap();
+            // Everything staged and the journal written, as `install` does
+            // before the first rename.
+            for (name, content) in [
+                ("qubiqoin-wallet.exe.new", "wallet v2"),
+                ("qubiqoind.exe.new", "node v2"),
+                ("lib/a.dll.new", "dll v2"),
+                ("qubiqoin-miner.exe.new", "miner v2"),
+            ] {
+                std::fs::write(dir.join(name), content).unwrap();
+            }
+            std::fs::write(
+                dir.join(JOURNAL),
+                "qubiqoin-setup-journal 1\ntag 77\n= qubiqoin-wallet.exe\n= qubiqoind.exe\n\
+                 = lib/a.dll\n+ qubiqoin-miner.exe\n",
+            )
+            .unwrap();
+            for step in &steps[..cut_after] {
+                step(&dir);
+            }
+            if cut_after == 2 {
+                // In between, the folder really is a mix of two versions.
+                assert_eq!(read(&dir, WALLET_EXE), "wallet v2");
+                assert_eq!(read(&dir, "qubiqoind.exe"), "node v1");
+            }
+            assert!(recover(&dir).unwrap(), "cut after step {cut_after}");
+            assert_is_v1(&dir);
+            assert!(!recover(&dir).unwrap(), "nothing left to undo");
+        }
+
+        // Through the installer: the next run undoes the cut-off upgrade,
+        // says so, and then installs.
+        let tmp = tempfile::tempdir().unwrap();
+        let sys = FakeSystem::new(tmp.path());
+        let dir = tmp.path().join("app");
+        install(&options(&dir), &v1(), b"", &sys, &progress()).unwrap();
+        std::fs::write(dir.join("qubiqoind.exe.new"), "node v2").unwrap();
+        std::fs::write(
+            dir.join(JOURNAL),
+            "qubiqoin-setup-journal 1\ntag 77\n= qubiqoin-wallet.exe\n= qubiqoind.exe\n",
+        )
+        .unwrap();
+        std::fs::rename(dir.join(WALLET_EXE), dir.join("qubiqoin-wallet.exe.old-77")).unwrap();
+        std::fs::write(dir.join(WALLET_EXE), "wallet v2").unwrap();
+        let p = progress();
+        install(&options(&dir), &v2(), b"", &sys, &p).unwrap();
+        assert_eq!(
+            p.notes(),
+            ["an earlier upgrade had been cut off; it was undone first"]
+        );
+        assert_eq!(read(&dir, WALLET_EXE), "wallet v2");
+        assert!(!dir.join(JOURNAL).exists());
+        assert!(!dir.join("qubiqoin-wallet.exe.old-77").exists());
+        // Uninstalling a folder with a cut-off upgrade leaves nothing of it.
+        std::fs::write(dir.join("qubiqoind.exe.new"), "node v3").unwrap();
+        std::fs::write(
+            dir.join(JOURNAL),
+            "qubiqoin-setup-journal 1\ntag 78\n= qubiqoind.exe\n",
+        )
+        .unwrap();
+        uninstall(&dir, &v2(), &sys, &progress()).unwrap();
+        assert_eq!(tree(&dir), ["Uninstall QUBIQOIN Wallet.exe"]);
+    }
+
+    /// The journal is a text file in the install folder. Whatever it says, it
+    /// can only ever name files inside the folder, and never through a link.
+    #[test]
+    fn a_journal_cannot_point_out_of_the_install_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sys = FakeSystem::new(tmp.path());
+        let dir = tmp.path().join("app");
+        install(&options(&dir), &v1(), b"", &sys, &progress()).unwrap();
+        let outside = tmp.path().join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("precious.txt"), b"mine").unwrap();
+        std::fs::write(outside.join("precious.txt.old-5"), b"an old copy").unwrap();
+        std::fs::write(tmp.path().join("above.txt"), b"mine").unwrap();
+        let hostile = format!(
+            "qubiqoin-setup-journal 1\ntag 5\n+ ../above.txt\n= ../outside/precious.txt\n\
+             + {}\n= /etc/passwd\n+ \n= .\n",
+            outside.join("precious.txt").display()
+        );
+        std::fs::write(dir.join(JOURNAL), hostile).unwrap();
+        assert!(recover(&dir).unwrap());
+        assert_eq!(
+            std::fs::read(outside.join("precious.txt")).unwrap(),
+            b"mine"
+        );
+        assert!(outside.join("precious.txt.old-5").exists());
+        assert!(tmp.path().join("above.txt").exists());
+        assert_is_v1(&dir);
+        // Something that is not a journal is removed and nothing is undone.
+        for garbage in [
+            "",
+            "garbage\n",
+            "qubiqoin-setup-journal 2\ntag 5\n",
+            "qubiqoin-setup-journal 1\ntag x\n",
+        ] {
+            std::fs::write(dir.join(JOURNAL), garbage).unwrap();
+            assert!(!recover(&dir).unwrap(), "{garbage:?}");
+            assert!(!dir.join(JOURNAL).exists());
+            assert_is_v1(&dir);
+        }
+    }
+
+    #[test]
+    fn the_installers_working_names_are_not_payload_names() {
+        for name in [
+            "installed-files.txt",
+            "INSTALLED-FILES.TXT",
+            "upgrade-journal.txt",
+            "qubiqoind.exe.new",
+            "qubiqoind.NEW",
+            "qubiqoind.exe.old-1",
+            "qubiqoind.old-4242",
+        ] {
+            assert!(reserved_name(name), "{name}");
+            let tmp = tempfile::tempdir().unwrap();
+            let sys = FakeSystem::new(tmp.path());
+            let dir = tmp.path().join("app");
+            let zip = payload(&[(WALLET_EXE, b"wallet"), (name, b"x")]);
+            let error = install(&options(&dir), &zip, b"", &sys, &progress()).unwrap_err();
+            assert!(error.to_string().contains("own work"), "{name}: {error}");
+            assert!(!dir.exists(), "{name}: nothing was created");
+        }
+        for name in [
+            WALLET_EXE, "news.txt", "renew", "a.old", "a.old-", "a.old-x1", "new",
+        ] {
+            assert!(!reserved_name(name), "{name}");
+        }
+    }
+
+    /// What the installer could not do without stopping is kept for the user.
+    #[test]
+    fn a_folder_that_cannot_be_protected_is_noted_not_fatal() {
+        struct Unprotectable(FakeSystem);
+        impl System for Unprotectable {
+            fn protect_dir(&self, _: &Path) -> Result<()> {
+                bail!("no access lists on this drive")
+            }
+            fn desktop_dir(&self) -> Option<PathBuf> {
+                self.0.desktop_dir()
+            }
+            fn legacy_desktop_dir(&self) -> Option<PathBuf> {
+                self.0.legacy_desktop_dir()
+            }
+            fn programs_dir(&self) -> Option<PathBuf> {
+                self.0.programs_dir()
+            }
+            fn data_dir(&self) -> Option<PathBuf> {
+                self.0.data_dir()
+            }
+            fn current_exe(&self) -> Result<PathBuf> {
+                self.0.current_exe()
+            }
+            fn stop_running(&self, dir: &Path) {
+                self.0.stop_running(dir)
+            }
+            fn create_shortcut(&self, a: &Path, b: &Path, c: &Path, d: &Path) -> Result<()> {
+                self.0.create_shortcut(a, b, c, d)
+            }
+            fn register(&self, entry: &UninstallEntry) -> Result<()> {
+                self.0.register(entry)
+            }
+            fn unregister(&self) {
+                self.0.unregister()
+            }
+            fn remove_uninstaller_later(&self, dir: &Path) {
+                self.0.remove_uninstaller_later(dir)
+            }
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        let sys = Unprotectable(FakeSystem::new(tmp.path()));
+        let dir = tmp.path().join("app");
+        let p = progress();
+        install(&options(&dir), &v1(), b"", &sys, &p).unwrap();
+        assert_is_v1(&dir);
+        let notes = p.notes();
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert!(notes[0].contains("could not be restricted"), "{notes:?}");
+        assert!(
+            notes[0].contains("no access lists on this drive"),
+            "{notes:?}"
+        );
+    }
+
+    /// Audit finding QBQ-S-13, beyond the auditor's test: the folder of a
+    /// listed file is a junction, and so is the place of a listed file.
+    #[test]
+    fn uninstall_never_deletes_or_sweeps_through_a_link() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sys = FakeSystem::new(tmp.path());
+        let outside = tmp.path().join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        for name in [
+            "a.dll",
+            "a.dll.new",
+            "a.dll.old-9",
+            "a.new",
+            "a.old-9",
+            "mine.txt",
+        ] {
+            std::fs::write(outside.join(name), b"mine").unwrap();
+        }
+        let dir = tmp.path().join("app");
+        install(&options(&dir), &v1(), b"", &sys, &progress()).unwrap();
+        std::fs::remove_dir_all(dir.join("lib")).unwrap();
+        let link = dir.join("lib");
+        #[cfg(windows)]
+        {
+            let cmd = PathBuf::from(
+                std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into()),
+            )
+            .join("System32\\cmd.exe");
+            let made = std::process::Command::new(cmd)
+                .args(["/C", "mklink", "/J"])
+                .arg(&link)
+                .arg(&outside)
+                .output()
+                .unwrap();
+            assert!(made.status.success(), "{made:?}");
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        let before = tree(&outside);
+        assert_eq!(before.len(), 6);
+        uninstall(&dir, &v1(), &sys, &progress()).unwrap();
+        assert_eq!(
+            tree(&outside),
+            before,
+            "nothing behind the link was touched"
+        );
+        // The files of the installation itself are gone; the link stays where
+        // it is, as something the installer did not put there.
+        assert!(!dir.join(WALLET_EXE).exists());
+        assert!(!dir.join("qubiqoind.exe").exists());
+        assert!(std::fs::symlink_metadata(&link).is_ok());
     }
 }
