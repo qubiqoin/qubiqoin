@@ -647,11 +647,15 @@ WSL 2 does not provide OpenCL. OpenCL on Linux is therefore **NOT RUN**.
 ## 8a. Repeated on 2026-12-05 under the difficulty rule of decision 0004
 
 Image `qbq-qubiqoin:rulea`, runtime target of `deploy/docker/Dockerfile`,
-built from the git index exported with `git checkout-index` just before
-the commits of 2026-12-05 (the same tree as those commits except
-documentation), devnet genesis `3f34fdb367b81939...`; compiled in the
-builder in 1 min 21 s. Driver: `tools/devnet/docker_net.py` of the same
-tree. Same host as above.
+built from a git index exported with `git checkout-index` at about 04:00 on
+2026-12-05: the consensus, node, wallet-stack and supply-chain changes of
+the commits of that day, but not yet the node's automatic update
+(`apps/qubiqoind/src/selfupdate`), the desktop wallet and the Linux
+packages, which were committed later the same morning. The image was not
+rebuilt with them, so these runs do not cover the automatic update. Devnet
+genesis `3f34fdb367b81939...`;
+compiled in the builder in 1 min 21 s. Driver: `tools/devnet/docker_net.py`
+of the same tree, with the change described below. Same host as above.
 
 | What | Result | Numbers |
 |---|---|---|

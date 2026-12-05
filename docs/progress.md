@@ -15,20 +15,22 @@ Nothing is marked DONE on the strength of "it compiles".
 **Pre-launch, as of 2026-12-05.** The node, the miner, the wallet library,
 the wallet daemon and the command-line wallet are implemented and run on a
 development network (devnet, genesis
-`3f34fdb367b81939eaf93d81cfa5ca9c186974ba1f605e09bc24863f85f4d29d`). Mainnet
-has not launched: its genesis block is not frozen and the software refuses
-to start it. The desktop wallet, the websites' latest changes, the Linux
-packages and automatic update are in the working tree and not committed
-yet. Nothing has been independently audited.
+`3f34fdb367b81939eaf93d81cfa5ca9c186974ba1f605e09bc24863f85f4d29d`), and so
+do the desktop wallet, the node's automatic update and the Linux packages.
+Mainnet has not launched: its genesis block is not frozen and the software
+refuses to start it. Nothing has been independently audited.
 
 Checks of the committed state on 2026-12-05 (Windows, release profile; the
-index exported to a clean directory before the commits): `cargo fmt --all
---check` and `cargo clippy --release --locked --workspace --all-targets --
--D warnings` clean; `cargo test --release --locked --no-fail-fast
---workspace`: 1,120 passed, 0 failed, 8 ignored, in 77 test binaries; the
-updater with the TEST trust root: 137 passed, 0 failed, 1 ignored; the
-Python reference: 439 tests OK, `gen_vectors.py --check` 16 of 16 files
-equal; `tools/devnet/smoke.py --blocks 30 --threads 2`: 20 of 20.
+whole index exported to a clean directory before the commits, as CI runs
+them): `cargo fmt --all --check` and `cargo clippy --release --locked
+--workspace --all-targets -- -D warnings` clean; `cargo test --release
+--locked --no-fail-fast --workspace`: 1,234 passed, 0 failed, 8 ignored, in
+81 test binaries; the updater with the TEST trust root: 137 passed, 0
+failed, 1 ignored; the Python reference: 439 tests OK, `gen_vectors.py
+--check` 16 of 16 files equal; the third-party crate list matches
+Cargo.lock; the secret scanner: clean; `tools/devnet/smoke.py --blocks 30
+--threads 2`: 20 of 20. `cargo deny` and `cargo audit` were not run
+locally (first run in CI).
 
 ## Phase 0: environment and access
 
@@ -85,7 +87,8 @@ one took about 1.7 s.
 | Fuzzing of every untrusted-input parser | DONE once; the campaign NOT repeated on the current code | `fuzz/`, `docs/audit/2026-12-04-fuzzing.md`: 42 targets, 7.27 hours of libFuzzer on commit `c739661`. On 2026-12-05 the stable harness, brought up to the current crates: 38 targets, 4 skipped (loopback listeners), 1,077,093 inputs, 0 failures. Findings QBQ-F-1 to F-5 (four low, one informational) are OPEN; their regression tests are ignored until fixed |
 | `qubiqoin-p2p` networking: hardened transport, peer book, DHT, reconnection, local-only reputation | DONE (loopback) | 118 tests pass (2026-12-05). 40 nodes that knew only one bootstrap address all filled 8 outbound slots; after the bootstrap node was killed all 39 refilled within about 2 s and a new 41st node given one survivor's address reached 9 peers |
 | `qubiqoin-p2p` not yet covered | NOT RUN | Anything beyond loopback (NAT, real DNS seeds, IPv6 sockets), Tor, Unix-only code paths, learning the external address from peers |
-| `qubiqoin-update`, `qubiqoin-release`, `qubiqoin-setup` | DONE (unit level) | 2026-12-05: update 128 tests (and 137 with the TEST trust root), release 45, setup 85 pass. Supply-chain audit fixes: encrypted release key (QBQ-S-2), manifest lifetime and format 3 (S-3), root key rotation and revocation (S-5), installer DLL search, staged upgrade and link checks (S-6, S-8, S-13), dependency checks in CI (S-16; `cargo deny` and `cargo audit` not run locally, first run in CI). No production key exists; without it the updater accepts nothing. OPEN: QBQ-S-4 (origin certificate and Cloudflare "Full (strict)"), HSTS preload (S-1), reproducible builds and Authenticode (S-26). Real install/uninstall and live downloads NOT RUN. Automatic update of the node is being written and is not committed |
+| `qubiqoin-update`, `qubiqoin-release`, `qubiqoin-setup` | DONE (unit level) | 2026-12-05: update 128 tests (and 137 with the TEST trust root), release 45, setup 85 pass. Supply-chain audit fixes: encrypted release key (QBQ-S-2), manifest lifetime and format 3 (S-3), root key rotation and revocation (S-5), installer DLL search, staged upgrade and link checks (S-6, S-8, S-13), dependency checks in CI (S-16; `cargo deny` and `cargo audit` not run locally, first run in CI). No production key exists; without it the updater accepts nothing. OPEN: QBQ-S-4 (origin certificate and Cloudflare "Full (strict)"), HSTS preload (S-1), reproducible builds and Authenticode (S-26). Real install/uninstall and live downloads NOT RUN |
+| Automatic update of the node | DONE (unit level) | `apps/qubiqoind/src/selfupdate`, `qubiqoin-update.timer`; its tests are part of the 1,234. A real update from a signed release over the network NOT RUN (no production key and no release exist) |
 | `qubiqoin-store`: UTXO, names, filters, exact undo, fork choice, Full / Archive / Pruned modes, corruption recovery | DONE (devnet parameters) | 52 tests pass in release (2026-12-05; 2 ignored: fuzz finding QBQ-F-5, open). A 1,100-block chain is replaced by a 1,150-block branch and back, with the state digest equal to a fresh store's each time (switch: about 0.6 s). Supply invariant verified from the tables after every block. Random single-bit damage across every table never panics and is never missed in consensus data. See `docs/spec/store.md` |
 | `qubiqoin-store` not yet covered | NOT RUN | A real process kill or power loss (simulated in memory only); mainnet parameters and large blocks; a fork below a pruned node's window through normal block processing |
 | `qubiqoind` node: sync, relay, mempool with replace-by-fee, mining endpoints, REST API, Bitcoin-Core-style JSON-RPC, name-market relay | DONE (loopback, devnet) | 116 tests pass (2026-12-05). The API is exact (big integers as decimal strings), has a public mode for a node behind a reverse proxy and a proof-of-work budget for header proofs (QBQ-C-3). Every documented route and method is called against a running node in a test, and `docs/integration/rpc-examples.md` is generated from real responses (regenerated 2026-12-05) |
@@ -93,7 +96,7 @@ one took about 1.7 s.
 | `qubiqoin-light`: header, proof-of-work, filter and inclusion verification | DONE (in-memory source) | 50 tests pass (2026-12-05), with a regression test for each upstream light-client audit finding (L-1, L-3 to L-7). No HTTP source yet |
 | **Real node and real miner together** | DONE (one machine, loopback) | `docs/evidence/devnet-smoke.md`: 20 checks pass (repeated 2026-12-05 under the new difficulty rule and devnet genesis, 20 of 20): agreement, supply invariant on every node, payouts, restart catch-up, loss of the first node, a new node syncing from a survivor, clean shutdown |
 | Node, miner, light: not yet covered | NOT RUN | Real multi-host network; forks between competing miners on real nodes; pruned mode in node tests; port mapping on a real router; the `/v1/swap/*` routes (501). The Linux runs are in `docs/evidence/linux-devnet.md` |
-| Linux build, images and multi-container devnet | DONE (one machine, Docker on WSL 2) | `docs/evidence/linux-devnet.md`. 2026-12-05, image from the commits of that day: normal run (partition, heal, hard kills, loss of the first node) and long partition, results in section 8a. The Linux packages and systemd units are being changed and are not committed |
+| Linux build, images and multi-container devnet | DONE (one machine, Docker on WSL 2) | `docs/evidence/linux-devnet.md`. 2026-12-05, image built before the automatic update was committed: normal run (partition, heal, hard kills, loss of the first node) 47 of 47 and long partition 27 of 27 (section 8a); the image was not rebuilt with the final tree. Package tests and the seed-host rehearsal: `docs/operations/linux-packages.md`, `docs/evidence/seed-rehearsal.md` |
 | `qubiqoin-wallet-core`: recovery phrase, encrypted file, scanning, sending, Transaction Guard, descriptors, PSQT, Q-ID operations and atomic sale, signed messages | DONE (in-memory chain) | 93 tests pass (2026-12-05; 1 ignored: fuzz finding QBQ-F-1, open). A wallet restored from the phrase alone derives byte-identical key bundles, finds its payments, change, mining payouts and name, and spends one coin of each kind with both signature components. Predicted size equals actual size. No secret appears in any Debug or Display output |
 | `qubiqoin-wallet-core` not yet covered | NOT RUN / NOT DONE | Against the real node over HTTP; lock/unlock; incoming unconfirmed payments; reorgs deeper than 288 blocks; name grace and expiry flows; sweep executed on chain; no constant-time analysis |
 | `qubiqoin-client`: typed node client, verifying chain source (full and light mode), HTTP light source | DONE (devnet, loopback) | 36 tests pass (2026-12-05) against real `qubiqoind` and `qubiqoin-miner` processes |
@@ -105,7 +108,7 @@ one took about 1.7 s.
 | **Defect QBQ-N-1 fixed: a node on a lighter branch now proves a heavier branch by its headers and adopts it** | FIXED; in-process tests and Linux containers pass | Root cause: a side-branch block was not stored when its difficulty was below 1/16 of the tip's, so a heavier branch that forked where difficulty was low was never fetched, and its honest peers were penalised. `docs/spec/sync.md`, `docs/audit/2026-12-04-internal-findings.md`. In-process regression tests, rebuilt on 2026-12-05 for the difficulty rule of decision 0004 (which needs 160 fast blocks, not 13, for the 16-fold condition): 160 fast blocks against 895 heal by a proof in 3.4 s, 160 against 1,000 and 180 against 1,250 in about 12 s, a reorganization 1,001 blocks deep and one that connects 1,042, no honest peer banned; the ten tests take 60 s. Linux containers on the commit of the fix (`c739661`): long partition 5 and 150 blocks ahead, 27 of 27 each. On 2026-12-05, image built from the commits of that day: long partition with the lighter tip 23.5 times the first block after the fork, 27 of 27, all four on the heavier tip 4.8 s after the reconnection, nobody banned (`docs/evidence/linux-devnet.md` section 8a) |
 | How QBQ-N-1 was found | RECORD | Found on 2026-12-04 by a Docker run that was left running: two nodes stayed at height 37 for eight hours while their peers were at 577, and banned those peers locally. Reproduced on Linux with the heavier side only 5 blocks ahead when the lighter tip's difficulty is more than 16 times that of the first block after the fork |
 | Long-partition test, 600 blocks ahead | NOT FINISHED | A run of the code before 2026-12-05 (`qbq-l600`) was still running; its result is not counted |
-| Desktop wallet | IN PROGRESS, not committed | `apps/qubiqoin-wallet` in the working tree: 84 unit tests and 10 server tests pass (2026-12-05); its user interface is still being changed |
+| Desktop wallet | DONE (devnet, one machine) | `apps/qubiqoin-wallet`: 84 unit tests and 10 server tests pass (2026-12-05); end-to-end devnet run and screenshots in `docs/evidence/wallet/`. Signed release, installer with a production key and mainnet NOT RUN |
 
 ## Phase 5: design, websites, brand
 
@@ -117,8 +120,8 @@ one took about 1.7 s.
 | Header menus with icons, 3D coin, 3D DNA Map, 3D emission chart | DONE | Own WebGL code, no library. With low effects or reduced motion no WebGL context is created (measured). Verified live under the strict CSP in Edge only |
 | Pre-launch sites deployed | DONE | https://qubiqoin.com and https://qubiqoin.org answer 200 through Cloudflare with the CSP header; unknown paths answer 404. Origin: Caddy on the seed host, `deploy/server/03-web.sh` |
 | Origin certificate and Cloudflare "Full (strict)" | BLOCKED | Needs access to the Cloudflare zones. The origin currently uses Caddy's internal certificate |
-| `api.qubiqoin.com` | NOT STARTED | No node exists yet, so every live widget correctly shows "Network data unavailable" |
-| Explorer and calculator against a real node | NOT RUN | Only against the fixture API |
+| `api.qubiqoin.com` | NOT DEPLOYED | The node's public API mode and a Caddy snippet (`deploy/caddy/api.Caddyfile.snippet`) are ready; until a mainnet node serves it, every live widget shows "Network data unavailable" |
+| Explorer and calculator against a real node | DONE locally (devnet) | `docs/evidence/website-live-node.md`: both sites built against a real `qubiqoind`, driven in Edge; not against a public node |
 | Operational guides (install, wallet handbook, miner reference, run a DNA) | NOT STARTED | Honest stubs, excluded from the sitemap, until the software they describe exists |
 | Screenshot review | PARTIAL | Edge only, light and dark, 360 to 1920 px, pre-launch and fixture scenarios. Firefox and Safari NOT RUN |
 
