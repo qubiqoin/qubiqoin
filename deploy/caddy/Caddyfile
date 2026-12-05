@@ -1,6 +1,9 @@
-# QUBIQOIN web origin. Static sites only; no secrets in this file.
+# QUBIQOIN web origin: the two static sites, the public API proxy
+# (api.qubiqoin.com, in front of the seed node on 127.0.0.1:40334) and the
+# update mirror (updates.qubiqoin.org, static files). No secrets in this
+# file. Written for Caddy 2.6.2 (Ubuntu 24.04's package).
 #
-# The two domains are proxied by Cloudflare in "Full (strict)" mode, and the
+# The domains are proxied by Cloudflare in "Full (strict)" mode, and the
 # hop from Cloudflare to this origin is authenticated in both directions
 # (audit finding QBQ-S-4):
 #
@@ -23,7 +26,8 @@
 	auto_https off
 	admin off
 	# The static sites keep no access log and make no decision based on the
-	# client address, so no forwarded-address header is trusted here.
+	# client address, so no forwarded-address header is trusted for them.
+	# Only the API block passes the visitor's address on: (api_upstream).
 }
 
 (cloudflare_tls) {
@@ -107,4 +111,207 @@ https://qubiqoin.org {
 https://www.qubiqoin.org {
 	import cloudflare_tls
 	redir https://qubiqoin.org{uri} permanent
+}
+
+# ------------------------------------------------------------------ API --
+# api.qubiqoin.com: the public API of one node, for the explorer and the
+# sites' live data. Adapted from deploy/caddy/api.Caddyfile.snippet (the
+# block the seed rehearsal validated) for this file: read-only (GET, HEAD,
+# OPTIONS), no transaction submission.
+#
+# The node behind it runs with --public-api (deploy/server/04-node.sh with
+# PUBLIC_API=on): no mining work, no list of peers, no /v1/node/self. It
+# has its own per-client request budgets, bounded pages, a 30-second limit
+# per request and Cache-Control and ETag on every answer.
+
+# The two sites, and nobody else, may read the API from a page. `Vary:
+# Origin` is on every answer: a shared cache must not hand an answer made
+# for one origin (or for none) to another.
+(api_cors) {
+	header {
+		Vary "Origin"
+		defer
+	}
+	# Caddy 2.6.2 takes one value per header matcher line; lines on the same
+	# field are OR'ed.
+	@site_origin {
+		header Origin https://qubiqoin.com
+		header Origin https://qubiqoin.org
+	}
+	header @site_origin {
+		Access-Control-Allow-Origin "{http.request.header.Origin}"
+		defer
+	}
+}
+
+# X-Real-IP is set on every request and replaces whatever the client sent:
+# the node's rate limits are per client address. Behind Cloudflare the
+# client is named in CF-Connecting-IP, believed only on connections from
+# Cloudflare's published ranges (https://www.cloudflare.com/ips/, checked
+# on 2026-12-05; 03-web.sh admits port 443 from these ranges only). From
+# any other address the client is the connection itself. The node trusts
+# X-Real-IP from this computer (127.0.0.1) only.
+(api_upstream) {
+	@from_cloudflare remote_ip 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+
+	handle @from_cloudflare {
+		reverse_proxy 127.0.0.1:40334 {
+			header_up X-Real-IP {http.request.header.CF-Connecting-IP}
+			header_up -X-Forwarded-For
+			# The node answers with "Access-Control-Allow-Origin: *"; here only
+			# the two sites are allowed (api_cors).
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Methods
+			header_down -Vary
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:40334 {
+			header_up X-Real-IP {remote_host}
+			header_up -X-Forwarded-For
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Methods
+			header_down -Vary
+		}
+	}
+}
+
+https://api.qubiqoin.com {
+	import cloudflare_tls
+	import security_headers
+	import api_cors
+
+	# No request to this API has a body worth more than this.
+	request_body {
+		max_size 1KiB
+	}
+
+	@not_allowed not method GET HEAD OPTIONS
+	handle @not_allowed {
+		header Allow "GET, HEAD, OPTIONS"
+		header Content-Type "application/json"
+		header Cache-Control "no-store"
+		respond `{"error":{"code":"method_not_allowed","message":"this API is read-only: GET, HEAD and OPTIONS"}}` 405
+	}
+
+	# A preflight from one of the two sites. From anyone else: no CORS header.
+	@preflight {
+		method OPTIONS
+		header Origin https://qubiqoin.com
+		header Origin https://qubiqoin.org
+	}
+	handle @preflight {
+		header Access-Control-Allow-Methods "GET, HEAD, OPTIONS"
+		header Access-Control-Allow-Headers "Content-Type"
+		header Access-Control-Max-Age "600"
+		respond 204
+	}
+	@options method OPTIONS
+	handle @options {
+		header Allow "GET, HEAD, OPTIONS"
+		respond 204
+	}
+
+	# The event stream: Caddy passes the WebSocket upgrade through. Not
+	# compressed (the upgrade must reach the node as it is).
+	@events path /v1/ws
+	handle @events {
+		import api_upstream
+	}
+
+	# Reading: everything under /v1/. JSON compresses well.
+	@read path /v1/*
+	handle @read {
+		encode zstd gzip
+		import api_upstream
+	}
+
+	# Anything else never reaches the node.
+	handle {
+		header Content-Type "application/json"
+		header Cache-Control "no-store"
+		respond `{"error":{"code":"not_found","message":"no such endpoint"}}` 404
+	}
+
+	# The node is not running or not reachable. A 503 of this origin, with a
+	# body, rather than Caddy's empty 502 (which Cloudflare replaces with its
+	# own error page).
+	handle_errors {
+		import security_headers
+		# (api_cors) again; its matcher name is taken in this site.
+		header Vary "Origin"
+		@error_site_origin {
+			header Origin https://qubiqoin.com
+			header Origin https://qubiqoin.org
+		}
+		header @error_site_origin Access-Control-Allow-Origin "{http.request.header.Origin}"
+		header Content-Type "application/json"
+		header Cache-Control "no-store"
+		@unavailable expression `{err.status_code} == 502 || {err.status_code} == 503 || {err.status_code} == 504`
+		handle @unavailable {
+			header Retry-After "30"
+			respond `{"error":{"code":"unavailable","message":"the node behind this API is not reachable"}}` 503
+		}
+		handle {
+			respond `{"error":{"code":"error","message":"{err.status_text}"}}` {err.status_code}
+		}
+	}
+}
+
+# --------------------------------------------------------- update mirror --
+# The updater's second source (crates/qubiqoin-update/src/source.rs,
+# MIRROR_HOST); runbook docs/operations/mainnet-launch.md, sections F.7 and
+# 12.4. Static files only, from /var/www/qubiqoin-updates, which is not
+# under /var/www/qubiqoin (03-web.sh replaces that on every site
+# deployment; it only creates this one if it is missing). Nothing here is
+# compressed: the updater checks every byte against the signed manifest.
+https://updates.qubiqoin.org {
+	import cloudflare_tls
+	import security_headers
+	root * /var/www/qubiqoin-updates
+
+	# Exactly what the updater asks for. It follows no redirect to another
+	# host or port, so this site never redirects.
+	@manifest path_regexp manifest ^/(mainnet|testnet|devnet)/latest\.manifest(\.sig)?$
+	@keyrecord path /qubiqoin-release-key.rotation /qubiqoin-release-key.rotation.sig
+	@asset path_regexp asset ^/(mainnet|testnet|devnet)/[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?/[A-Za-z0-9][A-Za-z0-9._+-]*$
+
+	# A new manifest (a release, a re-issue, a withdrawal) must reach
+	# wallets within minutes.
+	handle @manifest {
+		header Cache-Control "public, max-age=60"
+		header Content-Type "application/octet-stream"
+		file_server
+	}
+	handle @keyrecord {
+		header Cache-Control "public, max-age=60"
+		header Content-Type "application/octet-stream"
+		file_server
+	}
+	# A release file never changes under its name.
+	handle @asset {
+		header Cache-Control "public, max-age=31536000, immutable"
+		@exe path *.exe
+		header @exe Content-Type "application/vnd.microsoft.portable-executable"
+		@zip path *.zip
+		header @zip Content-Type "application/zip"
+		@deb path *.deb
+		header @deb Content-Type "application/vnd.debian.binary-package"
+		@gzip path *.tar.gz *.tgz
+		header @gzip Content-Type "application/gzip"
+		@sums path */SHA256SUMS */SHA256SUMS.binaries
+		header @sums Content-Type "text/plain; charset=utf-8"
+		file_server
+	}
+	handle {
+		header Cache-Control "no-store"
+		respond 404
+	}
+
+	# A file that is not there (yet): 404 from this origin, never cached.
+	handle_errors {
+		import security_headers
+		header Cache-Control "no-store"
+		respond "{err.status_code} {err.status_text}" {err.status_code}
+	}
 }

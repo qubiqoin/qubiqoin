@@ -10,16 +10,19 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import release as R   # noqa: E402
 
-# The example of section 3 of the specification, byte for byte (185 bytes).
+# The example of section 3 of the specification, byte for byte (191 bytes).
 SPEC_EXAMPLE = (
     bytes.fromhex("51 42 51 4d 41 4e 49 46".replace(" ", ""))            # magic "QBQMANIF"
-    + bytes.fromhex("0100")                                               # format_version 1
+    + bytes.fromhex("0300")                                               # format_version 3
     + bytes.fromhex("08") + b"qubiqoin"                                   # project_id
     + bytes.fromhex("02")                                                 # network testnet
+    + bytes.fromhex("01")                                                 # product wallet
+    + bytes.fromhex("01")                                                 # channel stable
     + bytes.fromhex("05") + b"1.2.3"                                      # version
     + bytes.fromhex("05") + b"1.0.0"                                      # min_supported
     + bytes.fromhex("0700000000000000")                                   # sequence 7
     + bytes.fromhex("00d2496b00000000")                                   # created 1800000000
+    + bytes.fromhex("008d2700")                                           # lifetime 2592000
     + bytes.fromhex("01")                                                 # mandatory
     + bytes.fromhex("2300") + b"https://qubiqoin.org/releases/1.2.3"      # notes_url, 35 bytes
     + bytes.fromhex("01")                                                 # asset_count 1
@@ -39,9 +42,11 @@ def variant(**changes):
 
 class Manifest(unittest.TestCase):
     def test_the_documented_example_parses_to_the_documented_values(self):
-        self.assertEqual(len(SPEC_EXAMPLE), 185)
+        self.assertEqual(len(SPEC_EXAMPLE), 191)
         m = R.parse(SPEC_EXAMPLE)
         self.assertEqual(m["network"], "testnet")
+        self.assertEqual((m["product"], m["channel"], m["lifetime"]), ("wallet", "stable", 2592000))
+        self.assertEqual(m["expires"], 1800000000 + 2592000)
         self.assertEqual(m["version"], "1.2.3")
         self.assertEqual(m["min_supported"], "1.0.0")
         self.assertEqual(m["sequence"], 7)
@@ -60,6 +65,9 @@ class Manifest(unittest.TestCase):
             "trailing byte": SPEC_EXAMPLE + b"\x00",
             "wrong magic": b"QBQROTAT" + SPEC_EXAMPLE[8:],
             "format version 2": SPEC_EXAMPLE[:8] + b"\x02\x00" + SPEC_EXAMPLE[10:],
+            "format version 1": SPEC_EXAMPLE[:8] + b"\x01\x00" + SPEC_EXAMPLE[10:],
+            "unknown product": SPEC_EXAMPLE[:20] + b"\x02" + SPEC_EXAMPLE[21:],
+            "beta channel for a final version": SPEC_EXAMPLE[:21] + b"\x02" + SPEC_EXAMPLE[22:],
             "another project": SPEC_EXAMPLE.replace(b"\x08qubiqoin", b"\x08qubiqoim", 1),
             "unknown network": SPEC_EXAMPLE[:19] + b"\x04" + SPEC_EXAMPLE[20:],
             "empty": b"",
@@ -75,6 +83,11 @@ class Manifest(unittest.TestCase):
             "version with a leading zero": variant(version="01.2.3"),
             "min_supported newer than version": variant(min_supported="1.2.4"),
             "sequence 0": variant(sequence=0),
+            "lifetime under an hour": variant(lifetime=3599),
+            "lifetime over 90 days": variant(lifetime=7_776_001),
+            "stable channel for a pre-release": variant(version="1.2.3-rc.1", min_supported="1.0.0", channel="stable",
+                                                        assets=[dict(asset, name="qubiqoin_1.2.3-rc.1_amd64.deb")]),
+            "version only as a substring": variant(assets=[dict(asset, name="qubiqoin_11.2.3_amd64.deb")]),
             "http notes url": variant(notes_url="http://qubiqoin.org/releases/1.2.3"),
             "notes url with a dot segment": variant(notes_url="https://qubiqoin.org/../x"),
             "no assets": variant(assets=[]),

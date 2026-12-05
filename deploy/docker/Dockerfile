@@ -50,6 +50,13 @@ COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates ./crates
 COPY apps ./apps
 COPY docs ./docs
+# The public release keys. With QUBIQOIN_BUILD_NETWORK=mainnet the build
+# fails unless both are here (crates/qubiqoin-update/build.rs). The pattern
+# is a wildcard so that a context without release-keys/ still builds: the
+# node then has no trust root and reports that updates are unavailable.
+COPY release-key[s] ./release-keys/
+ARG QUBIQOIN_BUILD_NETWORK=
+ENV QUBIQOIN_BUILD_NETWORK=${QUBIQOIN_BUILD_NETWORK}
 
 # The image's compiler must be the one the repository pins.
 RUN set -eu; \

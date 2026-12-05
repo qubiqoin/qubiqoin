@@ -524,17 +524,18 @@ its variables do not reach other builds. The third-party licence texts are
 not in the payload yet (audit finding QBQ-S-18, `docs/third-party-licenses.md`); section
 10, question 9.
 
-C.4 Linux: the .deb and the .tar.gz, in Docker from the export. If the node
-must carry the production trust root (section 10, question 6), apply the
-Dockerfile patch of section 12.3 to the repository before B.8, so that the
-export has it, and add `'--build-arg','QUBIQOIN_BUILD_NETWORK=mainnet'` to
-`$common`:
+C.4 Linux: the .deb and the .tar.gz, in Docker from the export. The node
+carries the production trust root (section 10, question 6: yes): the
+Dockerfile patch of section 12.3 is in the repository since 2026-12-05, and
+`$common` passes `QUBIQOIN_BUILD_NETWORK=mainnet`, so the build fails if
+the export has no `release-keys\production.pub` and `root.pub` (D.1):
 
 ```powershell
 Set-Location "$R\src"
 $COMMIT = git -C $Q rev-parse "v$V^{commit}"
 $common = '--progress=plain','-f','deploy/docker/Dockerfile','--build-arg','CARGO_BUILD_JOBS=12',
-          '--build-arg',"SOURCE_DATE_EPOCH=$EPOCH",'--build-arg',"VCS_REF=$COMMIT"
+          '--build-arg',"SOURCE_DATE_EPOCH=$EPOCH",'--build-arg',"VCS_REF=$COMMIT",
+          '--build-arg','QUBIQOIN_BUILD_NETWORK=mainnet'
 docker build @common --target dist --output "type=local,dest=$R\linux1" .
 $LASTEXITCODE                                   # 0
 Get-ChildItem "$R\linux1"                       # qubiqoin_0.1.0_amd64.deb, qubiqoin-0.1.0-linux-x86_64.tar.gz, SHA256SUMS, SHA256SUMS.binaries
@@ -840,7 +841,9 @@ records are **proxied** (orange cloud), TTL Auto, pointing to the address of
 | Zone | Name | Type | Proxy | For |
 |---|---|---|---|---|
 | `qubiqoin.org` | `updates` | A | proxied | the updater's second source |
-| `qubiqoin.com` | `api` | A | proxied | the explorer and the site's live data (only once G.2 is settled) |
+| `qubiqoin.com` | `api` | A | proxied | the explorer and the site's live data (G.2) |
+
+Both records exist since 2026-12-05.
 
 The origin certificate already covers `*.qubiqoin.org` and `*.qubiqoin.com`
 and Authenticated Origin Pulls is on for both zones
@@ -863,22 +866,20 @@ The mirror is not under `/var/www/qubiqoin`: `deploy/server/03-web.sh`
 replaces that directory as a whole on every site deployment. It is on the
 seed host because no other host exists; section 10, question 7.
 
-The Caddy block is section 12.4. The new `/etc/caddy/Caddyfile` is the
-repository's `deploy/caddy/Caddyfile`, followed by
-`deploy/caddy/api.Caddyfile.snippet` (only if G.2 is settled; it is the
-block the rehearsal validated), followed by the block of 12.4, saved by the
-launch engineer as `$R\updates.Caddyfile`:
+Since 2026-12-05 the repository's `deploy/caddy/Caddyfile` already holds
+the `api.qubiqoin.com` block (adapted from
+`deploy/caddy/api.Caddyfile.snippet`) and the `updates.qubiqoin.org` block
+of 12.4, and it is the Caddyfile deployed on the host. Do not append the
+snippet or 12.4 to it again: a second block for the same host does not
+validate. `$R\Caddyfile` is a copy of it:
 
 ```powershell
-$parts = @("$Q\deploy\caddy\Caddyfile")
-$parts += "$Q\deploy\caddy\api.Caddyfile.snippet"      # leave this line out while G.2 is open
-$parts += "$R\updates.Caddyfile"
-$text = ($parts | ForEach-Object { [IO.File]::ReadAllText($_) }) -join "`n"
-[IO.File]::WriteAllText("$R\Caddyfile", ($text -replace "`r`n", "`n"))
+[IO.File]::WriteAllText("$R\Caddyfile", ([IO.File]::ReadAllText("$Q\deploy\caddy\Caddyfile") -replace "`r`n", "`n"))
 ```
 
 It is installed in F.10 together with the launched site, by `03-web.sh`,
-which validates it before it replaces the running one.
+which validates it before it replaces the running one and creates
+`/var/www/qubiqoin-updates` (root, 755) if it is missing.
 
 F.8 The mirror's files (release files first, manifest last; each rename is
 atomic):
@@ -895,13 +896,10 @@ ssh -n qbq-seed1 "cd /var/www/qubiqoin-updates/mainnet && chmod 644 latest.manif
 
 F.9 The website, switched to launched with the release listed.
 
-1. `website/release.py` reads manifest format 1 only (`r.u16() != 1`, no
-   product, channel or lifetime): **it does not read format 3**, and the
-   build would stop with "unknown manifest format version". The website
-   engineer applies the patch of section 12.2 (to `website/release.py` and
-   `website/tests/test_release.py`) and runs
-   `python -m unittest discover -s website/tests -p "test_*.py"`; it is
-   committed before this step.
+1. `website/release.py` reads manifest format 3: the patch of section 12.2
+   was applied to `website/release.py` and `website/tests/test_release.py`
+   and committed on 2026-12-05. The download page also shows the date
+   until which the manifest is valid (`expires_date`).
 2. The state flag is the build option `--launched` of `website/build.py`
    (it sets `launch_state`, the pre-launch band and texts, and `config.js`
    `launched: true`). The download page lists files only from
@@ -981,16 +979,17 @@ in hPanel, VPS, Snapshots, or with the Hostinger VPS tools
 (`vps_snapshots_create`); the provider keeps one snapshot per VPS and a new
 one replaces the previous, so confirm with the owner first.
 
-G.2 **`--public-api` (open, blocks the API, not the seed).** The API proxy
-in front of this node expects the node to run with `--public-api`
-(`api.Caddyfile.snippet`, header). `04-node.sh` writes
-`QUBIQOIN_EXTRA_ARGS=--mode archive --listen 0.0.0.0:40333 --rpc 127.0.0.1:40334`
-without it, and its self-check "the node is in archive mode" reads
-`/v1/node/self`, which `--public-api` turns off. Until the rehearsal
-engineer gives `04-node.sh` a way to set it (and adapts that check), the
-seed runs without it and the `api` DNS record and API block of F.6 and F.7
-wait. Do not edit `/etc/qubiqoin/qubiqoind.env` by hand: `04-node.sh`
-rewrites it on every run.
+G.2 **`--public-api` (settled 2026-12-05).** The API proxy in front of
+this node (the `api.qubiqoin.com` block of `deploy/caddy/Caddyfile`) expects
+the node to run with `--public-api`. `04-node.sh` adds
+`--public-api --trusted-proxy 127.0.0.1` to `QUBIQOIN_EXTRA_ARGS` when it
+runs with `PUBLIC_API=on` in its environment; the default (off) is the
+ordinary node every other operator runs. With it on, the archive-mode check
+reads `/v1/info` (`/v1/node/self` is turned off) and two more checks
+confirm the public mode. Do not edit `/etc/qubiqoin/qubiqoind.env` by hand:
+`04-node.sh` rewrites it on every run, so every later run for seed1
+(G.5, updates by hand) must pass `PUBLIC_API=on` again, or the node
+restarts without it.
 
 G.3 Install from the file published on GitHub (the one users get):
 
@@ -999,15 +998,18 @@ $deb = "$R\check\github\qubiqoin_${V}_amd64.deb"
 $DEB_SHA = (Get-FileHash $deb -Algorithm SHA256).Hash.ToLower()
 Select-String -LiteralPath "$R\dist\SHA256SUMS" -SimpleMatch $DEB_SHA      # the .deb line: the same hash
 scp $deb "qbq-seed1:/root/qubiqoin_${V}_amd64.deb"
-Get-Content "$Q\deploy\server\04-node.sh" -Raw | ssh qbq-seed1 "tr -d '\r' | bash -s -- /root/qubiqoin_${V}_amd64.deb mainnet $DEB_SHA"
+Get-Content "$Q\deploy\server\04-node.sh" -Raw | ssh qbq-seed1 "tr -d '\r' | PUBLIC_API=on bash -s -- /root/qubiqoin_${V}_amd64.deb mainnet $DEB_SHA"
 $LASTEXITCODE                                   # 0
 ```
 
-Expected: "another build of the same version is installed: reinstalling
-from this package" (the rehearsal build of 0.1.0 is still installed), the
-package line with `$DEB_SHA`, "qubiqoind 0.1.0, network mainnet: launched;
-P2P 40333, API 127.0.0.1:40334", "starting qubiqoind.service", and 14 `ok`
-lines. `04-node.sh` opens 40333/tcp in ufw itself
+Expected: apt upgrades the rehearsal build of 0.1.0 that is still
+installed (only for the same version does the script print "another build
+of the same version is installed: reinstalling from this package"), the
+package line with `$DEB_SHA`, "qubiqoind $V, network mainnet: launched;
+P2P 40333, API 127.0.0.1:40334", "public API mode: --public-api
+--trusted-proxy 127.0.0.1", "starting qubiqoind.service", and no `FAIL`
+line; among the `ok` lines "the node serves the public API only
+(--public-api)" and "/v1/node/self is turned off". `04-node.sh` opens 40333/tcp in ufw itself
 (`ufw allow 40333/tcp comment "qubiqoin p2p (mainnet)"`) and removes any rule
 for an API port.
 
@@ -1017,12 +1019,14 @@ G.4 From outside:
 $ip = ((ssh -G qbq-seed1) | Select-String '^hostname ').ToString().Split(' ')[1]
 (Test-NetConnection seed1.qubiqoin.com -Port 40333).TcpTestSucceeded     # True
 (Test-NetConnection $ip -Port 40334 -WarningAction SilentlyContinue).TcpTestSucceeded   # False
-ssh -n qbq-seed1 'curl -s http://127.0.0.1:40334/v1/info'                # "network":"mainnet", "height":0, "genesis":"<G>"
+ssh -n qbq-seed1 'curl -s http://127.0.0.1:40334/v1/info'                # "network":"mainnet", "height":0, "genesis":"<G>", "public_api":true
 ssh -n qbq-seed1 'ufw status | grep -E "^Status|40333"'                  # active; 40333/tcp ALLOW (v4 and v6)
+curl.exe -s https://api.qubiqoin.com/v1/info                             # the same through Cloudflare and Caddy: 200, "public_api":true
 ```
 
-G.5 Idempotency: run the command of G.3 again; it must say "nothing changed:
-qubiqoind.service keeps running" with the same process.
+G.5 Idempotency: run the command of G.3 again (with `PUBLIC_API=on`); it
+must say "nothing changed: qubiqoind.service keeps running" with the same
+process.
 
 ## H. The first block
 
@@ -1442,6 +1446,8 @@ try {
 
 ### 12.2 Patch for `website/release.py` and `website/tests/test_release.py` (format 3)
 
+Applied and committed on 2026-12-05 (F.9, step 1). Kept here as the record.
+
 `website/release.py`:
 
 ```diff
@@ -1604,6 +1610,12 @@ devnet manifest written by the real `qubiqoin-release manifest` (product
 
 ### 12.3 Dockerfile patch (only if section 10, question 6 is answered "yes")
 
+Question 6 was answered yes; applied on 2026-12-05 with one difference: the
+source is `release-key[s]`, a wildcard, so that a context without
+`release-keys\` still builds (the node then reports "this build has no
+release key: it never checks for or installs updates"). C.4 passes the
+build argument.
+
 ```diff
 --- a/deploy/docker/Dockerfile
 +++ b/deploy/docker/Dockerfile
@@ -1623,6 +1635,10 @@ Then C.4 adds `'--build-arg','QUBIQOIN_BUILD_NETWORK=mainnet'` to
 `$common`, and D.2 requires `EMBEDDED` for the Linux node as well.
 
 ### 12.4 Caddy block for `updates.qubiqoin.org` (saved as `C:\qbq-release\updates.Caddyfile`)
+
+In `deploy/caddy/Caddyfile` and deployed since 2026-12-05 (F.7), with an
+explicit Content-Type per release file type and a `no-store` error
+handler. Do not append it again.
 
 ```text
 # QUBIQOIN update mirror: the updater's second source

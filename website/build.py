@@ -195,8 +195,8 @@ def downloads_html(release):
         out.append('<div class="notice bad" role="status">' + ic("warn") + '<div><b>Unverified preview. This is not a release.</b> This page was built '
                    'from a manifest whose signature was not checked, to preview the layout. Do not download anything from it.</div></div>')
     manifest, signature = R.manifest_urls(version, release["network"])
-    out.append(f'<p class="t-lead dl-version">Version <b class="tnum">{e(version)}</b>, published {e(release["date"])}'
-               + ("" if release["network"] == "mainnet" else f' for {e(release["network"])}')
+    out.append(f'<p class="t-lead dl-version">Version <b class="tnum">{e(version)}</b>, published {e(release["date"])}, '
+               f'manifest valid until {e(release["expires_date"])}' + ("" if release["network"] == "mainnet" else f' for {e(release["network"])}')
                + f'. <a href="{e(R.notes_url(version))}" rel="noopener">Release notes on GitHub</a>.</p>')
     if release["mandatory"]:
         out.append('<div class="notice warn" role="note">' + ic("info") + '<div><b>This release is marked mandatory.</b> Older versions are expected to stop '

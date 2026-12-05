@@ -2,7 +2,9 @@
 # QUBIQOIN seed host: static web origin. Idempotent. Contains no secrets.
 #
 # Installs Caddy from the distribution, installs the reviewed Caddyfile,
-# unpacks a site archive and admits port 443 from Cloudflare only.
+# unpacks a site archive and admits port 443 from Cloudflare only. Creates
+# the update mirror's directory /var/www/qubiqoin-updates (root, 755) if it
+# is missing; its contents are never touched here (runbook F.8 fills it).
 #
 # Precondition (made once, see deploy/caddy/Caddyfile): /etc/caddy/origin/
 # holds origin.key (generated on this host), origin.pem (the Cloudflare
@@ -75,6 +77,12 @@ chown -R root:root "$STAGE"
 find "$STAGE" -type d -exec chmod 755 {} +
 find "$STAGE" -type f -exec chmod 644 {} +
 
+# The update mirror (updates.qubiqoin.org in the Caddyfile). Not under
+# /var/www/qubiqoin, which the swap below replaces as a whole.
+if [ ! -d /var/www/qubiqoin-updates ]; then
+  install -d -m 755 -o root -g root /var/www/qubiqoin-updates
+fi
+
 install -m 644 -o root -g root "$CADDYFILE" /etc/caddy/Caddyfile.new
 if ! caddy validate --config /etc/caddy/Caddyfile.new --adapter caddyfile >/dev/null 2>&1; then
   caddy validate --config /etc/caddy/Caddyfile.new --adapter caddyfile || true
@@ -142,6 +150,19 @@ done
 code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://qubiqoin.com/this-page-does-not-exist" || true)
 echo "missing page -> ${code:-none} (expect 404)"
 [ "$code" = 404 ] || failed=1
+# The update mirror and the API, if this Caddyfile serves them: answered by
+# this origin, not a Cloudflare 52x error. The mirror has no manifest before
+# the first release (404); the API has no node before the seed runs (503).
+if grep -q '^https://updates\.qubiqoin\.org' /etc/caddy/Caddyfile; then
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://updates.qubiqoin.org/mainnet/latest.manifest" || true)
+  echo "update mirror manifest -> ${code:-none} (expect 200, or 404 before the first release)"
+  case "$code" in 200 | 404) ;; *) failed=1 ;; esac
+fi
+if grep -q '^https://api\.qubiqoin\.com' /etc/caddy/Caddyfile; then
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://api.qubiqoin.com/v1/info" || true)
+  echo "api /v1/info -> ${code:-none} (expect 200, or 503 while no node runs)"
+  case "$code" in 200 | 503) ;; *) failed=1 ;; esac
+fi
 # Directly, without Cloudflare's client certificate: refused.
 code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 --resolve "qubiqoin.com:443:127.0.0.1" "https://qubiqoin.com/" || true)
 echo "https without Cloudflare's client certificate -> ${code:-none} (expect 000: refused)"

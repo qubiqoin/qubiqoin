@@ -25,7 +25,8 @@
 #      this script creates the same things, with the programs in
 #      /usr/local/bin and the unit in /etc/systemd/system.
 #   3. Writes /etc/qubiqoin/qubiqoind.env: the network, archive mode, P2P on
-#      0.0.0.0:<port>, the API on 127.0.0.1:<port> and nowhere else.
+#      0.0.0.0:<port>, the API on 127.0.0.1:<port> and nowhere else, and the
+#      public API mode when PUBLIC_API=on (below).
 #   4. Fixes the ownership of /var/lib/qubiqoin. That is all it ever does to
 #      an existing data directory: nothing in it is created, moved or deleted
 #      by this script.
@@ -41,6 +42,14 @@
 # AUTO_UPDATE=off in the environment (AUTO_UPDATE=off bash 04-node.sh ...)
 # disables and stops qubiqoin-update.timer instead of enabling it.
 #
+# PUBLIC_API=on in the environment (PUBLIC_API=on bash 04-node.sh ...) adds
+# `--public-api --trusted-proxy 127.0.0.1` to the node's options, for the
+# node behind the public API proxy on this host (api.qubiqoin.com in
+# deploy/caddy/Caddyfile): no mining work, no list of peers, no
+# /v1/node/self. Only the project's seed host needs it. The default, off,
+# is an ordinary node, as before this option existed; switching it either
+# way rewrites the settings and restarts the node once.
+#
 # Ports:  mainnet 40333 (P2P) 40334 (API);  testnet 41333 41334;  devnet 42333 42334.
 set -euo pipefail
 
@@ -51,11 +60,16 @@ main() {
 PACKAGE="${1:?path to qubiqoin_<version>_amd64.deb or qubiqoin-<version>-linux-x86_64.tar.gz}"
 NETWORK="${2:-mainnet}"
 WANT_SHA="${3:-}"
+PUBLIC_API="${PUBLIC_API:-off}"
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "must run as root" >&2
   exit 1
 fi
+case "$PUBLIC_API" in
+  on | off) ;;
+  *) echo "PUBLIC_API must be on or off, not '$PUBLIC_API'; nothing changed" >&2; exit 1 ;;
+esac
 
 case "$NETWORK" in
   mainnet) P2P=40333; API=40334 ;;
@@ -140,6 +154,16 @@ if ! "$NEW_BIN" --help 2>/dev/null | grep -q -- '--mode'; then
   echo "refusing: this node has no --mode option; this script expects one (archive); nothing changed" >&2
   exit 1
 fi
+EXTRA_ARGS="--mode archive --listen 0.0.0.0:$P2P --rpc 127.0.0.1:$API"
+if [ "$PUBLIC_API" = on ]; then
+  for opt in --public-api --trusted-proxy; do
+    if ! "$NEW_BIN" --help 2>/dev/null | grep -q -- "$opt"; then
+      echo "refusing: PUBLIC_API=on, but this node has no $opt option; nothing changed" >&2
+      exit 1
+    fi
+  done
+  EXTRA_ARGS="$EXTRA_ARGS --public-api --trusted-proxy 127.0.0.1"
+fi
 
 # Is the network launched? The node says so itself: on a network whose genesis
 # block is not frozen it ends at once with status 2 and "has not been
@@ -171,6 +195,7 @@ fi
 echo "--- package"
 echo "$(basename "$PACKAGE")  sha256 $HAVE_SHA"
 echo "qubiqoind $VERSION, network $NETWORK: launched; P2P $P2P, API 127.0.0.1:$API"
+[ "$PUBLIC_API" = off ] || echo "public API mode: --public-api --trusted-proxy 127.0.0.1"
 
 # What decides whether the service has to be restarted at the end.
 state_of() {
@@ -270,7 +295,7 @@ cat >/etc/qubiqoin/qubiqoind.env.new <<EOF
 # Managed by QUBIQOIN deploy/server/04-node.sh. Read by systemd, not by a shell.
 # This file holds no secret; the node has none that belongs here.
 QUBIQOIN_NETWORK=$NETWORK
-QUBIQOIN_EXTRA_ARGS=--mode archive --listen 0.0.0.0:$P2P --rpc 127.0.0.1:$API
+QUBIQOIN_EXTRA_ARGS=$EXTRA_ARGS
 EOF
 chmod 644 /etc/qubiqoin/qubiqoind.env.new
 mv -f /etc/qubiqoin/qubiqoind.env.new /etc/qubiqoin/qubiqoind.env
@@ -365,7 +390,15 @@ check "the service is enabled" systemctl is-enabled --quiet qubiqoind.service
 check "it runs as the user qubiqoin" test "$(ps -o user= -p "$pid" 2>/dev/null)" = qubiqoin
 check "the API answers on 127.0.0.1:$API for network $NETWORK" \
   grep -q "\"network\":\"$NETWORK\"" <<<"$info"
-check "the node is in archive mode" grep -q '"mode":"archive"' <<<"$self"
+# /v1/info names the mode since --public-api exists; /v1/node/self, which an
+# older node has instead, is turned off by --public-api.
+check "the node is in archive mode" grep -q '"mode":"archive"' <<<"$info$self"
+if [ "$PUBLIC_API" = on ]; then
+  check "the node serves the public API only (--public-api)" grep -q '"public_api":true' <<<"$info"
+  check "/v1/node/self is turned off" bash -c '! grep -q "\"mode\"" <<<"$1"' _ "$self"
+else
+  check "the node is not in public API mode" bash -c '! grep -q "\"public_api\":true" <<<"$1"' _ "$info"
+fi
 check "the P2P port $P2P is listening on every address" \
   bash -c "ss -tlnH 'sport = :$P2P' | grep -Eq '(0\.0\.0\.0|\*):$P2P '"
 check "the API port $API listens on 127.0.0.1 only" \

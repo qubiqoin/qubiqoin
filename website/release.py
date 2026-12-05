@@ -26,9 +26,16 @@ import struct
 import subprocess
 
 MAGIC = b"QBQMANIF"
+FORMAT_VERSION = 3
 MAX_BYTES = 16384
 MAX_ASSET_BYTES = 536_870_912
+MIN_LIFETIME = 3600            # one hour
+MAX_LIFETIME = 7_776_000       # 90 days
+DEFAULT_LIFETIME = 2_592_000   # 30 days, what `qubiqoin-release manifest` writes by default
+U64_MAX = (1 << 64) - 1
 NETWORKS = {1: "mainnet", 2: "testnet", 3: "devnet"}
+PRODUCTS = {1: "wallet"}
+CHANNELS = {1: "stable", 2: "beta"}
 # platform value -> (operating system group, platform name of the specification, what the file is)
 PLATFORMS = {
     1: ("windows", "windows-x64-setup", "Windows installer"),
@@ -71,6 +78,21 @@ def name_ok(name):
     """A plain file name (section 4)."""
     return (isinstance(name, str) and 1 <= len(name) <= 128 and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", name) is not None
             and not name.endswith(".") and ".." not in name and not _DEVICE.match(name))
+
+
+def name_carries_version(name, version):
+    """Section 4: the version is a delimited part of the name (manifest::name_carries_version)."""
+    at = name.find(version)
+    while at >= 0:
+        before = at == 0 or name[at - 1] in "-_"
+        rest = name[at + len(version):]
+        after = (rest == "" or rest.startswith("_")
+                 or (len(rest) > 1 and rest[0] == "." and not rest[1].isdigit())
+                 or any(rest.startswith("-" + os) for os in ("windows", "linux", "hiveos")))
+        if before and after:
+            return True
+        at = name.find(version, at + 1)
+    return False
 
 
 def _host_ok(host):
@@ -146,6 +168,9 @@ class _Reader:
     def u16(self):
         return struct.unpack("<H", self.take(2))[0]
 
+    def u32(self):
+        return struct.unpack("<I", self.take(4))[0]
+
     def u64(self):
         return struct.unpack("<Q", self.take(8))[0]
 
@@ -164,21 +189,33 @@ def parse(data):
     r = _Reader(data)
     if r.take(8) != MAGIC:
         raise ManifestError("not a release manifest (wrong magic)")
-    if r.u16() != 1:
+    if r.u16() != FORMAT_VERSION:
         raise ManifestError("unknown manifest format version")
     if r.text(1) != "qubiqoin":
         raise ManifestError("manifest of another project")
     network = r.u8()
     if network not in NETWORKS:
         raise ManifestError("unknown network")
+    product = r.u8()
+    if product not in PRODUCTS:
+        raise ManifestError("unknown product")
+    channel = r.u8()
+    if channel not in CHANNELS:
+        raise ManifestError("unknown channel")
     version, min_supported = r.text(1), r.text(1)
     if not version_ok(version) or not version_ok(min_supported):
         raise ManifestError("version is not a canonical version text")
+    if channel != (2 if "-" in version else 1):
+        raise ManifestError("the channel does not agree with the version")
     if version_key(min_supported) > version_key(version):
         raise ManifestError("min_supported is newer than version")
-    sequence, created, mandatory = r.u64(), r.u64(), r.u8()
+    sequence, created, lifetime, mandatory = r.u64(), r.u64(), r.u32(), r.u8()
     if sequence < 1:
         raise ManifestError("sequence must be at least 1")
+    if not MIN_LIFETIME <= lifetime <= MAX_LIFETIME:
+        raise ManifestError("lifetime must be one hour to 90 days")
+    if created + lifetime > U64_MAX:
+        raise ManifestError("created + lifetime does not fit in 64 bits")
     if mandatory not in (0, 1):
         raise ManifestError("mandatory must be 0 or 1")
     notes_url = r.text(2)
@@ -198,7 +235,7 @@ def parse(data):
         name = r.text(1)
         if not name_ok(name):
             raise ManifestError("an asset name is not a plain file name")
-        if version not in name:
+        if not name_carries_version(name, version):
             raise ManifestError("an asset name does not contain the version")
         if name.lower() in names:
             raise ManifestError("two assets have the same name")
@@ -211,10 +248,13 @@ def parse(data):
         raise ManifestError("bytes after the last asset")
     try:
         date = datetime.datetime.fromtimestamp(created, datetime.timezone.utc).date().isoformat()
+        expires_date = datetime.datetime.fromtimestamp(created + lifetime, datetime.timezone.utc).date().isoformat()
     except (OverflowError, OSError, ValueError):
         raise ManifestError("created is not a time") from None
-    return {"network": NETWORKS[network], "version": version, "min_supported": min_supported, "sequence": sequence, "created": created,
-            "date": date, "mandatory": bool(mandatory), "notes_url": notes_url, "assets": assets}
+    return {"network": NETWORKS[network], "product": PRODUCTS[product], "channel": CHANNELS[channel], "version": version,
+            "min_supported": min_supported, "sequence": sequence, "created": created, "lifetime": lifetime,
+            "expires": created + lifetime, "date": date, "expires_date": expires_date, "mandatory": bool(mandatory),
+            "notes_url": notes_url, "assets": assets}
 
 
 def encode(m):
@@ -224,8 +264,12 @@ def encode(m):
         return (bytes([len(b)]) if prefix == 1 else struct.pack("<H", len(b))) + b
 
     network = {v: k for k, v in NETWORKS.items()}[m["network"]]
-    out = MAGIC + struct.pack("<H", 1) + text("qubiqoin", 1) + bytes([network]) + text(m["version"], 1) + text(m["min_supported"], 1)
-    out += struct.pack("<QQ", m["sequence"], m["created"]) + bytes([1 if m["mandatory"] else 0]) + text(m["notes_url"], 2) + bytes([len(m["assets"])])
+    product = {v: k for k, v in PRODUCTS.items()}[m.get("product", "wallet")]
+    channel = {v: k for k, v in CHANNELS.items()}[m.get("channel", "beta" if "-" in m["version"] else "stable")]
+    out = (MAGIC + struct.pack("<H", FORMAT_VERSION) + text("qubiqoin", 1) + bytes([network, product, channel])
+           + text(m["version"], 1) + text(m["min_supported"], 1))
+    out += (struct.pack("<QQI", m["sequence"], m["created"], m.get("lifetime", DEFAULT_LIFETIME))
+            + bytes([1 if m["mandatory"] else 0]) + text(m["notes_url"], 2) + bytes([len(m["assets"])]))
     for a in m["assets"]:
         out += bytes([a["platform"]]) + text(a["name"], 1) + struct.pack("<Q", a["length"]) + bytes.fromhex(a["sha256"]) + bytes.fromhex(a["sha3_256"])
     return out
