@@ -53,9 +53,9 @@ pub mod session;
 pub mod tags;
 
 pub use api::{
-    ChainHealth, Counters, DetailedPeer, DisconnectReason, Event, Handle, Handler, MapObservation,
-    MapState, NameMarketError, NetworkState, NetworkStatus, NodeKind, NotLoopback, PeerId,
-    PeerInfo, PublicPeer, StartError, Tip,
+    ChainHealth, Counters, DetailedPeer, DisconnectReason, Event, Handle, Handler, Locator,
+    MapObservation, MapState, NameMarketError, NetworkState, NetworkStatus, NodeKind, NotLoopback,
+    PeerId, PeerInfo, PublicPeer, StartError, Tip,
 };
 pub use config::{Config, ConfigError, NetworkIdentity, Timing};
 pub use manager::{

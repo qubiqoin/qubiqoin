@@ -147,6 +147,13 @@ pub struct SyncStatus {
     pub usable: usize,
 }
 
+/// Whether a node's refusal of a submission says that it has the
+/// transaction: `already_known` (in its pool) or `already_confirmed` (in a
+/// block of its chain).
+pub fn node_has_it(rule: &str) -> bool {
+    matches!(rule, "already_known" | "already_confirmed")
+}
+
 /// The state of a Q-ID name with the level it was verified to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResolvedName {
@@ -161,6 +168,12 @@ pub struct ResolvedName {
     /// Height of the verified tip the answer is for.
     pub as_of: u64,
     pub level: Verification,
+    /// Whether the registration height and the expiry of `record` follow
+    /// from the verified chain (or from the user's own full node). `false`
+    /// means they are what a node claimed: such an answer must not decide a
+    /// payment. With the default name mode a remote answer is always
+    /// derived; only [`ResolveMode::Quick`] can give a claimed one.
+    pub expiry_derived: bool,
 }
 
 /// How a [`NodeSource`] is set up.
@@ -854,6 +867,7 @@ impl Engine {
                 record,
                 as_of,
                 level: Verification::OwnNode,
+                expiry_derived: true,
             });
         }
         let result = self.light.resolve_name(name, self.name_mode);
@@ -885,48 +899,130 @@ impl Engine {
             }),
             as_of,
             level: Verification::Name(r.level),
+            // A record that is not live is not used; a live one counts only
+            // with an expiry the chain gives.
+            expiry_derived: r.record.is_none_or(|rec| rec.expiry_derived),
         })
     }
 
+    /// The fee estimate: with several nodes the median of their answers,
+    /// field by field, so that one node cannot name the price. It stays a
+    /// claim; callers bound it (the daemon's `maxfeerate`).
     fn fee_estimate(&mut self) -> Result<FeeEstimate> {
-        let f = self.first("a fee estimate", |c| c.fee())?;
+        let mut answers: Vec<FeeEstimate> = Vec::new();
+        let mut last: Option<ClientError> = None;
+        for i in self.usable() {
+            let Some(client) = self.nodes.get(i).map(|n| n.client.clone()) else {
+                continue;
+            };
+            match client.fee() {
+                Ok(f) => answers.push(FeeEstimate {
+                    min_relay: f.min_relay,
+                    next: f.next,
+                    six: f.six,
+                    day: f.day,
+                }),
+                Err(e) if e.is_fault() => self.drop_node(i, e.to_string()),
+                Err(e) => last = Some(e),
+            }
+        }
+        if answers.is_empty() {
+            return Err(last.unwrap_or_else(|| self.no_node("a fee estimate")));
+        }
+        // The lower of the two middle values for an even count.
+        let median = |pick: fn(&FeeEstimate) -> u64| -> u64 {
+            let mut values: Vec<u64> = answers.iter().map(pick).collect();
+            values.sort_unstable();
+            values
+                .get((values.len() - 1) / 2)
+                .copied()
+                .unwrap_or_default()
+        };
         Ok(FeeEstimate {
-            min_relay: f.min_relay,
-            next: f.next,
-            six: f.six,
-            day: f.day,
+            min_relay: median(|f| f.min_relay),
+            next: median(|f| f.next),
+            six: median(|f| f.six),
+            day: median(|f| f.day),
         })
     }
 
-    /// Hands the transaction to every usable node. It counts as sent when
-    /// at least one node took it.
+    /// Hands the transaction to every usable node.
+    ///
+    /// * `Ok`: at least one node has the transaction: it took it now, or it
+    ///   answered that it has it already (`already_known`, in its pool;
+    ///   `already_confirmed`, in a block).
+    /// * `Err(Rejected)`: every node that was asked refused the transaction
+    ///   by a rule, and there was at least one. None of them holds it.
+    /// * Any other error: at least one node did not say what it did with
+    ///   the transaction (no answer, a broken connection, an error status,
+    ///   an answer that fails a check). **It may have it.** The caller must
+    ///   not treat the transaction as not sent.
     fn submit(&mut self, tx: &Transaction) -> Result<Hash32> {
         let raw = tx.to_bytes();
         let txid = tx.txid();
         let mut accepted = false;
         let mut rejected: Option<ClientError> = None;
-        let mut failed: Option<ClientError> = None;
+        let mut unknown: Option<ClientError> = None;
         for i in self.usable() {
             let Some(client) = self.nodes.get(i).map(|n| n.client.clone()) else {
                 continue;
             };
             match client.submit_tx(&raw) {
                 Ok(id) if id == txid => accepted = true,
-                Ok(_) => self.drop_node(
-                    i,
-                    "the node answered a submission with another transaction id".into(),
-                ),
+                Ok(_) => {
+                    let why = "the node answered a submission with another transaction id";
+                    self.drop_node(i, why.into());
+                    unknown = unknown.or(Some(ClientError::unavailable(why)));
+                }
+                Err(ClientError::Rejected { rule, .. }) if node_has_it(&rule) => accepted = true,
                 Err(e @ ClientError::Rejected { .. }) => rejected = rejected.or(Some(e)),
-                Err(e) if e.is_fault() => self.drop_node(i, e.to_string()),
-                Err(e) => failed = failed.or(Some(e)),
+                Err(e) if e.is_fault() => {
+                    self.drop_node(i, e.to_string());
+                    unknown = unknown.or(Some(ClientError::unavailable(e.to_string())));
+                }
+                Err(e) => unknown = unknown.or(Some(e)),
             }
         }
         if accepted {
             return Ok(txid);
         }
-        Err(rejected
-            .or(failed)
+        // An outcome that is not known outweighs a refusal: the node that
+        // did not answer may hold the transaction.
+        Err(unknown
+            .or(rejected)
             .unwrap_or_else(|| self.no_node("the submission")))
+    }
+
+    /// Whether any node knows the transaction, in its pool or in a block.
+    ///
+    /// * `Ok(Some)`: a node knows it (the first that says so).
+    /// * `Ok(None)`: **every** usable node answered, and none knows it.
+    /// * `Err`: no node knows it and at least one could not be asked, so
+    ///   nothing can be concluded.
+    fn tx_seen(&mut self, txid: &Hash32) -> Result<Option<TxInfo>> {
+        let mut silent: Option<ClientError> = None;
+        let nodes = self.usable();
+        if nodes.is_empty() {
+            return Err(self.no_node("the transaction"));
+        }
+        for i in nodes {
+            let Some(client) = self.nodes.get(i).map(|n| n.client.clone()) else {
+                continue;
+            };
+            match client.tx(txid) {
+                Ok(Some(info)) => return Ok(Some(info)),
+                Ok(None) => {}
+                Err(e) if e.is_fault() => {
+                    self.drop_node(i, e.to_string());
+                    silent = silent.or(Some(ClientError::unavailable(e.to_string())));
+                }
+                Err(e) => silent = silent.or(Some(e)),
+            }
+        }
+        match silent {
+            Some(e) => Err(e),
+            None => Ok(None),
+        }
     }
 
     fn name_history(&mut self, name: &[u8], limit: usize) -> Result<Option<Vec<NameEvent>>> {
@@ -1291,6 +1387,21 @@ impl NodeSource {
     pub fn tx_info(&self, txid: &Hash32) -> Result<Option<TxInfo>> {
         let txid = *txid;
         self.run(move |e| e.first("the transaction", move |c| c.tx(&txid)))?
+    }
+
+    /// Whether any node knows the transaction `txid`, in its pool or in a
+    /// block: what a wallet asks before it lets go of a transaction it
+    /// broadcast.
+    ///
+    /// * `Ok(Some)`: a node knows it.
+    /// * `Ok(None)`: every usable node answered, and none knows it.
+    /// * `Err`: none knows it and at least one could not be asked; nothing
+    ///   can be concluded, and nothing must be released.
+    ///
+    /// ([`NodeSource::tx_info`] stops at the first node that answers.)
+    pub fn tx_seen(&self, txid: &Hash32) -> Result<Option<TxInfo>> {
+        let txid = *txid;
+        self.run(move |e| e.tx_seen(&txid))?
     }
 
     /// The transaction with this id, from the mempool or the chain of a

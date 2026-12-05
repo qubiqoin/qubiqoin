@@ -54,7 +54,7 @@
 //!
 //! | Answer | Check | Level | What stays trusted |
 //! |---|---|---|---|
-//! | header | every header from genesis: linkage, timestamp, LWMA difficulty, KryptoHash proof of work, header MMR root (`qubiqoin-light`, the node's own `check_header`) | [`Verification::HeaderVerified`] | that the heaviest chain shown is the heaviest that exists; that the block's contents are valid (the proof of work vouches for that) |
+//! | header | every header from genesis: linkage, timestamp, difficulty (section 8.4), KryptoHash proof of work, header MMR root (`qubiqoin-light`, the node's own `check_header`) | [`Verification::HeaderVerified`] | that the heaviest chain shown is the heaviest that exists; that the block's contents are valid (the proof of work vouches for that) |
 //! | compact filter | hashes to the verified header's `filter_hash`, decodes strictly | [`Verification::FilterVerified`] | that the filter lists the right elements (a consensus rule full nodes check) |
 //! | block | same header; body hashes to `tx_root`, `witness_root`, `share_root` | [`Verification::BlockVerified`] | that the block is valid: no signature, input or reward is checked |
 //! | payouts | at most 64, hash to `payout_digest` | [`Verification::PayoutsVerified`] | that the amounts follow the reward rule |

@@ -29,9 +29,14 @@ const TEMPLATES_A_MINUTE: usize = 6_000;
 /// Memory the jobs may hold (every job is a full block).
 const MAX_JOB_BYTES: usize = 256 * 1024 * 1024;
 const MAX_JOBS: usize = 20_000;
-/// A template for the same tip and payout address is reused this long even
-/// when the mempool changed.
-const TEMPLATE_REUSE: Duration = Duration::from_secs(10);
+/// A template for the same tip and payout address is handed out again for
+/// this long even when the mempool or the share pool changed. Intended:
+/// every template is a full block built from the mempool, and a miner that
+/// polls must not make the node build one per poll. The cost is that a
+/// transaction can wait up to this long before a miner's work includes it.
+/// A new tip always ends a template at once. The answer says how old the
+/// template is (`age_ms`) and how old it can get (`max_age_ms`).
+pub const TEMPLATE_REUSE: Duration = Duration::from_secs(10);
 
 #[derive(Debug)]
 pub enum MiningError {
@@ -123,7 +128,7 @@ impl Node {
         let rev = self.mempool.lock().revision ^ (self.shares.lock().revision << 32);
         if let Some((hash, r, at, job)) = self.templates.lock().get(&owner).copied()
             && hash == tip.hash
-            && (r == rev || at.elapsed() < TEMPLATE_REUSE)
+            && (r == rev || at.elapsed() < self.options.template_reuse)
             && let Some(v) = self.job_json(job)
         {
             return Ok(v);
@@ -192,10 +197,12 @@ impl Node {
             .ok_or_else(|| MiningError::Internal("job expired".into()))
     }
 
-    /// `{job_id, header, height, difficulty, share_difficulty, epoch, seed}`.
+    /// `{job_id, header, height, difficulty, share_difficulty, epoch, seed,
+    /// prev, txs, age_ms, max_age_ms}`.
     pub fn job_json(&self, id: u64) -> Option<Value> {
         let jobs = self.jobs.lock();
-        let h = &jobs.get(&id)?.block.header;
+        let job = jobs.get(&id)?;
+        let h = &job.block.header;
         let epoch = qubiqoin_pow::epoch_of(h.height);
         Some(json!({
             "job_id": id,
@@ -206,6 +213,13 @@ impl Node {
             "share_difficulty": reward::share_difficulty(h.difficulty).to_string(),
             "epoch": epoch,
             "seed": hex::encode(qubiqoin_pow::epoch_seed(&self.chain.genesis_hash(), epoch)),
+            // The tip the template builds on, and what it carries.
+            "prev": hex::encode(h.prev),
+            "txs": job.block.txs.len(),
+            // How long ago the template was built, and how long one is
+            // handed out again while the tip stays (see `TEMPLATE_REUSE`).
+            "age_ms": u64::try_from(job.created.elapsed().as_millis()).unwrap_or(u64::MAX),
+            "max_age_ms": u64::try_from(self.options.template_reuse.as_millis()).unwrap_or(u64::MAX),
         }))
     }
 

@@ -536,6 +536,7 @@ const REST_ROUTES: &[&str] = &[
     "GET /v1/blocks",
     "GET /v1/tx/{txid}",
     "GET /v1/rawtx/{txid}",
+    "GET /v1/txproof/{txid}",
     "POST /v1/tx",
     "GET /v1/utxo/{txid}/{index}",
     "GET /v1/mempool",
@@ -627,6 +628,10 @@ async fn the_api_contract() {
             ("chain_id", "string"),
             ("version", "string"),
             ("capabilities", "array"),
+            ("mode", "string"),
+            ("prune_keep", "null"),
+            ("spender_index", "bool"),
+            ("public_api", "bool"),
             ("height", "uint"),
             ("tip", "hash"),
             ("genesis", "hash"),
@@ -634,6 +639,7 @@ async fn the_api_contract() {
             ("difficulty", "decimal"),
             ("hashrate", "number"),
             ("block_time_avg", "number"),
+            ("block_time_window", "uint"),
             ("peers", "uint"),
             ("mempool", "object"),
             ("pool", "uint"),
@@ -658,6 +664,14 @@ async fn the_api_contract() {
     assert_eq!(v["capabilities"], json!(["full", "archive", "mining"]));
     assert_eq!(v["subsidy"], 500_000_000);
     assert_eq!(v["qid_open_height"], 5);
+    // The mode is discoverable: only an archive node knows who spent what.
+    assert_eq!(v["mode"], "archive");
+    assert_eq!(v["spender_index"], true);
+    assert_eq!(v["public_api"], false);
+    // The interval from the genesis timestamp to block 1 is not a block
+    // time: 44 blocks have 43 intervals, all of the target spacing.
+    assert_eq!(v["block_time_avg"], 60.0);
+    assert_eq!(v["block_time_window"], height - 1);
 
     let v = log.get(&n, "/v1/supply", "/v1/supply").await;
     fields(
@@ -699,7 +713,8 @@ async fn the_api_contract() {
         ("miner", "hash"),
         ("timestamp", "uint"),
         ("difficulty", "decimal"),
-        ("nonce", "uint"),
+        // A decimal string: a nonce has 64 bits (the number rule).
+        ("nonce", "decimal"),
         ("hash", "hash"),
         ("work", "decimal"),
     ];
@@ -708,6 +723,11 @@ async fn the_api_contract() {
         .await;
     fields("header by height", &v, header_fields);
     assert_eq!(v["hash"], tip_hash);
+    assert_eq!(
+        v["nonce"],
+        n.node.chain.tip().header.nonce.to_string(),
+        "digit for digit"
+    );
     let by_hash = log
         .get(&n, "/v1/header/{id}", &format!("/v1/header/{tip_hash}"))
         .await;
@@ -719,9 +739,18 @@ async fn the_api_contract() {
     fields(
         "headers",
         &v,
-        &[("from", "uint"), ("count", "uint"), ("headers", "array")],
+        &[
+            ("from", "uint"),
+            ("count", "uint"),
+            ("first_hash", "hash"),
+            ("headers", "array"),
+        ],
     );
     assert_eq!(v["count"], 3);
+    assert_eq!(
+        v["first_hash"],
+        hex32(&n.node.chain.main_hash(40).unwrap().unwrap())
+    );
     for h in v["headers"].as_array().unwrap() {
         assert_eq!(h.as_str().unwrap().len(), 600, "a raw 300-byte header");
     }
@@ -738,6 +767,8 @@ async fn the_api_contract() {
         &[
             ("size", "uint"),
             ("confirmations", "uint"),
+            ("in_main_chain", "bool"),
+            ("miner_address", "address"),
             ("shares", "uint"),
             ("share_miners", "uint"),
             ("txs", "array"),
@@ -748,6 +779,8 @@ async fn the_api_contract() {
         ],
     );
     assert_eq!(v["confirmations"], 4);
+    assert_eq!(v["in_main_chain"], true);
+    assert_eq!(v["miner_address"], a0);
     assert_eq!(v["fees"], FEE);
     assert_eq!(v["subsidy"], 500_000_000);
     let txs = v["txs"].as_array().unwrap();
@@ -835,9 +868,12 @@ async fn the_api_contract() {
         ("size", "uint"),
         ("fee", "uint"),
         ("status", "string"),
+        ("in_main_chain", "bool"),
         ("height", "uint?"),
         ("block", "hash?"),
+        ("time", "uint?"),
         ("confirmations", "uint"),
+        ("spender_index", "bool"),
         ("inputs", "array"),
         ("outputs", "array"),
     ];
@@ -874,18 +910,34 @@ async fn the_api_contract() {
             ("kind", "string"),
             ("value", "uint"),
             ("address", "address"),
+            ("spent", "bool"),
             ("spent_by", "hash?"),
             ("name", "string?"),
             ("op", "string?"),
             ("target", "address?"),
+            ("salt", "hash?"),
+            ("commit_hash", "hash?"),
             ("data", "hex?"),
         ],
     );
+    assert_eq!(v["in_main_chain"], true);
+    assert_eq!(v["time"], block_time_of(&n, pay_height));
     assert_eq!(out0["value"], PAY_VALUE);
     assert_eq!(out0["address"], a1);
+    assert_eq!(out0["spent"], false);
     assert!(out0["spent_by"].is_null());
-    // The change is spent by a transaction in the mempool.
+    // The change is spent by a transaction in the mempool: not spent on the
+    // chain yet, and the pending spender is named.
+    assert_eq!(v["outputs"][1]["spent"], false);
     assert_eq!(v["outputs"][1]["spent_by"], child_id);
+    // The pre-commitment: its output carries the commitment, and it was
+    // spent by the registration (this node keeps the spender index).
+    let commit_id = hex32(&f.commit.txid());
+    let c = get_json(&n, &format!("/v1/tx/{commit_id}")).await;
+    assert_eq!(c["outputs"][0]["kind"], "name_commit");
+    assert!(type_ok(&c["outputs"][0]["commit_hash"], "hash"));
+    assert_eq!(c["outputs"][0]["spent"], true);
+    assert_eq!(c["outputs"][0]["spent_by"], reg_id);
     // The registration: a NAME output.
     let v = log
         .get(&n, "/v1/tx/{txid}", &format!("/v1/tx/{reg_id}"))
@@ -896,6 +948,7 @@ async fn the_api_contract() {
     assert_eq!(v["outputs"][0]["name"], "alice");
     assert_eq!(v["outputs"][0]["op"], "register");
     assert_eq!(v["outputs"][0]["target"], a1);
+    assert_eq!(v["outputs"][0]["salt"], hex32(&NAME_SALT));
     assert_eq!(v["fee"], 100_000_000 + 2 * FEE);
     // A transaction in the mempool.
     let v = log
@@ -905,6 +958,47 @@ async fn the_api_contract() {
     assert_eq!(v["status"], "mempool");
     assert!(v["height"].is_null() && v["block"].is_null());
     assert_eq!(v["confirmations"], 0);
+    assert_eq!(v["in_main_chain"], false);
+    assert!(v["time"].is_null());
+    assert_eq!(v["outputs"][0]["spent"], false);
+
+    // The proof that a transaction is in its block, as the light client
+    // verifies it (the test `public::` checks it with the light client).
+    let v = log
+        .get(&n, "/v1/txproof/{txid}", &format!("/v1/txproof/{pay_id}"))
+        .await;
+    fields(
+        "txproof",
+        &v,
+        &[
+            ("txid", "hash"),
+            ("height", "uint"),
+            ("block", "hash"),
+            ("index", "uint"),
+            ("tx", "hex"),
+            ("proof", "object"),
+            ("witness", "object"),
+            ("tx_root", "hash"),
+            ("witness_root", "hash"),
+            ("confirmations", "uint"),
+        ],
+    );
+    fields(
+        "txproof.proof",
+        &v["proof"],
+        &[
+            ("leaf_count", "uint"),
+            ("index", "uint"),
+            ("siblings", "array"),
+        ],
+    );
+    assert_eq!(v["height"], pay_height);
+    assert_eq!(v["tx"], tx_hex(&f.pay));
+    assert_eq!(
+        get(&n, &format!("/v1/txproof/{child_id}")).await.status,
+        404,
+        "a transaction in the mempool has no proof"
+    );
 
     let v = log
         .get(&n, "/v1/rawtx/{txid}", &format!("/v1/rawtx/{pay_id}"))
@@ -949,10 +1043,21 @@ async fn the_api_contract() {
             ("height", "uint"),
             ("confirmations", "uint"),
             ("reward", "bool"),
+            ("spendable_height", "uint"),
+            ("salt", "null"),
+            ("commit_hash", "null"),
         ],
     );
     assert_eq!(v["value"], PAY_VALUE);
     assert_eq!(v["reward"], false);
+    // A name output in full: the salt its registration revealed.
+    let name_out = get_json(&n, &format!("/v1/utxo/{reg_id}/0")).await;
+    assert_eq!(name_out["kind"], "name");
+    assert_eq!(name_out["name"], "alice");
+    assert_eq!(name_out["op"], "register");
+    assert_eq!(name_out["target"], a1);
+    assert_eq!(name_out["salt"], hex32(&NAME_SALT));
+    assert!(name_out["commit_hash"].is_null());
     // A spent one is gone.
     let gone = get(
         &n,
@@ -989,7 +1094,15 @@ async fn the_api_contract() {
     );
 
     let v = log.get(&n, "/v1/fee", "/v1/fee").await;
-    fields("fee", &v, &[("min_relay", "uint"), ("estimates", "object")]);
+    fields(
+        "fee",
+        &v,
+        &[
+            ("min_relay", "uint"),
+            ("estimates", "object"),
+            ("dust_threshold", "uint"),
+        ],
+    );
     fields(
         "fee.estimates",
         &v["estimates"],
@@ -1049,9 +1162,11 @@ async fn the_api_contract() {
             ("root", "hash"),
             ("leaf", "hex"),
             ("block", "hash"),
+            ("tip_hash", "hash"),
             ("proof", "object"),
         ],
     );
+    assert_eq!(v["tip_hash"], tip_hash);
     // The proof verifies against the root the tip header commits to.
     let proof: qubiqoin_core::mmr::MmrProof = serde_json::from_value(v["proof"].clone()).unwrap();
     let leaf_header = n.node.chain.header_at(7).unwrap().unwrap();
@@ -1068,9 +1183,17 @@ async fn the_api_contract() {
     fields(
         "flyclient",
         &v,
-        &[("tip", "object"), ("recent", "array"), ("samples", "array")],
+        &[
+            ("tip", "object"),
+            ("tip_hash", "hash"),
+            ("recent", "array"),
+            ("samples", "array"),
+        ],
     );
     assert_eq!(v["samples"].as_array().unwrap().len(), 2);
+    assert!(type_ok(&v["tip"]["nonce"], "decimal"));
+    assert!(type_ok(&v["recent"][0]["nonce"], "decimal"));
+    assert!(type_ok(&v["samples"][0]["header"]["nonce"], "decimal"));
     fields(
         "flyclient.samples[0]",
         &v["samples"][0],
@@ -1173,14 +1296,19 @@ async fn the_api_contract() {
         &txs[0],
         &[
             ("height", "uint"),
+            ("block", "hash"),
+            ("time", "uint"),
             ("txid", "hash"),
             ("received", "uint"),
             ("sent", "uint"),
             ("kind", "string"),
+            ("confirmations", "uint"),
         ],
     );
     assert_eq!(txs[0]["height"], height, "newest first");
     assert_eq!(txs[0]["txid"], reg_id);
+    assert_eq!(txs[0]["block"], tip_hash);
+    assert_eq!(txs[0]["time"], block_time_of(&n, height));
 
     let v = log
         .get(&n, "/v1/validate/{address}", &format!("/v1/validate/{a0}"))
@@ -1254,15 +1382,21 @@ async fn the_api_contract() {
         &[
             ("name", "string"),
             ("state", "string"),
+            ("registrable", "bool"),
             ("owner", "address"),
             ("target", "address"),
             ("outpoint", "outpoint"),
             ("registered", "uint"),
             ("expiry", "uint"),
+            ("grace_end", "uint"),
+            ("updated_height", "uint"),
             ("fee_to_register", "uint"),
         ],
     );
     assert_eq!(v["state"], "active");
+    assert_eq!(v["registrable"], false);
+    assert_eq!(v["updated_height"], height, "written by the registration");
+    assert_eq!(v["grace_end"], height + 60 + 20);
     assert_eq!(v["owner"], a0);
     assert_eq!(v["target"], a1);
     assert_eq!(v["outpoint"], format!("{reg_id}:0"));
@@ -1276,7 +1410,9 @@ async fn the_api_contract() {
     );
     let free = log.get(&n, "/v1/name/{name}", "/v1/name/bob").await;
     assert_eq!(free["state"], "available");
+    assert_eq!(free["registrable"], true);
     assert!(free["owner"].is_null() && free["outpoint"].is_null());
+    assert!(free["updated_height"].is_null() && free["grace_end"].is_null());
     assert_eq!(free["fee_to_register"], 5_000_000_000u64, "three letters");
     assert_eq!(get(&n, "/v1/name/Not-A-Name").await.status, 400);
 
@@ -1286,7 +1422,7 @@ async fn the_api_contract() {
     fields(
         "name history",
         &v,
-        &[("name", "string"), ("history", "array")],
+        &[("name", "string"), ("history", "array"), ("next", "null")],
     );
     let hist = v["history"].as_array().unwrap();
     assert_eq!(hist.len(), 1);
@@ -1382,8 +1518,14 @@ async fn the_api_contract() {
             ("share_difficulty", "decimal"),
             ("epoch", "uint"),
             ("seed", "hash"),
+            ("prev", "hash"),
+            ("txs", "uint"),
+            ("age_ms", "uint"),
+            ("max_age_ms", "uint"),
         ],
     );
+    assert_eq!(v["prev"], tip_hash);
+    assert_eq!(v["max_age_ms"], 10_000);
     let job = v["job_id"].clone();
     // A solution that meets nothing: the reason comes back.
     let header = qubiqoin_core::BlockHeader::from_bytes(
@@ -1426,7 +1568,9 @@ async fn the_api_contract() {
         .post(
             &n,
             "/v1/mining/submit",
-            &json!({"job_id": job, "nonce": share}),
+            // A nonce may be sent as a decimal string (the number rule) or
+            // as a number.
+            &json!({"job_id": job, "nonce": share.to_string()}),
             200,
         )
         .await;
@@ -1465,7 +1609,20 @@ async fn the_api_contract() {
 
     // ---- Network -----------------------------------------------------------
     let v = log.get(&n, "/v1/peers", "/v1/peers").await;
-    fields("peers", &v, &[("peers", "array")]);
+    fields(
+        "peers",
+        &v,
+        &[
+            ("count", "uint"),
+            ("inbound", "uint"),
+            ("outbound", "uint"),
+            ("peers", "array"),
+        ],
+    );
+    assert_eq!(
+        (&v["count"], &v["inbound"], &v["outbound"]),
+        (&json!(1), &json!(1), &json!(0))
+    );
     let peer = &v["peers"][0];
     fields(
         "peers[0]",
@@ -1509,7 +1666,21 @@ async fn the_api_contract() {
     );
 
     let v = log.get(&n, "/v1/netmap", "/v1/netmap").await;
-    fields("netmap", &v, &[("nodes", "array"), ("observer", "string")]);
+    fields(
+        "netmap",
+        &v,
+        &[
+            ("at", "uint"),
+            ("every_secs", "uint"),
+            ("network", "string"),
+            ("nodes", "array"),
+            ("nodes_total", "uint"),
+            ("observer", "string"),
+            ("geography", "string"),
+            ("geography_attribution", "null"),
+        ],
+    );
+    assert_eq!(v["geography"], "none", "no table of countries was given");
     let node = &v["nodes"][0];
     fields(
         "netmap.nodes[0]",
@@ -1564,16 +1735,32 @@ async fn the_api_contract() {
             ("hashrate", "number"),
             ("hashrate_change_24h_ppm", "int?"),
             ("block_time_avg", "number"),
+            ("block_time_window", "uint"),
             ("top1_share_ppm", "uint"),
             ("top3_share_ppm", "uint"),
             ("reorgs_24h", "object"),
             ("nodes_observed", "uint"),
             ("versions", "object"),
-            ("seeds", "array"),
+            ("seeds", "object"),
             ("status", "string"),
+            ("reasons", "array"),
             ("thresholds", "object"),
         ],
     );
+    // Seeds are counts and a state: the configuration is never echoed.
+    fields(
+        "health.seeds",
+        &v["seeds"],
+        &[
+            ("configured", "uint"),
+            ("state", "string"),
+            ("resolutions", "uint"),
+            ("answers", "uint"),
+        ],
+    );
+    assert_eq!(v["seeds"]["configured"], 0);
+    assert_eq!(v["seeds"]["state"], "none");
+    assert_eq!(v["seeds"].as_object().unwrap().len(), 4);
     fields(
         "health.reorgs_24h",
         &v["reorgs_24h"],
@@ -1586,7 +1773,15 @@ async fn the_api_contract() {
     // One address mined everything: that is a warning, and it says why.
     assert_eq!(v["top1_share_ppm"], 1_000_000);
     assert_eq!(v["status"], "warning");
-    assert!(!v["reasons"].as_array().unwrap().is_empty());
+    // Exactly that reason: the block time is the target's, and the wait
+    // before the first block is not held against the chain.
+    assert_eq!(
+        v["reasons"],
+        json!([
+            "one payout address was credited with 1000000 ppm of the work of the last 720 blocks"
+        ])
+    );
+    assert_eq!(v["block_time_window"], height - 1);
     assert_eq!(v["thresholds"]["top1_share_warning_ppm"], 500_000);
     assert_eq!(v["block_time_avg"], 60.0);
 
@@ -1620,7 +1815,7 @@ async fn the_api_contract() {
             ("blocks", "uint"),
             ("headers", "uint"),
             ("bestblockhash", "hash"),
-            ("difficulty", "number"),
+            ("difficulty", "decimal"),
             ("mediantime", "uint"),
             ("verificationprogress", "number"),
             ("initialblockdownload", "bool"),
@@ -1658,8 +1853,8 @@ async fn the_api_contract() {
         ("tx", "array"),
         ("time", "uint"),
         ("mediantime", "uint"),
-        ("nonce", "uint"),
-        ("difficulty", "number"),
+        ("nonce", "decimal"),
+        ("difficulty", "decimal"),
         ("chainwork", "hash"),
         ("nTx", "uint"),
         ("previousblockhash", "hash"),
@@ -1716,8 +1911,8 @@ async fn the_api_contract() {
             ("merkleroot", "hash"),
             ("time", "uint"),
             ("mediantime", "uint"),
-            ("nonce", "uint"),
-            ("difficulty", "number"),
+            ("nonce", "decimal"),
+            ("difficulty", "decimal"),
             ("chainwork", "hash"),
             ("previousblockhash", "hash"),
             ("nextblockhash", "hash"),
@@ -1919,7 +2114,8 @@ async fn the_api_contract() {
         &v,
         &[
             ("blocks", "uint"),
-            ("difficulty", "number"),
+            ("difficulty", "decimal"),
+            ("sharedifficulty", "decimal"),
             ("networkhashps", "number"),
             ("pooledtx", "uint"),
             ("chain", "string"),
@@ -1952,9 +2148,12 @@ async fn the_api_contract() {
             ("state", "string"),
             ("owner", "address"),
             ("target", "address"),
+            ("registrable", "bool"),
             ("outpoint", "outpoint"),
             ("registered", "uint"),
             ("expiry", "uint"),
+            ("grace_end", "uint"),
+            ("updated_height", "uint"),
             ("fee_to_register", "number"),
         ],
     );
@@ -2011,11 +2210,62 @@ async fn the_api_contract() {
         }
     }
 
+    // ---- The number rule holds for every answer ----------------------------
+    let mut checked = 0;
+    for (what, body) in &log.bodies {
+        if let Ok(v) = serde_json::from_str::<Value>(body) {
+            check_number_rule(what, &v);
+            checked += 1;
+        }
+    }
+    assert!(checked > 80, "{checked} JSON answers");
+
     if std::env::var("QUBIQOIN_WRITE_RPC_EXAMPLES").as_deref() == Ok("1") {
         write_examples(&log);
     }
     n.stop().await;
     p.stop().await;
+}
+
+/// The timestamp of the main-chain block at `height`.
+fn block_time_of(r: &Running, height: u64) -> u64 {
+    r.node.chain.header_at(height).unwrap().unwrap().timestamp
+}
+
+/// No JSON number a node writes is beyond what a double holds exactly: the
+/// number rule of `docs/spec/api.md` section 1, checked on every recorded
+/// answer of every route and method.
+fn check_number_rule(what: &str, v: &Value) {
+    const MAX_SAFE: u64 = (1 << 53) - 1;
+    match v {
+        Value::Number(n) => {
+            if let Some(u) = n.as_u64() {
+                assert!(u <= MAX_SAFE, "{what}: the integer {u} is above 2^53 - 1");
+            } else if let Some(i) = n.as_i64() {
+                assert!(
+                    i.unsigned_abs() <= MAX_SAFE,
+                    "{what}: the integer {i} is below -(2^53 - 1)"
+                );
+            }
+        }
+        Value::Array(a) => a.iter().for_each(|x| check_number_rule(what, x)),
+        Value::Object(o) => {
+            for (k, x) in o {
+                // The fields the rule names are strings wherever they occur.
+                if matches!(
+                    k.as_str(),
+                    "nonce" | "difficulty" | "work" | "share_difficulty" | "sharedifficulty"
+                ) {
+                    assert!(
+                        type_ok(x, "decimal"),
+                        "{what}: `{k}` is not a decimal string: {x}"
+                    );
+                }
+                check_number_rule(what, x);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// A call that is not recorded.

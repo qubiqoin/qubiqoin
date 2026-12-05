@@ -423,6 +423,42 @@ fn hex_bytes(s: &str, max: usize) -> Result<Vec<u8>> {
     hex::decode(s).map_err(|_| ClientError::invalid("a field is not hexadecimal"))
 }
 
+/// The node writes a header's `nonce` as a decimal string (it can exceed
+/// 2^53, which many JSON readers cannot hold); nodes before that wrote a
+/// number. Both are read: a string is turned into the number the header
+/// type expects. Anything else is left for the strict parser to refuse.
+fn nonce_to_number(header: &mut serde_json::Value) {
+    let Some(n) = header.get_mut("nonce") else {
+        return;
+    };
+    let parsed = match n.as_str() {
+        Some(s) if !s.is_empty() && s.len() <= 20 && s.bytes().all(|b| b.is_ascii_digit()) => {
+            s.parse::<u64>().ok()
+        }
+        _ => None,
+    };
+    if let Some(x) = parsed {
+        *n = serde_json::Value::from(x);
+    }
+}
+
+/// [`nonce_to_number`] for every header of a sampled proof.
+fn flyclient_nonces(v: &mut serde_json::Value) {
+    if let Some(tip) = v.get_mut("tip") {
+        nonce_to_number(tip);
+    }
+    if let Some(recent) = v.get_mut("recent").and_then(|r| r.as_array_mut()) {
+        recent.iter_mut().for_each(nonce_to_number);
+    }
+    if let Some(samples) = v.get_mut("samples").and_then(|s| s.as_array_mut()) {
+        for s in samples {
+            if let Some(h) = s.get_mut("header") {
+                nonce_to_number(h);
+            }
+        }
+    }
+}
+
 fn name_status(s: &str) -> Result<NameStatus> {
     Ok(match s {
         "available" => NameStatus::Available,
@@ -470,8 +506,9 @@ struct RawInfo {
     difficulty: String,
     #[serde(default)]
     hashrate: f64,
+    /// `null` on a chain too short to have one.
     #[serde(default)]
-    block_time_avg: f64,
+    block_time_avg: Option<f64>,
     peers: u64,
     mempool: RawMempoolCount,
     pool: u64,
@@ -902,6 +939,24 @@ impl NodeClient {
         }
     }
 
+    /// As [`Self::get_json`], after `fix` has brought the fields whose
+    /// encoding changed into the form the types expect.
+    fn get_json_fixed<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        limit: u64,
+        fix: fn(&mut serde_json::Value),
+    ) -> Result<Option<T>> {
+        let Some(body) = self.get_bytes(path, limit)? else {
+            return Ok(None);
+        };
+        let mut v: serde_json::Value = Self::parse(&body)?;
+        fix(&mut v);
+        serde_json::from_value(v)
+            .map(Some)
+            .map_err(|_| ClientError::invalid("the answer does not have the documented shape"))
+    }
+
     fn need<T>(v: Option<T>, what: &str) -> Result<T> {
         v.ok_or_else(|| ClientError::unavailable(format!("the node has no {what}")))
     }
@@ -927,7 +982,7 @@ impl NodeClient {
             median_time: r.median_time,
             difficulty: u128_from_text(&r.difficulty)?,
             hashrate: r.hashrate,
-            block_time_avg: r.block_time_avg,
+            block_time_avg: r.block_time_avg.unwrap_or(0.0),
             peers: r.peers,
             mempool_count: r.mempool.count,
             mempool_bytes: r.mempool.bytes,
@@ -969,7 +1024,11 @@ impl NodeClient {
     }
 
     fn header_record(&self, id: &str) -> Result<Option<HeaderRecord>> {
-        let Some(r) = self.get_json::<RawHeaderRecord>(&format!("v1/header/{id}"), LIMIT_SMALL)?
+        let Some(r) = self.get_json_fixed::<RawHeaderRecord>(
+            &format!("v1/header/{id}"),
+            LIMIT_SMALL,
+            nonce_to_number,
+        )?
         else {
             return Ok(None);
         };
@@ -1051,7 +1110,11 @@ impl NodeClient {
     }
 
     fn block_summary(&self, id: &str) -> Result<Option<BlockSummary>> {
-        let Some(r) = self.get_json::<RawBlock>(&format!("v1/block/{id}"), LIMIT_BLOCK_JSON)?
+        let Some(r) = self.get_json_fixed::<RawBlock>(
+            &format!("v1/block/{id}"),
+            LIMIT_BLOCK_JSON,
+            nonce_to_number,
+        )?
         else {
             return Ok(None);
         };
@@ -1288,7 +1351,10 @@ impl NodeClient {
         }
         let list: Vec<String> = heights.iter().map(u64::to_string).collect();
         let path = format!("v1/flyclient?heights={}", list.join(","));
-        Self::need(self.get_json(&path, LIMIT_PROOF)?, "sampled proof")
+        Self::need(
+            self.get_json_fixed(&path, LIMIT_PROOF, flyclient_nonces)?,
+            "sampled proof",
+        )
     }
 
     /// `GET /v1/mmrproof?height=&tip=`: proof that the block at `height` is
@@ -1324,6 +1390,23 @@ impl NodeClient {
         if r.name != text {
             return Err(ClientError::invalid("an answer for another name"));
         }
+        // The node now also answers for a name whose grace period is over:
+        // state `expired`, with the last record. Such a name can be
+        // registered by anyone, which is what `available` without a record
+        // has always meant here.
+        let r = if r.state == "expired" {
+            RawName {
+                state: "available".into(),
+                owner: None,
+                target: None,
+                outpoint: None,
+                registered: None,
+                expiry: None,
+                ..r
+            }
+        } else {
+            r
+        };
         let address = |a: &Option<String>| -> Result<Option<Address>> {
             a.as_deref()
                 .map(|s| {
@@ -1573,6 +1656,34 @@ mod tests {
         assert!(hex_bytes("abcdef", 2).is_err());
         assert!(name_status("active").is_ok());
         assert!(name_status("other").is_err());
+    }
+
+    #[test]
+    fn a_nonce_is_read_as_a_string_or_as_a_number() {
+        // Above 2^53: the value a double cannot hold.
+        let exact = 17_770_428_986_791_297_048u64;
+        let mut v = serde_json::json!({"nonce": exact.to_string(), "height": 3});
+        nonce_to_number(&mut v);
+        assert_eq!(v["nonce"].as_u64(), Some(exact));
+        let mut v = serde_json::json!({"nonce": exact});
+        nonce_to_number(&mut v);
+        assert_eq!(v["nonce"].as_u64(), Some(exact));
+        // Not a u64: left as it is, for the strict parser to refuse.
+        for bad in ["", "-1", "1e3", "18446744073709551616", " 7", "0x10"] {
+            let mut v = serde_json::json!({"nonce": bad});
+            nonce_to_number(&mut v);
+            assert_eq!(v["nonce"], bad, "{bad:?}");
+        }
+        let mut v = serde_json::json!({
+            "tip": {"nonce": "1"},
+            "recent": [{"nonce": "2"}, {"nonce": 3}],
+            "samples": [{"header": {"nonce": "4"}, "proof": {}}],
+        });
+        flyclient_nonces(&mut v);
+        assert_eq!(v["tip"]["nonce"], 1);
+        assert_eq!(v["recent"][0]["nonce"], 2);
+        assert_eq!(v["recent"][1]["nonce"], 3);
+        assert_eq!(v["samples"][0]["header"]["nonce"], 4);
     }
 
     #[test]

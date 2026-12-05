@@ -10,4 +10,5 @@ mod common;
 mod mining;
 mod partition;
 mod pool;
+mod public;
 mod sync;

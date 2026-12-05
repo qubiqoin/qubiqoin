@@ -132,18 +132,28 @@ impl Stats {
         self.hashrate_at(window, 0)
     }
 
-    /// Average seconds between the last `window` blocks.
-    pub fn block_time_avg(&self, window: usize) -> f64 {
+    /// The average block time: seconds between consecutive blocks, over the
+    /// last `window` intervals, and how many intervals that was.
+    ///
+    /// An interval is the time from one block to the next. The interval
+    /// from the genesis block to block 1 is never one of them: the genesis
+    /// timestamp is fixed when a network is defined, so that interval is
+    /// the wait before the first miner started, not a block time. A chain
+    /// of height `h` therefore has `h - 1` intervals, and the average is
+    /// over the last `min(window, h - 1)` of them. `None` below height 2,
+    /// where there is no interval to average.
+    pub fn block_time(&self, window: usize) -> Option<(f64, usize)> {
         let n = self.blocks.len();
-        if n < 2 {
-            return 0.0;
-        }
-        let from = n.saturating_sub(window + 1);
-        let (Some(first), Some(last)) = (self.blocks.get(from), self.blocks.last()) else {
-            return 0.0;
-        };
-        let blocks = (n - 1 - from).max(1);
-        last.time.saturating_sub(first.time) as f64 / blocks as f64
+        let last = n.checked_sub(1)?;
+        // Never before block 1.
+        let from = last.saturating_sub(window).max(1);
+        let intervals = last.checked_sub(from).filter(|i| *i > 0)?;
+        let span = self
+            .blocks
+            .get(last)?
+            .time
+            .saturating_sub(self.blocks.get(from)?.time);
+        Some((span as f64 / intervals as f64, intervals))
     }
 
     /// Credited work per payout commitment over the last `window` blocks:
@@ -287,9 +297,55 @@ mod tests {
     fn an_empty_cache_answers_without_panicking() {
         let s = Stats::default();
         assert_eq!(s.hashrate(60), 0.0);
-        assert_eq!(s.block_time_avg(90), 0.0);
+        assert_eq!(s.block_time(90), None);
         assert_eq!(s.active_miners(10), 0);
         assert_eq!(s.series(0), json!([]));
         assert_eq!(s.miner_activity(&[1; 32], 720), (0, 0, 0));
+    }
+
+    fn chain_with_times(times: &[u64]) -> Stats {
+        Stats {
+            blocks: times
+                .iter()
+                .enumerate()
+                .map(|(i, t)| BlockStat {
+                    hash: [i as u8; 32],
+                    finder: [1; 32],
+                    time: *t,
+                    difficulty: 200,
+                    shares: 1,
+                    txs: 0,
+                    fees: 0,
+                    pool_after: 0,
+                    credits: Vec::new(),
+                })
+                .collect(),
+        }
+    }
+
+    /// The finding of the website run: a network whose genesis timestamp is
+    /// hours older than its first block showed a block time of many minutes
+    /// (and a degraded status) for its first ninety blocks.
+    #[test]
+    fn the_wait_before_the_first_block_is_not_a_block_time() {
+        // Genesis at 0; the first block ten hours later; then one a minute.
+        let mut times = vec![0u64, 36_000];
+        assert_eq!(chain_with_times(&times[..1]).block_time(90), None);
+        assert_eq!(
+            chain_with_times(&times).block_time(90),
+            None,
+            "one block: no interval between two mined blocks yet"
+        );
+        for i in 1..=100u64 {
+            times.push(36_000 + 60 * i);
+            let s = chain_with_times(&times);
+            let (avg, intervals) = s.block_time(90).unwrap();
+            assert_eq!(avg, 60.0, "at height {}", times.len() - 1);
+            assert_eq!(intervals as u64, i.min(90));
+        }
+        // A shorter window is over its own intervals only.
+        let s = chain_with_times(&[0, 36_000, 36_010, 36_030, 36_060]);
+        assert_eq!(s.block_time(2), Some((25.0, 2)));
+        assert_eq!(s.block_time(90), Some((20.0, 3)));
     }
 }

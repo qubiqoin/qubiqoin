@@ -3012,6 +3012,7 @@ dependencies = [
  "parking_lot",
  "qubiqoin-core",
  "qubiqoin-crypto",
+ "qubiqoin-light",
  "qubiqoin-p2p",
  "qubiqoin-pow",
  "qubiqoin-store",

@@ -9,6 +9,10 @@
 //! submission and name-market publishing, and each of those is fully
 //! validated. Nothing here can stop the node, change its rules or make it
 //! ban a peer, and no response contains a peer's address.
+//!
+//! A node behind a public reverse proxy is started with `--public-api`:
+//! see [`PUBLIC_MODE_DISABLED`] for what that turns off. The flag opens
+//! nothing and binds nothing; it only takes away.
 
 use crate::node::Node;
 use axum::extract::ws::{Message as WsMessage, WebSocket, WebSocketUpgrade};
@@ -35,6 +39,9 @@ pub struct ApiError {
     pub status: StatusCode,
     pub code: &'static str,
     pub message: String,
+    /// Further members of the `error` object (what a client needs to act
+    /// on the error, such as the hash a height has now).
+    pub extra: Vec<(&'static str, Value)>,
 }
 
 impl ApiError {
@@ -43,7 +50,21 @@ impl ApiError {
             status,
             code,
             message: message.into(),
+            extra: Vec::new(),
         }
+    }
+    /// Adds a member to the `error` object.
+    pub fn with(mut self, key: &'static str, value: Value) -> Self {
+        self.extra.push((key, value));
+        self
+    }
+    /// The route exists and is turned off on this node (`--public-api`).
+    pub fn disabled_in_public_mode() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            "disabled_in_public_mode",
+            "this node serves the public API only; this route is turned off",
+        )
     }
     pub fn bad(m: impl ToString) -> Self {
         Self::new(StatusCode::BAD_REQUEST, "bad_request", m.to_string())
@@ -70,7 +91,13 @@ impl ApiError {
         )
     }
     pub fn body(&self) -> Value {
-        json!({"error": {"code": self.code, "message": self.message}})
+        let mut error = serde_json::Map::new();
+        error.insert("code".into(), json!(self.code));
+        error.insert("message".into(), json!(self.message));
+        for (k, v) in &self.extra {
+            error.insert((*k).into(), v.clone());
+        }
+        json!({"error": error})
     }
 }
 
@@ -155,6 +182,31 @@ async fn same_site_posts(
     next.run(req).await
 }
 
+/// What `--public-api` turns off, for every caller: handing out mining work
+/// and taking solutions, this computer's own status page, and the
+/// connect-back check. (The list of peers is reduced to counts by its own
+/// handler, and JSON-RPC's `getpeerinfo` is refused by its own.)
+pub const PUBLIC_MODE_DISABLED: &[&str] = &[
+    "/v1/mining/template",
+    "/v1/mining/submit",
+    "/v1/node/self",
+    "/v1/reach",
+];
+
+async fn public_mode(
+    State(node): State<Arc<Node>>,
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    if node.options.public_api {
+        let path = req.uri().path().trim_end_matches('/');
+        if PUBLIC_MODE_DISABLED.contains(&path) {
+            return ApiError::disabled_in_public_mode().into_response();
+        }
+    }
+    next.run(req).await
+}
+
 /// A request that reaches the API directly on this computer (not through a proxy, which
 /// names the client in `X-Real-IP`) comes from this computer's own software. Pages of
 /// other websites in this computer's browser may not read it (the mempool, the event
@@ -197,7 +249,7 @@ async fn node_self(
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<SocketAddr>,
     h: HeaderMap,
 ) -> Response {
-    if !peer.ip().to_canonical().is_loopback() || h.contains_key("x-real-ip") {
+    if !node.guard.is_local(peer, &h) {
         return ApiError::not_found("not found").into_response();
     }
     let st = node.net.status();
@@ -342,7 +394,7 @@ async fn uniform_errors(req: axum::extract::Request, next: axum::middleware::Nex
         text
     };
     let mut out = ApiError::new(status, code, message).into_response();
-    for name in [header::ALLOW, header::RETRY_AFTER] {
+    for name in [header::ALLOW, header::RETRY_AFTER, header::CACHE_CONTROL] {
         if let Some(v) = parts.headers.get(&name) {
             out.headers_mut().insert(name, v.clone());
         }
@@ -377,6 +429,7 @@ pub fn router(node: Arc<Node>, access: ApiAccess) -> Router {
         .route("/v1/blocks", get(blocks_list))
         .route("/v1/tx/{txid}", get(tx_one))
         .route("/v1/rawtx/{txid}", get(raw_tx))
+        .route("/v1/txproof/{txid}", get(tx_proof))
         .route("/v1/tx", post(submit_tx))
         .route("/v1/utxo/{txid}/{index}", get(utxo_one))
         .route("/v1/mempool", get(mempool))
@@ -432,6 +485,10 @@ pub fn router(node: Arc<Node>, access: ApiAccess) -> Router {
             Duration::from_secs(30),
         ))
         .layer(axum::middleware::from_fn_with_state(
+            node.clone(),
+            public_mode,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
             node.guard.clone(),
             crate::guard::limit,
         ))
@@ -444,6 +501,8 @@ pub fn router(node: Arc<Node>, access: ApiAccess) -> Router {
             local_only_for_local,
         ))
         .layer(axum::middleware::from_fn(uniform_errors))
+        // Every answer says whether and how long it may be cached.
+        .layer(axum::middleware::from_fn(crate::cache::headers))
         // Other sites may read public data, but never drive writes from a visitor's browser.
         .layer(
             tower_http::cors::CorsLayer::new()

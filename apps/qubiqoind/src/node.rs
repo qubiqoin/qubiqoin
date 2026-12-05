@@ -282,6 +282,19 @@ pub struct NodeOptions {
     pub header_batch: u32,
     /// How often one peer is asked for headers at most.
     pub header_retry: Duration,
+    /// Serve the public API only (`--public-api`): no mining work, no
+    /// list of peers, nothing about this computer.
+    pub public_api: bool,
+    /// Reverse proxies, besides this machine, whose `X-Real-IP` names the
+    /// client (`--trusted-proxy`).
+    pub trusted_proxies: Vec<std::net::IpAddr>,
+    /// Countries for the network map (`--geo-db`), and the attribution the
+    /// source of that data asks for.
+    pub geo: Option<Arc<crate::geo::GeoDb>>,
+    pub geo_attribution: Option<String>,
+    /// How long a block template is handed out again although the mempool
+    /// or the share pool changed (a new tip always ends it at once).
+    pub template_reuse: Duration,
 }
 
 impl std::fmt::Debug for NodeOptions {
@@ -296,6 +309,10 @@ impl std::fmt::Debug for NodeOptions {
             .field("seeds", &self.seeds)
             .field("header_batch", &self.header_batch)
             .field("header_retry", &self.header_retry)
+            .field("public_api", &self.public_api)
+            .field("trusted_proxies", &self.trusted_proxies.len())
+            .field("geo", &self.geo.as_ref().map(|g| g.len()))
+            .field("template_reuse", &self.template_reuse)
             .finish_non_exhaustive()
     }
 }
@@ -315,6 +332,11 @@ impl Default for NodeOptions {
             seeds: Vec::new(),
             header_batch: qubiqoin_p2p::message::MAX_HEADERS as u32,
             header_retry: Duration::from_secs(30),
+            public_api: false,
+            trusted_proxies: Vec::new(),
+            geo: None,
+            geo_attribution: None,
+            template_reuse: crate::mining::TEMPLATE_REUSE,
         }
     }
 }
@@ -353,6 +375,10 @@ pub struct Node {
     pub pow_checks: tokio::sync::Semaphore,
     /// Per-client HTTP budgets and connection caps.
     pub guard: Arc<crate::guard::Guard>,
+    /// The last answer of `/v1/distribution`: (tip, built, answer).
+    pub distribution: Mutex<Option<(Hash32, Instant, serde_json::Value)>>,
+    /// Proof-of-work checks in epochs this node holds no cache for.
+    pub cold_pow: crate::powgate::ColdBudget,
     /// At most a few API-submitted transactions are verified at once.
     pub tx_verify: tokio::sync::Semaphore,
     /// The same for transactions from peers.
@@ -466,6 +492,7 @@ impl Node {
     pub fn new(chain: Chain, net: Handle, options: NodeOptions) -> Arc<Self> {
         let (events, _) = broadcast::channel(1024);
         let policy = options.policy.clone();
+        let trusted_proxies = options.trusted_proxies.clone();
         Arc::new(Self {
             chain,
             net,
@@ -481,7 +508,9 @@ impl Node {
             pow_checks: tokio::sync::Semaphore::new(
                 std::thread::available_parallelism().map_or(1, |n| (n.get() / 2).max(1)),
             ),
-            guard: Arc::new(crate::guard::Guard::default()),
+            guard: Arc::new(crate::guard::Guard::new(trusted_proxies)),
+            distribution: Mutex::new(None),
+            cold_pow: crate::powgate::ColdBudget::default(),
             tx_verify: tokio::sync::Semaphore::new(API_TX_VERIFIERS),
             peer_tx_verify: Arc::new(tokio::sync::Semaphore::new(PEER_TX_VERIFIERS)),
             tx_checks: Mutex::new(HashMap::new()),
@@ -1037,6 +1066,7 @@ impl Node {
                 self.hash_requests.lock().remove(&p);
                 self.more.lock().remove(&p);
                 self.asked_of.lock().remove(&p);
+                self.cold_pow.forget(p);
                 self.forget_header_sync(p);
                 self.serving.lock().remove(&p);
                 self.asks.lock().retain(|(q, _), _| *q != p);
@@ -1372,6 +1402,38 @@ impl Node {
         Ok(())
     }
 
+    /// What to do with a header from `from` before its proof of work is
+    /// checked. A check in the tip's epoch, or in one whose cache is held,
+    /// is always made. One that would build the cache of an epoch far from
+    /// the tip is made only for what this node asked for, within a budget;
+    /// it is never made for what nobody asked for. A header whose parent
+    /// this node does not know is not gated: nothing is checked for it (it
+    /// waits for its parent or is dropped), and consensus ties a header's
+    /// height to its parent before any proof of work, so the claimed
+    /// height of a header with a known parent cannot be far from it.
+    pub(crate) fn pow_gate(
+        &self,
+        from: PeerId,
+        header: &BlockHeader,
+        asked: bool,
+    ) -> crate::powgate::Gate {
+        use crate::powgate::{Cost, Gate, classify};
+        let pow = self.chain.pow();
+        let cost = classify(self.chain.tip().height(), header.height, |e| {
+            pow.has_cache(e)
+        });
+        if cost == Cost::Free {
+            return Gate::Check;
+        }
+        match self.chain.header_record(&header.prev) {
+            Ok(Some(_)) => self.cold_pow.gate(cost, from, asked, Instant::now()),
+            // No parent here: no proof of work will be computed.
+            Ok(None) => Gate::Check,
+            // Unreadable: do nothing expensive on its account.
+            Err(_) => Gate::Wait,
+        }
+    }
+
     /// A block from peer `p`, and then any waiting blocks it is the parent of. `asked`: we
     /// asked `p` for this block. A block asked for that arrives known already (asked twice)
     /// or before its parent (the peer skipped blocks while its send queue was full) is our
@@ -1386,6 +1448,24 @@ impl Node {
                     q.push((b, f, n, false));
                 }
             };
+            // Before any proof of work is checked: is this one this node
+            // pays for? (Audit finding QBQ-C-3, see `powgate`.)
+            match self.pow_gate(from, &block.header, asked) {
+                crate::powgate::Gate::Check => {}
+                crate::powgate::Gate::Wait => {
+                    tracing::debug!(
+                        "peer {from}: block {height} is in an epoch far from the tip; its check waits"
+                    );
+                    continue;
+                }
+                crate::powgate::Gate::Unasked => {
+                    tracing::debug!(
+                        "peer {from}: an unasked block in an epoch far from the tip, not checked"
+                    );
+                    self.useless(from);
+                    continue;
+                }
+            }
             match self.submit_block(block.clone()).await {
                 Ok(Outcome::Connected { .. }) => {
                     self.net.report(from, Report::UsefulBlock);

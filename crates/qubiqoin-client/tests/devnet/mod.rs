@@ -617,6 +617,20 @@ impl Drop for TamperProxy {
     }
 }
 
+/// The port `p` of a test file whose range of ports starts at `first`,
+/// moved to start at `QUBIQOIN_TEST_PORT_BASE` when that variable is set,
+/// so that a test file can run in another range of loopback ports (one
+/// file at a time: the files share the moved range).
+pub fn port(first: u16, p: u16) -> u16 {
+    match std::env::var("QUBIQOIN_TEST_PORT_BASE")
+        .ok()
+        .and_then(|v| v.trim().parse::<u16>().ok())
+    {
+        Some(base) => base + (p - first),
+        None => p,
+    }
+}
+
 /// Whether anything still listens on `127.0.0.1:{port}`.
 pub fn port_is_open(port: u16) -> bool {
     TcpStream::connect_timeout(

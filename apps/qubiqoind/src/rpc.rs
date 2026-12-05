@@ -493,8 +493,11 @@ fn header_object(
         ("witnessroot".into(), hexs(&h.witness_root).into()),
         ("time".into(), h.timestamp.into()),
         ("mediantime".into(), median_time_past(&history).into()),
-        ("nonce".into(), h.nonce.into()),
-        ("difficulty".into(), h.difficulty.into()),
+        // Decimal strings: both can exceed 2^53 (the number rule of
+        // `docs/spec/api.md` section 1). Bitcoin Core writes numbers here;
+        // its nonce has 32 bits and its difficulty is a float.
+        ("nonce".into(), h.nonce.to_string().into()),
+        ("difficulty".into(), h.difficulty.to_string().into()),
         ("chainwork".into(), chainwork(rec.work).into()),
         ("miner".into(), address_of(n, &h.miner).into()),
     ];
@@ -538,7 +541,7 @@ async fn call(n: &Arc<Node>, method: &str, params: &[Value]) -> Rr {
                 "blocks" => tip.height(),
                 "headers" => best,
                 "bestblockhash" => hexs(&tip.hash),
-                "difficulty" => tip.header.difficulty,
+                "difficulty" => tip.header.difficulty.to_string(),
                 "time" => tip.header.timestamp,
                 "mediantime" => median_time_past(&history),
                 "verificationprogress" => progress(tip.height(), best),
@@ -831,6 +834,12 @@ async fn call(n: &Arc<Node>, method: &str, params: &[Value]) -> Rr {
             }
         }
         "getpeerinfo" => {
+            if n.options.public_api {
+                return Err(RpcError::new(
+                    RPC_MISC_ERROR,
+                    "this node serves the public API only; getpeerinfo is turned off (getconnectioncount gives the count)",
+                ));
+            }
             let now_hour = qubiqoin_p2p::message::round_to_hour(qubiqoin_core::now());
             Rv::Arr(
                 n.net
@@ -847,6 +856,8 @@ async fn call(n: &Arc<Node>, method: &str, params: &[Value]) -> Rr {
                             ),
                             "conntime" => peer.connected_since,
                             "connected_for" => now_hour.saturating_sub(peer.connected_since),
+                            // Milliseconds, rounded up to a multiple of 10.
+                            "pingtime_ms" => peer.latency_ms,
                             "startingheight" => peer.height,
                             "synced_blocks" => peer.height,
                             "connection_type" => if peer.inbound {
@@ -864,11 +875,11 @@ async fn call(n: &Arc<Node>, method: &str, params: &[Value]) -> Rr {
             let tip = chain.tip();
             obj! {
                 "blocks" => tip.height(),
-                "difficulty" => tip.header.difficulty,
+                "difficulty" => tip.header.difficulty.to_string(),
                 "networkhashps" => hashps(n, 120),
                 "pooledtx" => n.mempool.lock().len(),
                 "chain" => chain.params().network.as_str(),
-                "sharedifficulty" => qubiqoin_core::reward::share_difficulty(tip.header.difficulty),
+                "sharedifficulty" => qubiqoin_core::reward::share_difficulty(tip.header.difficulty).to_string(),
                 "pendingshares" => n.shares.lock().shares.len(),
                 "rewardpool" => Rv::Amount(chain.pool().map_err(internal)?),
                 "subsidy" => Rv::Amount(qubiqoin_core::emission::subsidy(tip.height() + 1)),
@@ -924,11 +935,14 @@ async fn call(n: &Arc<Node>, method: &str, params: &[Value]) -> Rr {
             for k in [
                 "name",
                 "state",
+                "registrable",
                 "owner",
                 "target",
                 "outpoint",
                 "registered",
                 "expiry",
+                "grace_end",
+                "updated_height",
             ] {
                 o.push((k.to_string(), Rv::from_value(&v[k])));
             }
@@ -1062,7 +1076,7 @@ pub async fn json_rpc(
     h: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let client = crate::guard::client(peer, &h);
+    let client = n.guard.client(peer, &h);
     let req: Value = match serde_json::from_slice(&body) {
         Ok(v) => v,
         Err(_) => {

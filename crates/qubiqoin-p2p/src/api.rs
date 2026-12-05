@@ -143,6 +143,10 @@ pub struct NetworkStatus {
     pub listening: bool,
     /// Endpoints in this node's own record.
     pub advertised_endpoints: usize,
+    /// DNS seeds in the configuration (a count: the names stay here).
+    pub seeds_configured: usize,
+    /// Whether the seeds are being asked at this moment.
+    pub seeds_resolving: bool,
     pub counters: Counters,
 }
 
@@ -152,7 +156,10 @@ pub struct Counters {
     pub discovery_rounds: u64,
     pub dht_lookups_started: u64,
     pub dht_lookups_finished: u64,
+    /// Questions to a DNS seed that ended (answered or not).
     pub seed_resolutions: u64,
+    /// Of those, the ones answered with at least one address.
+    pub seed_answers: u64,
     pub addr_requests_sent: u64,
     pub dials: u64,
     pub dial_failures: u64,
@@ -186,6 +193,34 @@ pub struct PublicPeer {
     pub height: u64,
     /// Unix seconds, rounded down to the hour.
     pub connected_since: u64,
+    /// Round trip of the last ping this node sent the peer, in
+    /// milliseconds, rounded up to a multiple of [`LATENCY_STEP_MS`];
+    /// `None` until the first pong. Coarse on purpose: an exact figure
+    /// would help to match the two ends of a connection.
+    pub latency_ms: Option<u32>,
+}
+
+/// The step the public latency of a peer is rounded up to, milliseconds.
+pub const LATENCY_STEP_MS: u32 = 10;
+
+/// A round trip as the public view shows it.
+pub fn public_latency_ms(rtt: Duration) -> u32 {
+    let ms = u32::try_from(rtt.as_millis()).unwrap_or(u32::MAX);
+    let steps = ms.div_ceil(LATENCY_STEP_MS).max(1);
+    steps.saturating_mul(LATENCY_STEP_MS)
+}
+
+/// Says in which country an address is, from data the operator of this
+/// node supplied (an ISO 3166-1 alpha-2 code in upper case). The network
+/// layer calls it for the network map only, and only the code leaves this
+/// layer: never the address.
+#[derive(Clone)]
+pub struct Locator(pub std::sync::Arc<dyn Fn(IpAddr) -> Option<[u8; 2]> + Send + Sync>);
+
+impl std::fmt::Debug for Locator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Locator")
+    }
 }
 
 /// A connected peer in full, for the operator of this machine only.
@@ -262,6 +297,10 @@ pub struct MapObservation {
     pub state: MapState,
     /// Unix seconds, rounded down to the hour.
     pub last_seen: u64,
+    /// The country of the node's address (ISO 3166-1 alpha-2), when the
+    /// operator gave this node a [`Locator`] and it knows the address.
+    /// Nothing finer than the country is derived from an address.
+    pub country: Option<[u8; 2]>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]

@@ -4,17 +4,21 @@
 //! The REST handlers of `docs/spec/api.md` section 2.
 //!
 //! Amounts are integers in qubit. Hashes are lower-case hex, addresses
-//! Bech32m. Values that can exceed 2^53 (difficulty, work) are decimal
-//! strings. Archive endpoints answer 501 `not_available_in_this_mode` on a
-//! node whose store has no archive indexes.
+//! Bech32m. The number rule of `docs/spec/api.md` section 1 holds for every
+//! answer: a JSON number is an integer below 2^53 by construction or an
+//! estimate; an integer that can reach 2^53 (`nonce`, `difficulty`, `work`,
+//! `share_difficulty`) is a decimal string. Archive endpoints answer 501
+//! `not_available_in_this_mode` on a node whose store has no archive
+//! indexes.
 
 use crate::api::{ApiError, R};
-use crate::chain::{ArchiveResult, BlockInfo, ChainStore, TxLocation};
+use crate::cache::Cache;
+use crate::chain::{ArchiveResult, BlockInfo, ChainStore, StoreMode, TxLocation};
 use crate::mempool::TxReject;
 use crate::mining::MiningError;
 use crate::node::{Node, TxOrigin, USER_AGENT};
 use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Extension, Path, Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use qubiqoin_core::address::Address;
@@ -71,16 +75,110 @@ pub fn arch<T>(r: ArchiveResult<T>) -> R<T> {
 
 /// A block named by its height or its hash.
 pub fn block_hash_of(chain: &dyn ChainStore, id: &str) -> R<Hash32> {
+    Ok(resolve_block(chain, id, None)?.hash)
+}
+
+/// The block an identifier in a path stands for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlockRef {
+    pub hash: Hash32,
+    /// The identifier was a height: the answer is for whatever block the
+    /// main chain has there now.
+    pub by_height: bool,
+}
+
+/// The answer of a height-addressed request whose `expect_hash` is not the
+/// block the main chain has at that height: 409 `chain_changed`, with the
+/// height and the hash that is there now.
+pub fn chain_changed(height: u64, now: Option<&Hash32>) -> ApiError {
+    ApiError::new(
+        StatusCode::CONFLICT,
+        "chain_changed",
+        match now {
+            Some(h) => format!(
+                "the block at height {height} is {}, not the expected one: the chain changed",
+                hex::encode(h)
+            ),
+            None => format!("there is no block at height {height} any more: the chain changed"),
+        },
+    )
+    .with("height", json!(height))
+    .with("hash", json!(now.map(hex::encode)))
+}
+
+/// Refuses with [`chain_changed`] unless the main chain has `expected` at
+/// `height`.
+pub fn expect_at(chain: &dyn ChainStore, height: u64, expected: Option<&str>) -> R<()> {
+    let Some(e) = expected.filter(|e| !e.is_empty()) else {
+        return Ok(());
+    };
+    let want = parse_hash(e)?;
+    let now = chain.main_hash(height).map_err(ise)?;
+    if now == Some(want) {
+        Ok(())
+    } else {
+        Err(chain_changed(height, now.as_ref()))
+    }
+}
+
+/// A block named by its height or its hash. A request by height answers
+/// for the block the main chain has there at that moment; `expect` (the
+/// query parameter `expect_hash`) makes it fail with [`chain_changed`]
+/// when that is another block than the caller means.
+pub fn resolve_block(chain: &dyn ChainStore, id: &str, expect: Option<&str>) -> R<BlockRef> {
+    let expect = expect.filter(|e| !e.is_empty());
     if id.len() == 64 {
-        return parse_hash(id);
+        let hash = parse_hash(id)?;
+        if let Some(e) = expect
+            && parse_hash(e)? != hash
+        {
+            return Err(ApiError::bad(
+                "expect_hash is another hash than the one in the path",
+            ));
+        }
+        return Ok(BlockRef {
+            hash,
+            by_height: false,
+        });
     }
     let height: u64 = id
         .parse()
         .map_err(|_| ApiError::bad("expected a height or a 64-character block hash"))?;
-    chain
-        .main_hash(height)
-        .map_err(ise)?
-        .ok_or_else(|| ApiError::not_found("no block at that height"))
+    let now = chain.main_hash(height).map_err(ise)?;
+    if let Some(e) = expect {
+        let want = parse_hash(e)?;
+        if now != Some(want) {
+            return Err(chain_changed(height, now.as_ref()));
+        }
+    }
+    Ok(BlockRef {
+        hash: now.ok_or_else(|| ApiError::not_found("no block at that height"))?,
+        by_height: true,
+    })
+}
+
+/// `?expect_hash=`: see [`resolve_block`].
+#[derive(Deserialize, Default)]
+pub struct ExpectQ {
+    pub expect_hash: Option<String>,
+}
+
+/// The cache policy of an answer about one block: by hash and independent
+/// of the chain, immutable; otherwise by how deep the block is buried.
+fn block_cache(r: &BlockRef, pure: bool, confirmations: u64) -> Cache {
+    if pure && !r.by_height {
+        Cache::Immutable
+    } else {
+        Cache::by_depth(confirmations)
+    }
+}
+
+fn confirmations_of(n: &Node, height: u64, main: bool) -> u64 {
+    if main {
+        (n.chain.tip().height() + 1).saturating_sub(height)
+    } else {
+        0
+    }
 }
 
 #[derive(Deserialize, Default)]
@@ -151,13 +249,14 @@ pub fn info_value(n: &Node) -> Value {
         .chain
         .recent_history(qubiqoin_core::params::MEDIAN_TIME_WINDOW)
         .unwrap_or_default();
-    let (hashrate, block_time_avg) = {
+    let (hashrate, block_time) = {
         let s = n.stats.lock();
         (
             s.hashrate(60),
-            s.block_time_avg(crate::stats::BLOCK_TIME_WINDOW),
+            s.block_time(crate::stats::BLOCK_TIME_WINDOW),
         )
     };
+    let mode = n.chain.mode();
     let (count, bytes) = {
         let mp = n.mempool.lock();
         (mp.len(), mp.bytes())
@@ -167,13 +266,25 @@ pub fn info_value(n: &Node) -> Value {
         "chain_id": p.chain_id,
         "version": USER_AGENT,
         "capabilities": capabilities_json(n),
+        // What this node keeps: `full`, `archive` or `pruned`. Only an
+        // archive node knows which transaction spent an output
+        // (`spender_index`) and serves the address and name indexes.
+        "mode": mode.as_str(),
+        "prune_keep": match mode {
+            StoreMode::Pruned { keep } => Some(keep),
+            _ => None,
+        },
+        "spender_index": mode.is_archive(),
+        "public_api": n.options.public_api,
         "height": tip.height(),
         "tip": hex::encode(tip.hash),
         "genesis": hex::encode(n.chain.genesis_hash()),
         "median_time": median_time_past(&history),
         "difficulty": tip.header.difficulty.to_string(),
         "hashrate": hashrate,
-        "block_time_avg": block_time_avg,
+        // Null below height 2: see `Stats::block_time`.
+        "block_time_avg": block_time.map(|b| b.0),
+        "block_time_window": block_time.map_or(0, |b| b.1),
         "peers": n.net.ready_peers().len(),
         "mempool": {"count": count, "bytes": bytes},
         "pool": n.chain.pool().unwrap_or(0),
@@ -212,8 +323,20 @@ pub async fn supply(State(n): S) -> R<Json<Value>> {
     })))
 }
 
-pub fn header_json(h: &BlockHeader, work: u128) -> R<Value> {
+/// The fields of a header as the API writes them: the consensus fields by
+/// name, with `nonce` and `difficulty` as decimal strings (both can exceed
+/// 2^53).
+pub fn header_fields(h: &BlockHeader) -> R<Value> {
     let mut v = serde_json::to_value(h).map_err(ise)?;
+    if let Some(o) = v.as_object_mut() {
+        o.insert("nonce".into(), json!(h.nonce.to_string()));
+        o.insert("difficulty".into(), json!(h.difficulty.to_string()));
+    }
+    Ok(v)
+}
+
+pub fn header_json(h: &BlockHeader, work: u128) -> R<Value> {
+    let mut v = header_fields(h)?;
     if let Some(o) = v.as_object_mut() {
         o.insert("hash".into(), json!(hex::encode(h.hash())));
         o.insert("work".into(), json!(work.to_string()));
@@ -221,38 +344,83 @@ pub fn header_json(h: &BlockHeader, work: u128) -> R<Value> {
     Ok(v)
 }
 
-pub async fn header_one(State(n): S, Path(id): Path<String>) -> R<Json<Value>> {
-    let hash = block_hash_of(&*n.chain, &id)?;
+/// `GET /v1/header/{height|hash}`: the header with its hash and the work of
+/// the chain up to it. Nothing in the answer depends on the state of the
+/// chain, so the answer for a hash never changes.
+pub async fn header_one(
+    State(n): S,
+    Path(id): Path<String>,
+    Query(q): Query<ExpectQ>,
+) -> R<(Extension<Cache>, Json<Value>)> {
+    let r = resolve_block(&*n.chain, &id, q.expect_hash.as_deref())?;
     let rec = n
         .chain
-        .header_record(&hash)
+        .header_record(&r.hash)
         .map_err(ise)?
         .ok_or_else(|| ApiError::not_found("header not found"))?;
-    Ok(Json(header_json(&rec.header, rec.work)?))
+    let conf = confirmations_of(&n, rec.header.height, r.by_height);
+    Ok((
+        Extension(block_cache(&r, true, conf)),
+        Json(header_json(&rec.header, rec.work)?),
+    ))
 }
 
+/// `from`, `count`, and the two checks of a height-addressed range:
+/// `expect_hash` is the hash the caller expects at height `from`,
+/// `expect_prev` the one at `from - 1` (the block the caller's own chain
+/// ends with). Either fails with 409 `chain_changed` when the main chain
+/// has another block there.
 #[derive(Deserialize)]
 pub struct RangeQ {
     from: Option<u64>,
     count: Option<u64>,
+    expect_hash: Option<String>,
+    expect_prev: Option<String>,
+}
+
+impl RangeQ {
+    fn check(&self, chain: &dyn ChainStore, from: u64) -> R<()> {
+        expect_at(chain, from, self.expect_hash.as_deref())?;
+        match (
+            self.expect_prev.as_deref().filter(|e| !e.is_empty()),
+            from.checked_sub(1),
+        ) {
+            (None, _) => Ok(()),
+            (Some(e), Some(prev)) => expect_at(chain, prev, Some(e)),
+            (Some(_), None) => Err(ApiError::bad("there is no block before height 0")),
+        }
+    }
 }
 
 pub async fn headers_raw(State(n): S, Query(q): Query<RangeQ>) -> R<Json<Value>> {
     let from = q.from.unwrap_or(0);
     let count = q.count.unwrap_or(2000).min(2000);
+    q.check(&*n.chain, from)?;
     let tip = n.chain.tip().height();
     let mut out = Vec::new();
+    // The hash of the first header served: what the range answered for.
+    // Every header after it names its parent, so a reader can tell whether
+    // the range is one chain.
+    let mut first_hash = None;
     let mut h = from;
     while h <= tip && (out.len() as u64) < count {
         match n.chain.header_at(h).map_err(ise)? {
-            Some(hd) => out.push(hex::encode(hd.to_bytes())),
+            Some(hd) => {
+                if out.is_empty() {
+                    first_hash = Some(hex::encode(hd.hash()));
+                }
+                out.push(hex::encode(hd.to_bytes()));
+            }
             None => break,
         }
         h += 1;
     }
-    Ok(Json(
-        json!({"from": from, "count": out.len(), "headers": out}),
-    ))
+    Ok(Json(json!({
+        "from": from,
+        "count": out.len(),
+        "first_hash": first_hash,
+        "headers": out,
+    })))
 }
 
 /// The fee of every transaction of a block, from what the block spent.
@@ -311,8 +479,13 @@ pub fn payouts_json(n: &Node, block: &Block, main: bool) -> R<Vec<Value>> {
         .collect())
 }
 
-pub async fn block_one(State(n): S, Path(id): Path<String>) -> R<Json<Value>> {
-    let hash = block_hash_of(&*n.chain, &id)?;
+pub async fn block_one(
+    State(n): S,
+    Path(id): Path<String>,
+    Query(q): Query<ExpectQ>,
+) -> R<(Extension<Cache>, Json<Value>)> {
+    let r = resolve_block(&*n.chain, &id, q.expect_hash.as_deref())?;
+    let hash = r.hash;
     let rec = n
         .chain
         .header_record(&hash)
@@ -355,6 +528,10 @@ pub async fn block_one(State(n): S, Path(id): Path<String>) -> R<Json<Value>> {
             json!(info.as_ref().map_or_else(|| b.encoded_len(), |i| i.size)),
         );
         o.insert("confirmations".into(), json!(confirmations));
+        // False for a block of an abandoned branch (or one not yet
+        // adopted): then `confirmations` is 0 and `payouts` is empty,
+        // because payouts are known only for blocks of the main chain.
+        o.insert("in_main_chain".into(), json!(main));
         o.insert(
             "miner_address".into(),
             json!(address_of(&n, &b.header.miner)),
@@ -370,17 +547,41 @@ pub async fn block_one(State(n): S, Path(id): Path<String>) -> R<Json<Value>> {
             json!(info.as_ref().map(|i| i.pool_after)),
         );
     }
-    Ok(Json(v))
+    // It carries `confirmations` and `in_main_chain`: never immutable.
+    Ok((Extension(block_cache(&r, false, confirmations)), Json(v)))
 }
 
-fn binary(v: Vec<u8>) -> Response {
-    ([(header::CONTENT_TYPE, "application/octet-stream")], v).into_response()
-}
+/// The header that names the block a binary answer is: `X-Block-Hash`.
+pub const BLOCK_HASH_HEADER: &str = "x-block-hash";
 
-pub async fn raw_block(State(n): S, Path(id): Path<String>) -> R<Response> {
-    let hash = block_hash_of(&*n.chain, &id)?;
+/// `GET /v1/rawblock/{height|hash}`: the serialized block. The block's hash
+/// is in the `X-Block-Hash` header and is the `ETag`.
+pub async fn raw_block(
+    State(n): S,
+    Path(id): Path<String>,
+    Query(q): Query<ExpectQ>,
+) -> R<Response> {
+    let r = resolve_block(&*n.chain, &id, q.expect_hash.as_deref())?;
+    let hash = r.hash;
     match n.chain.block(&hash).map_err(ise)? {
-        Some(b) => Ok(binary(b.to_bytes())),
+        Some(b) => {
+            let conf = confirmations_of(&n, b.header.height, r.by_height);
+            let hex = hex::encode(hash);
+            let mut resp = (
+                [(header::CONTENT_TYPE, "application/octet-stream")],
+                b.to_bytes(),
+            )
+                .into_response();
+            if let (Ok(plain), Ok(tag)) = (
+                header::HeaderValue::from_str(&hex),
+                header::HeaderValue::from_str(&format!("\"{hex}\"")),
+            ) {
+                resp.headers_mut().insert(BLOCK_HASH_HEADER, plain);
+                resp.headers_mut().insert(header::ETAG, tag);
+            }
+            resp.extensions_mut().insert(block_cache(&r, true, conf));
+            Ok(resp)
+        }
         None if n.chain.header_record(&hash).map_err(ise)?.is_some() => {
             Err(ApiError::not_in_this_mode())
         }
@@ -437,6 +638,9 @@ pub async fn blocks_list(State(n): S, Query(q): Query<BlocksQ>) -> R<Json<Value>
 }
 
 /// A transaction with what is known about where it is and what it spends.
+/// The transaction is in the mempool or in a block of the main chain: one
+/// that is only in a block of an abandoned branch is not found (until it
+/// is back in the mempool).
 pub struct TxDetail {
     pub tx: Arc<Transaction>,
     /// The output each input spends, where it can be resolved.
@@ -524,16 +728,24 @@ fn spent_by(n: &Node, o: &OutPoint) -> R<Option<Hash32>> {
     }
 }
 
+/// An output in full: every field of every kind of output, `null` where a
+/// kind does not have it. `commit_hash` is the commitment of a
+/// `name_commit` output; `salt` the salt a `name` output reveals when it
+/// registers.
 pub fn output_json(n: &Node, index: usize, out: &TxOut) -> Value {
-    let (name, op, target) = match out {
+    let (name, op, target, salt) = match out {
         TxOut::Name {
             name, op, target, ..
         } => (
             Some(String::from_utf8_lossy(name).into_owned()),
             Some(op_name(op)),
             Some(address_of(n, target)),
+            match op {
+                NameOp::Register { salt } => Some(hex::encode(salt)),
+                _ => None,
+            },
         ),
-        _ => (None, None, None),
+        _ => (None, None, None, None),
     };
     json!({
         "index": index,
@@ -543,6 +755,11 @@ pub fn output_json(n: &Node, index: usize, out: &TxOut) -> Value {
         "name": name,
         "op": op,
         "target": target,
+        "salt": salt,
+        "commit_hash": match out {
+            TxOut::NameCommit { commit_hash, .. } => Some(hex::encode(commit_hash)),
+            _ => None,
+        },
         "data": match out {
             TxOut::Data { payload } => Some(hex::encode(payload)),
             _ => None,
@@ -550,9 +767,20 @@ pub fn output_json(n: &Node, index: usize, out: &TxOut) -> Value {
     })
 }
 
-pub async fn tx_one(State(n): S, Path(x): Path<String>) -> R<Json<Value>> {
+/// The cache policy of an answer about a transaction: nothing for one in
+/// the mempool, by depth for a confirmed one.
+fn tx_cache(d: &TxDetail) -> Cache {
+    if d.location.is_some() {
+        Cache::by_depth(d.confirmations)
+    } else {
+        Cache::NoStore
+    }
+}
+
+pub async fn tx_one(State(n): S, Path(x): Path<String>) -> R<(Extension<Cache>, Json<Value>)> {
     let txid = parse_hash(&x)?;
     let d = load_tx(&n, &txid)?.ok_or_else(|| ApiError::not_found("transaction not found"))?;
+    let confirmed = d.location.is_some();
     let inputs: Vec<Value> = d
         .tx
         .inputs
@@ -579,36 +807,99 @@ pub async fn tx_one(State(n): S, Path(x): Path<String>) -> R<Json<Value>> {
             txid,
             index: j as u32,
         };
-        let by = if out.is_spendable() {
-            spent_by(&n, &o)?
-        } else {
-            None
-        };
+        let spendable = out.is_spendable();
+        let by = if spendable { spent_by(&n, &o)? } else { None };
+        // Spent by a confirmed transaction: known in every mode, because a
+        // spendable output of a confirmed transaction that is not in the
+        // set of unspent outputs has been spent. Which transaction spent
+        // it is known only with the spender index (`spender_index`).
+        let spent = confirmed && spendable && n.chain.utxo(&o).map_err(ise)?.is_none();
         if let Some(m) = v.as_object_mut() {
+            m.insert("spent".into(), json!(spent));
             m.insert("spent_by".into(), json!(by.map(hex::encode)));
         }
         outputs.push(v);
     }
-    Ok(Json(json!({
-        "txid": x,
-        "wtxid": hex::encode(d.tx.wtxid()),
-        "size": d.tx.size(),
-        "fee": d.fee,
-        "status": if d.location.is_some() { "confirmed" } else { "mempool" },
-        "height": d.location.map(|l| l.height),
-        "block": d.location.map(|l| hex::encode(l.block)),
-        "confirmations": d.confirmations,
-        "inputs": inputs,
-        "outputs": outputs,
-    })))
+    let cache = tx_cache(&d);
+    Ok((
+        Extension(cache),
+        Json(json!({
+            "txid": x,
+            "wtxid": hex::encode(d.tx.wtxid()),
+            "size": d.tx.size(),
+            "fee": d.fee,
+            "status": if confirmed { "confirmed" } else { "mempool" },
+            "in_main_chain": confirmed,
+            "height": d.location.map(|l| l.height),
+            "block": d.location.map(|l| hex::encode(l.block)),
+            "time": d.block_time,
+            "confirmations": d.confirmations,
+            // Whether this node knows which confirmed transaction spent an
+            // output (archive mode). Without it a spent output has
+            // `spent: true` and `spent_by: null`.
+            "spender_index": n.chain.mode().is_archive(),
+            "inputs": inputs,
+            "outputs": outputs,
+        })),
+    ))
 }
 
-pub async fn raw_tx(State(n): S, Path(x): Path<String>) -> R<Json<Value>> {
+pub async fn raw_tx(State(n): S, Path(x): Path<String>) -> R<(Extension<Cache>, Json<Value>)> {
     let txid = parse_hash(&x)?;
     let d = load_tx(&n, &txid)?.ok_or_else(|| ApiError::not_found("transaction not found"))?;
-    Ok(Json(
-        json!({"txid": x, "hex": hex::encode(d.tx.to_bytes())}),
+    Ok((
+        Extension(tx_cache(&d)),
+        Json(json!({"txid": x, "hex": hex::encode(d.tx.to_bytes())})),
     ))
+}
+
+/// `GET /v1/txproof/{txid}`: a confirmed transaction with the proof that it
+/// is in its block, in the form the light client verifies
+/// (`qubiqoin_light::verify::verify_tx_inclusion`): the Merkle path of the
+/// `txid` under the header's `tx_root`, and the path of the `wtxid` under
+/// `witness_root` at the same index (without the second the witnesses
+/// would be unauthenticated bytes).
+pub async fn tx_proof(State(n): S, Path(x): Path<String>) -> R<(Extension<Cache>, Json<Value>)> {
+    let txid = parse_hash(&x)?;
+    let Some(loc) = n.chain.tx_location(&txid).map_err(ise)? else {
+        return Err(ApiError::not_found(
+            "no confirmed transaction with this id (a transaction in the mempool has no proof)",
+        ));
+    };
+    let node = n.clone();
+    let v = tokio::task::spawn_blocking(move || -> R<(u64, Value)> {
+        let Some(block) = node.chain.block(&loc.block).map_err(ise)? else {
+            return Err(ApiError::not_in_this_mode());
+        };
+        let index = loc.index as usize;
+        if block.txs.get(index).map(Transaction::txid) != Some(txid) {
+            return Err(ise("the transaction index points at another transaction"));
+        }
+        let proof = qubiqoin_light::verify::prove_tx(&block, index)
+            .ok_or_else(|| ise("no inclusion proof could be built"))?;
+        let conf = (node.chain.tip().height() + 1).saturating_sub(loc.height);
+        Ok((
+            conf,
+            json!({
+                "txid": hex::encode(txid),
+                "height": proof.height,
+                "block": hex::encode(loc.block),
+                "index": proof.proof.index,
+                "tx": hex::encode(&proof.tx),
+                "proof": serde_json::to_value(&proof.proof).map_err(ise)?,
+                "witness": match &proof.witness {
+                    Some(w) => serde_json::to_value(w).map_err(ise)?,
+                    None => Value::Null,
+                },
+                "tx_root": hex::encode(block.header.tx_root),
+                "witness_root": hex::encode(block.header.witness_root),
+                "confirmations": conf,
+            }),
+        ))
+    })
+    .await
+    .map_err(ise)??;
+    Ok((Extension(Cache::by_depth(v.0)), Json(v.1)))
 }
 
 /// The error a rejected transaction is answered with: the rule that
@@ -750,16 +1041,24 @@ fn filter_json(n: &Node, hash: &Hash32) -> R<Option<Value>> {
     })))
 }
 
-pub async fn filter_one(State(n): S, Path(id): Path<String>) -> R<Json<Value>> {
-    let hash = block_hash_of(&*n.chain, &id)?;
-    filter_json(&n, &hash)?
-        .map(Json)
-        .ok_or_else(|| ApiError::not_found("no filter for that block"))
+/// `GET /v1/filter/{height|hash}`. A block's filter is fixed by its header
+/// (`filter_hash`), so the answer for a hash never changes.
+pub async fn filter_one(
+    State(n): S,
+    Path(id): Path<String>,
+    Query(q): Query<ExpectQ>,
+) -> R<(Extension<Cache>, Json<Value>)> {
+    let r = resolve_block(&*n.chain, &id, q.expect_hash.as_deref())?;
+    let v =
+        filter_json(&n, &r.hash)?.ok_or_else(|| ApiError::not_found("no filter for that block"))?;
+    let conf = confirmations_of(&n, v["height"].as_u64().unwrap_or(0), r.by_height);
+    Ok((Extension(block_cache(&r, true, conf)), Json(v)))
 }
 
 pub async fn filters(State(n): S, Query(q): Query<RangeQ>) -> R<Json<Value>> {
     let from = q.from.unwrap_or(0);
     let count = q.count.unwrap_or(500).min(500);
+    q.check(&*n.chain, from)?;
     let tip = n.chain.tip().height();
     let mut out = Vec::new();
     let mut h = from;
@@ -782,6 +1081,10 @@ pub async fn filters(State(n): S, Query(q): Query<RangeQ>) -> R<Json<Value>> {
 pub struct MmrQ {
     height: u64,
     tip: Option<u64>,
+    /// The hash the caller expects at `height`.
+    expect_hash: Option<String>,
+    /// The hash the caller expects at `tip`.
+    expect_tip_hash: Option<String>,
 }
 
 /// Proof that the block at `height` is in the MMR the header at `tip`
@@ -794,6 +1097,8 @@ pub async fn mmr_proof(State(n): S, Query(q): Query<MmrQ>) -> R<Json<Value>> {
             "that block is not committed by the header at that tip",
         ));
     }
+    expect_at(&*n.chain, q.height, q.expect_hash.as_deref())?;
+    expect_at(&*n.chain, tip, q.expect_tip_hash.as_deref())?;
     let chain = n.chain.clone();
     let height = q.height;
     let (proof, leaf, committing) = tokio::task::spawn_blocking(move || -> R<_> {
@@ -820,6 +1125,7 @@ pub async fn mmr_proof(State(n): S, Query(q): Query<MmrQ>) -> R<Json<Value>> {
         "root": hex::encode(committing.mmr_root),
         "leaf": hex::encode(node.to_bytes()),
         "block": hex::encode(leaf.hash()),
+        "tip_hash": hex::encode(committing.hash()),
         "proof": serde_json::to_value(&proof).map_err(ise)?,
     })))
 }
@@ -861,7 +1167,7 @@ pub async fn flyclient(State(n): S, Query(q): Query<FlyQ>) -> R<Json<Value>> {
                     .map_err(ise)?
                     .ok_or_else(|| ApiError::not_found("proof"))?;
                 samples.push(json!({
-                    "header": header,
+                    "header": header_fields(&header)?,
                     "proof": serde_json::to_value(&proof).map_err(ise)?,
                 }));
             }
@@ -871,14 +1177,19 @@ pub async fn flyclient(State(n): S, Query(q): Query<FlyQ>) -> R<Json<Value>> {
             .height()
             .saturating_sub(qubiqoin_core::difficulty::WINDOW as u64 + 10);
         for h in start..tip.height() {
-            recent.push(
-                chain
+            recent.push(header_fields(
+                &chain
                     .header_at(h)
                     .map_err(ise)?
                     .ok_or_else(|| ApiError::not_found("height"))?,
-            );
+            )?);
         }
-        Ok(json!({"tip": tip.header, "recent": recent, "samples": samples}))
+        Ok(json!({
+            "tip": header_fields(&tip.header)?,
+            "tip_hash": hex::encode(tip.hash),
+            "recent": recent,
+            "samples": samples,
+        }))
     })
     .await
     .map_err(ise)??;
@@ -946,20 +1257,40 @@ pub async fn address_txs(
     let (offset, limit) = q.resolve()?;
     let page = arch(n.chain.address_txs(&c, offset, limit))?;
     let tip = n.chain.tip().height();
-    let txs: Vec<Value> = page
-        .items
-        .iter()
-        .map(|e| {
-            json!({
-                "height": e.height,
-                "txid": hex::encode(e.txid),
-                "received": e.received,
-                "sent": e.sent,
-                "kind": if e.reward { "reward" } else { "tx" },
-                "confirmations": (tip + 1).saturating_sub(e.height),
-            })
-        })
-        .collect();
+    // The block of every entry: its hash and its time. Entries of one page
+    // often share blocks.
+    let mut blocks: HashMap<u64, (Option<String>, Option<u64>)> = HashMap::new();
+    let mut txs = Vec::with_capacity(page.items.len());
+    for e in &page.items {
+        let (block, time) = match blocks.get(&e.height) {
+            Some(b) => b.clone(),
+            None => {
+                let hash = n.chain.main_hash(e.height).map_err(ise)?;
+                let time = match &hash {
+                    Some(h) => n
+                        .chain
+                        .header_record(h)
+                        .map_err(ise)?
+                        .map(|r| r.header.timestamp),
+                    None => None,
+                };
+                let b = (hash.map(hex::encode), time);
+                blocks.insert(e.height, b.clone());
+                b
+            }
+        };
+        txs.push(json!({
+            "height": e.height,
+            "block": block,
+            // The timestamp of that block, Unix seconds.
+            "time": time,
+            "txid": hex::encode(e.txid),
+            "received": e.received,
+            "sent": e.sent,
+            "kind": if e.reward { "reward" } else { "tx" },
+            "confirmations": (tip + 1).saturating_sub(e.height),
+        }));
+    }
     Ok(Json(json!({"txs": txs, "next": cursor(page.next)})))
 }
 
@@ -1011,7 +1342,23 @@ pub fn band_bounds() -> Vec<u64> {
     v
 }
 
+/// How long an answer of `/v1/distribution` may be reused after the tip
+/// moved: it reads every balance.
+pub const DISTRIBUTION_REUSE: Duration = Duration::from_secs(30);
+
 pub async fn distribution(State(n): S) -> R<Json<Value>> {
+    let tip = n.chain.tip().hash;
+    if let Some((hash, at, v)) = n.distribution.lock().as_ref()
+        && (*hash == tip || at.elapsed() < DISTRIBUTION_REUSE)
+    {
+        return Ok(Json(v.clone()));
+    }
+    let v = distribution_value(&n).await?;
+    *n.distribution.lock() = Some((tip, std::time::Instant::now(), v.clone()));
+    Ok(Json(v))
+}
+
+async fn distribution_value(n: &Arc<Node>) -> R<Value> {
     let chain = n.chain.clone();
     let balances = tokio::task::spawn_blocking(move || chain.balances())
         .await
@@ -1041,12 +1388,13 @@ pub async fn distribution(State(n): S) -> R<Json<Value>> {
         })
         .collect();
     let s = n.chain.supply().map_err(ise)?;
-    Ok(Json(json!({
+    Ok(json!({
+        "height": s.height,
         "bands": out,
         "pool": s.pool,
         "unpaid_credits": s.unpaid_credits,
         "immature_rewards": s.immature_rewards,
-    })))
+    }))
 }
 
 // ---------------------------------------------------------------------------
@@ -1064,27 +1412,55 @@ pub fn parse_name(s: &str) -> R<Vec<u8>> {
     Ok(bare.as_bytes().to_vec())
 }
 
-/// The state of a name for the next block.
+/// The record of a name and its state for the next block.
+///
+/// States: `opening_soon` (names cannot be registered yet), `available`
+/// (never registered), `active`, `grace` (expired, and only its owner can
+/// renew it until `grace_end`), `expired` (the grace period is over: anyone
+/// can register the name again; the record shown is the last one).
+/// `registrable` says whether a REGISTER of the name would be accepted in
+/// the next block as far as the name's state goes.
 pub fn name_value(n: &Node, name: &[u8]) -> R<Value> {
     let p = n.chain.params();
     let next = n.chain.tip().height() + 1;
     let record = n.chain.name(name).map_err(ise)?;
-    let live = record.filter(|r| r.is_live(next, p.qid_grace));
     let display = String::from_utf8_lossy(name).into_owned();
     let fee = qubiqoin_core::names::name_fee_for_len(name.len());
-    let Some(r) = live else {
+    let open = next >= p.qid_open_height;
+    let Some(r) = record else {
         return Ok(json!({
             "name": display,
-            "state": if next < p.qid_open_height { "opening_soon" } else { "available" },
+            "state": if open { "available" } else { "opening_soon" },
+            "registrable": open,
             "owner": Value::Null,
             "target": Value::Null,
             "outpoint": Value::Null,
             "registered": Value::Null,
             "expiry": Value::Null,
+            "grace_end": Value::Null,
+            "updated_height": Value::Null,
             "fee_to_register": fee,
         }));
     };
-    let (owner, target) = match n.chain.utxo(&r.outpoint).map_err(ise)? {
+    let state = if r.is_active(next) {
+        "active"
+    } else if r.is_live(next, p.qid_grace) {
+        "grace"
+    } else {
+        "expired"
+    };
+    let utxo = n.chain.utxo(&r.outpoint).map_err(ise)?;
+    // The height of the block that holds the record's output: where the
+    // record was written last (by a registration, an update or a renewal).
+    let updated_height = match &utxo {
+        Some(u) => Some(u.height),
+        None => n
+            .chain
+            .tx_location(&r.outpoint.txid)
+            .map_err(ise)?
+            .map(|l| l.height),
+    };
+    let (owner, target) = match utxo {
         Some(Utxo {
             output: TxOut::Name {
                 commitment, target, ..
@@ -1098,16 +1474,18 @@ pub fn name_value(n: &Node, name: &[u8]) -> R<Value> {
     };
     Ok(json!({
         "name": display,
-        "state": if r.is_active(next) { "active" } else { "grace" },
+        "state": state,
+        "registrable": state == "expired" && open,
         "owner": owner,
         "target": target,
         "outpoint": crate::namemarket::format_outpoint(&r.outpoint),
         "registered": r.registered,
         "expiry": r.expiry,
+        "grace_end": r.expiry.saturating_add(p.qid_grace),
+        "updated_height": updated_height,
         "fee_to_register": fee,
     }))
 }
-
 pub async fn name_one(State(n): S, Path(name): Path<String>) -> R<Json<Value>> {
     Ok(Json(name_value(&n, &parse_name(&name)?)?))
 }
@@ -1128,12 +1506,24 @@ pub fn name_history_value(n: &Node, name: &[u8]) -> R<Vec<Value>> {
         .collect())
 }
 
-pub async fn name_history(State(n): S, Path(name): Path<String>) -> R<Json<Value>> {
+/// `GET /v1/name/{name}/history?limit=&cursor=`: newest first, a page at a
+/// time.
+pub async fn name_history(
+    State(n): S,
+    Path(name): Path<String>,
+    Query(q): Query<PageQ>,
+) -> R<Json<Value>> {
     let name = parse_name(&name)?;
-    let history = name_history_value(&n, &name)?;
+    let (offset, limit) = q.resolve()?;
+    let all = name_history_value(&n, &name)?;
+    let total = all.len();
+    let start = usize::try_from(offset).unwrap_or(usize::MAX).min(total);
+    let end = start.saturating_add(limit).min(total);
+    let page: Vec<Value> = all.into_iter().skip(start).take(end - start).collect();
     Ok(Json(json!({
         "name": String::from_utf8_lossy(&name),
-        "history": history,
+        "history": page,
+        "next": cursor((end < total).then_some(end as u64)),
     })))
 }
 
@@ -1288,9 +1678,31 @@ pub async fn mining_template(
         .map_err(mining_error)
 }
 
+/// A `u64` written as a decimal string (the form of the number rule: it
+/// can exceed 2^53) or as a JSON number (accepted from programs that write
+/// 64-bit integers exactly).
+pub fn u64_text_or_number<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
+    use serde::de::Error;
+    match Value::deserialize(d)? {
+        Value::Number(n) => n
+            .as_u64()
+            .ok_or_else(|| D::Error::custom("expected an unsigned 64-bit integer")),
+        Value::String(s)
+            if !s.is_empty() && s.len() <= 20 && s.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            s.parse().map_err(|_| D::Error::custom("out of range"))
+        }
+        _ => Err(D::Error::custom(
+            "expected an unsigned 64-bit integer as a decimal string or a number",
+        )),
+    }
+}
+
 #[derive(Deserialize)]
 pub struct SubmitReq {
+    #[serde(deserialize_with = "u64_text_or_number")]
     job_id: u64,
+    #[serde(deserialize_with = "u64_text_or_number")]
     nonce: u64,
 }
 
@@ -1371,16 +1783,30 @@ pub fn peers_value(n: &Node) -> Vec<Value> {
                 "user_agent": p.user_agent,
                 "capabilities": crate::node::cap_names(p.capabilities),
                 "connected_for": now_hour.saturating_sub(p.connected_since),
-                // The network layer's public view carries no latency (it
-                // would help match the two ends of a connection).
-                "latency_ms": Value::Null,
+                // The round trip of the last ping, rounded up to a multiple
+                // of 10 ms (an exact figure would help to match the two
+                // ends of a connection); null before the first pong.
+                "latency_ms": p.latency_ms,
             })
         })
         .collect()
 }
 
+/// `GET /v1/peers`: how many peers, and each of them without an address.
+/// A node in public mode (`--public-api`) gives the counts only.
 pub async fn peers(State(n): S) -> Json<Value> {
-    Json(json!({"peers": peers_value(&n)}))
+    let st = n.net.status();
+    let peers = if n.options.public_api {
+        Vec::new()
+    } else {
+        peers_value(&n)
+    };
+    Json(json!({
+        "count": st.inbound + st.outbound,
+        "inbound": st.inbound,
+        "outbound": st.outbound,
+        "peers": peers,
+    }))
 }
 
 #[derive(Deserialize)]

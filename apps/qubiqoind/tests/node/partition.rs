@@ -196,106 +196,111 @@ fn assert_healed(what: &str, r: &Healed) {
     );
 }
 
-/// (a) The minimal failing case of finding QBQ-N-1. A common chain of 8
-/// blocks; the lighter side mines 13 blocks so fast that its difficulty
-/// climbs from 200 to 3,605; the heavier side mines 77 blocks at the
-/// target pace (difficulty 200 each, 15,400 in all against the lighter
-/// side's 15,363). Every block of the heavier branch is below 1/16 of the
-/// lighter tip's difficulty (3,605 / 16 = 225), so the store refused to
-/// keep any of them and the lighter nodes stayed where they were, banning
-/// the peers that served the heavier chain. With 12 fast blocks (tip
-/// difficulty 2,750, 1/16 of it 171) the same partition healed.
+/// (a) The minimal failing case of finding QBQ-N-1, under the difficulty
+/// rule of section 8.4 (at most 3600/3540 more per block). A common chain
+/// of 8 blocks; the lighter side mines 160 blocks so fast that its
+/// difficulty climbs from 200 to 3,246; the heavier side mines 895 blocks
+/// at the target pace (difficulty 200 each, 179,000 in all against the
+/// lighter side's 178,888). Every block of the heavier branch is below 1/16
+/// of the lighter tip's difficulty (3,246 / 16 = 202), so the store refuses
+/// to keep any of them unasked: only the proof by headers brings the
+/// lighter nodes over (before the fix they stayed where they were, banning
+/// the peers that served the heavier chain). With 159 fast blocks (tip
+/// difficulty 3,191, 1/16 of it 199) the same partition heals without it.
+/// The numbers are those of the reference implementation (`tools/refimpl`).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_heavier_branch_of_much_lower_difficulty_is_adopted() {
     // The control: one block fewer on the lighter side always healed.
     let r = partition_case(&Case {
         common: 8,
-        light: 12,
-        light_fast: 12,
+        light: 159,
+        light_fast: 159,
         heavy: None,
         heavy_extra: 0,
         limit: 120,
     })
     .await;
-    assert_healed("12 fast blocks against the minimum", &r);
-    assert_eq!(r.light_tip_difficulty, 2_750);
+    assert_healed("159 fast blocks against the minimum", &r);
+    assert_eq!(r.light_tip_difficulty, 3_191);
+    assert_eq!(r.heavy_blocks, 879);
     assert_eq!(r.proven, 0, "no proof by headers was needed");
 
     // The minimal failing case.
     let r = partition_case(&Case {
         common: 8,
-        light: 13,
-        light_fast: 13,
-        heavy: Some(77),
+        light: 160,
+        light_fast: 160,
+        heavy: Some(895),
         heavy_extra: 0,
         limit: 120,
     })
     .await;
-    assert_healed("13 fast blocks against 77", &r);
-    assert_eq!(r.light_tip_difficulty, 3_605);
+    assert_healed("160 fast blocks against 895", &r);
+    assert_eq!(r.light_tip_difficulty, 3_246);
     assert!(
         r.light_tip_difficulty / 16 > 200,
         "every heavy block is 'cheap'"
     );
     assert!(r.proven >= 1, "the branch was admitted by its headers");
-    assert_eq!(r.reorg_depth, 13);
+    assert_eq!(r.reorg_depth, 160);
 }
 
-/// (b) Lighter side 13 own blocks, heavier side 600: all nodes converge on
-/// the heavier tip with identical state digests, and nobody is banned.
+/// (b) Lighter side 160 own blocks, heavier side 1,000: all nodes converge
+/// on the heavier tip with identical state digests, and nobody is banned.
 /// Twice: with the lighter side's difficulty far above the heavier side's
 /// (the shape of the Docker run, where the lighter tip stood at 86,375,519)
 /// and with both sides at the same difficulty.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn thirteen_blocks_against_six_hundred() {
+async fn a_hundred_and_sixty_blocks_against_a_thousand() {
     let r = partition_case(&Case {
         common: 8,
-        light: 13,
-        light_fast: 13,
-        heavy: Some(600),
+        light: 160,
+        light_fast: 160,
+        heavy: Some(1_000),
         heavy_extra: 0,
         limit: 300,
     })
     .await;
-    assert_healed("13 fast against 600", &r);
+    assert_healed("160 fast against 1,000", &r);
     assert!(r.light_tip_difficulty / 16 > 200, "{r:?}");
     assert!(r.proven >= 1, "the branch was admitted by its headers");
-    assert_eq!(r.tip_height, 608);
-    assert_eq!(r.reorg_depth, 13);
+    assert_eq!(r.tip_height, 1_008);
+    assert_eq!(r.reorg_depth, 160);
 
     let r = partition_case(&Case {
         common: 40,
-        light: 13,
+        light: 160,
         light_fast: 0,
-        heavy: Some(600),
+        heavy: Some(1_000),
         heavy_extra: 0,
         limit: 300,
     })
     .await;
-    assert_healed("13 against 600, equal difficulty", &r);
+    assert_healed("160 against 1,000, equal difficulty", &r);
     assert_eq!(r.proven, 0, "no proof by headers was needed");
-    assert_eq!(r.tip_height, 640);
-    assert_eq!(r.reorg_depth, 13);
+    assert_eq!(r.tip_height, 1_040);
+    assert_eq!(r.reorg_depth, 160);
 }
 
-/// (c) Lighter side 40 own blocks (the first 12 of them fast, so that its
-/// tip difficulty is far above the heavier side's), heavier side 1,200.
+/// (c) Lighter side 180 own blocks (the first 160 of them fast, so that its
+/// tip difficulty is far above the heavier side's, then 20 at the target
+/// pace), heavier side 1,250 (1,225 is the least that carries more work).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn forty_blocks_against_twelve_hundred() {
+async fn a_hundred_and_eighty_blocks_against_twelve_hundred_and_fifty() {
     let r = partition_case(&Case {
         common: 8,
-        light: 40,
-        light_fast: 12,
-        heavy: Some(1_200),
+        light: 180,
+        light_fast: 160,
+        heavy: Some(1_250),
         heavy_extra: 0,
         limit: 600,
     })
     .await;
-    assert_healed("40 against 1,200", &r);
+    assert_healed("180 against 1,250", &r);
     assert!(r.light_tip_difficulty / 16 > 200, "{r:?}");
     assert!(r.proven >= 1, "the branch was admitted by its headers");
-    assert_eq!(r.tip_height, 1_208);
-    assert_eq!(r.reorg_depth, 40);
+    assert_eq!(r.tip_height, 1_258);
+    assert_eq!(r.reorg_depth, 180);
 }
 
 /// (c, the launch gate) A reorganization deeper than 1,000 blocks: the
@@ -319,7 +324,7 @@ async fn a_reorganization_deeper_than_a_thousand_blocks() {
     assert_eq!(r.reorg_depth, 1_001);
 }
 /// (c, the launch gate) One reorganization that connects more than 1,000
-/// blocks. The lighter side's 24 fast blocks carry more work than 1,000
+/// blocks. The lighter side's 167 fast blocks carry more work than 1,016
 /// blocks of the heavier side, so a lighter node has to hold the whole
 /// heavier branch (more than two batches of hashes, proven by its headers)
 /// before it can switch, and then validates and connects it in one step.
@@ -327,17 +332,17 @@ async fn a_reorganization_deeper_than_a_thousand_blocks() {
 async fn one_reorganization_connects_more_than_a_thousand_blocks() {
     let r = partition_case(&Case {
         common: 8,
-        light: 24,
-        light_fast: 24,
+        light: 167,
+        light_fast: 167,
         heavy: None,
         heavy_extra: 25,
         limit: 600,
     })
     .await;
-    assert_healed("24 fast blocks against more than 1,000", &r);
+    assert_healed("167 fast blocks against more than 1,000", &r);
     assert!(r.heavy_blocks > 1_025, "{} heavy blocks", r.heavy_blocks);
     assert!(r.proven >= 1);
-    assert_eq!(r.reorg_depth, 24);
+    assert_eq!(r.reorg_depth, 167);
 }
 
 /// (d) The reverse timing: the sides meet while the heavier side is still
@@ -351,7 +356,7 @@ async fn the_sides_meet_while_the_heavier_one_is_still_mining() {
     connect(l2, l1);
     connect(h2, h1);
     wait_for("the sides to form", 30, || peers(l1) >= 1 && peers(h1) >= 1).await;
-    mine_paced(l1, 0, 14, Pace::Fast).await;
+    mine_paced(l1, 0, 161, Pace::Fast).await;
     wait_same("the light side", &[l1, l2]).await;
     let light = l1.node.chain.tip();
     assert!(light.header.difficulty / 16 > 200);
@@ -382,7 +387,7 @@ async fn the_sides_meet_while_the_heavier_one_is_still_mining() {
     assert!(h1.node.reorgs.lock().is_empty());
     assert!(h2.node.reorgs.lock().is_empty());
     for l in [l1, l2] {
-        assert!(l.node.reorgs.lock().iter().any(|r| r.depth == 14));
+        assert!(l.node.reorgs.lock().iter().any(|r| r.depth == 161));
         assert!(l.node.header_sync_stats().proven >= 1);
     }
     for n in nodes {
@@ -549,21 +554,22 @@ fn loopback(port: u16) -> SocketAddr {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_long_branch_without_more_work_is_not_stored() {
     // The victim and an honest peer on a chain whose tip difficulty is
-    // 3,605; the other chain has 60 blocks of difficulty 200 (12,000 of
-    // work against 15,363).
+    // 3,246 after 160 fast blocks; the other chain has 200 blocks of
+    // difficulty 200 (40,000 of work against 178,888).
     let nodes = nodes_with_common(3, 8).await;
     let (v, honest, other) = (&nodes[0], &nodes[1], &nodes[2]);
     connect(honest, v);
     wait_for("the honest peer", 30, || peers(v) >= 1).await;
-    mine_paced(v, 0, 13, Pace::Fast).await;
+    mine_paced(v, 0, 160, Pace::Fast).await;
     wait_same("the honest pair", &[v, honest]).await;
-    mine_paced(other, 1, 60, Pace::Target).await;
+    assert!(v.node.chain.tip().header.difficulty / 16 > 200);
+    mine_paced(other, 1, 200, Pace::Target).await;
     assert!(other.node.chain.tip().work < v.node.chain.tip().work);
     assert!(tip(other).0 > tip(v).0, "longer, but lighter");
     let cheap = chain_of(other);
     let before = (tip(v), digest(v));
 
-    // It announces a tip 47 blocks above the victim's and serves whatever
+    // It announces a tip 40 blocks above the victim's and serves whatever
     // it is asked for.
     let port = 42_495u16;
     let peer = ChainPeer::new(cheap.clone());
@@ -590,9 +596,9 @@ async fn a_long_branch_without_more_work_is_not_stored() {
     assert_eq!(stats.proven, 0);
     assert_eq!(stats.invalid, 0);
     // Each header was verified once, not once per question.
-    assert_eq!(stats.verified, 60);
+    assert_eq!(stats.verified, 200);
     // The bodies were asked for once at most (the first batch).
-    assert!(asked.blocks <= 60, "{asked:?}");
+    assert!(asked.blocks <= 200, "{asked:?}");
     // Nobody is banned for it: not the honest peer, and not this one, which
     // only answered questions.
     assert_eq!(v.node.net.status().bans, 0);
@@ -633,18 +639,23 @@ async fn a_long_branch_without_more_work_is_not_stored() {
 /// Headers that break a rule are invalid data: scored at once, locally.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn invalid_headers_are_penalised() {
+    // The victim's tip difficulty is more than 16 times the other chain's,
+    // so that chain's blocks are declined and its headers asked for; the
+    // other chain is longer and its honest headers carry less work.
     let nodes = nodes_with_common(2, 8).await;
     let (v, other) = (&nodes[0], &nodes[1]);
-    mine_paced(v, 0, 13, Pace::Fast).await;
-    mine_paced(other, 1, 40, Pace::Target).await;
+    mine_paced(v, 0, 160, Pace::Fast).await;
+    assert!(v.node.chain.tip().header.difficulty / 16 > 200);
+    mine_paced(other, 1, 200, Pace::Target).await;
     let mut cheap = chain_of(other);
+    assert_eq!(cheap.len(), 208);
     // The last ten headers claim sixteen times the work they did.
-    for b in cheap.iter_mut().skip(38) {
+    for b in cheap.iter_mut().skip(198) {
         b.header.difficulty *= 16;
     }
     let peer = ChainPeer::new(cheap.clone());
     let port = 42_497u16;
-    let client = RawClient::ready_at(v.p2p_addr.unwrap(), port, 48, cheap[47].hash()).await;
+    let client = RawClient::ready_at(v.p2p_addr.unwrap(), port, 208, cheap[207].hash()).await;
     let serving = tokio::spawn(peer.serve(client));
     wait_for("the ban for invalid headers", 60, || {
         v.node.net.is_banned(loopback(port))
@@ -652,7 +663,7 @@ async fn invalid_headers_are_penalised() {
     .await;
     assert_eq!(v.node.header_sync_stats().invalid, 1);
     assert_eq!(v.node.header_sync_stats().proven, 0);
-    assert_eq!(tip(v).0, 21);
+    assert_eq!(tip(v).0, 168);
     serving.abort();
     for n in nodes {
         n.stop().await;

@@ -26,8 +26,10 @@
 #![forbid(unsafe_code)]
 
 pub mod api;
+pub mod cache;
 pub mod chain;
 pub mod cli;
+pub mod geo;
 pub mod guard;
 pub mod headersync;
 pub mod health;
@@ -38,6 +40,7 @@ pub mod namemarket;
 pub mod netmap;
 pub mod node;
 pub mod portmap;
+pub mod powgate;
 pub mod reach;
 pub mod rest;
 pub mod rpc;

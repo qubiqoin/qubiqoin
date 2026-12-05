@@ -61,6 +61,18 @@ pub struct NodeConfig {
     /// networks only.
     pub allow_private_peers: bool,
     pub api: ApiAccess,
+    /// Serve the public API only (`--public-api`): see
+    /// `crate::api::PUBLIC_MODE_DISABLED`. Turns routes off; opens and
+    /// binds nothing.
+    pub public_api: bool,
+    /// Reverse proxies on other machines whose `X-Real-IP` names the
+    /// client (`--trusted-proxy`). This machine always is one.
+    pub trusted_proxies: Vec<std::net::IpAddr>,
+    /// A table of address ranges by country for the network map
+    /// (`--geo-db`, see `crate::geo`).
+    pub geo_db: Option<PathBuf>,
+    /// The credit the source of that table asks for (`--geo-attribution`).
+    pub geo_attribution: Option<String>,
     pub options: NodeOptions,
     /// The network layer's intervals; `None` for the protocol's.
     pub p2p_timing: Option<Timing>,
@@ -83,6 +95,10 @@ impl NodeConfig {
             reach: false,
             allow_private_peers: false,
             api: ApiAccess::default(),
+            public_api: false,
+            trusted_proxies: Vec::new(),
+            geo_db: None,
+            geo_attribution: None,
             options: NodeOptions::default(),
             p2p_timing: None,
         }
@@ -105,6 +121,10 @@ pub enum StartError {
     DataDir(String),
     #[error("chain store: {0}")]
     Store(String),
+    #[error("the chain parameters of {0} are not a valid QUBIQOIN network: {1}")]
+    Params(&'static str, String),
+    #[error("--geo-db {0}: {1}")]
+    GeoDb(String, crate::geo::GeoError),
     #[error("cannot listen for the API on {0}: {1}")]
     BindApi(SocketAddr, std::io::Error),
     #[error("network: {0}")]
@@ -117,6 +137,11 @@ pub fn check_config(cfg: &NodeConfig) -> Result<(), StartError> {
     if !p.is_launched() {
         return Err(StartError::NotLaunched(p.name));
     }
+    // The parameters themselves (specification section 2: an initial
+    // difficulty below the minimum is not a QUBIQOIN network). Consensus
+    // checks this for every header; a node says so before it opens anything.
+    p.validate()
+        .map_err(|e| StartError::Params(p.name, e.to_string()))?;
     if cfg.allow_private_peers && cfg.network != Network::Devnet {
         return Err(StartError::PrivatePeersOutsideDevnet);
     }
@@ -197,7 +222,23 @@ pub async fn start(cfg: NodeConfig) -> Result<Running, StartError> {
     let params = cfg.network.params();
     let mut options = cfg.options.clone();
     options.capabilities = capabilities(&cfg);
-    options.reach = cfg.reach;
+    options.reach = cfg.reach && !cfg.public_api;
+    options.public_api = cfg.public_api;
+    options.trusted_proxies = cfg.trusted_proxies.clone();
+    if let Some(path) = &cfg.geo_db {
+        let path = path.clone();
+        let shown = path.display().to_string();
+        let db = tokio::task::spawn_blocking(move || crate::geo::GeoDb::load(&path))
+            .await
+            .map_err(|e| StartError::DataDir(e.to_string()))?
+            .map_err(|e| StartError::GeoDb(shown, e))?;
+        tracing::info!(
+            ranges = db.len(),
+            "countries for the network map loaded; nothing finer than a country is derived from an address"
+        );
+        options.geo = Some(Arc::new(db));
+        options.geo_attribution = cfg.geo_attribution.clone();
+    }
     options.seeds = if cfg.no_seeds {
         Vec::new()
     } else {
@@ -288,6 +329,9 @@ pub async fn start(cfg: NodeConfig) -> Result<Running, StartError> {
     };
     if let Some(t) = cfg.p2p_timing.clone() {
         net_cfg.timing = t;
+    }
+    if let Some(db) = options.geo.clone() {
+        net_cfg.locator = Some(qubiqoin_p2p::Locator(Arc::new(move |ip| db.country(ip))));
     }
     let (handler, slot) = NodeHandler::new(chain.clone());
     let net = qubiqoin_p2p::start(net_cfg, handler).await?;

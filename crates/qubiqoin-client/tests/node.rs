@@ -235,7 +235,7 @@ fn light_run(url: &str, payout_height: u64) -> LightRun {
 
 fn tamper_case(kind: Tamper, node_api: u16, honest_url: &str) -> TamperCase {
     // The tampering node alone.
-    let proxy = TamperProxy::start(PROXY, node_api, kind);
+    let proxy = TamperProxy::start(devnet::port(A_P2P, PROXY), node_api, kind);
     let alone = NodeSource::remote(NET, &[proxy.url()]).expect("source");
     alone.refresh().expect("refresh");
     let mut wallet = test_wallet(1);
@@ -266,9 +266,12 @@ fn tamper_case(kind: Tamper, node_api: u16, honest_url: &str) -> TamperCase {
 }
 
 fn run() -> Story {
+    // The ports, moved when `QUBIQOIN_TEST_PORT_BASE` is set (`devnet::port`).
+    let [a_p2p, a_api, b_p2p, b_api, proxy_port] =
+        [A_P2P, A_API, B_P2P, B_API, PROXY].map(|p| devnet::port(A_P2P, p));
     let work = work_dir("client-node");
-    let mut a = Node::start_mode(&work, "node-a", A_P2P, A_API, &[], "archive");
-    let mut b = Node::start(&work, "node-b", B_P2P, B_API, &[A_P2P]);
+    let mut a = Node::start_mode(&work, "node-a", a_p2p, a_api, &[], "archive");
+    let mut b = Node::start(&work, "node-b", b_p2p, b_api, &[a_p2p]);
 
     let mut wallet = test_wallet(1);
     let mining_address = wallet.mining_address().expect("mining address").encode();
@@ -399,7 +402,7 @@ fn run() -> Story {
         Tamper::Payouts,
     ]
     .into_iter()
-    .map(|kind| tamper_case(kind, A_API, &b.url()))
+    .map(|kind| tamper_case(kind, a_api, &b.url()))
     .collect();
 
     let final_height = a.height();
@@ -409,7 +412,7 @@ fn run() -> Story {
         ("node-a".to_string(), a.stop()),
     ];
     std::thread::sleep(Duration::from_millis(300));
-    let ports_closed = ![A_P2P, A_API, B_P2P, B_API, PROXY]
+    let ports_closed = ![a_p2p, a_api, b_p2p, b_api, proxy_port]
         .into_iter()
         .any(port_is_open);
 

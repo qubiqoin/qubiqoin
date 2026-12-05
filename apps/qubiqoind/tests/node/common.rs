@@ -6,7 +6,7 @@
 #![allow(dead_code)]
 
 use qubiqoin_core::consensus::Utxo;
-use qubiqoin_core::names::commit_hash;
+use qubiqoin_core::names::registration_commit_hash;
 use qubiqoin_core::testutil::{MemChain, SpendInput, TestWallet, build_signed_tx, wallet};
 use qubiqoin_core::tx::{NameOp, TxOut};
 use qubiqoin_core::{Block, Hash32, Network, OutPoint, Transaction};
@@ -369,7 +369,7 @@ fn build_fix() -> Fix {
     let commit_out = TxOut::NameCommit {
         value: NAME_VALUE,
         commitment: me,
-        commit_hash: commit_hash(NAME, &NAME_SALT, &me),
+        commit_hash: registration_commit_hash(NAME, &NAME_SALT, &me, &w(1).commitment(), &me),
     };
     let commit = Plan {
         inputs: vec![reward(3)],
@@ -423,7 +423,13 @@ fn build_fix() -> Fix {
     let commit2_out = TxOut::NameCommit {
         value: NAME_VALUE,
         commitment: me,
-        commit_hash: commit_hash(NAME, &NAME_SALT2, &w(1).commitment()),
+        commit_hash: registration_commit_hash(
+            NAME,
+            &NAME_SALT2,
+            &w(1).commitment(),
+            &w(2).commitment(),
+            &me,
+        ),
     };
     let commit2 = Plan {
         inputs: vec![reward(6)],

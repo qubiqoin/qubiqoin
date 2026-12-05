@@ -9,10 +9,14 @@
 //! and nothing an address can be computed from: a node is named by a hash
 //! of its node identifier, and times are rounded to the hour.
 //!
-//! `country`, `lat` and `lon` are always `null`: this node holds no
-//! geolocation database, and looking a peer's address up anywhere would
-//! disclose it. An observer that wants a geographic map must bring its own
-//! data for the nodes it is itself connected to.
+//! The `country`, `lat` and `lon` of an observed node are always `null`.
+//! Geography leaves the node only in aggregate: when the operator gave this
+//! node a table of address ranges by country (`--geo-db`, see
+//! [`crate::geo`]), `countries` lists how many observed nodes are in each
+//! country, with the approximate centre of that country in whole degrees.
+//! No count is tied to a node of `nodes`. Nothing finer than the country is
+//! derived from an address, the lookup is made inside the network layer,
+//! and no service is ever asked about an address (that would disclose it).
 
 use crate::node::Node;
 use axum::body::Bytes;
@@ -58,6 +62,7 @@ pub fn state_of(s: MapState) -> &'static str {
     }
 }
 
+/// One observed node. Its `country` is never part of it: see [`countries`].
 pub fn observation_json(o: &MapObservation) -> Value {
     json!({
         "id": o.node,
@@ -72,9 +77,36 @@ pub fn observation_json(o: &MapObservation) -> Value {
     })
 }
 
+/// How many of `all` are in each country: `{country, lat, lon, nodes}`,
+/// most nodes first, then by code. `lat`/`lon` are the centre of the
+/// country in whole degrees (`null` for a code without a known centre).
+/// Nodes whose country is not known are not counted.
+pub fn countries(all: &[MapObservation]) -> Vec<Value> {
+    let mut by: std::collections::BTreeMap<[u8; 2], u64> = std::collections::BTreeMap::new();
+    for c in all.iter().filter_map(|o| o.country) {
+        *by.entry(c).or_default() += 1;
+    }
+    let mut v: Vec<([u8; 2], u64)> = by.into_iter().collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    v.into_iter()
+        .filter_map(|(code, nodes)| {
+            let name = std::str::from_utf8(&code).ok()?.to_string();
+            let place = crate::geo::centroid(&code);
+            Some(json!({
+                "country": name,
+                "lat": place.map(|p| p.0),
+                "lon": place.map(|p| p.1),
+                "nodes": nodes,
+            }))
+        })
+        .collect()
+}
+
 pub fn build(node: &Node) -> Value {
     let mut all = node.net.network_map();
     let total = all.len();
+    let geo = node.options.geo.is_some();
+    let by_country = if geo { countries(&all) } else { Vec::new() };
     all.truncate(MAX_NODES);
     let nodes: Vec<Value> = all.iter().map(observation_json).collect();
     json!({
@@ -84,6 +116,11 @@ pub fn build(node: &Node) -> Value {
         "observer": "What one node observes from its own connections and the signed node records it holds. It is not a census of the network, and it contains no address.",
         "nodes": nodes,
         "nodes_total": total,
+        // Whether this node counts nodes by country at all, and the credit
+        // the source of the country data asks for.
+        "geography": if geo { "country" } else { "none" },
+        "geography_attribution": node.options.geo_attribution,
+        "countries": by_country,
     })
 }
 
@@ -156,6 +193,7 @@ mod tests {
             user_agent: Some("qubiqoind/0.1.0".into()),
             state: MapState::Connected,
             last_seen: 1_796_342_400,
+            country: None,
         };
         let v = observation_json(&o);
         let keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
@@ -174,5 +212,46 @@ mod tests {
             ]
         );
         assert!(v["country"].is_null() && v["lat"].is_null() && v["lon"].is_null());
+        // A node whose country is known: still nothing of it in the entry.
+        let placed = MapObservation {
+            country: Some(*b"DE"),
+            ..o.clone()
+        };
+        assert_eq!(observation_json(&placed), v);
+    }
+
+    #[test]
+    fn countries_are_counts_tied_to_no_node() {
+        let o = |id: &str, country: Option<[u8; 2]>| MapObservation {
+            node: id.into(),
+            kind: qubiqoin_p2p::NodeKind::Full,
+            capabilities: Capabilities::FULL,
+            user_agent: None,
+            state: MapState::Connected,
+            last_seen: 0,
+            country,
+        };
+        let all = [
+            o("a", Some(*b"JP")),
+            o("b", Some(*b"DE")),
+            o("c", None),
+            o("d", Some(*b"DE")),
+            o("e", Some(*b"QQ")),
+        ];
+        let c = countries(&all);
+        assert_eq!(
+            serde_json::Value::Array(c.clone()),
+            json!([
+                {"country": "DE", "lat": 51, "lon": 10, "nodes": 2},
+                {"country": "JP", "lat": 36, "lon": 138, "nodes": 1},
+                {"country": "QQ", "lat": null, "lon": null, "nodes": 1},
+            ])
+        );
+        for e in &c {
+            let mut keys: Vec<&str> = e.as_object().unwrap().keys().map(String::as_str).collect();
+            keys.sort();
+            assert_eq!(keys, ["country", "lat", "lon", "nodes"]);
+        }
+        assert!(countries(&[o("c", None)]).is_empty());
     }
 }

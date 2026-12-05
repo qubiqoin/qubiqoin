@@ -37,6 +37,12 @@ pub const REORG_DEGRADED_DEPTH: u64 = 3;
 pub const HASHRATE_DROP_DEGRADED_PPM: i64 = -500_000;
 /// Blocks over which the hash rate is estimated.
 pub const HASHRATE_WINDOW: usize = 60;
+/// Block intervals the average block time must cover before it is judged.
+/// Fewer say too little: with exponential block times the average of 20
+/// intervals is outside half to double the target about once in 2,000.
+pub const BLOCK_TIME_MIN_INTERVALS: usize = 20;
+/// Blocks a chain must have before the concentration of work is judged.
+pub const CONCENTRATION_MIN_BLOCKS: u64 = 20;
 
 pub fn thresholds() -> Value {
     json!({
@@ -50,6 +56,9 @@ pub fn thresholds() -> Value {
         "hashrate_change_24h_degraded_ppm": HASHRATE_DROP_DEGRADED_PPM,
         "concentration_window_blocks": CONCENTRATION_WINDOW,
         "hashrate_window_blocks": HASHRATE_WINDOW,
+        "block_time_window_blocks": crate::stats::BLOCK_TIME_WINDOW,
+        "block_time_min_intervals": BLOCK_TIME_MIN_INTERVALS,
+        "concentration_min_blocks": CONCENTRATION_MIN_BLOCKS,
         "peers_min": 1,
     })
 }
@@ -58,7 +67,9 @@ pub fn thresholds() -> Value {
 #[derive(Clone, Debug, Default)]
 pub struct Indicators {
     pub blocks: u64,
-    pub block_time_avg: f64,
+    /// The average block time and the intervals it is over (see
+    /// `Stats::block_time`); `None` below height 2.
+    pub block_time: Option<(f64, usize)>,
     pub hashrate_change_24h_ppm: Option<i64>,
     pub top1_share_ppm: u64,
     pub top3_share_ppm: u64,
@@ -72,20 +83,25 @@ pub struct Indicators {
 pub fn status_of(i: &Indicators) -> (&'static str, Vec<String>) {
     let mut warning = Vec::new();
     let mut degraded = Vec::new();
-    // The first blocks of a chain say nothing about its rhythm.
-    if i.blocks >= 20 {
-        if i.block_time_avg > BLOCK_TIME_MAX {
+    // The rhythm of the chain is judged from the time between mined blocks
+    // (never the wait from the genesis timestamp to block 1), and only once
+    // enough intervals exist.
+    if let Some((avg, intervals)) = i.block_time
+        && intervals >= BLOCK_TIME_MIN_INTERVALS
+    {
+        if avg > BLOCK_TIME_MAX {
             degraded.push(format!(
-                "blocks arrive every {:.0} s on average, above {BLOCK_TIME_MAX:.0} s",
-                i.block_time_avg
+                "the last {intervals} blocks arrived {avg:.0} s apart on average, above {BLOCK_TIME_MAX:.0} s"
             ));
         }
-        if i.block_time_avg < BLOCK_TIME_MIN {
+        if avg < BLOCK_TIME_MIN {
             degraded.push(format!(
-                "blocks arrive every {:.0} s on average, below {BLOCK_TIME_MIN:.0} s",
-                i.block_time_avg
+                "the last {intervals} blocks arrived {avg:.0} s apart on average, below {BLOCK_TIME_MIN:.0} s"
             ));
         }
+    }
+    // The first blocks of a chain say nothing about who mines it.
+    if i.blocks >= CONCENTRATION_MIN_BLOCKS {
         if i.top1_share_ppm >= TOP1_WARNING_PPM {
             warning.push(format!(
                 "one payout address was credited with {} ppm of the work of the last {CONCENTRATION_WINDOW} blocks",
@@ -147,9 +163,10 @@ pub fn health_value(n: &Node) -> R<Value> {
     let earlier = s.hashrate_at(HASHRATE_WINDOW, DAY_WINDOW as usize);
     let change = (blocks > DAY_WINDOW + HASHRATE_WINDOW as u64 && earlier > 0.0).then(|| {
         let c = (hashrate - earlier) / earlier * 1_000_000.0;
-        c.clamp(i64::MIN as f64, i64::MAX as f64) as i64
+        // Kept inside what every JSON reader holds exactly.
+        c.clamp(-1e15, 1e15) as i64
     });
-    let block_time_avg = s.block_time_avg(crate::stats::BLOCK_TIME_WINDOW);
+    let block_time = s.block_time(crate::stats::BLOCK_TIME_WINDOW);
     let (by, total) = s.credited_work(CONCENTRATION_WINDOW);
     drop(s);
     let mut work: Vec<u128> = by.into_values().collect();
@@ -174,19 +191,19 @@ pub fn health_value(n: &Node) -> R<Value> {
         *versions.entry(v).or_default() += 1;
     }
     let st = n.net.status();
-    // A seed is a name that resolves to ordinary nodes. This node does not
-    // know which of its peers came from which seed (the network layer keeps
-    // addresses to itself), so the state is what the configuration says.
-    let seeds: Vec<Value> = n
-        .options
-        .seeds
-        .iter()
-        .map(|s| json!({"seed": s, "state": "configured"}))
-        .collect();
+    // Seeds in numbers and one state. The configuration is never echoed: a
+    // seed can be configured by address, and no answer of this node holds
+    // an address.
+    let seeds = seeds_value(
+        st.seeds_configured,
+        st.seeds_resolving,
+        st.counters.seed_resolutions,
+        st.counters.seed_answers,
+    );
 
     let indicators = Indicators {
         blocks,
-        block_time_avg,
+        block_time,
         hashrate_change_24h_ppm: change,
         top1_share_ppm: top1,
         top3_share_ppm: top3,
@@ -199,19 +216,48 @@ pub fn health_value(n: &Node) -> R<Value> {
         "height": blocks,
         "hashrate": hashrate,
         "hashrate_change_24h_ppm": change,
-        "block_time_avg": block_time_avg,
+        // Null below height 2. Over `block_time_window` intervals between
+        // mined blocks; judged from `block_time_min_intervals` on.
+        "block_time_avg": block_time.map(|b| b.0),
+        "block_time_window": block_time.map_or(0, |b| b.1),
         "top1_share_ppm": top1,
         "top3_share_ppm": top3,
         "reorgs_24h": {"count": reorg_count, "max_depth": reorg_max},
         "nodes_observed": map.len(),
         "versions": versions,
         "seeds": seeds,
-        "seed_resolutions": st.counters.seed_resolutions,
         "peers": st.outbound + st.inbound,
         "status": status,
         "reasons": reasons,
         "thresholds": thresholds(),
     }))
+}
+
+/// The DNS seeds as `/v1/health` shows them: counts and a state.
+///
+/// * `none`: no seed is configured (`--no-seeds`, or a network without);
+/// * `not_asked`: configured, and this node has had no reason to ask yet;
+/// * `resolving`: being asked now, with no answer so far;
+/// * `answering`: at least one question was answered with addresses;
+/// * `not_answering`: asked, and no question was ever answered.
+pub fn seeds_value(configured: usize, resolving: bool, resolutions: u64, answers: u64) -> Value {
+    let state = if configured == 0 {
+        "none"
+    } else if answers > 0 {
+        "answering"
+    } else if resolving {
+        "resolving"
+    } else if resolutions == 0 {
+        "not_asked"
+    } else {
+        "not_answering"
+    };
+    json!({
+        "configured": configured,
+        "state": state,
+        "resolutions": resolutions,
+        "answers": answers,
+    })
 }
 
 pub async fn health(State(n): State<Arc<Node>>) -> R<Json<Value>> {
@@ -228,7 +274,7 @@ mod tests {
     fn healthy() -> Indicators {
         Indicators {
             blocks: 5_000,
-            block_time_avg: 61.0,
+            block_time: Some((61.0, 90)),
             hashrate_change_24h_ppm: Some(20_000),
             top1_share_ppm: 120_000,
             top3_share_ppm: 300_000,
@@ -248,14 +294,14 @@ mod tests {
         let cases: Vec<(Indicators, &str)> = vec![
             (
                 Indicators {
-                    block_time_avg: 130.0,
+                    block_time: Some((130.0, 90)),
                     ..healthy()
                 },
                 "degraded",
             ),
             (
                 Indicators {
-                    block_time_avg: 20.0,
+                    block_time: Some((20.0, 90)),
                     ..healthy()
                 },
                 "degraded",
@@ -329,12 +375,58 @@ mod tests {
     fn a_young_chain_is_not_judged_by_its_first_blocks() {
         let i = Indicators {
             blocks: 5,
-            block_time_avg: 1.0,
+            block_time: Some((1.0, 4)),
             top1_share_ppm: 1_000_000,
             top3_share_ppm: 1_000_000,
             ..healthy()
         };
         assert_eq!(status_of(&i).0, "ok");
+    }
+
+    /// The finding of the website run: a block time is judged only from
+    /// enough intervals between mined blocks, and the reason names them.
+    #[test]
+    fn the_block_time_is_judged_from_enough_intervals_and_says_how_many() {
+        for (block_time, want) in [
+            (None, "ok"),
+            (Some((1_845.0, BLOCK_TIME_MIN_INTERVALS - 1)), "ok"),
+            (Some((1_845.0, BLOCK_TIME_MIN_INTERVALS)), "degraded"),
+            (Some((119.0, 90)), "ok"),
+            (Some((31.0, 90)), "ok"),
+        ] {
+            let i = Indicators {
+                block_time,
+                ..healthy()
+            };
+            assert_eq!(status_of(&i).0, want, "{block_time:?}");
+        }
+        let (_, reasons) = status_of(&Indicators {
+            block_time: Some((130.4, 57)),
+            ..healthy()
+        });
+        assert_eq!(
+            reasons,
+            ["the last 57 blocks arrived 130 s apart on average, above 120 s"]
+        );
+    }
+
+    #[test]
+    fn seeds_are_counts_and_a_state_never_names() {
+        let state = |c, r, n, a| {
+            seeds_value(c, r, n, a)["state"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+        assert_eq!(state(0, false, 0, 0), "none");
+        assert_eq!(state(2, false, 0, 0), "not_asked");
+        assert_eq!(state(2, true, 0, 0), "resolving");
+        assert_eq!(state(2, false, 4, 0), "not_answering");
+        assert_eq!(state(2, true, 4, 1), "answering");
+        let v = seeds_value(2, false, 4, 1);
+        let mut keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort();
+        assert_eq!(keys, ["answers", "configured", "resolutions", "state"]);
     }
 
     #[test]

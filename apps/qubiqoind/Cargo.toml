@@ -22,6 +22,9 @@ qubiqoin-pow.workspace = true
 qubiqoin-core.workspace = true
 qubiqoin-p2p.workspace = true
 qubiqoin-store.workspace = true
+# The transaction inclusion proof served by GET /v1/txproof is built by the
+# light client's own code, so the two cannot drift apart.
+qubiqoin-light.workspace = true
 anyhow.workspace = true
 thiserror.workspace = true
 serde.workspace = true

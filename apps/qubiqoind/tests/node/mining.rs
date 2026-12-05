@@ -97,6 +97,11 @@ async fn template_and_submit_produce_a_share_and_a_block() {
         "share_difficulty",
         "epoch",
         "seed",
+        // What the template builds on and carries, and how old it is.
+        "prev",
+        "txs",
+        "age_ms",
+        "max_age_ms",
     ];
     want.sort();
     assert_eq!(keys, want);

@@ -20,8 +20,13 @@
 //! # Where the trait and the node API do not fit
 //!
 //! * `Source::tx_proof`: the node has no route that serves a transaction
-//!   with its Merkle inclusion proof. The default (unavailable) is used, and
-//!   the light client falls back to fetching the whole block.
+//!   with its Merkle inclusion proof. The proof is built here instead: the
+//!   node is asked which block holds the transaction (`GET /v1/tx/{txid}`,
+//!   a claim), that block is fetched, and the proof is computed from it.
+//!   The light client checks the proof against the verified header, so a
+//!   wrong block or a wrong height proves nothing. This is what lets the
+//!   light client follow the history of a name record back to its
+//!   registration and derive its expiry instead of believing it.
 //! * `Source::name`: the client needs the height of the block that holds
 //!   the record's output. `GET /v1/name/{name}` does not state it; it is
 //!   taken from `GET /v1/utxo/{txid}/{index}` (a second request).
@@ -32,10 +37,10 @@ use crate::error::ClientError;
 use crate::http::NodeClient;
 use qubiqoin_core::mmr::MmrProof;
 use qubiqoin_core::reward::Payout;
-use qubiqoin_core::types::BlockHeader;
+use qubiqoin_core::types::{Block, BlockHeader};
 use qubiqoin_core::{Hash32, Network};
 use qubiqoin_light::source::{NameClaim, Source, TipClaim};
-use qubiqoin_light::{FlyProof, LightError};
+use qubiqoin_light::{FlyProof, LightError, TxProof};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -222,6 +227,32 @@ impl Source for HttpSource {
         }
         .map_err(light)?;
         raw.ok_or_else(|| unavailable(format!("the node has no block for height {height}")))
+    }
+
+    fn tx_proof(&self, txid: &Hash32) -> Result<TxProof, LightError> {
+        self.usable()?;
+        // Where the transaction is, is the node's word; what proves it is
+        // the block, which the light client checks against its header.
+        let Some(height) = self
+            .client
+            .tx(txid)
+            .map_err(light)?
+            .and_then(|info| info.height)
+        else {
+            return Err(unavailable(
+                "the node knows no confirmed transaction with this id",
+            ));
+        };
+        let raw = self.block(height)?;
+        let block = Block::from_bytes(&raw)
+            .map_err(|_| LightError::Invalid(format!("block {height}: does not decode")))?;
+        let Some(index) = block.txs.iter().position(|tx| tx.txid() == *txid) else {
+            return Err(unavailable(format!(
+                "block {height} does not contain the transaction"
+            )));
+        };
+        qubiqoin_light::verify::prove_tx(&block, index)
+            .ok_or_else(|| unavailable("no inclusion proof could be built"))
     }
 
     fn payouts(&self, height: u64) -> Result<Vec<Payout>, LightError> {

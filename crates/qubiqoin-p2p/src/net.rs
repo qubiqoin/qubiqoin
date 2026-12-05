@@ -1655,6 +1655,8 @@ impl Inner {
             bans: st.bans.len(),
             listening: self.local_addr.is_some() && !self.is_shutdown(),
             advertised_endpoints: st.own_record.as_ref().map_or(0, |r| r.endpoints.len()),
+            seeds_configured: self.cfg.network.dns_seeds.len(),
+            seeds_resolving: st.resolving_seeds,
             counters: st.counters,
         }
     }
@@ -1678,6 +1680,7 @@ impl Inner {
                     user_agent: display_agent(&h.user_agent),
                     height: h.height,
                     connected_since: round_to_hour(p.since),
+                    latency_ms: p.rtt.map(crate::api::public_latency_ms),
                 })
             })
             .collect();
@@ -1723,6 +1726,11 @@ impl Inner {
             |id: &NodeId| hex::encode(&qubiqoin_crypto::hash::tagged(tags::MAP_NODE, id)[..16]);
         let mut seen: HashMap<NodeId, MapObservation> = HashMap::new();
         let now = unix_now();
+        // The country and nothing else: the address stays in this function.
+        let locate = |ip: IpAddr| -> Option<[u8; 2]> {
+            let l = self.cfg.locator.as_ref()?;
+            (l.0)(ip.to_canonical()).filter(|c| c.iter().all(u8::is_ascii_uppercase))
+        };
         for p in st.peers.values().filter(|p| p.public()) {
             let (Some(id), Some(h)) = (p.node_id, p.hello.as_ref()) else {
                 continue;
@@ -1736,6 +1744,7 @@ impl Inner {
                     user_agent: Some(display_agent(&h.user_agent)),
                     state: MapState::Connected,
                     last_seen: round_to_hour(now),
+                    country: locate(p.addr.ip()),
                 },
             );
         }
@@ -1757,6 +1766,7 @@ impl Inner {
                         MapState::Stale
                     },
                     last_seen: round_to_hour(e.last_seen.max(e.learned)),
+                    country: e.record.endpoints.first().and_then(|a| locate(a.ip())),
                 },
             );
         }

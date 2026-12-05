@@ -81,6 +81,28 @@ pub struct Args {
         value_delimiter = ','
     )]
     pub api_origins: Vec<String>,
+    /// Serve the public API only, for a node behind a public reverse proxy: no mining
+    /// template and no work submission, no list of peers (counts only), nothing about this
+    /// computer. Turns routes off; opens and binds nothing.
+    #[arg(long)]
+    pub public_api: bool,
+    /// Address of a reverse proxy on another machine whose X-Real-IP header names the
+    /// client, repeatable. A proxy on this computer is always trusted; from anyone else the
+    /// header is ignored.
+    #[arg(
+        long = "trusted-proxy",
+        env = "QUBIQOIN_TRUSTED_PROXIES",
+        value_delimiter = ','
+    )]
+    pub trusted_proxies: Vec<std::net::IpAddr>,
+    /// A file of address ranges by country (first,last,country per line) for the network
+    /// map. With it the map shows the country of a node and the centre of that country,
+    /// never anything finer. Without it the map has no geography.
+    #[arg(long, env = "QUBIQOIN_GEO_DB")]
+    pub geo_db: Option<PathBuf>,
+    /// The credit the source of the --geo-db file asks for; shown with the network map.
+    #[arg(long, env = "QUBIQOIN_GEO_ATTRIBUTION")]
+    pub geo_attribution: Option<String>,
 }
 
 pub fn default_data_dir(network: Network) -> PathBuf {
@@ -160,6 +182,15 @@ pub fn config(a: &Args) -> Result<NodeConfig, ArgError> {
             .filter(|o| !o.is_empty())
             .collect(),
     };
+    cfg.public_api = a.public_api;
+    cfg.trusted_proxies = a.trusted_proxies.clone();
+    cfg.geo_db = a.geo_db.clone();
+    cfg.geo_attribution = a
+        .geo_attribution
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(|t| t.chars().take(200).collect());
     crate::service::check_config(&cfg)?;
     Ok(cfg)
 }
@@ -347,8 +378,30 @@ mod tests {
             "Node.Example.org",
             "--api-origin",
             "https://explorer.example.org",
+            "--public-api",
+            "--trusted-proxy",
+            "10.0.0.5",
+            "--trusted-proxy",
+            "fd00::5",
+            "--geo-db",
+            "ranges.csv",
+            "--geo-attribution",
+            " IP Geolocation by DB-IP ",
         ]))
         .unwrap();
+        assert!(c.public_api);
+        assert_eq!(
+            c.trusted_proxies,
+            [
+                "10.0.0.5".parse::<std::net::IpAddr>().unwrap(),
+                "fd00::5".parse().unwrap()
+            ]
+        );
+        assert_eq!(c.geo_db, Some(PathBuf::from("ranges.csv")));
+        assert_eq!(
+            c.geo_attribution.as_deref(),
+            Some("IP Geolocation by DB-IP")
+        );
         assert_eq!(c.network, Network::Devnet);
         assert_eq!(c.data_dir, Some(PathBuf::from("x")));
         assert_eq!(c.listen, Some("127.0.0.1:1234".parse().unwrap()));
@@ -395,6 +448,17 @@ mod tests {
             ])),
             Err(ArgError::Refused(StartError::PruneKeep))
         ));
+    }
+
+    #[test]
+    fn the_public_mode_and_the_proxy_list_are_off_by_default() {
+        let c = config(&args(&["--network", "devnet"])).unwrap();
+        assert!(!c.public_api && c.trusted_proxies.is_empty());
+        assert!(c.geo_db.is_none() && c.geo_attribution.is_none());
+        // A proxy is named by its address, not by a name that could change.
+        assert!(
+            Args::try_parse_from(["qubiqoind", "--trusted-proxy", "proxy.example.org"]).is_err()
+        );
     }
 
     #[test]

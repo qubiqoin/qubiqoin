@@ -159,9 +159,14 @@ A node on side B does nothing: it is offered a branch with less work, stores
 it as a side branch if the blocks pass the 1/16 rule, and stays where it is.
 
 The depth is not limited. Tested at node level: a reorganization that
-disconnects 1,001 blocks, one that connects more than 1,800 in one step, and
-healing against 600 and 1,200 blocks with the lighter side's tip difficulty
-18 and 26 times the heavier side's (section 9).
+disconnects 1,001 blocks, one that connects 1,042 in one step, and healing
+against 1,000 and 1,250 blocks with the lighter side's tip difficulty 16.2
+and 16.5 times the heavier side's (section 9). Under the difficulty rule of
+consensus section 8.4 the difficulty rises by at most 3600/3540 a block, so
+a lighter side needs at least 160 blocks mined as fast as the rules allow
+(from 200 to 3,246 on the development network) before 1/16 of its tip's
+difficulty exceeds that of the heavier branch's blocks; the counts in the
+tests are computed with the reference implementation (`tools/refimpl`).
 
 ## 6. Bounds
 
@@ -251,11 +256,11 @@ nodes over real TCP on the loopback interface, development network):
 
 | Test | What it shows |
 |---|---|
-| `a_heavier_branch_of_much_lower_difficulty_is_adopted` | the minimal failing case of QBQ-N-1 (13 fast blocks against 77) and its control (12) |
-| `thirteen_blocks_against_six_hundred` | 13 against 600, with a high and with an equal difficulty on the lighter side |
-| `forty_blocks_against_twelve_hundred` | 40 against 1,200, lighter tip difficulty 5,278 against 200 |
+| `a_heavier_branch_of_much_lower_difficulty_is_adopted` | the minimal failing case of QBQ-N-1 (160 fast blocks, tip difficulty 3,246, against 895) and its control (159 fast blocks, tip difficulty 3,191, against 879) |
+| `a_hundred_and_sixty_blocks_against_a_thousand` | 160 against 1,000, with a high and with an equal difficulty on the lighter side |
+| `a_hundred_and_eighty_blocks_against_twelve_hundred_and_fifty` | 180 (160 of them fast) against 1,250, lighter tip difficulty 3,302 against 200 |
 | `a_reorganization_deeper_than_a_thousand_blocks` | 1,001 blocks disconnected in one reorganization |
-| `one_reorganization_connects_more_than_a_thousand_blocks` | a branch of 1,832 blocks proven in several rounds of headers (500 a round in the tests) and connected in one step |
+| `one_reorganization_connects_more_than_a_thousand_blocks` | a branch of 1,042 blocks proven in several rounds of headers (500 a round in the tests) and connected in one step |
 | `the_sides_meet_while_the_heavier_one_is_still_mining` | the proof and the download against a branch that keeps growing |
 | `transactions_of_the_abandoned_branch_return_to_the_mempool` | still-valid transactions return; a conflicting one does not |
 | `a_long_branch_without_more_work_is_not_stored` | no body and no header record of a longer, lighter branch; nobody banned for offering it; unasked blocks are scored |

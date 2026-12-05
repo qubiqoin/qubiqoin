@@ -29,6 +29,11 @@
 //!   only the headers that are new.
 //! * A header that breaks a rule is invalid data and is scored as such.
 //!
+//! Headers are taken only in answer to a question of this node, and a
+//! header in an epoch far from the tip is checked only within the budget of
+//! `crate::powgate` (a branch that spans several epochs is proven one epoch
+//! per half minute at worst).
+//!
 //! Bounds: one proof at a time; at most [`MAX_CANDIDATE_HEADERS`] headers
 //! (32 bytes of memory each) in one proof; one question per peer per
 //! `NodeOptions::header_retry`; headers are only taken in answer to a
@@ -335,6 +340,14 @@ impl Node {
                     }
                 }
                 None => {
+                    // A header in an epoch far from the tip costs a cache
+                    // (audit finding QBQ-C-3): within the budget only. When
+                    // it is spent the proof ends here for now and goes on
+                    // from this header the next time the peer is asked.
+                    if self.pow_gate(s.peer, &h, true) != crate::powgate::Gate::Check {
+                        ended = true;
+                        break;
+                    }
                     let ctx = ParentContext {
                         parent: last_header,
                         history: &s.history,

@@ -764,6 +764,9 @@ impl Inner {
             let now = unix_now();
             let mut st = self.state.lock();
             st.counters.seed_resolutions += 1;
+            if !addrs.is_empty() {
+                st.counters.seed_answers += 1;
+            }
             for a in addrs {
                 if st.self_addrs.contains(&a) {
                     continue;

@@ -108,8 +108,15 @@ impl Reach {
 }
 
 /// The asker's own address: the connection's, or the one this machine's proxy names (once).
+#[cfg(test)]
 fn asker(peer: SocketAddr, h: &HeaderMap) -> Option<IpAddr> {
-    let ip = if peer.ip().to_canonical().is_loopback() {
+    asker_from(peer.ip().to_canonical().is_loopback(), peer, h)
+}
+
+/// As [`asker`], with the answer to "is this connection from a proxy whose
+/// `X-Real-IP` is honoured" given by the caller.
+fn asker_from(trusted_proxy: bool, peer: SocketAddr, h: &HeaderMap) -> Option<IpAddr> {
+    let ip = if trusted_proxy {
         let mut v = h.get_all("x-real-ip").iter();
         let (Some(one), None) = (v.next(), v.next()) else {
             return None;
@@ -152,7 +159,7 @@ pub async fn reach(
     }
     let params = node.chain.params();
     let port = params.p2p_port;
-    let Some(ip) = asker(peer, &h) else {
+    let Some(ip) = asker_from(node.guard.trusts(peer.ip()), peer, &h) else {
         return Json(json!({"checked": false, "why": "unknown address"})).into_response();
     };
     let not_public = || {

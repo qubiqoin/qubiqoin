@@ -133,6 +133,9 @@ pub struct Config {
     pub max_concurrent_dials: usize,
     pub payload_limits: PayloadLimits,
     pub timing: Timing,
+    /// The country of an address, from data the operator supplied; `None`:
+    /// the network map carries no geography.
+    pub locator: Option<crate::api::Locator>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -172,6 +175,7 @@ impl Config {
             max_concurrent_dials: 8,
             payload_limits: PayloadLimits::default(),
             timing: Timing::default(),
+            locator: None,
         }
     }
 
