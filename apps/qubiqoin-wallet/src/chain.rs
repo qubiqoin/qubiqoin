@@ -425,8 +425,6 @@ mod tests {
         assert_eq!(own.mode(), Mode::LocalFullNode);
         let light = NodeSource::remote("http://127.0.0.1:42799", NET).unwrap();
         assert_eq!(light.mode(), Mode::RemoteLight);
-        // Mainnet has no chain a source could be for.
-        assert!(NodeSource::remote("http://127.0.0.1:42799", Network::Mainnet).is_err());
     }
 
     #[test]

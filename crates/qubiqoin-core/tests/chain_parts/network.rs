@@ -43,8 +43,8 @@ fn h_domains_and_genesis_blocks_differ() {
         }
     }
     assert_eq!(fixture().domain, chains[2].domain);
-    // Mainnet is not launched: the software must refuse to run it.
-    assert!(!chains[0].params.is_launched());
+    // Mainnet is launched: its genesis is frozen.
+    assert!(chains[0].params.is_launched());
 }
 
 #[test]
@@ -111,6 +111,7 @@ fn h_a_devnet_block_is_invalid_on_testnet_and_mainnet() {
         // work anyway): the difficulty is the wrong network's.
         let mut b = block.clone();
         b.header.prev = other.tip().hash();
+        b.header.timestamp = b.header.timestamp.max(other.params.genesis_time + 1);
         assert_eq!(other.check(&b).map(|_| ()), inv("wrong difficulty"));
         // With the other network's difficulty: the MMR root commits to the
         // devnet genesis.

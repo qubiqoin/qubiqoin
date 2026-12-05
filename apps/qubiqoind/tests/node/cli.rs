@@ -50,27 +50,6 @@ fn run_to_end(args: &[&str]) -> (i32, String, String) {
 }
 
 #[test]
-fn the_binary_refuses_mainnet() {
-    let dir = tempfile::tempdir().unwrap();
-    let d = dir.path().to_str().unwrap();
-    for args in [
-        vec!["--network", "mainnet", "--data-dir", d, "--no-seeds"],
-        // Mainnet is the default network: still refused.
-        vec!["--data-dir", d, "--no-seeds"],
-    ] {
-        let (code, out, err) = run_to_end(&args);
-        assert_ne!(code, 0, "{args:?}");
-        assert!(
-            err.contains("has not been launched") && err.contains("refuses"),
-            "a clear message: {err}"
-        );
-        assert!(!out.contains("ready"), "{out}");
-    }
-    // Nothing was created: no chain, no identity, no lock.
-    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
-}
-
-#[test]
 fn the_binary_refuses_private_peers_outside_devnet() {
     let dir = tempfile::tempdir().unwrap();
     let d = dir.path().to_str().unwrap();

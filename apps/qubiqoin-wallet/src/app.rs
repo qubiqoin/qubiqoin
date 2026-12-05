@@ -1153,21 +1153,6 @@ mod tests {
     }
 
     #[test]
-    fn nothing_runs_on_a_network_that_has_not_launched() {
-        let dir = tempfile::tempdir().unwrap();
-        let launcher = FakeLauncher::obedient();
-        let app = App::new(options(dir.path(), Network::Mainnet), launcher.clone()).unwrap();
-        assert!(!app.launched);
-        app.apply_dna_mode();
-        app.round();
-        app.round();
-        assert_eq!(launcher.count(), 0, "no DNA and no miner for mainnet");
-        assert!(app.source().is_err());
-        assert_eq!(app.chain.lock().stage, Stage::Off);
-        assert!(app.snapshot.lock().is_none());
-    }
-
-    #[test]
     fn mining_does_not_start_by_itself() {
         let dir = tempfile::tempdir().unwrap();
         let launcher = FakeLauncher::obedient();

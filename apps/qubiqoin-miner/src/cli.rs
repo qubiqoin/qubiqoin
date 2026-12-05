@@ -409,17 +409,12 @@ mod tests {
         assert_eq!(parse_payout(&devnet_address().to_uppercase()), Ok(a));
         let t = parse_payout(&Address::new(Network::Testnet, [1; 32]).encode()).unwrap();
         assert_eq!(t.network, Network::Testnet);
-        // Mainnet addresses decode, but mainnet does not exist yet.
+        // Mainnet is launched: its addresses are accepted.
         let mainnet = Address::new(Network::Mainnet, [1; 32]).encode();
         assert!(mainnet.starts_with("qbq1"));
-        assert!(
-            !Network::Mainnet.params().is_launched(),
-            "update this test when the mainnet genesis is frozen"
-        );
-        assert_eq!(
-            parse_payout(&mainnet),
-            Err(AddressError::NotLaunched("mainnet"))
-        );
+        assert!(Network::Mainnet.params().is_launched());
+        let m = parse_payout(&mainnet).unwrap();
+        assert_eq!((m.network, m.commitment), (Network::Mainnet, [1; 32]));
     }
 
     #[test]

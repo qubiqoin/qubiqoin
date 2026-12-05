@@ -266,18 +266,6 @@ mod tests {
     }
 
     #[test]
-    fn mainnet_has_no_wallets_before_launch() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut v = Vault::load(dir.path());
-        let phrase = RecoveryPhrase::generate().unwrap();
-        let e = v
-            .add(Network::Mainnet, "x", &phrase, PW, 0, false)
-            .unwrap_err();
-        assert!(e.to_string().contains("has not launched"), "{e}");
-        assert!(!dir.path().join("wallets").exists(), "nothing was written");
-    }
-
-    #[test]
     fn several_wallets_one_active_and_names_can_change() {
         let dir = tempfile::tempdir().unwrap();
         let mut v = Vault::load(dir.path());

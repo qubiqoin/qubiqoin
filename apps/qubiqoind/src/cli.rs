@@ -456,13 +456,15 @@ mod tests {
     }
 
     #[test]
-    fn the_default_network_is_mainnet_and_mainnet_is_refused() {
+    fn the_default_network_is_mainnet_and_mainnet_is_launched() {
         let a = args(&[]);
         assert_eq!(a.network, "mainnet");
-        let e = config(&a).unwrap_err();
-        assert!(e.to_string().contains("not been launched"), "{e}");
-        let e = config(&args(&["--network", "mainnet"])).unwrap_err();
-        assert!(matches!(e, ArgError::Refused(StartError::NotLaunched(_))));
+        for a in [a, args(&["--network", "mainnet"])] {
+            assert!(!matches!(
+                config(&a),
+                Err(ArgError::Refused(StartError::NotLaunched(_)))
+            ));
+        }
     }
 
     #[test]

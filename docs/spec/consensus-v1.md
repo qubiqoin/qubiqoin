@@ -74,13 +74,13 @@ changed.
 | Q-ID open height | 1,440 | 20 | 5 |
 | Q-ID commit age min / max | 6 / 4,320 | 2 / 4,320 | 2 / 4,320 |
 | Q-ID period / grace | 525,600 / 43,200 | 2,000 / 200 | 60 / 20 |
-| initial difficulty | set at freeze | 20,000,000 | 200 |
-| genesis time (Unix seconds) | set at freeze | 1,796,342,400 | 1,796,342,400 |
-| Bitcoin anchor | set at freeze | none | none |
+| initial difficulty | 6,000,000,000 | 20,000,000 | 200 |
+| genesis time (Unix seconds) | 1,796,488,920 | 1,796,342,400 | 1,796,342,400 |
+| Bitcoin anchor | block 978,903, `00000000000000000000f64a8cb7cd7e138008a84e5fcaa2dfbbe04d28d3526c` | none | none |
 
-Mainnet's initial difficulty, genesis time and Bitcoin anchor are set when
-genesis is frozen; until then no mainnet genesis exists and software must
-refuse to run mainnet. There is no checkpoint at launch.
+Mainnet's initial difficulty, genesis time and Bitcoin anchor were set when
+genesis was frozen on 2026-12-05 16:42 UTC; its genesis block hash is
+`35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d`. There is no checkpoint at launch.
 
 **Minimum initial difficulty.** On every network except devnet the initial
 difficulty is at least `MIN_INITIAL_DIFFICULTY = 1,000,000`. On devnet it is

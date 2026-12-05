@@ -11,14 +11,10 @@ The programs need glibc 2.34 or later (Debian 12, Ubuntu 22.04 and later)
 and nothing else. For GPU mining the miner loads the NVIDIA driver or an
 OpenCL loader (libOpenCL.so.1) when it starts; neither is needed otherwise.
 
-THE NETWORK HAS NOT LAUNCHED. There is no mainnet yet, and qubiqoind refuses
-to run mainnet until its genesis block is frozen:
+The QUBIQOIN mainnet launched on 2026-12-05. Its genesis block is
+35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d.
 
-  $ ./qubiqoind
-  qubiqoind: QUBIQOIN has not been launched: its genesis block is not frozen
-  yet, so this software refuses to run it. Use --network testnet or
-  --network devnet.
-  (exit status 2)
+  $ ./qubiqoind             a mainnet full node (P2P 40333, API 127.0.0.1:40334)
 
 A private development network on this computer (coins have no value):
 

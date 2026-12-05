@@ -2,15 +2,16 @@
 
 //! Network parameters and consensus limits (specification sections 2, 13, 14).
 //!
-//! # Mainnet is not frozen
+//! # Mainnet is frozen
 //!
-//! The mainnet genesis block does not exist yet. Until it is frozen, mainnet
-//! has no launch anchor and carries [`MAINNET_PLACEHOLDER_GENESIS_TIME`] and
-//! [`MAINNET_PLACEHOLDER_INITIAL_DIFFICULTY`], which are **not** the launch
-//! values. [`ChainParams::is_launched`] returns `false` for it. **Node,
-//! miner and wallet software must refuse to run on a network whose
-//! `is_launched()` is false**: a chain built on the placeholder genesis is not
-//! QUBIQOIN mainnet and will not be compatible with it.
+//! The mainnet genesis block was frozen on 2026-12-05 16:42 UTC. Its genesis time
+//! [`MAINNET_GENESIS_TIME`], its initial difficulty
+//! [`MAINNET_INITIAL_DIFFICULTY`] and its launch anchor
+//! [`MAINNET_LAUNCH_ANCHOR`] are the launch values and never change: other
+//! values are another chain. The genesis block hash is
+//! [`MAINNET_GENESIS_HASH`]. **Node, miner and wallet software must refuse
+//! to run on a network whose `is_launched()` is false** (a mainnet without
+//! its anchor).
 
 use crate::Hash32;
 use crate::emission::COIN;
@@ -102,12 +103,20 @@ pub const GENESIS_MESSAGE: &str =
 pub const TESTNET_GENESIS_MESSAGE: &str = "QUBIQOIN testnet";
 pub const DEVNET_GENESIS_MESSAGE: &str = "QUBIQOIN devnet";
 
-/// NOT the mainnet genesis time. A stand-in until the mainnet genesis is
-/// frozen; see the module documentation.
-pub const MAINNET_PLACEHOLDER_GENESIS_TIME: u64 = 1_796_342_400;
-/// NOT the mainnet initial difficulty. A stand-in until the mainnet genesis
-/// is frozen; see the module documentation.
-pub const MAINNET_PLACEHOLDER_INITIAL_DIFFICULTY: u128 = 6_000_000_000;
+/// Mainnet genesis time: 2026-12-05 16:42:00 UTC. Frozen.
+pub const MAINNET_GENESIS_TIME: u64 = 1_796_488_920;
+/// Mainnet initial difficulty (decision 0004). Frozen.
+pub const MAINNET_INITIAL_DIFFICULTY: u128 = 6_000_000_000;
+/// The Bitcoin block the mainnet genesis commits to (specification section
+/// 13). Frozen. Chosen and checked with tools/dev/bitcoin-anchor.ps1.
+pub const MAINNET_LAUNCH_ANCHOR: LaunchAnchor = LaunchAnchor {
+    bitcoin_height: 978_903,
+    bitcoin_hash: "00000000000000000000f64a8cb7cd7e138008a84e5fcaa2dfbbe04d28d3526c",
+};
+/// Hash of the mainnet genesis block, as the independent reference
+/// implementation (tools/refimpl) computed it at the freeze.
+pub const MAINNET_GENESIS_HASH: &str =
+    "35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d";
 
 /// Genesis time of the test networks: 2026-12-04 00:00:00 UTC.
 pub const TEST_NETWORKS_GENESIS_TIME: u64 = 1_796_342_400;
@@ -151,8 +160,7 @@ impl Network {
 
     pub fn params(self) -> ChainParams {
         match self {
-            // NOT FROZEN: no launch anchor, placeholder genesis time and
-            // initial difficulty. `is_launched()` is false.
+            // FROZEN: see the module documentation.
             Self::Mainnet => ChainParams {
                 network: self,
                 name: "QUBIQOIN",
@@ -161,10 +169,10 @@ impl Network {
                 p2p_port: 40333,
                 api_port: 40334,
                 address_hrp: "qbq",
-                genesis_time: MAINNET_PLACEHOLDER_GENESIS_TIME,
+                genesis_time: MAINNET_GENESIS_TIME,
                 genesis_message: GENESIS_MESSAGE,
-                launch_anchor: None,
-                initial_difficulty: MAINNET_PLACEHOLDER_INITIAL_DIFFICULTY,
+                launch_anchor: Some(MAINNET_LAUNCH_ANCHOR),
+                initial_difficulty: MAINNET_INITIAL_DIFFICULTY,
                 pow: PowParams::STANDARD,
                 pow_name: "STANDARD",
                 reward_maturity: 100,
@@ -230,9 +238,9 @@ impl Network {
 }
 
 impl ChainParams {
-    /// Whether this network exists. False for mainnet until its genesis is
-    /// frozen with a launch anchor. Software must refuse to run a network
-    /// that is not launched (see the module documentation).
+    /// Whether this network exists: for mainnet, whether it carries its
+    /// launch anchor. Software must refuse to run a network that is not
+    /// launched (see the module documentation).
     pub fn is_launched(&self) -> bool {
         self.network != Network::Mainnet || self.launch_anchor.is_some()
     }
@@ -526,33 +534,40 @@ mod tests {
     }
 
     #[test]
-    fn mainnet_is_not_launched() {
+    fn mainnet_is_frozen() {
         let m = Network::Mainnet.params();
-        assert!(m.launch_anchor.is_none());
-        assert!(!m.is_launched());
-        assert_eq!(m.genesis_time, MAINNET_PLACEHOLDER_GENESIS_TIME);
-        assert_eq!(m.initial_difficulty, MAINNET_PLACEHOLDER_INITIAL_DIFFICULTY);
+        assert_eq!(m.launch_anchor, Some(MAINNET_LAUNCH_ANCHOR));
+        assert!(m.is_launched());
+        assert_eq!(m.genesis_time, MAINNET_GENESIS_TIME);
+        assert_eq!(m.initial_difficulty, MAINNET_INITIAL_DIFFICULTY);
+        assert_eq!(m.validate(), Ok(()));
         assert_eq!(
             m.genesis_message,
             "QUBIQOIN: open money, built to endure. Two post-quantum signatures on every spend."
         );
         assert!(Network::Testnet.params().is_launched());
         assert!(Network::Devnet.params().is_launched());
-        // With an anchor it would count as launched, and the anchor changes
-        // the genesis commitment.
-        let mut launched = m.clone();
-        launched.launch_anchor = Some(LaunchAnchor {
-            bitcoin_height: 900_000,
-            bitcoin_hash: "000000000000000000010538edbfd2d5b809a33dd83f284aeea41c6d0d96968a",
-        });
-        assert!(launched.is_launched());
-        assert_ne!(launched.genesis_prev(), m.genesis_prev());
-        let mut anchor = 900_000u64.to_le_bytes().to_vec();
-        anchor
-            .extend_from_slice(b"000000000000000000010538edbfd2d5b809a33dd83f284aeea41c6d0d96968a");
-        assert_eq!(launched.anchor_bytes(), anchor);
+        // The anchor: a Bitcoin block hash in display order, lower-case hex.
+        let a = MAINNET_LAUNCH_ANCHOR;
+        assert_eq!(a.bitcoin_hash.len(), 64);
+        assert!(
+            a.bitcoin_hash
+                .bytes()
+                .all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
+        );
+        let mut anchor = a.bitcoin_height.to_le_bytes().to_vec();
+        anchor.extend_from_slice(a.bitcoin_hash.as_bytes());
+        assert_eq!(m.anchor_bytes(), anchor);
         assert_eq!(anchor.len(), 72);
-        assert!(m.anchor_bytes().is_empty());
+        // The genesis block hash the reference implementation computed.
+        assert_eq!(hex::encode(m.genesis_hash()), MAINNET_GENESIS_HASH);
+        // Without its anchor mainnet is not launched, and the anchor is part
+        // of the genesis commitment.
+        let mut unanchored = m.clone();
+        unanchored.launch_anchor = None;
+        assert!(!unanchored.is_launched());
+        assert!(unanchored.anchor_bytes().is_empty());
+        assert_ne!(unanchored.genesis_prev(), m.genesis_prev());
     }
 
     /// Specification section 2, minimum initial difficulty (QBQ-C-6).

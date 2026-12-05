@@ -4,10 +4,8 @@
 #   docker compose -f deploy/docker/compose.node.yml logs -f
 #   docker compose -f deploy/docker/compose.node.yml down      # keeps the data
 #
-# MAINNET HAS NOT LAUNCHED. With the defaults below the node is told to run
-# mainnet, refuses ("QUBIQOIN has not been launched", exit status 2), and
-# Docker starts it again and again, each time with the same refusal. Until
-# launch, run it only on a development network:
+# With the defaults below the node runs mainnet. A development network
+# instead:
 #
 #   QUBIQOIN_NETWORK=devnet QUBIQOIN_P2P_PORT=42333 QUBIQOIN_API_PORT=42334 \
 #   QUBIQOIN_EXTRA_ARGS="--no-seeds --allow-private-peers" \

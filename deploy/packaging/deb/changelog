@@ -1,3 +1,10 @@
+qubiqoin (1.0.0) unstable; urgency=medium
+
+  * Mainnet release. Genesis block 35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d,
+    anchored to Bitcoin block 978903.
+
+ -- QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>  Sat, 05 Dec 2026 16:42:00 +0000
+
 qubiqoin (0.1.0) unstable; urgency=medium
 
   * First package for Debian and Ubuntu: qubiqoind (the full node) and

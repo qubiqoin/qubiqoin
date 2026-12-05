@@ -304,17 +304,6 @@ fn run_payments() -> Story {
         !r.ok() && r.stderr.contains("no wallet file"),
         r.brief(),
     );
-    let r = probe.raw(
-        &["new", "--phrase-out", "x"],
-        Some(PASSWORD),
-        &["--network", "mainnet"],
-    );
-    s.check(
-        "new",
-        "mainnet is refused: it has no genesis block yet",
-        !r.ok() && r.stderr.contains("not been launched"),
-        r.brief(),
-    );
 
     let (mut e, _) = Env::start("payments", port(42630), port(42631), false);
     let a = e.a.clone();

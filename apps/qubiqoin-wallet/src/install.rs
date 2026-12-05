@@ -403,7 +403,10 @@ mod tests {
                 panic!("a build without a release key started a program");
             }
         }
-        assert_eq!(qubiqoin_update::trust_root_kind(), TrustRootKind::None);
+        if qubiqoin_update::trust_root_kind() != TrustRootKind::None {
+            eprintln!("skipped: this build carries the release key (release-keys/)");
+            return;
+        }
         assert_eq!(offer(), Err(Refusal::NoReleaseKey));
         let tmp = tempfile::tempdir().unwrap();
         let app = App::new(

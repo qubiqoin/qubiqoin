@@ -684,68 +684,13 @@ fn the_screenshot_fixture_never_shows_a_real_phrase() {
     );
 }
 
-#[test]
-fn mainnet_before_launch_shows_the_truth_and_offers_nothing() {
-    let w = Wallet::start(Network::Mainnet, false);
-    let s = w.get("/api/state").json();
-    assert_eq!(s["app"]["network"], "mainnet");
-    assert_eq!(s["app"]["launched"], false);
-    assert_eq!(s["chain"]["stage"], "off");
-    assert_eq!(
-        s["chain"]["stage_text"],
-        "The QUBIQOIN Network has not launched yet"
-    );
-    assert!(s["wallets"].as_array().unwrap().is_empty());
-    assert!(s["wallet"].is_null() && s["miner_account"].is_null());
-    assert!(s["chain"]["height"].is_null(), "no invented height");
-    assert_eq!(s["miner"]["phase"], "stopped");
-    for (path, body) in [
-        (
-            "/api/wallets/create",
-            json!({"name": "x", "password": PASSWORD}),
-        ),
-        (
-            "/api/wallets/restore",
-            json!({"name": "x", "password": PASSWORD, "phrase": "a"}),
-        ),
-        (
-            "/api/unlock",
-            json!({"id": "0011223344556677", "password": PASSWORD}),
-        ),
-        ("/api/mining/start", json!({"backend": "cpu"})),
-        ("/api/dna/mode", json!({"mode": "full"})),
-        (
-            "/api/dna/inbound",
-            json!({"allow_inbound": true, "upnp": true}),
-        ),
-        ("/api/dna/peer", json!({"peer": "203.0.113.7:40333"})),
-    ] {
-        let r = w.post(path, body);
-        assert_eq!(r.status, 400, "{path}");
-        assert!(r.body.contains("has not launched"), "{path}: {}", r.body);
-    }
-    assert_eq!(w.get("/api/mining/devices").status, 400);
-    assert_eq!(w.get("/api/dna/details").status, 400);
-    // Nothing was written that a wallet could be mistaken for.
-    assert!(!w.app.dir.join("wallets").exists());
-    assert!(!w.app.dir.join("dna").exists());
-    // The way to Devnet is offered and saved.
-    let r = w.post("/api/network", json!({"network": "devnet"}));
-    assert_eq!(r.status, 200);
-    assert_eq!(r.json()["restart"], true);
-    assert_eq!(
-        qubiqoin_wallet::settings::load_base(&w.app.opts.base_dir).network,
-        "devnet"
-    );
-    assert_eq!(
-        w.post("/api/network", json!({"network": "moon"})).status,
-        400
-    );
-}
-
 #[cfg(not(feature = "test-trust-root"))]
 #[test]
 fn updates_are_said_to_be_unavailable_in_a_build_without_a_release_key() {
+    if qubiqoin_update::trust_root_kind() != qubiqoin_update::TrustRootKind::None {
+        eprintln!("skipped: this build carries the release key (release-keys/)");
+        return;
+    }
     let w = Wallet::start(Network::Devnet, false);
     let s = w.get("/api/state").json();
     assert_eq!(s["update"]["state"]["state"], "no_release_key");

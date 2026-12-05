@@ -176,11 +176,6 @@ fn database_from_another_genesis_is_set_aside() {
         .filter(|e| e.file_name().to_string_lossy().ends_with(".redb.retired"))
         .count();
     assert_eq!(retired, 2, "nothing was deleted");
-    // Mainnet has no genesis yet.
-    assert!(matches!(
-        Chain::open(d.path(), Network::Mainnet),
-        Err(StoreError::Config(_))
-    ));
 }
 
 #[test]

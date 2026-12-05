@@ -13,10 +13,11 @@
 #   dist      the Linux packages as plain files; use with
 #             --output type=local,dest=<directory>
 #
-# Mainnet has not launched. The default command starts a mainnet node, and
-# until the mainnet genesis block is frozen qubiqoind refuses to do that and
-# exits with status 2. Until then use devnet; examples are at the end of this
-# file and in docs/operations/running-a-dna.md.
+# The default command starts a mainnet node. Mainnet launched on
+# 2026-12-05; its genesis block is
+# 35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d.
+# Devnet examples are at the end of this file and in
+# docs/operations/running-a-dna.md.
 
 # Both base images are pinned by the digest of their multi-platform index.
 # rust:1.98.0-bookworm as published 2026-08-25; debian:bookworm-slim as
@@ -103,7 +104,7 @@ COPY --from=builder --chown=0:0 --chmod=0755 \
 # The commit the image was built from, when the build passes it.
 ARG VCS_REF=unknown
 LABEL org.opencontainers.image.title="QUBIQOIN node (DNA) and miner" \
-      org.opencontainers.image.description="qubiqoind and qubiqoin-miner. Pre-launch: mainnet does not exist yet and the node refuses to run it." \
+      org.opencontainers.image.description="qubiqoind and qubiqoin-miner, the QUBIQOIN mainnet node (DNA) and miner." \
       org.opencontainers.image.source="https://github.com/qubiqoin/qubiqoin" \
       org.opencontainers.image.url="https://qubiqoin.com" \
       org.opencontainers.image.licenses="MIT OR Apache-2.0" \
@@ -134,7 +135,7 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
 
 ENTRYPOINT ["qubiqoind"]
 # A mainnet full node: P2P on 0.0.0.0:40333, the API on the container's
-# loopback only. REFUSED UNTIL MAINNET LAUNCHES (exit status 2).
+# loopback only.
 CMD ["--network", "mainnet"]
 
 # ------------------------------------------------------------------- test --

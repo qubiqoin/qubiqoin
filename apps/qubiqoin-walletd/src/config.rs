@@ -560,10 +560,6 @@ mod tests {
             resolve(&args(&["--network", "devnet"]), none()).is_err(),
             "no wallet"
         );
-        assert!(
-            resolve(&args(&["--wallet", "w"]), none()).is_err(),
-            "mainnet is not launched"
-        );
         assert!(resolve(&devnet(&["--mode", "fast"]), none()).is_err());
         assert!(resolve(&devnet(&["--keypool", "0"]), none()).is_err());
         assert!(resolve(&devnet(&["--poll-interval-ms", "1"]), none()).is_err());

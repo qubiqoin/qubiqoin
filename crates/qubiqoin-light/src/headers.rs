@@ -634,11 +634,12 @@ mod tests {
         assert_ne!(t.genesis_hash(), c.genesis_hash());
     }
 
-    /// Mainnet has no genesis yet: software must refuse to run it.
+    /// A mainnet without its launch anchor has no genesis: software must
+    /// refuse to run it.
     #[test]
     fn a_network_that_has_not_launched_is_refused() {
-        let p = Network::Mainnet.params();
-        assert!(!p.is_launched(), "update this test when mainnet is frozen");
+        let mut p = Network::Mainnet.params();
+        p.launch_anchor = None;
         let e = HeaderChain::new(p).unwrap_err();
         assert!(matches!(e, LightError::Request(_)), "{e}");
         assert!(e.to_string().contains("not launched"), "{e}");

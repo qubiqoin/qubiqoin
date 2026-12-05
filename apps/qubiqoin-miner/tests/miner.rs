@@ -109,12 +109,10 @@ fn list_devices_prints_the_cpu_and_every_gpu() {
 #[test]
 fn a_command_line_that_cannot_be_used_ends_with_status_2() {
     let devnet = payout_address(Network::Devnet);
-    let mainnet = qubiqoin_core::address::Address::new(Network::Mainnet, PAYOUT).encode();
     let phrase = "abandon-00 ability-01 able-02 about-03";
-    let cases: [(&[&str], &str); 7] = [
+    let cases: [(&[&str], &str); 6] = [
         (&[], "--address"),
         (&["--address", "alice.q"], "Q-ID name is not accepted"),
-        (&["--address", mainnet.as_str()], "has not launched"),
         (&["--address", phrase], "never give it a recovery phrase"),
         (&["--address", "dqbq1notanaddress"], "not valid"),
         (

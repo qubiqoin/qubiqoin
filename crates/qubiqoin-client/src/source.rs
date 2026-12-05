@@ -1568,8 +1568,6 @@ mod tests {
             )
             .is_err()
         );
-        // Mainnet has no genesis block yet.
-        assert!(NodeSource::remote(Network::Mainnet, &one("http://127.0.0.1:9")).is_err());
     }
 
     #[test]

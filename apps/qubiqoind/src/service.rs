@@ -388,13 +388,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mainnet_is_refused_while_it_is_not_launched() {
+    fn mainnet_passes_the_launch_check() {
         let cfg = NodeConfig::new(Network::Mainnet);
-        assert!(!Network::Mainnet.params().is_launched());
-        let e = check_config(&cfg).unwrap_err();
-        assert!(matches!(e, StartError::NotLaunched(_)));
-        let text = e.to_string();
-        assert!(text.contains("not been launched") && text.contains("refuses"));
+        assert!(Network::Mainnet.params().is_launched());
+        assert!(!matches!(
+            check_config(&cfg),
+            Err(StartError::NotLaunched(_))
+        ));
     }
 
     #[test]

@@ -28,7 +28,7 @@ export SOURCE_DATE_EPOCH
 export LC_ALL=C TZ=UTC
 umask 022
 
-MAINTAINER=${QUBIQOIN_DEB_MAINTAINER:-QUBIQOIN contributors <qubiqoin@users.noreply.github.com>}
+MAINTAINER=${QUBIQOIN_DEB_MAINTAINER:-QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>}
 
 die() {
 	echo "build-packages: $*" >&2
@@ -151,8 +151,9 @@ Description: post-quantum cryptocurrency: full node (DNA) and miner
  the QUBIQOIN Network (a "DNA"), and qubiqoin-miner, the CPU and GPU miner,
  with a systemd unit for each.
  .
- The network has not launched: until the mainnet genesis block is frozen
- the node refuses to run mainnet. The node and miner services are not
+ The QUBIQOIN mainnet launched on 2026-12-05; its genesis block is
+ 35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d.
+ The node and miner services are not
  enabled or started when the package is installed. The timer
  qubiqoin-update.timer is: every 15 minutes it installs a newer release
  signed by the project's release key, if there is one, and restarts the

@@ -18,15 +18,7 @@ const PASSWORD: &str = "TEST password: zebra lantern fjord 77";
 const PASSPHRASE: &str = "TEST passphrase: extra words";
 
 #[test]
-fn a_network_without_a_genesis_is_refused() {
-    let err = Wallet::create(
-        Network::Mainnet,
-        &test_phrase(30),
-        "",
-        WalletOptions::default(),
-    )
-    .unwrap_err();
-    assert!(matches!(err, WalletError::Refused(_)), "{err}");
+fn the_default_gap_limit_is_20() {
     assert_eq!(WalletOptions::default().gap_limit, 20);
 }
 
