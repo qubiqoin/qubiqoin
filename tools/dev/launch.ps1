@@ -374,7 +374,7 @@ $Step['rpreflight'] = {
     $S.GenesisTime = [long] ([regex]::Match($params, 'pub const MAINNET_GENESIS_TIME: u64 = ([0-9_]+);').Groups[1].Value -replace '_', '')
     $tree = [regex]::Match((Get-Content (Join-Path $Q 'Cargo.toml') -Raw), '(?ms)^\[workspace\.package\]\s*^version = "([^"]+)"').Groups[1].Value
     if ([version] $V -le [version] $tree) { throw "-Version $V is not above the tree's $tree" }
-    $published = @(Invoke-RestMethod "https://api.github.com/repos/$Repo/releases?per_page=20" | Where-Object { -not $_.draft } | ForEach-Object { $_.tag_name })
+    $published = @((Run -Exe gh -Arguments @('api', "repos/$Repo/releases?per_page=20")) | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { -not $_.draft } | ForEach-Object { $_.tag_name })
     if ($published -contains "v$V") { throw "GitHub already has a published release v$V" }
     $head = (Run -Exe git -Arguments @('-C', $Q, 'rev-parse', 'HEAD')).Trim()
     $remote = ((Run -Exe git -Arguments @('-C', $Q, 'ls-remote', 'origin', 'refs/heads/main')) -split '\s+')[0]
@@ -937,11 +937,12 @@ $Step['publish'] = {
         $va = @('verify', '--public', (Join-Path $Src 'release-keys\production.pub'), '--expect-fingerprint', $FP_RELEASE, '--manifest', (Join-Path $back $ManifestName), '--sig', (Join-Path $back "$ManifestName.sig"))
         foreach ($x in $Assets) { $va += '--asset', (Join-Path $back $x) }
         Run -Exe $Qr -Arguments $va | Out-Null
-        # The API's list lags the publication by up to a minute or so.
+        # Authenticated (gh api): the anonymous API serves the list from a cache that lags by minutes.
         $seen = $false
         for ($try = 0; $try -lt 12 -and -not $seen; $try++) {
             if ($try) { Start-Sleep -Seconds 10 }
-            $rel = @(Invoke-RestMethod "https://api.github.com/repos/$Repo/releases?per_page=5")[0]
+            # ConvertFrom-Json of Windows PowerShell 5.1 returns an array as one object: unroll it first.
+            $rel = @((Run -Exe gh -Arguments @('api', "repos/$Repo/releases?per_page=5")) | ConvertFrom-Json | ForEach-Object { $_ })[0]
             $seen = $rel.tag_name -eq "v$V" -and -not $rel.draft -and (@($rel.assets.name) -contains $ManifestName)
         }
         if (-not $seen) { throw "the GitHub API does not show v$V as the newest published release with its manifest" }
@@ -1020,7 +1021,9 @@ $Step['website'] = {
     Public scp @($tgz, $caddy, (Join-Path $Src 'deploy\server\03-web.sh'), "${SshHost}:/root/") | Out-Null
     Public ssh @('-n', $SshHost, "tr -d '\r' < /root/03-web.sh > /root/03-web.lf.sh && bash /root/03-web.lf.sh /root/qubiqoin-sites.tar.gz /root/Caddyfile") | Out-Null
     if ($Real) {
-        foreach ($u in 'https://qubiqoin.com/', 'https://qubiqoin.org/') { $code = (& curl.exe -s -o NUL -w '%{http_code}' $u); if ($code -ne '200') { throw "$u answers $code" } }
+        # 03-web.sh restarts Caddy: Cloudflare answers 52x for a few seconds after it.
+        $answer = { param($u, $want) for ($k = 0; $k -lt 12; $k++) { $c = (& curl.exe -s -o NUL --max-time 20 -w '%{http_code}' $u); if ($c -eq $want) { return $c }; Start-Sleep -Seconds 5 }; return $c }
+        foreach ($u in 'https://qubiqoin.com/', 'https://qubiqoin.org/') { $code = & $answer $u '200'; if ($code -ne '200') { throw "$u answers $code" } }
         $mm = Join-Path $W 'check\mirror.manifest'; $ms = "$mm.sig"; $mx = Join-Path $W 'check\mirror-setup.exe'
         Run -Exe curl.exe -Arguments @('-fsS', '-o', $mm, 'https://updates.qubiqoin.org/mainnet/latest.manifest') | Out-Null
         Run -Exe curl.exe -Arguments @('-fsS', '-o', $ms, 'https://updates.qubiqoin.org/mainnet/latest.manifest.sig') | Out-Null
@@ -1028,7 +1031,7 @@ $Step['website'] = {
         if ((Sha256 $mm) -ne (Sha256 (Join-Path $Dist $ManifestName))) { throw 'the mirror serves another manifest' }
         Run -Exe $Qr -Arguments @('verify', '--public', (Join-Path $Src 'release-keys\production.pub'), '--expect-fingerprint', $FP_RELEASE, '--manifest', $mm, '--sig', $ms) | Out-Null
         if ((Sha256 $mx) -ne (Sha256 (Join-Path $Dist $Assets[0]))) { throw 'the mirror serves another installer' }
-        foreach ($u in 'https://updates.qubiqoin.org/qubiqoin-release-key.rotation', 'https://updates.qubiqoin.org/mainnet/') { $code = (& curl.exe -s -o NUL -w '%{http_code}' $u); if ($code -ne '404') { throw "$u answers $code, not 404" } }
+        foreach ($u in 'https://updates.qubiqoin.org/qubiqoin-release-key.rotation', 'https://updates.qubiqoin.org/mainnet/') { $code = & $answer $u '404'; if ($code -ne '404') { throw "$u answers $code, not 404" } }
         $api = (& curl.exe -s https://api.qubiqoin.com/v1/info) | ConvertFrom-Json
         if ($api.network -ne 'mainnet' -or -not $api.public_api) { throw 'https://api.qubiqoin.com/v1/info does not answer as the public mainnet API' }
         Say '  sites 200; mirror manifest, signature and installer verified; rotation and listing 404; api.qubiqoin.com answers mainnet'
