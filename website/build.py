@@ -29,6 +29,9 @@ Options
   --com-url / --org-url   where links between the two sites point (local preview). Canonical
                           URLs, sitemaps and JSON-LD always use the real domains.
   --indexnow KEY          write /KEY.txt on both sites (IndexNow ownership file). None by default.
+  --seed-geo CC:LAT:LON   the country of the DNA behind --api, at the centre of that country, where the live
+                          DNA Map joins its lines. Default: the project's seed (DE:51:9) for the default API,
+                          none for any other API.
   --release-manifest FILE the release manifest (see below). Default: website/data/release/qubiqoin-mainnet.manifest
                           when that file exists.
   --release-sig FILE      its detached signature. Default: the manifest's path plus ".sig".
@@ -98,6 +101,22 @@ SOON = [("Desktop wallet for Linux", "Planned"), ("macOS", "Planned"), ("iOS", "
 
 def fail(message):
     raise SystemExit("build: " + message)
+
+
+# The seed DNA behind the default API (api.qubiqoin.com in front of seed1.qubiqoin.com): its country,
+# at the centre of that country in whole degrees, the same kind of point as the counts of /v1/netmap.
+# The live DNA Map joins every country to it. Another API is another observer, somewhere else: then
+# no hub is drawn unless --seed-geo names one.
+DEFAULT_SEED = {"country": "DE", "lat": 51, "lon": 9}
+
+
+def seed_geo(args, api):
+    if args.seed_geo:
+        m = re.fullmatch(r"([A-Z]{2}):(-?\d{1,2}):(-?\d{1,3})", args.seed_geo)
+        if not m or not (-90 <= int(m.group(2)) <= 90 and -180 <= int(m.group(3)) <= 180):
+            fail("--seed-geo is CC:LAT:LON, a country code and the centre of that country in whole degrees, for example DE:51:9")
+        return {"country": m.group(1), "lat": int(m.group(2)), "lon": int(m.group(3))}
+    return dict(DEFAULT_SEED) if api == DEFAULT_API else None
 
 
 # ------------------------------------------------------------------ design inputs
@@ -243,6 +262,7 @@ class Build:
         if not re.fullmatch(r"https?://[A-Za-z0-9.-]+(:\d+)?(/[A-Za-z0-9._~/-]*)?", self.api):
             fail("--api must be an http(s) URL without query or fragment")
         self.api_origin = re.match(r"https?://[^/]+", self.api).group(0)
+        self.seed = seed_geo(args, self.api)
         self.links = {"com": (args.com_url or P.SITES["com"]["url"]).rstrip("/"),
                       "org": (args.org_url or P.SITES["org"]["url"]).rstrip("/")}
         self.out = pathlib.Path(args.out).resolve() if args.out else ROOT / "dist"
@@ -272,7 +292,8 @@ class Build:
         return {"com": com, "org": org, "repo": P.REPO, "upstream": P.UPSTREAM, "founder": P.FOUNDER, "api": self.api,
                 "com_host": "qubiqoin.com", "org_host": "qubiqoin.org",
                 "net_card": self.net_card(com), "steps": self.steps(com, org), "coin": self.coin(), "compare": self.compare(),
-                "search_card": self.search_card(com), "net_strip": self.net_strip(com), "release_state": self.release_state(org),
+                "search_card": self.search_card(com), "net_strip": self.net_strip(com), "pulse_card": self.pulse_card(com),
+                "release_state": self.release_state(org),
                 "economics": org + "/docs/mining/reward-economics/"}
 
     def coin(self):
@@ -374,6 +395,29 @@ class Build:
                 f'<dl class="net-grid">{grid}</dl>'
                 '<div class="net-foot"><p class="t-caption net-note" data-net-note></p>'
                 f'<a class="more" href="{com}/network/">Network status and DNA Map{ic("arrow")}</a></div></section>')
+
+    def pulse_card(self, com):
+        """The live DNA Map in the hero of both landing pages (home.js, pulsemap.js): how many DNA
+        are online in how many countries, a line from each country to the seed DNA, a pulse on each
+        new block or new waiting transactions. Without data or without script it says so and shows
+        no number; the script fills it only from the API."""
+        def both(pre, live):
+            return live if self.launched else f'<span class="when-pre">{pre}</span><span class="when-live">{live}</span>'
+        head = both("Pre-launch", "Network data unavailable")
+        why = both("The network has not launched, so there is no DNA to draw.",
+                   "The map is read live. If this message stays, the DNA that serves this site did not answer.")
+        return ('<section class="glass pulse-card" id="dna-map" aria-labelledby="pulse-h" data-pulse-map>'
+                f'<div class="card-head"><h2 class="t-label" id="pulse-h">{ic("globe")}DNA Map, live</h2>'
+                '<span class="live-ind" data-live-ind hidden><span class="dot" aria-hidden="true"></span><span data-live-text>Live</span></span></div>'
+                f'<p class="pm-head" data-pm-head><b class="pm-big pm-none">{head}</b> <span>{why}</span></p>'
+                '<div class="pm-stage" data-pm-stage></div>'
+                '<ul class="pm-chips" data-pm-chips aria-label="DNA counted per country" hidden></ul>'
+                '<p class="t-caption pm-cap"><span data-pm-cap>Each line joins a country to the seed DNA that serves this page, which observes '
+                'these DNA through its own connections.</span> DNA is what QUBIQOIN Network calls a node; counts sit at country centres, '
+                'never at a DNA.</p>'
+                '<div class="pm-foot"><p class="t-caption pm-tick" data-pm-tick></p>'
+                f'<a class="more" href="{com}/network/#map">The full DNA Map{ic("arrow")}</a></div>'
+                '<p class="t-caption pm-credit" data-pm-credit hidden></p></section>')
 
     def release_state(self, org):
         if self.release:
@@ -669,7 +713,7 @@ class Build:
 
     def config_js(self, site, version):
         cfg = {"api": self.api, "launched": self.launched, "site": site, "sites": self.links,
-               "canonical": {k: v["url"] for k, v in P.SITES.items()}, "version": version}
+               "canonical": {k: v["url"] for k, v in P.SITES.items()}, "version": version, "seed": self.seed}
         return ("// Generated by website/build.py. The one place the pages learn the API base URL and the launch state.\n"
                 "export default " + json.dumps(cfg, indent=2) + ";\n")
 
@@ -762,6 +806,7 @@ def main(argv=None):
     ap.add_argument("--release-sig", default=None)
     ap.add_argument("--release-key", default=None)
     ap.add_argument("--allow-unverified-manifest", action="store_true")
+    ap.add_argument("--seed-geo", default=None, help="CC:LAT:LON of the DNA behind --api, for the hub of the live DNA Map")
     ap.add_argument("--write-spec-js", action="store_true", help="rewrite website/shared/spec.js from the specification when it is out of date")
     args = ap.parse_args(argv)
     if args.indexnow and not re.fullmatch(r"[A-Za-z0-9-]{8,128}", args.indexnow):

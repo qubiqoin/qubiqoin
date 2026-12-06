@@ -12,11 +12,20 @@
    whole network, and the page says so.
 
    The globe is an alternative, never a requirement: it is offered only when WebGL works and
-   effects are on. Otherwise its button is disabled with the reason, and the 2D map shows. */
-import { get, resume, listOf, whyUnavailable, html, raw, setHTML, fmtInt, utcHour } from "./api.js";
+   effects are on. Otherwise its button is disabled with the reason, and the 2D map shows.
+
+   The flat map is the live map of pulsemap.js, as on the landing pages: a line from each
+   country to the seed DNA that serves this page, and a pulse when the heartbeat of site.js sees
+   a new block or new transactions waiting at the seed. */
+import { config, get, resume, listOf, whyUnavailable, html, raw, setHTML, fmtInt, utcHour } from "./api.js";
 import { healthBody } from "./explorer.js";
 import { MAP, project, landDots } from "./worldmap.js";
 import { create as createGlobe } from "./netmap3d.js";
+import { fx, supported } from "./gl.js";
+import { countryCounts, mapModel, mountPulseMap } from "./pulsemap.js";
+import { lastTip } from "./site.js";
+
+export { countryCounts };
 
 const healthEl = document.getElementById("health");
 const mapEl = document.getElementById("dnaMap");
@@ -41,25 +50,6 @@ function unavailable(what, deep) {
     : html`<div class="state-box" role="status"><h3 class="t-h3">Network data unavailable</h3><p>${text}</p></div>`;
 }
 const loading = html`<div class="state-box" role="status" aria-busy="true"><span class="skel state-skel">Loading</span><span class="skel state-skel short">Loading</span></div>`;
-
-/* The country counts of an observer with a country table, and what is left unplaced. A count is
-   placed only at a centre the node sends; a country without one is listed, never guessed.
-   `total` is every DNA the observer knows (nodes_total, not only the entries it lists). */
-export function countryCounts(data, listed) {
-  const geo = !!data && data.geography === "country";
-  const total = Number.isSafeInteger(data && data.nodes_total) && data.nodes_total >= listed ? data.nodes_total : listed;
-  const rows = geo ? listOf(data, "countries").items.filter((c) => typeof c.country === "string" && /^[A-Z]{2}$/.test(c.country) && Number.isSafeInteger(c.nodes) && c.nodes > 0) : [];
-  const placed = [], unplacedCountries = [];
-  let counted = 0;
-  rows.forEach((c) => {
-    counted += c.nodes;
-    const lat = Number.isSafeInteger(c.lat) ? c.lat : null, lon = Number.isSafeInteger(c.lon) ? c.lon : null;
-    if (lat !== null && lon !== null && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) placed.push({ country: c.country, lat, lon, n: c.nodes });
-    else unplacedCountries.push({ country: c.country, n: c.nodes });
-  });
-  const nowhere = Math.max(0, total - placed.reduce((a, c) => a + c.n, 0));
-  return { geo, total, rows, placed, unplacedCountries, counted: Math.min(counted, total), nowhere };
-}
 
 export function world(grouped) {
   const land = landDots().map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.5"/>`).join("");
@@ -137,16 +127,20 @@ if (box) {
   box.classList.add("is-switched");
   const b3 = buttons.find((b) => b.getAttribute("data-map-view") === "3d");
   buttons.forEach((b) => b.addEventListener("click", () => show(b.getAttribute("data-map-view"))));
-  // the globe is the first view only where it can run; it is created when first shown
-  const can = !!ensureGlobe();
+  // the live flat map is the first view; the globe is offered where it can run and created when first shown
+  const can = fx.allowed() && supported();
   if (!can && b3) {
     b3.disabled = true;
     b3.title = "The 3D view needs WebGL and is off when effects are reduced. The 2D map and the table show the same data.";
   }
-  show(can ? "3d" : "2d");
+  show("2d");
 }
 
 let down = false;
+const pmRoot = document.querySelector('[data-map-panel="2d"]');
+const emptySlot = document.querySelector("[data-map-empty-slot]");
+const pm = pmRoot && mapEl ? mountPulseMap(pmRoot, { compact: false, seed: config.seed || null }) : null;
+if (pm) pm.event(null, lastTip());      // the heartbeat may have answered before this module ran
 
 async function load(first) {
   if (first) { setHTML(healthEl, loading); setHTML(tableEl, loading); }
@@ -165,7 +159,8 @@ async function load(first) {
         ? html`<p class="map-empty" role="status" data-map-empty><b>No DNA count can be placed on the map.</b> This observer has a country table and knows no country with a centre for any of the ${fmtInt(g.total)} DNA it observes. Every DNA is listed in the table.</p>`
         : html`<p class="map-empty" role="status" data-map-empty><b>No DNA can be placed on the map.</b> This observer knows ${fmtInt(g.total)} DNA and publishes no countries: it runs without a country table, the default, and the DNA software never publishes a position. Every DNA is listed in the table and drawn on the outer ring of the globe.</p>`)
       : "";
-    setHTML(mapEl, html`${empty}${world(g)}`);
+    if (pm) { pm.update(mapModel(m.data, config.seed || null)); setHTML(emptySlot, empty); }
+    else setHTML(mapEl, html`${empty}${world(g)}`);
     setHTML(tableEl, html`${countryTable(g)}<h3 class="t-h3">Observed DNA</h3>${nodeTable(nodes)}`);
     if (creditEl) { creditEl.textContent = credit ? "Country data: " + credit + "." : ""; creditEl.hidden = !credit; }
     if (globe) globe.setNodes(globeMarks(g));
@@ -179,7 +174,8 @@ async function load(first) {
   } else {
     const gone = whyUnavailable() === "no_answer";
     lastGrouped = countryCounts(null, 0);
-    setHTML(mapEl, world(lastGrouped));
+    if (pm) { pm.update(mapModel(null, config.seed || null), gone ? "The seed DNA that serves this page did not answer, so no DNA and no line is drawn." : "The network has not launched, so there is no DNA to draw."); setHTML(emptySlot, ""); }
+    else setHTML(mapEl, world(lastGrouped));
     setHTML(tableEl, unavailable("DNA Map", true));
     if (creditEl) { creditEl.textContent = ""; creditEl.hidden = true; }
     if (globe) globe.setNodes([]);
@@ -193,4 +189,6 @@ if (healthEl && mapEl) {
   setInterval(() => { if (!document.hidden) load(false); }, 60000);
   // when the header's status check sees the DNA again, or loses it, this page follows at once
   window.addEventListener("qbq-info", (e) => { if (!!e.detail === down) { resume(); load(false); } });
+  // a real event at the seed: a pulse on the flat map (and the tip it saw, under the map)
+  if (pm) window.addEventListener("qbq-live", (e) => { if (e.detail) pm.event(e.detail.change, e.detail.tip); });
 }

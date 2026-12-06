@@ -381,7 +381,7 @@ table.data td .mono, table.data td.mono { font-size: var(--fs-sm); }
 .map-node circle { fill: var(--accent); }
 .map-node .map-halo { opacity: .2; }
 .map-node.off circle { fill: var(--text-tertiary); }
-.map-node text { fill: var(--bg-card); font: var(--fw-bold) 9px/1 var(--font-sans); }
+.map-svg:not(.pm-svg) .map-node text { fill: var(--bg-card); font: var(--fw-bold) 9px/1 var(--font-sans); }
 .globe-stage { position: relative; width: 100%; height: clamp(300px, 42vw, 520px); }
 /* the sphere behind the dots: a soft disc exactly as large as the globe the canvas draws */
 .globe-stage::before { content: ""; position: absolute; top: 13%; bottom: 13%; left: 50%; transform: translateX(-50%); aspect-ratio: 1; border-radius: 50%;
@@ -394,6 +394,68 @@ table.data td .mono, table.data td.mono { font-size: var(--fs-sm); }
 .map-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .map-legend .dot.on { color: var(--accent); }
 .map-legend .dot.off { color: var(--text-tertiary); }
+.map-legend .leg-line { display: inline-block; width: 18px; height: 2px; border-radius: 2px; background: var(--accent); opacity: .7; }
+.map-legend .leg-pulse { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.map-bar .live-ind { margin-left: auto; }
+
+/* The live map itself, on the landing pages and in the 2D view of /network/ (pulsemap.js). Lines
+   and marks are the counts of /v1/netmap; a pulse is a real event, never decoration. */
+.pm-live { display: grid; gap: var(--space-3); min-width: 0; }
+.pm-head { color: var(--text-secondary); font-size: var(--fs-md); line-height: 1.4; }
+.pm-big { font: var(--fw-bold) var(--fs-xl)/1.2 var(--font-display); letter-spacing: var(--tracking-heading); color: var(--text-primary); }
+.pm-big.pm-none { font: inherit; font-weight: var(--fw-semibold); letter-spacing: 0; }
+.pm-stage { position: relative; min-width: 0; border-radius: var(--radius); border: 1px solid var(--line); overflow: hidden;
+  background: radial-gradient(90% 120% at 50% 30%, var(--pool), transparent 70%), var(--bg-inset); }
+.pm-stage:empty { aspect-ratio: 2.8; }
+.map-box .pm-stage { border: 0; background: transparent; }
+.map-box .pm-stage:empty { aspect-ratio: 2.4; }
+.pm-svg .map-land circle { fill: var(--text-tertiary); opacity: .24; }
+.pm-glow { fill: none; stroke: var(--accent); opacity: .06; stroke-linecap: round; }
+.pm-link { fill: none; stroke: var(--accent); stroke-linecap: round; transition: opacity var(--dur-slow) var(--ease-out); }
+.pm-svg.is-lit-block .pm-link { opacity: .95; transition-duration: 120ms; }
+.pm-svg.is-lit-tx .pm-link { opacity: .75; transition-duration: 120ms; }
+.pm-svg .map-node .pm-dot { fill: var(--accent); stroke: var(--bg-card); stroke-width: .8; }
+.pm-svg .map-node .map-halo { fill: var(--accent); opacity: .16; transition: opacity var(--dur-slow) var(--ease-out); }
+.pm-svg .map-node.pm-hit .map-halo { opacity: .55; transition-duration: 120ms; }
+/* a halo in the colour of the card keeps a label readable where a line passes behind it */
+.pm-svg text { font-family: var(--font-sans); paint-order: stroke; stroke: var(--bg-card); stroke-width: 3px; stroke-linejoin: round; }
+.pm-svg .pm-n { fill: var(--text-primary); font-weight: var(--fw-bold); }
+.pm-svg .pm-cc { fill: var(--text-tertiary); font-weight: var(--fw-semibold); }
+.pm-svg .pm-off { visibility: hidden; }
+.map-hub .pm-hub-core { fill: var(--accent); }
+.map-hub .pm-hub-ring { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.1; opacity: .9; }
+.map-hub .pm-ripple { fill: none; stroke: var(--accent); stroke-width: 1.2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.pm-svg.is-lit-block .pm-ripple { animation: pmRipple 1.4s var(--ease-out); }
+.pm-svg.is-lit-tx .pm-ripple { animation: pmRipple 1s var(--ease-out); stroke: var(--chart-2); }
+@keyframes pmRipple { 0% { opacity: .8; transform: scale(1); } 100% { opacity: 0; transform: scale(4.2); } }
+.pm-hub-label { fill: var(--accent-text); font-weight: var(--fw-bold); }
+.pm-pulse { fill: var(--accent); }
+.pm-pulse.tx { fill: var(--chart-2); }
+.pm-chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.pm-chips li { display: inline-flex; align-items: baseline; gap: 5px; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line-mid); background: var(--bg-card); font-size: var(--fs-xs); color: var(--text-secondary); }
+.pm-chips li b { color: var(--text-primary); font-weight: var(--fw-bold); }
+.pm-chips li em { font-style: normal; font-family: var(--font-mono); color: var(--text-tertiary); }
+.pm-chips li.off { border-style: dashed; }
+.pm-chips li.more { color: var(--text-tertiary); }
+.pm-cap, .pm-credit, .pm-tick { color: var(--text-tertiary); }
+.pm-tick:empty { display: none; }
+/* On a phone the landing map keeps the labels of the three largest counts; the list has them all. */
+@media (max-width: 559px) { .pm-svg.is-compact .pm-n:not(.pm-top), .pm-svg.is-compact .pm-cc:not(.pm-top) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .pm-svg .pm-ripple { animation: none !important; } .pm-link, .pm-svg .map-node .map-halo { transition: none; } }
+html[data-fx="low"] .pm-svg .pm-ripple { animation: none !important; }
+html[data-fx="low"] .pm-link, html[data-fx="low"] .pm-svg .map-node .map-halo { transition: none; }
+
+/* ------------------------------------------------------------------ live updates (live.js, morph.js) */
+.live-ind { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 8px; border-radius: 99px; border: 1px solid var(--line-mid);
+  font: var(--fw-semibold) var(--fs-xs)/1.4 var(--font-sans); color: var(--text-tertiary); white-space: nowrap; flex: none; }
+.live-ind[data-state="live"] { color: var(--status-success); border-color: var(--status-success-line); background: var(--status-success-bg); }
+.live-ind[data-state="retrying"], .live-ind[data-state="offline"] { color: var(--status-warning); border-color: var(--status-warning-line); background: var(--status-warning-bg); }
+.live-ind.is-static { display: none; }
+.ex-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.ex-title-row > * { margin: 0; }
+/* A value that a live update changed: a soft highlight that fades (no movement). */
+.live-flash { animation: liveFlash 1.8s var(--ease-out); border-radius: var(--radius-xs); }
+@keyframes liveFlash { 0%, 20% { background-color: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft); } 100% { background-color: transparent; box-shadow: 0 0 0 3px transparent; } }
 
 /* ------------------------------------------------------------------ FAQ, downloads, brand */
 .faq-group { margin-bottom: var(--space-8); scroll-margin-top: 90px; }
@@ -635,13 +697,16 @@ html[data-fx="low"] .doc-card:hover { transform: none; }
 .lt-side { text-align: right; }
 .lt-side b { font-weight: var(--fw-semibold); white-space: nowrap; }
 
-/* The DNA Map on the landing page. */
-.map-row { display: grid; gap: var(--space-6); align-items: center; }
-.home-map { margin: 0; padding: var(--space-3); display: grid; gap: var(--space-2); min-width: 0; }
-.home-globe { height: clamp(280px, 38vw, 460px); }
-.home-map:not(.is-3d) .home-globe, .home-map.is-3d .home-map-flat { display: none; }
-.home-map-flat:empty { min-height: 160px; border-radius: var(--radius); background: var(--bg-inset); }
-@media (min-width: 900px) { .map-row { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); } }
+/* The live DNA Map in the hero (pulsemap.js), next to the search from 980 px. */
+@media (min-width: 980px) { .hero-cards.hero-cards-find.hero-cards-live { grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); } }
+.pulse-card { padding: var(--space-4) var(--space-5); display: grid; gap: var(--space-3); align-content: start; min-width: 0; position: relative; overflow: hidden; scroll-margin-top: 90px;
+  background: radial-gradient(120% 80% at 60% 0%, var(--neon-soft), transparent 62%), var(--bg-card); box-shadow: var(--glass-rim), var(--shadow-card); }
+.pulse-card > * { margin: 0; }
+.pulse-card .card-head { margin-bottom: 0; }
+.pulse-card h2 { display: inline-flex; align-items: center; gap: var(--space-2); }
+.pulse-card h2 .ic { width: 15px; height: 15px; color: var(--accent-text); }
+.pm-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2) var(--space-4); }
+.pm-foot > * { margin: 0; }
 
 /* Why post-quantum: the two signatures. */
 .sig-card { padding: var(--space-5); display: grid; gap: var(--space-4); align-content: start; box-shadow: var(--glass-rim), var(--shadow-card);

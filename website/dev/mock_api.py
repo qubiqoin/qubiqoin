@@ -42,6 +42,9 @@ the swap board routes are provisional, see website/shared/price-state.js
 
 Other options: --port, --host, --delay-ms (answer slowly, to see loading states).
 GET /__fixture lists a few identifiers of the chosen scenario (used by shots.py).
+GET /__advance mines one more fixture block that takes every waiting transaction, and GET /__pool adds a
+waiting transaction: the live pages (the explorer, the landing pages' DNA Map) can then be watched following
+the tip without a node.
 """
 import argparse
 import hashlib
@@ -363,6 +366,62 @@ class Chain:
         register("fixture-old", m2, n - period - self.net["grace"] - 40, self.users[4])  # grace over: state "expired"
         register("devnet-name", m1, n - 25, self.users[3])
         return plan
+
+    # -- moving the fixture forward, for the live pages (GET /__advance and /__pool)
+
+    def add_pool_tx(self):
+        """One more transaction waiting in the mempool, from the next miner that has a spendable output."""
+        tip, i = self.height, len(self.txs) + len(self.mempool)
+        taken = {(x["txid"], x["index"]) for m in self.mempool for x in m["inputs"]}
+        for sender, _ in self.miners:
+            keys = [k for k in self._spendable(sender, tip) if k not in taken][:1]
+            if keys:
+                value, fee = self.utxo[keys[0]]["value"], 37_300
+                txid = H("fixture/mempool/more", self.network, i, keys[0])
+                self.mempool.append({"txid": txid, "wtxid": H("fixture/mempool/more/w", txid), "size": 37_247, "fee": fee,
+                                     "inputs": [{"txid": keys[0][0], "index": keys[0][1], "value": value, "address": self.addr(sender),
+                                                 "kind": "pay", "reward": True, "branch": 0, "signers": 1}],
+                                     "outputs": [{"index": 0, "kind": "pay", "value": value - fee, "commitment": self.users[i % len(self.users)], "spent_by": None}]})
+                return txid
+        return None
+
+    def advance(self):
+        """One more block on top, carrying every waiting transaction. The supply invariant holds: the fees
+        leave the outputs and enter the pool, the subsidy enters issued and the pool."""
+        tip, h = self.blocks[-1], self.height + 1
+        age = max(0, tip["age"] - 15)
+        txs = []
+        for m in self.mempool:
+            for i in m["inputs"]:
+                spent = self.utxo.pop((i["txid"], i["index"]), None)
+                if spent is not None:
+                    spent["spent_by"] = m["txid"]
+                    self._hist(spent["commitment"], m["txid"], h, age, 0, spent["value"])
+            outs = []
+            for o in m["outputs"]:
+                rec = {"index": o["index"], "kind": "pay", "value": o["value"], "commitment": o["commitment"], "spent_by": None, "name": None, "op": None,
+                       "target": None, "data": None, "height": h, "txid": m["txid"], "salt": None, "commit_hash": None}
+                outs.append(rec)
+                self.utxo[(m["txid"], o["index"])] = rec
+                self._seen(o["commitment"], h)
+                self._hist(o["commitment"], m["txid"], h, age, o["value"], 0)
+            tx = {"txid": m["txid"], "wtxid": m["wtxid"], "size": m["size"], "fee": m["fee"], "height": h, "inputs": m["inputs"], "outputs": outs}
+            self.txs[m["txid"]] = tx
+            txs.append(tx)
+        self.mempool = []
+        fees = sum(x["fee"] for x in txs)
+        self.issued += 5 * QUBIT
+        self.pool += 5 * QUBIT + fees
+        self.credit_log.append([tip["miner"]])
+        block_hash = H("fixture/block", self.network, h, tip["hash"])
+        for x in txs:
+            x["block"] = block_hash
+        header = {**{k: tip[k] for k in ("version", "miner", "difficulty")}, "height": h, "prev": tip["hash"], "mmr_root": H("fixture/mmr", h),
+                  "tx_root": H("fixture/txroot", h, len(txs)), "witness_root": H("fixture/wroot", h, len(txs)), "share_root": H("fixture/shares", h, 0),
+                  "filter_hash": H("fixture/filter", h), "payout_digest": H("fixture/payouts", h, 0), "nonce": self.rng.getrandbits(64)}
+        self.blocks.append({**header, "hash": block_hash, "age": age, "size": 608 + sum(4 + x["size"] for x in txs), "shares": 0, "share_miners": 0,
+                            "txs": txs, "payouts": [], "fees": fees, "subsidy": 5 * QUBIT, "pool_after": self.pool, "issued": self.issued})
+        return h
 
     # -- read side
 
@@ -739,6 +798,10 @@ def route(path, query, scenario, market_state):
     p = [x for x in path.split("/") if x]
     if p == ["__fixture"]:
         return 200, api.fixture()
+    if p == ["__advance"]:
+        return 200, {"fixture": True, "height": c.advance()}
+    if p == ["__pool"]:
+        return 200, {"fixture": True, "txid": c.add_pool_tx(), "mempool": len(c.mempool)}
     if not p or p[0] != "v1":
         return 404, err("not_found", "unknown path")
     p = p[1:]

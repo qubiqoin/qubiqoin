@@ -614,11 +614,13 @@ def review_jobs(running):
         ]
     s = "running"
     return [
-        shot(s, "com", "network", "map-3d", "/network/", 1280, "light", js=TO_MAP, wait=1.4, probe=True, expect_3d=True, expect_live=True),
-        shot(s, "com", "network", "map-3d", "/network/", 1280, "dark", js=TO_MAP, wait=1.4),
-        shot(s, "com", "network", "map-2d", "/network/", 1280, "light", js=MAP_VIEW % "2d", wait=0.8),
+        # the live flat map is the first view; the globe is one click away
+        shot(s, "com", "network", "map-3d", "/network/", 1280, "light", js=MAP_VIEW % "3d", wait=1.4, probe=True, expect_3d=True, expect_live=True),
+        shot(s, "com", "network", "map-3d", "/network/", 1280, "dark", js=MAP_VIEW % "3d", wait=1.4),
+        shot(s, "com", "network", "map-2d", "/network/", 1280, "light", js=TO_MAP, wait=0.8),
+        shot(s, "com", "network", "map-2d", "/network/", 1280, "dark", js=TO_MAP, wait=0.8),
         shot(s, "com", "network", "map-table", "/network/", 1280, "light", js=MAP_VIEW % "table", wait=0.8),
-        shot(s, "com", "network", "map-3d", "/network/", 390, "light", js=TO_MAP, wait=1.4),
+        shot(s, "com", "network", "map-2d", "/network/", 390, "light", js=TO_MAP, wait=1.0),
         shot(s, "com", "mining", "schedule", "/mining/", 1280, "light", js=TO_SCHEDULE, wait=1.4, expect_live=True),
         shot(s, "com", "home", "page", "/", 1280, "light", landing=True, expect_live=True),
         shot(s, "org", "home", "page", "/", 390, "dark", landing=True, expect_live=True),

@@ -13,8 +13,9 @@
       </div>
       {{coin}}
     </div>
-    <div class="hero-cards hero-cards-find">
+    <div class="hero-cards hero-cards-find hero-cards-live">
       {{search_card}}
+      {{pulse_card}}
     </div>
   </div>
 </section>
@@ -55,25 +56,6 @@
         </div>
       </section>
     </div>
-  </div>
-</section>
-
-<section class="section band tint home-sec" id="dna-map" aria-labelledby="map-h">
-  <div class="band-bg" data-parallax aria-hidden="true"></div>
-  <div class="wrap map-row">
-    <div class="stack">
-      <p class="eyebrow">{{ic:globe}}DNA Map</p>
-      <h2 class="t-h2" id="map-h">Where the network is, by country</h2>
-      <p>DNA is what QUBIQOIN Network calls a node: the software that keeps the chain, checks every rule and relays blocks. The map shows how many DNA one observer counts in each country, drawn at the centre of the country.</p>
-      <p>No address and no position of any single DNA is published, by the API or by this page. An observer without a country table places nothing and says so.</p>
-      <p class="t-small" data-home-map-note>{{#prelaunch}}No DNA is drawn: the network has not launched.{{/prelaunch}}{{#launched}}The map is drawn from live data.{{/launched}}</p>
-      <p class="btn-row"><a class="btn btn-primary" href="/network/#map">{{ic:map}}The full DNA Map</a><a class="btn" href="{{org}}/docs/dna/run-a-full-dna/">{{ic:node}}Run a DNA</a></p>
-    </div>
-    <figure class="glass home-map" data-home-map>
-      <div class="globe-stage home-globe"><canvas class="globe" tabindex="0" role="img" aria-label="Globe with the DNA counted per country by one observer. Turn it by dragging or with the arrow keys. The full DNA Map has the same data as a flat map and a table." hidden></canvas></div>
-      <div class="home-map-flat" data-home-map-flat></div>
-      <figcaption class="t-caption" data-home-map-cap>Counts per country at the centre of each country, as one observer sees them. Never an address.</figcaption>
-    </figure>
   </div>
 </section>
 

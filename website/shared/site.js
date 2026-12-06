@@ -1,16 +1,19 @@
 /* Runs on every page of both sites: the menu, the theme hand-over between the two domains,
-   the network status in the header and the compact network card.
+   the network status in the header, the compact network card and the live heartbeat (live.js)
+   that the explorer, the landing pages and /network/ follow.
 
    Truthful before launch: when the API does not answer, the header says "Pre-launch" (or,
    in a build made after launch, "Data unavailable") and the network card says "Network data
    unavailable". No zero and no invented number is ever shown, and nothing spins for longer
    than one request timeout. */
 import { config, get, whyUnavailable, fmtInt, fmtHashrate, fmtDuration, qbq, utc, num } from "./api.js";
+import { createHeartbeat, tipOf, diffTip, BASE_MS, SLOW_MS } from "./live.js";
 import "./nav.js";
 import "./depth.js";
 
 const root = document.documentElement;
-const POLL_MS = 30000;
+const POLL_MS = SLOW_MS;
+const LIVE_PAGES = new Set(["home", "explorer", "network"]);
 const STALE_AFTER_S = 1800;
 
 /* ---- menu (a <details>, so it also works without script) ---- */
@@ -130,9 +133,7 @@ function paintBand(network) {
 let last = null;
 export function lastInfo() { return last; }
 
-async function refresh(first) {
-  if (first) paintCards("loading", null, { pill: "Checking", line: "" });
-  const r = await get("/v1/info", { maxAge: 10000 });
+function paint(r) {
   if (r.state !== "ok" || !Number.isSafeInteger(r.data.height)) {
     last = null;
     root.classList.remove("is-live", "has-data");
@@ -166,6 +167,56 @@ async function refresh(first) {
   window.dispatchEvent(new CustomEvent("qbq-info", { detail: info }));
 }
 
-refresh(true);
-setInterval(() => { if (!document.hidden) refresh(false); }, POLL_MS);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(false); });
+/* ---- the heartbeat (live.js): the tip every 15 s on the pages that follow it, every 30 s elsewhere ----
+   Each answer repaints the status above, and a change of the tip goes to the page as a "qbq-live"
+   event ({ info, tip, change }), from which the explorer, the landing pages and /network/ fetch
+   again only what changed. The indicators [data-live-ind] say whether the page is following. */
+const page = document.body ? document.body.getAttribute("data-page") : "";
+const BEAT_MS = LIVE_PAGES.has(page) ? BASE_MS : POLL_MS;
+let tip = null;
+
+const LIVE_TEXT = { live: "Live", retrying: "Reconnecting", offline: "Offline", paused: "Paused", idle: "Connecting" };
+function paintLive(s) {
+  const every = Math.round(BEAT_MS / 1000) + " seconds";
+  const title = s.state === "live" ? "Live: this page asks the DNA for the chain tip every " + every + " and updates what changed."
+    : s.state === "paused" ? "Paused while this tab is hidden. It catches up as soon as you come back."
+    : (whyUnavailable() === "prelaunch" ? "Pre-launch: no DNA answers yet." : "The DNA did not answer.") + " Next try in " + fmtDuration((s.delay || BEAT_MS) / 1000) + "; nothing is shown that it did not send.";
+  // before launch a silent API is the expected state, not a lost connection
+  const pre = (s.state === "retrying" || s.state === "offline") && whyUnavailable() === "prelaunch";
+  document.querySelectorAll("[data-live-ind]").forEach((el) => {
+    el.hidden = false;
+    el.setAttribute("data-state", pre ? "prelaunch" : s.state);
+    el.title = title;
+    const text = el.querySelector("[data-live-text]");
+    if (text) text.textContent = pre ? "Pre-launch" : LIVE_TEXT[s.state] || "Live";
+    const dot = el.querySelector(".dot");
+    if (dot) dot.classList.toggle("live", s.state === "live");
+  });
+}
+
+let first = true;
+const beat = createHeartbeat({
+  base: BEAT_MS,
+  fetch: () => {
+    if (first) paintCards("loading", null, { pill: "Checking", line: "" });
+    first = false;
+    return get("/v1/info", { maxAge: 5000 });
+  },
+  ok: (r) => r.state === "ok" && Number.isSafeInteger(r.data.height),
+  isHidden: () => document.hidden,
+  onResult: (r, good) => {
+    paint(r);
+    if (!good) return;
+    const next = tipOf(r.data);
+    const change = diffTip(tip, next);
+    tip = next;
+    window.dispatchEvent(new CustomEvent("qbq-live", { detail: { info: r.data, tip: next, change } }));
+  },
+  onState: paintLive,
+});
+export function lastTip() { return tip; }
+/* For a "try again" button: ask now. */
+export function pokeLive() { beat.poke(); }
+beat.start();
+document.addEventListener("visibilitychange", () => beat.wake());
+window.addEventListener("online", () => beat.poke());

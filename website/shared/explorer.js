@@ -17,6 +17,15 @@
    value. Names, DATA payloads and user agents are attacker-controlled text. Only values that
    pass a validator (hex, height, address, name) are ever put into a link or a request path.
 
+   Live: the latest blocks, the newest page of the block list, a block, a transaction and an
+   address follow the tip without a reload. site.js asks /v1/info every 15 s and sends a
+   "qbq-live" event when the tip or the mempool changes; the view on screen then fetches again
+   only what that can have changed (live.js: a waiting transaction on every block and mempool
+   change, a deeply confirmed one every ten blocks, its count following the tip in between; an
+   address's lists only when its summary changed) and merges the result into the page (morph.js),
+   highlighting each value that changed. A failed refresh leaves the last answer on screen; the
+   indicator next to the title says that the DNA is not answering. URLs and routes are unchanged.
+
    The shapes are those of docs/spec/api.md, which the node is tested against (and this page
    against a real node; see docs/evidence/website-live-node.md). By the number rule of that
    contract, `nonce`, `difficulty`, `work` and `share_difficulty` are decimal strings: they are
@@ -44,14 +53,22 @@ import {
 } from "./api.js";
 import { issuedAt, nextHalvingHeight, HALVING_INTERVAL, TOTAL_ISSUANCE } from "./calc.js";
 import { lineChart } from "./charts.js";
+import { morph } from "./morph.js";
+import { refreshOn, mustFetch, confirmationsAt } from "./live.js";
 import SPEC from "./spec.js";
 
 const view = document.getElementById("view");
 const tabs = document.getElementById("exTabs");
+const liveInd = document.querySelector ? document.querySelector("[data-live-ind]") : null;
 let token = 0;
 let network = null;
 let archive = null;      // whether the DNA keeps the address and name indexes; null until /v1/info has answered
 let spenderIndex = null; // whether the DNA knows which transaction spent an output
+let liveToken = -1;      // the token of the refresh the heartbeat started, while it is the current one
+let live = null;         // that refresh: { why: "tip" | "pool", reorg, height }
+let tipHeight = null;    // the height of the tip at the last heartbeat
+const fetchedAt = new Map();    // path -> tip height when it was last fetched
+let txPending = false;   // the transaction on screen waits in the mempool, or is not known yet
 
 /* ------------------------------------------------------------------ small parts */
 
@@ -72,9 +89,13 @@ function commitmentAddr(hex) { const a = addressOf(hex, hrpFor(network)); return
 /* Per network: mainnet values when the network is not known. */
 function per(key) { const m = SPEC[key] || {}; return pick(m, network) ?? m.mainnet; }
 
+/* Rows carry their label as a key, so a live update that adds a row (a transaction that was just
+   confirmed gains "Confirmations") inserts that row instead of shifting every value below it. */
 function kv(rows) {
-  return html`<dl class="kv">${rows.filter(Boolean).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`;
+  return html`<dl class="kv">${rows.filter(Boolean).map(([k, v]) => html`<div${typeof k === "string" ? html` data-key="kv:${k}"` : ""}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`;
 }
+/* A relative time ("2 min ago") changes on every refresh; it is updated without the highlight. */
+function agoText(t) { return html`<span class="ago" data-noflash>${ago(t)}</span>`; }
 function card(title, body, extra) {
   return html`<section class="glass ex-card"><div class="card-head"><h3 class="t-h3">${title}</h3>${extra || ""}</div>${body}</section>`;
 }
@@ -128,8 +149,16 @@ function failure(result, what) {
   return stateBox(result.state === "ok" ? "unavailable" : result.state, what);
 }
 
+/* A live refresh (liveToken === token) merges the new markup into the view and highlights what
+   changed. It never replaces a good view with a loading skeleton or with "unavailable": the
+   indicator says when the DNA does not answer, and the last answer stays on screen. */
 function show(markup, title) {
-  setHTML(view, markup);
+  const quiet = liveToken === token;
+  if (quiet) {
+    const s = String(markup);
+    if (s.includes('aria-busy="true"') || s.includes('data-state="unavailable"') || s.includes('data-state="unreadable"')) return;
+    morph(view, markup);
+  } else setHTML(view, markup);
   document.title = (title ? title + " | " : "") + "QUBIQOIN Explorer";
 }
 
@@ -147,6 +176,27 @@ export function blockTime(avg, window) {
   if (!(num(avg) > 0)) return { value: DASH, sub: "not enough blocks yet" };
   return { value: fmtDuration(avg), sub: n === null ? "recent blocks" : "last " + fmtInt(n) + " " + plural(n, "interval", "intervals") };
 }
+/* GET for a view. In a live refresh the answer comes from the DNA again, unless `reuse` says the
+   cached one is still right (then nothing is requested). The tip height of each fetch is kept, so a
+   deep confirmation count can follow the tip without asking. */
+const lastData = new Map();
+async function fetchFor(path, reuse) {
+  const quiet = liveToken === token && live !== null;
+  const r = await get(path, quiet ? { maxAge: reuse ? Infinity : 0 } : {});
+  if (r.state === "ok") {
+    if (!(quiet && reuse) && tipHeight !== null) fetchedAt.set(path, tipHeight);
+    lastData.set(path, r.data);
+  }
+  return r;
+}
+/* Whether the cached answer for a confirmed transaction or block may be reused in this live refresh. */
+function canReuse(path, confirmed, height) {
+  const old = lastData.get(path);
+  if (!(liveToken === token && live !== null) || !old || tipHeight === null) return false;
+  return !mustFetch({ confirmed, confirmations: confirmationsAt(old.confirmations, height, tipHeight), fetchedAt: fetchedAt.get(path), height: tipHeight, reorg: live.reorg });
+}
+const confs = (given, height) => confirmationsAt(Number.isSafeInteger(given) ? given : null, Number.isSafeInteger(height) ? height : null, tipHeight);
+
 async function knowNetwork() {
   if (network && archive !== null) return network;
   const r = await get("/v1/info", { maxAge: 10000 });
@@ -159,14 +209,16 @@ async function knowNetwork() {
 const BLOCK_HEADS = [{ t: "Height" }, { t: "Hash" }, { t: "Age" }, { t: "Header found by" }, { t: "Transactions", num: 1 }, { t: "Shares", num: 1 }, { t: "Fees", num: 1 }, { t: "Size", num: 1 }];
 function blockRows(items) {
   return items.map((b) => [
-    linkBlock(b.height), linkBlock(b.hash), ago(b.time ?? b.timestamp), linkAddr(b.miner, true),
+    linkBlock(b.height), linkBlock(b.hash), agoText(b.time ?? b.timestamp), linkAddr(b.miner, true),
     fmtInt(Array.isArray(b.txs) ? b.txs.length : b.txs), fmtInt(b.shares), qbq(b.fees), fmtBytes(b.size),
   ]);
 }
 
-async function home(t, quiet) {
-  if (!quiet) show(html`${heading("Latest blocks")}${stateBox("loading", "the latest blocks")}`, "");
-  const [info, blocks, pool] = await Promise.all([get("/v1/info"), get("/v1/blocks?limit=15"), get("/v1/mempool")]);
+async function home(t) {
+  show(html`${heading("Latest blocks")}${stateBox("loading", "the latest blocks")}`, "");
+  // only the mempool changed: the block list is still the one on screen
+  const poolOnly = liveToken === t && live !== null && live.why === "pool";
+  const [info, blocks, pool] = await Promise.all([get("/v1/info"), fetchFor("/v1/blocks?limit=15", poolOnly), fetchFor("/v1/mempool", false)]);
   if (t !== token) return;
   if (info.state !== "ok") { show(html`${heading("Latest blocks")}${failure(info, "chain data")}`, ""); return; }
   const i = info.data;
@@ -188,7 +240,7 @@ async function home(t, quiet) {
   let mem = failure(pool, "mempool");
   if (pool.state === "ok") {
     const txs = listOf(pool.data, "txs").items.slice(0, 10).map((x) => [linkTx(x.txid), qbq(x.fee), fmtBytes(x.size),
-      Number.isSafeInteger(x.fee_per_kb) ? fmtInt(x.fee_per_kb) + " qubit" : DASH, ago(x.added)]);
+      Number.isSafeInteger(x.fee_per_kb) ? fmtInt(x.fee_per_kb) + " qubit" : DASH, agoText(x.added)]);
     mem = html`${kv([["Waiting transactions", fmtInt(pool.data.count)], ["Total size", fmtBytes(pool.data.bytes)]])}
       ${table([{ t: "Transaction" }, { t: "Fee", num: 1 }, { t: "Size", num: 1 }, { t: "Fee per 1,000 bytes", num: 1 }, { t: "Received" }], txs, "The mempool is empty: no transaction is waiting.")}`;
   }
@@ -201,7 +253,7 @@ async function blocks(before, t) {
   const head = heading("Blocks", "Every block of the main chain, newest first.");
   show(html`${head}${stateBox("loading", "the block list")}`, "Blocks");
   await knowNetwork();
-  const r = await get("/v1/blocks?limit=50" + (from === null ? "" : "&before=" + from));
+  const r = await fetchFor("/v1/blocks?limit=50" + (from === null ? "" : "&before=" + from), false);
   if (t !== token) return;
   if (r.state !== "ok") { show(html`${head}${failure(r, "block list")}`, "Blocks"); return; }
   const list = listOf(r.data, "blocks");
@@ -220,13 +272,16 @@ async function block(id, t) {
   if (!(isHeight(id) || isHash(id))) { show(html`${heading("Block")}${stateBox("invalid", "block identifier")}`, "Block"); return; }
   show(html`${heading("Block")}${stateBox("loading", "the block")}`, "Block");
   await knowNetwork();
-  const r = await get("/v1/block/" + id);
+  const path = "/v1/block/" + id, old = lastData.get(path);
+  const r = await fetchFor(path, !!old && old.in_main_chain === true && canReuse(path, true, old.height));
   if (t !== token) return;
   if (r.state !== "ok") { show(html`${heading("Block")}${failure(r, "block")}`, "Block"); return; }
   const b = r.data;
   const h = Number.isSafeInteger(b.height) ? b.height : null;
   // in_main_chain is the node's word; an answer without it falls back to the confirmations
   const main = typeof b.in_main_chain === "boolean" ? b.in_main_chain : num(b.confirmations) > 0;
+  // on the main chain the count follows the tip between fetches
+  const conf = main ? confs(b.confirmations, h) : b.confirmations;
   // the exact nonce: the decimal string of the API, else (an older node's JSON number) the raw header of a main-chain block
   let nonce = exactBig(b.nonce);
   if (nonce === null && h !== null && main) {
@@ -239,7 +294,7 @@ async function block(id, t) {
   const txs = listOf(b.txs).items.map((x) => [linkTx(x.txid), fmtInt(Array.isArray(x.inputs) ? x.inputs.length : x.inputs), fmtInt(Array.isArray(x.outputs) ? x.outputs.length : x.outputs), qbq(x.fee), fmtBytes(x.size)]);
   const nav = html`<nav class="ex-pager" aria-label="Neighbouring blocks">
     ${h !== null && h > 0 ? html`<a class="btn btn-sm" href="#/block/${h - 1}">${main ? "Previous block" : "Main-chain block at the previous height"}</a>` : ""}
-    ${h !== null && main && num(b.confirmations) > 1 ? html`<a class="btn btn-sm" href="#/block/${h + 1}">Next block</a>` : ""}
+    ${h !== null && main && num(conf) > 1 ? html`<a class="btn btn-sm" href="#/block/${h + 1}">Next block</a>` : ""}
     ${h !== null && !main ? html`<a class="btn btn-sm" href="#/block/${h}">Main-chain block at this height</a>` : ""}</nav>`;
   const maturity = per("maturity");
   const side = main ? "" : html`<div class="notice bad" role="status" data-side-branch><div><b>Not on the main chain.</b>
@@ -251,9 +306,9 @@ async function block(id, t) {
     ${card("Header", kv([
       ["Hash", mono(isHash(b.hash) ? b.hash : DASH)],
       ["Height", fmtInt(b.height)],
-      ["Time", html`${utc(b.timestamp)} <span class="muted">(${ago(b.timestamp)})</span>`],
+      ["Time", html`${utc(b.timestamp)} <span class="muted" data-noflash>(${ago(b.timestamp)})</span>`],
       ["In the main chain", main ? html`<span class="pill ok">Yes</span>` : html`<span class="pill bad">No</span> <span class="muted">a block of a side branch</span>`],
-      ["Confirmations", main ? fmtInt(b.confirmations) : html`0 <span class="muted">this block is not on the main chain</span>`],
+      ["Confirmations", main ? fmtInt(conf) : html`0 <span class="muted">this block is not on the main chain</span>`],
       ["Previous block", isHash(b.prev) ? html`<a class="mono" href="#/block/${b.prev}">${b.prev}</a>` : DASH],
       ["Header found by", isAddress(b.miner_address) ? linkAddr(b.miner_address) : commitmentAddr(b.miner)],
       ["Difficulty", fmtDifficulty(b.difficulty)],
@@ -328,8 +383,11 @@ async function tx(id, t) {
   if (!isHash(id)) { show(html`${heading("Transaction")}${stateBox("invalid", "transaction id")}`, "Transaction"); return; }
   show(html`${heading("Transaction")}${stateBox("loading", "the transaction")}`, "Transaction");
   await knowNetwork();
-  const r = await get("/v1/tx/" + id);
+  const path = "/v1/tx/" + id, old = lastData.get(path);
+  const r = await fetchFor(path, !!old && old.status === "confirmed" && old.in_main_chain !== false && canReuse(path, true, old.height));
   if (t !== token) return;
+  // waiting or not (yet) known: the page also looks again when the mempool changes
+  txPending = r.state === "not_found" || (r.state === "ok" && r.data.status !== "confirmed");
   if (r.state !== "ok") {
     show(html`${heading("Transaction")}${failure(r, "transaction")}${r.state === "not_found"
       ? html`<p class="t-caption">A transaction that is only in a block of an abandoned branch is not found either, until it is back in the mempool.</p>` : ""}`, "Transaction");
@@ -393,8 +451,8 @@ async function tx(id, t) {
       ["Transaction id", mono(x.txid && isHash(x.txid) ? x.txid : id)],
       ["Witness id", mono(isHash(x.wtxid) ? x.wtxid : DASH)],
       ["Status", status],
-      confirmed ? ["Confirmations", fmtInt(x.confirmations)] : null,
-      confirmed && num(x.time) > 0 ? ["Block time", html`${utc(x.time)} <span class="muted">(${ago(x.time)})</span>`] : null,
+      confirmed ? ["Confirmations", fmtInt(offMain ? x.confirmations : confs(x.confirmations, x.height))] : null,
+      confirmed && num(x.time) > 0 ? ["Block time", html`${utc(x.time)} <span class="muted" data-noflash>(${ago(x.time)})</span>`] : null,
       isHash(x.block) ? ["Block hash", html`<a class="mono" href="#/block/${x.block}">${x.block}</a>`] : null,
       confirmed && indexed === false ? ["Spender index", html`<span class="muted">this DNA knows whether an output is spent, not by which transaction</span>`] : null,
       ["Size", html`${fmtBytes(x.size)} <span class="muted">(${fmtInt(x.size)} bytes)</span>`],
@@ -413,7 +471,8 @@ async function address(a, t) {
   if (!isAddress(a)) { show(html`${heading("Address")}${stateBox("invalid", "address")}`, "Address"); return; }
   show(html`${heading("Address")}${stateBox("loading", "the address")}`, "Address");
   await knowNetwork();
-  const r = await get("/v1/address/" + a);
+  const path = "/v1/address/" + a;
+  const r = await fetchFor(path, false);
   if (t !== token) return;
   const title = html`<div class="hashbox ex-id"><span class="hash" id="addrText">${a}</span><button class="btn btn-sm" type="button" data-copy="#addrText"><span data-copy-label>Copy</span></button></div>`;
   if (r.state === "unsupported") {
@@ -430,8 +489,12 @@ async function address(a, t) {
   }
   if (r.state !== "ok") { show(html`${heading("Address")}${title}${failure(r, "address")}`, "Address"); return; }
   const d = r.data, bal = d.balance || {};
-  const [utxos, hist, names, info] = await Promise.all([get("/v1/address/" + a + "/utxos?limit=50"), get("/v1/address/" + a + "/txs?limit=50"),
-    num(d.names) > 0 ? get("/v1/names?owner=" + a + "&limit=50") : Promise.resolve(null), get("/v1/info", { maxAge: 10000 })]);
+  // in a live refresh the lists are asked again only when the summary of the address changed
+  const sig = JSON.stringify([bal, d.tx_count, d.utxo_count, d.names, d.mining]);
+  const same = lastData.get(path + "#sig") === sig;
+  lastData.set(path + "#sig", sig);
+  const [utxos, hist, names, info] = await Promise.all([fetchFor("/v1/address/" + a + "/utxos?limit=50", same), fetchFor("/v1/address/" + a + "/txs?limit=50", same),
+    num(d.names) > 0 ? fetchFor("/v1/names?owner=" + a + "&limit=50", same) : Promise.resolve(null), get("/v1/info", { maxAge: 10000 })]);
   if (t !== token) return;
   const tip = info.state === "ok" && Number.isSafeInteger(info.data.height) ? info.data.height : null;
   const uRows = utxos.state === "ok" ? listOf(utxos.data, "utxos").items.map((u) => {
@@ -446,7 +509,7 @@ async function address(a, t) {
   const hRows = hist.state === "ok" ? listOf(hist.data, "txs").items.map((x) => [
     x.kind === "reward" ? html`<span class="tag">mining payout</span> <span class="muted">created by consensus, not a transaction</span>` : linkTx(x.txid),
     isHash(x.block) && Number.isSafeInteger(x.height) ? linkBlock(x.block, fmtInt(x.height)) : linkBlock(Number.isSafeInteger(x.height) ? x.height : null),
-    num(x.time) > 0 ? html`<span title="${utc(x.time)}">${ago(x.time)}</span>` : DASH, fmtInt(x.confirmations),
+    num(x.time) > 0 ? html`<span title="${utc(x.time)}" data-noflash>${ago(x.time)}</span>` : DASH, fmtInt(confs(x.confirmations, x.height)),
     toBig(x.received) > 0n ? "+" + qbq(x.received) : DASH, toBig(x.sent) > 0n ? "\u2212" + qbq(x.sent) : DASH,
   ]) : [];
   const nRows = names && names.state === "ok" ? listOf(names.data, "names").items.map((n) => [linkName(n.name), n.state === "active" ? html`<span class="pill ok">Active</span>` : html`<span class="pill warn">In grace</span>`,
@@ -831,16 +894,28 @@ function guarded(view_, t, what) {
   });
 }
 
-function run() {
+function where() {
   const parts = location.hash.replace(/^#\/?/, "").split("/");
   let arg = parts[1] || "";
   try { arg = decodeURIComponent(arg); } catch (e) { arg = ""; }
+  return { key: parts[0] || "home", arg };
+}
+
+/* The views that follow the tip by themselves; on the others the live indicator is hidden. */
+function followsTip(key, arg) { return key === "home" || key === "block" || key === "tx" || key === "address" || (key === "blocks" && !arg); }
+
+function run() {
+  const { key, arg } = where();
   const t = ++token;
-  const key = parts[0] || "home";
   const tab = key === "blocks" || key === "block" ? "home" : key;
   if (tabs) tabs.querySelectorAll("a").forEach((a) => {
     if (a.getAttribute("data-route") === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
+  if (liveInd) liveInd.classList.toggle("is-static", !followsTip(key, arg));
+  dispatch(key, arg, t);
+}
+
+function dispatch(key, arg, t) {
   const route = pick(ROUTES, key);
   if (key === "block") guarded(() => block(/^\d+$/.test(arg) ? arg : arg.toLowerCase(), t), t, "this block");
   else if (key === "blocks") guarded(() => blocks(arg, t), t, "the block list");
@@ -864,11 +939,24 @@ if (view) {
     history.replaceState(null, "", location.pathname + location.hash);
     find(q0.slice(0, 200));
   } else run();
-  // the first view refreshes by itself; any view that shows "unavailable" tries again when the DNA is back
-  setInterval(() => {
-    if (document.hidden) return;
-    if (!location.hash || location.hash === "#/" || location.hash === "#") { const t = ++token; guarded(() => home(t, true), t, "the latest blocks"); }
-    else if (view.querySelector('[data-state="unavailable"]')) run();
-  }, 30000);
+  // any view that shows "unavailable" tries again when the DNA is back
   window.addEventListener("qbq-info", (e) => { if (e.detail && view.querySelector('[data-state="unavailable"]')) { resume(); run(); } });
+  /* The heartbeat of site.js saw the tip or the mempool change: the view on screen fetches again
+     what that can have changed (live.js, refreshOn) and merges it in place. */
+  let lastLive = 0;
+  window.addEventListener("qbq-live", (e) => {
+    const d = e.detail;
+    if (!d || !d.tip) return;
+    tipHeight = d.tip.height;
+    const { key, arg } = where();
+    const why = refreshOn(key, arg, d.change, { pending: txPending, sinceLast: Date.now() - lastLive });
+    if (!why || document.hidden) return;
+    // a view that is still loading, or waits for the DNA to come back, is left to its own path
+    if (view.querySelector('[aria-busy="true"], [data-state="unavailable"], [data-state="nothing"]')) return;
+    lastLive = Date.now();
+    const t = ++token;
+    liveToken = t;
+    live = { why, reorg: !!d.change.reorg };
+    dispatch(key, arg, t);
+  });
 }

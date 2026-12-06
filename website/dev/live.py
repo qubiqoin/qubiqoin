@@ -759,7 +759,7 @@ def shot_jobs(s, widths, themes, only=()):
         ("com", "home-mining", "/", shots.fill_js({"miniUnit": "kH/s", "miniHash": "2"}) + "; document.getElementById('mining').scrollIntoView(); true"),
         ("com", "home-emission", "/", "document.getElementById('emission').scrollIntoView(); true"),
         ("com", "home-wallet", "/", "document.getElementById('wallet').scrollIntoView(); true"),
-        ("com", "network-map-3d", "/network/", shots.TO_MAP),
+        ("com", "network-map-3d", "/network/", shots.MAP_VIEW % "3d"),
         ("com", "explorer-home", "/explorer/", None), ("com", "explorer-blocks", "/explorer/#/blocks", None),
         ("com", "explorer-block", f"/explorer/#/block/{b['height']}", None), ("com", "explorer-tx", f"/explorer/#/tx/{x['txid']}", None),
         ("com", "explorer-tx-name", f"/explorer/#/tx/{s['name_tx']['txid']}" if s["name_tx"] else "/explorer/", None),

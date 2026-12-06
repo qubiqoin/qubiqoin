@@ -1,17 +1,20 @@
-/* The landing pages of both sites: the explorer's search box, the DNA count of the network
-   strip, the latest blocks and transactions, the DNA Map and the calculator teaser.
+/* The landing pages of both sites: the explorer's search box, the live DNA Map in the hero, the
+   DNA count of the network strip, the latest blocks and transactions and the calculator teaser.
 
    Every block starts in the honest state the build wrote (pre-launch, or "Network data
-   unavailable") and changes only when the DNA answers. Nothing is fetched for a block before
-   it comes near the screen, the globe and its module are loaded only then, and nothing moves
-   by itself with effects off or reduced motion (gl.js enforces that for the globe).
+   unavailable") and changes only when the DNA answers. The map in the hero is drawn at once;
+   the latest lists are fetched when they come near the screen and then follow the heartbeat of
+   site.js (a new block or a change of the mempool), merged in place. Pulses on the map run only
+   on real events and never with effects off or reduced motion (pulsemap.js).
 
    The search box is a GET form to the explorer, which reads ?q= and classifies the text with
    its own search(); here the form is only submitted by navigation, so a cross-site search from
    qubiqoin.org is not subject to form-action, and the chosen theme travels along. */
 import { config, get, listOf, whyUnavailable, html, raw, setHTML, fmtInt, fmtQBQ, qbq, fmtBytes, fmtHashrate, fmtPpm, ago, utc, shortHash, isHash, num } from "./api.js";
-import { lastInfo } from "./site.js";
+import { lastInfo, lastTip } from "./site.js";
 import { estimate, toHashrate } from "./calc.js";
+import { mapModel, mountPulseMap } from "./pulsemap.js";
+import { morph } from "./morph.js";
 
 const DASH = "\u2014";
 const NETWORK = { mainnet: "Mainnet", testnet: "Testnet", devnet: "Devnet" };
@@ -74,7 +77,7 @@ function blockList(blocks) {
     const meta = [isHash(b.hash) ? shortHash(b.hash) : "", txs === null ? "" : plural(txs, "transaction", "transactions"), shares === null ? "" : plural(shares, "share", "shares")].filter(Boolean).join(" \u00b7 ");
     return html`<li><a class="lt-row" href="${explorer}#/block/${b.height}"><span class="lt-ic">${ICON("cube")}</span>
       <span class="lt-main"><b class="tnum">Block ${fmtInt(b.height)}</b><em class="mono">${meta}</em></span>
-      <span class="lt-side"><b class="tnum">${Number.isSafeInteger(b.subsidy) ? qbq(b.subsidy) : DASH}</b><em>${ago(b.time ?? b.timestamp)}</em></span></a></li>`;
+      <span class="lt-side"><b class="tnum">${Number.isSafeInteger(b.subsidy) ? qbq(b.subsidy) : DASH}</b><em data-noflash>${ago(b.time ?? b.timestamp)}</em></span></a></li>`;
   })}</ul>`;
 }
 
@@ -82,16 +85,31 @@ function txList(rows) {
   if (!rows.length) return html`<p class="ex-empty">No transaction in the mempool or in the latest blocks.</p>`;
   return html`<ul class="lt-list">${rows.map((t) => html`<li><a class="lt-row" href="${explorer}#/tx/${t.txid}"><span class="lt-ic${t.height === undefined ? " wait" : ""}">${ICON(t.height === undefined ? "clock" : "swap")}</span>
     <span class="lt-main"><b class="mono">${shortHash(t.txid)}</b><em>${t.height === undefined ? "Waiting in the mempool" : "In block " + fmtInt(t.height)}${Number.isSafeInteger(t.size) ? " \u00b7 " + fmtBytes(t.size) : ""}</em></span>
-    <span class="lt-side"><b class="tnum">${Number.isSafeInteger(t.fee) ? qbq(t.fee) : DASH}</b><em>${t.height === undefined ? "fee, " + ago(t.time) : "fee"}</em></span></a></li>`)}</ul>`;
+    <span class="lt-side"><b class="tnum">${Number.isSafeInteger(t.fee) ? qbq(t.fee) : DASH}</b><em data-noflash>${t.height === undefined ? "fee, " + ago(t.time) : "fee"}</em></span></a></li>`)}</ul>`;
+}
+
+/* The first paint writes the list; later ones (after a new block or new waiting transactions)
+   merge into it, so a new row slides in highlighted and the others stay where they are. */
+function paintList(el, markup) {
+  if (el && el.querySelector(".lt-list") && String(markup).includes('class="lt-list"')) morph(el, markup);
+  else setHTML(el, markup);
 }
 
 const latest = document.querySelector("[data-home-latest]");
 if (latest) {
   const blocksEl = latest.querySelector("[data-home-blocks]"), txsEl = latest.querySelector("[data-home-txs]"), whenEl = latest.querySelector("[data-latest-when]");
-  let up = null;
-  const load = async () => {
-    const [b, m] = await Promise.all([get("/v1/blocks?limit=30"), get("/v1/mempool")]);
+  let up = null, loading = false;
+  const load = async (poolOnly) => {
+    if (loading) return;
+    loading = true;
+    try { await paintLatest(poolOnly); } finally { loading = false; }
+  };
+  const paintLatest = async (poolOnly) => {
+    // the block list is asked again only when the tip moved; a mempool change alone asks for the mempool
+    const [b, m] = await Promise.all([get("/v1/blocks?limit=30", { maxAge: poolOnly ? 600000 : 4000 }), get("/v1/mempool")]);
     if (b.state !== "ok") {
+      // a good list stays when a refresh fails; the header says the DNA is not answering
+      if (up) return;
       up = false;
       setHTML(blocksEl, unavailable("block"));
       setHTML(txsEl, unavailable("transaction"));
@@ -100,7 +118,7 @@ if (latest) {
     }
     up = true;
     const blocks = listOf(b.data, "blocks").items.filter((x) => Number.isSafeInteger(x.height) && x.height >= 0);
-    setHTML(blocksEl, blockList(blocks.slice(0, 6)));
+    paintList(blocksEl, blockList(blocks.slice(0, 6)));
     const rows = [];
     if (m.state === "ok") listOf(m.data, "txs").items.slice(0, 3).forEach((x) => { if (isHash(x.txid)) rows.push({ txid: x.txid, fee: x.fee, size: x.size, time: x.added }); });
     const withTxs = blocks.filter((x) => count(x.txs) > 0).slice(0, 3);
@@ -109,52 +127,47 @@ if (latest) {
       if (d.state !== "ok") return;
       listOf(d.data, "txs").items.forEach((t) => { if (isHash(t.txid)) rows.push({ txid: t.txid, fee: t.fee, size: t.size, height: withTxs[i].height }); });
     });
-    setHTML(txsEl, txList(rows.slice(0, 6)));
+    paintList(txsEl, txList(rows.slice(0, 6)));
     const info = lastInfo();
-    if (whenEl) whenEl.textContent = "Updated " + utc(Date.now() / 1000).slice(11, 16) + " UTC" + (info && info.network && info.network !== "mainnet" ? " \u00b7 " + (NETWORK[info.network] || "Unknown network") + " data" : "");
+    if (whenEl) whenEl.textContent = "Updated " + utc(Date.now() / 1000).slice(11, 19) + " UTC" + (info && info.network && info.network !== "mainnet" ? " \u00b7 " + (NETWORK[info.network] || "Unknown network") + " data" : "");
   };
   whenNear(latest, "300px", () => {
-    load();
-    setInterval(() => { if (!document.hidden) load(); }, 30000);
-    window.addEventListener("qbq-info", (e) => { if (!!e.detail !== up) load(); });
+    load(false);
+    // the heartbeat of site.js: a new block, or a change of the mempool, refreshes the two lists
+    window.addEventListener("qbq-live", (e) => {
+      const c = e.detail && e.detail.change;
+      if (c && !c.first && (c.tip || c.pool)) load(!c.tip);
+    });
+    window.addEventListener("qbq-info", (e) => { if (!!e.detail !== up) { if (!e.detail) up = null; load(false); } });
   });
 }
 
-/* ------------------------------------------------------------------ the DNA Map */
-const mapFig = document.querySelector("[data-home-map]");
-if (mapFig) {
-  const flat = mapFig.querySelector("[data-home-map-flat]"), canvas = mapFig.querySelector("canvas");
-  const note = document.querySelector("[data-home-map-note]");
-  whenNear(mapFig, "200px", async () => {
-    let net, globe = null;
-    try {
-      const [n, g] = await Promise.all([import("./network.js"), import("./netmap3d.js")]);
-      net = n;
-      globe = canvas ? g.create(canvas) : null;       // null with effects off or without WebGL: the flat map is drawn instead
-    } catch (e) { return; }
-    if (globe) { canvas.hidden = false; mapFig.classList.add("is-3d"); }
-    let up = null;
-    const load = async () => {
-      const m = await get("/v1/netmap", { maxAge: 20000 });
-      up = m.state === "ok";
-      const nodes = up ? listOf(m.data, "nodes").items : [];
-      const g = net.countryCounts(up ? m.data : null, nodes.length);
-      if (globe) globe.setNodes(net.globeMarks(g));
-      else setHTML(flat, net.world(g));
-      if (!note) return;
-      if (!up) {
-        note.textContent = whyUnavailable() === "no_answer" ? "No DNA is drawn: the observer did not answer." : "No DNA is drawn: the network has not launched.";
-        return;
-      }
-      const where = g.geo
-        ? fmtInt(g.counted) + " counted in " + plural(g.rows.length, "country", "countries") + (g.nowhere ? "; " + fmtInt(g.nowhere) + " without a known country" + (globe ? " sit on the outer ring" : " are not drawn") : "") + "."
-        : "This observer publishes no countries, so none is placed" + (globe ? "; they sit on the outer ring." : ".");
-      note.textContent = plural(g.total, "DNA", "DNA") + " observed. " + where + (m.data.network && m.data.network !== "mainnet" ? " " + (NETWORK[m.data.network] || "Unknown network") + " data." : "");
-    };
-    await load();
-    setInterval(() => { if (!document.hidden) load(); }, 60000);
-    window.addEventListener("qbq-info", (e) => { if (!!e.detail !== up) load(); });
+/* ------------------------------------------------------------------ the live DNA Map in the hero */
+/* On screen from the first moment, so it is drawn at once. The counts come from /v1/netmap (asked
+   at most once a minute: the node takes one snapshot a minute), the pulses from the heartbeat of
+   site.js, which sees each new block and each rise of the mempool. pulsemap.js says what is what. */
+const pulseCard = document.querySelector("[data-pulse-map]");
+if (pulseCard) {
+  const why = () => (whyUnavailable() === "no_answer"
+    ? "The seed DNA that serves this page did not answer, so no DNA and no line is drawn."
+    : "The network has not launched, so there is no DNA to draw.");
+  const pm = mountPulseMap(pulseCard, { compact: true, seed: config.seed || null, unavailableText: why() });
+  pm.event(null, lastTip());      // the heartbeat may have answered before this module ran
+  let busy = false;
+  const loadMap = async () => {
+    if (busy) return;
+    busy = true;
+    const m = await get("/v1/netmap", { maxAge: 60000 });
+    busy = false;
+    pm.update(mapModel(m.state === "ok" ? m.data : null, config.seed || null), why());
+  };
+  loadMap();
+  window.addEventListener("qbq-live", (e) => {
+    if (!e.detail) return;
+    pm.event(e.detail.change, e.detail.tip);
+    loadMap();          // a request only when the snapshot in the cache is older than a minute
   });
+  window.addEventListener("qbq-info", (e) => { if (!e.detail && pm.model && pm.model.state !== "unavailable") loadMap(); });
 }
 
 /* ------------------------------------------------------------------ the calculator teaser */

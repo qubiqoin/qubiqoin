@@ -9,4 +9,5 @@ export default {
   sites: { com: "https://qubiqoin.com", org: "https://qubiqoin.org" },
   canonical: { com: "https://qubiqoin.com", org: "https://qubiqoin.org" },
   version: "",
+  seed: { country: "DE", lat: 51, lon: 9 },
 };

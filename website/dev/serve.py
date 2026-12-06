@@ -35,8 +35,10 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
 
 
 def build_preview(out=PREVIEW, ports=PORTS, api=API, extra=()):
+    # the mock API stands in for the project's seed, so the live DNA Map draws its hub where the real seed is
+    seed = [] if "--seed-geo" in extra else ["--seed-geo", "DE:51:9"]
     cmd = [sys.executable, str(WEBSITE / "build.py"), "--api", api, "--out", str(out),
-           "--com-url", f"http://127.0.0.1:{ports['com']}", "--org-url", f"http://127.0.0.1:{ports['org']}", *extra]
+           "--com-url", f"http://127.0.0.1:{ports['com']}", "--org-url", f"http://127.0.0.1:{ports['org']}", *seed, *extra]
     subprocess.run(cmd, check=True)
 
 
