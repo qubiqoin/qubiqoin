@@ -109,6 +109,11 @@ pub struct Args {
     /// Seconds between hashrate reports
     #[arg(long, default_value_t = 10, value_name = "SECONDS")]
     pub report_interval: u64,
+    /// Do not read the temperature, power, fan and clocks of NVIDIA cards.
+    /// They are read through the driver's NVML, read-only, every report
+    /// interval, and reported in `telemetry` events; nothing is ever set
+    #[arg(long)]
+    pub no_gpu_telemetry: bool,
 }
 
 impl Args {
@@ -249,6 +254,8 @@ mod tests {
         assert_eq!(a.batch, None);
         assert_eq!(a.report_interval, 10);
         assert!(!a.json && !a.list_devices && !a.stdin_control);
+        assert!(!a.no_gpu_telemetry, "telemetry is read unless turned off");
+        assert!(parse(&["--no-gpu-telemetry"]).unwrap().no_gpu_telemetry);
         assert!(a.cpu_threads() >= 1);
     }
 
@@ -361,7 +368,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(seen, 12, "a new argument: check it against this test");
+        assert_eq!(seen, 13, "a new argument: check it against this test");
         assert!(cmd.get_subcommands().next().is_none());
         // Such flags are not silently ignored either: they are errors.
         for flag in [

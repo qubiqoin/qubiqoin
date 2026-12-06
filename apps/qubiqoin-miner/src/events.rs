@@ -18,6 +18,7 @@
 //! | `hashrate` | `hashrate_hs`, `interval_hashes`, `interval_mining_secs`, `interval_secs`, `device`, the totals (below), `network_hashrate_hs`, `network_fraction`, `unpaid` |
 //! | `share` | `result` (`accepted`, `stale`, `rejected`), `reason` (not for `accepted`), `height`, `hash` (accepted) |
 //! | `block` | `height`, `hash` |
+//! | `telemetry` | `source` (`nvml`), `gpus`: one object per NVIDIA card (see [`crate::telemetry`]); absent without the NVIDIA driver |
 //! | `error` | `fatal` (bool), `code`, `message`, and `fallback` when the miner continues on another backend |
 //! | `stopped` | `reason` (`stop`, `error`), `clean` (bool), and the totals |
 //!

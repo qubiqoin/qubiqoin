@@ -12,6 +12,8 @@ authors.workspace = true
 default = []
 cuda = ["dep:cudarc"]
 opencl = ["dep:opencl3"]
+# Read-only GPU telemetry through NVIDIA's NVML, loaded at runtime.
+nvml = ["dep:libloading"]
 
 [dependencies]
 qubiqoin-crypto.workspace = true
@@ -22,6 +24,12 @@ thiserror.workspace = true
 tracing.workspace = true
 cudarc = { version = "0.19", default-features = false, features = ["std", "driver", "nvrtc", "dynamic-loading", "cuda-12000"], optional = true }
 opencl3 = { version = "0.12", optional = true }
+# The version cudarc already loads the CUDA driver with.
+libloading = { version = "0.9", optional = true }
+
+[[example]]
+name = "nvml"
+required-features = ["nvml"]
 
 [dev-dependencies]
 blake3.workspace = true

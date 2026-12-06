@@ -33,6 +33,7 @@ use crate::control::{self, OnDevice};
 use crate::engine::{self, Engine};
 use crate::events::{Output, State, fmt_qbq, fmt_rate};
 use crate::node::{NetView, Node, NodeError, Submission, clean};
+use crate::telemetry::{self, InUse};
 use crate::work::{Chain, Work, verify_template};
 use qubiqoin_pow::Cache;
 use qubiqoin_pow::cpu::{self, Job};
@@ -317,6 +318,8 @@ struct Run<'a> {
     node: &'a Node,
     chain: &'a Chain,
     shared: &'a Shared,
+    /// The cards the engine mines on, for the GPU telemetry.
+    in_use: Arc<Mutex<InUse>>,
 }
 
 impl Run<'_> {
@@ -324,6 +327,9 @@ impl Run<'_> {
     fn announce_devices(&self, engine: &Engine) {
         for d in engine.devices() {
             self.out.event("device", d.to_json(), "");
+        }
+        if let Ok(mut u) = self.in_use.lock() {
+            *u = engine.in_use();
         }
     }
 
@@ -747,8 +753,16 @@ pub fn run(args: Args) -> ExitCode {
         node: &node,
         chain: &chain,
         shared: &shared,
+        in_use: Arc::new(Mutex::new(InUse::default())),
     };
     run.announce_devices(&engine);
+    if !args.no_gpu_telemetry {
+        telemetry::watch(
+            out.clone(),
+            run.in_use.clone(),
+            Duration::from_secs(args.report_interval.max(1)),
+        );
+    }
     let device = engine
         .devices()
         .iter()

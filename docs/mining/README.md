@@ -100,6 +100,9 @@ Options:
           
           [default: 10]
 
+      --no-gpu-telemetry
+          Do not read the temperature, power, fan and clocks of NVIDIA cards. They are read through the driver's NVML, read-only, every report interval, and reported in `telemetry` events; nothing is ever set
+
   -h, --help
           Print help (see a summary with '-h')
 
@@ -118,7 +121,8 @@ control the miner; `stop` ends it in order with exit status 0.
 
 Differences from upstream's flags: the names and environment variables
 (`QUBIQOIN_NODE`, `QUBIQOIN_MINER_ADDRESS`), the default node port, no short
-addresses, and one addition, `--report-interval`.
+addresses, and two additions, `--report-interval` and (from 1.0.2)
+`--no-gpu-telemetry`.
 
 Exit status: 0 after `stop`; 1 after a fatal error (for example a GPU backend
 that was asked for and cannot mine); 2 for a command line that cannot be used
@@ -256,6 +260,7 @@ Events (`"event"` is in every object):
 | `hashrate` | `hashrate_hs`, `interval_hashes`, `interval_mining_secs`, `interval_secs`, `device`, the totals, and from the node `network_hashrate_hs`, `network_fraction`, `unpaid` (null when the node does not say) |
 | `share` | `result`: `accepted` (with `hash`), `stale` or `rejected` (with `reason`); `height` |
 | `block` | `height`, `hash`: the submission was a block |
+| `telemetry` | `source` (`nvml`), `gpus`: one object per NVIDIA card, every report interval (section "GPU telemetry"); never written without the NVIDIA driver or with `--no-gpu-telemetry` |
 | `error` | `fatal`, `code`, `message`; `fallback` when the miner continues on another backend |
 | `stopped` | `reason` (`stop` or `error`), `clean`, the totals |
 
@@ -308,6 +313,50 @@ On a development network a share is found within the first few nonces, so a
 round ends before the CPU search has counted anything (it counts in steps):
 the `hashes` total of such a run is far below what was computed, and
 `hashrate` events are rare. This affects only development networks.
+
+## GPU telemetry
+
+From release 1.0.2 the miner reads what the NVIDIA driver's management
+library (NVML) says about every NVIDIA card and writes it as a `telemetry`
+event every report interval, whatever the backend. It is **read-only**: no
+clock, fan, power limit or any other setting is ever changed, and the
+functions that could change one are not even looked up. NVML is loaded at
+runtime, like the CUDA driver: on Windows `nvml.dll` from the system
+directory only (or the driver's own `NVIDIA Corporation\NVSMI` folder), never
+from the miner's folder; on Linux `libnvidia-ml.so.1`. Without it (no NVIDIA
+driver, an AMD or Intel card, a driver without NVML) there is simply no
+`telemetry` event: nothing fails and nothing is reported in its place. AMD
+and Intel cards have no telemetry.
+
+A card in `gpus`:
+
+| Field | |
+|---|---|
+| `index` | NVML's index (PCI order; it can differ from the CUDA index) |
+| `name` | as the driver names the card |
+| `pci_bus_id` | `00000000:01:00.0`, as `nvidia-smi` prints it |
+| `mining` | `true` when this miner mines on the card, `false` when it does not (another card, or the CPU backend), `null` when that cannot be told (OpenCL) |
+| `cuda_index` | the CUDA device index this miner uses for the card, or `null` |
+| `temperature_c` | GPU core temperature, °C |
+| `power_w`, `power_limit_w` | power draw and the enforced power limit, watts |
+| `fan_percent` | fan speed, percent of maximum |
+| `clock_sm_mhz`, `clock_mem_mhz` | current SM and memory clocks |
+| `utilization_gpu_percent`, `utilization_mem_percent` | share of the last sample period the GPU and its memory were busy |
+| `memory_used_mib`, `memory_total_mib` | graphics memory |
+
+A reading the card or the driver does not give, or gives out of any
+plausible range, is `null`. A real line, from the machine of the
+measurements below (2026-12-06), written by a miner on the CPU backend while
+another program mined on the RTX 4090 (so `mining` is `false`); the values
+agree with `nvidia-smi` read at the same moment:
+
+```json
+{"event":"telemetry","gpus":[{"clock_mem_mhz":10501,"clock_sm_mhz":2670,"cuda_index":null,"fan_percent":38,"index":0,"memory_total_mib":24564,"memory_used_mib":4688,"mining":false,"name":"NVIDIA GeForce RTX 4090","pci_bus_id":"00000000:01:00.0","power_limit_w":450.0,"power_w":202.8,"temperature_c":63,"utilization_gpu_percent":99,"utilization_mem_percent":34}],"source":"nvml"}
+```
+
+The readings are written in every state, also while the miner waits for its
+node. To print them once without a miner:
+`cargo run --release -p qubiqoin-pow --features nvml --example nvml`.
 
 ## Stopping, pausing
 

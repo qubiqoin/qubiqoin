@@ -86,6 +86,23 @@ impl Engine {
         !matches!(self, Self::Cpu { .. })
     }
 
+    /// The cards this engine mines on, for the GPU telemetry.
+    pub fn in_use(&self) -> crate::telemetry::InUse {
+        use crate::telemetry::InUse;
+        match self {
+            Self::Cpu { .. } => InUse::Nothing,
+            #[cfg(feature = "cuda")]
+            Self::Cuda(miners) => InUse::Cuda(
+                miners
+                    .iter()
+                    .map(|m| (m.info.ordinal, m.info.pci))
+                    .collect(),
+            ),
+            #[cfg(feature = "opencl")]
+            Self::Opencl(_) => InUse::Unknown,
+        }
+    }
+
     /// The devices this engine mines on.
     pub fn devices(&self) -> Vec<DeviceDesc> {
         match self {
@@ -403,6 +420,7 @@ mod tests {
         let s = select(Backend::Cpu, &[], 3).unwrap();
         assert_eq!(s.engine.backend(), "cpu");
         assert!(!s.engine.is_gpu());
+        assert_eq!(s.engine.in_use(), crate::telemetry::InUse::Nothing);
         assert!(s.skipped.is_empty(), "the CPU backend tries no GPU");
         let d = s.engine.devices();
         assert_eq!(d.len(), 1);

@@ -34,6 +34,20 @@ pub struct DeviceInfo {
     pub ordinal: usize,
     pub name: String,
     pub memory_bytes: usize,
+    /// PCI domain, bus and device, when the driver says: how the card is
+    /// matched with its telemetry (`crate::nvml`, which numbers cards in
+    /// another order).
+    pub pci: Option<(u32, u32, u32)>,
+}
+
+fn pci_of(ctx: &CudaContext) -> Option<(u32, u32, u32)> {
+    use cudarc::driver::sys::CUdevice_attribute as A;
+    let get = |a| ctx.attribute(a).ok().and_then(|v| u32::try_from(v).ok());
+    Some((
+        get(A::CU_DEVICE_ATTRIBUTE_PCI_DOMAIN_ID)?,
+        get(A::CU_DEVICE_ATTRIBUTE_PCI_BUS_ID)?,
+        get(A::CU_DEVICE_ATTRIBUTE_PCI_DEVICE_ID)?,
+    ))
 }
 
 /// What every entry point answers on a computer without the NVIDIA driver.
@@ -66,6 +80,7 @@ pub fn devices() -> Result<Vec<DeviceInfo>, GpuError> {
             ordinal,
             name: ctx.name().map_err(e)?,
             memory_bytes: ctx.total_mem().map_err(e)?,
+            pci: pci_of(&ctx),
         });
     }
     Ok(v)
@@ -96,6 +111,7 @@ impl CudaMiner {
             ordinal,
             name: ctx.name().map_err(e)?,
             memory_bytes: ctx.total_mem().map_err(e)?,
+            pci: pci_of(&ctx),
         };
         let module = ctx.load_module(Ptx::from_src(PTX)).map_err(|x| {
             let m = format!("{x:?}");

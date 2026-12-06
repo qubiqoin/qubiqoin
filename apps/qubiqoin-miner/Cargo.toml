@@ -10,9 +10,11 @@ homepage.workspace = true
 authors.workspace = true
 
 [features]
-default = ["cuda", "opencl"]
+default = ["cuda", "opencl", "nvml"]
 cuda = ["qubiqoin-pow/cuda"]
 opencl = ["qubiqoin-pow/opencl"]
+# Read-only GPU telemetry (temperature, power, fan, clocks) of NVIDIA cards.
+nvml = ["qubiqoin-pow/nvml"]
 
 [dependencies]
 qubiqoin-pow.workspace = true

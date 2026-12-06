@@ -31,4 +31,5 @@ pub mod engine;
 pub mod events;
 pub mod miner;
 pub mod node;
+pub mod telemetry;
 pub mod work;

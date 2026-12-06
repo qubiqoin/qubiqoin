@@ -29,6 +29,8 @@ pub mod blake;
 pub mod cpu;
 #[cfg(feature = "cuda")]
 pub mod cuda;
+#[cfg(feature = "nvml")]
+pub mod nvml;
 #[cfg(feature = "opencl")]
 pub mod opencl;
 

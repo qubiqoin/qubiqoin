@@ -102,11 +102,32 @@ pub fn countries(all: &[MapObservation]) -> Vec<Value> {
         .collect()
 }
 
+/// How many of this node's own current connections are in each country,
+/// in the shape of [`countries`]: where the blocks and transactions this
+/// node receives come in from. Empty in public mode, where the peers of a
+/// node are not shown either (docs/spec/api.md, section 7.3).
+pub fn peer_countries(all: &[MapObservation], public_api: bool) -> Vec<Value> {
+    if public_api {
+        return Vec::new();
+    }
+    let connected: Vec<MapObservation> = all
+        .iter()
+        .filter(|o| matches!(o.state, MapState::Connected))
+        .cloned()
+        .collect();
+    countries(&connected)
+}
+
 pub fn build(node: &Node) -> Value {
     let mut all = node.net.network_map();
     let total = all.len();
     let geo = node.options.geo.is_some();
     let by_country = if geo { countries(&all) } else { Vec::new() };
+    let by_peer = if geo {
+        peer_countries(&all, node.options.public_api)
+    } else {
+        Vec::new()
+    };
     all.truncate(MAX_NODES);
     let nodes: Vec<Value> = all.iter().map(observation_json).collect();
     json!({
@@ -121,6 +142,7 @@ pub fn build(node: &Node) -> Value {
         "geography": if geo { "country" } else { "none" },
         "geography_attribution": node.options.geo_attribution,
         "countries": by_country,
+        "peer_countries": by_peer,
     })
 }
 
@@ -253,5 +275,34 @@ mod tests {
             assert_eq!(keys, ["country", "lat", "lon", "nodes"]);
         }
         assert!(countries(&[o("c", None)]).is_empty());
+    }
+
+    #[test]
+    fn the_countries_of_peers_count_only_current_connections_and_not_in_public_mode() {
+        let o = |id: &str, country: Option<[u8; 2]>, state: MapState| MapObservation {
+            node: id.into(),
+            kind: qubiqoin_p2p::NodeKind::Full,
+            capabilities: Capabilities::FULL,
+            user_agent: None,
+            state,
+            last_seen: 0,
+            country,
+        };
+        let all = [
+            o("seed", Some(*b"FR"), MapState::Connected),
+            o("b", Some(*b"FR"), MapState::Connected),
+            o("c", Some(*b"CH"), MapState::Connected),
+            o("d", Some(*b"US"), MapState::Stale),
+            o("e", Some(*b"DE"), MapState::Offline),
+            o("f", None, MapState::Connected),
+        ];
+        assert_eq!(
+            Value::Array(peer_countries(&all, false)),
+            json!([
+                {"country": "FR", "lat": 46, "lon": 2, "nodes": 2},
+                {"country": "CH", "lat": 47, "lon": 8, "nodes": 1},
+            ])
+        );
+        assert!(peer_countries(&all, true).is_empty());
     }
 }
