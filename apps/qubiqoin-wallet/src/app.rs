@@ -41,13 +41,48 @@ pub struct Options {
     pub dna_p2p_port: Option<u16>,
 }
 
-/// The unlocked wallet.
+/// An unlocked wallet.
 pub struct Session {
     pub id: String,
     pub wallet: Wallet,
     /// Confirmed transactions a reorganisation took out of the chain,
     /// remembered until the wallet is locked.
     pub reorged: BTreeMap<String, ReorgNote>,
+}
+
+/// At most this many wallets are unlocked at the same time: every one keeps
+/// its keys in memory and is brought up to date in every round.
+pub const MAX_UNLOCKED: usize = 8;
+
+/// An unlocked wallet that is not the active one. Nothing is sent or signed
+/// with it; it is kept up to date, so its balance is current, and it locks on
+/// its own timer, which counts from the moment it stopped being active.
+pub struct Parked {
+    pub session: Mutex<Option<Session>>,
+    /// The page's copy of the wallet, as [`App::snapshot`] for the active one.
+    pub snapshot: Mutex<Value>,
+    pub since: Instant,
+    pub sync_error: Mutex<Option<String>>,
+}
+
+/// The confirmed and pending amounts of a wallet's snapshot, in qubit.
+/// "Pending" are outputs to the wallet that are not in a block yet;
+/// "confirmed" is everything else its keys control (spendable, maturing
+/// mining rewards, names, contracts).
+pub fn balance_of(snapshot: &Value) -> Value {
+    let b = &snapshot["balance"];
+    let total = b["total"].as_u64().unwrap_or(0);
+    let pending = b["unconfirmed"]
+        .as_u64()
+        .unwrap_or(0)
+        .saturating_add(b["unconfirmed_untrusted"].as_u64().unwrap_or(0))
+        .min(total);
+    json!({
+        "confirmed": total - pending,
+        "pending": pending,
+        "available": b["available"].as_u64().unwrap_or(0),
+        "total": total,
+    })
 }
 
 /// The stages of start-up, each a thing that really happened.
@@ -129,10 +164,16 @@ pub struct App {
     pub origin: Mutex<String>,
     pub settings: Mutex<Settings>,
     pub vault: Mutex<Vault>,
+    /// The active wallet, when it is unlocked: the one the page shows, sends
+    /// from and receives to.
     pub session: Mutex<Option<Session>>,
-    /// The page's copy of the open wallet, replaced after every sync, so a
+    /// The page's copy of the active wallet, replaced after every sync, so a
     /// request never waits for a wallet that is busy signing.
     pub snapshot: Mutex<Option<Value>>,
+    /// The other unlocked wallets, by id.
+    pub parked: Mutex<BTreeMap<String, Arc<Parked>>>,
+    /// Where a deleted wallet goes unless it is deleted for good.
+    pub trash: Mutex<Arc<dyn crate::vault::Trash>>,
     pub chain: Mutex<ChainView>,
     pub dna: Dna,
     pub miner: Miner,
@@ -193,6 +234,8 @@ impl App {
             vault: Mutex::new(Vault::load(&dir)),
             session: Mutex::new(None),
             snapshot: Mutex::new(None),
+            parked: Mutex::new(BTreeMap::new()),
+            trash: Mutex::new(Arc::new(crate::vault::RecycleBin)),
             chain: Mutex::new(ChainView::default()),
             dna: Dna::new(launcher.clone()),
             miner: Miner::new(launcher),
@@ -388,23 +431,234 @@ impl App {
         self.last_input.lock().elapsed()
     }
 
-    /// Seconds until the wallet locks itself, while it is unlocked.
+    /// Seconds until the active wallet locks itself, while it is unlocked;
+    /// `None` when it is locked or never locks itself.
     pub fn locks_in(&self) -> Option<u64> {
         if self.snapshot.lock().is_none() {
             return None;
         }
-        let limit = u64::from(self.settings.lock().auto_lock_minutes) * 60;
-        Some(limit.saturating_sub(self.idle().as_secs()))
+        let limit = self.settings.lock().auto_lock()?;
+        Some(limit.as_secs().saturating_sub(self.idle().as_secs()))
+    }
+
+    /// Seconds until the unlocked wallet `id` locks itself. The active one
+    /// counts from the last input in the window, another one from the moment
+    /// it stopped being active.
+    pub fn locks_in_of(&self, id: &str) -> Option<u64> {
+        if self.active_id().as_deref() == Some(id) {
+            return self.locks_in();
+        }
+        let since = self.parked.lock().get(id).map(|p| p.since)?;
+        let limit = self.settings.lock().auto_lock()?;
+        Some(limit.as_secs().saturating_sub(since.elapsed().as_secs()))
     }
 
     /// Whether a wallet that has been idle this long must lock.
     pub fn should_lock(idle: Duration, auto_lock_minutes: u32, signing: bool) -> bool {
-        !signing && idle >= Duration::from_secs(u64::from(auto_lock_minutes) * 60)
+        !signing
+            && auto_lock_minutes != settings::AUTO_LOCK_NEVER
+            && idle >= Duration::from_secs(u64::from(auto_lock_minutes) * 60)
     }
 
-    /// Saves and forgets the open wallet: its keys leave this process's
+    /// The id of the active wallet while it is unlocked.
+    pub fn active_id(&self) -> Option<String> {
+        self.snapshot
+            .lock()
+            .as_ref()
+            .and_then(|s| s["id"].as_str().map(str::to_string))
+    }
+
+    /// Every unlocked wallet: the active one first.
+    pub fn unlocked_ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = self.active_id().into_iter().collect();
+        ids.extend(self.parked.lock().keys().cloned());
+        ids
+    }
+
+    pub fn is_unlocked(&self, id: &str) -> bool {
+        self.active_id().as_deref() == Some(id) || self.parked.lock().contains_key(id)
+    }
+
+    /// The balance ([`balance_of`]) and scanned height of the unlocked wallet
+    /// `id`, read in place: the list of wallets does not copy whole snapshots.
+    pub fn balance_by_id(&self, id: &str) -> Option<(Value, Option<u64>)> {
+        let of = |s: &Value| (balance_of(s), s["height"].as_u64());
+        if let Some(s) = self.snapshot.lock().as_ref()
+            && s["id"] == id
+        {
+            return Some(of(s));
+        }
+        let p = self.parked.lock().get(id).cloned()?;
+        let s = p.snapshot.lock();
+        Some(of(&s))
+    }
+
+    /// The page's copy of the unlocked wallet `id`.
+    pub fn snapshot_by_id(&self, id: &str) -> Option<Value> {
+        if let Some(s) = self.snapshot.lock().as_ref()
+            && s["id"] == id
+        {
+            return Some(s.clone());
+        }
+        let p = self.parked.lock().get(id).cloned()?;
+        let s = p.snapshot.lock().clone();
+        Some(s)
+    }
+
+    /// The active wallet stops being active and stays unlocked, among the
+    /// parked ones; its own timer starts now. Refused while it signs.
+    fn park_active(&self) -> Result<(), String> {
+        if self.signing.is_active() {
+            return Err("The wallet is signing. Wait for it to finish.".into());
+        }
+        let Some(mut guard) = self.session.try_lock_for(Duration::from_secs(3)) else {
+            return Err("The wallet is busy. Try again in a moment.".into());
+        };
+        let Some(session) = guard.take() else {
+            return Ok(());
+        };
+        let snapshot = self
+            .snapshot
+            .lock()
+            .take()
+            .unwrap_or_else(|| self.snapshot_of(&session));
+        let id = session.id.clone();
+        let parked = Arc::new(Parked {
+            session: Mutex::new(Some(session)),
+            snapshot: Mutex::new(snapshot),
+            since: Instant::now(),
+            sync_error: Mutex::new(self.sync_error.lock().take()),
+        });
+        self.parked.lock().insert(id.clone(), parked);
+        drop(guard);
+        // A plan under review belongs to the wallet that made it.
+        *self.plan.lock() = None;
+        self.signing.reset();
+        self.log.line("wallet_parked", &[("wallet", &id)]);
+        Ok(())
+    }
+
+    /// Makes `id` the active wallet. An unlocked one takes the place of the
+    /// active wallet, which stays unlocked; a locked one is selected and its
+    /// password is asked for. Nothing here locks a wallet.
+    pub fn activate(&self, id: &str) -> Result<(), String> {
+        if self.vault.lock().entry(id).is_none() {
+            return Err("No such wallet.".into());
+        }
+        if self.active_id().as_deref() != Some(id) {
+            if self.signing.is_active() {
+                return Err("The wallet is signing. Wait for it to finish.".into());
+            }
+            let parked = self.parked.lock().remove(id);
+            match parked {
+                Some(p) => {
+                    let Some(mut inner) = p.session.try_lock_for(Duration::from_secs(5)) else {
+                        self.parked.lock().insert(id.to_string(), p);
+                        return Err(
+                            "That wallet is busy catching up. Try again in a moment.".into()
+                        );
+                    };
+                    let session = inner.take();
+                    drop(inner);
+                    match session {
+                        Some(session) => {
+                            if let Err(e) = self.park_active() {
+                                *p.session.lock() = Some(session);
+                                self.parked.lock().insert(id.to_string(), p);
+                                return Err(e);
+                            }
+                            *self.sync_error.lock() = p.sync_error.lock().take();
+                            self.install_session(session);
+                        }
+                        None => self.park_active()?,
+                    }
+                }
+                None => self.park_active()?,
+            }
+        }
+        self.vault
+            .lock()
+            .set_active(id)
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    /// Makes a wallet that was just opened with its password the active
+    /// one; the wallet that was active stays unlocked. Refused for a file of
+    /// another network (wallets of two networks are never open together), a
+    /// file that holds other keys than the list says, and above
+    /// [`MAX_UNLOCKED`].
+    pub fn open_wallet(&self, id: &str, wallet: Wallet) -> Result<(), String> {
+        if wallet.network() != self.network {
+            return Err(format!(
+                "This wallet file is for {}, and the wallet runs on {} now. Wallets of different networks are never open together: start the wallet on {} to use this one.",
+                wallet.network().params().name,
+                self.network.params().name,
+                wallet.network().params().name,
+            ));
+        }
+        let own: String = hex::encode(wallet.wallet_id()).chars().take(16).collect();
+        if own != id {
+            return Err(
+                "This file holds another wallet than the list says. It was not opened.".into(),
+            );
+        }
+        let open = self.unlocked_ids();
+        if !open.iter().any(|x| x == id) && open.len() >= MAX_UNLOCKED {
+            return Err(format!(
+                "At most {MAX_UNLOCKED} wallets can be unlocked at the same time. Lock one first."
+            ));
+        }
+        if self.parked.lock().contains_key(id) || self.active_id().as_deref() == Some(id) {
+            // Unlocked already: the copy in memory is the current one.
+            return self.activate(id);
+        }
+        self.park_active()?;
+        self.open_session(id, wallet);
+        let _ = self.vault.lock().set_active(id);
+        Ok(())
+    }
+
+    /// Locks one wallet, the active one or another; no other wallet is
+    /// touched. False when it was not unlocked or is busy (signing).
+    pub fn lock_one(&self, id: &str, why: &str) -> bool {
+        if self.active_id().as_deref() == Some(id) {
+            return self.lock_wallet(why);
+        }
+        let Some(p) = self.parked.lock().remove(id) else {
+            return false;
+        };
+        let Some(mut inner) = p.session.try_lock_for(Duration::from_secs(3)) else {
+            self.parked.lock().insert(id.to_string(), p);
+            return false;
+        };
+        if let Some(session) = inner.take() {
+            if let Err(e) = session.wallet.save() {
+                self.log.line("wallet_save_failed", &[("why", &e)]);
+            }
+            // wallet-core wipes the keys when the wallet is dropped.
+            drop(session);
+        }
+        self.log
+            .line("wallet_locked", &[("wallet", &id), ("why", &why)]);
+        true
+    }
+
+    /// Locks every unlocked wallet (quitting, installing an update, "Lock
+    /// all"). Returns how many were locked.
+    pub fn lock_all(&self, why: &str) -> usize {
+        let mut n = usize::from(self.lock_wallet(why));
+        let ids: Vec<String> = self.parked.lock().keys().cloned().collect();
+        for id in ids {
+            n += usize::from(self.lock_one(&id, why));
+        }
+        n
+    }
+
+    /// Saves and forgets the active wallet: its keys leave this process's
     /// memory (wallet-core wipes them when the wallet is dropped). The miner
-    /// keeps running: it only ever had the payout address.
+    /// keeps running: it only ever had the payout address. The other
+    /// unlocked wallets stay as they are.
     pub fn lock_wallet(&self, why: &str) -> bool {
         // A wallet that is signing is not interrupted: the caller is told.
         let Some(mut guard) = self.session.try_lock_for(Duration::from_secs(3)) else {
@@ -427,13 +681,18 @@ impl App {
         true
     }
 
-    /// Makes `wallet` the open one.
+    /// Makes `wallet` the active one, in the place of whatever was there:
+    /// callers park or lock the active wallet first ([`App::open_wallet`]).
     pub fn open_session(&self, id: &str, wallet: Wallet) {
-        let mut session = Session {
+        self.install_session(Session {
             id: id.to_string(),
             wallet,
             reorged: BTreeMap::new(),
-        };
+        });
+    }
+
+    fn install_session(&self, mut session: Session) {
+        session.wallet.set_spend_unconfirmed_change(true);
         self.remember_mining_address(&mut session);
         // Always one receiving address that nobody has paid yet.
         let has_fresh = session.wallet.addresses().iter().any(|a| {
@@ -541,7 +800,8 @@ impl App {
         *self.chain.lock() = view;
     }
 
-    fn sync_wallet(&self, session: &mut Session, source: &NodeSource) {
+    /// Brings one unlocked wallet up to date. Returns why it could not.
+    fn sync_wallet(&self, session: &mut Session, source: &NodeSource) -> Option<String> {
         let before: BTreeMap<String, (u64, HistoryKind, u64)> = session
             .wallet
             .state()
@@ -558,7 +818,6 @@ impl App {
         let pending_before = session.wallet.pending().len();
         match session.wallet.sync(source) {
             Ok(report) => {
-                *self.sync_error.lock() = None;
                 let now: Vec<String> = session
                     .wallet
                     .state()
@@ -582,6 +841,9 @@ impl App {
                     self.log.line("chain_reorganised", &[("back_to", &to)]);
                 }
                 session.reorged.retain(|id, _| !now.contains(id));
+                if session.wallet.next_height() != next_before || report.rewound_to.is_some() {
+                    crate::spend::resend_pending(session, source);
+                }
                 let mut changed = session.wallet.next_height() != next_before
                     || session.wallet.pending().len() != pending_before
                     || report.outputs_found > 0
@@ -597,15 +859,53 @@ impl App {
                 }
                 changed |= crate::qidjobs::step(self, session, source);
                 if changed && let Err(e) = session.wallet.save() {
-                    *self.sync_error.lock() =
-                        Some(format!("The wallet file could not be written: {e}"));
+                    return Some(format!("The wallet file could not be written: {e}"));
                 }
+                None
             }
-            Err(e) => {
-                *self.sync_error.lock() = Some(clean_text(&e.to_string(), 300));
-            }
+            Err(e) => Some(clean_text(&e.to_string(), 300)),
         }
-        *self.snapshot.lock() = Some(self.snapshot_of(session));
+    }
+
+    /// The unlocked wallets that are not active are brought up to date one
+    /// after the other against the same node. One that is busy (being
+    /// switched to or locked right now) waits for the next round.
+    fn sync_parked(&self, source: &NodeSource) {
+        let list: Vec<Arc<Parked>> = self.parked.lock().values().cloned().collect();
+        for p in list {
+            if self.quitting.load(Ordering::SeqCst) || self.updating.load(Ordering::SeqCst) {
+                return;
+            }
+            let Some(mut inner) = p.session.try_lock() else {
+                continue;
+            };
+            let Some(session) = inner.as_mut() else {
+                continue;
+            };
+            let error = self.sync_wallet(session, source);
+            *p.snapshot.lock() = self.snapshot_of(session);
+            *p.sync_error.lock() = error;
+        }
+    }
+
+    /// Locks every wallet whose own time without use has run out.
+    fn auto_lock(&self) {
+        let minutes = self.settings.lock().auto_lock_minutes;
+        if self.snapshot.lock().is_some()
+            && Self::should_lock(self.idle(), minutes, self.signing.is_active())
+        {
+            self.lock_wallet("idle");
+        }
+        let due: Vec<String> = self
+            .parked
+            .lock()
+            .iter()
+            .filter(|(_, p)| Self::should_lock(p.since.elapsed(), minutes, false))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in due {
+            self.lock_one(&id, "idle");
+        }
     }
 
     fn look_at_miner_account(&self, source: &NodeSource) {
@@ -745,17 +1045,28 @@ impl App {
                 && let Some(mut guard) = self.session.try_lock()
                 && let Some(session) = guard.as_mut()
             {
-                self.sync_wallet(session, source);
+                let error = self.sync_wallet(session, source);
+                *self.sync_error.lock() = error;
+                *self.snapshot.lock() = Some(self.snapshot_of(session));
             }
+            self.sync_parked(source);
             self.look_at_miner_account(source);
             self.maybe_resume_mining();
         }
-        let minutes = self.settings.lock().auto_lock_minutes;
-        if self.snapshot.lock().is_some()
-            && Self::should_lock(self.idle(), minutes, self.signing.is_active())
-        {
-            self.lock_wallet("idle");
+        if n.is_multiple_of(5) {
+            let added = {
+                let mut v = self.vault.lock();
+                let added = v.adopt_files();
+                if !added.is_empty() {
+                    let _ = v.save();
+                }
+                added
+            };
+            for id in added {
+                self.log.line("wallet_file_found", &[("wallet", &id)]);
+            }
         }
+        self.auto_lock();
     }
 
     /// Everything the wallet started is ended in order: the miner first
@@ -772,7 +1083,7 @@ impl App {
             s.mining.was_running = was_mining;
             let _ = settings::save(&self.dir, &s);
         }
-        self.lock_wallet("quit");
+        self.lock_all("quit");
         let dna = self.dna.stop();
         self.log.line(
             "wallet_stopped",
@@ -932,10 +1243,13 @@ impl App {
         // `updating` flag is set under it: an operation that begins after
         // this sees the flag and is refused (`server::with_wallet`).
         let guard = self.session.try_lock();
+        // Every unlocked wallet counts: one that is being switched to or
+        // locked right now holds its own lock.
+        let parked_busy = self.parked_busy();
         let moment = Moment {
             signing: self.signing.is_active(),
             plan_waiting: self.plan.lock().is_some(),
-            wallet_busy: guard.is_none(),
+            wallet_busy: guard.is_none() || parked_busy,
             quitting: self.quitting.load(Ordering::SeqCst),
             idle: self.idle(),
             mandatory: release.mandatory(),
@@ -982,6 +1296,15 @@ impl App {
         }
     }
 
+    /// An unlocked wallet other than the active one is in use right now
+    /// (being brought up to date, switched to or locked).
+    fn parked_busy(&self) -> bool {
+        self.parked
+            .lock()
+            .values()
+            .any(|p| p.session.try_lock().is_none())
+    }
+
     /// Withdraws "Updating to x.y.z", if it is shown.
     fn withdraw_update_notice(&self, why: Option<&str>) {
         if self.install_notice.lock().take().is_none() {
@@ -1023,7 +1346,7 @@ impl App {
             s.mining.resume_after_update = was_mining;
             let _ = settings::save(&self.dir, &s);
         }
-        self.lock_wallet("update");
+        self.lock_all("update");
         let dna = self.dna.stop();
         self.log.line(
             "stopped_for_update",
@@ -1057,6 +1380,19 @@ impl App {
     pub(crate) fn pretend_idle_for(&self, ago: Duration) {
         let now = Instant::now();
         *self.last_input.lock() = now.checked_sub(ago).unwrap_or(now);
+    }
+
+    /// TEST ONLY: the unlocked wallet `id` stopped being active `ago` ago.
+    pub(crate) fn pretend_parked_for(&self, id: &str, ago: Duration) {
+        let mut map = self.parked.lock();
+        if let Some(p) = map.remove(id) {
+            let Ok(p) = Arc::try_unwrap(p) else {
+                panic!("the parked wallet is in use");
+            };
+            let now = Instant::now();
+            let since = now.checked_sub(ago).unwrap_or(now);
+            map.insert(id.to_string(), Arc::new(Parked { since, ..p }));
+        }
     }
 
     /// TEST ONLY: "Updating to" has been shown for `ago`.
@@ -1276,6 +1612,191 @@ mod tests {
         assert!(app.maybe_install_update(Ok(()), &never).is_none());
         assert_eq!(*app.update.lock(), before);
         assert!(!app.updating.load(Ordering::SeqCst));
+    }
+
+    // Obviously fake: exists only in tests.
+    const PW: &str = "test-only-not-a-real-password-1";
+
+    /// A wallet file in the app's list, opened, as the unlock request has it.
+    fn new_wallet(app: &App, name: &str) -> (String, Wallet) {
+        let phrase = qubiqoin_wallet_core::RecoveryPhrase::generate().unwrap();
+        let (entry, wallet) = app
+            .vault
+            .lock()
+            .add(app.network, name, &phrase, PW, 0, true)
+            .unwrap();
+        (entry.id, wallet)
+    }
+
+    fn reopen(app: &App, id: &str) -> Wallet {
+        let path = app.vault.lock().path_of(id).unwrap();
+        Wallet::open(&path, PW, None).unwrap()
+    }
+
+    #[test]
+    fn several_wallets_are_unlocked_at_once_and_one_is_active() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = App::new(
+            options(dir.path(), Network::Devnet),
+            FakeLauncher::obedient(),
+        )
+        .unwrap();
+        let (a, wa) = new_wallet(&app, "A");
+        let (b, wb) = new_wallet(&app, "B");
+        let (c, wc) = new_wallet(&app, "C");
+        drop(wc);
+        app.open_wallet(&a, wa).unwrap();
+        app.open_wallet(&b, wb).unwrap();
+        assert_eq!(app.active_id().as_deref(), Some(b.as_str()));
+        assert_eq!(app.unlocked_ids(), [b.clone(), a.clone()]);
+        assert!(!app.is_unlocked(&c));
+        assert_eq!(app.vault.lock().active().unwrap().id, b);
+        // Each unlocked wallet has its own copy for the page.
+        assert_eq!(app.snapshot_by_id(&a).unwrap()["name"], "A");
+        assert_eq!(app.snapshot_by_id(&b).unwrap()["name"], "B");
+        assert!(app.snapshot_by_id(&c).is_none());
+
+        // One click: A takes B's place; B stays unlocked.
+        app.activate(&a).unwrap();
+        assert_eq!(app.active_id().as_deref(), Some(a.as_str()));
+        assert_eq!(app.unlocked_ids(), [a.clone(), b.clone()]);
+        assert_eq!(app.snapshot.lock().as_ref().unwrap()["name"], "A");
+        app.activate(&a).unwrap();
+        assert_eq!(app.unlocked_ids(), [a.clone(), b.clone()], "no change");
+
+        // Choosing the locked C keeps A and B unlocked and asks for C's
+        // password: nothing is active until then.
+        app.activate(&c).unwrap();
+        assert_eq!(app.active_id(), None);
+        assert_eq!(app.vault.lock().active().unwrap().id, c);
+        let mut open = app.unlocked_ids();
+        open.sort();
+        let mut want = vec![a.clone(), b.clone()];
+        want.sort();
+        assert_eq!(open, want);
+        app.open_wallet(&c, reopen(&app, &c)).unwrap();
+        assert_eq!(app.unlocked_ids().len(), 3);
+
+        // Locking one never touches another.
+        assert!(app.lock_one(&b, "by hand"));
+        assert!(!app.is_unlocked(&b));
+        assert!(app.is_unlocked(&a) && app.is_unlocked(&c));
+        assert!(!app.lock_one(&b, "by hand"), "locked already");
+        assert!(app.lock_wallet("by hand"));
+        assert_eq!(app.active_id(), None);
+        assert!(app.is_unlocked(&a), "the active one locked alone");
+        assert_eq!(app.lock_all("quit"), 1);
+        assert!(app.unlocked_ids().is_empty());
+        assert!(app.parked.lock().is_empty());
+        assert!(app.activate("0011223344556677").is_err());
+    }
+
+    #[test]
+    fn each_wallet_locks_on_its_own_timer_and_never_means_never() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = App::new(
+            options(dir.path(), Network::Devnet),
+            FakeLauncher::obedient(),
+        )
+        .unwrap();
+        let (a, wa) = new_wallet(&app, "A");
+        let (b, wb) = new_wallet(&app, "B");
+        app.open_wallet(&a, wa).unwrap();
+        app.open_wallet(&b, wb).unwrap();
+        app.settings.lock().auto_lock_minutes = 5;
+        assert_eq!(app.locks_in_of(&b), Some(300));
+        assert!(app.locks_in_of(&a).is_some_and(|s| s > 290));
+        // A has not been the active wallet for 6 minutes; B was used now.
+        app.pretend_parked_for(&a, Duration::from_secs(6 * 60));
+        assert_eq!(app.locks_in_of(&a), Some(0));
+        app.round();
+        assert!(!app.is_unlocked(&a), "A locked on its own timer");
+        assert_eq!(app.active_id().as_deref(), Some(b.as_str()), "B did not");
+        // With "never", nothing locks however long it stays unused.
+        app.open_wallet(&a, reopen(&app, &a)).unwrap();
+        app.settings.lock().auto_lock_minutes = settings::AUTO_LOCK_NEVER;
+        app.pretend_parked_for(&b, Duration::from_secs(48 * 3600));
+        app.pretend_idle_for(Duration::from_secs(48 * 3600));
+        assert_eq!(app.locks_in(), None);
+        app.round();
+        assert_eq!(app.unlocked_ids().len(), 2);
+        // And the active one locks by itself, alone, when its time is up.
+        app.settings.lock().auto_lock_minutes = 1;
+        app.pretend_parked_for(&b, Duration::from_secs(10));
+        app.round();
+        assert_eq!(app.active_id(), None);
+        assert!(app.is_unlocked(&b));
+    }
+
+    #[test]
+    fn a_wallet_of_another_network_or_with_other_keys_is_not_opened() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = App::new(
+            options(dir.path(), Network::Devnet),
+            FakeLauncher::obedient(),
+        )
+        .unwrap();
+        let (a, wa) = new_wallet(&app, "A");
+        let mainnet = Wallet::create(
+            Network::Mainnet,
+            &qubiqoin_wallet_core::RecoveryPhrase::generate().unwrap(),
+            "",
+            qubiqoin_wallet_core::WalletOptions::default(),
+        )
+        .unwrap();
+        let e = app.open_wallet(&a, mainnet).unwrap_err();
+        assert!(e.contains("different networks"), "{e}");
+        let (_, other) = new_wallet(&app, "B");
+        let e = app.open_wallet(&a, other).unwrap_err();
+        assert!(e.contains("another wallet"), "{e}");
+        assert!(app.unlocked_ids().is_empty());
+        app.open_wallet(&a, wa).unwrap();
+        assert_eq!(app.unlocked_ids(), [a]);
+    }
+
+    #[test]
+    fn at_most_so_many_wallets_are_unlocked_and_a_busy_one_holds_back_an_update() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = App::new(
+            options(dir.path(), Network::Devnet),
+            FakeLauncher::obedient(),
+        )
+        .unwrap();
+        let mut ids = Vec::new();
+        for i in 0..=MAX_UNLOCKED {
+            let (id, w) = new_wallet(&app, &format!("W{i}"));
+            let opened = app.open_wallet(&id, w);
+            if i < MAX_UNLOCKED {
+                opened.unwrap();
+            } else {
+                assert!(opened.unwrap_err().contains("Lock one first"));
+            }
+            ids.push(id);
+        }
+        assert_eq!(app.unlocked_ids().len(), MAX_UNLOCKED);
+        assert!(!app.parked_busy());
+        let p = app.parked.lock().get(&ids[0]).cloned().unwrap();
+        let held = p.session.lock();
+        assert!(app.parked_busy(), "a wallet in use is no safe moment");
+        drop(held);
+        assert!(!app.parked_busy());
+        // Installing an update locks every one of them.
+        app.stop_for_install();
+        assert!(app.unlocked_ids().is_empty());
+    }
+
+    #[test]
+    fn balances_of_a_wallet_are_split_into_confirmed_and_pending() {
+        let snap =
+            json!({"balance": {"available": 5, "immature": 2, "unconfirmed": 3, "total": 10}});
+        assert_eq!(
+            balance_of(&snap),
+            json!({"confirmed": 7, "pending": 3, "available": 5, "total": 10})
+        );
+        assert_eq!(balance_of(&Value::Null)["total"], 0);
+        let shared = json!({"balance": {"unconfirmed": 1, "unconfirmed_untrusted": 2, "total": 4}});
+        assert_eq!(balance_of(&shared)["pending"], 3);
+        assert_eq!(balance_of(&shared)["confirmed"], 1);
     }
 
     #[test]

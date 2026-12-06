@@ -1,0 +1,22 @@
+[package]
+name = "qubiqoin-recycle"
+description = "Moves files to the Windows Recycle Bin in-process, and refuses drives that have none"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# The Shell's own file operation (IFileOperation with FOF_ALLOWUNDO), in this
+# process. No build script, no network; on Windows it needs only `windows`
+# 0.62, `windows-core`, `scopeguard` and `log`. Default features off: they
+# are for the freedesktop trash of Linux and a time zone library.
+trash = { version = "5.4", default-features = false, features = ["coinit_apartmentthreaded"] }
+# GetDriveTypeW; the same version as qubiqoin-owner-only.
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+
+[dev-dependencies]
+tempfile.workspace = true

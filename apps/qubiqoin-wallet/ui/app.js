@@ -17,6 +17,9 @@
 import { buildViews } from "/ui/views.js";
 import { drawQr } from "/ui/qr.js";
 import { emblem, placeCoin } from "/ui/coin.js";
+import { walletsUi } from "/ui/wallets.js";
+import { initLive } from "/ui/live.js";
+import { initDash } from "/ui/dash.js";
 
 // ------------------------------------------------------------------ token
 
@@ -273,6 +276,7 @@ async function refresh() {
     offline = true;
   }
   try { render(); } catch (e) { console.error(e); }
+  if (S) for (const f of listeners) { try { f(S); } catch (e) { console.error(e); } }
   // After render: renderTop sets the pill's classes afresh.
   showRefresh();
 }
@@ -401,6 +405,7 @@ function showTab() {
     if (b.dataset.tab === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   }
   for (const v of Object.values(views)) v.root.hidden = v.id !== tab;
+  wallets.badge($("pgWallet"), S, tab);
   const v = views[tab];
   if (v) { if (v.shown) v.shown(S); if (S) v.update(S); }
   placeCoin();
@@ -417,9 +422,7 @@ function renderTop() {
   put(tag, [long, short], () => [h("span", { class: "long", text: long }), h("span", { class: "short", text: short })]);
   tag.title = long;
   tag.className = "tag net-tag" + (a.devnet ? " devnet" : "");
-  const active = S.wallets.find((w) => w.active);
-  $("walletChip").hidden = !active || !a.launched;
-  if (active) setText($("walletChipName"), active.name);
+  wallets.chip(S);
   $("lockBtn").hidden = !S.unlocked;
   $("cmdBtn").hidden = !S.unlocked;
   const pillEl = $("syncPill"), c = S.chain;
@@ -481,10 +484,13 @@ function render() {
     if (!views) { views = buildViews(ctx); $("views").replaceChildren(...Object.values(views).map((v) => v.root)); buildRail(); showTab(); }
     const v = views[tab];
     if (v) v.update(S);
+    wallets.updateCard(S);
+    wallets.badge($("pgWallet"), S, tab);
     renderRailBadges();
     maybeFirstRun();
   }
-  if (screen !== "app" && !$("switcher").hidden) $("switcher").hidden = true;
+  if (screen !== "app" && screen !== "unlock") wallets.closePanel();
+  else wallets.refreshPanel(S);
   placeCoin();
 }
 
@@ -730,66 +736,19 @@ export function revealFlow(title) {
 
 // ------------------------------------------------------------------ unlock
 
+/* The lock screen of the active wallet (ui/wallets.js): its name and network, the password
+   with show/hide and a Caps Lock warning, and the other wallets of this computer. */
 function renderUnlock() {
-  const root = $("unlock");
-  const active = S.wallets.find((w) => w.active) || S.wallets[0];
-  put(root, [S.wallets.map((w) => [w.id, w.name, w.active])], () => {
-    const pick = h("select", { "aria-label": "Wallet" }, S.wallets.map((w) => h("option", { value: w.id, text: w.name })));
-    pick.value = active.id;
-    pick.addEventListener("change", async () => { try { await api("/api/wallets/use", { id: pick.value }); await refreshNow(); } catch (e) { fail(e); } });
-    const pw = h("input", { type: "password", autocomplete: "current-password", id: "unlockPw", placeholder: "Password of this wallet" });
-    const unlock = button("Unlock", { kind: "btn-primary btn-lg", id: "unlockBtn", on: async () => {
-      await api("/api/unlock", { id: pick.value, password: pw.value });
-      pw.value = "";
-      await refreshNow();
-    } });
-    pw.addEventListener("keydown", (e) => { if (e.key === "Enter") unlock.click(); });
-    setTimeout(() => pw.focus(), 60);
-    return [h("div", { class: "card center-card lift" },
-      h("div", { class: "prelaunch-top" }, emblem(""),
-        h("div", null, h("span", { class: "t-label", text: "Locked" }), h("h1", { class: "t-h2", text: "Unlock your wallet" }),
-          h("p", { class: "muted", text: "The wallet file is encrypted. Its keys are in memory only while the wallet is unlocked, and it locks itself after " + S.settings.auto_lock_minutes + " minutes without input." }))),
-      S.wallets.length > 1 ? field("Wallet", pick) : null,
-      field(S.wallets.length > 1 ? "Password" : "Password of " + active.name, pw),
-      h("div", { class: "cluster" }, unlock, button("Add another wallet", { on: () => { adding = true; onboardMode = "welcome"; render(); } })),
-      S.miner.phase !== "stopped" ? notice("info", "Mining continues while the wallet is locked", "The miner only has the payout address, never a key. State: " + S.miner.phase_words + ".") : null)];
-  });
+  wallets.renderLock($("unlock"), S);
 }
 
 // ------------------------------------------------------------------ wallet switcher
 
-$("walletChip").addEventListener("click", () => {
-  const box = $("switcher");
-  if (!box.hidden) { box.hidden = true; return; }
-  box.replaceChildren(
-    h("div", { class: "t-label", text: "Wallets on this computer" }),
-    ...S.wallets.map((w) => h("button", { class: "sw-item", type: "button", on: { click: async () => {
-      box.hidden = true;
-      if (w.active && S.unlocked) return;
-      try {
-        if (w.active) return;
-        if (S.unlocked && !(await confirmModal({ title: "Switch to " + w.name + "?", text: "The open wallet is locked first. Every wallet opens with its own password.", ok: "Switch" }))) return;
-        await api("/api/wallets/use", { id: w.id }); await refreshNow();
-      } catch (e) { fail(e); }
-    } } }, h("span", { class: "act-ic" }, icon("wallet")),
-      h("span", { class: "act-t" }, h("b", { text: w.name }), h("small", { text: (w.active ? (S.unlocked ? "Open" : "Selected, locked") : "Locked") + (w.backup_confirmed ? "" : " \u00b7 backup not confirmed") })),
-      w.active ? icon("check") : null)),
-    h("div", { class: "cluster" },
-      button("Add a wallet", { small: true, icon: "plus", on: async () => {
-        box.hidden = true;
-        if (S.unlocked && !(await confirmModal({ title: "Add a wallet?", text: "The open wallet is locked first.", ok: "Continue" }))) return;
-        if (S.unlocked) await api("/api/lock", {});
-        adding = true; onboardMode = "welcome"; await refreshNow();
-      } }),
-      S.unlocked ? button("Rename this wallet", { small: true, on: async () => {
-        box.hidden = true;
-        const input = h("input", { type: "text", maxlength: "40", value: S.wallet.name });
-        if (!(await confirmModal({ title: "Rename wallet", ok: "Rename", body: [field("Name", input)] }))) return;
-        await api("/api/wallets/rename", { id: S.wallet.id, name: input.value }); await refreshNow();
-      } }) : null));
-  box.hidden = false;
-});
-document.addEventListener("pointerdown", (e) => { const box = $("switcher"); if (!box.hidden && !box.contains(e.target) && !$("walletChip").contains(e.target)) box.hidden = true; });
+/* The wallets of this computer behind the chip (ui/wallets.js): each with its lock state and
+   balance, the total of the unlocked ones, one click to switch. */
+$("walletChip").addEventListener("click", () => { if (S) wallets.togglePanel(S); });
+$("pgWallet").addEventListener("click", () => { if (S) wallets.togglePanel(S); });
+document.addEventListener("pointerdown", (e) => { const box = $("switcher"); if (!box.hidden && !box.contains(e.target) && !$("walletChip").contains(e.target) && !$("pgWallet").contains(e.target)) wallets.closePanel(); });
 
 // ------------------------------------------------------------------ first run: the DNA question
 
@@ -833,6 +792,8 @@ function commands() {
   const m = S.miner.phase;
   list.push(
     { group: "Commands", label: "Lock the wallet", hint: "Keys leave memory; mining continues", icon: "lock", run: lockNow },
+    { group: "Commands", label: "Switch wallet", hint: "The wallets of this computer and the total of the unlocked ones", icon: "wallet", run: () => wallets.togglePanel(S) },
+    { group: "Commands", label: "Lock all wallets", hint: "Every unlocked wallet; mining continues", icon: "lock", run: async () => { await api("/api/lock", { all: true }); await refreshNow(); } },
     { group: "Commands", label: "Switch theme", hint: "Light or dark", icon: "theme", run: () => window.qbqToggleTheme() },
     { group: "Commands", label: "New receiving address", hint: "A fresh address with its QR code", icon: "receive", run: async () => { go("receive"); await api("/api/receive/new", { label: "" }); await refreshNow(); } },
     { group: "Commands", label: m === "stopped" || m === "error" ? "Open Mining to start" : "Stop mining", hint: "Mining: " + S.miner.phase_words, icon: "mining", run: async () => { if (m === "stopped" || m === "error") go("mining"); else { await api("/api/mining/stop", {}); await refreshNow(); } } },
@@ -878,6 +839,14 @@ const ctx = {
   h, icon, svgEl, put, setText, api, toast, fail, openModal, closeModal, confirmModal, button, field, notice, pill, hashbox, copyChecked,
   qbq, int, hashrate, bytes, duration, when, go, refreshNow, openLink, switchNetwork, lockNow, startBackupCheck, revealFlow, wordsGrid, practices, drawQr, emblem, placeCoin,
   state: () => S,
+  // Called with every polled state, whichever screen is shown (the dashboard, the live map).
+  onState: (f) => listeners.push(f),
 };
+initLive(ctx);
+const dash = initDash(ctx);
+$("dashBtn").addEventListener("click", () => dash.toggle());
+const wallets = walletsUi(ctx, { onAdd: () => { adding = true; onboardMode = "welcome"; render(); }, go });
+ctx.walletsCard = wallets.card;
+ctx.deleteWallet = wallets.deleteFlow;
 
 refresh().then(schedule);

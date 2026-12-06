@@ -9,7 +9,9 @@
    website's own stylised world (website/shared/worldmap.js) in the same way. */
 
 import { estimate } from "/assets/calc.js";
-import { MAP, project, landDots } from "/assets/worldmap.js";
+import { neuralMap, linesCaption, countryList, sizeBars, countryName } from "/ui/netmap.js";
+import * as live from "/ui/live.js";
+import { feeControl, coinControl, addressTable, renameDialog, estimateInputs, paymentSize } from "/ui/spend.js";
 
 export function buildViews(c) {
   const { h, icon, svgEl, put, setText, api, toast, fail, openModal, closeModal, confirmModal, button, field, notice, pill, hashbox, qbq, int, hashrate, bytes, duration, when, go, refreshNow, openLink } = c;
@@ -155,12 +157,13 @@ export function buildViews(c) {
       h("div", null,
         h("span", { class: "t-label", text: "Available to spend" }),
         h("p", { class: "figure lg" }, h("span", { id: "ovAvail", text: "0.00" }), h("span", { class: "unit", text: "QBQ" })),
+        h("p", { class: "faint", id: "ovConfirming", hidden: true }),
         h("div", { class: "hero-sub" }, h("span", { class: "faint", id: "ovPrice", text: "Amounts are in QBQ only; the wallet shows no value in any other currency." })),
         h("div", { class: "hero-acts" }, button("Send", { kind: "btn-primary", icon: "send", on: () => go("send") }), button("Receive", { icon: "receive", on: () => go("receive") }), button("History", { icon: "history", on: () => go("history") }))),
       c.emblem("lg"))),
     h("div", { class: "grid-4" },
       kpi("Immature (mining)", "ovImm", "Mining payouts that cannot be spent yet", "mining"),
-      kpi("Unconfirmed", "ovUnc", "Your own change and payments to yourself, not in a block yet", "history"),
+      kpi("Confirming", "ovUnc", "Not in a block yet: your own change (spendable now) and payments to you that others helped fund", "history"),
       kpi("Held by names", "ovNames", "Inside Q-ID name records and commitments", "qid"),
       kpi("Unpaid mining credits", "ovUnpaid", "", "coins")),
     h("div", { class: "grid-side" },
@@ -169,6 +172,57 @@ export function buildViews(c) {
         h("div", { class: "card" }, h("h3", null, icon("security"), "Verification"), h("div", { id: "ovVerify", class: "stack-sm" })),
         h("div", { class: "card" }, h("h3", null, icon("dna"), "Network"), h("div", { id: "ovNet", class: "rows" })))));
   const ovEl = (id) => ov.root.querySelector("#" + id);
+
+  /* The live DNA Map, a tall column at the right of the overview (under the rest in a narrow
+     window). It is filled from /api/dashboard while the overview is on screen, and pulses on
+     the real events of live.js. */
+  const ovMap = neuralMap({ compact: true });
+  const ovMapCol = h("aside", { class: "card ov-map", "aria-label": "Live DNA Map" },
+    h("div", { class: "card-head" }, h("h3", null, icon("globe"), "Live DNA Map"), h("span", { class: "live-dot", id: "ovLiveDot", title: "Pulses when a block or a transaction arrives" })),
+    h("p", { class: "ov-map-sum", id: "ovMapSum" }),
+    h("div", { class: "ov-map-box" }, ovMap.root),
+    h("p", { class: "faint ov-map-cap", id: "ovMapCap" }),
+    h("ol", { class: "nm-list", id: "ovMapList" }),
+    h("div", { class: "ov-map-live" }, h("span", { class: "t-label", text: "Live" }), h("ol", { class: "ov-feed", id: "ovFeed" })),
+    h("p", { class: "faint map-credit", id: "ovMapCredit" }));
+  ov.root.replaceChildren(h("div", { class: "ov-main" }, ...ov.root.children), ovMapCol);
+  const ovM = (id) => ovMapCol.querySelector("#" + id);
+  function renderOvMap(d) {
+    const s = S(), nm = d && d.netmap;
+    if (!s) return;
+    if (!d || !d.available) { setText(ovM("ovMapSum"), d && d.why ? d.why : "Waiting for your DNA."); return; }
+    ovMap.update(nm);
+    const light = s.chain.mode === "light";
+    const total = nm ? nm.nodes_total ?? nm.nodes.length : 0, counted = nm && nm.geography === "country" ? nm.countries.length : 0;
+    setText(ovM("ovMapSum"), !nm ? "The map is not available now." : !total ? (s.app.devnet ? "A private Devnet: your DNA observes no other DNA with a country." : "Your DNA observes no other DNA yet.")
+      : int(total) + " DNA observed" + (counted ? " in " + counted + (counted === 1 ? " country" : " countries") : "") + (light ? ", by the node you read from" : ", by your DNA"));
+    setText(ovM("ovMapCap"), nm ? (nm.geography === "country" ? linesCaption(nm, light) : "No countries: your DNA runs without the country table, so nothing is placed.") : "");
+    put(ovM("ovMapList"), nm ? [nm.countries, nm.peer_countries] : null, () => (nm ? countryList(h, nm, 8) : []));
+    sizeBars(ovM("ovMapList"));
+    setText(ovM("ovMapCredit"), nm && nm.geography === "country" && nm.geography_attribution ? "Countries: " + nm.geography_attribution + ". Counts per country, never a DNA's place." : "Counts per country, never a DNA's place.");
+  }
+  function renderOvFeed() {
+    const ev = live.recentEvents().slice(0, 4);
+    put(ovM("ovFeed"), ev.map((x) => [x.kind, x.at, x.height, x.count, Math.floor((Date.now() - x.at) / 15000)]), () => ev.length
+      ? ev.map((x) => h("li", { class: x.kind }, h("b", { text: x.kind === "block" ? (x.count > 1 ? x.count + " blocks, to " + int(x.height) : "Block " + int(x.height)) : (x.count === 1 ? "1 transaction" : x.count + " transactions") }),
+        h("span", { class: "faint", text: (x.kind === "block" ? "arrived " : "entered the mempool ") + duration(Math.max(1, Math.round((Date.now() - x.at) / 1000))) + " ago" })))
+      : [h("li", { class: "faint", text: "Blocks and transactions show here as they arrive." })]);
+  }
+  live.onData((d) => { if (!ov.root.hidden) renderOvMap(d); });
+  live.onEvent((ev) => {
+    if (ov.root.hidden) return;
+    ovMap.pulse(ev);
+    renderOvFeed();
+    const dot = ovM("ovLiveDot");
+    dot.classList.remove("on"); void dot.offsetWidth; dot.classList.add("on");
+  });
+  let ovMapShown = false;
+  c.onState((s) => {
+    const shown = !ov.root.hidden && !!s.app.launched;
+    live.want("overview-map", shown ? 6000 : null);
+    if (shown) { renderOvFeed(); if (!ovMapShown && live.current()) renderOvMap(live.current()); }
+    ovMapShown = shown;
+  });
   function activityRow(r) {
     const mined = r.kind === "mined", incoming = r.direction === "in";
     const label = mined ? "Mining payout" : r.kind === "name" ? "Q-ID name operation" : r.kind === "internal" ? "To yourself" : incoming ? "Received" : "Sent";
@@ -179,9 +233,13 @@ export function buildViews(c) {
   ov.update = (s) => {
     if (!need(s)) return;
     const w = s.wallet, b = w.balance, ch = s.chain;
-    setText(ovEl("ovAvail"), qbq(b.available));
+    // The wallet's own unconfirmed change is part of what it can spend, shown as confirming.
+    setText(ovEl("ovAvail"), qbq(b.spendable ?? b.available));
+    ovEl("ovConfirming").hidden = !b.unconfirmed;
+    setText(ovEl("ovConfirming"), b.unconfirmed ? "Includes " + qbq(b.unconfirmed) + " QBQ of your own change that is confirming." : "");
     put(ovEl("ovImm"), b.immature, () => amount(b.immature));
-    put(ovEl("ovUnc"), b.unconfirmed, () => amount(b.unconfirmed));
+    const confirming = (b.unconfirmed || 0) + (b.unconfirmed_untrusted || 0);
+    put(ovEl("ovUnc"), confirming, () => amount(confirming));
     put(ovEl("ovNames"), b.names, () => amount(b.names));
     const acct = s.miner_account;
     put(ovEl("ovUnpaid"), acct ? acct.unpaid : null, () => (acct ? amount(acct.unpaid) : ["-"]));
@@ -243,28 +301,45 @@ export function buildViews(c) {
   const sendAmt = h("input", { type: "text", id: "sendAmt", inputmode: "decimal", autocomplete: "off", placeholder: "0.00" });
   const sendResolved = h("div", { id: "sendResolved" });
   const sendGuard = h("div", { class: "guard-list", id: "sendGuard" });
-  const feeSeg = h("div", { class: "seg", role: "group", "aria-label": "Fee" });
-  const feeCustom = h("input", { type: "number", min: "1", step: "1", id: "feeCustom", inputmode: "numeric", hidden: true, "aria-label": "Fee rate in qubit per 1000 bytes" });
-  const feeNote = h("div", { class: "field-hint", id: "feeNote" });
   const ceilingIn = h("input", { type: "text", inputmode: "decimal", id: "ceilingIn" });
-  const coinBox = h("div", { class: "coin-list", id: "coinBox" });
   const sendPending = h("div", { id: "sendPending" });
   const maxNote = h("div", { class: "field-hint", id: "maxNote" });
-  let sendOpts = null, feeChoice = "normal", useMax = false, pickedCoins = new Set(), checkSeq = 0, checkTimer = 0;
-  const feeRate = () => (feeChoice === "custom" ? Math.max(1, Math.trunc(Number(feeCustom.value) || 0)) : sendOpts ? sendOpts.rates[feeChoice] : 0);
-  function renderFee() {
-    feeSeg.replaceChildren(...[["low", "Low"], ["normal", "Normal"], ["high", "High"], ["custom", "Custom"]].map(([k, label]) =>
-      h("button", { type: "button", "aria-pressed": feeChoice === k ? "true" : "false", text: label, on: { click: () => { feeChoice = k; feeCustom.hidden = k !== "custom"; if (k === "custom" && !feeCustom.value && sendOpts) feeCustom.value = String(sendOpts.rates.normal); renderFee(); loadMax(); } } })));
-    if (!sendOpts) { setText(feeNote, "Fee suggestions come from your node."); return; }
-    const rate = feeRate();
-    const typical = Math.ceil(sendOpts.typical_size * rate / 1000);
-    setText(feeNote, rate + " qubit per 1000 bytes: about " + qbq(typical) + " QBQ for a payment with one input (" + int(sendOpts.typical_size) + " bytes; every further input adds " + int(sendOpts.input_bytes) + " bytes). Lowest the network relays: " + sendOpts.min_relay + ". Hard ceiling for the fee of one transaction: " + qbq(sendOpts.fee_ceiling) + " QBQ.");
+  const amtHint = h("div", { class: "field-hint", id: "amtHint" });
+  let sendOpts = null, optsHeight = null, useMax = false, pickedCoins = new Set(), checkSeq = 0, checkTimer = 0, maxTimer = 0;
+  const fee = feeControl(c, () => { sizeChanged(); clearTimeout(maxTimer); maxTimer = setTimeout(loadMax, 250); });
+  const coinCtl = coinControl(c, pickedCoins, () => sizeChanged());
+  const feeRate = () => fee.rate() || (sendOpts ? sendOpts.rates.normal : 0);
+  /* The amount as typed, in qubit, or null. Integer arithmetic, as the server parses it. */
+  const typedQubit = (t) => {
+    const m = /^(\d+)(?:\.(\d{0,8}))?$/.exec(String(t || "").trim().replace(/,/g, ""));
+    return m ? Number(m[1]) * 100000000 + Number((m[2] || "").padEnd(8, "0")) : null;
+  };
+  /* The smallest payment at `rate`: the node's relay rule, or the cost of spending an input. */
+  const minAmount = (rate) => (sendOpts ? Math.max(sendOpts.dust_floor, Math.ceil((sendOpts.input_bytes * rate) / 1000)) : 0);
+  /* The size the fee is shown for: the coins this payment would take, and change if any. */
+  function sizeChanged() {
+    if (!sendOpts) return;
+    const rate = feeRate(), amt = typedQubit(sendAmt.value);
+    const est = useMax && sendOpts.max && sendOpts.max.inputs
+      ? { inputs: sendOpts.max.inputs, change: false }
+      : estimateInputs(sendOpts, (S() && S().wallet && S().wallet.coins) || [], amt || 0, rate, pickedCoins);
+    const size = paymentSize(sendOpts, est.inputs, est.change);
+    fee.setSize(size, "this payment (" + est.inputs + (est.inputs === 1 ? " coin" : " coins") + ", " + int(size) + " bytes)");
+    const min = minAmount(rate);
+    setText(amtHint, !useMax && amt !== null && amt > 0 && amt < min
+      ? "Too small to send: the network relays no payment below " + qbq(min) + " QBQ at this fee."
+      : "Smallest payment at this fee: " + qbq(min) + " QBQ.");
+    amtHint.classList.toggle("warn", !useMax && amt !== null && amt > 0 && amt < min);
   }
   async function loadOpts() {
-    try { sendOpts = await api("/api/send/options?rate=" + (feeChoice === "custom" ? feeRate() : 0)); if (!ceilingIn.value) ceilingIn.value = qbq(sendOpts.fee_ceiling); renderFee(); renderMax(); }
-    catch (e) { sendOpts = null; setText(feeNote, e.message); }
+    try {
+      sendOpts = await api("/api/send/options?rate=" + (fee.rate() || 0));
+      optsHeight = S() && S().chain ? S().chain.height : null;
+      if (!ceilingIn.value) ceilingIn.value = qbq(sendOpts.fee_ceiling);
+      fee.setOptions(sendOpts); sizeChanged(); renderMax();
+    } catch (e) { sendOpts = null; fee.error(e.message); }
   }
-  async function loadMax() { if (!sendOpts) return; try { const o = await api("/api/send/options?rate=" + feeRate()); sendOpts.max = o.max; renderMax(); } catch (e) { /* shown at review */ } }
+  async function loadMax() { if (!sendOpts || !useMax) return; try { const o = await api("/api/send/options?rate=" + feeRate()); sendOpts.max = o.max; renderMax(); sizeChanged(); } catch (e) { /* shown at review */ } }
   function renderMax() {
     if (!useMax || !sendOpts || !sendOpts.max) { setText(maxNote, ""); return; }
     const m = sendOpts.max;
@@ -296,8 +371,7 @@ export function buildViews(c) {
     }, 420);
   }
   sendTo.addEventListener("input", liveCheck);
-  sendAmt.addEventListener("input", () => { useMax = false; setText(maxNote, ""); });
-  feeCustom.addEventListener("input", () => { renderFee(); loadMax(); });
+  sendAmt.addEventListener("input", () => { useMax = false; setText(maxNote, ""); sizeChanged(); });
   const send = view("send",
     sendPending,
     h("div", { class: "grid-side" },
@@ -305,17 +379,16 @@ export function buildViews(c) {
         h("div", { class: "field" }, h("label", { for: "sendTo", text: "Recipient" }), sendTo, sendResolved),
         h("div", { class: "field" }, h("label", { for: "sendAmt", text: "Amount" }),
           h("div", { class: "field-row" }, h("div", { class: "input-suffix" }, sendAmt, h("span", { text: "QBQ" })),
-            button("Max", { id: "maxBtn", on: async () => { useMax = true; await loadMax(); renderMax(); } })),
-          h("div", { class: "field-hint", id: "sendAvail" }), maxNote),
-        h("div", { class: "field" }, h("span", { class: "field-label", text: "Fee" }), h("div", { class: "field-row" }, feeSeg, feeCustom), feeNote),
-        h("details", { class: "adv", id: "sendAdv" }, h("summary", null, icon("chevron"), "Advanced: fee ceiling and coin control"),
+            button("Max", { id: "maxBtn", on: async () => { useMax = true; await loadMax(); renderMax(); sizeChanged(); } })),
+          h("div", { class: "field-hint", id: "sendAvail" }), amtHint, maxNote),
+        h("div", { class: "field" }, fee.root),
+        coinCtl.root,
+        h("details", { class: "adv", id: "sendAdv" }, h("summary", null, icon("chevron"), "Advanced: fee ceiling"),
           h("div", { class: "stack" },
             h("div", { class: "field" }, h("label", { for: "ceilingIn", text: "Fee ceiling" }),
               h("div", { class: "field-row" }, h("div", { class: "input-suffix" }, ceilingIn, h("span", { text: "QBQ" })),
                 button("Save", { on: async () => { const r = await api("/api/send/fee-ceiling", { ceiling: ceilingIn.value }); ceilingIn.value = qbq(r.fee_ceiling); toast("Fee ceiling saved."); await loadOpts(); } })),
-              h("div", { class: "field-hint", text: "The wallet refuses to build any transaction whose network fee is above this, whatever fee rate is chosen. It guards against a typing mistake." })),
-            h("div", { class: "field" }, h("span", { class: "field-label", text: "Coin control" }),
-              h("div", { class: "field-hint", text: "Leave everything unticked and the wallet chooses as few coins as possible. Tick coins to spend exactly those. Every coin spent adds about 37 kB and one signature." }), coinBox))),
+              h("div", { class: "field-hint", text: "The wallet refuses to build any transaction whose network fee is above this, whatever fee rate is chosen. It guards against a typing mistake." })))),
         h("div", { class: "cluster" }, button("Review payment", { kind: "btn-primary btn-lg", id: "reviewBtn", on: async () => {
           const plan = await api("/api/send/plan", { recipient: sendTo.value, amount: sendAmt.value, max: useMax, fee_rate: feeRate(), coins: pickedCoins.size ? [...pickedCoins] : null });
           await refreshNow();
@@ -327,7 +400,10 @@ export function buildViews(c) {
   send.shown = () => { loadOpts(); liveCheck(); };
   send.update = (s) => {
     if (!need(s)) return;
-    setText(send.root.querySelector("#sendAvail"), "Available: " + qbq(s.wallet.balance.available) + " QBQ");
+    const b = s.wallet.balance;
+    setText(send.root.querySelector("#sendAvail"), "Available: " + qbq(b.spendable ?? b.available) + " QBQ" + (b.unconfirmed ? " (" + qbq(b.unconfirmed) + " of it is your own change, confirming; it can be spent now)" : ""));
+    // A new block changes the pool and so the expected wait.
+    if (sendOpts && !send.root.hidden && s.chain && s.chain.height !== optsHeight) loadOpts();
     put(sendPending, s.plan && !s.signing.active ? [s.plan.id, s.signing.phase] : s.signing.active ? "signing" : null, () => {
       if (s.signing.active) return [notice("info", "The wallet is signing a transaction", "Open the progress to follow it or to stop it.", h("div", { class: "cluster" }, button("Show progress", { small: true, on: () => openReview(s.plan || { title: "Signing", kind: "payment", detail: {}, outputs: [], guard: { warnings: [] } }) })))];
       if (!s.plan) return [];
@@ -335,16 +411,9 @@ export function buildViews(c) {
         button("Review", { small: true, kind: "btn-primary", on: () => openReview(s.plan) }),
         button("Discard", { small: true, on: async () => { await api("/api/send/discard", {}); await refreshNow(); } })))];
     });
-    put(coinBox, s.wallet.coins, (coins) => {
-      for (const k of [...pickedCoins]) if (!coins.some((x) => x.outpoint === k)) pickedCoins.delete(k);
-      return coins.length ? coins.map((coin) => {
-        const box = h("input", { type: "checkbox", checked: pickedCoins.has(coin.outpoint) });
-        box.addEventListener("change", () => { if (box.checked) pickedCoins.add(coin.outpoint); else pickedCoins.delete(coin.outpoint); });
-        return h("label", { class: "coin-item" }, box, h("span", { class: "amt", text: qbq(coin.value) }), h("span", { class: "addr", text: (coin.reward ? "mining payout, block " : "block ") + coin.height + " \u00b7 " + coin.outpoint }));
-      }) : [h("p", { class: "faint", text: "No coin can be spent now." })];
-    });
+    coinCtl.update(s.wallet.coins);
+    sizeChanged();
   };
-  renderFee();
 
   // ================================================================ Receive
 
@@ -373,10 +442,9 @@ export function buildViews(c) {
       qrFor = r.current;
       api("/api/qr?d=" + encodeURIComponent(r.current)).then((m) => { if (qrFor === r.current) qrBox.replaceChildren(c.drawQr(m)); }).catch(() => { qrFor = ""; });
     }
-    put(recvList, r.addresses, (list) => list.length ? h("div", { class: "table-wrap" }, h("table", null,
-      h("thead", null, h("tr", null, h("th", { text: "#" }), h("th", { text: "Address" }), h("th", { text: "Label" }), h("th", { text: "State" }))),
-      h("tbody", null, [...list].reverse().map((a) => h("tr", null, h("td", { text: String(a.index + 1) }), h("td", null, h("span", { class: "addr", text: a.address })), h("td", { text: a.label || "" }),
-        h("td", null, a.used ? pill("ok", "Used") : pill("info", "Not used yet"))))))) : empty("receive", "No address yet", ""));
+    put(recvList, r.addresses, (list) => list.length
+      ? addressTable(c, list, (address, label) => renameDialog(c, address, label))
+      : empty("receive", "No address yet", ""));
     put(recvMining, s.wallet.mining.address, (a) => [
       h("p", { class: "muted", text: "Mining rewards are paid by consensus to this separate address, so mining income is not mixed with the addresses you hand out. The miner is given this address and nothing else: it never has a key." }),
       a ? hashbox(a, "Copy address") : h("p", { class: "faint", text: "Made when the wallet is first unlocked." })]);
@@ -508,6 +576,29 @@ export function buildViews(c) {
       setText(deviceNote, devices.suggested.why + (names.length ? " Found: " + names.join("; ") + "." : ""));
     } catch (e) { devicesAsked = false; setText(deviceNote, e.message); deviceSel.replaceChildren(h("option", { value: "cpu", text: "CPU" })); }
   }
+  /* What NVML says about the NVIDIA cards, as the miner reads it (read-only). Absent without
+     the NVIDIA driver; nothing is shown in its place. */
+  const gpuBody = h("div", { id: "gpuBody" });
+  const gpuCard = h("div", { class: "card", id: "gpuCard" }, h("div", { class: "card-head" }, h("h3", null, icon("mining"), "Graphics card"), h("span", { class: "faint", text: "read through NVML, read-only" })), gpuBody);
+  function renderGpuCard(m) {
+    const running = !["stopped", "error"].includes(m.phase);
+    const cards = (m.gpus || []).slice().sort((a, b) => (b.mining === true) - (a.mining === true));
+    put(gpuBody, [cards, running], () => {
+      if (!cards.length) return [h("p", { class: "faint", text: !running ? "The miner reads the temperature, power, fan and clocks of NVIDIA cards while it runs." : "No NVIDIA card telemetry: the driver's NVML was not found, or the card is not an NVIDIA card. AMD and Intel cards are not read." })];
+      const v = (x, unit) => (x === null || x === undefined ? "-" : int(x) + unit);
+      return cards.map((g) => h("div", { class: "gpu-item" },
+        h("div", { class: "cluster" }, h("b", { text: g.name || "NVIDIA card " + g.index }), pill(g.mining === true ? "ok" : "info", g.mining === true ? "Mining" + (g.cuda_index !== null ? " (CUDA " + g.cuda_index + ")" : "") : g.mining === false ? "Not used by this miner" : "Use not known (OpenCL)")),
+        h("div", { class: "gpu-figs" },
+          h("div", { class: "gpu-fig" + (g.temperature_c >= 88 ? " bad" : g.temperature_c >= 80 ? " warn" : "") }, h("span", { text: "Temperature" }), h("b", { text: v(g.temperature_c, "\u00b0C") })),
+          h("div", { class: "gpu-fig" }, h("span", { text: "Power" }), h("b", { text: g.power_w === null ? "-" : Math.round(g.power_w) + " W" }), h("small", { text: g.power_limit_w ? "of " + Math.round(g.power_limit_w) + " W" : "" })),
+          h("div", { class: "gpu-fig" }, h("span", { text: "Fan" }), h("b", { text: v(g.fan_percent, " %") })),
+          h("div", { class: "gpu-fig" }, h("span", { text: "Load" }), h("b", { text: v(g.utilization_gpu_percent, " %") }))),
+        h("div", { class: "rows" },
+          row("Clocks", v(g.clock_sm_mhz, " MHz") + " SM, " + v(g.clock_mem_mhz, " MHz") + " memory"),
+          row("Graphics memory", g.memory_used_mib === null ? "-" : int(g.memory_used_mib) + " of " + int(g.memory_total_mib) + " MiB"),
+          g.pci_bus_id ? row("PCI bus", g.pci_bus_id) : null)));
+    });
+  }
   const mining = view("mining",
     h("div", { class: "card lift" }, mineState, mineCtl),
     h("div", { class: "grid-4" }, kpi("Hashrate", "mHash", "", "mining"), kpi("Accepted shares", "mAcc", "", "check"), kpi("Stale / rejected", "mBad", "", "alert"), kpi("Blocks found", "mBlocks", "", "box")),
@@ -521,7 +612,8 @@ export function buildViews(c) {
           h("div", { class: "field" }, h("label", { for: "cpuRange", text: "CPU limit" }), h("div", { class: "range-row" }, cpuRange, cpuOut), h("div", { class: "field-hint", text: "The share of the processor's cores the miner may use when it mines on the CPU. Half by default, so the computer stays usable." })),
           h("details", { class: "adv" }, h("summary", null, icon("chevron"), "Advanced"), h("div", { class: "stack" }, field("CPU threads (0: from the limit above)", threadsIn))),
           h("label", { class: "switch" }, resumeBox, h("span", null, h("b", { text: "Resume mining after a restart" }), h("small", { text: "Off by default. Mining never starts by itself: not when the wallet is installed, started or unlocked. With this on, it starts again after a restart only if it was running when the wallet closed." })))),
-        h("div", { class: "card" }, h("h3", null, icon("overview"), "Hashrate"), spark, h("p", { class: "faint", id: "sparkNote", text: "Measured by the miner while it searches. Kept in this window only." })),
+        h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", null, icon("overview"), "Hashrate"), h("button", { class: "linkbtn", type: "button", text: "Open the dashboard", on: { click: () => document.getElementById("dashBtn").click() } })), spark, h("p", { class: "faint", id: "sparkNote", text: "Measured by the miner while it searches. Kept in this window only." })),
+        gpuCard,
         notice("info", "The miner never has a key", "It is given the address of your DNA and your payout address, nothing else. Rewards are credited by consensus to the address inside the mined header."))));
   const mEl = (id) => mining.root.querySelector("#" + id);
   mining.shown = (s) => { if (s) loadDevices(s); };
@@ -560,9 +652,10 @@ export function buildViews(c) {
     setText(mEl("mBlocks"), int(m.blocks)); setText(mEl("mBlocksNote"), "Shares that were also blocks");
     if (!cpuTouched) { cpuRange.value = String(s.settings.mining.max_cpu); setText(cpuOut, cpuRange.value + " %"); }
     if (resumeBox.checked !== s.settings.mining.resume) resumeBox.checked = s.settings.mining.resume;
-    // The hashrate as it was measured, one point per poll while searching.
-    if (ph === "mining" && m.hashrate_hs) { const last = samples[samples.length - 1]; if (!last || last !== m.hashrate_hs) samples.push(m.hashrate_hs); if (samples.length > 120) samples.shift(); }
+    // The hashrate as the miner reported it, one point per report (live.js keeps them).
+    samples = live.history.hashrate.slice(-120).map((p) => p[1]).filter((v) => v > 0);
     spark.style.display = samples.length < 2 ? "none" : "";
+    renderGpuCard(m);
     setText(mEl("sparkNote"), samples.length < 2
       ? (ph === "mining" ? "The line is drawn from the second measurement the miner reports; one has arrived so far or none." : "Nothing to draw while the miner is not searching. The line shows the hashrate the miner measures, in this window only.")
       : "Measured by the miner while it searches. Kept in this window only.");
@@ -639,25 +732,12 @@ export function buildViews(c) {
   renderMapSeg();
   /* The DNA Map draws counts, never DNAs: how many of the DNAs this node observes are in each
      country, each count at the centre of its country in whole degrees (docs/spec/api.md,
-     section 8). Its DNA finds the country in a table on this computer and asks nobody. */
-  const countryName = (() => {
-    try { const names = new Intl.DisplayNames(["en"], { type: "region" }); return (code) => { try { return names.of(code) || code; } catch (e) { return code; } }; } catch (e) { return (code) => code; }
-  })();
-  function drawMap(counts) {
-    const svg = svgEl("svg", { viewBox: "0 0 " + MAP.width + " " + MAP.height, role: "img", "aria-label": counts.length ? "World map with the DNAs this node observes counted in " + counts.length + (counts.length === 1 ? " country" : " countries") + ", each count at the centre of its country. The same counts are in the table." : "World map of the DNAs this node observes" });
-    for (const [x, y] of landDots(3)) svg.appendChild(svgEl("circle", { class: "map-land", cx: x.toFixed(1), cy: y.toFixed(1), r: "1.5" }));
-    for (const k of counts) {
-      const [x, y] = project(k.lon, Math.max(MAP.latBottom, Math.min(MAP.latTop, k.lat)));
-      const r = Math.min(12, 5 + Math.sqrt(k.nodes) * 1.6);
-      const g = svgEl("g", { class: "map-count" });
-      const title = svgEl("title"), label = svgEl("text", { x: x.toFixed(1), y: (y + 3.2).toFixed(1), "text-anchor": "middle" });
-      title.textContent = int(k.nodes) + " DNA counted in " + countryName(k.country) + ". The mark is at the centre of the country, not at any DNA.";
-      label.textContent = String(k.nodes);
-      g.append(title, svgEl("circle", { class: "map-halo", cx: x.toFixed(1), cy: y.toFixed(1), r: (r + 4).toFixed(1) }), svgEl("circle", { class: "map-node", cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1) }), label);
-      svg.appendChild(g);
-    }
-    return svg;
-  }
+     section 8). Its DNA finds the country in a table on this computer and asks nobody. The
+     drawing is the overview's (ui/netmap.js): lines to the countries of the DNA's own
+     connections, pulses on real blocks and transactions. */
+  const dnaNmap = neuralMap({});
+  live.onEvent((ev) => { if (!dna.root.hidden && mapMode === "map") dnaNmap.pulse(ev); });
+  c.onState(() => { live.want("dna-map", !dna.root.hidden ? 6000 : null); });
   const dna = view("dna",
     h("div", { class: "card lift" }, h("h3", null, icon("dna"), "How this wallet verifies"), dnaMode,
       h("div", { class: "field", id: "lightField" }, h("label", { for: "lightIn", text: "Node for Light DNA" }),
@@ -785,8 +865,11 @@ export function buildViews(c) {
       const why = !total ? ["No DNA observed yet", "This is what your own node observes from its connections, not a census. A node on a private Devnet observes nobody."]
         : geo ? ["No count can be placed", "Your DNA knows the country of none of the " + int(total) + " DNA it observes; an address on this computer or in a private network has none. Every one is listed in the table."]
         : ["No countries", "Your DNA runs without the country table that comes with the installed wallet, so nothing is placed on the map. " + (total === 1 ? "The DNA it observes is" : "The " + int(total) + " DNA it observes are") + " listed in the table."];
-      return [h("div", { class: "map-box" }, drawMap(placed),
+      dnaNmap.update(nm);
+      const lines = geo ? linesCaption(nm, s.chain.mode === "light") : "";
+      return [h("div", { class: "map-box nmap-box" }, dnaNmap.root,
         placed.length ? null : h("div", { class: "map-note" }, h("div", null, h("b", { text: why[0] }), h("span", { text: why[1] })))),
+        lines && placed.length ? h("p", { class: "map-lines", text: lines }) : null,
         h("p", { class: "faint", text: (nm.observer || "") + (geo ? " Each mark counts the DNAs of one country and sits at the centre of that country, never at a DNA. Your DNA looks the countries up in a table on this computer and sends no address anywhere." : " No DNA is given a position, and addresses are never shown.") }),
         credit];
     });
@@ -811,7 +894,19 @@ export function buildViews(c) {
   }
   window.addEventListener("qbq-theme", renderThemeSeg);
   renderThemeSeg();
-  lockSel.addEventListener("change", async () => { try { await api("/api/settings", { auto_lock_minutes: Number(lockSel.value) }); await refreshNow(); toast("The wallet now locks after " + lockSel.value + " minutes without input."); } catch (e) { fail(e); } });
+  lockSel.addEventListener("change", async () => {
+    const m = Number(lockSel.value), st = c.state().settings;
+    if (m === 0 && !(await c.confirmModal({ title: "Never lock automatically?", danger: true, ok: "Never lock",
+      text: "While a wallet is unlocked, anyone at this computer can send its coins: no password is asked before a payment. With this choice an unlocked wallet stays unlocked until you lock it or quit the wallet, also when you walk away." }))) {
+      lockSel.value = String(st.auto_lock_minutes);
+      return;
+    }
+    try {
+      const r = await api("/api/settings", { auto_lock_minutes: m });
+      await refreshNow();
+      toast(m === 0 ? "Automatic lock is off. Lock your wallets by hand when you leave the computer." : "Every wallet now locks after " + r.auto_lock_label.toLowerCase() + " without input.");
+    } catch (e) { fail(e); }
+  });
   autoUpd.addEventListener("change", async () => { try { await api("/api/settings", { auto_update: autoUpd.checked }); await refreshNow(); } catch (e) { fail(e); } });
   updSel.addEventListener("change", async () => { try { await api("/api/settings", { update_check_minutes: Number(updSel.value) }); await refreshNow(); } catch (e) { fail(e); } });
   const checkLabel = (m) => m === 0 ? "Never by itself" : m === 15 ? "Every 15 minutes (default)" : m < 60 ? "Every " + m + " minutes" : m === 60 ? "Every hour" : m === 1440 ? "Once a day" : "Every " + (m / 60) + " hours";
@@ -822,8 +917,10 @@ export function buildViews(c) {
         h("div", { class: "field" }, h("span", { class: "field-label", text: "Theme" }), themeSeg, h("div", { class: "field-hint", text: "Light is the default. Your choice is remembered on this computer." })),
         h("div", { class: "field" }, h("span", { class: "field-label", text: "Effects" }), fxSeg, h("div", { class: "field-hint", text: "Reduced turns off blur, the moving background and every animation, including the turning 3D coin, which is then a still picture. The system's reduced-motion setting does the same." }))),
       card("Locking", "lock",
-        h("div", { class: "field" }, h("label", { for: "lockSel", text: "Lock the wallet after" }), lockSel, h("div", { class: "field-hint", text: "Counted from your last click or key press in this window. Locking removes the keys from memory; mining continues." })),
+        h("div", { class: "field" }, h("label", { for: "lockSel", text: "Lock a wallet after" }), lockSel, h("div", { class: "field-hint", text: "Every unlocked wallet counts on its own: the active one from your last click or key press in this window, another one from when you last switched away from it. Locking removes its keys from memory; mining continues." })),
+        h("div", { id: "lockNever" }),
         h("div", { class: "cluster" }, button("Lock now", { icon: "lock", on: c.lockNow })))),
+    card("Wallets on this computer", "wallet", c.walletsCard),
     h("div", { class: "grid-2" },
       card("Your DNA", "dna", setDna),
       card("Mining", "mining",
@@ -838,8 +935,9 @@ export function buildViews(c) {
     card("About and licences", "about", h("p", { class: "muted", text: "Version, the project this software is derived from, and the licences of the code and fonts." }), h("div", { class: "cluster" }, button("Open About", { on: () => go("about") }))));
   settings.update = (s) => {
     const st = s.settings, scr = s.update.screen;
-    put(lockSel, st.auto_lock_choices, (list) => list.map((m) => h("option", { value: String(m), text: m === 1 ? "1 minute" : m + " minutes" })));
+    put(lockSel, st.auto_lock_options, (list) => list.map((o) => h("option", { value: String(o.minutes), text: o.minutes === 0 ? "Never (not recommended)" : o.label })));
     if (document.activeElement !== lockSel) lockSel.value = String(st.auto_lock_minutes);
+    put(settings.root.querySelector("#lockNever"), st.auto_lock_never, (never) => never ? notice("warn", "Automatic lock is off", "An unlocked wallet stays unlocked until you lock it or quit. Anyone at this computer can spend from it meanwhile.") : []);
     if (document.activeElement !== autoUpd) autoUpd.checked = st.auto_update;
     autoUpd.disabled = !scr.policy_has_effect;
     put(updSel, st.update_check_choices, (list) => list.map((m) => h("option", { value: String(m), text: checkLabel(m) })));
@@ -902,7 +1000,7 @@ export function buildViews(c) {
   security.update = (s) => {
     if (!need(s)) return;
     const w = s.wallet, ch = s.chain, scr = s.update.screen, st = s.settings;
-    put(secBody, [w.backup_confirmed, w.warnings, ch.verification, st.auto_lock_minutes, scr, st.dna_mode, s.app.version], () => {
+    put(secBody, [w.backup_confirmed, w.warnings, ch.verification, st.auto_lock_minutes, scr, st.dna_mode, s.app.version, w.name], () => {
       const item = (ic, title, tone, word, text, ...acts) => h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", null, icon(ic), title), pill(tone, word)), h("p", { class: "muted", text }), acts.length ? h("div", { class: "cluster" }, acts) : null);
       const weak = w.warnings.includes("weak_file_protection");
       return [
@@ -911,7 +1009,7 @@ export function buildViews(c) {
           w.backup_confirmed ? null : button("Confirm the backup now", { kind: "btn-primary", on: c.startBackupCheck }), button("Show the recovery phrase", { icon: "eye", id: "revealBtn", on: reveal })),
         item("lock", "Wallet file encryption", weak ? "bad" : "ok", weak ? "Weak" : "Encrypted", weak ? "The wallet file is protected with test-strength password hashing. Change the password to encrypt it again with the strong setting." : "The wallet file is encrypted with XChaCha20-Poly1305 under a key derived from your password with Argon2id (256 MiB of memory). Without the password the file cannot be read; a weak password can still be guessed offline, so length matters.",
           button("Change password", { id: "changePwBtn", on: changePassword })),
-        item("lock", "Automatic lock", "ok", st.auto_lock_minutes + " min", "The wallet locks itself after " + st.auto_lock_minutes + " minutes without input. Locked, its keys are not in memory.", button("Change in Settings", { on: () => go("settings") }), button("Lock now", { on: c.lockNow })),
+        item("lock", "Automatic lock", st.auto_lock_never ? "warn" : "ok", st.auto_lock_never ? "Off" : st.auto_lock_label, (st.auto_lock_never ? "This wallet never locks itself: until you lock it or quit, anyone at this computer can spend from it." : "This wallet locks itself after " + st.auto_lock_label.toLowerCase() + " without input.") + " Locked, its keys are not in memory.", button("Change in Settings", { on: () => go("settings") }), button("Lock now", { on: c.lockNow })),
         item("dna", "DNA mode and verification", ch.verification.level === "full" ? "ok" : ch.verification.level === "light" ? "info" : "warn", st.dna_mode === "full" ? "Full DNA" : "Light DNA", ch.verification.title + ". " + ch.verification.text, button("Open the DNA tab", { on: () => go("dna") })),
         item("refresh", "Software and updates", scr.tone === "ok" ? "ok" : scr.tone === "bad" ? "bad" : scr.tone === "warn" ? "warn" : "info", "Version " + s.app.version, scr.title + ". " + scr.text, button("Open Settings", { on: () => go("settings") })),
       ];

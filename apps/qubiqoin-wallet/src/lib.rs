@@ -16,6 +16,7 @@
 //! * [`vault`]: the wallet files of this installation.
 //! * [`spend`], [`qidjobs`]: planning, signing and sending transactions.
 //! * [`view`]: what the page is shown about a wallet.
+//! * [`dashboard`]: the chain data of the full-screen dashboard and the DNA Map.
 //! * [`update`]: what the page is shown about updates.
 //! * [`settings`], [`amount`], [`qr`], [`oplog`], [`assets`], [`window`].
 
@@ -25,6 +26,7 @@ pub mod amount;
 pub mod app;
 pub mod assets;
 pub mod chain;
+pub mod dashboard;
 pub mod dna;
 pub mod install;
 pub mod miner;

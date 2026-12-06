@@ -66,6 +66,8 @@ pub mod scan;
 pub mod send;
 pub mod state;
 pub mod transfer;
+#[cfg(test)]
+mod unconfirmed_tests;
 pub mod wallet;
 
 pub use chain::{ChainSource, ChainTip, FeeEstimate, NameEvent, NameInfo, SourceError};

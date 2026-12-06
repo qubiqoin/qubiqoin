@@ -28,7 +28,7 @@ use qubiqoin_core::tx::{OutPoint, TxOut};
 use qubiqoin_wallet_core::chain::SourceError;
 use qubiqoin_wallet_core::guard::Severity;
 use qubiqoin_wallet_core::send::CoinStrategy;
-use qubiqoin_wallet_core::{ChainSource, Plan, PlanSpec, SignOptions, WalletError};
+use qubiqoin_wallet_core::{ChainSource, FeeEstimate, Plan, PlanSpec, SignOptions, WalletError};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -202,6 +202,28 @@ pub fn expected_secs(signatures: usize, per_signature: f64, threads: usize) -> f
     batches as f64 * per_signature
 }
 
+/// What the page says about an amount below the smallest payment the
+/// network relays.
+fn dust_message(sent: Option<u64>, minimum: u64) -> String {
+    let what = match sent {
+        Some(v) => format!("{} is too small to send.", amount::with_unit(v)),
+        None => "An output of this transaction is too small.".into(),
+    };
+    format!(
+        "{what} The network relays no payment below {} at this fee rate: a smaller coin would cost more to spend than it is worth. Send at least {}.",
+        amount::with_unit(minimum),
+        amount::with_unit(minimum)
+    )
+}
+
+/// The smallest output from wallet-core's dust refusal ("output 0 is dust:
+/// N qubit is less than M qubit, ...").
+fn dust_minimum(message: &str) -> Option<u64> {
+    let (_, rest) = message.split_once(" is dust: ")?;
+    let (_, rest) = rest.split_once("less than ")?;
+    rest.split(' ').next()?.parse().ok()
+}
+
 fn wallet_error(e: &WalletError) -> String {
     match e {
         WalletError::InsufficientFunds { needed, available } => format!(
@@ -209,6 +231,9 @@ fn wallet_error(e: &WalletError) -> String {
             amount::with_unit(*needed),
             amount::with_unit(*available)
         ),
+        WalletError::Invalid(m) if dust_minimum(m).is_some() => {
+            dust_message(None, dust_minimum(m).unwrap_or_default())
+        }
         WalletError::FeeAboveCeiling { fee, ceiling } => format!(
             "The fee would be {}, above your fee ceiling of {}. Nothing was built. Lower the fee rate, or raise the ceiling in the Advanced section if you mean it.",
             amount::with_unit(*fee),
@@ -379,6 +404,33 @@ fn reusable_change(app: &App, session: &Session) -> Option<Hash32> {
     session.wallet.is_own_key_address(&c).then_some(c)
 }
 
+/// The `dust_threshold` of the node's fee answer, if it states one. Nodes of
+/// 1.0.0 and 1.0.1 state 111,468 qubit; later ones 37,156.
+fn node_dust_threshold(source: &NodeSource) -> Option<u64> {
+    source.get_json("/v1/fee").ok()?["dust_threshold"].as_u64()
+}
+
+/// Readies the wallet for planning: it may spend the change of its own
+/// unconfirmed transactions, and it makes no output its node would refuse
+/// as dust. When the node cannot be asked, the last answer stays.
+pub fn prepare(session: &mut Session, source: &NodeSource) {
+    session.wallet.set_spend_unconfirmed_change(true);
+    if let Some(d) = node_dust_threshold(source) {
+        session.wallet.set_node_dust_threshold(d);
+    }
+}
+
+/// Hands the wallet's unconfirmed transactions to its node again, parents
+/// before the transactions that spend their change: a node that restarted
+/// or followed a reorganisation may have dropped them, and one that has
+/// them says so. Returns how many it took.
+pub fn resend_pending(session: &Session, source: &NodeSource) -> usize {
+    if session.wallet.pending_in_order().is_empty() {
+        return 0;
+    }
+    session.wallet.rebroadcast(source)
+}
+
 /// Plans a payment and runs the guard on it with its real fee.
 pub fn plan_payment(
     app: &App,
@@ -393,6 +445,7 @@ pub fn plan_payment(
     if req.fee_rate == 0 {
         return Err("The fee rate must be at least 1 qubit per 1000 bytes.".into());
     }
+    prepare(session, source);
     // Resolve first: the full address the coins go to.
     let first = session
         .wallet
@@ -417,6 +470,10 @@ pub fn plan_payment(
             .map_err(|e| wallet_error(&e))?
     } else {
         let value = amount::parse(&req.amount).map_err(|e| e.to_string())?;
+        let minimum = session.wallet.dust_threshold(req.fee_rate);
+        if value < minimum {
+            return Err(dust_message(Some(value), minimum));
+        }
         session
             .wallet
             .plan(PlanSpec {
@@ -488,7 +545,7 @@ fn sweep_coins(session: &Session, req: &PaymentRequest) -> Vec<OutPoint> {
     let worth = qubiqoin_wallet_core::send::input_cost(req.fee_rate);
     let mut coins: Vec<(u64, OutPoint)> = session
         .wallet
-        .spendable_coins()
+        .coins_for_spending()
         .iter()
         .filter(|c| c.output.value() > worth)
         .map(|c| (c.output.value(), c.outpoint))
@@ -574,6 +631,7 @@ pub fn plan_name(
 ) -> Result<PendingPlan, String> {
     let rate = fee_rate.max(1);
     let params = app.network.params();
+    prepare(session, source);
     let (kind, name, plan, title, detail, job) = match req {
         NameRequest::Commit { name } => {
             let name = clean_name(name)?;
@@ -966,14 +1024,116 @@ pub fn start(app: &Arc<App>, plan_id: &str, acknowledged: bool) -> Result<(), St
     Ok(())
 }
 
+/// The node's pool as the fee estimate needs it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PoolView {
+    /// `(qubit per 1000 bytes, bytes)` of the transactions the node listed
+    /// (the highest rates first, at most 500).
+    pub listed: Vec<(u64, u64)>,
+    /// Transactions in the pool, listed or not.
+    pub count: u64,
+    /// Bytes of all of them.
+    pub bytes: u64,
+}
+
+impl PoolView {
+    /// `GET /v1/mempool` of the node; an empty pool when it cannot be read.
+    fn from_node(source: &NodeSource) -> Option<Self> {
+        let v = source.get_json("/v1/mempool").ok()?;
+        let listed: Vec<(u64, u64)> = v["txs"]
+            .as_array()?
+            .iter()
+            .take(1_000)
+            .filter_map(|t| Some((t["fee_per_kb"].as_u64()?, t["size"].as_u64()?)))
+            .collect();
+        Some(Self {
+            count: v["count"].as_u64().unwrap_or(listed.len() as u64),
+            bytes: v["bytes"]
+                .as_u64()
+                .unwrap_or_else(|| listed.iter().map(|t| t.1).sum()),
+            listed,
+        })
+    }
+
+    /// Bytes that a transaction paying `rate` waits behind, and whether
+    /// that is only an upper bound. A transaction paying the same rate came
+    /// first and counts as ahead. Transactions the node did not list pay
+    /// no more than the lowest listed rate: below that rate they count as
+    /// ahead, and the number is an upper bound.
+    pub fn bytes_ahead(&self, rate: u64) -> (u64, bool) {
+        let ahead: u64 = self
+            .listed
+            .iter()
+            .filter(|(r, _)| *r >= rate)
+            .map(|(_, size)| *size)
+            .sum();
+        let listed_bytes: u64 = self.listed.iter().map(|t| t.1).sum();
+        let unlisted = self.bytes.saturating_sub(listed_bytes);
+        let lowest = self.listed.iter().map(|t| t.0).min().unwrap_or(0);
+        if (self.count as usize) > self.listed.len() && unlisted > 0 && rate <= lowest {
+            (ahead.saturating_add(unlisted), true)
+        } else {
+            (ahead, false)
+        }
+    }
+}
+
+/// The steps of the fee control: rates from the node's minimum upward, the
+/// node's three estimates among them, each with how long a payment at that
+/// rate is expected to wait. A block holds
+/// [`qubiqoin_core::params::MAX_BLOCK_BYTES`]; whatever pays at least as
+/// much fills blocks ahead of it, one every
+/// [`qubiqoin_core::difficulty::TARGET_SPACING`] seconds.
+pub fn fee_steps(f: &FeeEstimate, pool: &PoolView, max_rate: u64) -> Vec<Value> {
+    let min = f.min_relay.max(1);
+    let (low, normal, high) = (f.day.max(min), f.six.max(min), f.next.max(min));
+    // From the minimum to a hundred times it, roughly evenly on a log scale.
+    const STEPS_PERMILLE: [u64; 21] = [
+        1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10_000, 12_000, 15_000, 20_000,
+        25_000, 30_000, 40_000, 50_000, 60_000, 80_000, 100_000,
+    ];
+    let top = max_rate.max(min).max(high);
+    let mut rates: Vec<u64> = STEPS_PERMILLE
+        .iter()
+        .map(|p| min.saturating_mul(*p) / 1000)
+        .chain([low, normal, high])
+        .filter(|r| *r <= top)
+        .collect();
+    rates.sort_unstable();
+    rates.dedup();
+    let block = qubiqoin_core::params::MAX_BLOCK_BYTES as u64;
+    rates
+        .into_iter()
+        .map(|rate| {
+            let (ahead, upper_bound) = pool.bytes_ahead(rate);
+            let blocks = ahead / block + 1;
+            json!({
+                "rate": rate,
+                "blocks": blocks,
+                "secs": blocks.saturating_mul(qubiqoin_core::difficulty::TARGET_SPACING),
+                "bytes_ahead": ahead,
+                "upper_bound": upper_bound,
+                "mark": if rate == high { Some("high") } else if rate == normal { Some("normal") } else if rate == low { Some("low") } else { None },
+            })
+        })
+        .collect()
+}
+
 /// The fee rates the node suggests and the wallet's own limits.
-pub fn options(session: &Session, source: &NodeSource) -> Result<Value, String> {
+pub fn options(session: &mut Session, source: &NodeSource) -> Result<Value, String> {
+    prepare(session, source);
     let f = source
         .fee_estimate()
         .map_err(|e: SourceError| e.to_string())?;
     let single = 6
         + qubiqoin_wallet_core::send::SINGLE_OWNER_INPUT_BYTES
         + 2 * qubiqoin_wallet_core::send::PAY_OUTPUT_BYTES;
+    let ceiling = session.wallet.settings().fee_ceiling;
+    // The fee of a one-input payment at the top rate stays under the
+    // ceiling, so that every step can be used for an ordinary payment.
+    let max_rate = (u128::from(ceiling) * 1000 / single as u128).min(u128::from(u64::MAX)) as u64;
+    let pool = PoolView::from_node(source);
+    let balance = session.wallet.balance();
     Ok(json!({
         "min_relay": f.min_relay,
         "rates": {"low": f.day.max(f.min_relay), "normal": f.six.max(f.min_relay), "high": f.next.max(f.min_relay)},
@@ -983,10 +1143,20 @@ pub fn options(session: &Session, source: &NodeSource) -> Result<Value, String> 
             "normal": qubiqoin_wallet_core::send::fee_for(single, f.six.max(f.min_relay)),
             "high": qubiqoin_wallet_core::send::fee_for(single, f.next.max(f.min_relay)),
         },
-        "fee_ceiling": session.wallet.settings().fee_ceiling,
+        "steps": fee_steps(&f, &pool.clone().unwrap_or_default(), max_rate),
+        "pool": pool.as_ref().map(|p| json!({"count": p.count, "bytes": p.bytes})),
+        "block_bytes": qubiqoin_core::params::MAX_BLOCK_BYTES,
+        "block_secs": qubiqoin_core::difficulty::TARGET_SPACING,
+        "fee_ceiling": ceiling,
         "input_bytes": qubiqoin_wallet_core::send::SINGLE_OWNER_INPUT_BYTES,
+        "output_bytes": qubiqoin_wallet_core::send::PAY_OUTPUT_BYTES,
         "max_inputs": qubiqoin_wallet_core::send::max_sweep_inputs(),
-        "available": session.wallet.balance().available,
+        // The smallest payment: the larger of the relay rule of this
+        // software, the node's own rule and (per rate) the cost of an input.
+        "dust_floor": session.wallet.dust_threshold(1),
+        "available": balance.available,
+        "unconfirmed": balance.unconfirmed,
+        "spendable": balance.spendable_with_change(),
     }))
 }
 
@@ -1098,5 +1268,113 @@ mod tests {
         assert!(e.contains("Nothing was built"));
         let e = wallet_error(&WalletError::Locked);
         assert_eq!(e, "The wallet is locked.");
+    }
+
+    #[test]
+    fn a_payment_below_the_relay_minimum_is_explained_in_qbq() {
+        // wallet-core's refusal, as a person reads it.
+        let core = WalletError::Invalid(
+            "output 0 is dust: 20000 qubit is less than 111468 qubit, the smallest payment the nodes relay at this fee rate".into(),
+        );
+        let e = wallet_error(&core);
+        assert!(e.contains("0.00111468 QBQ"), "{e}");
+        assert!(!e.contains("qubit") && !e.contains("output 0"), "{e}");
+        let e = dust_message(Some(20_000), 37_156);
+        assert!(e.starts_with("0.0002 QBQ is too small to send."), "{e}");
+        assert!(e.contains("Send at least 0.00037156 QBQ."), "{e}");
+        assert_eq!(
+            dust_minimum("output 1 is dust: 5 qubit is less than 37156 qubit"),
+            Some(37_156)
+        );
+        assert_eq!(dust_minimum("something else"), None);
+    }
+
+    const BLOCK: u64 = qubiqoin_core::params::MAX_BLOCK_BYTES as u64;
+
+    fn estimate() -> FeeEstimate {
+        FeeEstimate {
+            min_relay: 1_000,
+            next: 1_000,
+            six: 1_000,
+            day: 1_000,
+        }
+    }
+
+    #[test]
+    fn an_empty_pool_means_the_next_block_at_any_fee() {
+        let steps = fee_steps(&estimate(), &PoolView::default(), 50_000);
+        assert!(steps.len() > 10);
+        assert_eq!(steps[0]["rate"], 1_000, "from the node's minimum");
+        for s in &steps {
+            assert_eq!(
+                (s["blocks"].as_u64(), s["secs"].as_u64()),
+                (Some(1), Some(60))
+            );
+            assert_eq!(s["upper_bound"], false);
+        }
+        let rates: Vec<u64> = steps.iter().map(|s| s["rate"].as_u64().unwrap()).collect();
+        assert!(
+            rates.windows(2).all(|w| w[0] < w[1]),
+            "ascending, no repeats"
+        );
+        assert_eq!(
+            *rates.last().unwrap(),
+            50_000,
+            "never above the ceiling's rate"
+        );
+        assert_eq!(
+            steps[0]["mark"], "high",
+            "the three estimates are the minimum"
+        );
+    }
+
+    #[test]
+    fn the_wait_counts_full_blocks_of_transactions_that_pay_at_least_as_much() {
+        // Three blocks' worth at 5,000 and half a block at 2,000.
+        let pool = PoolView {
+            listed: vec![(5_000, 3 * BLOCK), (2_000, BLOCK / 2)],
+            count: 2,
+            bytes: 3 * BLOCK + BLOCK / 2,
+        };
+        assert_eq!(pool.bytes_ahead(6_000), (0, false));
+        assert_eq!(
+            pool.bytes_ahead(5_000),
+            (3 * BLOCK, false),
+            "the same rate came first"
+        );
+        assert_eq!(pool.bytes_ahead(1_000), (3 * BLOCK + BLOCK / 2, false));
+        let f = FeeEstimate {
+            min_relay: 1_000,
+            next: 5_001,
+            six: 2_001,
+            day: 1_000,
+        };
+        let steps = fee_steps(&f, &pool, 100_000);
+        let at = |rate: u64| {
+            steps
+                .iter()
+                .find(|s| s["rate"] == rate)
+                .unwrap_or_else(|| panic!("no step at {rate}"))
+                .clone()
+        };
+        assert_eq!(at(1_000)["blocks"], 4);
+        assert_eq!(at(1_000)["secs"], 240);
+        assert_eq!(at(2_001)["blocks"], 4, "behind three full blocks");
+        assert_eq!(at(2_001)["mark"], "normal");
+        assert_eq!(at(5_001)["blocks"], 1, "next block");
+        assert_eq!(at(5_001)["mark"], "high");
+    }
+
+    #[test]
+    fn transactions_the_node_did_not_list_make_the_wait_an_upper_bound() {
+        // 500 listed at 3,000 and more; another 2 MiB not listed.
+        let pool = PoolView {
+            listed: vec![(9_000, 1_000_000), (3_000, 1_000_000)],
+            count: 900,
+            bytes: 2_000_000 + 2 * 1024 * 1024,
+        };
+        assert_eq!(pool.bytes_ahead(4_000), (1_000_000, false));
+        let (ahead, upper) = pool.bytes_ahead(1_000);
+        assert_eq!((ahead, upper), (2_000_000 + 2 * 1024 * 1024, true));
     }
 }

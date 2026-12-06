@@ -470,6 +470,13 @@ fn settings_json(app: &App) -> Value {
         "update_check_choices": settings::UPDATE_CHECK_CHOICES,
         "auto_lock_minutes": s.auto_lock_minutes,
         "auto_lock_choices": settings::AUTO_LOCK_CHOICES,
+        "auto_lock_options": settings::AUTO_LOCK_CHOICES
+            .iter()
+            .map(|m| json!({"minutes": m, "label": settings::auto_lock_label(*m)}))
+            .collect::<Vec<_>>(),
+        "auto_lock_label": settings::auto_lock_label(s.auto_lock_minutes),
+        "auto_lock_sentence": settings::auto_lock_sentence(s.auto_lock_minutes),
+        "auto_lock_never": s.auto_lock_minutes == settings::AUTO_LOCK_NEVER,
         "measured_sign_secs": s.measured_sign_secs,
         "light_node_example": format!(
             "http://127.0.0.1:{} for a node on this computer, or https://node.example.org",
@@ -478,26 +485,64 @@ fn settings_json(app: &App) -> Value {
     })
 }
 
-pub fn state_json(app: &App) -> Value {
-    let (wallets, active) = {
+/// The wallets of this network for the page, and the sum of the unlocked
+/// ones. A locked wallet carries no amount: its file is encrypted, and the
+/// wallet does not keep a copy of its balance anywhere (`balance: null`).
+fn wallets_json(app: &App) -> (Vec<Value>, Option<String>, Value) {
+    let entries = {
         let v = app.vault.lock();
-        let active = v.registry.active.clone();
-        let list: Vec<Value> = v
-            .registry
-            .wallets
-            .iter()
-            .map(|e| {
-                json!({
-                    "id": e.id,
-                    "name": e.name,
-                    "backup_confirmed": e.backup_confirmed,
-                    "active": Some(&e.id) == active.as_ref(),
-                    "has_mining_address": e.mining_address.is_some(),
-                })
-            })
-            .collect();
-        (list, active)
+        (v.registry.wallets.clone(), v.registry.active.clone())
     };
+    let (entries, active) = entries;
+    let miner_address = app
+        .miner
+        .is_running()
+        .then(|| app.miner.view().address)
+        .filter(|a| !a.is_empty());
+    let mut sum = [0u64; 4];
+    let mut unlocked_count = 0usize;
+    let list: Vec<Value> = entries
+        .iter()
+        .map(|e| {
+            let (balance, height) = app.balance_by_id(&e.id).unzip();
+            if let Some(b) = &balance {
+                unlocked_count += 1;
+                for (i, k) in ["confirmed", "pending", "available", "total"]
+                    .iter()
+                    .enumerate()
+                {
+                    sum[i] = sum[i].saturating_add(b[k].as_u64().unwrap_or(0));
+                }
+            }
+            json!({
+                "id": e.id,
+                "name": e.name,
+                "backup_confirmed": e.backup_confirmed,
+                "active": Some(&e.id) == active.as_ref(),
+                "has_mining_address": e.mining_address.is_some(),
+                "unlocked": balance.is_some(),
+                "balance": balance,
+                "height": height.flatten(),
+                "locks_in_secs": app.locks_in_of(&e.id),
+                "miner_pays": miner_address.is_some() && e.mining_address == miner_address,
+            })
+        })
+        .collect();
+    let totals = json!({
+        "wallets": entries.len(),
+        "unlocked": unlocked_count,
+        "locked": entries.len() - unlocked_count,
+        "confirmed": sum[0],
+        "pending": sum[1],
+        "available": sum[2],
+        "total": sum[3],
+        "max_unlocked": crate::app::MAX_UNLOCKED,
+    });
+    (list, active, totals)
+}
+
+pub fn state_json(app: &App) -> Value {
+    let (wallets, active, totals) = wallets_json(app);
     let snapshot = app.snapshot.lock().clone();
     let unlocked = snapshot.is_some();
     let params = app.network.params();
@@ -532,6 +577,7 @@ pub fn state_json(app: &App) -> Value {
             "signature_profile": "PQ-DUAL-v1",
         },
         "wallets": wallets,
+        "wallet_totals": totals,
         "active": active,
         "unlocked": unlocked,
         "wallet": snapshot,
@@ -757,6 +803,28 @@ fn refuse_unlaunched(app: &App) -> Option<Response> {
     })
 }
 
+/// Checked before a wallet is opened, switched to or removed: none of that
+/// begins while an update is being installed.
+fn not_updating(app: &App) -> Result<(), String> {
+    if app.updating.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("The wallet is installing an update and restarts in a moment.".into());
+    }
+    Ok(())
+}
+
+/// A new wallet is unlocked as well: refused before its file is written
+/// when as many as allowed are unlocked already.
+fn room_for_another(app: &App) -> Result<(), String> {
+    not_updating(app)?;
+    if app.unlocked_ids().len() >= crate::app::MAX_UNLOCKED {
+        return Err(format!(
+            "At most {} wallets can be unlocked at the same time. Lock one first.",
+            crate::app::MAX_UNLOCKED
+        ));
+    }
+    Ok(())
+}
+
 async fn wallet_create(State(app): S, Json(r): Json<CreateReq>) -> Response {
     if let Some(x) = refuse_unlaunched(&app) {
         return x;
@@ -770,7 +838,7 @@ async fn wallet_create(State(app): S, Json(r): Json<CreateReq>) -> Response {
         if a.signing.is_active() {
             return Err("The wallet is signing. Wait for it to finish.".into());
         }
-        a.lock_wallet("another wallet");
+        room_for_another(&a)?;
         // A new wallet has no history: it scans from the current height.
         let birthday = a.chain.lock().info["height"].as_u64().unwrap_or(0);
         let phrase = RecoveryPhrase::generate().map_err(|e| e.to_string())?;
@@ -779,7 +847,8 @@ async fn wallet_create(State(app): S, Json(r): Json<CreateReq>) -> Response {
             .lock()
             .add(a.network, &r.name, &phrase, &r.password, birthday, false)
             .map_err(|e| e.to_string())?;
-        a.open_session(&entry.id, wallet);
+        // The wallet that was open stays unlocked, no longer active.
+        a.open_wallet(&entry.id, wallet)?;
         a.log.line("wallet_created", &[("wallet", &entry.id)]);
         Ok(json!({
             "id": entry.id,
@@ -823,14 +892,14 @@ async fn wallet_restore(State(app): S, Json(r): Json<RestoreReq>) -> Response {
         if a.signing.is_active() {
             return Err("The wallet is signing. Wait for it to finish.".into());
         }
-        a.lock_wallet("another wallet");
+        room_for_another(&a)?;
         // Whoever restores has the phrase: its backup exists.
         let (entry, wallet) = a
             .vault
             .lock()
             .add(a.network, &r.name, &phrase, &r.password, r.birthday, true)
             .map_err(|e| e.to_string())?;
-        a.open_session(&entry.id, wallet);
+        a.open_wallet(&entry.id, wallet)?;
         a.log.line("wallet_restored", &[("wallet", &entry.id)]);
         Ok(json!({"id": entry.id, "name": entry.name}))
     })
@@ -967,11 +1036,20 @@ async fn unlock(State(app): S, Json(r): Json<UnlockReq>) -> Response {
         if a.signing.is_active() {
             return Err("The wallet is signing. Wait for it to finish.".into());
         }
+        not_updating(&a)?;
+        if a.is_unlocked(&r.id) {
+            // Unlocked already (in another part of the page): it becomes
+            // the active one; the copy in memory is the current one.
+            a.activate(&r.id)?;
+            return Ok(json!({"ok": true}));
+        }
+        if a.unlocked_ids().len() >= crate::app::MAX_UNLOCKED {
+            room_for_another(&a)?;
+        }
         match Wallet::open(&path, &r.password, None) {
             Ok(wallet) => {
-                a.lock_wallet("another wallet");
-                let _ = a.vault.lock().set_active(&r.id);
-                a.open_session(&r.id, wallet);
+                // Every other unlocked wallet stays as it is.
+                a.open_wallet(&r.id, wallet)?;
                 a.log.line("wallet_unlocked", &[("wallet", &r.id)]);
                 Ok(json!({"ok": true}))
             }
@@ -996,22 +1074,63 @@ async fn unlock(State(app): S, Json(r): Json<UnlockReq>) -> Response {
     }
 }
 
-async fn lock(State(app): S) -> Response {
+#[derive(Deserialize, Default)]
+struct LockReq {
+    /// The wallet to lock; the active one when not given.
+    #[serde(default)]
+    id: Option<String>,
+    /// Every unlocked wallet.
+    #[serde(default)]
+    all: bool,
+}
+
+/// Locks the active wallet, one named wallet, or all of them. Locking one
+/// never touches another.
+async fn lock(State(app): S, Json(r): Json<LockReq>) -> Response {
     let a = app.clone();
-    match blocking(move || {
-        if a.signing.is_active() {
-            return false;
+    match blocking(move || -> Result<Value, (StatusCode, String)> {
+        let signing = a.signing.is_active();
+        if r.all {
+            let locked = a.lock_all("by hand");
+            let left = a.unlocked_ids().len();
+            if left > 0 {
+                return Err((
+                    StatusCode::CONFLICT,
+                    format!("{locked} locked; {left} could not be locked now because it is busy (signing or catching up). Try again in a moment."),
+                ));
+            }
+            return Ok(json!({"ok": true, "locked": locked}));
         }
-        a.lock_wallet("by hand");
-        true
+        let id = match r.id {
+            Some(id) => id,
+            None => match a.active_id() {
+                Some(id) => id,
+                None => return Ok(json!({"ok": true, "locked": 0})),
+            },
+        };
+        if !a.is_unlocked(&id) {
+            return Ok(json!({"ok": true, "locked": 0}));
+        }
+        if signing && a.active_id().as_deref() == Some(id.as_str()) {
+            return Err((
+                StatusCode::CONFLICT,
+                "The wallet is signing a transaction. Stop the signing first, or wait for it."
+                    .into(),
+            ));
+        }
+        if a.lock_one(&id, "by hand") {
+            Ok(json!({"ok": true, "locked": 1}))
+        } else {
+            Err((
+                StatusCode::CONFLICT,
+                "The wallet is busy right now and was not locked. Try again in a moment.".into(),
+            ))
+        }
     })
     .await
     {
-        Ok(true) => ok(json!({"ok": true})),
-        Ok(false) => err(
-            StatusCode::CONFLICT,
-            "The wallet is signing a transaction. Stop the signing first, or wait for it.",
-        ),
+        Ok(Ok(v)) => ok(v),
+        Ok(Err((s, e))) => err(s, e),
         Err(x) => x,
     }
 }
@@ -1021,24 +1140,155 @@ struct UseReq {
     id: String,
 }
 
-/// Makes another wallet the active one. The open wallet is locked: every
-/// wallet opens with its own password.
+/// Makes another wallet the active one: one click. An unlocked wallet
+/// becomes active at once and the one that was active stays unlocked; a
+/// locked one is selected and asks for its own password.
 async fn wallet_use(State(app): S, Json(r): Json<UseReq>) -> Response {
     let a = app.clone();
-    match blocking(move || -> Result<(), String> {
-        if a.signing.is_active() {
-            return Err("The wallet is signing. Wait for it to finish.".into());
-        }
-        if a.vault.lock().entry(&r.id).is_none() {
-            return Err("No such wallet.".into());
-        }
-        a.lock_wallet("another wallet");
-        a.vault.lock().set_active(&r.id).map_err(|e| e.to_string())
+    match blocking(move || -> Result<Value, String> {
+        not_updating(&a)?;
+        a.activate(&r.id)?;
+        Ok(json!({"ok": true, "unlocked": a.is_unlocked(&r.id)}))
     })
     .await
     {
-        Ok(Ok(())) => ok(json!({"ok": true})),
+        Ok(Ok(v)) => ok(v),
         Ok(Err(e)) => bad(e),
+        Err(x) => x,
+    }
+}
+
+#[derive(Deserialize)]
+struct DeleteReq {
+    id: String,
+    /// The wallet's name as the owner typed it.
+    #[serde(default)]
+    typed_name: String,
+    /// Needed when the wallet is locked.
+    #[serde(default)]
+    password: String,
+    /// Delete the files for good instead of moving them to the Recycle Bin.
+    #[serde(default)]
+    permanent: bool,
+    /// The owner read that this cannot be undone.
+    #[serde(default)]
+    confirm_permanent: bool,
+    /// The owner read that the backup of the recovery phrase was never
+    /// confirmed, and that without the phrase the coins are lost.
+    #[serde(default)]
+    confirm_no_backup: bool,
+}
+
+/// Removes a wallet from this computer, after every confirmation the page
+/// asks for has been given here as well: the name typed exactly, the wallet
+/// unlocked or its password, an unconfirmed backup acknowledged, and for a
+/// deletion for good, that too. By default the files go to the Recycle Bin.
+async fn wallet_delete(State(app): S, Json(r): Json<DeleteReq>) -> Response {
+    let a = app.clone();
+    let result = blocking(move || -> Result<Value, (StatusCode, String)> {
+        not_updating(&a).map_err(|e| (StatusCode::CONFLICT, e))?;
+        let Some(entry) = a.vault.lock().entry(&r.id).cloned() else {
+            return Err(b400("No such wallet."));
+        };
+        if r.typed_name.trim() != entry.name {
+            return Err(b400(
+                "Type the name of the wallet exactly as it is shown to confirm.",
+            ));
+        }
+        if !entry.backup_confirmed && !r.confirm_no_backup {
+            return Err((
+                StatusCode::PRECONDITION_REQUIRED,
+                "The backup of this wallet's recovery phrase was never confirmed. Confirm that you have the phrase, or that you accept losing the coins.".into(),
+            ));
+        }
+        if r.permanent && !r.confirm_permanent {
+            return Err((
+                StatusCode::PRECONDITION_REQUIRED,
+                "Confirm that the wallet file is deleted for good.".into(),
+            ));
+        }
+        let active = a.active_id().as_deref() == Some(r.id.as_str());
+        if active && a.signing.is_active() {
+            return Err((
+                StatusCode::CONFLICT,
+                "The wallet is signing a transaction. Wait for it to finish.".into(),
+            ));
+        }
+        let miner = a.miner.view();
+        if a.miner.is_running() && entry.mining_address.as_deref() == Some(miner.address.as_str())
+        {
+            return Err((
+                StatusCode::CONFLICT,
+                "The miner pays its rewards to this wallet. Stop mining first, or mine to another wallet.".into(),
+            ));
+        }
+        if !a.is_unlocked(&r.id) {
+            let Some(path) = a.vault.lock().path_of(&r.id) else {
+                return Err(b400("No such wallet."));
+            };
+            if r.password.is_empty() {
+                return Err((
+                    StatusCode::LOCKED,
+                    "Unlock the wallet, or type its password, to delete it.".into(),
+                ));
+            }
+            // The password is checked against the file; the wallet is
+            // dropped at once and its keys with it.
+            if Wallet::open(&path, &r.password, None).is_err() {
+                std::thread::sleep(Duration::from_millis(700));
+                a.log.line("delete_refused", &[("wallet", &r.id)]);
+                return Err(b400("Wrong password."));
+            }
+        } else if !a.lock_one(&r.id, "delete") {
+            return Err((
+                StatusCode::CONFLICT,
+                "The wallet is busy right now. Try again in a moment.".into(),
+            ));
+        }
+        let how = if r.permanent {
+            vault::Removal::Permanent
+        } else {
+            vault::Removal::RecycleBin
+        };
+        let trash = a.trash.lock().clone();
+        let removed = a
+            .vault
+            .lock()
+            .remove(&r.id, how, trash.as_ref())
+            .map_err(|e| (StatusCode::CONFLICT, e.to_string()))?;
+        if a.quiz.lock().as_ref().is_some_and(|(id, _)| *id == r.id) {
+            *a.quiz.lock() = None;
+        }
+        // The active wallet went: another unlocked one takes its place, if
+        // there is one.
+        if active && let Some(next) = a.unlocked_ids().first().cloned() {
+            let _ = a.activate(&next);
+        }
+        a.log.line(
+            "wallet_deleted",
+            &[
+                ("wallet", &r.id),
+                (
+                    "how",
+                    &if r.permanent {
+                        "permanent"
+                    } else {
+                        "recycle_bin"
+                    },
+                ),
+            ],
+        );
+        Ok(json!({
+            "ok": true,
+            "how": if r.permanent { "permanent" } else { "recycle_bin" },
+            "name": removed.entry.name,
+            "files": removed.files,
+        }))
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => ok(v),
+        Ok(Err((s, e))) => err(s, e),
         Err(x) => x,
     }
 }
@@ -1057,6 +1307,12 @@ async fn wallet_rename(State(app): S, Json(r): Json<RenameReq>) -> Response {
             if let Some(s) = app.snapshot.lock().as_mut()
                 && s["id"] == r.id.as_str()
                 && let Some(o) = s.as_object_mut()
+            {
+                o.insert("name".into(), json!(name));
+            }
+            let parked = app.parked.lock().get(&r.id).cloned();
+            if let Some(p) = parked
+                && let Some(o) = p.snapshot.lock().as_object_mut()
             {
                 o.insert("name".into(), json!(name));
             }
@@ -1749,12 +2005,36 @@ fn clean_peers(v: &Value) -> Vec<Value> {
         .collect()
 }
 
+/// Counts per country (`countries`, `peer_countries` of `/v1/netmap`): a
+/// two-letter code, a count, and a centre in whole degrees or none.
+fn clean_countries(list: &Value) -> Vec<Value> {
+    list.as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(|x| {
+            let code = x["country"]
+                .as_str()
+                .filter(|s| s.len() == 2 && s.bytes().all(|b| b.is_ascii_uppercase()))?;
+            let nodes = x["nodes"].as_u64().filter(|&n| n > 0)?;
+            // Whole degrees on the globe, or no position at all.
+            let lat = x["lat"].as_i64().filter(|d| (-90..=90).contains(d));
+            let lon = x["lon"].as_i64().filter(|d| (-180..=180).contains(d));
+            let (lat, lon) = lat.zip(lon).unzip();
+            Some(json!({"country": code, "lat": lat, "lon": lon, "nodes": nodes}))
+        })
+        .take(300)
+        .collect()
+}
+
 /// The DNA Map for the page. Geography is never per node: a node entry
 /// carries no country and no position, whatever the DNA sends. Only counts
 /// per country leave here, each at the centre of its country in whole
 /// degrees (docs/spec/api.md, section 8), with the credit of the source of
-/// the country table.
-fn clean_netmap(v: &Value) -> Value {
+/// the country table. `peer_countries` counts the DNA's own connections
+/// the same way (`peers_reported` is false for a DNA older than 1.0.2,
+/// which does not say).
+pub(crate) fn clean_netmap(v: &Value) -> Value {
     let c = |x: &Value, n: usize| x.as_str().map(|s| crate::chain::clean_text(s, n));
     let nodes: Vec<Value> = v["nodes"]
         .as_array()
@@ -1774,25 +2054,14 @@ fn clean_netmap(v: &Value) -> Value {
         })
         .collect();
     let geo = v["geography"].as_str() == Some("country");
-    let countries: Vec<Value> = if geo {
-        v["countries"]
-            .as_array()
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
-            .iter()
-            .filter_map(|x| {
-                let code = x["country"]
-                    .as_str()
-                    .filter(|s| s.len() == 2 && s.bytes().all(|b| b.is_ascii_uppercase()))?;
-                let nodes = x["nodes"].as_u64().filter(|&n| n > 0)?;
-                // Whole degrees on the globe, or no position at all.
-                let lat = x["lat"].as_i64().filter(|d| (-90..=90).contains(d));
-                let lon = x["lon"].as_i64().filter(|d| (-180..=180).contains(d));
-                let (lat, lon) = lat.zip(lon).unzip();
-                Some(json!({"country": code, "lat": lat, "lon": lon, "nodes": nodes}))
-            })
-            .take(300)
-            .collect()
+    let countries = if geo {
+        clean_countries(&v["countries"])
+    } else {
+        Vec::new()
+    };
+    let peers_reported = geo && v["peer_countries"].is_array();
+    let peer_countries = if peers_reported {
+        clean_countries(&v["peer_countries"])
     } else {
         Vec::new()
     };
@@ -1804,6 +2073,8 @@ fn clean_netmap(v: &Value) -> Value {
         "geography": if geo { "country" } else { "none" },
         "geography_attribution": if geo { c(&v["geography_attribution"], 200) } else { None },
         "countries": countries,
+        "peers_reported": peers_reported,
+        "peer_countries": peer_countries,
     })
 }
 
@@ -1825,6 +2096,24 @@ async fn dna_details(State(app): S) -> Response {
     })
     .await;
     match result {
+        Ok(v) => ok(v),
+        Err(x) => x,
+    }
+}
+
+#[derive(Deserialize)]
+struct DashQ {
+    #[serde(default)]
+    range: String,
+}
+
+/// The chain data of the dashboard and the live DNA Map (`dashboard`).
+async fn dashboard(State(app): S, Query(q): Query<DashQ>) -> Response {
+    if let Some(x) = refuse_unlaunched(&app) {
+        return x;
+    }
+    let a = app.clone();
+    match blocking(move || crate::dashboard::for_app(&a, &q.range)).await {
         Ok(v) => ok(v),
         Err(x) => x,
     }
@@ -1989,6 +2278,12 @@ async fn save_settings(State(app): S, Json(r): Json<SettingsReq>) -> Response {
         if !settings::AUTO_LOCK_CHOICES.contains(&m) {
             return bad("Choose one of the offered times.");
         }
+        if m != s.auto_lock_minutes {
+            app.log.line(
+                "auto_lock_changed",
+                &[("minutes", &settings::auto_lock_label(m))],
+            );
+        }
         s.auto_lock_minutes = m;
     }
     if let Some(v) = r.auto_update {
@@ -2145,6 +2440,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/wallets/confirm-backup", post(confirm_backup))
         .route("/api/wallets/use", post(wallet_use))
         .route("/api/wallets/rename", post(wallet_rename))
+        .route("/api/wallets/delete", post(wallet_delete))
         .route("/api/unlock", post(unlock))
         .route("/api/lock", post(lock))
         .route("/api/receive/new", post(receive_new))
@@ -2166,6 +2462,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/mining/stop", post(mining_stop))
         .route("/api/mining/pause", post(mining_pause))
         .route("/api/dna/details", get(dna_details))
+        .route("/api/dashboard", get(dashboard))
         .route("/api/dna/mode", post(dna_mode))
         .route("/api/dna/inbound", post(dna_inbound))
         .route("/api/dna/peer", post(dna_peer))
@@ -2245,5 +2542,39 @@ mod tests {
         let m = clean_netmap(&json!({"nodes": []}));
         assert_eq!(m["geography"], "none");
         assert_eq!(m["countries"], json!([]));
+    }
+
+    #[test]
+    fn the_countries_of_the_dnas_own_connections_are_counts_too() {
+        let mut from_dna = json!({
+            "geography": "country",
+            "nodes": [],
+            "countries": [{"country": "FR", "lat": 46, "lon": 2, "nodes": 18}],
+            "peer_countries": [
+                {"country": "FR", "lat": 46, "lon": 2, "nodes": 1},
+                {"country": "fr", "lat": 46, "lon": 2, "nodes": 1},
+                {"country": "CH", "lat": 47.5, "lon": 8, "nodes": 1},
+                {"country": "DE", "lat": 51, "lon": 10, "nodes": 0},
+            ],
+        });
+        let m = clean_netmap(&from_dna);
+        assert_eq!(m["peers_reported"], true);
+        assert_eq!(
+            m["peer_countries"],
+            json!([
+                {"country": "FR", "lat": 46, "lon": 2, "nodes": 1},
+                {"country": "CH", "lat": null, "lon": null, "nodes": 1},
+            ])
+        );
+        // A DNA of 1.0.1 does not say; one without geography says nothing.
+        from_dna.as_object_mut().unwrap().remove("peer_countries");
+        let m = clean_netmap(&from_dna);
+        assert_eq!(m["peers_reported"], false);
+        assert_eq!(m["peer_countries"], json!([]));
+        from_dna["peer_countries"] = json!([{"country": "FR", "lat": 46, "lon": 2, "nodes": 1}]);
+        from_dna["geography"] = json!("none");
+        let m = clean_netmap(&from_dna);
+        assert_eq!(m["peers_reported"], false);
+        assert_eq!(m["peer_countries"], json!([]));
     }
 }

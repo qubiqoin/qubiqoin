@@ -250,6 +250,16 @@ impl Ctx {
             ));
         }
         let report = w.sync(&source)?;
+        // No output any node refuses as dust: nodes of 1.0.0 and 1.0.1
+        // refuse more than later ones.
+        let dust = source
+            .clients()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|c| c.fee().ok().and_then(|f| f.dust_threshold))
+            .max()
+            .unwrap_or(0);
+        w.set_node_dust_threshold(dust);
         // The wallet's unconfirmed transactions: a node keeps its pool in
         // memory only, the answer to a submission can be lost, and a
         // reorganisation makes confirmed ones unconfirmed again. Each is
@@ -297,13 +307,11 @@ impl Ctx {
 }
 
 /// Hands every unconfirmed transaction of the wallet that no node has to
-/// the nodes again. Returns `(txid, what happened)` for those it tried.
+/// the nodes again, each after the transactions it spends from. Returns
+/// `(txid, what happened)` for those it tried.
 fn resubmit(w: &Wallet, source: &NodeSource) -> Vec<(Hash32, String)> {
     let mut out = Vec::new();
-    for p in w.pending() {
-        if p.status != PendingStatus::Broadcast {
-            continue;
-        }
+    for p in w.pending_in_order() {
         // Only when every node says it does not know the transaction.
         if !matches!(source.tx_seen(&p.txid), Ok(None)) {
             continue;

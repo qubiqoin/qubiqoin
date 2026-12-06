@@ -148,6 +148,66 @@ pub fn next_step(code: &str) -> &'static str {
     }
 }
 
+/// One NVIDIA card as the miner's `telemetry` event reports it (read-only
+/// NVML readings; `docs/mining/README.md`, "GPU telemetry"). A reading the
+/// card did not give, or one out of any plausible range, is `None`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct GpuStats {
+    pub index: u64,
+    pub name: String,
+    pub pci_bus_id: Option<String>,
+    /// Whether this miner mines on the card; `None`: cannot be told.
+    pub mining: Option<bool>,
+    pub cuda_index: Option<u64>,
+    pub temperature_c: Option<u64>,
+    pub power_w: Option<f64>,
+    pub power_limit_w: Option<f64>,
+    pub fan_percent: Option<u64>,
+    pub clock_sm_mhz: Option<u64>,
+    pub clock_mem_mhz: Option<u64>,
+    pub utilization_gpu_percent: Option<u64>,
+    pub utilization_mem_percent: Option<u64>,
+    pub memory_used_mib: Option<u64>,
+    pub memory_total_mib: Option<u64>,
+}
+
+/// The most cards one `telemetry` event is read for.
+pub const MAX_GPUS: usize = 16;
+
+impl GpuStats {
+    fn from_json(v: &Value) -> Option<Self> {
+        let n = |k: &str, max: u64| v[k].as_u64().filter(|x| *x <= max);
+        let w = |k: &str| {
+            v[k].as_f64()
+                .filter(|x| x.is_finite() && *x > 0.0 && *x <= 5000.0)
+        };
+        let (used, total) = match (
+            n("memory_used_mib", 1 << 24),
+            n("memory_total_mib", 1 << 24),
+        ) {
+            (Some(u), Some(t)) if u <= t => (Some(u), Some(t)),
+            _ => (None, None),
+        };
+        Some(Self {
+            index: v["index"].as_u64().filter(|i| *i < 256)?,
+            name: text(&v["name"], 80).unwrap_or_default(),
+            pci_bus_id: text(&v["pci_bus_id"], 20),
+            mining: v["mining"].as_bool(),
+            cuda_index: n("cuda_index", 255),
+            temperature_c: n("temperature_c", 150),
+            power_w: w("power_w"),
+            power_limit_w: w("power_limit_w"),
+            fan_percent: n("fan_percent", 100),
+            clock_sm_mhz: n("clock_sm_mhz", 20_000),
+            clock_mem_mhz: n("clock_mem_mhz", 50_000),
+            utilization_gpu_percent: n("utilization_gpu_percent", 100),
+            utilization_mem_percent: n("utilization_mem_percent", 100),
+            memory_used_mib: used,
+            memory_total_mib: total,
+        })
+    }
+}
+
 /// Everything the page shows about the miner.
 #[derive(Clone, Debug, Serialize)]
 pub struct MinerView {
@@ -188,6 +248,10 @@ pub struct MinerView {
     pub dataset_secs: Option<f64>,
     pub version: Option<String>,
     pub pid: Option<u32>,
+    /// The NVIDIA cards of the last `telemetry` event; empty without NVML.
+    pub gpus: Vec<GpuStats>,
+    /// Unix time of that event.
+    pub telemetry_at: Option<u64>,
 }
 
 impl Default for MinerView {
@@ -224,6 +288,8 @@ impl Default for MinerView {
             dataset_secs: None,
             version: None,
             pid: None,
+            gpus: Vec::new(),
+            telemetry_at: None,
         }
     }
 }
@@ -239,6 +305,11 @@ impl MinerView {
         if phase != MinerPhase::Mining {
             // There is no hashrate while the miner is not searching.
             self.hashrate_hs = None;
+        }
+        if matches!(phase, MinerPhase::Stopped | MinerPhase::Error) {
+            // Readings of a miner that ended are not current.
+            self.gpus.clear();
+            self.telemetry_at = None;
         }
     }
 
@@ -333,6 +404,17 @@ impl MinerView {
             }
             Some("dataset") => {
                 self.dataset_secs = v["seconds"].as_f64();
+            }
+            Some("telemetry") => {
+                let Some(list) = v["gpus"].as_array() else {
+                    return;
+                };
+                self.gpus = list
+                    .iter()
+                    .take(MAX_GPUS)
+                    .filter_map(GpuStats::from_json)
+                    .collect();
+                self.telemetry_at = Some(qubiqoin_core::now());
             }
             Some("hashrate") => {
                 self.totals(&v);
@@ -735,6 +817,78 @@ mod tests {
         v.apply_line(STOPPED);
         assert_eq!(v.phase, MinerPhase::Stopped);
         assert_eq!((v.accepted_shares, v.blocks), (12, 2));
+    }
+
+    // A line the miner wrote on the machine of docs/mining/README.md.
+    const TELEMETRY: &str = r#"{"event":"telemetry","gpus":[{"clock_mem_mhz":10501,"clock_sm_mhz":2655,"cuda_index":0,"fan_percent":37,"index":0,"memory_total_mib":24564,"memory_used_mib":4676,"mining":true,"name":"NVIDIA GeForce RTX 4090","pci_bus_id":"00000000:01:00.0","power_limit_w":450.0,"power_w":199.5,"temperature_c":63,"utilization_gpu_percent":99,"utilization_mem_percent":32}],"source":"nvml"}"#;
+
+    #[test]
+    fn gpu_telemetry_is_read_bounded_and_dropped_when_the_miner_ends() {
+        let mut v = MinerView::default();
+        assert!(
+            v.gpus.is_empty() && v.telemetry_at.is_none(),
+            "absent until reported"
+        );
+        v.apply_line(MINING);
+        v.apply_line(TELEMETRY);
+        assert_eq!(v.gpus.len(), 1);
+        let g = &v.gpus[0];
+        assert_eq!(g.name, "NVIDIA GeForce RTX 4090");
+        assert_eq!(g.pci_bus_id.as_deref(), Some("00000000:01:00.0"));
+        assert_eq!((g.mining, g.cuda_index), (Some(true), Some(0)));
+        assert_eq!(g.temperature_c, Some(63));
+        assert_eq!((g.power_w, g.power_limit_w), (Some(199.5), Some(450.0)));
+        assert_eq!(g.fan_percent, Some(37));
+        assert_eq!(
+            (g.clock_sm_mhz, g.clock_mem_mhz),
+            (Some(2655), Some(10_501))
+        );
+        assert_eq!(g.utilization_gpu_percent, Some(99));
+        assert_eq!(
+            (g.memory_used_mib, g.memory_total_mib),
+            (Some(4676), Some(24_564))
+        );
+        assert!(v.telemetry_at.is_some());
+        // Garbage is no reading; a card without an index is no card.
+        let junk = serde_json::json!({"event": "telemetry", "gpus": [
+            {"index": 1, "name": "bad\u{1b}card", "temperature_c": 4_294_967_295u64, "power_w": -5.0,
+             "fan_percent": 255, "utilization_gpu_percent": 101, "memory_used_mib": 9, "memory_total_mib": 2,
+             "mining": "yes", "power_limit_w": "450"},
+            {"name": "no index"},
+        ]});
+        v.apply_line(&junk.to_string());
+        assert_eq!(v.gpus.len(), 1);
+        let g = &v.gpus[0];
+        assert_eq!(g.name, "badcard");
+        assert_eq!(
+            (
+                g.temperature_c,
+                g.power_w,
+                g.power_limit_w,
+                g.fan_percent,
+                g.utilization_gpu_percent
+            ),
+            (None, None, None, None, None)
+        );
+        assert_eq!(
+            (g.memory_used_mib, g.memory_total_mib, g.mining),
+            (None, None, None)
+        );
+        // At most MAX_GPUS cards are kept.
+        let many: Vec<_> = (0..40)
+            .map(|i| serde_json::json!({"index": i, "name": "x"}))
+            .collect();
+        v.apply_line(&serde_json::json!({"event": "telemetry", "gpus": many}).to_string());
+        assert_eq!(v.gpus.len(), MAX_GPUS);
+        // A telemetry event without cards leaves what was there.
+        v.apply_line(r#"{"event":"telemetry"}"#);
+        assert_eq!(v.gpus.len(), MAX_GPUS);
+        // Once the miner has ended its readings are not shown as current.
+        v.apply_line(STOPPED);
+        assert!(v.gpus.is_empty() && v.telemetry_at.is_none());
+        v.apply_line(TELEMETRY);
+        v.apply_line(FATAL);
+        assert!(v.gpus.is_empty());
     }
 
     #[test]

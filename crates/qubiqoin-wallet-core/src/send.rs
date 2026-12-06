@@ -207,6 +207,137 @@ fn base_len(n_in: usize, outputs: &[TxOut], extra_pay: bool) -> usize {
         + if extra_pay { PAY_OUTPUT_BYTES } else { 0 }
 }
 
+/// Largest first; equal values in outpoint order, so that the choice is
+/// deterministic.
+fn largest_first(a: &&OwnedOutput, b: &&OwnedOutput) -> core::cmp::Ordering {
+    b.output
+        .value()
+        .cmp(&a.output.value())
+        .then(a.outpoint.cmp(&b.outpoint))
+}
+
+/// What coin selection must pay for, besides the coins it adds.
+struct Selection<'s> {
+    /// Inputs the transaction spends anyway.
+    n_required: usize,
+    /// Witness bytes of those inputs.
+    witness_bytes: usize,
+    /// Their value.
+    value_in: u64,
+    /// The outputs other than change, and a consensus name fee.
+    fixed_out: u64,
+    rate: u64,
+    outputs: &'s [TxOut],
+    strategy: CoinStrategy,
+    ceiling: u64,
+}
+
+/// Chooses coins of `pool` (largest first) to fund `s`: as few inputs as
+/// possible, then the least change among selections of that many. Coins
+/// listed in `unconfirmed` (the wallet's own unconfirmed change) never
+/// replace a confirmed coin and are never added for consolidation.
+fn select_coins<'a>(
+    s: &Selection,
+    pool: &[&'a OwnedOutput],
+    unconfirmed: &[OutPoint],
+) -> Result<Vec<&'a OwnedOutput>> {
+    let single_witness = SINGLE_OWNER_INPUT_BYTES - OUTPOINT_LEN;
+    let size_of =
+        |n_in: usize, witness: usize, change: bool| base_len(n_in, s.outputs, change) + witness;
+    let is_unconfirmed = |c: &OwnedOutput| unconfirmed.contains(&c.outpoint);
+    let available: u64 = pool
+        .iter()
+        .map(|c| c.output.value())
+        .fold(s.value_in, u64::saturating_add);
+    let mut selected: Vec<&'a OwnedOutput> = Vec::new();
+    // As few inputs as possible.
+    let mut it = pool.iter();
+    loop {
+        let n = s.n_required + selected.len();
+        let witness = s.witness_bytes + single_witness * selected.len();
+        let need = s
+            .fixed_out
+            .saturating_add(fee_for(size_of(n, witness, false), s.rate));
+        let have = selected
+            .iter()
+            .map(|c| c.output.value())
+            .fold(s.value_in, u64::saturating_add);
+        if have >= need {
+            break;
+        }
+        match it.next() {
+            Some(c) => selected.push(*c),
+            None => {
+                return Err(WalletError::InsufficientFunds {
+                    needed: need,
+                    available,
+                });
+            }
+        }
+    }
+    // Among selections of this many coins, the least change: swap each
+    // chosen coin for the smallest one that still suffices.
+    let n = s.n_required + selected.len();
+    let witness = s.witness_bytes + single_witness * selected.len();
+    let need = s
+        .fixed_out
+        .saturating_add(fee_for(size_of(n, witness, false), s.rate));
+    for slot in (0..selected.len()).rev() {
+        let Some(current) = selected.get(slot).copied() else {
+            continue;
+        };
+        let others = selected
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != slot)
+            .map(|(_, c)| c.output.value())
+            .fold(s.value_in, u64::saturating_add);
+        // A confirmed coin is never swapped for unconfirmed change, and
+        // unconfirmed change is swapped for a confirmed coin first.
+        let fits = |c: &&&'a OwnedOutput, unconfirmed_ok: bool| {
+            !selected.iter().any(|x| x.outpoint == c.outpoint)
+                && c.output.value() < current.output.value()
+                && others.saturating_add(c.output.value()) >= need
+                && (unconfirmed_ok || !is_unconfirmed(c))
+        };
+        let better = pool
+            .iter()
+            .rev()
+            .find(|c| fits(c, false))
+            .or_else(|| {
+                is_unconfirmed(current)
+                    .then(|| pool.iter().rev().find(|c| fits(c, true)))
+                    .flatten()
+            })
+            .copied();
+        if let (Some(c), Some(place)) = (better, selected.get_mut(slot)) {
+            *place = c;
+        }
+    }
+    if let CoinStrategy::Consolidate { max_inputs } = s.strategy {
+        let worth = fee_for(SINGLE_OWNER_INPUT_BYTES, s.rate);
+        for c in pool.iter().rev() {
+            let n = s.n_required + selected.len();
+            let witness = s.witness_bytes + single_witness * (selected.len() + 1);
+            if n >= max_inputs || size_of(n + 1, witness, true) > MAX_TX_BYTES {
+                break;
+            }
+            if selected.iter().any(|x| x.outpoint == c.outpoint)
+                || c.output.value() <= worth
+                || is_unconfirmed(c)
+            {
+                continue;
+            }
+            // Never let consolidation push the fee over the ceiling.
+            if fee_for(size_of(n + 1, witness, true), s.rate) > s.ceiling {
+                break;
+            }
+            selected.push(*c);
+        }
+    }
+    Ok(selected)
+}
+
 impl Wallet {
     /// The [`InputSpec`] of one of the wallet's own single-owner coins.
     pub(crate) fn own_input(&self, o: &OwnedOutput) -> Result<InputSpec> {
@@ -242,7 +373,7 @@ impl Wallet {
             return invalid("a transaction needs an output");
         }
         let rate = spec.fee_rate;
-        let dust = dust_threshold(rate);
+        let dust = self.dust_threshold(rate);
         let ceiling = spec.fee_ceiling.unwrap_or(self.state.settings.fee_ceiling);
         if let Some(i) = spec.sweep_into
             && !matches!(spec.outputs.get(i), Some(TxOut::Pay { .. }))
@@ -285,127 +416,71 @@ impl Wallet {
                 .checked_add(i.spent.value())
                 .ok_or_else(|| WalletError::Invalid("input values overflow".into()))?;
         }
-        let single_witness = SINGLE_OWNER_INPUT_BYTES - OUTPOINT_LEN;
         let size_of = |n_in: usize, witness: usize, change: bool| {
             base_len(n_in, &spec.outputs, change) + witness
         };
 
-        // The wallet's coins that may be added.
+        // The wallet's coins that may be added: confirmed ones, and the
+        // change of its own unconfirmed transactions if it spends that.
         let taken: Vec<OutPoint> = inputs.iter().map(|i| i.outpoint).collect();
-        let mut pool: Vec<&OwnedOutput> = match (&spec.coins, spec.fund_from_wallet) {
+        let unconfirmed: Vec<OwnedOutput> = self
+            .spendable_unconfirmed_change()
+            .into_iter()
+            .map(|c| c.coin)
+            .filter(|c| !taken.contains(&c.outpoint))
+            .collect();
+        let mut confirmed: Vec<&OwnedOutput> = self
+            .spendable_coins()
+            .into_iter()
+            .filter(|c| !taken.contains(&c.outpoint))
+            .collect();
+        let mut selected: Vec<&OwnedOutput> = Vec::new();
+        let base = Selection {
+            n_required: inputs.len(),
+            witness_bytes,
+            value_in,
+            fixed_out,
+            rate,
+            outputs: &spec.outputs,
+            strategy: spec.strategy,
+            ceiling,
+        };
+        match (&spec.coins, spec.fund_from_wallet) {
             (Some(list), _) => {
-                let spendable = self.spendable_coins();
-                let mut chosen = Vec::with_capacity(list.len());
+                // Coin control: exactly these coins, in this order.
                 for o in list {
-                    match spendable.iter().find(|c| c.outpoint == *o) {
-                        Some(c) if !taken.contains(o) => chosen.push(*c),
+                    let coin = confirmed
+                        .iter()
+                        .copied()
+                        .chain(unconfirmed.iter())
+                        .find(|c| c.outpoint == *o);
+                    match coin {
+                        Some(c) if !selected.iter().any(|x| x.outpoint == *o) => selected.push(c),
                         _ => {
                             return invalid("a chosen coin is not a spendable coin of this wallet");
                         }
                     }
                 }
-                chosen
             }
-            (None, true) => self
-                .spendable_coins()
-                .into_iter()
-                .filter(|c| !taken.contains(&c.outpoint))
-                .collect(),
-            (None, false) => Vec::new(),
-        };
-        // Largest first; equal values in outpoint order, so the choice is
-        // deterministic. Coins the caller chose keep the caller's order.
-        if spec.coins.is_none() {
-            pool.sort_by(|a, b| {
-                b.output
-                    .value()
-                    .cmp(&a.output.value())
-                    .then(a.outpoint.cmp(&b.outpoint))
-            });
-        }
-        let available: u64 = pool
-            .iter()
-            .map(|c| c.output.value())
-            .fold(value_in, u64::saturating_add);
-
-        let mut selected: Vec<&OwnedOutput> = Vec::new();
-        if spec.coins.is_some() || spec.sweep_into.is_some() {
-            // Coin control and sweeps use exactly what they were given.
-            if spec.coins.is_some() {
-                selected = pool.clone();
-            }
-        } else {
-            // As few inputs as possible.
-            let mut it = pool.iter();
-            loop {
-                let n = inputs.len() + selected.len();
-                let witness = witness_bytes + single_witness * selected.len();
-                let need = fixed_out.saturating_add(fee_for(size_of(n, witness, false), rate));
-                let have = selected
-                    .iter()
-                    .map(|c| c.output.value())
-                    .fold(value_in, u64::saturating_add);
-                if have >= need {
-                    break;
-                }
-                match it.next() {
-                    Some(c) => selected.push(*c),
-                    None => {
-                        return Err(WalletError::InsufficientFunds {
-                            needed: need,
-                            available,
-                        });
+            // A sweep uses exactly what it was given.
+            _ if spec.sweep_into.is_some() => {}
+            (None, true) => {
+                // Confirmed coins alone first, as Bitcoin Core does; the
+                // unconfirmed change only when they do not suffice.
+                confirmed.sort_by(largest_first);
+                selected = match select_coins(&base, &confirmed, &[]) {
+                    Err(WalletError::InsufficientFunds { .. }) if !unconfirmed.is_empty() => {
+                        let mut all = confirmed.clone();
+                        all.extend(unconfirmed.iter());
+                        all.sort_by(largest_first);
+                        let change: Vec<OutPoint> =
+                            unconfirmed.iter().map(|c| c.outpoint).collect();
+                        select_coins(&base, &all, &change)?
                     }
-                }
-            }
-            // Among selections of this many coins, the least change: swap
-            // each chosen coin for the smallest one that still suffices.
-            let n = inputs.len() + selected.len();
-            let witness = witness_bytes + single_witness * selected.len();
-            let need = fixed_out.saturating_add(fee_for(size_of(n, witness, false), rate));
-            for slot in (0..selected.len()).rev() {
-                let Some(current) = selected.get(slot).copied() else {
-                    continue;
+                    other => other?,
                 };
-                let others = selected
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, _)| *i != slot)
-                    .map(|(_, c)| c.output.value())
-                    .fold(value_in, u64::saturating_add);
-                let better = pool
-                    .iter()
-                    .rev()
-                    .find(|c| {
-                        !selected.iter().any(|s| s.outpoint == c.outpoint)
-                            && c.output.value() < current.output.value()
-                            && others.saturating_add(c.output.value()) >= need
-                    })
-                    .copied();
-                if let (Some(c), Some(place)) = (better, selected.get_mut(slot)) {
-                    *place = c;
-                }
             }
-            if let CoinStrategy::Consolidate { max_inputs } = spec.strategy {
-                let worth = fee_for(SINGLE_OWNER_INPUT_BYTES, rate);
-                for c in pool.iter().rev() {
-                    let n = inputs.len() + selected.len();
-                    let witness = witness_bytes + single_witness * (selected.len() + 1);
-                    if n >= max_inputs || size_of(n + 1, witness, true) > MAX_TX_BYTES {
-                        break;
-                    }
-                    if selected.iter().any(|s| s.outpoint == c.outpoint)
-                        || c.output.value() <= worth
-                    {
-                        continue;
-                    }
-                    // Never let consolidation push the fee over the ceiling.
-                    if fee_for(size_of(n + 1, witness, true), rate) > ceiling {
-                        break;
-                    }
-                    selected.push(*c);
-                }
-            }
+            (None, false) => {}
         }
         for c in &selected {
             let i = self.own_input(c)?;
@@ -613,11 +688,22 @@ impl Wallet {
         else {
             return invalid("no unconfirmed transaction of this wallet has that id");
         };
+        if !self.pending_descendants(txid).is_empty() {
+            return refused(
+                "a later unconfirmed transaction of this wallet spends the change of this one, and a replacement would take it out of the network's pool: bump the latest one instead",
+            );
+        }
         let mut required = Vec::with_capacity(old.tx.inputs.len());
         for input in &old.tx.inputs {
-            match self.state.outputs.get(input) {
+            let coin = self
+                .state
+                .outputs
+                .get(input)
+                .cloned()
+                .or_else(|| self.pending_own_output(input));
+            match coin {
                 Some(o) if o.spent.is_none() && matches!(o.owner, Owner::Key(_)) => {
-                    required.push(self.own_input(o)?);
+                    required.push(self.own_input(&o)?);
                 }
                 _ => {
                     return refused(
@@ -655,9 +741,9 @@ impl Wallet {
     }
 
     /// The coins a sweep would move, largest first, and those it leaves.
-    fn sweep_coins(&self, fee_rate: u64) -> (Vec<&OwnedOutput>, usize) {
+    fn sweep_coins(&self, fee_rate: u64) -> (Vec<OwnedOutput>, usize) {
         let worth = fee_for(SINGLE_OWNER_INPUT_BYTES, fee_rate);
-        let mut coins = self.spendable_coins();
+        let mut coins = self.coins_for_spending();
         let all = coins.len();
         coins.retain(|c| c.output.value() > worth);
         coins.sort_by(|a, b| {

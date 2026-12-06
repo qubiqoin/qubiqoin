@@ -25,6 +25,10 @@ pub fn balance_json(b: &Balance) -> Value {
         "available": b.available,
         "immature": b.immature,
         "unconfirmed": b.unconfirmed,
+        "unconfirmed_untrusted": b.unconfirmed_untrusted,
+        // What the next payment can spend: the desktop wallet spends the
+        // change of its own unconfirmed transactions.
+        "spendable": b.spendable_with_change(),
         "names": b.names,
         "contracts": b.locked_in_contracts,
         "watched": b.watched,
@@ -377,18 +381,44 @@ pub fn snapshot(w: &Wallet, reorged: &BTreeMap<String, ReorgNote>) -> Value {
         own: &own,
     });
     let addresses = w.addresses();
+    let held = w.address_balances();
+    let held_at = |address: &str| {
+        Address::decode_for(network, address)
+            .ok()
+            .and_then(|a| held.get(&a.commitment).copied())
+            .unwrap_or_default()
+    };
     let receive: Vec<Value> = addresses
         .iter()
         .filter(|a| a.path.purpose == Purpose::Receive && a.issued)
         .map(|a| {
+            let b = held_at(&a.address);
             json!({
                 "address": a.address,
                 "label": a.label,
                 "used": a.used,
                 "index": a.path.index,
+                "confirmed": b.confirmed,
+                "pending": b.unconfirmed,
             })
         })
         .collect();
+    let address_info = |c: &Hash32| {
+        let address = address_of(network, c);
+        let info = addresses.iter().find(|a| a.address == address);
+        let kind = match info.map(|a| a.path.purpose) {
+            Some(Purpose::Receive) => "receive",
+            Some(Purpose::Change) => "change",
+            Some(Purpose::Mining) => "mining",
+            _ => "other",
+        };
+        (
+            address,
+            info.and_then(|a| a.label.clone()),
+            kind,
+            info.map(|a| a.path.index),
+        )
+    };
     let current = addresses
         .iter()
         .filter(|a| a.path.purpose == Purpose::Receive && a.issued && !a.used)
@@ -464,20 +494,48 @@ pub fn snapshot(w: &Wallet, reorged: &BTreeMap<String, ReorgNote>) -> Value {
             })
         })
         .collect();
-    let mut coins: Vec<Value> = w
-        .spendable_coins()
+    // Coins a payment can spend: confirmed ones, then the change of the
+    // wallet's own unconfirmed transactions (spendable unless the chain of
+    // them is as long as the nodes relay).
+    let spendable_change: Vec<_> = w
+        .spendable_unconfirmed_change()
         .iter()
-        .map(|o| {
+        .map(|c| c.coin.outpoint)
+        .collect();
+    let coin_json =
+        |o: &qubiqoin_wallet_core::state::OwnedOutput, confirmed: bool, depth: usize| {
+            let (address, label, kind, index) = o
+                .output
+                .commitment()
+                .map(address_info)
+                .unwrap_or_else(|| (String::new(), None, "other", None));
             json!({
                 "outpoint": crate::chain::format_outpoint(&o.outpoint),
                 "value": o.output.value(),
-                "height": o.height,
+                "height": if confirmed { Some(o.height) } else { None },
                 "reward": o.reward,
-                "address": o.output.commitment().map(|c| address_of(network, c)),
+                "address": address,
+                "label": label,
+                "kind": kind,
+                "index": index,
+                "confirmed": confirmed,
+                "depth": depth,
+                "spendable": confirmed || spendable_change.contains(&o.outpoint),
             })
-        })
+        };
+    let mut coins: Vec<Value> = w
+        .spendable_coins()
+        .iter()
+        .map(|o| coin_json(o, true, 0))
         .collect();
     coins.sort_by(|a, b| b["value"].as_u64().cmp(&a["value"].as_u64()));
+    let mut change: Vec<Value> = w
+        .unconfirmed_change()
+        .iter()
+        .map(|c| coin_json(&c.coin, false, c.depth))
+        .collect();
+    change.sort_by(|a, b| b["value"].as_u64().cmp(&a["value"].as_u64()));
+    coins.extend(change);
     let warnings: Vec<&str> = w
         .warnings()
         .iter()
@@ -778,6 +836,7 @@ mod tests {
             available: 1,
             immature: 2,
             unconfirmed: 3,
+            unconfirmed_untrusted: 7,
             locked_in_contracts: 4,
             names: 5,
             watched: 6,
@@ -786,7 +845,9 @@ mod tests {
         assert_eq!(j["available"], 1);
         assert_eq!(j["immature"], 2);
         assert_eq!(j["unconfirmed"], 3);
+        assert_eq!(j["unconfirmed_untrusted"], 7);
+        assert_eq!(j["spendable"], 4, "available and the wallet's own change");
         assert_eq!(j["names"], 5);
-        assert_eq!(j["total"], 15, "watched coins are not the wallet's");
+        assert_eq!(j["total"], 22, "watched coins are not the wallet's");
     }
 }

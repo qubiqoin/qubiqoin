@@ -58,9 +58,17 @@ pub struct Balance {
     pub available: u64,
     /// Reward payouts that have not reached their maturity.
     pub immature: u64,
-    /// Outputs to this wallet in its own transactions that are not in a
-    /// block yet (change, payments to itself).
+    /// The change of the wallet's own transactions that are not in a block
+    /// yet (and payments to itself): outputs of unconfirmed transactions
+    /// whose every input was a coin of this wallet or such change. Counted
+    /// once: change that a later unconfirmed transaction of the wallet
+    /// spends is not counted again. A wallet that spends unconfirmed change
+    /// ([`Wallet::set_spend_unconfirmed_change`]) can spend it now.
     pub unconfirmed: u64,
+    /// Outputs to this wallet in its unconfirmed transactions that others
+    /// funded in part (a PSQT signed together): not spendable before a
+    /// block holds them.
+    pub unconfirmed_untrusted: u64,
     /// Held under contract policies (multisig, time locks, inheritance,
     /// escrow, hash time locks), whoever can spend them now.
     pub locked_in_contracts: u64,
@@ -77,9 +85,55 @@ impl Balance {
         self.available
             .saturating_add(self.immature)
             .saturating_add(self.unconfirmed)
+            .saturating_add(self.unconfirmed_untrusted)
             .saturating_add(self.locked_in_contracts)
             .saturating_add(self.names)
     }
+
+    /// What the next payment can spend when unconfirmed change may be
+    /// spent: the confirmed coins and the wallet's own unconfirmed change.
+    pub fn spendable_with_change(&self) -> u64 {
+        self.available.saturating_add(self.unconfirmed)
+    }
+}
+
+/// The longest chain of unconfirmed transactions the nodes relay, the
+/// newest included (`MAX_CHAIN_DEPTH` of the node's pool). Change of a
+/// transaction at this depth is not offered until a block holds an
+/// ancestor.
+pub const MAX_UNCONFIRMED_CHAIN: usize = 8;
+
+/// An output of one of the wallet's own unconfirmed transactions that comes
+/// back to one of its keys, where every input of that transaction (and of
+/// its unconfirmed ancestors) was the wallet's own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnconfirmedCoin {
+    /// The output as a coin. Its height is the one after the wallet's view
+    /// when the transaction was made; it is not in a block.
+    pub coin: OwnedOutput,
+    /// Unconfirmed transactions in the chain that ends with the one that
+    /// made it (1: its transaction spends confirmed coins only).
+    pub depth: usize,
+}
+
+/// What one address of the wallet holds (see [`Wallet::address_balances`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AddressBalance {
+    /// In blocks, not spent by an unconfirmed transaction of the wallet;
+    /// immature rewards included.
+    pub confirmed: u64,
+    /// In unconfirmed transactions of the wallet, not spent by another.
+    pub unconfirmed: u64,
+}
+
+/// Where an unconfirmed transaction of the wallet stands among the others.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PendingNode {
+    /// 1 plus the depth of its deepest unconfirmed parent of the wallet.
+    pub depth: usize,
+    /// Every input is a coin of the wallet's keys, confirmed or change of
+    /// another trusted transaction of the wallet.
+    pub trusted: bool,
 }
 
 /// Something the user should know about the state of the wallet.
@@ -320,6 +374,12 @@ pub struct Wallet {
     /// The keys of `owners` as a list: what every block's filter is asked
     /// for.
     pub(crate) watched: Vec<Hash32>,
+    /// Whether new transactions may spend the wallet's own unconfirmed
+    /// change. Not stored in the file; off until the program says so.
+    pub(crate) spend_unconfirmed_change: bool,
+    /// The smallest PAY output the wallet's node says it relays (zero: it
+    /// did not say). Not stored in the file.
+    pub(crate) node_dust_threshold: u64,
 }
 
 impl core::fmt::Debug for Wallet {
@@ -419,9 +479,41 @@ impl Wallet {
             owners: HashMap::new(),
             key_ids: HashMap::new(),
             watched: Vec::new(),
+            spend_unconfirmed_change: false,
+            node_dust_threshold: 0,
         };
         w.rebuild_index();
         Ok(w)
+    }
+
+    /// Lets new transactions spend the change of the wallet's own
+    /// unconfirmed transactions, as Bitcoin Core does: change of a
+    /// transaction whose every input was the wallet's own (recursively),
+    /// never an unconfirmed payment from someone else, and never at the
+    /// end of a chain as long as the nodes relay
+    /// ([`MAX_UNCONFIRMED_CHAIN`]). Off by default (the wallet daemon of
+    /// an exchange keeps it off); not stored in the wallet file.
+    pub fn set_spend_unconfirmed_change(&mut self, on: bool) {
+        self.spend_unconfirmed_change = on;
+    }
+
+    pub fn spends_unconfirmed_change(&self) -> bool {
+        self.spend_unconfirmed_change
+    }
+
+    /// The smallest payment output the wallet's node says it relays (the
+    /// `dust_threshold` of its fee answer). Plans never make an output
+    /// below the larger of this, [`crate::send::RELAY_DUST_THRESHOLD`] and
+    /// the cost of spending an input at the fee rate. Zero forgets it. Not
+    /// stored in the wallet file.
+    pub fn set_node_dust_threshold(&mut self, qubit: u64) {
+        self.node_dust_threshold = qubit;
+    }
+
+    /// The smallest PAY output a plan at `rate` makes: see
+    /// [`Wallet::set_node_dust_threshold`].
+    pub fn dust_threshold(&self, rate: u64) -> u64 {
+        crate::send::dust_threshold(rate).max(self.node_dust_threshold)
     }
 
     /// A new wallet for `phrase` (and `passphrase`, which may be empty) on
@@ -1129,6 +1221,178 @@ impl Wallet {
         !o.reward || self.next_height() >= o.height.saturating_add(self.params.reward_maturity)
     }
 
+    /// The unconfirmed transactions of the wallet with their depth in the
+    /// chain of the wallet's unconfirmed transactions and whether only the
+    /// wallet funded them (see [`PendingNode`]).
+    ///
+    /// A transaction counts as trusted when every input is an unspent coin
+    /// under one of the wallet's keys, or a PAY output to one of its keys
+    /// of another trusted unconfirmed transaction of the wallet (a
+    /// reorganisation returns whole chains of them to the pool).
+    pub(crate) fn pending_graph(&self) -> HashMap<Hash32, PendingNode> {
+        let live: HashMap<Hash32, &PendingTx> = self
+            .state
+            .pending
+            .iter()
+            .filter(|p| p.status == PendingStatus::Broadcast)
+            .map(|p| (p.txid, p))
+            .collect();
+        let mut graph: HashMap<Hash32, PendingNode> = HashMap::with_capacity(live.len());
+        loop {
+            let before = graph.len();
+            for p in live.values() {
+                if graph.contains_key(&p.txid) {
+                    continue;
+                }
+                // Parents first: a transaction is placed once every
+                // unconfirmed parent of the wallet is.
+                if p.tx.inputs.iter().any(|i| {
+                    i.txid != p.txid && live.contains_key(&i.txid) && !graph.contains_key(&i.txid)
+                }) {
+                    continue;
+                }
+                let mut depth = 1usize;
+                let mut trusted = true;
+                for i in &p.tx.inputs {
+                    match (live.get(&i.txid), graph.get(&i.txid)) {
+                        (Some(parent), Some(node)) => {
+                            depth = depth.max(node.depth.saturating_add(1));
+                            let own_change = matches!(
+                                parent.tx.outputs.get(i.index as usize),
+                                Some(TxOut::Pay { commitment, .. })
+                                    if self.is_own_key_address(commitment)
+                            );
+                            trusted &= node.trusted && own_change;
+                        }
+                        _ => {
+                            trusted &= self.state.outputs.get(i).is_some_and(|o| {
+                                o.spent.is_none() && matches!(o.owner, Owner::Key(_))
+                            });
+                        }
+                    }
+                }
+                graph.insert(p.txid, PendingNode { depth, trusted });
+            }
+            if graph.len() == before {
+                break;
+            }
+        }
+        graph
+    }
+
+    /// The change of the wallet's own unconfirmed transactions (see
+    /// [`UnconfirmedCoin`]) that no other unconfirmed transaction of the
+    /// wallet spends, whatever the setting of
+    /// [`Wallet::set_spend_unconfirmed_change`].
+    pub fn unconfirmed_change(&self) -> Vec<UnconfirmedCoin> {
+        let graph = self.pending_graph();
+        let spent = self.spent_by_pending();
+        let mut out = Vec::new();
+        for p in &self.state.pending {
+            let Some(node) = graph.get(&p.txid).filter(|n| n.trusted) else {
+                continue;
+            };
+            for (i, o) in p.tx.outputs.iter().enumerate() {
+                let (TxOut::Pay { commitment, .. }, Ok(index)) = (o, u32::try_from(i)) else {
+                    continue;
+                };
+                let Some(owner @ Owner::Key(_)) = self.owners.get(commitment).copied() else {
+                    continue;
+                };
+                let outpoint = OutPoint {
+                    txid: p.txid,
+                    index,
+                };
+                if spent.contains(&outpoint) {
+                    continue;
+                }
+                out.push(UnconfirmedCoin {
+                    coin: OwnedOutput {
+                        outpoint,
+                        output: o.clone(),
+                        height: p.submitted_height.saturating_add(1),
+                        reward: false,
+                        owner,
+                        spent: None,
+                        name: None,
+                    },
+                    depth: node.depth,
+                });
+            }
+        }
+        out
+    }
+
+    /// An output of a trusted unconfirmed transaction of the wallet that
+    /// pays one of its keys, as a coin (spent by another unconfirmed
+    /// transaction of the wallet or not).
+    pub(crate) fn pending_own_output(&self, outpoint: &OutPoint) -> Option<OwnedOutput> {
+        let p = self
+            .state
+            .pending
+            .iter()
+            .find(|p| p.txid == outpoint.txid && p.status == PendingStatus::Broadcast)?;
+        let o = p.tx.outputs.get(outpoint.index as usize)?;
+        let TxOut::Pay { commitment, .. } = o else {
+            return None;
+        };
+        let owner @ Owner::Key(_) = self.owners.get(commitment).copied()? else {
+            return None;
+        };
+        if !self.pending_graph().get(&p.txid).is_some_and(|n| n.trusted) {
+            return None;
+        }
+        Some(OwnedOutput {
+            outpoint: *outpoint,
+            output: o.clone(),
+            height: p.submitted_height.saturating_add(1),
+            reward: false,
+            owner,
+            spent: None,
+            name: None,
+        })
+    }
+
+    /// What each address of the wallet's keys holds in PAY outputs, counted
+    /// as [`Wallet::balance`] counts: a coin that an unconfirmed transaction
+    /// of the wallet spends is not counted, the output that transaction
+    /// pays back is counted as unconfirmed.
+    pub fn address_balances(&self) -> HashMap<Hash32, AddressBalance> {
+        let reserved = self.spent_by_pending();
+        let mut out: HashMap<Hash32, AddressBalance> = HashMap::new();
+        for o in self.state.outputs.values() {
+            if let (TxOut::Pay { value, commitment }, Owner::Key(_), None) =
+                (&o.output, o.owner, o.spent)
+                && !reserved.contains(&o.outpoint)
+            {
+                let e = out.entry(*commitment).or_default();
+                e.confirmed = e.confirmed.saturating_add(*value);
+            }
+        }
+        let graph = self.pending_graph();
+        for p in &self.state.pending {
+            if !graph.contains_key(&p.txid) {
+                continue;
+            }
+            for (i, o) in p.tx.outputs.iter().enumerate() {
+                let spent_again = u32::try_from(i).is_ok_and(|index| {
+                    reserved.contains(&OutPoint {
+                        txid: p.txid,
+                        index,
+                    })
+                });
+                if let TxOut::Pay { value, commitment } = o
+                    && !spent_again
+                    && self.is_own_key_address(commitment)
+                {
+                    let e = out.entry(*commitment).or_default();
+                    e.unconfirmed = e.unconfirmed.saturating_add(*value);
+                }
+            }
+        }
+        out
+    }
+
     /// The balance as of the last scanned block.
     pub fn balance(&self) -> Balance {
         // An output that an unconfirmed transaction of the wallet spends is
@@ -1149,15 +1413,30 @@ impl Wallet {
             };
             *slot = slot.saturating_add(v);
         }
+        let graph = self.pending_graph();
         for p in &self.state.pending {
-            if p.status != PendingStatus::Broadcast {
+            let Some(node) = graph.get(&p.txid) else {
                 continue;
-            }
-            for out in &p.tx.outputs {
+            };
+            for (i, out) in p.tx.outputs.iter().enumerate() {
+                let spent_again = u32::try_from(i).is_ok_and(|index| {
+                    reserved.contains(&OutPoint {
+                        txid: p.txid,
+                        index,
+                    })
+                });
+                if spent_again {
+                    continue;
+                }
                 if let Some(c) = out.commitment()
                     && self.is_own_key_address(c)
                 {
-                    b.unconfirmed = b.unconfirmed.saturating_add(out.value());
+                    let slot = if node.trusted {
+                        &mut b.unconfirmed
+                    } else {
+                        &mut b.unconfirmed_untrusted
+                    };
+                    *slot = slot.saturating_add(out.value());
                 }
             }
         }
@@ -1180,6 +1459,34 @@ impl Wallet {
                     && !self.is_name_duty(o)
             })
             .collect()
+    }
+
+    /// The unconfirmed change a new transaction may spend: what
+    /// [`Wallet::unconfirmed_change`] lists, not reserved by a stored PSQT,
+    /// and less than [`MAX_UNCONFIRMED_CHAIN`] deep, so that a transaction
+    /// spending it is still relayed. Empty unless
+    /// [`Wallet::set_spend_unconfirmed_change`] is on.
+    pub fn spendable_unconfirmed_change(&self) -> Vec<UnconfirmedCoin> {
+        if !self.spend_unconfirmed_change {
+            return Vec::new();
+        }
+        let reserved = self.reserved();
+        self.unconfirmed_change()
+            .into_iter()
+            .filter(|c| c.depth < MAX_UNCONFIRMED_CHAIN && !reserved.contains(&c.coin.outpoint))
+            .collect()
+    }
+
+    /// Every coin a new transaction may spend: [`Wallet::spendable_coins`]
+    /// and then [`Wallet::spendable_unconfirmed_change`].
+    pub fn coins_for_spending(&self) -> Vec<OwnedOutput> {
+        let mut coins: Vec<OwnedOutput> = self.spendable_coins().into_iter().cloned().collect();
+        coins.extend(
+            self.spendable_unconfirmed_change()
+                .into_iter()
+                .map(|c| c.coin),
+        );
+        coins
     }
 
     /// Every output the wallet knows that is not spent in a block.
@@ -1340,15 +1647,45 @@ impl Wallet {
     /// Forgets an unconfirmed transaction of this wallet, so that the coins
     /// it spends can be used again. For a transaction the network dropped.
     /// If it is confirmed after all, the wallet sees it like any other.
+    ///
+    /// The unconfirmed transactions of the wallet that spend its outputs
+    /// (its change, recursively) cannot be confirmed without it and are
+    /// forgotten with it.
     pub fn abandon_pending(&mut self, txid: &Hash32) -> Result<()> {
-        let before = self.state.pending.len();
-        self.state
+        if !self
+            .state
             .pending
-            .retain(|p| !(p.txid == *txid && p.status == PendingStatus::Broadcast));
-        if self.state.pending.len() == before {
+            .iter()
+            .any(|p| p.txid == *txid && p.status == PendingStatus::Broadcast)
+        {
             return invalid("no unconfirmed transaction of this wallet has that id");
         }
+        let mut gone = self.pending_descendants(txid);
+        gone.push(*txid);
+        self.state
+            .pending
+            .retain(|p| !(gone.contains(&p.txid) && p.status == PendingStatus::Broadcast));
         Ok(())
+    }
+
+    /// The unconfirmed transactions of the wallet that spend an output of
+    /// `txid`, directly or through others, `txid` not included.
+    pub fn pending_descendants(&self, txid: &Hash32) -> Vec<Hash32> {
+        let mut out: Vec<Hash32> = Vec::new();
+        let mut stack = vec![*txid];
+        while let Some(parent) = stack.pop() {
+            for p in &self.state.pending {
+                if p.status == PendingStatus::Broadcast
+                    && p.txid != *txid
+                    && !out.contains(&p.txid)
+                    && p.tx.inputs.iter().any(|i| i.txid == parent)
+                {
+                    out.push(p.txid);
+                    stack.push(p.txid);
+                }
+            }
+        }
+        out
     }
 
     /// Signs every input of `psqt` this wallet holds a needed key for.
@@ -1382,9 +1719,15 @@ impl Wallet {
                 height: entry.spent_height,
                 reward: entry.reward,
             };
-            let known = match self.state.outputs.get(outpoint) {
+            let known = match self
+                .state
+                .outputs
+                .get(outpoint)
+                .cloned()
+                .or_else(|| self.pending_own_output(outpoint))
+            {
                 Some(o) => Some(Utxo {
-                    output: o.output.clone(),
+                    output: o.output,
                     height: o.height,
                     reward: o.reward,
                 }),
@@ -1400,8 +1743,18 @@ impl Wallet {
                     None => None,
                 },
             };
+            // Change of the wallet's own transaction that was planned while
+            // unconfirmed and confirmed since: its height was not known
+            // when it was planned. Heights matter for rewards only, and
+            // signatures do not commit to them.
+            let own_change_confirmed = |u: &Utxo| {
+                u.output == shown.output
+                    && !u.reward
+                    && !shown.reward
+                    && self.state.pending.iter().any(|p| p.txid == outpoint.txid)
+            };
             match known {
-                Some(u) if u != shown => {
+                Some(u) if u != shown && !own_change_confirmed(&u) => {
                     return Err(WalletError::Psqt(format!(
                         "input {i}: the spent output shown (value {}) is not the real one (value {})",
                         shown.output.value(),
@@ -1677,6 +2030,21 @@ impl Wallet {
                 replaced.push(p.txid);
             }
         }
+        // What spent the change of a replaced transaction goes with it.
+        let mut orphans: Vec<Hash32> = Vec::new();
+        for r in &replaced {
+            for d in self.pending_descendants(r) {
+                if d != txid && !orphans.contains(&d) {
+                    orphans.push(d);
+                }
+            }
+        }
+        for p in self.state.pending.iter_mut() {
+            if orphans.contains(&p.txid) {
+                p.status = PendingStatus::Replaced { by: txid };
+                replaced.push(p.txid);
+            }
+        }
         let mut newly_paid = Vec::new();
         for out in &tx.tx.outputs {
             if let Some(c) = out.commitment()
@@ -1789,15 +2157,28 @@ impl Wallet {
     }
 
     /// Hands every unconfirmed transaction of this wallet to the network
-    /// again (after a reorganisation or a restart). Returns how many the
-    /// source accepted.
+    /// again (after a reorganisation or a restart), each after the
+    /// unconfirmed transactions of the wallet it spends from. Returns how
+    /// many the source accepted.
     pub fn rebroadcast(&self, source: &dyn ChainSource) -> usize {
-        self.state
+        self.pending_in_order()
+            .into_iter()
+            .filter(|p| source.submit_tx(&p.tx).is_ok())
+            .count()
+    }
+
+    /// The unconfirmed transactions of the wallet, parents before the
+    /// transactions that spend their outputs.
+    pub fn pending_in_order(&self) -> Vec<&PendingTx> {
+        let graph = self.pending_graph();
+        let mut live: Vec<&PendingTx> = self
+            .state
             .pending
             .iter()
             .filter(|p| p.status == PendingStatus::Broadcast)
-            .filter(|p| source.submit_tx(&p.tx).is_ok())
-            .count()
+            .collect();
+        live.sort_by_key(|p| graph.get(&p.txid).map_or(usize::MAX, |n| n.depth));
+        live
     }
 
     /// Decodes a PSQT from its Base64 text or its chunk-free binary form.
@@ -1836,6 +2217,15 @@ impl StateView for WalletView<'_> {
                 output: o.output.clone(),
                 height: o.height,
                 reward: o.reward,
+            }));
+        }
+        // Change of the wallet's own unconfirmed transaction: the next
+        // block may hold both.
+        if let Some(o) = self.wallet.pending_own_output(outpoint) {
+            return Ok(Some(Utxo {
+                output: o.output,
+                height: o.height,
+                reward: false,
             }));
         }
         self.source

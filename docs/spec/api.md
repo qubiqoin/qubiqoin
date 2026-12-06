@@ -419,6 +419,7 @@ snapshot a minute.
 | `geography_attribution` | string? | the credit the source of the country data asks for |
 | `nodes` | array | `{id, kind, capabilities, version?, country, lat, lon, state, last_seen}`; `country`, `lat` and `lon` are always `null` |
 | `countries` | array | `{country, lat: integer?, lon: integer?, nodes}`, most nodes first; empty when `geography` is `none` |
+| `peer_countries` | array | the same shape, counting only this node's own current connections (from 1.0.2): where the blocks and transactions it receives come in from; empty when `geography` is `none` and in public mode (section 7.3) |
 
 `id` is a hash of the node identifier, the same for every observer. `kind`:
 `full`, `archive`, `relay`, `light`, `unknown`. `state`: `connected`,
@@ -432,7 +433,9 @@ are in each country. `country` is an ISO 3166-1 alpha-2 code; `lat` and
 `lon` are **the centre of that country in whole degrees**, never a
 position of a node; both are `null` for a code without a known centre.
 Nodes whose country is not known are not counted. No count is tied to an
-entry of `nodes`.
+entry of `nodes`. `peer_countries` follows the same rules for the node's
+current connections only; the desktop wallet draws its DNA Map lines to
+those countries.
 
 **`GET /v1/stats?range=1h|24h|7d|30d|all`**: `{range, points}`, at most 240
 points; a point covers one or more blocks: `height`, `time`, `difficulty`
@@ -634,6 +637,7 @@ no address the node listens on.
 | `POST /v1/mining/template`, `POST /v1/mining/submit` | `403 disabled_in_public_mode` |
 | `GET /v1/node/self`, `GET /v1/reach` | `403 disabled_in_public_mode` |
 | the entries of `GET /v1/peers` | `peers: []`; the counts stay |
+| `peer_countries` of `GET /v1/netmap` | `[]`; `countries` stays |
 | JSON-RPC `getpeerinfo` | error -1 |
 
 `GET /v1/info` says `public_api: true`. There is nothing administrative in

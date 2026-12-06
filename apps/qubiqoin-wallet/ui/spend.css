@@ -1,0 +1,90 @@
+/* QUBIQOIN Wallet: the fee control, coin control and the address list (ui/spend.js). Colours
+   come from the shared tokens, so light and dark follow the theme. Only opacity, transform and
+   the fill of the track change, and not at all with reduced motion. */
+
+/* ---- Fee control ---- */
+.feectl { display: grid; gap: var(--space-2); }
+.feectl-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.feectl-fee { font: var(--fw-semibold) 15px/1.3 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.feectl-row { display: flex; align-items: center; gap: var(--space-3); }
+.feectl-track { position: relative; flex: 1; min-width: 0; padding-bottom: 18px; }
+.feectl-step {
+  flex: none; width: var(--ctl); height: var(--ctl); border-radius: 50%; display: inline-grid; place-items: center;
+  border: 1px solid var(--line-mid); background: var(--bg-field); color: var(--text-primary);
+  font: var(--fw-semibold) 20px/1 var(--font-sans); cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+.feectl-step:hover:not(:disabled) { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-text); }
+.feectl-step:active:not(:disabled) { transform: scale(.94); }
+.feectl-step:disabled { opacity: .45; cursor: default; }
+
+.feectl-range { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 0; background: transparent; cursor: pointer; display: block; }
+.feectl-range:disabled { cursor: default; opacity: .55; }
+.feectl-range::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 99px;
+  background: linear-gradient(to right, var(--accent) 0, var(--accent) var(--pct, 0%), var(--line-mid) var(--pct, 0%), var(--line-mid) 100%);
+}
+.feectl-range::-moz-range-track { height: 6px; border-radius: 99px; background: var(--line-mid); }
+.feectl-range::-moz-range-progress { height: 6px; border-radius: 99px; background: var(--accent); }
+.feectl-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%;
+  background: var(--bg-card); border: 2px solid var(--accent); box-shadow: 0 1px 4px rgba(11, 18, 34, .25);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.feectl-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--bg-card); border: 2px solid var(--accent); }
+.feectl-range:hover:not(:disabled)::-webkit-slider-thumb { transform: scale(1.12); }
+.feectl-range:focus-visible { box-shadow: none !important; }
+.feectl-range:focus-visible::-webkit-slider-thumb { box-shadow: var(--focus-ring); }
+.feectl-range:focus-visible::-moz-range-thumb { box-shadow: var(--focus-ring); }
+
+.feectl-marks { position: absolute; left: 11px; right: 11px; bottom: 0; height: 16px; pointer-events: none; }
+.feectl-mark { position: absolute; top: 0; transform: translateX(-50%); font: var(--fw-semibold) 11.5px/1.3 var(--font-sans); color: var(--text-tertiary); white-space: nowrap; }
+
+.feectl-eta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: var(--fs-md); line-height: 1.45; }
+.feectl-eta b { font-weight: 600; color: var(--text-primary); }
+.feectl-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-tertiary); flex: none; align-self: center; }
+.feectl-eta[data-speed="fast"] .feectl-dot { background: var(--status-success); }
+.feectl-eta[data-speed="medium"] .feectl-dot { background: var(--status-warning); }
+.feectl-eta[data-speed="slow"] .feectl-dot { background: var(--status-error); }
+
+.field-hint.warn { color: var(--status-warning); font-weight: 600; }
+
+/* ---- Coin control ---- */
+.coinctl-summary { font: var(--fw-semibold) 14px/1.4 var(--font-sans); color: var(--text-primary); }
+.coinctl-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); max-height: 360px; overflow-y: auto; }
+.coinctl-group { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-inset); }
+.coinctl-group.on { border-color: var(--accent-line); background: var(--accent-soft); }
+.coinctl-head { display: flex; align-items: center; gap: var(--space-3); padding: 8px 10px; min-width: 0; }
+.coinctl-head input { flex: none; width: 17px; height: 17px; }
+.coinctl-name { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
+.coinctl-name b { font: var(--fw-semibold) 14px/1.3 var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coinctl-name .addr { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; word-break: normal; color: var(--text-secondary); }
+.coinctl-sum { display: grid; justify-items: end; flex: none; }
+.coinctl-pending { color: var(--status-warning); font: var(--fw-semibold) 12px/1.3 var(--font-sans); white-space: nowrap; }
+.coinctl-toggle { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: var(--ctl-sm); padding: 0 8px; border-radius: var(--radius-xs); border: 1px solid transparent; background: none; color: var(--text-secondary); font: var(--fw-semibold) 12.5px var(--font-sans); cursor: pointer; }
+.coinctl-toggle:hover { background: var(--bg-hover); color: var(--text-primary); }
+.coinctl-toggle .ic { width: 14px; height: 14px; transition: transform var(--dur) var(--ease-out); }
+.coinctl-toggle[aria-expanded="true"] .ic { transform: rotate(180deg); }
+.coinctl-coins { display: grid; gap: 2px; padding: 0 10px 8px 34px; }
+.coinctl-coins .coin-item { flex-wrap: wrap; row-gap: 2px; }
+.coinctl-coins .coin-item.off { cursor: default; opacity: .7; }
+.coinctl-where { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: var(--fs-sm); }
+.coinctl-coins .addr { flex: 1 1 100%; max-width: 100%; box-sizing: border-box; padding-left: 28px; }
+.tag.warn { background: var(--status-warning-bg); color: var(--status-warning); border-color: var(--status-warning-line); font-size: 11.5px; padding: 1px 7px; }
+
+/* ---- The addresses of the wallet ---- */
+.addr-table td { vertical-align: top; }
+.addr-table th.num, .addr-table td.num { padding-right: var(--space-5); }
+.addr-cell { display: grid; gap: 2px; min-width: 0; }
+.addr-label { font: var(--fw-semibold) 14px/1.35 var(--font-sans); overflow-wrap: anywhere; }
+.amt.zero { color: var(--text-tertiary); }
+.balance-sub { display: block; margin-top: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .feectl-step, .feectl-range::-webkit-slider-thumb, .coinctl-toggle .ic { transition: none; }
+  .feectl-step:active:not(:disabled), .feectl-range:hover:not(:disabled)::-webkit-slider-thumb { transform: none; }
+}
+@media (max-width: 640px) {
+  .coinctl-head { flex-wrap: wrap; }
+  .coinctl-coins { padding-left: 10px; }
+}

@@ -81,8 +81,17 @@ const FILES: &[(&str, &[u8])] = &[
     ui!("app.css"),
     ui!("app.js"),
     ui!("views.js"),
+    ui!("wallets.js"),
+    ui!("wallets.css"),
     ui!("qr.js"),
+    ui!("spend.js"),
+    ui!("spend.css"),
     ui!("coin.js"),
+    ui!("charts.js"),
+    ui!("live.js"),
+    ui!("netmap.js"),
+    ui!("dash.js"),
+    ui!("dash.css"),
 ];
 
 /// Wallet icon id and the name of the same icon in `website/icons.py`. The
@@ -174,6 +183,13 @@ mod tests {
             "assets/coin3d.js",
             "assets/gl.js",
             "ui/coin.js",
+            "ui/wallets.js",
+            "ui/wallets.css",
+            "ui/charts.js",
+            "ui/live.js",
+            "ui/netmap.js",
+            "ui/dash.js",
+            "ui/dash.css",
         ] {
             let (bytes, ct) = get(p).unwrap_or_else(|| panic!("{p} is missing"));
             assert!(!bytes.is_empty(), "{p}");
@@ -257,7 +273,14 @@ mod tests {
             );
         }
         // Every icon the page asks for exists in the sprite.
-        for file in ["ui/index.html", "ui/app.js", "ui/views.js"] {
+        for file in [
+            "ui/index.html",
+            "ui/app.js",
+            "ui/views.js",
+            "ui/wallets.js",
+            "ui/dash.js",
+            "ui/netmap.js",
+        ] {
             let t = text(file);
             for part in t.split("icon(\"").skip(1) {
                 let name = part.split('"').next().unwrap();
@@ -318,8 +341,15 @@ mod tests {
             "ui/app.css",
             "ui/app.js",
             "ui/views.js",
+            "ui/wallets.js",
+            "ui/wallets.css",
             "ui/qr.js",
             "ui/coin.js",
+            "ui/charts.js",
+            "ui/live.js",
+            "ui/netmap.js",
+            "ui/dash.js",
+            "ui/dash.css",
             "assets/coin3d.js",
             "assets/gl.js",
             "assets/calc.js",
@@ -342,7 +372,19 @@ mod tests {
 
     #[test]
     fn english_only_and_no_emojis() {
-        for file in ["ui/index.html", "ui/app.js", "ui/views.js", "ui/app.css"] {
+        for file in [
+            "ui/index.html",
+            "ui/app.js",
+            "ui/views.js",
+            "ui/app.css",
+            "ui/wallets.js",
+            "ui/wallets.css",
+            "ui/charts.js",
+            "ui/live.js",
+            "ui/netmap.js",
+            "ui/dash.js",
+            "ui/dash.css",
+        ] {
             let t = text(file);
             // Upstream's language machinery is gone.
             for word in ["GKI18N", "setLanguage", "i18n", "data-i18n", "locale"] {
@@ -366,8 +408,13 @@ mod tests {
         for file in [
             "ui/app.js",
             "ui/views.js",
+            "ui/wallets.js",
             "ui/qr.js",
             "ui/coin.js",
+            "ui/charts.js",
+            "ui/live.js",
+            "ui/netmap.js",
+            "ui/dash.js",
             "assets/coin3d.js",
             "assets/gl.js",
             "assets/calc.js",
@@ -388,6 +435,49 @@ mod tests {
     }
 
     #[test]
+    fn the_lock_screen_is_still_without_motion_when_asked_and_helps_with_the_password() {
+        let css = text("ui/wallets.css");
+        let js = text("ui/wallets.js");
+        assert!(text("ui/index.html").contains("href=\"/ui/wallets.css\""));
+        assert!(text("ui/app.js").contains("from \"/ui/wallets.js\""));
+        // Every animation of the screen stops with reduced motion, from the
+        // system or from Settings.
+        for (rules, label) in [
+            (
+                css.split("html[data-fx=\"low\"] .lk-card")
+                    .nth(1)
+                    .unwrap_or(""),
+                "data-fx",
+            ),
+            (
+                css.split("@media (prefers-reduced-motion: reduce)")
+                    .nth(1)
+                    .unwrap_or(""),
+                "reduced motion",
+            ),
+        ] {
+            for moving in [".lk-orbit", ".lk-sweep", ".lk-halo", ".lk-shake"] {
+                assert!(rules.contains(moving), "{moving} keeps moving with {label}");
+            }
+        }
+        // Show and hide, Caps Lock, an error that is announced, and the
+        // wallet's name and network.
+        for needed in [
+            "getModifierState(\"CapsLock\")",
+            "\"aria-pressed\"",
+            "role: \"alert\"",
+            "id: \"unlockPw\"",
+            "id: \"unlockBtn\"",
+            "netWords(S)",
+            "active.name",
+        ] {
+            assert!(js.contains(needed), "the lock screen lacks {needed}");
+        }
+        // A locked wallet never shows an amount.
+        assert!(js.contains("No amount while locked"));
+    }
+
+    #[test]
     fn unfinished_features_are_not_in_the_page() {
         let html = text("ui/index.html").to_lowercase();
         let js = text("ui/views.js").to_lowercase() + &text("ui/app.js").to_lowercase();
@@ -399,5 +489,36 @@ mod tests {
             assert!(!js.contains(&format!("\"{sign}")), "{sign}");
         }
         assert!(js.contains("in qbq only") && !js.contains("price forming"));
+    }
+
+    #[test]
+    fn the_dashboard_is_light_on_a_rig_and_still_when_asked() {
+        let html = text("ui/index.html");
+        assert!(html.contains("href=\"/ui/dash.css\"") && html.contains("id=\"dashBtn\""));
+        let app = text("ui/app.js");
+        assert!(app.contains("from \"/ui/dash.js\"") && app.contains("from \"/ui/live.js\""));
+        // Charts draw on change only, through one scheduler that waits while
+        // the window is hidden; the poller stops then too.
+        let charts = text("ui/charts.js");
+        assert!(
+            charts.contains("requestAnimationFrame(flush)")
+                && charts.contains("if (document.hidden) return;")
+        );
+        assert!(charts.contains("prefers-reduced-motion: reduce") && charts.contains("data-fx"));
+        let live = text("ui/live.js");
+        assert!(live.contains("document.hidden") && live.contains("want("));
+        // Pulses only on real events, and none with less motion.
+        let map = text("ui/netmap.js");
+        assert!(map.contains("if (quiet())") && map.contains("document.hidden"));
+        assert!(map.contains("peer_countries") && !map.contains("Math.random"));
+        // Esc leaves; estimates say so; nothing comes from another origin.
+        let dash = text("ui/dash.js");
+        assert!(dash.contains("e.key === \"Escape\"") && dash.contains("\"Estimate\""));
+        assert!(dash.contains("from \"/assets/calc.js\""));
+        let css = text("ui/dash.css");
+        assert!(
+            css.contains("@media (prefers-reduced-motion: reduce)")
+                && css.contains("html[data-fx=\"low\"]")
+        );
     }
 }

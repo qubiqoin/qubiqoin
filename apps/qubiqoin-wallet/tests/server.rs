@@ -648,6 +648,214 @@ fn passwords_and_phrases_never_reach_the_log_or_an_answer() {
     }
 }
 
+/// A Recycle Bin that is a directory of the test, so that nothing of a test
+/// ever lands in the real one.
+struct DirTrash(std::path::PathBuf);
+
+impl qubiqoin_wallet::vault::Trash for DirTrash {
+    fn recycle(&self, files: &[std::path::PathBuf]) -> anyhow::Result<()> {
+        std::fs::create_dir_all(&self.0)?;
+        for f in files {
+            std::fs::rename(f, self.0.join(f.file_name().unwrap()))?;
+        }
+        Ok(())
+    }
+}
+
+fn find<'a>(state: &'a Value, id: &str) -> &'a Value {
+    state["wallets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["id"] == id)
+        .unwrap_or(&Value::Null)
+}
+
+#[test]
+fn several_wallets_are_open_together_and_a_locked_one_shows_no_amount() {
+    let w = Wallet::start(Network::Devnet, false);
+    let mut ids = Vec::new();
+    for name in ["Savings", "Spending", "Cold"] {
+        let r = w.post(
+            "/api/wallets/create",
+            json!({"name": name, "password": PASSWORD}),
+        );
+        assert_eq!(r.status, 200, "{}", r.body);
+        ids.push(r.json()["id"].as_str().unwrap().to_string());
+    }
+    let (a, b, c) = (&ids[0], &ids[1], &ids[2]);
+    // Creating a wallet keeps the others unlocked; the newest is active.
+    let s = w.get("/api/state").json();
+    assert_eq!(s["active"], c.as_str());
+    assert_eq!(s["wallet"]["name"], "Cold");
+    assert_eq!(s["wallet_totals"]["unlocked"], 3);
+    for id in &ids {
+        assert_eq!(find(&s, id)["unlocked"], true);
+        assert_eq!(find(&s, id)["balance"]["total"], 0);
+        assert!(find(&s, id)["locks_in_secs"].as_u64().is_some());
+    }
+
+    // Lock one by its id: only that one.
+    let r = w.post("/api/lock", json!({"id": c}));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let s = w.get("/api/state").json();
+    assert_eq!(s["unlocked"], false, "C was the active one");
+    assert_eq!(find(&s, c)["unlocked"], false);
+    assert!(
+        find(&s, c)["balance"].is_null(),
+        "no amount for a locked wallet"
+    );
+    assert!(find(&s, c)["locks_in_secs"].is_null());
+    assert_eq!(find(&s, a)["unlocked"], true);
+    assert_eq!(s["wallet_totals"]["unlocked"], 2);
+    assert_eq!(s["wallet_totals"]["locked"], 1);
+
+    // One click to an unlocked wallet: no password, nothing else locks.
+    let r = w.post("/api/wallets/use", json!({"id": a}));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.json()["unlocked"], true);
+    let s = w.get("/api/state").json();
+    assert_eq!(s["unlocked"], true);
+    assert_eq!(s["wallet"]["name"], "Savings");
+    assert_eq!(find(&s, b)["unlocked"], true);
+    // Unlocking an unlocked wallet only switches to it.
+    let r = w.post("/api/unlock", json!({"id": b, "password": ""}));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(w.get("/api/state").json()["wallet"]["name"], "Spending");
+    // Unlocking the locked one keeps the other two.
+    let r = w.post("/api/unlock", json!({"id": c, "password": PASSWORD}));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(w.get("/api/state").json()["wallet_totals"]["unlocked"], 3);
+
+    // "Never" is a choice and is said plainly; old minute values remain.
+    let r = w.post("/api/settings", json!({"auto_lock_minutes": 0}));
+    assert_eq!(r.status, 200, "{}", r.body);
+    let st = r.json();
+    assert_eq!(st["auto_lock_never"], true);
+    assert_eq!(st["auto_lock_label"], "Never");
+    assert!(
+        st["auto_lock_sentence"]
+            .as_str()
+            .unwrap()
+            .contains("anyone at this computer can spend")
+    );
+    assert!(w.get("/api/state").json()["locks_in_secs"].is_null());
+    let r = w.post("/api/settings", json!({"auto_lock_minutes": 720}));
+    assert_eq!(r.json()["auto_lock_label"], "12 hours");
+
+    // Lock all.
+    let r = w.post("/api/lock", json!({"all": true}));
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.json()["locked"], 3);
+    let s = w.get("/api/state").json();
+    assert_eq!(s["wallet_totals"]["unlocked"], 0);
+    assert_eq!(s["wallet_totals"]["total"], 0);
+    assert!(
+        s["wallets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|x| x["balance"].is_null())
+    );
+    let log = w.log();
+    assert!(log.contains("wallet_parked"));
+    assert!(!log.contains(PASSWORD));
+}
+
+#[test]
+fn deleting_a_wallet_takes_every_confirmation_and_goes_to_the_recycle_bin() {
+    let w = Wallet::start(Network::Devnet, false);
+    let bin = w.app.dir.join("test-bin");
+    *w.app.trash.lock() = Arc::new(DirTrash(bin.clone()));
+    let mut ids = Vec::new();
+    for name in ["Old", "Main"] {
+        let r = w.post(
+            "/api/wallets/create",
+            json!({"name": name, "password": PASSWORD}),
+        );
+        assert_eq!(r.status, 200, "{}", r.body);
+        ids.push(r.json()["id"].as_str().unwrap().to_string());
+    }
+    let (old, main) = (ids[0].clone(), ids[1].clone());
+    let file = format!("wallet-{old}.qbqw");
+    let wallets = w.app.dir.join("wallets");
+    assert_eq!(w.post("/api/lock", json!({"id": old})).status, 200);
+    let del = |body: Value| w.post("/api/wallets/delete", body);
+
+    // The name must be typed exactly.
+    let r = del(json!({"id": old, "typed_name": "old", "password": PASSWORD}));
+    assert_eq!(r.status, 400, "{}", r.body);
+    // The backup was never confirmed: an explicit acknowledgement first.
+    let r = del(json!({"id": old, "typed_name": "Old", "password": PASSWORD}));
+    assert_eq!(r.status, 428, "{}", r.body);
+    assert!(r.body.contains("never confirmed"), "{}", r.body);
+    // Locked: its password, the right one.
+    let base = json!({"id": old, "typed_name": " Old ", "confirm_no_backup": true});
+    let r = del(base.clone());
+    assert_eq!(r.status, 423, "{}", r.body);
+    let mut wrong = base.clone();
+    wrong["password"] = json!(OTHER_PASSWORD);
+    let r = del(wrong);
+    assert_eq!(r.status, 400, "{}", r.body);
+    assert!(r.body.contains("Wrong password"));
+    // For good needs its own confirmation.
+    let mut forever = base.clone();
+    forever["password"] = json!(PASSWORD);
+    forever["permanent"] = json!(true);
+    assert_eq!(del(forever).status, 428);
+    assert!(wallets.join(&file).is_file(), "nothing happened yet");
+
+    // To the Recycle Bin.
+    let mut ok_req = base.clone();
+    ok_req["password"] = json!(PASSWORD);
+    let r = del(ok_req);
+    assert_eq!(r.status, 200, "{}", r.body);
+    let v = r.json();
+    assert_eq!(v["how"], "recycle_bin");
+    assert_eq!(v["files"], json!([file]));
+    assert!(!wallets.join(&file).exists());
+    assert!(bin.join(&file).is_file());
+    let s = w.get("/api/state").json();
+    assert!(find(&s, &old).is_null());
+    assert_eq!(s["active"], main.as_str(), "the other one is untouched");
+    assert_eq!(s["unlocked"], true);
+
+    // Restored from the bin: listed again under its name within seconds.
+    std::fs::rename(bin.join(&file), wallets.join(&file)).unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        let s = w.get("/api/state").json();
+        if find(&s, &old)["name"] == "Old" {
+            assert_eq!(find(&s, &old)["unlocked"], false);
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline, "not listed again");
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    assert_eq!(
+        w.post("/api/unlock", json!({"id": old, "password": PASSWORD}))
+            .status,
+        200
+    );
+
+    // The active, unlocked wallet, deleted for good: no password needed
+    // since it is unlocked; the other unlocked one becomes active.
+    let r = del(
+        json!({"id": old, "typed_name": "Old", "confirm_no_backup": true,
+        "permanent": true, "confirm_permanent": true}),
+    );
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert_eq!(r.json()["how"], "permanent");
+    assert!(!wallets.join(&file).exists() && !bin.join(&file).exists());
+    let s = w.get("/api/state").json();
+    assert_eq!(s["active"], main.as_str());
+    assert_eq!(s["wallet"]["name"], "Main");
+    assert_eq!(s["wallets"].as_array().unwrap().len(), 1);
+    let log = w.log();
+    assert!(log.contains("wallet_deleted") && log.contains("delete_refused"));
+    assert!(!log.contains(PASSWORD) && !log.contains(OTHER_PASSWORD));
+}
+
 #[test]
 fn the_screenshot_fixture_never_shows_a_real_phrase() {
     let w = Wallet::start(Network::Devnet, true);

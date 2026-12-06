@@ -13,8 +13,45 @@ use std::path::{Path, PathBuf};
 /// Free disk space below which the wallet suggests Light DNA.
 pub const LOW_DISK_BYTES: u64 = 5 << 30;
 
-/// The choices of auto-lock, in minutes. There is no "never".
-pub const AUTO_LOCK_CHOICES: [u32; 5] = [1, 5, 15, 30, 60];
+/// "Never" among the auto-lock choices: the wallet stays unlocked until it
+/// is locked by hand or the wallet quits. The page warns before it is chosen.
+pub const AUTO_LOCK_NEVER: u32 = 0;
+
+/// The choices of auto-lock, in minutes, up to 12 hours, and "never".
+pub const AUTO_LOCK_CHOICES: [u32; 9] = [1, 5, 15, 30, 60, 120, 240, 720, AUTO_LOCK_NEVER];
+
+/// The auto-lock of a new installation, and of a value that is not a choice.
+pub const AUTO_LOCK_DEFAULT: u32 = 15;
+
+/// The format of `settings.json` this build writes. Files of 1.0.1 and
+/// earlier carry no version (read as 0); there `auto_lock_minutes: 0` was
+/// never "never" but a value out of range, which meant the default.
+pub const SETTINGS_VERSION: u32 = 2;
+
+/// An auto-lock choice in words: "1 minute", "30 minutes", "1 hour",
+/// "12 hours", "Never".
+pub fn auto_lock_label(minutes: u32) -> String {
+    match minutes {
+        AUTO_LOCK_NEVER => "Never".into(),
+        1 => "1 minute".into(),
+        60 => "1 hour".into(),
+        m if m % 60 == 0 => format!("{} hours", m / 60),
+        m => format!("{m} minutes"),
+    }
+}
+
+/// The sentence the page uses wherever it says when a wallet locks itself.
+pub fn auto_lock_sentence(minutes: u32) -> String {
+    if minutes == AUTO_LOCK_NEVER {
+        "It never locks itself: until you lock it or quit, anyone at this computer can spend from it."
+            .into()
+    } else {
+        format!(
+            "It locks itself after {} without input.",
+            auto_lock_label(minutes)
+        )
+    }
+}
 
 /// The choices of the time between two looks for an update, in minutes; 0
 /// turns automatic looks off. 15 is the default and the shortest: a user can
@@ -92,6 +129,9 @@ impl Default for MiningSettings {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    /// [`SETTINGS_VERSION`] once loaded; 0 in a file of 1.0.1 or earlier.
+    #[serde(default)]
+    pub version: u32,
     pub dna_mode: DnaMode,
     /// Nodes the wallet reads from in Light DNA mode (`http://host:port` or
     /// `https://host`). The first one that answers is used.
@@ -114,7 +154,9 @@ pub struct Settings {
     /// Minutes between two looks for an update (one of
     /// [`UPDATE_CHECK_CHOICES`]; 0: no automatic looks).
     pub update_check_minutes: u32,
-    /// Minutes without input after which the wallet locks itself.
+    /// Minutes without input after which a wallet locks itself (one of
+    /// [`AUTO_LOCK_CHOICES`]; [`AUTO_LOCK_NEVER`]: never). Every unlocked
+    /// wallet counts on its own.
     pub auto_lock_minutes: u32,
     /// Seconds one signature took on this computer, measured (0 until one
     /// was made).
@@ -124,6 +166,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            version: SETTINGS_VERSION,
             dna_mode: DnaMode::Full,
             light_nodes: Vec::new(),
             first_run_done: false,
@@ -133,13 +176,20 @@ impl Default for Settings {
             mining: MiningSettings::default(),
             auto_update: true,
             update_check_minutes: 15,
-            auto_lock_minutes: 15,
+            auto_lock_minutes: AUTO_LOCK_DEFAULT,
             measured_sign_secs: 0.0,
         }
     }
 }
 
 impl Settings {
+    /// The time without input after which a wallet locks itself; `None`
+    /// when it never does.
+    pub fn auto_lock(&self) -> Option<std::time::Duration> {
+        (self.auto_lock_minutes != AUTO_LOCK_NEVER)
+            .then(|| std::time::Duration::from_secs(u64::from(self.auto_lock_minutes) * 60))
+    }
+
     /// The time between two automatic looks for an update; `None` when they
     /// are off.
     pub fn update_interval(&self) -> Option<std::time::Duration> {
@@ -149,9 +199,15 @@ impl Settings {
 
     /// Brings loaded values into their allowed ranges.
     pub fn sanitize(mut self) -> Self {
-        if !AUTO_LOCK_CHOICES.contains(&self.auto_lock_minutes) {
-            self.auto_lock_minutes = 15;
+        // An old file never meant "never": its 0 was out of range and stood
+        // for the default. Its other values (1 to 60) are choices still.
+        if self.version < 2 && self.auto_lock_minutes == AUTO_LOCK_NEVER {
+            self.auto_lock_minutes = AUTO_LOCK_DEFAULT;
         }
+        if !AUTO_LOCK_CHOICES.contains(&self.auto_lock_minutes) {
+            self.auto_lock_minutes = AUTO_LOCK_DEFAULT;
+        }
+        self.version = SETTINGS_VERSION;
         if !UPDATE_CHECK_CHOICES.contains(&self.update_check_minutes) {
             self.update_check_minutes = 15;
         }
@@ -382,6 +438,97 @@ mod tests {
         assert_eq!(s.light_nodes, ["https://node.example.org"]);
         assert_eq!(s.manual_peers, ["10.0.0.5:42333"]);
         assert_eq!(s.measured_sign_secs, 0.0);
+    }
+
+    #[test]
+    fn auto_lock_offers_hours_and_never_and_old_files_keep_their_meaning() {
+        assert_eq!(
+            AUTO_LOCK_CHOICES,
+            [1, 5, 15, 30, 60, 120, 240, 720, AUTO_LOCK_NEVER]
+        );
+        // A file of 1.0.1 has no version. Its choices stay; its 0 was out of
+        // range and meant the default, never "never".
+        for (old, kept) in [
+            (1, 1),
+            (5, 5),
+            (15, 15),
+            (30, 30),
+            (60, 60),
+            (0, 15),
+            (7, 15),
+        ] {
+            let s: Settings =
+                serde_json::from_str(&format!(r#"{{"auto_lock_minutes":{old}}}"#)).unwrap();
+            assert_eq!(s.version, 0, "an old file has no version");
+            let s = s.sanitize();
+            assert_eq!(s.auto_lock_minutes, kept, "1.0.1 file with {old}");
+            assert_eq!(s.version, SETTINGS_VERSION);
+        }
+        // A file of this version keeps every choice, "never" included.
+        for m in AUTO_LOCK_CHOICES {
+            let s: Settings = serde_json::from_str(&format!(
+                r#"{{"version":{SETTINGS_VERSION},"auto_lock_minutes":{m}}}"#
+            ))
+            .unwrap();
+            assert_eq!(s.sanitize().auto_lock_minutes, m);
+        }
+        for odd in [2, 45, 90, 1440, 100_000] {
+            let s: Settings = serde_json::from_str(&format!(
+                r#"{{"version":{SETTINGS_VERSION},"auto_lock_minutes":{odd}}}"#
+            ))
+            .unwrap();
+            assert_eq!(s.sanitize().auto_lock_minutes, AUTO_LOCK_DEFAULT, "{odd}");
+        }
+        // Saved and loaded again, "never" stays "never".
+        let dir = tempfile::tempdir().unwrap();
+        let never = Settings {
+            auto_lock_minutes: AUTO_LOCK_NEVER,
+            ..Settings::default()
+        };
+        save(dir.path(), &never).unwrap();
+        let back = load(dir.path());
+        assert_eq!(back.auto_lock_minutes, AUTO_LOCK_NEVER);
+        assert_eq!(back.auto_lock(), None);
+        assert_eq!(
+            Settings::default().auto_lock(),
+            Some(std::time::Duration::from_secs(15 * 60))
+        );
+    }
+
+    #[test]
+    fn auto_lock_reads_well_in_minutes_hours_and_never() {
+        let words: Vec<String> = AUTO_LOCK_CHOICES
+            .iter()
+            .map(|m| auto_lock_label(*m))
+            .collect();
+        assert_eq!(
+            words,
+            [
+                "1 minute",
+                "5 minutes",
+                "15 minutes",
+                "30 minutes",
+                "1 hour",
+                "2 hours",
+                "4 hours",
+                "12 hours",
+                "Never"
+            ]
+        );
+        assert_eq!(
+            auto_lock_sentence(1),
+            "It locks itself after 1 minute without input."
+        );
+        assert_eq!(
+            auto_lock_sentence(720),
+            "It locks itself after 12 hours without input."
+        );
+        let never = auto_lock_sentence(AUTO_LOCK_NEVER);
+        assert!(never.starts_with("It never locks itself"), "{never}");
+        assert!(
+            never.contains("anyone at this computer can spend"),
+            "{never}"
+        );
     }
 
     #[test]

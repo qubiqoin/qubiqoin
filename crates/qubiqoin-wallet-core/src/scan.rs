@@ -602,7 +602,42 @@ impl Wallet {
                 }
             }
         }
+        self.conflict_descendants();
         (found, spent)
+    }
+
+    /// An unconfirmed transaction of the wallet that spends change of one
+    /// that can never be confirmed can never be confirmed either. It is
+    /// marked conflicted at the same height, so that undoing that block
+    /// makes both unconfirmed again.
+    fn conflict_descendants(&mut self) {
+        loop {
+            let conflicted: Vec<(Hash32, u64)> = self
+                .state
+                .pending
+                .iter()
+                .filter_map(|p| match p.status {
+                    PendingStatus::Conflicted { height } => Some((p.txid, height)),
+                    _ => None,
+                })
+                .collect();
+            let mut changed = false;
+            for p in self.state.pending.iter_mut() {
+                if p.status != PendingStatus::Broadcast {
+                    continue;
+                }
+                if let Some((_, height)) = conflicted
+                    .iter()
+                    .find(|(id, _)| p.tx.inputs.iter().any(|i| i.txid == *id))
+                {
+                    p.status = PendingStatus::Conflicted { height: *height };
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
     }
 
     /// Housekeeping at the end of a sync.

@@ -3728,6 +3728,7 @@ dependencies = [
  "blake3",
  "cudarc",
  "hex",
+ "libloading 0.9.0",
  "num_cpus",
  "opencl3",
  "parking_lot",
@@ -3736,6 +3737,15 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "qubiqoin-recycle"
+version = "1.0.1"
+dependencies = [
+ "tempfile",
+ "trash",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3818,6 +3828,7 @@ dependencies = [
  "qubiqoin-client",
  "qubiqoin-core",
  "qubiqoin-crypto",
+ "qubiqoin-recycle",
  "qubiqoin-update",
  "qubiqoin-wallet-core",
  "rand 0.8.8",
@@ -5286,6 +5297,22 @@ dependencies = [
  "tracing",
  "tracing-core",
  "tracing-log",
+]
+
+[[package]]
+name = "trash"
+version = "5.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7363f9516b65bd2e855f4e6c3338b1a98efc2773c25349c958908897e1170ded"
+dependencies = [
+ "log",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "once_cell",
+ "percent-encoding",
+ "scopeguard",
+ "windows",
+ "windows-core",
 ]
 
 [[package]]

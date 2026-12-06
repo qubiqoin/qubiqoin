@@ -20,6 +20,8 @@ mod restore;
 mod scanning;
 #[path = "wallet_parts/sending.rs"]
 mod sending;
+#[path = "wallet_parts/unconfirmed.rs"]
+mod unconfirmed;
 
 use qubiqoin_core::Hash32;
 use qubiqoin_core::sighash::SighashCache;
