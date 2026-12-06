@@ -1,3 +1,9 @@
+qubiqoin (1.0.2) unstable; urgency=medium
+
+  * Release 1.0.2: Sending: the balance no longer drops to zero while a payment confirms. The wallet's own change counts at once (shown as confirming) and can pay the next payment, so several payments in a row work before the next block.
+
+ -- QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>  Sun, 06 Dec 2026 01:53:15 +0000
+
 qubiqoin (1.0.1) unstable; urgency=medium
 
   * Release 1.0.1: Installer: choose the installation folder with a Browse button; folders that cannot work (system folders, the wallet's data folder, folders without write access) are refused with the reason. Updates and the uninstaller follow the chosen folder.
