@@ -1,3 +1,9 @@
+qubiqoin (1.2.1) unstable; urgency=medium
+
+  * Show incoming payments and improve wallet synchronization
+
+ -- QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>  Sun, 13 Dec 2026 22:32:59 +0000
+
 qubiqoin (1.2.0) unstable; urgency=medium
 
   * Verify light client tip agreement and retry rate-limited bulk reads
