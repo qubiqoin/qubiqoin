@@ -317,6 +317,22 @@ span.pm-flag { font-size:17px; line-height:1.1; align-self:center; vertical-alig
 .timeline time { display:block; color:var(--text-secondary); font:12px/1.6 var(--font-mono); margin-top:3px; }
 
 /* Talks */
+body[data-page="talks"] { display:flex; flex-direction:column; height:100vh; height:100dvh; min-height:0; overflow:hidden; }
+[data-page="talks"] .site-head { flex:none; width:100%; top:0; margin:0; border:0; border-bottom:1px solid var(--line); border-radius:0; box-shadow:none; }
+[data-page="talks"] .site-head-in { max-width:none; width:100%; padding-inline:clamp(16px,3.5vw,68px); }
+[data-page="talks"] #main { flex:1; min-height:0; }
+#roomHost { height:100%; min-height:0; }
+[data-page="talks"] .site-foot { display:none; }
+[data-page="talks"] .talk-founder { border-top:1px solid var(--line); padding-top:16px; }
+[data-page="talks"] .talk-read,[data-page="talks"] .talk-compose { padding-bottom:max(14px,env(safe-area-inset-bottom)); }
+[data-page="talks"] .talk-members summary { color:var(--text-secondary); }
+@media(max-width:639px) {
+  [data-page="talks"] .site-head-in { padding-inline:14px 8px; }
+}
+@media(max-height:480px) {
+  [data-page="talks"] .site-head { display:none; }
+  [data-page="talks"] .talk-head { padding-block:6px; }
+}
 #authFields { border:0; padding:0; margin:0; min-width:0; }
 .switch-row { display:flex; padding:4px; background:var(--bg-inset); border-radius:12px; }
 .switch-row button { flex:1; border:none; color:var(--text-secondary); background:transparent; }

@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/qubiqoin/qubiqoin/releases/latest"><img alt="Stable 1.1.1" src="https://img.shields.io/badge/stable-1.1.1-077e78?style=flat-square"></a>
+  <a href="https://github.com/qubiqoin/qubiqoin/releases/latest"><img alt="Stable 1.1.2" src="https://img.shields.io/badge/stable-1.1.2-077e78?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-096c75?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-0b1222?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -27,7 +27,7 @@
 
 **Post-quantum money. Built on qubits.**
 
-[Download 1.1.1](https://qubiqoin.org/download/) · [Update your wallet](https://qubiqoin.org/docs/visual-guides/updates/) · [Chrome](https://qubiqoin.org/chrome/) · [21 illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Developer Center](https://qubiqoin.org/developers/)
+[Download 1.1.2](https://qubiqoin.org/download/) · [Update your wallet](https://qubiqoin.org/docs/visual-guides/updates/) · [Chrome](https://qubiqoin.org/chrome/) · [21 illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Developer Center](https://qubiqoin.org/developers/)
 
 **QUBIQOIN (QBQ) is a mineable, transparent, post-quantum cryptocurrency with
 its own network, the QUBIQOIN Network.** Every spend must carry two
@@ -43,15 +43,15 @@ ledger is public: amounts and addresses are visible to everyone.
 > **Status: mainnet launched on 2026-12-05 16:42 UTC.** Genesis block `35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d`, anchored to Bitcoin block 978903 (`00000000000000000000f64a8cb7cd7e138008a84e5fcaa2dfbbe04d28d3526c`). Release [v1.0.0](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.0.0). Release key fingerprint `1de4acaa6d0d2c0021239f66c3c65b699470834459faf6b05b3ed4a7e5040009`, root key fingerprint `ac231b944eeeb45f7aa67b7f74c8b4c94fa7fd97b5f4dde700950d025fc06f94`.
 > QUBIQOIN is **internally reviewed, not independently audited**.
 
-## Wallet 1.1.1
+## Wallet 1.1.2
 
-One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.1.1.md) before moving funds.
+One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.1.2.md) before moving funds.
 
-[Stable release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.1.1) · [Wallet guide](docs/wallet-guide.md) · [Release verification](https://qubiqoin.org/docs/releases/verify-a-download/) · [Design and downloads](https://qubiqoin.com/brand/)
+[Stable release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.1.2) · [Wallet guide](docs/wallet-guide.md) · [Release verification](https://qubiqoin.org/docs/releases/verify-a-download/) · [Design and downloads](https://qubiqoin.com/brand/)
 
 ![Wallet overview on a private test network](docs/images/wallet-overview.png)
 
-**Upgrading from 1.0.2 or 1.1.0 on Windows?** Open **Settings → Updates → Check now**. With automatic updates enabled, a Setup installation checks the signed mainnet manifest, verifies the new installer and waits for the wallet to be idle. Portable installations and Chrome require a manual update. Keep your wallet backup offline. An update never asks for recovery words.
+**Upgrading from 1.0.2, 1.1.0 or 1.1.1 on Windows?** Open **Settings → Updates → Check now**. With automatic updates enabled, a Setup installation checks the signed mainnet manifest, verifies the new installer and waits for the wallet to be idle. Portable installations require a manual update. The separately distributed [Chrome wallet 1.1.1](https://github.com/qubiqoin/qubiqoin/releases/download/v1.1.1/qubiqoin-chrome-1.1.1.zip) is unchanged. Verify its [published checksum](https://qubiqoin.org/chrome/) before installing. Keep your wallet backup offline. An update never asks for recovery words.
 
 ### Bitcoin on desktop
 
@@ -59,9 +59,11 @@ Open **Bitcoin → Add Bitcoin** to display the address and QR code after confir
 
 ### Talks and founder moderation
 
-Open [Talks](https://qubiqoin.com/talks/) from the top navigation on desktop or mobile. The same six channels appear in the wallet. Readers can search recent posts. A separate website account unlocks replies and reactions. A three-minute linking code connects a desktop session. Registration, rate limits and duplicate filters run on the service.
+Open [Talks](https://qubiqoin.com/talks/) for one full-screen conversation shared by the website and desktop wallet. Anyone can read earlier messages and search loaded posts with **Find**. Register on the website to post, reply and react. To write from the desktop, choose **Link wallet** on the website and enter the one-time code in **Talks** within three minutes.
 
-The reserved founder signs in with a password and a two-minute single-use code. Moderation is available only in that elevated browser session. The dashboard lists members, post counts, mutes, bans and recent actions. [Operator guide](deploy/talks/README.md#founder-and-moderation).
+The [moderation dashboard](https://qubiqoin.com/talks/#moderation) requires the reserved founder account, its password and a single-use code valid for two minutes. The authorized browser session lasts one hour. A linked wallet cannot moderate. See the [operator guide](deploy/talks/README.md#founder-and-moderation) for setup, sign-in and recovery.
+
+[Desktop conversation](docs/images/wallet-talks.png) · [Phone layout](docs/images/site-talks-mobile.png) · [Founder panel](https://qubiqoin.com/talks/#moderation)
 
 ![Moderation dashboard with sample accounts on an isolated server](docs/images/site-moderation.png)
 
@@ -79,7 +81,7 @@ The reserved founder signs in with a password and a two-minute single-use code. 
 | [Chrome](integrations/chrome/README.md) | Create, back up or restore a local QBQ wallet, receive funds and sign ordinary payments from the first address. Public watching and temporary read-only desktop pairing are separate options. |
 | [Q-ID](https://qubiqoin.com/q-id/) | Create a PNG with the name, public payment address, network and QR code. Look the name up again before sending. |
 | [Network](https://qubiqoin.com/network/) | Explore country totals, Windows-compatible flags and live activity from one observer. The wallet also has its own node view. |
-| [Talks](https://qubiqoin.com/talks/) and [News](https://qubiqoin.com/news/) | Read six public channels, reply, react and link the desktop. The founder can pin or remove posts and mute or ban accounts. [Access and moderation](deploy/talks/README.md#founder-and-moderation). |
+| [Talks](https://qubiqoin.com/talks/) and [News](https://qubiqoin.com/news/) | Join the public conversation, reply to a post, react or link the desktop. The founder can pin or remove posts and mute or ban accounts. [Access and moderation](deploy/talks/README.md#founder-and-moderation). |
 | [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) | Set up a wallet, review a transaction, adjust sounds and inspect local data through a read-only console. |
 
 ### What the seven-week lock means
@@ -104,7 +106,7 @@ QBQ is locked until **day 49 from the agreed listing time**, even after cancella
 
 ## Contents
 
-- [Wallet 1.1.1](#wallet-111)
+- [Wallet 1.1.2](#wallet-112)
 - [Illustrated guides](#illustrated-guides)
 
 - [What is in this repository](#what-is-in-this-repository)
@@ -179,7 +181,7 @@ All images were captured from the new interfaces. The desktop uses disposable pr
     <td width="50%"><a href="docs/images/site-chrome.png"><img src="docs/images/site-chrome.png" alt="Install Chrome"></a><br><sub><b>Install Chrome</b> · Set up a wallet, verify the ZIP and back up your words.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/site-talks.png"><img src="docs/images/site-talks.png" alt="Talks"></a><br><sub><b>Talks</b> · Public channels, replies, reactions and member controls.</sub></td>
+    <td width="50%"><a href="docs/images/site-talks.png"><img src="docs/images/site-talks.png" alt="Talks"></a><br><sub><b>Talks</b> · One full-screen chat with replies and reactions.</sub></td>
     <td width="50%"><a href="docs/images/site-news.png"><img src="docs/images/site-news.png" alt="News"></a><br><sub><b>News</b> · Announcements and release notes.</sub></td>
   </tr>
   <tr>
@@ -420,6 +422,8 @@ object format; a recent Git is required to clone it.
 - [Wallet and Chrome guide](docs/wallet-guide.md) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/)
 - [Swap contracts, verification and refunds](docs/spec/echange-protocol.md) · [Reference price specification](docs/spec/echange-price.md)
 - [Talks installation and moderation](deploy/talks/README.md) · [Chrome build and privacy](integrations/chrome/README.md)
+
+The [Chrome 1.1.1 source](https://github.com/qubiqoin/qubiqoin/tree/v1.1.1/integrations/chrome) is tagged separately. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
 
 | Topic | Document |
 |---|---|

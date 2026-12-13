@@ -5,6 +5,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { talksServer } from './api.mjs';
 import { Store, credential } from './store.mjs';
@@ -73,7 +74,7 @@ test('auth, no secrets in responses, Unicode public messages, logout and session
   const text = 'Hello everyone 🎉';
   const message = await call('messages', { text }, auth);
   assert.equal(message.status, 201);
-  assert.deepEqual({ ...message.body.message, createdAt: null }, { id: 1, text, ...user, createdAt: null, channel:'general', replyTo:null, reactions:{}, pinned:false });
+  assert.deepEqual({ ...message.body.message, createdAt: null }, { id: 1, text, ...user, createdAt: null, replyTo:null, reactions:{}, pinned:false });
   assert.ok(Date.parse(message.body.message.createdAt));
   assert.deepEqual((await call('messages')).body.messages, [message.body.message]);
   const rotated = await call('login', login, auth);
@@ -207,7 +208,7 @@ test('operator-only founder activation, durability, capped feed, moderation, no 
   reopened.close();
 });
 
-test('channel isolation, expiry, anti-spam, revocation and founder-only moderation',async t=>{
+test('one public conversation, expiry, anti-spam, revocation and founder-only moderation',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'qbq-admin-'));
   const file=join(dir,'room.db');
   const {call,advance}=await app(t,file);
@@ -232,7 +233,7 @@ test('channel isolation, expiry, anti-spam, revocation and founder-only moderati
   const post=(text,channel='mining',replyTo=null,auth=member)=>call('messages',{text,channel,replyTo},auth);
   const message=(await post('Mining update')).body.message;
   assert.equal((await post('Mining  UPDATE','help')).status,429);
-  assert.equal((await post('reply','help',message.id)).status,400);
+  assert.equal((await post('reply','help',message.id)).status,201);
   advance(6);
   assert.equal((await post('news','announcements')).status,403);
   assert.equal((await post('FDR-'+'b'.repeat(32))).status,400);
@@ -244,7 +245,16 @@ test('channel isolation, expiry, anti-spam, revocation and founder-only moderati
   const room=(await call('messages?channel=mining')).body;
   assert.equal(room.messages[0].pinned,true);
   assert.deepEqual(room.messages[0].reactions,{'👍':1});
-  assert.equal((await call('messages')).body.messages.length,0);
+  assert.equal(room.messages.length,4);
+  assert.deepEqual(room,(await call('messages')).body);
+  assert.equal(room.online,2);
+  assert.deepEqual(room.pinned,room.messages[0]);
+  assert.equal((await call('moderate',{id:reply.body.message.id,action:'pin'},member)).status,403);
+  assert.equal((await call('moderate',{id:reply.body.message.id,action:'pin'},manager)).status,200);
+  const repinned=(await call('messages?channel=general')).body;
+  assert.deepEqual(repinned.messages.filter(m=>m.pinned).map(m=>m.id),[reply.body.message.id]);
+  assert.equal((await call('moderate',{id:reply.body.message.id,action:'unpin'},manager)).status,200);
+  assert.equal((await call('messages')).body.pinned,null);
   assert.equal((await call('moderate',{id:message.id,action:'remove'},manager)).status,200);
   assert.equal((await call('messages?channel=mining')).body.messages[0].replyTo,null);
   advance(6);
@@ -267,4 +277,100 @@ test('channel isolation, expiry, anti-spam, revocation and founder-only moderati
   assert.equal((await call('admin',undefined,manager)).status,403);
   const stale=operator.founderCode();
   assert.equal((await call('login',{username,password,founderCode:stale})).status,401);
+});
+
+test('history keeps legacy posts, replies and reactions while resolving old pins without gaps', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'qbq-history-'));
+  const path = join(dir, 'talks.db');
+  // Populate the old schema exactly as a multi-room installation would.
+  new Store(path).close();
+  const db = new DatabaseSync(path);
+  const now = Date.now();
+  const aliases = ['general','mining','exchange','developers','help','announcements'];
+  const insert = db.prepare("INSERT INTO messages(username,text,created,channel,pinned,reply_to) VALUES ('zarazi',?,?,?,?,?)");
+  for (let id=1; id<=123; id++) {
+    insert.run('Message '+id, now, aliases[id%aliases.length], Number(id===1 || id===54), id===73 ? 1 : null);
+  }
+  db.prepare("INSERT INTO reactions VALUES(1,'zarazi','🔥')").run();
+  db.prepare("INSERT INTO audit(action,target,created) VALUES('pin','54',?),('pin','1',?)").run(now,now);
+  db.close();
+  const { call, advance } = await app(t, path);
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const first = (await call('messages')).body;
+  assert.equal(first.pinned.id, 1);
+  assert.deepEqual(first.pinned.reactions, {'🔥':1});
+  assert.equal(first.messages.length, 51);
+  assert.equal(first.nextBefore, 74);
+  for (const alias of aliases) {
+    assert.deepEqual((await call('messages?channel='+alias)).body, first);
+  }
+  const second = (await call('messages?before='+first.nextBefore)).body;
+  assert.equal(second.nextBefore,24);
+  assert.equal(second.messages.at(-1).replyTo,1);
+  assert.deepEqual(second.pinned, first.pinned);
+  assert.ok(second.messages.every(m=>!m.pinned));
+  const third = (await call('messages?channel=general&before='+second.nextBefore)).body;
+  assert.equal(third.nextBefore,null);
+  const all = [...third.messages,...second.messages,...first.messages.slice(1)];
+  assert.deepEqual(all.map(m=>m.id), Array.from({length:123},(_,i)=>i+1));
+  assert.deepEqual(all.filter(m=>m.pinned),[first.pinned]);
+  assert.ok(all.every(m=>!Object.hasOwn(m,'channel')));
+  const check = new DatabaseSync(path, {readOnly:true});
+  assert.equal(check.prepare('SELECT count(distinct channel) n FROM messages').get().n,6);
+  assert.equal(check.prepare('SELECT count(*) n FROM messages').get().n,123);
+  check.close();
+  for (const before of ['0','-1','1e2','01','1.2','9007199254740992','']) {
+    assert.equal((await call('messages?before='+before)).status,400);
+  }
+  assert.equal((await call('messages?before=1&before=2')).status,404);
+  assert.equal((await call('messages?channel=unknown')).status,400);
+  advance(30*86400);
+  assert.deepEqual((await call('messages')).body,{messages:[],members:[],online:0,nextBefore:null,pinned:null});
+});
+
+test('modern and 1.1.1 wallet clients share the same replies, reactions and anti-spam budget', async t => {
+  const { call, advance } = await app(t);
+  const { cookie } = await call('register',{username:'orbit', password:randomUUID()});
+  const { code } = (await call('code',{}, {cookie})).body;
+  const { token } = (await call('pair',{code},{native:true})).body;
+  const native = {native:true,token};
+  const wallet = await call('messages',{channel:'general',text:'First wallet post',replyTo:null},native);
+  assert.equal(wallet.status,201);
+  const reply = await call('messages',{text:'Reply from web',replyTo:wallet.body.message.id},{cookie});
+  assert.equal(reply.status,201);
+  const again = await call('messages',{text:'FIRST\u200b wallet... post!!',channel:'developers'},native);
+  assert.equal(again.status,429);
+  assert.equal((await call('messages',{text:'Slow down'},{cookie})).status,429);
+  advance(6);
+  assert.equal((await call('messages',{text:'\u200b\ufe0f'},native)).status,400);
+  assert.equal((await call('messages',{text:'Reply to missing',replyTo:1000},native)).status,400);
+  assert.equal((await call('messages',{text:'New wallet message'},native)).status,201);
+  assert.equal((await call('react',{id:reply.body.message.id,emoji:'🎉'},native)).status,200);
+  const current = (await call('messages')).body;
+  assert.deepEqual(current,(await call('messages?channel=general')).body);
+  assert.equal(current.messages.length,3);
+  assert.equal(current.messages[1].replyTo,wallet.body.message.id);
+  assert.deepEqual(current.messages[1].reactions,{'🎉':1});
+  assert.equal((await call('moderate',{action:'pin',id:1},native)).status,403);
+});
+
+test('rolling duplicate and burst limits persist across restarts', async t => {
+  const dir = mkdtempSync(join(tmpdir(),'qbq-burst-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const path = join(dir,'talks.db');
+  let now = Date.now();
+  const initial = new Store(path,()=>now);
+  await initial.authenticate('reader',randomUUID(),true);
+  initial.post('reader','Welcome to Talks');
+  initial.post('reader','Here is my question','developers');
+  initial.post('reader','What does this mean?','help');
+  initial.close();
+  const reopened = new Store(path,()=>now);
+  try {
+    assert.throws(()=>reopened.post('reader','Another one','mining'),{status:429});
+    now+=5000;
+    assert.throws(()=>reopened.post('reader','WELCOME to TALKS!!!'),{status:429});
+    now+=55000;
+    assert.equal(reopened.post('reader','Welcome to Talks').id,4);
+  } finally { reopened.close(); }
 });

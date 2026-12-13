@@ -12,7 +12,7 @@ PAGES = [
     ("send", "Send QBQ", "Review and send QBQ", "Read the fee, change and recipient on a payment review. Reconcile every qubit before you sign and locate the result in History."),
     ("qid", "Q-ID cards", "Register a Q-ID and share its card", "See how a commitment becomes a name, which details appear on a payment card and how to verify the current address before paying."),
     ("chrome", "Chrome", "Create and use a Chrome wallet", "Verify the extension, create an encrypted wallet, back up your words and sign a payment. Learn how read-only desktop pairing works."),
-    ("talks", "Talks", "Join Talks and link your wallet", "Create a separate website account, use a single-use code to link the desktop chat and disconnect without disclosing wallet secrets."),
+    ("talks", "Talks", "Join Talks and link your wallet", "Join one full-screen conversation on the website and desktop. Connect with a single-use code, reply to a post and disconnect safely."),
     ("privacy", "Data sharing", "Where your wallet data goes", "Compare what stays on your computer with what the public explorer, a remote node and the Talks service can learn from your requests."),
     ("console", "Console", "Check a wallet from the console", "Diagnose a missing transaction with read-only wallet commands. Compare height, network and history before taking any further action."),
     ("map", "Network map", "Read the live DNA Map", "Compare connected and observed nodes. Understand country totals, overlapping marks, missing locations and what each pulse means."),
@@ -163,7 +163,7 @@ def card():
 
 FLOWS = {
     "index": [("Choose a network","Mainnet or Devnet"),("Inspect the destination","Address or Q-ID"),("Approve on desktop","Review amount and fee"),("Follow the payment","Block confirmations")],
-    "updates": [("Check release sources","Wallet 1.0.2"),("Verify manifest","Signature + sequence"),("Verify Windows setup","Size + two hashes"),("Install when idle","Wallet 1.1.1")],
+    "updates": [("Check release sources","Wallet 1.1.1"),("Verify manifest","Signature + sequence"),("Verify Windows setup","Size + two hashes"),("Install when idle","Wallet 1.1.2")],
     "backup": [("Wallet file","Password protected"),("Recovery words","Offline copy"),("Contract records","Private backup"),("Restore and verify","Address + history")],
     "receive": [("Block 8,410","1 confirmation"),("Block 8,411","2 confirmations"),("Block 8,412","3 confirmations")],
     "send": [("Input","3.00000000 QBQ"),("To recipient","2.50000000 QBQ"),("Network fee","0.00040000 QBQ"),("Back to you","0.49960000 QBQ")],

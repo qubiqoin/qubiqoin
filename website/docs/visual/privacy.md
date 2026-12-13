@@ -17,7 +17,7 @@ DNA is what QUBIQOIN Network calls a node. A Full DNA on your computer checks th
 | Check History through your local Full DNA | Local wallet queries stay on your computer. Direct network peers can still see the node’s IP address and connection times. |
 | Open a paired Chrome tab | Someone with access to that tab can read wallet information, including labels and balances, for the duration of the grant. |
 | Send a Q-ID card | A recipient can copy the address, inspect its history and forward the image. The QR code contains the address. |
-| Write in Talks | The room publishes your username, message and time. The service uses your IP address for abuse controls. |
+| Write in Talks | Everyone in the public chat can see your username, message and posting time. The service uses your IP address for abuse controls. |
 
 ## Check an invoice privately on your computer
 
@@ -29,7 +29,7 @@ Opening a public explorer link from the wallet sends a separate lookup to that s
 
 ## Share a useful support report
 
-For a map problem, try “Windows, wallet 1.1.1, Network map. The country list is empty but the block height is increasing.” That gives someone enough information to start checking the observer and its country data. There is no reason to include a payment address, pairing code, wallet file or screenshot of your console.
+For a map problem, try “Windows, wallet 1.1.2, Network map. The country list is empty but the block height is increasing.” That gives someone enough information to start checking the observer and its country data. There is no reason to include a payment address, pairing code, wallet file or screenshot of your console.
 
 Before attaching an image, check its edges for account names, notifications and other tabs. Remove QR codes as well as address text. A readable QR code can expose the same information as the text you covered.
 

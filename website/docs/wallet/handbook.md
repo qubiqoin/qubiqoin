@@ -1,6 +1,6 @@
 # Desktop wallet handbook
 
-The desktop wallet keeps the keys on your computer. The [signed downloads]({{org}}/download/) page identifies the stable build. The Exchange tools in version 1.1.1 use private test networks only.
+The desktop wallet keeps the keys on your computer. The [signed downloads]({{org}}/download/) page identifies the stable build. The Exchange tools in version 1.1.2 use private test networks only.
 
 ## Install and back up
 
@@ -55,9 +55,9 @@ Keep a separate backup for the Bitcoin Core regtest wallet. The [reference price
 
 ## Talks and News
 
-Register on [Talks]({{com}}/talks/) with a fresh password. Use Link wallet and enter the single-use code in the desktop wallet’s Talks view within three minutes. Signing out on the website ends that session and its linked wallet access. Posts are public. Support will never ask for a recovery phrase or linking code.
+Open **Talks** in the desktop wallet or visit [Talks]({{com}}/talks/) to read the same full-screen public chat. To post, reply or react, register on the website with a unique password. Choose **Link wallet** and enter the single-use code in the wallet’s **Talks** view within three minutes. Signing out on the website ends that session and its linked wallet access. Never post a recovery phrase or linking code.
 
-Read [News]({{com}}/news/) for updates. Check the signed manifest before installing stable software. Registered users can post in the public channels. Announcements are reserved for the founder.
+Read [News]({{com}}/news/) for release announcements. Check the signed manifest before installing stable software. See the [Talks guide]({{doc:visual-talks}}) for replies, moderation and account security.
 
 ## Console and preferences
 

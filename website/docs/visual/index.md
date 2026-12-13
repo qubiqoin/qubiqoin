@@ -20,7 +20,7 @@ Start with a task. Each picture uses a worked example, and the controls on the c
 ## Connect a second screen
 
 - [Chrome]({{doc:visual-chrome}}) can create an encrypted QBQ wallet, sign a payment or display a read-only desktop session.
-- [Talks]({{doc:visual-talks}}) uses a separate account and a short-lived linking code.
+- [Talks]({{doc:visual-talks}}) opens a single public chat on the website and desktop. A short-lived code links your separate Talks account.
 - [Data sharing]({{doc:visual-privacy}}) compares what a public API, a peer and a local wallet can see.
 
 ## Explore the network

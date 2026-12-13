@@ -1,80 +1,79 @@
-<div class="wrap">
-  <header class="page-head">
-    <p class="eyebrow">{{ic:people}}Community</p>
-    <h1 class="t-h1">Talks</h1>
-    <p class="t-lead">Anyone can read these public channels. Sign in to post or <a href="{{org}}/docs/visual-guides/talks/">link your desktop wallet</a>.</p>
-  </header>
-  <div class="talks-shell section tight">
-    <div id="roomHost">
-      <noscript>Enable JavaScript to load Talks and sign in.</noscript>
-    </div>
-    <aside class="stack">
-      <section class="glass pad stack">
-        <h2 class="t-h3" id="accountTitle">Talks account</h2>
-        <form id="talksAuth" method="post" class="stack">
-          <fieldset disabled id="authFields" class="stack">
-            <legend class="sr-only">Talks credentials</legend>
-            <div class="switch-row">
-              <button id="signInMode" type="button" class="btn" aria-pressed="true">Sign in</button>
-              <button id="registerMode" type="button" class="btn" aria-pressed="false">Register</button>
-            </div>
-            <label class="field" for="talksName">Username
-              <input type="text" id="talksName" required minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" autocapitalize="off" autocomplete="username" spellcheck="false" placeholder="Letters, digits or _">
-            </label>
-            <label class="field" for="talksPassword">Talks password
-              <input type="password" id="talksPassword" required minlength="15" maxlength="128" autocomplete="current-password" placeholder="At least 15 characters">
-            </label>
-            <label class="field" for="founderCode" id="founderPrompt" hidden>Founder code
-              <input type="password" id="founderCode" disabled maxlength="36" autocomplete="one-time-code" placeholder="One-time code">
-              <span class="t-caption">Use a fresh code within two minutes.</span>
-            </label>
-            <p class="t-caption" id="registrationHint" hidden>Choose a unique password for Talks. Use 3–24 English letters, numbers or underscores for your username. There is no password reset.</p>
-            <button class="btn btn-primary" type="submit" id="authAction">Sign in</button>
-          </fieldset>
-        </form>
-        <div class="stack" id="signedIn" hidden>
-          <p id="accountName" class="mono"></p>
-          <a class="btn" id="adminLink" hidden href="#moderation">Moderation</a>
-          <button type="button" class="btn btn-primary" id="createCode">{{ic:wallet}}Link wallet</button>
-          <div class="stack" id="linkInfo" hidden>
-            <output id="linkCode" class="mono"></output>
-            <p id="linkExpiry" class="t-caption"></p>
-            <p class="t-small">Enter this code only in Talks in your own QUBIQOIN desktop wallet. Anyone with this code could post as you. Never send it in chat.</p>
-            <button type="button" class="btn btn-sm" id="hideCode">Hide code</button>
-          </div>
-          <button type="button" class="btn" id="logout">Sign out and unlink</button>
-        </div>
-        <p class="t-small" id="authError" role="alert"></p>
-        <p class="t-caption">Talks uses a separate password. Sessions last eight hours for members and one hour for the founder. <a href="{{org}}/privacy/#talks">Privacy</a></p>
-      </section>
-      <div class="glass pad stack">
-        <div class="author-row"><span class="portrait"><img width="52" height="52" src="/s/img/zarazi.webp" alt=""></span><div><p class="t-label">Founder</p><a href="/about/#founder">{{founder}}</a></div></div>
-        <p class="t-small">Only the reserved <b>@zarazi</b> account carries the founder badge. Never post wallet passwords, keys, recovery words or pairing codes.</p>
-        <a class="more" href="{{org}}/security/">{{ic:lock}}Report a security issue</a>
+<h1 class="sr-only">Talks · QUBIQOIN community</h1>
+<div id="roomHost">
+  <noscript>Enable JavaScript to read the public conversation and sign in.</noscript>
+</div>
+<dialog id="accountPanel" class="talk-panel" aria-labelledby="accountTitle">
+  <div class="talk-dialog-title">
+    <h2 id="accountTitle">Talks account</h2>
+    <button class="talk-button" type="button" id="closeAccount">Close</button>
+  </div>
+  <p id="founderHint" class="t-small" hidden>Sign in as the founder to manage Talks. Use the one-time code issued for this session.</p>
+  <form id="talksAuth" method="post" class="stack">
+    <fieldset disabled id="authFields" class="stack">
+      <legend class="sr-only">Talks credentials</legend>
+      <div class="switch-row">
+        <button id="signInMode" type="button" class="btn" aria-pressed="true">Sign in</button>
+        <button id="registerMode" type="button" class="btn" aria-pressed="false">Register</button>
       </div>
+      <label class="field" for="talksName">Username
+        <input type="text" id="talksName" required minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" autocapitalize="off" autocomplete="username" spellcheck="false" placeholder="Letters, digits or _">
+      </label>
+      <label class="field" for="talksPassword">Talks password
+        <input type="password" id="talksPassword" required minlength="15" maxlength="128" autocomplete="current-password" placeholder="At least 15 characters">
+      </label>
+      <label class="field" for="founderCode" id="founderPrompt" hidden>Founder code
+        <input type="password" id="founderCode" disabled maxlength="36" autocomplete="one-time-code" placeholder="One-time code">
+        <span class="t-caption">Use a fresh code within two minutes.</span>
+      </label>
+      <p class="t-caption" id="registrationHint" hidden>Choose a unique password for Talks. Use 3–24 English letters, numbers or underscores for your username. There is no password reset.</p>
+      <button class="btn btn-primary" type="submit" id="authAction">Sign in</button>
+    </fieldset>
+  </form>
+  <div class="stack" id="signedIn" hidden>
+    <p id="accountName" class="mono"></p>
+    <a class="btn" id="adminLink" hidden href="#moderation">Moderation</a>
+    <button type="button" class="btn btn-primary" id="createCode">{{ic:wallet}}Link wallet</button>
+    <div class="stack" id="linkInfo" hidden>
+      <output id="linkCode" class="mono"></output>
+      <p id="linkExpiry" class="t-caption"></p>
+      <p class="t-small">Enter this code only in Talks in your own QUBIQOIN desktop wallet. Anyone with this code could post as you. Never send it in chat.</p>
+      <button type="button" class="btn btn-sm" id="hideCode">Hide code</button>
+    </div>
+    <button type="button" class="btn" id="logout">Sign out and unlink</button>
+  </div>
+  <p class="t-small" id="authError" role="alert"></p>
+  <p class="t-caption"><a href="{{org}}/docs/visual-guides/talks/">How to link your desktop wallet</a></p>
+  <p class="t-caption">Talks uses a separate password. Sessions last eight hours for members and one hour for the founder. <a href="{{org}}/privacy/#talks">Privacy</a></p>
+  <div class="stack talk-founder">
+    <div class="author-row"><span class="portrait"><img width="52" height="52" src="/s/img/zarazi.webp" alt=""></span><div><p class="t-label">Founder</p><a href="/about/#founder">{{founder}}</a></div></div>
+    <p class="t-small">Only the reserved <b>@zarazi</b> account carries the founder badge. Never post wallet passwords, keys, recovery words or pairing codes.</p>
+    <a class="more" href="{{org}}/security/">{{ic:lock}}Report a security issue</a>
+  </div>
+</dialog>
+<dialog id="moderation" class="talk-panel" aria-labelledby="moderationTitle">
+  <div class="talk-dialog-title">
+    <h2 id="moderationTitle">Moderation</h2>
+    <button type="button" id="closeModeration" class="talk-button">Back to Talks</button>
+  </div>
+  <p class="talk-caption">Find a member to mute or ban. Use the controls beside a message in Talks to pin or remove it.</p>
+  <form id="adminQuery" class="talk-query">
+    <label for="adminSearch" class="sr-only">Find a member</label>
+    <input id="adminSearch" type="search" maxlength="24" pattern="[a-zA-Z0-9_]{0,24}" placeholder="Find a member" autocomplete="off">
+    <button class="btn" type="submit">Search</button>
+  </form>
+  <p id="adminError" role="alert"></p>
+  <div class="talk-admin-grid">
+    <div>
+      <div id="adminUsers"></div>
+      <div class="talk-query">
+        <button type="button" id="adminPrev" disabled class="talk-button">Previous</button>
+        <span class="talk-caption" id="adminCount" role="status"></span>
+        <button type="button" id="adminNext" disabled class="talk-button">Next</button>
+      </div>
+    </div>
+    <aside>
+      <h3 class="t-h3">Recent actions</h3>
+      <ol id="adminAudit"></ol>
     </aside>
   </div>
-  <section id="moderation" class="section glass pad stack" aria-labelledby="moderationTitle" hidden>
-    <h2 id="moderationTitle" class="t-h2">Moderation</h2>
-    <form id="adminQuery" class="talk-query">
-      <label for="adminSearch" class="sr-only">Find a member</label>
-      <input id="adminSearch" type="search" maxlength="24" pattern="[a-zA-Z0-9_]{0,24}" placeholder="Find a member" autocomplete="off">
-      <button class="btn" type="submit">Search</button>
-    </form>
-    <p id="adminError" role="alert"></p>
-    <div class="talks-shell">
-      <div>
-        <div id="adminUsers"></div>
-        <div class="talk-query">
-          <button type="button" id="adminPrev" disabled class="talk-button">Previous</button>
-          <span class="talk-caption" id="adminCount" role="status"></span>
-          <button type="button" id="adminNext" disabled class="talk-button">Next</button>
-        </div>
-      </div>
-      <aside>
-        <h3 class="t-h3">Recent actions</h3>
-        <ol id="adminAudit"></ol>
-      </aside>
-    </div>
-  </section>
-</div>
+</dialog>

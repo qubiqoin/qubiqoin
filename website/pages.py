@@ -92,7 +92,7 @@ PAGES = [
       "0.7", "weekly", "CollectionPage", "News", "news"),
     P("com", "talks", "/talks/", "com/talks.html",
       "QUBIQOIN Talks | Public Community Chat",
-      "Read the QUBIQOIN community discussion, register a Talks account, post public messages or link your desktop wallet.",
+      "Join the full-screen QUBIQOIN community chat. Read the conversation, search recent posts, reply, react or link your desktop wallet.",
       "0.7", "daily", "WebPage", "Talks", "talks", ["talks.js"]),
     P("com", "about", "/about/", "com/about.html",
       "About QUBIQOIN: Founder, Derivation and Licences",

@@ -107,7 +107,7 @@ export function talksServer({ database, preview = null, now = Date.now }) {
     const [pathname, query] = req.url.split('?', 2);
     const args = new URLSearchParams(query);
     const route = `${req.method} ${pathname.slice(prefix.length)}`;
-    const keys = route === 'GET /admin' ? ['search','offset'] : route === 'GET /messages' ? ['channel'] : [];
+    const keys = route === 'GET /admin' ? ['search','offset'] : route === 'GET /messages' ? ['channel','before'] : [];
     if (req.url.indexOf('?')!==req.url.lastIndexOf('?') ||
         [...args.keys()].some(key=>!keys.includes(key) || args.getAll(key).length!==1)) {
       throw new ApiError(404,'Unknown endpoint.');
@@ -140,7 +140,13 @@ export function talksServer({ database, preview = null, now = Date.now }) {
       auth.sid = sessionCookie(h.cookie, cookie);
     }
 
-    if (route === 'GET /messages') return send(res, 200, db.room(args.get('channel') ?? 'general'));
+    if (route === 'GET /messages') {
+      const raw = args.get('before');
+      if (raw !== null && (!/^[1-9]\d{0,15}$/.test(raw) || !Number.isSafeInteger(Number(raw)))) {
+        throw new ApiError(400, 'Invalid message cursor.');
+      }
+      return send(res, 200, db.room(args.get('channel') ?? 'general', raw === null ? null : Number(raw)));
+    }
     if (route === 'GET /admin') {
       budgets.take('admin:' + client, 40);
       return send(res, 200, db.admin(auth, args.get('search') ?? '', Number(args.get('offset') || 0)));

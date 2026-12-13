@@ -1,10 +1,16 @@
 # QUBIQOIN Talks
 
-Talks is an optional set of six public channels at `https://qubiqoin.com/talks/`.
-The service owns a separate SQLite database. It has no wallet, chain,
-miner, private key or Q-ID access. Posts are public plaintext and can be
-copied by anyone. Anyone may read up to 50 messages in each channel. A single server runs
-the room, and an operator can remove posts or disable users.
+[Talks](https://qubiqoin.com/talks/) is one full-screen public chat shared
+by the website and the desktop wallet. Anyone can read recent and earlier
+messages. A separate Talks account allows posting, replying and reacting.
+One server stores the conversation in SQLite. It has no access to the
+wallet's signing keys, blockchain database, miner or Q-ID. Readers can
+copy messages. Operators can remove posts or disable accounts.
+
+Version 1.1.2 shows retained messages from older versions together in the
+same conversation. Existing accounts, replies and reactions are preserved.
+Operators should back up the SQLite database before upgrading and confirm
+that the oldest available posts, replies and the active pin are visible.
 
 ## Preview and tests
 
@@ -100,46 +106,61 @@ cd /opt/qubiqoin-talks
 runuser -u qubiqoin-talks -- ./node admin.mjs activate-founder < /private/path/founder.secret
 ```
 
-No public registration or reset route can activate that account. No account
-has password recovery. Two additional local commands, run from that same
+No public registration or reset route can activate that account. Members
+have no self-service password reset. Two additional local commands, run from that same
 directory as the service user, moderate abuse. `./node admin.mjs remove ID`
 removes one public post. `./node admin.mjs disable USERNAME` disables an
 account and invalidates its active sessions and linked wallets.
 
 ### Sign in as Zarazi Sokani
 
-On the trusted operator workstation, verify the SSH host key and configure the `qbq-seed1` alias for key-based access. The helper refuses password authentication and unknown host keys. Open [Talks](https://qubiqoin.com/talks/) and choose **Sign in**. Use `zarazi` and your unique Talks password. Run the following from the project root in a private PowerShell terminal.
+On the trusted operator workstation, verify the SSH host key and configure the `qbq-seed1` alias for key-based access. The helper refuses password authentication and unknown host keys.
+
+Open [Talks moderation](https://qubiqoin.com/talks/#moderation). If you have a regular member session, sign out first. Sign in with the reserved username `zarazi` and the founder’s unique Talks password. Generate the second factor from the trusted project checkout in a private PowerShell terminal.
 
 ```powershell
 .\tools\dev\talks-founder.ps1
 ```
 
-Paste the output into **Founder code** within two minutes. Generating a new code cancels the previous one. The server keeps only its digest. Never put a code in a post or use it as a wallet link. Sign out after moderation. Anyone with root access to the origin controls both the application and this recovery mechanism. Restrict SSH keys and protect the workstation and hosting account independently.
+Paste the single-use code into **Founder code** and select **Sign in** within two minutes. Generating a new code cancels the previous one. The server keeps only its digest. Never put a code in a post or use it as a wallet link. Sign out after moderation. Anyone with root access to the origin controls both the application and this recovery mechanism. Restrict SSH keys and protect the workstation and hosting account independently.
 
 If the password is lost, use `.\tools\dev\talks-founder.ps1 -ResetPassword` with Node.js 22.18+ or 24 on the trusted computer. Enter a new password twice at the hidden prompts. The helper pipes a locally computed salted verifier over SSH and invalidates all founder sessions, wallet links and pending codes. Password rotation requires an already activated account. No website endpoint can reset it.
 
-Choose **Moderation** to search by username and review bans, mutes and recent actions. A ban ends all active sessions. A mute blocks messages and reactions for one hour. Use the message controls to pin, unpin or remove a post. The server keeps the audit log for 90 days. The linked wallet cannot use moderation routes.
+Choose **Moderation** to search by username and review bans, mutes and recent actions. A ban ends all active sessions and revokes linked wallets. A mute blocks messages and reactions for one hour. Use the message controls to pin, unpin or remove a post. The server keeps the audit log for up to 90 days. It checks the founder role and the elevated browser session on every moderation request. The URL fragment grants no privileges. The linked wallet cannot use moderation routes.
 
 ## HTTP contract
 
 Every route lives under `/api/talks`. Responses use JSON and `no-store`.
 Errors carry `{error}`. A user contains `{username,founder}`. A message
-contains `{id,username,founder,text,createdAt}` with a UTC ISO timestamp.
+contains `{id,username,founder,text,createdAt,replyTo,reactions,pinned}`
+with a UTC ISO timestamp, optional reply ID and reaction counts by emoji.
 Render user content as text nodes and never auto-link it. Do not display
 the founder badge based on message text.
 
 | Method and path | Request | Success |
 | --- | --- | --- |
-| GET /messages?channel=general | Public, no credentials needed | `{messages,members,online}`, oldest first |
+| GET /messages | Public, optional `before` cursor | `{messages,members,online,nextBefore,pinned}`, oldest first |
 | GET /session | Browser cookie if present | `{user}` or `{user:null}` |
 | POST /register or /login | `{username,password}` and `founderCode` on founder login | `{user}` and fresh browser cookie |
 | POST /code | Browser session and `{}` | `{code,expiresIn:180}` |
 | POST /pair | Native wallet and `{code}` | `{token,user,expiresAt}` |
-| POST /messages | Session or wallet token and `{text,channel,replyTo}` | `{message}` |
+| POST /messages | Session or wallet token and `{text}`, optional `replyTo` ID | `{message}` |
 | POST /react | Session or wallet token and `{id,emoji}` | Toggles reaction |
 | GET /admin?search=&offset=0 | Elevated founder browser session | `{users,total,audit}` |
 | POST /moderate | Founder session, `action` and `username` or message `id` | `{ok:true}` |
 | POST /logout | Session or wallet token and `{}` | `{user:null}` |
+
+Fetch the newest 50 messages with `GET /api/talks/messages`. To request
+earlier history, pass the positive integer `nextBefore` from the response
+as `?before=<id>`. The cursor excludes that ID. Stop when `nextBefore` is
+`null`. The first page may include an older pin in addition to the 50
+messages. Deduplicate by message ID and always use the server's cursor.
+`pinned` is the active message or `null`. The member list reflects the
+returned posts. `online` counts distinct authors in the last five minutes.
+
+New clients omit `channel`. The service accepts recognized legacy values
+as aliases for the same feed. The old announcements write requires founder
+privileges. Public messages contain no channel field.
 
 All POST bodies must be UTF-8 JSON, up to 8 KiB. Browser writes require the
 exact site Origin, same-origin fetch metadata when sent, and `X-QBQ-Talks: 1`.

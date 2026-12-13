@@ -6,11 +6,14 @@ import { promisify } from 'node:util';
 export const founder = 'zarazi';
 export const sessionSeconds = 8 * 60 * 60;
 export const codeSeconds = 180;
-const rooms = ['general', 'exchange', 'developers', 'mining', 'help', 'announcements'];
+// Desktop 1.1.1 still sends one of these values. They are compatibility
+// aliases only. They never partition the public feed, replies or rate limits.
+const legacyAliases = new Set(['general', 'exchange', 'developers', 'mining', 'help', 'announcements']);
+const lifetime = 30 * 86400000;
+const pageSize = 50;
 const reactions = new Set(['👍','❤️','🔥','🎉','👀']);
-function channelOf(ch) {
-  if (!rooms.includes(ch)) throw new ApiError(400, 'Unknown channel.');
-  return ch;
+function checkAlias(ch) {
+  if (!legacyAliases.has(ch)) throw new ApiError(400, 'Invalid conversation.');
 }
 function idOf(id) {
   if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(400, 'Invalid message.');
@@ -67,7 +70,18 @@ function publicUser(name) {
 
 function publicMessage(row) {
   return { id: row.id, ...publicUser(row.username), text: row.text, createdAt: new Date(row.created).toISOString(),
-    channel: row.channel, replyTo: row.reply_to, reactions: {}, pinned: Boolean(row.pinned) };
+    replyTo: row.reply_to, reactions: {}, pinned: Boolean(row.pinned) };
+}
+
+// Ignore invisible padding, compatibility forms, and punctuation inserted
+// into longer repeated posts. Keep short symbol-heavy messages distinct.
+function compact(value) {
+  return value.normalize('NFKC').replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '');
+}
+function fingerprint(value) {
+  const raw = compact(value).toLowerCase().replace(/\s/gu, '');
+  const words = raw.replace(/\p{P}/gu, '');
+  return hash([...words].length >= 8 ? words : raw);
 }
 
 function messageOf(value) {
@@ -77,7 +91,7 @@ function messageOf(value) {
       || /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(text)) {
     throw new ApiError(400, 'Write 1–1,000 characters without control codes.');
   }
-  const checked = text.normalize('NFKC').replace(/\p{Cf}/gu,'').replace(/[。｡]/gu,'.');
+  const checked = compact(text).replace(/[。｡]/gu,'.');
   if (!checked.trim() || /(\S)\1{14}|@(?:everyone|here)\b/iu.test(checked)
       || checked.split('\n').length > 10 || (checked.match(/@\w+/g)||[]).length > 4) {
     throw new ApiError(400, 'Reduce repeated characters, mentions or line breaks.');
@@ -151,9 +165,19 @@ export class Store {
       if (add('sessions','elevated','INTEGER NOT NULL DEFAULT 0')) {
         this.#db.prepare('DELETE FROM sessions WHERE username=?').run(founder);
       }
-      this.#db.exec('CREATE INDEX IF NOT EXISTS msg_room ON messages(channel,id); CREATE INDEX IF NOT EXISTS msg_author ON messages(username,created); CREATE INDEX IF NOT EXISTS msg_thread ON messages(reply_to)');
+      this.#db.exec('CREATE INDEX IF NOT EXISTS msg_pinned ON messages(id) WHERE pinned=1; CREATE INDEX IF NOT EXISTS msg_author ON messages(username,created); CREATE INDEX IF NOT EXISTS msg_thread ON messages(reply_to)');
     });
     this.prune();
+    // Keep the original channel metadata for compatibility and preserve all
+    // posts, reply links and reactions. Resolve multiple surviving pins once
+    // using the founder's most recent pin action, or newest ID for old data.
+    this.#transaction(() => {
+      const latest = this.#db.prepare(
+        "SELECT m.id FROM messages m WHERE pinned=1 ORDER BY " +
+        "(SELECT max(a.id) FROM audit a WHERE a.action='pin' AND a.target=CAST(m.id AS TEXT)) DESC, m.id DESC LIMIT 1"
+      ).get();
+      if (latest) this.#db.prepare('UPDATE messages SET pinned=0 WHERE pinned=1 AND id<>?').run(latest.id);
+    });
   }
 
   #transaction(fn) {
@@ -176,7 +200,7 @@ export class Store {
     this.#db.prepare('DELETE FROM audit WHERE created<=?').run(now - 90 * 86400000);
     this.#db.prepare('DELETE FROM sessions WHERE expires<=?').run(now);
     this.#db.prepare('UPDATE sessions SET code=NULL,code_expires=NULL WHERE code_expires<=?').run(now);
-    this.#db.prepare('DELETE FROM messages WHERE created<=?').run(now - 30 * 86400000);
+    this.#db.prepare('DELETE FROM messages WHERE created<=?').run(now - lifetime);
     this.#db.exec('DELETE FROM messages WHERE id <= (SELECT max(id)-50000 FROM messages)');
   }
 
@@ -291,59 +315,80 @@ export class Store {
     return { token: wallet, user: publicUser(row.username), expiresAt: new Date(row.expires).toISOString() };
   }
 
-  #speaker(username, channel) {
-    channelOf(channel);
+  #speaker(username) {
     const row = this.#db.prepare('SELECT muted_until FROM users WHERE username=? AND disabled=0').get(username);
     if (!row || row.muted_until > this.#now()) throw new ApiError(403, 'This account cannot post right now.');
-    if (channel==='announcements' && username!==founder) throw new ApiError(403,'Only the founder can post announcements.');
   }
 
   post(username, value, channel = 'general', replyTo = null) {
-    this.#speaker(username,channel);
-    const text = messageOf(value);
-    const now = this.#now();
-    if (replyTo !== null && !this.#db.prepare('SELECT id FROM messages WHERE id=? AND channel=? AND created>?')
-      .get(idOf(replyTo),channel,now-30*86400000)) throw new ApiError(400,'Reply to an available message in this channel.');
-    const fp = hash(text.normalize('NFKC').toLowerCase().replace(/[\p{Cf}\s]/gu,''));
-    if (this.#db.prepare('SELECT id FROM messages WHERE username=? AND fingerprint=? AND created>?')
-      .get(username,fp,now-60000)) throw new ApiError(429,'Wait a minute before repeating a message.');
-    if (username!==founder && this.#db.prepare('SELECT count(*) AS n FROM messages WHERE username=? AND created>?')
-      .get(username,now-60000).n >= 15) throw new ApiError(429,'Slow down and try again in a minute.');
-    const row = this.#db.prepare('INSERT INTO messages(username,text,created,channel,reply_to,fingerprint) VALUES(?,?,?,?,?,?) RETURNING *')
-      .get(username, text, now, channel, replyTo, fp);
-    return publicMessage(row);
+    checkAlias(channel);
+    if (channel==='announcements' && username!==founder) throw new ApiError(403,'Only the founder can post announcements.');
+    return this.#transaction(() => {
+      this.#speaker(username);
+      const text = messageOf(value);
+      const now = this.#now();
+      if (replyTo !== null && !this.#db.prepare('SELECT id FROM messages WHERE id=? AND created>?')
+        .get(idOf(replyTo),now-lifetime)) throw new ApiError(400,'Reply to an available message.');
+      const fp = fingerprint(text);
+      // The rolling checks also cover different sessions, IPs and restarts.
+      const recent = this.#db.prepare('SELECT fingerprint,created FROM messages WHERE username=? AND created>?')
+        .all(username,now-60000);
+      if (recent.some(m => m.fingerprint === fp)) throw new ApiError(429,'Wait a minute before repeating a message.');
+      if (username!==founder && (recent.length >= 15 || recent.filter(m => m.created > now-5000).length >= 3)) {
+        throw new ApiError(429,'Slow down and try again in a moment.');
+      }
+      const row = this.#db.prepare('INSERT INTO messages(username,text,created,reply_to,fingerprint) VALUES(?,?,?,?,?) RETURNING *')
+        .get(username, text, now, replyTo, fp);
+      return publicMessage(row);
+    });
   }
 
   react(username,id,emoji) {
-    this.#speaker(username,'general');
-    if (!reactions.has(emoji)) throw new ApiError(400,'Unsupported reaction.');
-    if (!this.#db.prepare('SELECT id FROM messages WHERE id=? AND created>?').get(idOf(id),this.#now()-30*86400000)) {
-      throw new ApiError(404,'Message unavailable.');
-    }
-    if(!this.#db.prepare('DELETE FROM reactions WHERE message=? AND username=? AND emoji=?').run(id,username,emoji).changes) {
-      this.#db.prepare('INSERT INTO reactions VALUES(?,?,?)').run(id,username,emoji);
-    }
+    this.#transaction(() => {
+      this.#speaker(username);
+      if (!reactions.has(emoji)) throw new ApiError(400,'Unsupported reaction.');
+      if (!this.#db.prepare('SELECT id FROM messages WHERE id=? AND created>?').get(idOf(id),this.#now()-lifetime)) {
+        throw new ApiError(404,'Message unavailable.');
+      }
+      if(!this.#db.prepare('DELETE FROM reactions WHERE message=? AND username=? AND emoji=?').run(id,username,emoji).changes) {
+        this.#db.prepare('INSERT INTO reactions VALUES(?,?,?)').run(id,username,emoji);
+      }
+    });
   }
 
   recent(channel='general') {
-    const messages = this.#db.prepare('SELECT * FROM messages WHERE channel=? AND created>? ORDER BY pinned DESC,id DESC LIMIT 50')
-      .all(channelOf(channel),this.#now() - 30 * 86400000).map(publicMessage);
+    return this.room(channel).messages;
+  }
+
+  room(channel='general', before=null) {
+    checkAlias(channel);
+    const now = this.#now();
+    const through = before === null ? Number.MAX_SAFE_INTEGER : idOf(before) - 1;
+    // The feed cursor is based only on the chronological page. An older pin
+    // must never skip intervening messages or shrink the newest page.
+    const messages = this.#db.prepare('SELECT * FROM messages WHERE id<=? AND created>? ORDER BY id DESC LIMIT ?')
+      .all(through, now-lifetime, pageSize+1).map(publicMessage);
+    const more = messages.length > pageSize;
+    if (more) messages.pop();
+    messages.reverse();
+    const nextBefore = more ? messages[0].id : null;
     const map = new Map(messages.map(m=>[m.id,m]));
-    if (messages.length) {
-      const list = messages.map(()=>'?').join(',');
+    const pin = this.#db.prepare('SELECT * FROM messages WHERE pinned=1 AND created>? LIMIT 1').get(now-lifetime);
+    const pinned = pin ? map.get(pin.id) ?? publicMessage(pin) : null;
+    if (pinned && !map.has(pinned.id)) {
+      map.set(pinned.id, pinned);
+      if (before===null) messages.unshift(pinned);
+    }
+    if (map.size) {
+      const list = Array(map.size).fill('?').join(',');
       for(const r of this.#db.prepare('SELECT message,emoji,count(*) AS n FROM reactions WHERE message IN ('+list+') GROUP BY message,emoji').all(...map.keys())) {
         if(reactions.has(r.emoji)) map.get(r.message).reactions[r.emoji]=r.n;
       }
     }
-    return messages.sort((a,b)=>a.id-b.id);
-  }
-
-  room(channel) {
-    const messages=this.recent(channel);
     const members=[...new Set(messages.map(m=>m.username))].map(publicUser);
-    const online=this.#db.prepare('SELECT count(distinct username) AS n FROM messages WHERE created>? AND channel=?')
-      .get(this.#now()-300000,channel).n;
-    return {messages,members,online};
+    const online=this.#db.prepare('SELECT count(distinct username) AS n FROM messages WHERE created>?')
+      .get(now-300000).n;
+    return {messages,members,online,nextBefore,pinned};
   }
 
   #founder(auth) {
@@ -378,11 +423,11 @@ export class Store {
         if(action==='ban') this.#db.prepare('DELETE FROM sessions WHERE username=?').run(target);
       } else if (['remove','pin','unpin'].includes(action)) {
         target=String(idOf(id));
-        const row=this.#db.prepare('SELECT channel FROM messages WHERE id=?').get(id);
+        const row=this.#db.prepare('SELECT id FROM messages WHERE id=? AND created>?').get(id,this.#now()-lifetime);
         if(!row) throw new ApiError(404,'Message unavailable.');
         if(action==='remove') this.removeMessage(id);
         else {
-          if(action==='pin') this.#db.prepare('UPDATE messages SET pinned=0 WHERE channel=?').run(row.channel);
+          if(action==='pin') this.#db.exec('UPDATE messages SET pinned=0 WHERE pinned=1');
           this.#db.prepare('UPDATE messages SET pinned=? WHERE id=?').run(Number(action==='pin'),id);
         }
       } else throw new ApiError(400,'Unknown moderation action.');

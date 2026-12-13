@@ -1,5 +1,5 @@
 {
- "what": "QUBIQOIN Wallet 1.1.1 for Windows on an isolated devnet. Screenshots were captured in headless Microsoft Edge from the wallet\u2019s local server.",
+ "what": "QUBIQOIN Wallet 1.1.2 for Windows on an isolated devnet. Screenshots were captured in headless Microsoft Edge from the wallet\u2019s local server.",
  "how": "python apps/qubiqoin-wallet/tests/screenshots.py devnet fixture with a separate devnet snapshot for the funded light overview, active Q-ID and settings views.",
  "data_sources": {
   "devnet-run": "Temporary copies of private devnet data with valueless coins. The light overview, Q-ID and settings views use a second copy with an active aurora.q registration.",
@@ -12,8 +12,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 94255
+   "date": "2026-12-14",
+   "bytes": 94136
   },
   {
    "file": "02-unlock-light.png",
@@ -21,8 +21,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 267647
+   "date": "2026-12-14",
+   "bytes": 267894
   },
   {
    "file": "03-overview-light.png",
@@ -30,8 +30,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 425138
+   "date": "2026-12-14",
+   "bytes": 425351
   },
   {
    "file": "04-overview-lower-light.png",
@@ -39,8 +39,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 246218
+   "date": "2026-12-14",
+   "bytes": 246368
   },
   {
    "file": "05-mining-stopped-light.png",
@@ -48,8 +48,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 246637
+   "date": "2026-12-14",
+   "bytes": 246791
   },
   {
    "file": "06-mining-running-light.png",
@@ -57,8 +57,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 256050
+   "date": "2026-12-14",
+   "bytes": 254304
   },
   {
    "file": "07-mining-rewards-calculator-light.png",
@@ -66,8 +66,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 254082
+   "date": "2026-12-14",
+   "bytes": 252381
   },
   {
    "file": "09-send-recipient-guard-light.png",
@@ -75,8 +75,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 257945
+   "date": "2026-12-14",
+   "bytes": 257788
   },
   {
    "file": "10-send-review-light.png",
@@ -84,8 +84,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 192685
+   "date": "2026-12-14",
+   "bytes": 192888
   },
   {
    "file": "11-send-signing-light.png",
@@ -93,8 +93,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 204673
+   "date": "2026-12-14",
+   "bytes": 204644
   },
   {
    "file": "12-send-interrupted-light.png",
@@ -102,8 +102,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 229635
+   "date": "2026-12-14",
+   "bytes": 229759
   },
   {
    "file": "13-send-sent-light.png",
@@ -111,8 +111,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 191009
+   "date": "2026-12-14",
+   "bytes": 189953
   },
   {
    "file": "14-receive-light.png",
@@ -120,8 +120,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 205725
+   "date": "2026-12-14",
+   "bytes": 205727
   },
   {
    "file": "15-history-light.png",
@@ -129,8 +129,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 218437
+   "date": "2026-12-14",
+   "bytes": 218325
   },
   {
    "file": "16-history-detail-light.png",
@@ -138,8 +138,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 182079
+   "date": "2026-12-14",
+   "bytes": 182373
   },
   {
    "file": "17-qid-lookup-available-light.png",
@@ -147,8 +147,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 191652
+   "date": "2026-12-14",
+   "bytes": 191631
   },
   {
    "file": "18-dna-full-light.png",
@@ -156,8 +156,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 239864
+   "date": "2026-12-14",
+   "bytes": 239958
   },
   {
    "file": "19-dna-map-peers-light.png",
@@ -165,8 +165,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 320178
+   "date": "2026-12-14",
+   "bytes": 320522
   },
   {
    "file": "20-settings-light.png",
@@ -174,8 +174,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 254793
+   "date": "2026-12-14",
+   "bytes": 255525
   },
   {
    "file": "21-settings-updates-network-light.png",
@@ -183,8 +183,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 189941
+   "date": "2026-12-14",
+   "bytes": 194198
   },
   {
    "file": "22-security-light.png",
@@ -192,8 +192,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 220722
+   "date": "2026-12-14",
+   "bytes": 220842
   },
   {
    "file": "23-about-light.png",
@@ -201,8 +201,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 235870
+   "date": "2026-12-14",
+   "bytes": 235895
   },
   {
    "file": "24-command-panel-light.png",
@@ -210,8 +210,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 209845
+   "date": "2026-12-14",
+   "bytes": 210069
   },
   {
    "file": "25-wallet-switcher-light.png",
@@ -219,8 +219,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 260896
+   "date": "2026-12-14",
+   "bytes": 260491
   },
   {
    "file": "26-overview-dark.png",
@@ -228,8 +228,8 @@
    "theme": "dark",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 124269
+   "date": "2026-12-14",
+   "bytes": 124854
   },
   {
    "file": "27-send-review-dark.png",
@@ -237,8 +237,8 @@
    "theme": "dark",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 174528
+   "date": "2026-12-14",
+   "bytes": 174440
   },
   {
    "file": "28-overview-reduced-effects-dark.png",
@@ -246,8 +246,8 @@
    "theme": "dark",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 125561
+   "date": "2026-12-14",
+   "bytes": 125859
   },
   {
    "file": "29-mining-running-dark.png",
@@ -255,8 +255,8 @@
    "theme": "dark",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 347077
+   "date": "2026-12-14",
+   "bytes": 346847
   },
   {
    "file": "30-security-dark.png",
@@ -264,8 +264,8 @@
    "theme": "dark",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 310574
+   "date": "2026-12-14",
+   "bytes": 310691
   },
   {
    "file": "31-dna-switch-to-light-dialog-dark.png",
@@ -273,8 +273,8 @@
    "theme": "dark",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 194553
+   "date": "2026-12-14",
+   "bytes": 194627
   },
   {
    "file": "32-dna-light-dark.png",
@@ -282,8 +282,8 @@
    "theme": "dark",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 295968
+   "date": "2026-12-14",
+   "bytes": 296252
   },
   {
    "file": "34-qid-your-names-light.png",
@@ -291,8 +291,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
-   "bytes": 175909
+   "date": "2026-12-14",
+   "bytes": 176152
   },
   {
    "file": "35-overview-narrow-light.png",
@@ -300,7 +300,7 @@
    "theme": "light",
    "size": "430x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
+   "date": "2026-12-14",
    "bytes": 164145
   },
   {
@@ -309,7 +309,7 @@
    "theme": "dark",
    "size": "430x860",
    "data_source": "devnet-run",
-   "date": "2026-12-13",
+   "date": "2026-12-14",
    "bytes": 107237
   },
   {
@@ -318,8 +318,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "fixture",
-   "date": "2026-12-13",
-   "bytes": 179291
+   "date": "2026-12-14",
+   "bytes": 179450
   },
   {
    "file": "41-onboarding-restore-validation-light.png",
@@ -327,8 +327,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "fixture",
-   "date": "2026-12-13",
-   "bytes": 169736
+   "date": "2026-12-14",
+   "bytes": 169887
   },
   {
    "file": "42-onboarding-create-weak-password-light.png",
@@ -336,8 +336,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "fixture",
-   "date": "2026-12-13",
-   "bytes": 151232
+   "date": "2026-12-14",
+   "bytes": 151377
   },
   {
    "file": "43-backup-phrase-sample-light.png",
@@ -345,8 +345,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "fixture",
-   "date": "2026-12-13",
-   "bytes": 229856
+   "date": "2026-12-14",
+   "bytes": 230000
   },
   {
    "file": "45-backup-confirm-wrong-light.png",
@@ -354,8 +354,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "fixture",
-   "date": "2026-12-13",
-   "bytes": 162093
+   "date": "2026-12-14",
+   "bytes": 161951
   },
   {
    "file": "46-first-run-dna-light.png",
@@ -363,8 +363,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "fixture",
-   "date": "2026-12-13",
-   "bytes": 288806
+   "date": "2026-12-14",
+   "bytes": 288821
   },
   {
    "file": "47-overview-empty-light.png",
@@ -372,8 +372,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "fixture",
-   "date": "2026-12-13",
-   "bytes": 136607
+   "date": "2026-12-14",
+   "bytes": 136710
   },
   {
    "file": "50-security-reveal-sample-light.png",
@@ -381,8 +381,8 @@
    "theme": "light",
    "size": "1280x860",
    "data_source": "fixture",
-   "date": "2026-12-13",
-   "bytes": 243325
+   "date": "2026-12-14",
+   "bytes": 243322
   }
  ]
 }

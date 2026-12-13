@@ -57,6 +57,53 @@ function mode(signUp) {
   byId("authError").textContent = "";
 }
 
+const accountPanel = byId("accountPanel"), dashboard = byId("moderation");
+const adminRoute = () => location.hash === "#moderation";
+function openAccount() {
+  if (!accountPanel.open) accountPanel.showModal();
+}
+function closeRoute() {
+  if (adminRoute()) history.replaceState(null, "", location.pathname + location.search);
+}
+function showRoute() {
+  if (!adminRoute()) {
+    if (dashboard.open) dashboard.close();
+    byId("founderHint").hidden = true;
+    return;
+  }
+  if (founder(account)) {
+    if (accountPanel.open) accountPanel.close();
+    if (!dashboard.open) dashboard.showModal();
+    loadAdmin();
+  } else {
+    if (dashboard.open) dashboard.close();
+    if (!account) {
+      mode(false);
+      username.value = "zarazi";
+      founderPrompt();
+      byId("founderHint").hidden = false;
+    } else {
+      byId("authError").textContent = "Only the founder can moderate Talks. Sign out to switch accounts.";
+    }
+    openAccount();
+    if (!account) password.focus();
+  }
+}
+byId("closeAccount").onclick = () => accountPanel.close();
+byId("closeModeration").onclick = () => dashboard.close();
+accountPanel.addEventListener("close", () => {
+  clearCode();
+  password.value = founderCode.value = "";
+  byId("founderHint").hidden = true;
+  byId("authError").textContent = "";
+  if (!dashboard.open) closeRoute();
+});
+dashboard.addEventListener("close", () => {
+  resetAdmin();
+  if (!accountPanel.open) closeRoute();
+});
+window.addEventListener("hashchange", showRoute);
+
 let adminRevision = 0, offset = 0, search = "", moderating = false;
 function resetAdmin() {
   adminRevision++;
@@ -82,8 +129,8 @@ function renderUser(user) {
   byId("authFields").disabled = pending || Boolean(user);
   byId("signedIn").hidden = !user;
   byId("accountName").textContent = user ? "@" + user.username : "";
-  byId("adminLink").hidden = byId("moderation").hidden = !founder(user);
-  if (!wasFounder && founder(user)) loadAdmin();
+  byId("adminLink").hidden = !founder(user);
+  if (wasFounder && !founder(user) && dashboard.open) showRoute();
 }
 
 async function moderate(body) {
@@ -91,7 +138,7 @@ async function moderate(body) {
   moderating = true;
   try {
     await request("moderate", body);
-    await loadAdmin();
+    if (dashboard.open) await loadAdmin();
   } finally {
     moderating = false;
   }
@@ -143,9 +190,11 @@ async function loadAdmin() {
 
 const room = createRoom({
   portrait: "/s/img/zarazi.webp",
-  signIn: "Sign in to reply or react to messages.",
-  load: async channel => {
-    const [session, data] = await Promise.all([request("session"), request("messages?channel=" + channel)]);
+  signIn: "Anyone can read Talks. Sign in to post, reply or react.",
+  accountLabel: "Sign in",
+  openAccount,
+  load: async before => {
+    const [session, data] = await Promise.all([request("session"), request("messages" + (before ? "?before=" + before : ""))]);
     return {user:session.user, data};
   },
   onSession: renderUser,
@@ -180,6 +229,8 @@ async function act(route, body) {
       renderUser(result.user);
       room.identify(account);
       if (!account) mode(false);
+      if (adminRoute()) showRoute();
+      else if (account && accountPanel.open) accountPanel.close();
       room.refresh(true);
     }
   } catch (e) { error.textContent = e.message; }
@@ -199,9 +250,16 @@ byId("adminQuery").onsubmit = event => {
 };
 byId("adminPrev").onclick = () => { offset = Math.max(0, offset - 50); loadAdmin(); };
 byId("adminNext").onclick = () => { offset += 50; loadAdmin(); };
-byId("adminLink").onclick = () => loadAdmin();
+
 byId("signInMode").onclick = () => mode(false);
-byId("registerMode").onclick = () => mode(true);
+byId("registerMode").onclick = () => {
+  if (adminRoute()) {
+    closeRoute();
+    username.value = "";
+    byId("founderHint").hidden = true;
+  }
+  mode(true);
+};
 username.addEventListener("input", founderPrompt);
 byId("talksAuth").onsubmit = event => {
   event.preventDefault();
@@ -216,11 +274,13 @@ byId("hideCode").onclick = clearCode;
 window.addEventListener("pagehide", () => {
   clearCode();
   password.value = founderCode.value = "";
+  if (accountPanel.open) accountPanel.close();
+  if (dashboard.open) dashboard.close();
   room.reset();
   renderUser(null);
 });
-window.addEventListener("pageshow", e => { if (e.persisted) room.refresh(true); });
+window.addEventListener("pageshow", e => { if (e.persisted) room.refresh(true).then(showRoute); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) room.refresh(); });
 setInterval(() => { if (!document.hidden && !pending) room.refresh(); }, 15000);
 founderPrompt();
-room.refresh();
+room.refresh().then(showRoute);
