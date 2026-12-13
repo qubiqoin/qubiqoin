@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/qubiqoin/qubiqoin/releases/latest"><img alt="Stable 1.1.2" src="https://img.shields.io/badge/stable-1.1.2-077e78?style=flat-square"></a>
+  <a href="docs/releases/1.2.0.md"><img alt="Wallet 1.2.0" src="https://img.shields.io/badge/wallet-1.2.0-077e78?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-096c75?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-0b1222?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -27,7 +27,7 @@
 
 **Post-quantum money. Built on qubits.**
 
-[Download 1.1.2](https://qubiqoin.org/download/) · [Update your wallet](https://qubiqoin.org/docs/visual-guides/updates/) · [Chrome](https://qubiqoin.org/chrome/) · [21 illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Developer Center](https://qubiqoin.org/developers/)
+[Signed downloads](https://qubiqoin.org/download/) · [Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.0/QUBIQOIN-1.2.0-android.apk) · [Verify Android](integrations/android/README.md) · [Chrome](https://qubiqoin.org/chrome/) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Developer Center](https://qubiqoin.org/developers/)
 
 **QUBIQOIN (QBQ) is a mineable, transparent, post-quantum cryptocurrency with
 its own network, the QUBIQOIN Network.** Every spend must carry two
@@ -43,15 +43,29 @@ ledger is public: amounts and addresses are visible to everyone.
 > **Status: mainnet launched on 2026-12-05 16:42 UTC.** Genesis block `35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d`, anchored to Bitcoin block 978903 (`00000000000000000000f64a8cb7cd7e138008a84e5fcaa2dfbbe04d28d3526c`). Release [v1.0.0](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.0.0). Release key fingerprint `1de4acaa6d0d2c0021239f66c3c65b699470834459faf6b05b3ed4a7e5040009`, root key fingerprint `ac231b944eeeb45f7aa67b7f74c8b4c94fa7fd97b5f4dde700950d025fc06f94`.
 > QUBIQOIN is **internally reviewed, not independently audited**.
 
-## Wallet 1.1.2
+## Wallet 1.2.0
 
-One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.1.2.md) before moving funds.
+One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.2.0.md) before moving funds.
 
-[Stable release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.1.2) · [Wallet guide](docs/wallet-guide.md) · [Release verification](https://qubiqoin.org/docs/releases/verify-a-download/) · [Design and downloads](https://qubiqoin.com/brand/)
+[Windows guide](docs/wallet-guide.md) · [Full or Light DNA](docs/light-wallet.md) · [Payment tools](docs/payment-tools.md) · [Release verification](https://qubiqoin.org/docs/releases/verify-a-download/)
+
+**Windows** asks how to connect to mainnet before downloading blocks. **Full DNA** is selected by default and validates every block locally. Choose **Light DNA** to use the project node or your own HTTPS endpoint. Both modes sign QBQ payments locally. Existing installations keep their settings.
+
+**Android** uses a native light client. It can receive and send real mainnet QBQ, including split payments. The device checks the payment and signs locally. Bitcoin supports receiving and balance lookup only. The [Android build guide](integrations/android/README.md) covers testing and recovery limits. Use disposable devnet wallets for development builds.
+
+<p align="center">
+  <img src="integrations/android/screenshots/android-home.png" width="24%" alt="Android light wallet after mainnet sync with an empty account">
+  <img src="integrations/android/screenshots/android-payments.png" width="24%" alt="Android payment requests and recipient tools">
+  <img src="integrations/android/screenshots/android-more.png" width="24%" alt="Android network, alert and test contract tools">
+</p>
+
+**Light client limits.** Your device verifies headers, filters and matching block data. A public node sees your IP, requests and submitted transactions. It can withhold data or show a stale chain. A proof of an output's creation cannot establish that it remains unspent.
+
+Use **Q-Pay** for an invoice, **Q-Verify** to match incoming payments, **Q-Split** to pay several recipients and **Q-Alert** for notifications. A pending alert still needs confirmation. [Q-Vault, Q-Inheritance and Q-Escrow](docs/payments-contracts.md) use desktop Full DNA on devnet only.
 
 ![Wallet overview on a private test network](docs/images/wallet-overview.png)
 
-**Upgrading from 1.0.2, 1.1.0 or 1.1.1 on Windows?** Open **Settings → Updates → Check now**. With automatic updates enabled, a Setup installation checks the signed mainnet manifest, verifies the new installer and waits for the wallet to be idle. Portable installations require a manual update. The separately distributed [Chrome wallet 1.1.1](https://github.com/qubiqoin/qubiqoin/releases/download/v1.1.1/qubiqoin-chrome-1.1.1.zip) is unchanged. Verify its [published checksum](https://qubiqoin.org/chrome/) before installing. Keep your wallet backup offline. An update never asks for recovery words.
+**Updating Windows?** Open **Settings → Updates → Check now**. A Setup installation verifies the signed mainnet manifest and installer before updating while idle. Portable installations require a manual update. The [Chrome wallet](https://qubiqoin.org/chrome/) has its own checksum. Keep your wallet backup offline. An update never asks for recovery words.
 
 ### Bitcoin on desktop
 
@@ -86,7 +100,7 @@ The [moderation dashboard](https://qubiqoin.com/talks/#moderation) requires the 
 
 ### What the seven-week lock means
 
-QBQ is locked until **day 49 from the agreed listing time**, even after cancellation. The Bitcoin buyer can refund unclaimed BTC after 24 hours. If the seller claims BTC, the buyer must keep the revealed secret and claim QBQ as soon as its timelock opens. The seller's refund path opens on **day 50**. Both paths then compete for the same output. Monitor both networks and allow time for confirmation.
+The seller may collect BTC on the first day. The buyer cannot claim QBQ until **day 49 from the agreed listing time**. On **day 50** the seller can race the buyer to recover unspent QBQ, even after collecting BTC. Conversely, an unconfirmed BTC claim may expose the secret and later disappear, allowing a buyer to claim QBQ and refund BTC. Cancellation leaves both locks in force. The [timing experiment](docs/swap-v2.md) documents why these risks still prevent mainnet swaps.
 
 ## Illustrated guides
 
@@ -106,7 +120,7 @@ QBQ is locked until **day 49 from the agreed listing time**, even after cancella
 
 ## Contents
 
-- [Wallet 1.1.2](#wallet-112)
+- [Wallet 1.2.0](#wallet-120)
 - [Illustrated guides](#illustrated-guides)
 
 - [What is in this repository](#what-is-in-this-repository)

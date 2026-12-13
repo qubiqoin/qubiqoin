@@ -1,0 +1,43 @@
+package org.qubiqoin.mobile
+import org.json.JSONArray
+import org.junit.Assert.*
+import org.junit.Test
+
+class PaymentTest {
+    val address="dqbq1"+"q".repeat(59)
+    val invoice=Invoice(address,1000001,now()+3600,"Order & tea + bread")
+    @Test fun requestIntegrity(){
+        val uri=invoice.encode()
+        assertEquals(invoice,Invoice.parse(uri,"devnet"))
+        for(bad in listOf(uri+"&id=1",uri+"&extra=x",uri.replace("0.01000001","-1"),uri.replace("0.01000001","1.000000001"),
+            uri.replace("0.01000001","1e8"),uri.replace("dqbq","qbq"),uri.replace("Order","%0A"),uri+"&amount=2",
+            uri.replace(invoice.expires.toString(),"1"))) assertTrue(runCatching{Invoice.parse(bad,"devnet")}.isFailure)
+    }
+    @Test fun exactDivision(){
+        for(count in 2..16){
+            val payments=divide(99999999,count)
+            assertEquals(99999999L,payments.sum())
+            assertTrue(payments.max()-payments.min()<=1)
+        }
+        assertEquals(1L,qubits("0.00000001"))
+        assertEquals(2100000000000000L,qubits("21000000"))
+        for(bad in listOf("NaN","0","0,1","+2","21000000.00000001","123456789","-0.1","001.5"))
+            assertTrue(runCatching{qubits(bad)}.isFailure)
+    }
+    @Test fun verifyOnlyMatchingConfirmedOutput(){
+        val output=json("address" to address,"index" to 0,"amount" to coins(invoice.amount))
+        val tx=json("height" to 8,"outputs" to JSONArray().put(output).put(output),"txid" to "a".repeat(64),"status" to "pending")
+        val wallet=json("height" to 9,"history" to JSONArray().put(tx).put(tx))
+        assertTrue(invoice.receipt(wallet).startsWith("No matching"))
+        tx.put("status","confirmed")
+        assertTrue(invoice.receipt(wallet).startsWith("Confirmed"))
+        output.put("address","not-my-address")
+        assertTrue(invoice.receipt(wallet).startsWith("No matching"))
+        output.put("address",address).put("amount","0.00001")
+        assertTrue(invoice.receipt(wallet).startsWith("Partial"))
+        output.put("amount","1")
+        assertTrue(invoice.receipt(wallet).startsWith("Overpaid"))
+        wallet.put("height",7)
+        assertTrue(invoice.receipt(wallet).startsWith("No matching"))
+    }
+}

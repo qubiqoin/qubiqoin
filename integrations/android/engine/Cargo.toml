@@ -1,0 +1,38 @@
+[workspace]
+resolver = "2"
+
+[package]
+name = "qbq-android"
+version = "1.2.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hex = "0.4"
+jni = "0.21.1"
+qubiqoin-client = { path = "../../../crates/qubiqoin-client" }
+qubiqoin-core = { path = "../../../crates/qubiqoin-core" }
+qubiqoin-crypto = { path = "../../../crates/qubiqoin-crypto" }
+qubiqoin-swap = { path = "../../../crates/qubiqoin-swap" }
+qubiqoin-wallet-core = { path = "../../../crates/qubiqoin-wallet-core" }
+rand_core = { version = "0.6", features = ["getrandom"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zeroize = { version = "1.8", features = ["derive"] }
+
+[dev-dependencies]
+# Only the isolated in-memory devnet fixture uses testutil.
+qubiqoin-core = { path = "../../../crates/qubiqoin-core", features = ["testutil"] }
+tempfile = "3.20"
+
+[profile.release]
+strip = "symbols"
+panic = "unwind"
+
+[profile.test]
+opt-level = 2

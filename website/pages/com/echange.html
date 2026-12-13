@@ -2,7 +2,7 @@
   <header class="page-head">
     <p class="eyebrow">{{ic:swap}}Exchange <span class="pill warn">Test networks only</span></p>
     <h1 class="t-h1">QBQ <span class="accent">↔</span> Bitcoin</h1>
-    <p class="t-lead">Try atomic swaps in the desktop wallet using QBQ devnet and Bitcoin regtest. Use test coins only. This website accepts no deposits or orders.</p>
+    <p class="t-lead">Test two-chain contracts in the desktop wallet using QBQ devnet and Bitcoin regtest. Use test coins only. This website accepts no deposits or orders.</p>
   </header>
   <div class="workspace section tight">
     <section class="glass pad stack" aria-labelledby="book-h">
@@ -23,7 +23,7 @@
       </div>
       <div class="btn-row">
         <a class="btn btn-primary" href="{{org}}/docs/visual-guides/swap-funding/">{{ic:book}}Wallet guide</a>
-        <a class="btn" href="{{repo}}/releases/tag/v1.1.2">{{ic:code}}Wallet 1.1.2</a>
+        <a class="btn" href="{{repo}}/blob/main/docs/swap-v2.md">{{ic:code}}Timing experiment</a>
       </div>
     </section>
     <section class="glass pad stack" aria-labelledby="clock-h">
@@ -64,7 +64,7 @@
         <a class="more" href="{{org}}/docs/visual-guides/swap-claims/">Follow a claim{{ic:arrow}}</a>
       </article>
     </div>
-    <p class="t-small market-note">Cancellation hides a local offer. Both locks remain in force. With a saved ticket, the buyer can check and refund unclaimed Bitcoin through Core even if the QBQ node is offline. A buyer who paid must claim QBQ promptly on day 49. From day 50 the seller can compete for the same output.</p>
+    <p class="t-small market-note"><b>Why mainnet is disabled.</b> The seller can receive BTC on day one, but the buyer can only claim QBQ from day 49. On day 50 the seller can compete for the same unspent QBQ even after receiving BTC. An unconfirmed Bitcoin claim can also leak the secret and later disappear, letting a buyer claim QBQ and refund BTC.</p>
   </section>
   <section class="section" aria-labelledby="pricing">
     <div class="section-head"><p class="eyebrow">{{ic:chart}}Pricing policy</p>

@@ -1,0 +1,69 @@
+package org.qubiqoin.mobile
+
+import java.math.BigDecimal
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
+
+fun json(vararg pairs: Pair<String,Any?>) = JSONObject().also { result ->
+    pairs.forEach { (k,v) -> result.put(k,v) }
+}
+fun JSONArray?.objects(): List<JSONObject> = if(this==null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+fun now() = System.currentTimeMillis()/1000
+fun qubits(text:String):Long {
+    require(Regex("(0|[1-9][0-9]{0,7})(\\.[0-9]{1,8})?").matches(text)) { "Use a positive amount with up to eight decimal places." }
+    return BigDecimal(text).movePointRight(8).longValueExact().also {
+        require(it in 1..2_100_000_000_000_000L) { "Amount outside the supported range." }
+    }
+}
+fun coins(n: Long) = BigDecimal.valueOf(n,8).stripTrailingZeros().toPlainString()
+fun divide(amount:Long, count:Int):List<Long>{
+    require(count in 2..16 && amount>=count)
+    return List(count){ amount / count + if(it < amount%count) 1 else 0 }
+}
+
+data class Invoice(val address:String,val amount:Long,val expires:Long,val label:String,
+                   val id:String=UUID.randomUUID().toString().replace("-","")) {
+    init {
+        require(Regex("(?:d|t)?qbq1q[023456789acdefghjklmnpqrstuvwxyz]{58}").matches(address)) { "Invalid receiving address." }
+        require(amount in 1..2_100_000_000_000_000L && expires>0 && Regex("[a-f0-9]{32}").matches(id))
+        require(label.length<=40 && label.toByteArray().size<=120 && label.none { it.isISOControl() || it in '\u202a'..'\u202e' || it in '\u2066'..'\u2069' }) { "Use a short label with no control characters." }
+    }
+    fun encode()="qubiqoin:$address?amount="+coins(amount)+"&id=$id&expires=$expires"+
+        if(label.isEmpty()) "" else "&label="+URLEncoder.encode(label,"UTF-8").replace("+","%20")
+    fun receipt(wallet:JSONObject):String {
+        val rows=wallet.optJSONArray("history").objects()
+        val observed=rows.filter { it.optString("status")=="confirmed" && it.optLong("height",-1) in 0..wallet.optLong("height",-1) }
+            .distinctBy {it.getString("txid")}
+            .flatMap { it.optJSONArray("outputs").objects().distinctBy { o->o.getInt("index") } }
+            .filter {it.optString("address")==address}.sumOf {qubits(it.getString("amount"))}
+        return when {
+            observed > amount -> "Overpaid · "+coins(observed)+" QBQ confirmed"
+            observed == amount -> "Confirmed · "+coins(observed)+" QBQ"
+            observed > 0 -> "Partial · "+coins(observed)+" QBQ confirmed"
+            expires <= now() -> "Expired · no matching confirmation in recent history"
+            else -> "No matching confirmation in recent history"
+        }
+    }
+    companion object {
+        fun parse(text:String,network:String,checkTime:Boolean=true):Invoice {
+            require(text.length<=600 && text.startsWith("qubiqoin:") && text.all { it.code in 33..126 } && '#' !in text) { "Use a Q-Pay request." }
+            val address=text.substringAfter(':').substringBefore('?')
+            require(address.startsWith(if(network=="devnet")"dqbq1" else "qbq1")) { "The invoice belongs to another network." }
+            val data=mutableMapOf<String,String>()
+            text.substringAfter('?',"").split('&').forEach { part->
+                val key=part.substringBefore('=')
+                require(key in setOf("amount","id","expires","label") && '=' in part && key !in data) { "Unexpected or duplicate invoice field." }
+                val value=part.substringAfter('=')
+                require('=' !in value)
+                data[key]=if(key=="label")URLDecoder.decode(value,"UTF-8") else value
+            }
+            require(data.getValue("expires").matches(Regex("[1-9][0-9]{0,9}")))
+            val end=data.getValue("expires").toLong()
+            require(!checkTime || end>now()) {"This invoice expired. Request a new one."}
+            return Invoice(address,qubits(data.getValue("amount")),end,data["label"].orEmpty(),data.getValue("id"))
+        }
+    }
+}

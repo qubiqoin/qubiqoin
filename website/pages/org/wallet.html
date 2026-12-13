@@ -30,13 +30,14 @@
     <div class="wl-dl">
       {{wallet_downloads}}
     </div>
-    <p class="t-small wl-dl-foot">The <a href="/download/">download page</a> lists the signed release packages and their checksums. <a href="#verify">Verify a download</a> before running it. The <a href="/chrome/">Chrome wallet</a> has a separate ZIP and SHA-256 checksum. Only Windows has a desktop wallet. No mobile wallet is available.</p>
+    <p class="t-small wl-dl-foot">The <a href="/download/">download page</a> lists the signed release packages and their checksums. <a href="#verify">Verify a download</a> before running it. The <a href="/chrome/">Chrome wallet</a> has a separate ZIP and SHA-256 checksum. Windows is the desktop platform. See the <a href="#android">Android wallet and test limits</a> before using a mobile build.</p>
   </div>
 </section>
 
 <div class="wrap wl">
   <nav class="chip-row wl-toc" aria-label="On this page">
     <a class="tag" href="#screens">Screens</a>
+    <a class="tag" href="#android">Android</a>
     <a class="tag" href="#install-windows">Install on Windows</a>
     <a class="tag" href="#install-linux">Linux</a>
     <a class="tag" href="#hiveos">Hive OS</a>
@@ -304,7 +305,7 @@ sha256sum -c SHA256SUMS
     <div class="section-head">
       <p class="eyebrow">{{ic:flag}}First start</p>
       <h2 class="t-h2" id="first-start">Your first start: create a wallet and back it up</h2>
-      <p>The wallet opens on mainnet. A short splash names the real stages: starting the DNA, checking the network, verifying headers, then verifying blocks, "N of M", while a Full DNA downloads and checks the chain.</p>
+      <p>On a fresh mainnet installation, choose <a href="#dna-modes">Full or Light DNA</a> before the first download. Full DNA checks all blocks locally. Light DNA checks headers and downloads relevant data from the selected node. Wait for sync to finish before relying on a balance.</p>
     </div>
     <ol class="wl-steps with-shots">
       <li class="glass">
@@ -381,12 +382,12 @@ sha256sum -c SHA256SUMS
     <div class="section-head">
       <p class="eyebrow">{{ic:node}}How the wallet verifies</p>
       <h2 class="t-h2" id="dna-modes">Your own DNA or Light DNA</h2>
-      <p>The DNA tab offers two ways to check the chain. Switching between them takes seconds and keeps your balances; the chain data of your own DNA stays on disk when you switch to Light DNA.</p>
+      <p>On first launch, choose how Windows connects to mainnet before downloading any blocks. Full DNA is selected by default. Existing installations keep their settings. Switch later in the DNA tab. Both modes sign QBQ payments on your computer.</p>
     </div>
     <div class="grid cols-2">
       <article class="glass pad stack wl-mode">
         <div class="card-head"><h3 class="t-h3">{{ic:node}}Full DNA</h3><span class="pill info">Default</span></div>
-        <p>The wallet runs its own node. It downloads the whole chain and checks every block, transaction and signature itself, so nobody is trusted, and your node helps others stay in sync. It needs disk space for the chain and time to synchronise the first time.</p>
+        <p>Your own node downloads the chain and checks every block, transaction and signature locally. Allow disk space and time for the first sync. Choose this mode to mine with your own node.</p>
         <figure class="shot">
           <img src="/s/img/wallet-dna-full-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Full DNA verification, connection status and network health.">
           <figcaption class="t-caption">Full DNA. "Few connections" shows while the DNA is still looking for peers.</figcaption>
@@ -394,14 +395,34 @@ sha256sum -c SHA256SUMS
       </article>
       <article class="glass pad stack wl-mode">
         <div class="card-head"><h3 class="t-h3">{{ic:globe}}Light DNA</h3><span class="pill">Optional</span></div>
-        <p>No node of your own. The wallet checks the proof of work of every header and every proof it uses, and trusts a node you choose for availability only: that node can withhold data, but it cannot show you a payment that is not in the chain. It needs almost no disk space. You type in the address of the node's API yourself; there is no list to choose from.</p>
+        <p>Select <b>Light DNA</b>, keep the project node or enter your HTTPS endpoint and confirm with <b>Use Light DNA</b>. The wallet checks headers, filters and matching blocks. The remote node can withhold data or present an old chain. The project node provides no mining work.</p>
         <figure class="shot">
           <img src="/s/img/wallet-dna-light-dark.webp" width="960" height="645" loading="lazy" decoding="async" alt="Light DNA connection with header and proof verification in dark mode.">
-          <figcaption class="t-caption">Light DNA, in the dark theme: headers and proofs verified, a node trusted for availability.</figcaption>
+          <figcaption class="t-caption">Light DNA verifies headers and proofs against data from a remote node.</figcaption>
         </figure>
       </article>
     </div>
     <p class="t-small wl-note">When free disk space falls below 5 GiB, the wallet suggests Light DNA. More: <a href="{{doc:dna}}">DNA types</a>, <a href="{{doc:light}}">what a Light DNA verifies</a>, <a href="{{doc:light-levels}}">verification levels</a>.</p>
+  </section>
+  <section class="section" aria-labelledby="android">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:wallet}}Wallet 1.2.0</p>
+      <h2 class="t-h2" id="android">QBQ payments on Android</h2>
+      <p>The native light wallet can receive and send real mainnet QBQ. Your device verifies headers and matching block data, then signs locally after you review the recipients, fee and total. A public node can see your IP and requests or omit data.</p>
+    </div>
+    <div class="grid cols-2">
+      <article class="glass pad stack">
+        <h3 class="t-h3">Request or check a payment</h3>
+        <p>Open <b>Pay</b> on Android or <b>Payments</b> on Windows. Use Q-Pay for an invoice, Q-Verify for a receipt and Q-Split for several recipients. A Q-Alert notification can precede confirmation. Check History before relying on a payment.</p>
+        <a class="more" href="/docs/wallet-handbook/">Read the wallet handbook{{ic:arrow}}</a>
+      </article>
+      <article class="glass pad stack">
+        <h3 class="t-h3">What was tested</h3>
+        <p>Mainnet tests checked synchronization. Payment tests used isolated networks. Use disposable devnet wallets for development builds. Android can receive BTC and display a balance but cannot sign Bitcoin payments.</p>
+        <a class="btn" href="/download/#android">Get the Android APK{{ic:arrow}}</a>
+        <a class="more" href="{{repo}}/tree/main/integrations/android">Android source and test instructions{{ic:arrow}}</a>
+      </article>
+    </div>
   </section>
   <section class="section" aria-labelledby="verify">
     <div class="section-head">
@@ -487,8 +508,8 @@ sha256sum -c SHA256SUMS
       </article>
       <article class="glass feature">
         <span class="tile">{{ic:terminal}}</span>
-        <h3 class="t-h3">Not in the desktop wallet</h3>
-        <p>Spending policies with several keys and partially signed transactions (PSQT), selling a name, raising the fee of a pending payment and signing messages are in the command-line wallet, not in the desktop wallet. There is no address book yet.</p>
+        <h3 class="t-h3">Contract tools</h3>
+        <p>Q-Vault, Q-Inheritance and Q-Escrow run in Full DNA on devnet only. Save the contract descriptor along with your wallet backup. The command-line wallet also supports partially signed transactions.</p>
         <a class="more" href="{{doc:cli-wallet}}">The command-line wallet{{ic:arrow}}</a>
       </article>
     </div>
@@ -527,7 +548,7 @@ sha256sum -c SHA256SUMS
         <ul class="plain-list">
           <li><b>Your DNA's traffic.</b> It connects to other DNA, which see your IP address, as on any internet connection, and exchanges blocks and transactions, which are public anyway. If you let other DNA connect, your DNA tells peers how to reach it.</li>
           <li><b>Your payments,</b> when you send them: they are public once in a block.</li>
-          <li><b>With Light DNA,</b> the node you chose learns that a light wallet at your address downloads filters, and which blocks it then fetches. It does not learn your addresses: the compact block filters are tested on your computer. See <a href="{{doc:light-filters}}">what a server still learns</a>.</li>
+          <li><b>With Light DNA,</b> the node sees your IP, requested blocks, name lookups and submissions. Filters are matched locally. A proof that an output was created cannot establish that it remains unspent. Read <a href="{{doc:light-filters}}">what a server still learns</a>.</li>
           <li><b>Update checks:</b> requests to the project's GitHub releases and to <code>updates.qubiqoin.org</code>. You can make them less frequent or turn them off in Settings.</li>
           <li><b>Links you click,</b> such as "Open in the block explorer", open qubiqoin.com in your browser. Nothing is opened without a click.</li>
         </ul>
@@ -602,7 +623,7 @@ sha256sum -c SHA256SUMS
       <details class="glass qa"><summary>Can I turn automatic updates off?</summary><div class="qa-a"><p>Yes, in Settings. The wallet then installs nothing by itself, and keeps telling you when a newer or a mandatory release exists. You can also make the checks less frequent or switch them off.</p></div></details>
       <details class="glass qa"><summary>Do I need a pool to mine?</summary><div class="qa-a"><p>No. Consensus keeps the accounts a pool would keep: shares are credited on the chain per mining address and paid out by consensus rules. Rewards are proportional to hashrate when miners follow the reference software; the <a href="{{economics}}">measured exceptions</a> are published.</p></div></details>
       <details class="glass qa"><summary>Is it audited?</summary><div class="qa-a"><p>It is internally reviewed, not independently audited. What was reviewed and what was found is public: <a href="{{doc:sec-review}}">review status</a>.</p></div></details>
-      <details class="glass qa"><summary>Is there a Linux, macOS, iOS or Android version?</summary><div class="qa-a"><p>Desktop wallets for Linux and macOS are planned, with no date. iOS: coming soon. On Linux today you can run the DNA and the miner from the Linux packages. No other file exists, and any file that claims to be one is not from this project.</p></div></details>
+      <details class="glass qa"><summary>Which platforms have a wallet?</summary><div class="qa-a"><p>Windows has the desktop wallet. The <a href="#android">Android project</a> includes a native light wallet. Linux packages provide the DNA and miner. This page lists no macOS or iOS wallet.</p></div></details>
       <details class="glass qa"><summary>Who makes it?</summary><div class="qa-a"><p>QUBIQOIN was started by {{founder}} and is developed in the open, under MIT OR Apache-2.0: <a href="{{repo}}" rel="noopener">github.com/qubiqoin/qubiqoin</a>. You can build every program yourself.</p></div></details>
     </div>
   </section>

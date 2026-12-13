@@ -12,7 +12,7 @@ The extension can sign ordinary QBQ mainnet payments with a local key. It can al
 
 The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-Chrome 1.1.1 is distributed separately from desktop 1.1.2. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the [v1.1.1 source tag]({{repo}}/tree/v1.1.1/integrations/chrome). The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
+Chrome 1.1.1 is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the [v1.1.1 source tag]({{repo}}/tree/v1.1.1/integrations/chrome). The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
 
 ## Create a local wallet
 

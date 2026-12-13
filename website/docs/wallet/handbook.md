@@ -1,6 +1,6 @@
 # Desktop wallet handbook
 
-The desktop wallet keeps the keys on your computer. The [signed downloads]({{org}}/download/) page identifies the stable build. The Exchange tools in version 1.1.2 use private test networks only.
+The desktop wallet keeps the keys on your computer. See [what changed in 1.2.0]({{repo}}/blob/main/docs/releases/1.2.0.md). The [signed downloads]({{org}}/download/) page identifies the stable build.
 
 ## Install and back up
 
@@ -9,6 +9,12 @@ The desktop wallet keeps the keys on your computer. The [signed downloads]({{org
 3. Choose a unique wallet password. Lock the wallet when you finish. Never type recovery words into Talks, a website, the console or a pairing form.
 
 The password protects the local file. Anyone with the recovery words can spend the coins. If you use contracts, save their recovery information separately. A recovery phrase by itself may be insufficient.
+
+## Choose a node
+
+On first launch Windows asks how to connect to mainnet. **Full DNA** is selected by default and checks every block and transaction locally. For **Light DNA**, keep the project node or enter your own HTTPS endpoint, then choose **Use Light DNA**. Switch later under **DNA**. The local node stops when you switch to Light and its downloaded blocks stay on disk.
+
+The [native Android wallet]({{org}}/wallet/#android) uses light verification. Both clients sign QBQ locally. A light wallet checks proof of work, filters and matching block data. A remote node can see your IP, requested blocks, name lookups and submissions. It can withhold data or show a stale tip. Proof of creation cannot show that an output remains unspent. See [Full and Light DNA]({{repo}}/blob/main/docs/light-wallet.md).
 
 ## Home and history
 
@@ -30,6 +36,14 @@ Paste an address or enter a Q-ID. Check the network and the full resolved addres
 
 Read every warning in the transaction review. Confirm only if you recognise the destination and amount. If broadcasting appears to fail, check History and your node before retrying to avoid paying twice.
 
+## Request and verify payments
+
+Open **Payments** on Windows or **Pay** on Android. **Q-Pay** creates an invoice with a dedicated address, amount and expiry. An expired request can still receive a transfer sent directly to the address.
+
+Use **Q-Verify** to compare the requested amount with confirmed payments. **Q-Alert** can report activity before confirmation. A pending transaction can disappear. For several recipients, use **Q-Split** and check each resolved address and amount. All recipients appear in one public transaction.
+
+The [desktop payment guide]({{repo}}/blob/main/docs/payment-tools.md) covers partial payments and expiry. [Q-Vault, Q-Inheritance and Q-Escrow]({{repo}}/blob/main/docs/payments-contracts.md) require desktop Full DNA on devnet. Keep separate backups of contract descriptors.
+
 ## Mining and the network map
 
 Choose an available CPU or GPU in Mining. Confirm the reward address and monitor shares, pending rewards and maturity separately. Stop mining before changing hardware settings. The [calculator]({{com}}/mining/#calculator) estimates expected output from hashrate and network conditions.
@@ -37,6 +51,8 @@ Choose an available CPU or GPU in Mining. Confirm the reward address and monitor
 The [network map]({{com}}/network/) shows country totals when an observer provides them. Flags indicate countries, and the marks sit at country centres. Individual node locations are not disclosed. An unavailable observer does not mean zero nodes.
 
 ## Bitcoin
+
+On Android you can receive BTC and look up a balance. The spending controls below are available on Windows.
 
 Choose **Bitcoin → Add Bitcoin** in a backed-up mainnet wallet. Compare the entire address before using the QR code. The built-in account reuses one address. Balance checks and payments share this address and your IP with Blockstream. Review the exact amount, address and fee before approving. The separate Bitcoin Core option requires its own backup. See [Bitcoin and recovery]({{doc:visual-bitcoin}}).
 
@@ -49,7 +65,7 @@ Choose **Bitcoin → Add Bitcoin** in a backed-up mainnet wallet. Compare the en
 - The buyer’s QBQ claim is locked for 49 days after listing. Cancelling a listing cannot shorten that delay. The seller’s refund path opens one day later, 50 full days from listing.
 - Check Refunds for unresolved contracts. Bitcoin’s refund path opens after one day. Refunds require a valid spend, a fee and confirmation. Follow both networks and monitor for reorganisations.
 
-A time lock enables a new spending path when the deadline passes. It does not disable an earlier claim path. Act before the competing path opens. Read about [hash time locks]({{doc:c-htlc}}) and keep test coins separate.
+The seller can receive BTC on day one and still race the buyer's QBQ claim on day 50. A Bitcoin claim that never confirms can also reveal the secret, leaving the buyer able to claim QBQ and recover BTC. Read the [timing experiment]({{repo}}/blob/main/docs/swap-v2.md) and [hash time locks]({{doc:c-htlc}}).
 
 Keep a separate backup for the Bitcoin Core regtest wallet. The [reference price]({{doc:echange-price}}) needs evidence of completed swaps. Always check the actual amount quoted by the selected offer.
 
