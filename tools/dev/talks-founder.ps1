@@ -4,12 +4,12 @@ param([switch]$ResetPassword)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$ssh = (Get-Command ssh.exe -CommandType Application -ErrorAction Stop).Source
+$ssh = (Get-Command ssh.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $options = @('-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
              '-o', 'ForwardAgent=no', '-o', 'ConnectTimeout=10', 'qbq-seed1')
 $admin = 'cd /opt/qubiqoin-talks && runuser -u qubiqoin-talks -- ./node admin.mjs'
 if ($ResetPassword) {
-    $node = (Get-Command node.exe -CommandType Application -ErrorAction Stop).Source
+    $node = (Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
     $module = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../deploy/talks/admin.mjs')).Path
     $one = Read-Host 'New unique Talks password for zarazi (15-128 characters)' -AsSecureString
     $two = Read-Host 'Repeat the new password' -AsSecureString
@@ -23,7 +23,9 @@ if ($ResetPassword) {
         if (![string]::Equals($plain, [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b), [StringComparison]::Ordinal)) {
             throw 'Passwords did not match. Nothing was changed.'
         }
-        $verifier = $plain | & $node $module founder-verifier
+        # Node 22 prints a SQLite experimental notice on stderr, which
+        # Windows PowerShell treats as a terminating pipeline failure.
+        $verifier = $plain | & $node --disable-warning=ExperimentalWarning $module founder-verifier
         if ($LASTEXITCODE -ne 0 -or $verifier -isnot [string] -or $verifier -cnotmatch '^[0-9a-f]{32}:[0-9a-f]{64}$') {
             throw 'Could not create a verifier. Nothing was changed.'
         }
