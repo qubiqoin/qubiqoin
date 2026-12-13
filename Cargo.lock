@@ -4,9 +4,9 @@ version = 4
 
 [[package]]
 name = "ab_glyph"
-version = "0.2.32"
+version = "0.2.33"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01c0457472c38ea5bd1c3b5ada5e368271cb550be7a4ca4a0b4634e9913f6cc2"
+checksum = "b197ad61b81eb8cd7e6feaab2e6c3bbca6c3a6f0ab37555c193658a7ff2bffe9"
 dependencies = [
  "ab_glyph_rasterizer",
  "owned_ttf_parser",
@@ -3704,7 +3704,7 @@ checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
 
 [[package]]
 name = "qubiqoin-client"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "hex",
  "qubiqoin-core",
@@ -3720,7 +3720,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-core"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "hex",
  "proptest",
@@ -3735,7 +3735,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-crypto"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "argon2",
  "blake3",
@@ -3756,7 +3756,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-light"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "hex",
  "qubiqoin-core",
@@ -3772,7 +3772,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-miner"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "clap",
  "hex",
@@ -3787,7 +3787,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-owner-only"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "tempfile",
  "windows-sys 0.61.2",
@@ -3795,7 +3795,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-p2p"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "chacha20poly1305",
  "fips203",
@@ -3815,7 +3815,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-pow"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "blake3",
  "cudarc",
@@ -3833,7 +3833,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-recycle"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "tempfile",
  "trash",
@@ -3842,7 +3842,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-release"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -3860,7 +3860,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-setup"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "eframe",
@@ -3875,7 +3875,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-store"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "hex",
  "parking_lot",
@@ -3892,7 +3892,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-swap"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "bitcoin",
  "hex",
@@ -3908,7 +3908,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-update"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "hex",
  "qubiqoin-crypto",
@@ -3923,7 +3923,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-wallet"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -3954,7 +3954,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-wallet-cli"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "clap",
  "hex",
@@ -3970,7 +3970,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-wallet-core"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "bip39",
  "hex",
@@ -3988,7 +3988,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-walletd"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "axum",
  "clap",
@@ -4011,7 +4011,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoind"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "axum",

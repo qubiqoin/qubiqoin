@@ -446,6 +446,7 @@ function showTab() {
 // ------------------------------------------------------------------ top bar and banners
 
 function renderTop() {
+  setText($("walletVersion"), S.app.version);
   const a = S.app;
   const tag = $("netTag");
   // The full words where there is room, one word in a narrow window (app.css).

@@ -408,7 +408,7 @@ def main():
         with open(path, "r", encoding="utf-8") as f:
             old = [e for e in json.load(f).get("screenshots", []) if e["data_source"] in {"devnet-run", "fixture"} and e["file"] not in {m["file"] for m in manifest}]
     entries = sorted(old + manifest, key=lambda e: e["file"])
-    build = "preview debug build with local interface files" if DEV else "release build"
+    build = "development build with local interface files" if DEV else "release build"
     flags = "--dev " if DEV else ""
     with open(path, "w", encoding="utf-8") as f:
         json.dump({

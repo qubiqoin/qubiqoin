@@ -1420,10 +1420,7 @@ pub fn spawn_background(app: Arc<App>) -> std::thread::JoinHandle<()> {
             app.round();
             // The look for a release when it is due, and the automatic
             // installation. Without a release key both return at once.
-            // Preview installations never enter the stable automatic rollout.
-            if !cfg!(feature = "preview") {
-                app.update_step();
-            }
+            app.update_step();
             for _ in 0..20 {
                 if app.quitting.load(Ordering::SeqCst) {
                     break;

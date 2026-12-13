@@ -567,20 +567,7 @@ pub fn state_json(app: &App) -> Value {
     let params = app.network.params();
     let update_state = app.update.lock().clone();
     let automatic = app.settings.lock().auto_update;
-    let screen = if cfg!(feature = "preview") {
-        update::UpdateScreen {
-            title: "Preview channel".into(),
-            text: "This portable test build stays separate from the signed stable updater. Get new previews from the repository and check their hashes before use.".into(),
-            tone: "info",
-            banner: None,
-            can_check: false,
-            policy_has_effect: false,
-            release_page: None,
-            install: None,
-        }
-    } else {
-        update::screen(&update_state, automatic)
-    };
+    let screen = update::screen(&update_state, automatic);
     let jobs = match (&active, unlocked) {
         (Some(id), _) => qidjobs::views(app, id, snapshot.as_ref()),
         _ => Vec::new(),
@@ -595,7 +582,7 @@ pub fn state_json(app: &App) -> Value {
     json!({
         "app": {
             "name": "QUBIQOIN Wallet",
-            "version": if cfg!(feature="preview") {"1.1.0-preview.1"}else{env!("CARGO_PKG_VERSION")},
+            "version": env!("CARGO_PKG_VERSION"),
             "network": app.network.as_str(),
             "network_name": params.name,
             "ticker": "QBQ",
@@ -2491,12 +2478,6 @@ async fn update_check(State(app): S) -> Response {
 /// "Install and restart": `install::run`, which says in its first lines why
 /// a build without the production release key never gets further.
 async fn update_install(State(app): S) -> Response {
-    if cfg!(feature = "preview") {
-        return err(
-            StatusCode::CONFLICT,
-            "The preview cannot install stable updates.",
-        );
-    }
     let a = app.clone();
     match blocking(move || crate::install::run(&a, &crate::install::OsStarter)).await {
         Ok(Ok(version)) => ok(json!({"started": true, "version": version})),

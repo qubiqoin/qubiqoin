@@ -164,16 +164,16 @@ export function buildStudio(c){
   }
   talks.shown=sync;talks.update=()=>{if(Date.now()>=next)sync();};
   c.onState(s=>{if(owner!==s.active||!s.unlocked){owner=s.active;last=null;code.value="";msg.value="";feed.replaceChildren();compose.hidden=true;connect.hidden=c.paired;status.textContent="";}});
-  const news=view("news",card("Preview · 1.1.0","bolt",h("h2",null,"Echange, Chrome and public Q-ID cards"),
+  const news=view("news",card("Stable · 1.1.0","bolt",h("h2",null,"Echange, Chrome and public Q-ID cards"),
     text("Test the QBQ and BTC contracts on private chains. Use the Chrome companion to check public addresses or pair with your open wallet."),
     h("div",{class:"cluster"},button("Open Echange",{on:()=>go("echange")}),link("All news","news"),link("Release notes","releases"))),
-    card("Stable · 1.0.2","wallet",text("Coin control, fee selection, multiple open wallets and a live mining dashboard.")));
+    card("Earlier release · 1.0.2","wallet",text("Coin control, fee selection, multiple open wallets and a live mining dashboard.")));
   const developers=view("developers",h("div",{class:"grid-2"},
     card("Wallet handbook","book",text("Back up your phrase offline. Use Receive for a fresh address or look up an active Q-ID. Verify the destination and fee on the signing screen."),link("Browse documentation","docs")),
     card("Node and wallet API","code",text("Inspect local node status, balances and transactions. Use the integration guides for REST, JSON-RPC and WebSocket examples."),h("div",{class:"cluster"},button("Open console",{on:()=>go("console")}),link("Developer Center","developers"))),
     card("Echange protocol","swap",text("Participants share keys and public terms directly. Both outpoints need six confirmations. QBQ unlocks for the buyer after 49 days. The seller refund path opens one day later."),button("Review contracts",{on:()=>go("publish")})),
     card("Development and review","security",text("Review the implementation, reproducible tests and security disclosures before working with funds."),h("div",{class:"cluster"},link("Source code","source"),link("Security","security")))));
-  const chrome=view("chrome",card("Chrome companion","box",text("Install the extension from the preview ZIP. Open its Link tab and paste the code below. For 15 minutes this browser can see the active wallet’s balances, labels, addresses, history, swaps and network details. It cannot sign payments."),link("Installation guide","chrome"),
+  const chrome=view("chrome",card("Chrome companion","box",text("Install the extension from the Chrome ZIP on the release page. Open its Link tab and paste the code below. For 15 minutes this browser can see the active wallet’s balances, labels, addresses, history, swaps and network details. It cannot sign payments."),link("Installation guide","chrome"),
     c.paired?notice("ok","Read-only session","Lock the desktop wallet or switch wallet to end this session."):
     h("div",{class:"cluster"},button("Create pairing code",{kind:"btn-primary",on:async()=>{
       const result=await api("/api/chrome/issue",{});

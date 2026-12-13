@@ -181,6 +181,17 @@ impl Core {
     }
 }
 
+fn parse_btc_input(text: &str) -> Result<u64> {
+    // QBQ's display parser strips grouping commas. In a payment field
+    // "0,1" might instead mean a tenth of a bitcoin. Reject ambiguity.
+    ensure!(
+        !text.contains(','),
+        "Use a decimal point and no grouping separators for BTC."
+    );
+    amount::parse(text)
+        .map_err(|_| anyhow::anyhow!("Use a positive BTC amount with up to 8 decimals."))
+}
+
 fn btc_sats(v: &Value) -> Result<u64> {
     // Bitcoin Core reports BTC as a JSON decimal. serde_json may emit
     // scientific notation for a single satoshi. Never round sub-sat values.
@@ -249,9 +260,7 @@ pub async fn bitcoin(
                 Ok(json!({"address":address.to_string(), "network":core.network.to_string()}))
             }
             "psbt" => {
-                let sats = amount::parse(input["amount"].as_str().unwrap_or("")).map_err(|_| {
-                    anyhow::anyhow!("Use a positive BTC amount with up to 8 decimals.")
-                })?;
+                let sats = parse_btc_input(input["amount"].as_str().unwrap_or(""))?;
                 core.psbt(input["address"].as_str().unwrap_or(""), sats)
             }
             _ => bail!("Unknown Bitcoin operation."),
@@ -674,6 +683,15 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bitcoin_payment_input_rejects_ambiguous_separators() {
+        assert_eq!(parse_btc_input("0.1").unwrap(), 10_000_000);
+        assert_eq!(parse_btc_input("0.00000001").unwrap(), 1);
+        for raw in ["0,1", "1,000.00", "1.000,00", "1 000", "0.000000001", "0"] {
+            assert!(parse_btc_input(raw).is_err());
+        }
+    }
 
     #[test]
     fn bitcoin_amounts_are_integer_sats() {

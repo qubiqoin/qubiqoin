@@ -1,3 +1,9 @@
+qubiqoin (1.1.0) unstable; urgency=medium
+
+  * Release the redesigned desktop wallet with Chrome pairing, Q-ID cards, Talks and devnet swap tools.
+
+ -- QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>  Sun, 13 Dec 2026 18:56:42 +0000
+
 qubiqoin (1.0.2) unstable; urgency=medium
 
   * Release 1.0.2: Sending: the balance no longer drops to zero while a payment confirms. The wallet's own change counts at once (shown as confirming) and can pay the next payment, so several payments in a row work before the next block.

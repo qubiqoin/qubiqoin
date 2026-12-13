@@ -189,7 +189,7 @@ notice has to be shipped with every program that contains them (42):
 
 | Crate | Version | Licence | Linked on |
 |---|---|---|---|
-| `ab_glyph` | 0.2.32 | Apache-2.0 | both |
+| `ab_glyph` | 0.2.33 | Apache-2.0 | both |
 | `ab_glyph_rasterizer` | 0.1.10 | Apache-2.0 | both |
 | `adler2` | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | both |
 | `aead` | 0.5.2 | MIT OR Apache-2.0 | both |

@@ -67,6 +67,17 @@ Step 'payload and portable archive' {
     $third = Join-Path $Src 'docs\third-party-licenses.md'
     if (-not (Test-Path $third)) { throw "docs\third-party-licenses.md is missing" }
     Copy-Item $third (Join-Path $Payload 'THIRD-PARTY-LICENSES.md')
+    $notices = Join-Path $Payload 'licenses'
+    New-Item -ItemType Directory -Path $notices | Out-Null
+    foreach ($notice in 'docs\licenses\hex_lit-MITNFA.txt', 'website\shared\flags-license.txt',
+        'website\shared\img\zarazi-license.txt', 'design\assets\fonts\Inter-OFL.txt',
+        'design\assets\fonts\JetBrainsMono-OFL.txt', 'design\assets\fonts\SpaceGrotesk-OFL.txt') {
+        Copy-Item -LiteralPath (Join-Path $Src $notice) -Destination $notices
+    }
+    Copy-Item -LiteralPath (Join-Path $Src 'docs\wallet-guide.md') -Destination (Join-Path $Payload 'WALLET-GUIDE.md')
+    foreach ($guide in 'echange-price.md','echange-protocol.md') {
+        Copy-Item -LiteralPath (Join-Path $Src "docs\spec\$guide") -Destination $Payload
+    }
     $zip = Join-Path $Dist "QUBIQOIN-$Version-windows-x64-portable.zip"
     if (Test-Path $zip) { Remove-Item -Force $zip }
     # The programs at the top, the country table in geo/; names relative to

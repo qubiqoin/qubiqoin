@@ -12,14 +12,6 @@ fn main() {
                 "QUBIQOIN contributors, Genoryn Krypton contributors",
             )
             .set("LegalCopyright", "MIT OR Apache-2.0");
-        if std::env::var_os("CARGO_FEATURE_PREVIEW").is_some() {
-            let version = (1u64 << 48) | (1u64 << 32) | 1;
-            res.set("ProductName", "QUBIQOIN Wallet Preview")
-                .set("ProductVersion", "1.1.0-preview.1")
-                .set("FileVersion", "1.1.0-preview.1")
-                .set_version_info(winresource::VersionInfo::PRODUCTVERSION, version)
-                .set_version_info(winresource::VersionInfo::FILEVERSION, version);
-        }
         if let Err(e) = res.compile() {
             println!("cargo:warning=icon not embedded: {e}");
         }
