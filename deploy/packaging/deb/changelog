@@ -1,3 +1,9 @@
+qubiqoin (1.2.2) unstable; urgency=medium
+
+  * Support consecutive QBQ payments and bounded batch fee selection
+
+ -- QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>  Sun, 13 Dec 2026 23:03:09 +0000
+
 qubiqoin (1.2.1) unstable; urgency=medium
 
   * Show incoming payments and improve wallet synchronization
