@@ -58,7 +58,7 @@ The software licences do not cover the name and the logo. See [licensing]({{doc:
 | [Security advisories]({{repo}}/security/advisories/new) | Vulnerabilities, privately |
 | qubiqoin.com and qubiqoin.org | These two sites |
 
-That is the complete list today. The project runs no chat server, no forum and no social media account. If it opens one, this list is where it appears first, and an account that is not on this list does not speak for the project.
+Use [Talks]({{com}}/talks/) for public discussion and [News]({{com}}/news/) for announcements. Only the reserved @zarazi account has the founder badge. Anyone can post in Talks after registering.
 
 ## Impersonation
 

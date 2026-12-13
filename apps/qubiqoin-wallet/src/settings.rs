@@ -151,6 +151,7 @@ pub struct Settings {
     /// (`update::safe_moment`). On by default; has no effect in a build
     /// without a release key.
     pub auto_update: bool,
+    pub sounds: bool,
     /// Minutes between two looks for an update (one of
     /// [`UPDATE_CHECK_CHOICES`]; 0: no automatic looks).
     pub update_check_minutes: u32,
@@ -175,6 +176,7 @@ impl Default for Settings {
             manual_peers: Vec::new(),
             mining: MiningSettings::default(),
             auto_update: true,
+            sounds: true,
             update_check_minutes: 15,
             auto_lock_minutes: AUTO_LOCK_DEFAULT,
             measured_sign_secs: 0.0,

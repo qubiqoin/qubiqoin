@@ -465,6 +465,87 @@ fn the_api_needs_the_session_token_in_its_header() {
 }
 
 #[test]
+fn chrome_pairing_is_single_use_read_only_and_revoked_by_locking() {
+    let w = Wallet::start(Network::Devnet, false);
+    let host = w.host();
+    let navigate = [
+        ("Host", host.as_str()),
+        ("Sec-Fetch-Site", "cross-site"),
+        ("Sec-Fetch-Mode", "navigate"),
+        ("Sec-Fetch-Dest", "document"),
+    ];
+    assert_eq!(w.raw("GET", "/chrome", &navigate, None).status, 200);
+    for path in [
+        "/chrome?bad",
+        "/",
+        "/api/state",
+        "/api/chrome/issue",
+        "/ui/app.js",
+    ] {
+        assert_eq!(w.raw("GET", path, &navigate, None).status, 403);
+    }
+    assert_ne!(w.post("/api/chrome/issue", json!({})).status, 200);
+    assert_eq!(
+        w.post(
+            "/api/wallets/create",
+            json!({"name":"Companion","password":PASSWORD})
+        )
+        .status,
+        200
+    );
+    let grant = w.post("/api/chrome/issue", json!({})).json();
+    let secret = grant["code"].as_str().unwrap().rsplit('-').next().unwrap();
+    let post = |path: &str, key: &str| {
+        w.raw(
+            "POST",
+            path,
+            &[
+                ("Host", &host),
+                (TOKEN_HEADER, key),
+                ("Content-Type", "application/json"),
+            ],
+            Some("{}"),
+        )
+    };
+    let read = |key: &str| {
+        w.raw(
+            "GET",
+            "/api/state",
+            &[("Host", &host), (TOKEN_HEADER, key)],
+            None,
+        )
+    };
+    assert_eq!(read(secret).status, 401);
+    let res = post("/api/chrome/redeem", secret).json();
+    let cap = res["token"].as_str().unwrap();
+    assert_ne!(cap, w.token);
+    assert_eq!(post("/api/chrome/redeem", secret).status, 401);
+    assert_eq!(read(cap).status, 200);
+    let scoped = read(cap).json();
+    assert_eq!(scoped["wallets"].as_array().unwrap().len(), 1);
+    assert_eq!(scoped["app"]["data_dir"], "");
+    assert_eq!(scoped["settings"]["manual_peers"], json!([]));
+    assert_eq!(scoped["qid_jobs"], json!([]));
+    assert!(scoped["plan"].is_null());
+    for path in [
+        "/api/lock",
+        "/api/open",
+        "/api/settings",
+        "/api/security/reveal",
+        "/api/send/execute",
+        "/api/bitcoin/psbt",
+        "/api/echange/keys",
+        "/api/chrome/issue",
+        "/api/quit",
+    ] {
+        assert_eq!(post(path, cap).status, 401);
+    }
+    assert_eq!(w.post("/api/lock", json!({})).status, 200);
+    assert_eq!(read(cap).status, 401);
+    assert!(!w.log().contains(secret) && !w.log().contains(cap));
+}
+
+#[test]
 fn passwords_and_phrases_never_reach_the_log_or_an_answer() {
     let w = Wallet::start(Network::Devnet, false);
     let created = w.post(

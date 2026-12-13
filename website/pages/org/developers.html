@@ -1,0 +1,58 @@
+<div class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">{{ic:terminal}}Build with QBQ</p>
+    <h1 class="t-h1">Developer Center</h1>
+    <p class="t-lead">Read a node response, build from source or connect your service to QUBIQOIN.</p>
+    <div class="btn-row">
+      <a href="/docs/" class="btn btn-primary">{{ic:book}}Browse documentation</a>
+      <a href="{{repo}}" class="btn">{{ic:code}}Source code</a>
+      <a href="/security/" class="btn">{{ic:shield}}Security reports</a>
+    </div>
+  </header>
+  <section class="section tight workspace" aria-labelledby="console-title">
+    <div class="glass pad stack">
+      <div class="card-head">
+        <h2 class="t-h3" id="console-title">API console</h2>
+        <span class="pill">Read only</span>
+      </div>
+      <form class="lookup" id="playground">
+        <label for="endpoint" class="sr-only">Public API endpoint</label>
+        <select id="endpoint" class="mono">
+          <option value="/v1/info">GET /v1/info</option>
+          <option value="/v1/health">GET /v1/health</option>
+          <option value="/v1/supply">GET /v1/supply</option>
+          <option value="/v1/blocks?limit=3">GET /v1/blocks?limit=3</option>
+          <option value="/v1/netmap">GET /v1/netmap</option>
+        </select>
+        <button type="submit" class="btn btn-primary" id="runQuery">{{ic:terminal}}Run</button>
+      </form>
+      <div class="card-head">
+        <p class="t-caption" role="status" id="queryState">Choose a public endpoint to view a response.</p>
+        <button type="button" class="btn btn-sm" id="copyRequest">{{ic:copy}}Copy curl</button>
+      </div>
+      <pre class="code-window" id="result" tabindex="0" aria-label="Response body">GET /v1/info</pre>
+    </div>
+    <div class="glass pad stack">
+      <p class="eyebrow">{{ic:code}}References</p>
+      <h2 class="t-h3">Choose an interface</h2>
+      <nav class="resource-links" aria-label="Interfaces">
+        <a href="/docs/api/rest/">Public REST endpoints{{ic:arrow}}</a>
+        <a href="/docs/api/json-rpc/">JSON-RPC methods{{ic:arrow}}</a>
+        <a href="/docs/integration/wallet-daemon/">Wallet daemon{{ic:arrow}}</a>
+        <a href="/docs/integration/">Deposit and withdrawal guide{{ic:arrow}}</a>
+        <a href="/docs/wallet-handbook/">Wallet handbook{{ic:arrow}}</a>
+      </nav>
+      <p class="t-small">One QBQ contains 100,000,000 qubits. Calculate amounts as integers. Keep private wallet endpoints on loopback and test on devnet first.</p>
+    </div>
+  </section>
+  <section class="section" aria-label="Developer resources">
+    <div class="grid cols-3">
+      <a class="glass doc-card" href="/docs/developers/build-and-test/"><span class="tile">{{ic:terminal}}</span><h2 class="t-h3">Build and test</h2><p>Toolchain, release binaries and workspace checks.</p></a>
+      <a class="glass doc-card" href="/docs/protocol/test-vectors/"><span class="tile">{{ic:layers}}</span><h2 class="t-h3">Protocol vectors</h2><p>Check your own encoder or implementation.</p></a>
+      <a class="glass doc-card" href="/docs/contracts/htlc/"><span class="tile">{{ic:swap}}</span><h2 class="t-h3">Hash time locks</h2><p>Trace the claim and refund branches in a contract.</p></a>
+      <a class="glass doc-card" href="/docs/developers/repository/"><span class="tile">{{ic:list}}</span><h2 class="t-h3">Repository layout</h2><p>Find crates, applications and test tooling.</p></a>
+      <a class="glass doc-card" href="/docs/q-id/"><span class="tile">{{ic:at}}</span><h2 class="t-h3">Q-ID</h2><p>Register and resolve names on the network.</p></a>
+      <a class="glass doc-card" href="/docs/developers/contributing/"><span class="tile">{{ic:code}}</span><h2 class="t-h3">Contribute</h2><p>Prepare a change and run the project checks.</p></a>
+    </div>
+  </section>
+</div>

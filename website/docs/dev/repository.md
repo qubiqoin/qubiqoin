@@ -76,8 +76,7 @@ Most of these are rendered on this site. See the [protocol reference]({{doc:prot
 ## What is not in the repository
 
 - **No secret.** No key, no credential, no recovery phrase. A hook and a CI job scan for them.
-- **No production release key.** It does not exist yet, and its secret half will never be in the repository.
-- **No mainnet genesis block.** It is not built.
+- **Private signing keys.** Only the public half of a release key belongs in this repository.
 - **No binaries.** Releases are built from tagged source and published separately.
 
 ## Related

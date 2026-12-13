@@ -43,7 +43,7 @@ Before reporting, check that it is not on these lists. If it is, more evidence i
 
 ## What to expect
 
-The project is small and pre-launch. It makes no promise of a response time and offers no bug bounty today. Reports are read by the maintainers, and a confirmed problem is recorded in the open once it is fixed or once users need to know.
+The project makes no promise of a response time and offers no bug bounty today. Reports are read by the maintainers, and a confirmed problem is recorded in the open once it is fixed or once users need to know.
 
 ## Ordinary bugs
 
@@ -78,7 +78,7 @@ Act before you investigate. Create a new wallet with a new phrase on a device yo
 
 ## The only official channels
 
-The repository, its issues and its security advisories. See [brand and community]({{doc:proj-brand}}). An account anywhere else that claims to speak for the project should be assumed to be an impersonator.
+Use the repository’s private security advisories for reports. Public posts in Talks or the issue tracker may expose details to other readers. See [brand and community]({{doc:proj-brand}}).
 
 ## Related
 

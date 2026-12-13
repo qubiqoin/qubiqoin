@@ -9,6 +9,8 @@
    website's own stylised world (website/shared/worldmap.js) in the same way. */
 
 import { estimate } from "/assets/calc.js";
+import { buildStudio, showCard } from "/ui/studio.js";
+import { buildEchange } from "/ui/echange.js";
 import { neuralMap, linesCaption, countryList, sizeBars, countryName } from "/ui/netmap.js";
 import * as live from "/ui/live.js";
 import { feeControl, coinControl, addressTable, renameDialog, estimateInputs, paymentSize } from "/ui/spend.js";
@@ -41,6 +43,7 @@ export function buildViews(c) {
     function summary() {
       const rows = [];
       if (plan.kind === "payment") {
+        if (d.contract) rows.push(notice("warn", "Devnet contract", "Double-check the amounts, contract, times and your backup. Cancelling an offer cannot unlock a funded contract early."));
         rows.push(h("div", { class: "resolved" },
           h("span", { class: "t-label" }, icon("user"), d.name ? "Pays " + d.name + ".q, which resolves to this address" : "Pays this address"),
           h("span", { class: "addr", text: d.address }),
@@ -116,6 +119,7 @@ export function buildViews(c) {
 
     function showOutcome(o) {
       if (o.result === "sent") {
+        c.tone("sent");
         finished = true;
         body.replaceChildren(notice("ok", "Sent", "The network took the transaction. It shows as pending in History until a block confirms it."),
           h("div", { class: "rows" }, row("Fee paid", qbq(o.fee) + " QBQ"), row("Size", int(o.size) + " bytes")),
@@ -158,7 +162,7 @@ export function buildViews(c) {
         h("span", { class: "t-label", text: "Available to spend" }),
         h("p", { class: "figure lg" }, h("span", { id: "ovAvail", text: "0.00" }), h("span", { class: "unit", text: "QBQ" })),
         h("p", { class: "faint", id: "ovConfirming", hidden: true }),
-        h("div", { class: "hero-sub" }, h("span", { class: "faint", id: "ovPrice", text: "Amounts are in QBQ only; the wallet shows no value in any other currency." })),
+        h("div", { class: "hero-sub" }, h("button", {type:"button", class:"linkbtn", id:"ovPrice", text:"QBQ / BTC   ·   No verified price", on:{click:()=>go("echange")}})),
         h("div", { class: "hero-acts" }, button("Send", { kind: "btn-primary", icon: "send", on: () => go("send") }), button("Receive", { icon: "receive", on: () => go("receive") }), button("History", { icon: "history", on: () => go("history") }))),
       c.emblem("lg"))),
     h("div", { class: "grid-4" },
@@ -437,7 +441,7 @@ export function buildViews(c) {
   receive.update = (s) => {
     if (!need(s)) return;
     const r = s.wallet.receive;
-    put(recvAddr, r.current, (a) => (a ? [hashbox(a, "Copy address")] : [h("p", { class: "muted", text: "The wallet is preparing an address." })]));
+    put(recvAddr, r.current, (a) => (a ? [hashbox(a, "Copy address"), button("Share address card", {icon:"download", on:()=>showCard(c,"",a)})] : [h("p", { class: "muted", text: "The wallet is preparing an address." })]));
     if (r.current && qrFor !== r.current) {
       qrFor = r.current;
       api("/api/qr?d=" + encodeURIComponent(r.current)).then((m) => { if (qrFor === r.current) qrBox.replaceChildren(c.drawQr(m)); }).catch(() => { qrFor = ""; });
@@ -496,6 +500,7 @@ export function buildViews(c) {
     const word = { available: "Available", active: "Registered", grace: "Expired, in grace period", opening_soon: "Opening soon" }[r.state];
     const kids = [h("div", { class: "cluster" }, h("b", { class: "t-h3", text: r.name + ".q" }), pill(tone, word), r.mine ? h("span", { class: "tag accent", text: "yours" }) : null), h("p", { class: "muted", text: r.text })];
     if (r.target) kids.push(h("div", { class: "resolved" }, h("span", { class: "t-label", text: "Resolves to" }), h("span", { class: "addr", text: r.target }), h("span", { class: "faint", text: r.verification })));
+    if (r.state === "active" && r.target) kids.push(button("Q-ID card", {icon:"download",on:()=>showCard(c,r.name+".q",r.target)}));
     for (const other of r.confusable_with) kids.push(notice("bad", "Easily confused with " + other + ".q", "You own or have paid " + other + ".q. The two names differ only by characters that look alike (0 and o, 1 and l, rn and m). Make sure this is the name you mean."));
     if (r.state === "available") {
       kids.push(h("p", { class: "muted", text: "Registration costs " + qbq(r.fee_to_register) + " QBQ: 50 QBQ for a name of 3 characters, 10 for 4, 1 for 5 or more. The fee is paid to miners through the reward pool. A name is yours for a fixed number of blocks and can be renewed." }));
@@ -536,6 +541,7 @@ export function buildViews(c) {
         h("td", { class: "nowrap" }, n.expiry === null ? "-" : h("span", null, "Height " + int(n.expiry), h("br"), h("small", { class: "faint", text: n.state === "active" ? int(n.blocks_left) + " blocks left" : n.state === "grace" ? "renew before height " + int(n.grace_until) : "" }))),
         h("td", null, h("span", { class: "addr", text: n.target }), n.points_to_this_wallet ? [" ", h("span", { class: "tag accent", text: "this wallet" })] : null),
         h("td", null, h("div", { class: "cluster-end" },
+          n.state === "active" ? button("Q-ID card", {small:true, icon:"download", on:()=>showCard(c,n.name+".q",n.target)}) : null,
           button("Renew", { small: true, on: async () => { const plan = await api("/api/qid/plan", { op: "renew", name: n.name }); await refreshNow(); openReview(plan); } }),
           button("Change address", { small: true, disabled: n.state !== "active", on: () => nameAction("update", n) }),
           button("Transfer", { small: true, disabled: n.state !== "active", on: () => nameAction("transfer", n) })))))))) : empty("qid", "You own no name yet", "Look a name up above. If it is available you can register it; the wallet does both steps for you."));
@@ -911,9 +917,13 @@ export function buildViews(c) {
   updSel.addEventListener("change", async () => { try { await api("/api/settings", { update_check_minutes: Number(updSel.value) }); await refreshNow(); } catch (e) { fail(e); } });
   const checkLabel = (m) => m === 0 ? "Never by itself" : m === 15 ? "Every 15 minutes (default)" : m < 60 ? "Every " + m + " minutes" : m === 60 ? "Every hour" : m === 1440 ? "Once a day" : "Every " + (m / 60) + " hours";
   resume2.addEventListener("change", async () => { try { await api("/api/settings", { resume_mining: resume2.checked }); await refreshNow(); } catch (e) { fail(e); } });
+  const soundSwitch = h("input", {type:"checkbox",id:"soundSwitch",on:{change:async()=>{
+    try { await api("/api/settings",{sounds:soundSwitch.checked}); c.sounds(soundSwitch.checked); c.tone("open"); await refreshNow(); } catch(e){ fail(e); }
+  }}});
   const settings = view("settings",
     h("div", { class: "grid-2" },
       card("Appearance", "theme",
+        h("label",{class:"switch"},soundSwitch,h("span",null,h("b",null,"Wallet sounds"),h("small",null,"Opening, clicks, navigation, successful sends and locking."))),
         h("div", { class: "field" }, h("span", { class: "field-label", text: "Theme" }), themeSeg, h("div", { class: "field-hint", text: "Light is the default. Your choice is remembered on this computer." })),
         h("div", { class: "field" }, h("span", { class: "field-label", text: "Effects" }), fxSeg, h("div", { class: "field-hint", text: "Reduced turns off blur, the moving background and every animation, including the turning 3D coin, which is then a still picture. The system's reduced-motion setting does the same." }))),
       card("Locking", "lock",
@@ -934,11 +944,12 @@ export function buildViews(c) {
       card("Network and data (Advanced)", "settings", setNet)),
     card("About and licences", "about", h("p", { class: "muted", text: "Version, the project this software is derived from, and the licences of the code and fonts." }), h("div", { class: "cluster" }, button("Open About", { on: () => go("about") }))));
   settings.update = (s) => {
+    soundSwitch.checked = s.settings.sounds;
     const st = s.settings, scr = s.update.screen;
     put(lockSel, st.auto_lock_options, (list) => list.map((o) => h("option", { value: String(o.minutes), text: o.minutes === 0 ? "Never (not recommended)" : o.label })));
     if (document.activeElement !== lockSel) lockSel.value = String(st.auto_lock_minutes);
     put(settings.root.querySelector("#lockNever"), st.auto_lock_never, (never) => never ? notice("warn", "Automatic lock is off", "An unlocked wallet stays unlocked until you lock it or quit. Anyone at this computer can spend from it meanwhile.") : []);
-    if (document.activeElement !== autoUpd) autoUpd.checked = st.auto_update;
+    if (document.activeElement !== autoUpd) autoUpd.checked = scr.policy_has_effect && st.auto_update;
     autoUpd.disabled = !scr.policy_has_effect;
     put(updSel, st.update_check_choices, (list) => list.map((m) => h("option", { value: String(m), text: checkLabel(m) })));
     if (document.activeElement !== updSel) updSel.value = String(st.update_check_minutes);
@@ -964,7 +975,7 @@ export function buildViews(c) {
       row("Peers added by hand", String(st.manual_peers.length), true)),
       h("div", { class: "cluster" }, button("Open the DNA tab to change these", { on: () => go("dna") }))]);
     put(setNet, [s.app.network, s.app.data_dir], () => [h("div", { class: "rows" }, row("Network", s.app.devnet ? "Devnet (private test chain on this computer)" : s.app.network_name, true), row("Data directory", s.app.data_dir, true)),
-      h("p", { class: "muted", text: s.app.devnet ? "Mainnet has not launched. Switching back shows that, and nothing else." : "Devnet is a private test chain for trying the wallet. Its coins have no value." }),
+      h("p", { class: "muted", text: s.app.devnet ? "Devnet coins have no value. Use the signed stable wallet for real funds. Echange only runs on Devnet." : "Devnet is a private test chain for trying the wallet. Its coins have no value." }),
       h("div", { class: "cluster" }, s.app.devnet ? button("Switch to Mainnet", { on: () => c.switchNetwork("mainnet") }) : button("Switch to Devnet", { on: () => c.switchNetwork("devnet") }))]);
   };
 
@@ -1044,7 +1055,7 @@ export function buildViews(c) {
         h("div", { class: "cluster" }, button("qubiqoin.com", { icon: "external", on: () => openLink("website") }), button("Documentation", { icon: "external", on: () => openLink("docs") }), button("Source code", { icon: "external", on: () => openLink("source") }), button("Security", { icon: "external", on: () => openLink("security") })))]);
   };
 
-  const all = { overview: ov, send, receive, history, qid, mining, dna, settings, security, about };
+  const all = { overview: ov, send, receive, history, qid, mining, dna, settings, security, about, ...buildStudio(c), ...buildEchange(c, openReview) };
   for (const v of Object.values(all)) if (!v.update) v.update = () => {};
   return all;
 }

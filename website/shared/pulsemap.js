@@ -129,9 +129,13 @@ export function frame(m, compact) {
 }
 
 export const radius = (n) => Math.min(9, 2.6 + Math.sqrt(n) * 1.5);
+export function countryFlag(cc) {
+  return typeof cc === "string" && /^[A-Z]{2}$/.test(cc)
+    ? String.fromCodePoint(...Array.from(cc, c => 0x1f1e6 + c.charCodeAt(0) - 65)) : "";
+}
 /* A label is the count (digits are of one width) and then the country code. */
 const countWidth = (n, fs) => fmtInt(n).length * fs * 0.62;
-export const labelWidth = (p, fs) => countWidth(p.n, fs) + fs * 0.35 + p.country.length * fs * 0.72 + 2;
+export const labelWidth = (p, fs) => countWidth(p.n, fs) + fs * 2 + p.country.length * fs * 0.72 + 2;
 
 /* The size of the labels in map units, so that they show at about `target` CSS pixels on a picture
    `px` pixels wide, within limits that keep them in proportion to the map. */
@@ -187,7 +191,7 @@ export function mapSvg(m, { compact = false, names = (c) => c, px = 0 } = {}) {
   const marks = m.places.map((p) => {
     const r = radius(p.n), at = labels.get(p.country), t = top.has(p.country) ? " pm-top" : "";
     const label = at
-      ? html`<text class="pm-n${t}" x="${f(at.x)}" y="${f(at.y)}" font-size="${fs}">${fmtInt(p.n)}</text><text class="pm-cc${t}" x="${f(at.x + countWidth(p.n, fs) + fs * 0.35)}" y="${f(at.y)}" font-size="${fs}">${p.country}</text>`
+      ? html`<text class="pm-n${t}" x="${f(at.x)}" y="${f(at.y)}" font-size="${fs}">${fmtInt(p.n)}</text><text class="pm-cc${t}" x="${f(at.x + countWidth(p.n, fs) + fs * 0.35)}" y="${f(at.y)}" font-size="${fs}">${p.country}</text><text class="pm-cc pm-flag${t}" x="${f(at.x + countWidth(p.n, fs) + fs * 2)}" y="${f(at.y)}" font-size="${fs}">${countryFlag(p.country)}</text>`
       : html`<text class="pm-n pm-off" x="${f(p.x)}" y="${f(p.y)}" font-size="${fs}">${fmtInt(p.n)}</text>`;
     return html`<g class="map-node on${p.atHub ? " at-hub" : ""}" data-country="${p.country}"><circle class="map-halo" cx="${f(p.x)}" cy="${f(p.y)}" r="${f(r + 3.5)}"/><circle class="pm-dot" cx="${f(p.x)}" cy="${f(p.y)}" r="${f(r)}"/>${label}<title>${fmtInt(p.n)} DNA counted in ${p.country}. ${names(p.country)}: the mark is at the centre of the country, not at any DNA.</title></g>`;
   });
@@ -295,7 +299,9 @@ export function mountPulseMap(root, { compact = false, seed = null, unavailableT
         const name = document.createElement("span"); name.textContent = names(p.country);
         const cc = document.createElement("em"); cc.textContent = p.country;
         li.title = fmtInt(p.n) + " DNA counted in " + names(p.country) + (p.on ? "" : "; no centre is known, so it is not drawn");
-        li.append(n, name, cc);
+        const flag = document.createElement("span"); flag.className = "pm-flag";
+        flag.textContent = countryFlag(p.country); flag.setAttribute("aria-hidden", "true");
+        li.append(flag, n, name, cc);
         chipsEl.append(li);
       });
       if (rows.length > limit) {

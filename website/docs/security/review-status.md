@@ -26,13 +26,13 @@ Checks made by the project itself. Each line is a check that was run and passed,
 
 DNA is what QUBIQOIN Network calls a node.
 
-## What it does not contain
+## Limits of those recorded checks
 
 - **No outside eyes.** The people who wrote the code checked it. That finds many mistakes and misses the ones its authors are blind to.
 - **No formal verification.** Nothing is machine-proved.
 - **No fuzzing campaign** beyond property tests.
-- **No mainnet-size runs** of block validation under the real proof-of-work parameters.
-- **No real-network test** of the peer-to-peer layer: only loopback.
+- **Development network parameters.** The recorded validation tests use a smaller proof of work.
+- **Loopback only.** The recorded peer-to-peer test used local connections.
 - **No crash test with real power loss**: simulated in memory only.
 - **No review of the signature libraries themselves.** The implementations of ML-DSA-87 and SLH-DSA-SHAKE-256s are third-party code that the project uses and tests against vectors, not code it has audited.
 - **No analysis of KryptoHash by outside cryptographers** that the project knows of.

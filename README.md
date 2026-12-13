@@ -29,7 +29,7 @@
 its own network, the QUBIQOIN Network.** Every spend must carry two
 NIST-standardised post-quantum signatures, ML-DSA-87 (FIPS 204) **and**
 SLH-DSA-SHAKE-256s (FIPS 205), and consensus refuses a spend that lacks
-either. There is no single-signature mode and no elliptic curve. QBQ is mined
+either. The QBQ signature profile has no single-signature mode and uses no elliptic curve. QBQ is mined
 on CPUs and GPUs with KryptoHash, rewards are kept by consensus in a share-based
 pool so no mining pool is needed, the supply is capped at 21,000,000 QBQ with
 no premine, and readable Q-ID names such as `alex.q` stand for addresses. The
@@ -39,7 +39,32 @@ ledger is public: amounts and addresses are visible to everyone.
 > **Status: mainnet launched on 2026-12-05 16:42 UTC.** Genesis block `35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d`, anchored to Bitcoin block 978903 (`00000000000000000000f64a8cb7cd7e138008a84e5fcaa2dfbbe04d28d3526c`). Release [v1.0.0](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.0.0). Release key fingerprint `1de4acaa6d0d2c0021239f66c3c65b699470834459faf6b05b3ed4a7e5040009`, root key fingerprint `ac231b944eeeb45f7aa67b7f74c8b4c94fa7fd97b5f4dde700950d025fc06f94`.
 > QUBIQOIN is **internally reviewed, not independently audited**.
 
+## Wallet 1.1 preview
+
+[Windows and Chrome preview](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.1.0-preview.1) · [Stable downloads](https://qubiqoin.org/download/) · [User guide](docs/wallet-preview.md) · [ქართული ინსტრუქცია](docs/wallet-preview-ka.md) · [Developer Center](https://qubiqoin.org/developers/)
+
+![Echange showing a funded, private devnet offer with Bitcoin Core regtest](docs/images/wallet-echange.png)
+
+> [!WARNING]
+> **Use test coins only in Echange.** The Windows preview starts on QBQ devnet in a separate profile. It uses a local Bitcoin Core regtest wallet. The preview has no public order relay or independent audit. The stable mainnet release and update channel remain on [v1.0.2](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.0.2).
+
+| Open | What you can do |
+|---|---|
+| [Echange](https://qubiqoin.com/echange/) | Inspect public terms, verify deposits and choose a whole bilateral offer in Quick Swap. Follow both claims in Your swaps or recover an expired contract in Refunds. [Contract walkthrough](docs/spec/echange-protocol.md) |
+| [Price model](docs/spec/echange-price.md) | Inspect a settlement-based price in satoshis per QBQ. One listing cannot set a price. In the capture above there is one funded ask and no qualifying trade history, so the reference stays empty. |
+| [Chrome](integrations/chrome/README.md) | Watch a public address or Q-ID, see recent activity and save a card. Pair a read-only local tab for up to 15 minutes. Signing remains on the desktop. |
+| [Q-ID](https://qubiqoin.com/q-id/) | Create a PNG with the name, public payment address, network and QR code. Look the name up again before sending. |
+| [Network](https://qubiqoin.com/network/) | Explore country totals, Windows-compatible flags and live activity from one observer. The wallet also has its own node view. |
+| [Talks](https://qubiqoin.com/talks/) and [News](https://qubiqoin.com/news/) | Register on the website with a separate password. Link the public room to the desktop with a single-use code. Read release notes without joining. |
+| [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) | Set up a wallet, review a transaction, adjust sounds and inspect local data through a read-only console. |
+
+### What the seven-week lock means
+
+QBQ is locked until **day 49 from the agreed listing time**, even after cancellation. The Bitcoin buyer can refund unclaimed BTC after 24 hours. If the seller claims BTC, the buyer must keep the revealed secret and claim QBQ as soon as its timelock opens. The seller's refund path opens on **day 50**. Both paths then compete for the same output. Monitor both networks and allow time for confirmation.
+
 ## Contents
+
+- [Wallet 1.1 preview](#wallet-11-preview)
 
 - [What is in this repository](#what-is-in-this-repository)
 - [Gallery](#gallery)
@@ -62,60 +87,87 @@ ledger is public: amounts and addresses are visible to everyone.
 | **Miner** `qubiqoin-miner` | KryptoHash on the CPU, on NVIDIA GPUs through CUDA, or on any GPU through OpenCL. It needs a node and a payout address, never a key. |
 | **Desktop wallet** | Keys made and kept on the device, its own DNA, one-click mining, Q-ID names, a transaction guard that shows fee, size and both signatures before sending, and verified automatic updates. Windows and Linux; Hive OS for mining rigs. |
 | **Wallet daemon and command-line wallet** | `qubiqoin-walletd` for exchanges (deposits, withdrawals, JSON-RPC) and `qubiqoin-wallet-cli` for scripts and servers. |
-| **qubiqoin.com** | The landing page with the explorer's search, the live network strip, latest blocks and transactions, the DNA Map, the calculator and the emission chart; the explorer (blocks, transactions with both signature sizes, addresses, names, rich list, distribution, mining and DNA statistics, network security); the network page with the DNA Map in 2D, 3D and as a table; mining and calculator; Q-ID lookup; the BTC/QBQ reference market. |
+| **qubiqoin.com** | The landing page with the explorer's search, the live network strip, latest blocks and transactions, the DNA Map, the calculator and the emission chart; the explorer (blocks, transactions with both signature sizes, addresses, names, rich list, distribution, mining and DNA statistics, network security); the network page with the DNA Map in 2D, 3D and as a table; mining and calculator; Q-ID lookup; Echange timing and pricing, Talks and News. |
 | **qubiqoin.org** | Downloads (listed only from a signed release manifest), the guided start, security and more than a hundred pages of documentation, from a ten-minute introduction to the full consensus specification. |
+| **Preview integrations** | [Chrome extension](integrations/chrome/), [Talks service](deploy/talks/), [swap contracts](crates/qubiqoin-swap/) and the [desktop wallet](apps/qubiqoin-wallet/). |
 | **Specifications and evidence** | Consensus, API, P2P, releases; design decisions; measured benchmarks and reward simulations; the internal review reports. |
 
 ## Gallery
 
-Screenshots taken from the current tree. The website and explorer images are
-filled from a local **development network (devnet)** with test coins that
-have no value; the sites label such data as devnet themselves. The wallet
-images are from the wallet's own end-to-end run, also on devnet.
+All images were captured from the new interfaces. The desktop uses disposable private wallets. The web captures use deterministic example data for repeatability. Numbers in screenshots are illustrative. Click a capture for full resolution.
 
-### Websites
+### Wallet and Chrome
 
 <table>
   <tr>
-    <td width="50%"><a href="docs/images/site-home-light.png"><img src="docs/images/site-home-light.png" alt="qubiqoin.com landing page, light theme"></a><br><sub><b>qubiqoin.com, light.</b> The hero, the explorer's search box and the live network strip.</sub></td>
-    <td width="50%"><a href="docs/images/site-home-dark.png"><img src="docs/images/site-home-dark.png" alt="qubiqoin.com landing page, dark theme"></a><br><sub><b>qubiqoin.com, dark.</b> The same page in the dark theme.</sub></td>
+    <td width="50%"><a href="docs/images/wallet-overview.png"><img src="docs/images/wallet-overview.png" alt="Desktop overview"></a><br><sub><b>Desktop overview</b> · Balances, verification and activity on a private devnet.</sub></td>
+    <td width="50%"><a href="docs/images/wallet-swaps.png"><img src="docs/images/wallet-swaps.png" alt="Your swaps"></a><br><sub><b>Your swaps</b> · Two confirmed deposits, the selected offer and claim times.</sub></td>
   </tr>
   <tr>
-    <td><a href="docs/images/site-home-live.png"><img src="docs/images/site-home-live.png" alt="Latest blocks and transactions on the landing page"></a><br><sub><b>Latest blocks and transactions</b> on the landing page, each linking to the explorer.</sub></td>
-    <td><a href="docs/images/site-home-emission.png"><img src="docs/images/site-home-emission.png" alt="Emission chart on the landing page"></a><br><sub><b>Emission.</b> The halving schedule in 3D, drawn from the consensus formula, with the current height.</sub></td>
+    <td width="50%"><a href="docs/images/wallet-card.png"><img src="docs/images/wallet-card.png" alt="Q-ID card"></a><br><sub><b>Q-ID card</b> · A real registered devnet name with its payment QR code.</sub></td>
+    <td width="50%"><a href="docs/images/wallet-console.png"><img src="docs/images/wallet-console.png" alt="Console"></a><br><sub><b>Console</b> · Local commands and verification status.</sub></td>
   </tr>
   <tr>
-    <td><a href="docs/images/explorer-home.png"><img src="docs/images/explorer-home.png" alt="Explorer home"></a><br><sub><b>Explorer home.</b> Search, chain figures, the latest blocks and the mempool.</sub></td>
-    <td><a href="docs/images/explorer-block.png"><img src="docs/images/explorer-block.png" alt="Explorer block page"></a><br><sub><b>A block.</b> Header with the exact nonce and chain work, reward pool, payouts and transactions.</sub></td>
+    <td width="50%"><a href="docs/images/wallet-send-review.png"><img src="docs/images/wallet-send-review.png" alt="Transaction review"></a><br><sub><b>Transaction review</b> · Check recipient, fee and signatures before you send.</sub></td>
+    <td width="50%"><a href="docs/images/wallet-q-id.png"><img src="docs/images/wallet-q-id.png" alt="Q-ID management"></a><br><sub><b>Q-ID management</b> · Manage active names and payment targets.</sub></td>
   </tr>
   <tr>
-    <td><a href="docs/images/explorer-transaction.png"><img src="docs/images/explorer-transaction.png" alt="Explorer transaction page"></a><br><sub><b>A transaction.</b> Summary, inputs, and the size of both signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s.</sub></td>
-    <td><a href="docs/images/site-dna-map.png"><img src="docs/images/site-dna-map.png" alt="DNA Map globe"></a><br><sub><b>DNA Map.</b> DNA counted per country by one observer, never an address.</sub></td>
+    <td width="50%"><a href="docs/images/wallet-mining.png"><img src="docs/images/wallet-mining.png" alt="Mining"></a><br><sub><b>Mining</b> · Device selection and progress on a local chain.</sub></td>
+    <td width="50%"><a href="docs/images/wallet-dna.png"><img src="docs/images/wallet-dna.png" alt="DNA"></a><br><sub><b>DNA</b> · The desktop wallet’s own full node.</sub></td>
   </tr>
   <tr>
-    <td><a href="docs/images/site-network.png"><img src="docs/images/site-network.png" alt="Network status page"></a><br><sub><b>Network status.</b> Health indicators from one observer, each next to its threshold, no score.</sub></td>
-    <td><a href="docs/images/explorer-security.png"><img src="docs/images/explorer-security.png" alt="Network security in the explorer"></a><br><sub><b>Network security in the explorer.</b> Published thresholds, software versions, seeds as counts.</sub></td>
-  </tr>
-  <tr>
-    <td><a href="docs/images/site-q-id.png"><img src="docs/images/site-q-id.png" alt="Q-ID lookup"></a><br><sub><b>Q-ID.</b> A registered name looked up: owner, target, expiry.</sub></td>
-    <td><a href="docs/images/site-mining-calculator.png"><img src="docs/images/site-mining-calculator.png" alt="Mining calculator"></a><br><sub><b>Mining calculator.</b> Fed by the node's difficulty, hashrate, subsidy and fees, with a stated range.</sub></td>
+    <td width="50%"><a href="docs/images/wallet-settings.png"><img src="docs/images/wallet-settings.png" alt="Preferences"></a><br><sub><b>Preferences</b> · Theme, sounds and locking controls.</sub></td>
+    <td width="50%"><a href="docs/images/chrome.png"><img src="docs/images/chrome.png" alt="Chrome companion"></a><br><sub><b>Chrome companion</b> · Watch a public address directly from the toolbar.</sub></td>
   </tr>
 </table>
 
-### Desktop wallet
+### Websites and guides
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/wallet-overview.png" alt="Wallet overview"><br><sub><b>Overview.</b> Balance, recent activity and what its own DNA has verified.</sub></td>
-    <td width="50%"><img src="docs/images/wallet-send-review.png" alt="Wallet send review"><br><sub><b>Send review.</b> Fee, size, signatures to make and the expected signing time.</sub></td>
+    <td width="50%"><a href="docs/images/site-home-dark.png"><img src="docs/images/site-home-dark.png" alt="Network home"></a><br><sub><b>Network home</b> · Search, network activity and navigation.</sub></td>
+    <td width="50%"><a href="docs/images/site-home-light.png"><img src="docs/images/site-home-light.png" alt="Light theme"></a><br><sub><b>Light theme</b> · The same tools in daylight.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/images/wallet-mining.png" alt="Wallet mining"><br><sub><b>Mining.</b> One click on the CPU or GPU; hashrate, shares and reward stages.</sub></td>
-    <td><img src="docs/images/wallet-q-id.png" alt="Wallet Q-ID names"><br><sub><b>Q-ID.</b> Look a name up; renew, re-point or transfer your own.</sub></td>
+    <td width="50%"><a href="docs/images/site-echange.png"><img src="docs/images/site-echange.png" alt="Echange"></a><br><sub><b>Echange</b> · Explore the swap timeline with test terms.</sub></td>
+    <td width="50%"><a href="docs/images/site-chrome.png"><img src="docs/images/site-chrome.png" alt="Install Chrome"></a><br><sub><b>Install Chrome</b> · Guide to the companion and pairing.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/images/wallet-dna.png" alt="Wallet DNA"><br><sub><b>DNA.</b> The wallet's own full node, its peers and what it has verified.</sub></td>
-    <td><img src="docs/images/wallet-settings.png" alt="Wallet settings"><br><sub><b>Settings.</b> Theme and effects, locking, the DNA, mining and updates.</sub></td>
+    <td width="50%"><a href="docs/images/site-talks.png"><img src="docs/images/site-talks.png" alt="Talks"></a><br><sub><b>Talks</b> · Public room and separate website account.</sub></td>
+    <td width="50%"><a href="docs/images/site-news.png"><img src="docs/images/site-news.png" alt="News"></a><br><sub><b>News</b> · Announcements and release notes.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/images/site-developers.png"><img src="docs/images/site-developers.png" alt="Developer Center"></a><br><sub><b>Developer Center</b> · Choose an integration path and explore the API.</sub></td>
+    <td width="50%"><a href="docs/images/site-docs-light.png"><img src="docs/images/site-docs-light.png" alt="Documentation"></a><br><sub><b>Documentation</b> · Search the guides and protocol references.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/images/site-dna-map.png"><img src="docs/images/site-dna-map.png" alt="DNA Map"></a><br><sub><b>DNA Map</b> · Country totals from a single observer.</sub></td>
+    <td width="50%"><a href="docs/images/site-network.png"><img src="docs/images/site-network.png" alt="Network status"></a><br><sub><b>Network status</b> · Network health and thresholds.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/images/site-q-id.png"><img src="docs/images/site-q-id.png" alt="Q-ID lookup"></a><br><sub><b>Q-ID lookup</b> · Check a name’s owner, destination and expiry.</sub></td>
+    <td width="50%"><a href="docs/images/site-mining-calculator.png"><img src="docs/images/site-mining-calculator.png" alt="Mining calculator"></a><br><sub><b>Mining calculator</b> · Estimate payouts under different assumptions.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/images/site-home-live.png"><img src="docs/images/site-home-live.png" alt="Latest activity"></a><br><sub><b>Latest activity</b> · Recent blocks and transactions.</sub></td>
+    <td width="50%"><a href="docs/images/site-home-emission.png"><img src="docs/images/site-home-emission.png" alt="Issuance"></a><br><sub><b>Issuance</b> · Explore the halving schedule.</sub></td>
+  </tr>
+</table>
+
+### Explorer
+
+<table>
+  <tr>
+    <td width="50%"><a href="docs/images/explorer-home.png"><img src="docs/images/explorer-home.png" alt="Explorer"></a><br><sub><b>Explorer</b> · Blocks, transactions and the memory pool.</sub></td>
+    <td width="50%"><a href="docs/images/explorer-block.png"><img src="docs/images/explorer-block.png" alt="Block details"></a><br><sub><b>Block details</b> · Work, reward pool and payouts.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/images/explorer-transaction.png"><img src="docs/images/explorer-transaction.png" alt="Transaction details"></a><br><sub><b>Transaction details</b> · Inspect inputs and signature sizes.</sub></td>
+    <td width="50%"><a href="docs/images/explorer-security.png"><img src="docs/images/explorer-security.png" alt="Network security"></a><br><sub><b>Network security</b> · Review the published thresholds.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/images/explorer-address-dark.png"><img src="docs/images/explorer-address-dark.png" alt="Address history"></a><br><sub><b>Address history</b> · Follow public address activity.</sub></td>
+    <td width="50%"><a href="docs/images/explorer-distribution.png"><img src="docs/images/explorer-distribution.png" alt="Distribution"></a><br><sub><b>Distribution</b> · Explore balances by address group.</sub></td>
   </tr>
 </table>
 
@@ -318,6 +370,10 @@ Enable the secret-scanning hooks once per clone with
 object format; a recent Git is required to clone it.
 
 ## Documentation
+
+- [Wallet and Chrome preview](docs/wallet-preview.md) · [ქართული ინსტრუქცია](docs/wallet-preview-ka.md)
+- [Swap contracts, verification and refunds](docs/spec/echange-protocol.md) · [Reference price specification](docs/spec/echange-price.md)
+- [Talks installation and moderation](deploy/talks/README.md) · [Chrome build and privacy](integrations/chrome/README.md)
 
 | Topic | Document |
 |---|---|

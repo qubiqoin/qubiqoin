@@ -22,7 +22,7 @@ import { healthBody } from "./explorer.js";
 import { MAP, project, landDots } from "./worldmap.js";
 import { create as createGlobe } from "./netmap3d.js";
 import { fx, supported } from "./gl.js";
-import { countryCounts, mapModel, mountPulseMap } from "./pulsemap.js";
+import { countryCounts, countryFlag, mapModel, mountPulseMap } from "./pulsemap.js";
 import { lastTip } from "./site.js";
 
 export { countryCounts };
@@ -82,7 +82,7 @@ function nodeTable(nodes) {
 
 function countryTable(g) {
   if (!g.geo) return "";
-  const rows = g.rows.slice(0, 250).map((c) => html`<tr><td data-label="Country">${c.country}</td><td data-label="DNA counted" class="num">${fmtInt(c.nodes)}</td>
+  const rows = g.rows.slice(0, 250).map((c) => html`<tr><td data-label="Country"><span class="pm-flag" aria-hidden="true">${countryFlag(c.country)}</span> ${c.country}</td><td data-label="DNA counted" class="num">${fmtInt(c.nodes)}</td>
     <td data-label="On the map">${Number.isSafeInteger(c.lat) && Number.isSafeInteger(c.lon) ? "at the centre of the country" : "not drawn: no centre known"}</td></tr>`);
   return html`<h3 class="t-h3" data-geo-table>DNA counted per country</h3>${rows.length ? html`<div class="table-wrap"><table class="data"><caption class="sr-only">How many observed DNA this observer counts in each country. No count is tied to a DNA.</caption>
     <thead><tr><th scope="col">Country</th><th scope="col" class="num">DNA counted</th><th scope="col">On the map</th></tr></thead><tbody>${rows}</tbody></table></div>`

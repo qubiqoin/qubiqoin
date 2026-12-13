@@ -2,16 +2,15 @@
   <header class="page-head">
     <p class="eyebrow">Privacy</p>
     <h1 class="t-h1">Privacy on these sites, and on the blockchain</h1>
-    <p class="t-lead">Two different things are true and should not be confused. These websites collect almost nothing about you. The QUBIQOIN blockchain, on the other hand, is public and permanent.</p>
+    <p class="t-lead">Browse without an account. Public discussion is optional. Payments and names on the blockchain are public and permanent.</p>
   </header>
 
   <article class="prose">
     <h2 id="sites">These websites: qubiqoin.com and qubiqoin.org</h2>
     <ul>
-      <li><b>No cookies.</b> The sites set none.</li>
+      <li><b>Session cookie.</b> Signing in to Talks sets a cookie on qubiqoin.com.</li>
       <li><b>No analytics.</b> There is no tracking script, no pixel, no fingerprinting and no advertising.</li>
       <li><b>No third parties.</b> Fonts, scripts, styles and images are served from the site itself. Nothing is loaded from another company's servers.</li>
-      <li><b>No account.</b> There is nothing to sign up for and no form that sends personal data.</li>
     </ul>
     <h3>What does get stored or sent</h3>
     <ul>
@@ -19,6 +18,11 @@
       <li><b>Requests for live data.</b> Pages that show network figures ask the project's API host for them. Like any web server, that host and the one serving these pages see your IP address and the address you requested, and may keep ordinary server logs for operating and protecting the service.</li>
       <li><b>What you search for.</b> If you look up an address, a transaction or a name in the explorer, that lookup is sent to the API host, which therefore learns that someone at your IP address was interested in it. To avoid that, run your own DNA and ask it instead. DNA is what QUBIQOIN Network calls a node.</li>
     </ul>
+
+    <h2 id="talks">Talks</h2>
+    <p>To post in <a href="{{com}}/talks/">Talks</a>, choose a username and a unique password. The service stores a username and a salted password verifier. Your username is public. The site never needs a wallet password, recovery phrase or private key.</p>
+    <p>Signing in or registering creates a session cookie for up to eight hours. The cookie is sent over HTTPS and cannot be read by page scripts. An optional single-use code links the desktop wallet to that session. A code expires in three minutes. Signing out on the website revokes the session and its linked access.</p>
+    <p>Posts are public, including their author and time. The room displays the latest 50 messages. The service retains up to 50,000 messages for up to 30 days. Other readers may keep copies. The service uses your IP address to limit requests and abuse.</p>
 
     <h2 id="chain">The blockchain: public and permanent</h2>
     <p>QUBIQOIN is a transparent chain. This is a property of the protocol, not a setting.</p>

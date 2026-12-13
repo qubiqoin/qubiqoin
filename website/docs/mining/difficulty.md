@@ -4,7 +4,7 @@ Blocks are meant to come once every {{spec:difficulty_t}} seconds on average, wh
 
 ## Status
 
-{{spec:difficulty_status}} It resolves finding QBQ-C-2 of the security audit of 2026-12-04. No network runs it yet: mainnet has not launched.
+{{spec:difficulty_status}} It resolves finding QBQ-C-2 of the security audit of 2026-12-04.
 
 ## The rule
 

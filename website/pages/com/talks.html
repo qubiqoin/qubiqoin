@@ -1,0 +1,67 @@
+<div class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">{{ic:people}}Community</p>
+    <h1 class="t-h1">Talks</h1>
+    <p class="t-lead">The public room for QUBIQOIN users, miners and developers. Anyone can read. Sign in to post.</p>
+  </header>
+  <div class="workspace section tight">
+    <section class="glass room" aria-labelledby="room-title">
+      <div class="card-head">
+        <h2 class="t-h3" id="room-title">General</h2>
+        <button type="button" class="btn btn-sm" id="refreshRoom">{{ic:clock}}Refresh</button>
+      </div>
+      <p id="roomState" class="t-caption" role="status">Checking the discussion service…</p>
+      <ol id="messages" class="messages" aria-label="Recent public messages" tabindex="0"></ol>
+      <div id="composer" hidden>
+        <label for="message" class="t-label">Public message</label>
+        <textarea id="message" rows="3" maxlength="1000" placeholder="Write to the room…" autocomplete="off" spellcheck="false"></textarea>
+        <div class="card-head">
+          <p class="t-caption">Up to 1,000 characters. Links are blocked.</p>
+          <button type="button" class="btn btn-primary" id="post">Post{{ic:arrow}}</button>
+        </div>
+      </div>
+      <p class="t-small" id="roomError" role="alert"></p>
+      <noscript>Enable JavaScript to load Talks and sign in.</noscript>
+    </section>
+    <aside class="stack">
+      <section class="glass pad stack">
+        <h2 class="t-h3" id="accountTitle">Talks account</h2>
+        <form id="talksAuth" method="post" class="stack">
+          <fieldset disabled id="authFields" class="stack">
+            <legend class="sr-only">Talks credentials</legend>
+            <div class="switch-row">
+              <button id="signInMode" type="button" class="btn" aria-pressed="true">Sign in</button>
+              <button id="registerMode" type="button" class="btn" aria-pressed="false">Register</button>
+            </div>
+            <label class="field" for="talksName">Username
+              <input type="text" id="talksName" required minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" autocapitalize="off" autocomplete="username" spellcheck="false" placeholder="Letters, digits or _">
+            </label>
+            <label class="field" for="talksPassword">Talks password
+              <input type="password" id="talksPassword" required minlength="15" maxlength="128" autocomplete="current-password" placeholder="At least 15 characters">
+            </label>
+            <p class="t-caption" id="registrationHint" hidden>Choose a unique password for Talks. Use 3–24 English letters, numbers or underscores for your username. There is no password reset.</p>
+            <button class="btn btn-primary" type="submit" id="authAction">Sign in</button>
+          </fieldset>
+        </form>
+        <div class="stack" id="signedIn" hidden>
+          <p id="accountName" class="mono"></p>
+          <button type="button" class="btn btn-primary" id="createCode">{{ic:wallet}}Link wallet</button>
+          <div class="stack" id="linkInfo" hidden>
+            <output id="linkCode" class="mono"></output>
+            <p id="linkExpiry" class="t-caption"></p>
+            <p class="t-small">Enter this code only in Talks in your own QUBIQOIN desktop wallet. Anyone with this code could post as you. Never send it in chat.</p>
+            <button type="button" class="btn btn-sm" id="hideCode">Hide code</button>
+          </div>
+          <button type="button" class="btn" id="logout">Sign out and unlink</button>
+        </div>
+        <p class="t-small" id="authError" role="alert"></p>
+        <p class="t-caption">Your wallet and Talks use separate credentials. Signing in sets an 8-hour session cookie. <a href="{{org}}/privacy/#talks">Privacy</a></p>
+      </section>
+      <div class="glass pad stack">
+        <div class="author-row"><span class="portrait"><img width="52" height="52" src="/s/img/zarazi.webp" alt=""></span><div><p class="t-label">Founder</p><a href="/about/#founder">{{founder}}</a></div></div>
+        <p class="t-small">Only the reserved <b>@zarazi</b> account carries the founder badge. Never post wallet passwords, keys, recovery words or pairing codes.</p>
+        <a class="more" href="{{org}}/security/">{{ic:lock}}Report a security issue</a>
+      </div>
+    </aside>
+  </div>
+</div>

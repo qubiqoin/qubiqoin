@@ -133,7 +133,19 @@ async fn guard(State(app): S, req: Request, next: Next) -> Response {
     let site_ok = headers
         .get("sec-fetch-site")
         .is_none_or(|v| v.as_bytes() == b"same-origin" || v.as_bytes() == b"none");
-    if !origin_ok || !site_ok {
+    // Chrome opens the static pairing document as a cross-site navigation.
+    // No cross-site API, iframe, fetch, subresource or query is admitted.
+    let pairing_document = req.method() == Method::GET
+        && req.uri().path() == "/chrome"
+        && req.uri().query().is_none()
+        && !headers.contains_key(header::ORIGIN)
+        && headers
+            .get("sec-fetch-mode")
+            .is_some_and(|v| v == "navigate")
+        && headers
+            .get("sec-fetch-dest")
+            .is_some_and(|v| v == "document");
+    if !origin_ok || (!site_ok && !pairing_document) {
         return secure(err(
             StatusCode::FORBIDDEN,
             "requests from other pages are refused",
@@ -148,12 +160,16 @@ async fn guard(State(app): S, req: Request, next: Next) -> Response {
             .get(TOKEN_HEADER)
             .map(|v| v.as_bytes())
             .unwrap_or_default();
-        if !same(given, app.token.as_bytes()) {
+        if !same(given, app.token.as_bytes())
+            && !app.companion.lock().accept(given, path, req.method())
+        {
             return secure(err(StatusCode::UNAUTHORIZED, "missing session token"));
         }
         // The token belongs in the header. A request that also carries it in
         // its address would leave it in places addresses end up in.
-        if req.uri().query().is_some_and(|q| q.contains(&app.token)) {
+        if req.uri().query().is_some_and(|q| {
+            q.contains(&app.token) || std::str::from_utf8(given).is_ok_and(|t| q.contains(t))
+        }) {
             return secure(bad("the session token must not be part of an address"));
         }
         if req.method() == Method::POST {
@@ -168,7 +184,9 @@ async fn guard(State(app): S, req: Request, next: Next) -> Response {
                 ));
             }
             // A request the page sends because a person did something.
-            if path != "/api/activity" || headers.contains_key("x-qbq-input") {
+            if same(given, app.token.as_bytes())
+                && (path != "/api/activity" || headers.contains_key("x-qbq-input"))
+            {
                 app.touch();
             }
         }
@@ -466,6 +484,7 @@ fn settings_json(app: &App) -> Value {
             "resume": s.mining.resume,
         },
         "auto_update": s.auto_update,
+        "sounds": s.sounds,
         "update_check_minutes": s.update_check_minutes,
         "update_check_choices": settings::UPDATE_CHECK_CHOICES,
         "auto_lock_minutes": s.auto_lock_minutes,
@@ -548,7 +567,20 @@ pub fn state_json(app: &App) -> Value {
     let params = app.network.params();
     let update_state = app.update.lock().clone();
     let automatic = app.settings.lock().auto_update;
-    let screen = update::screen(&update_state, automatic);
+    let screen = if cfg!(feature = "preview") {
+        update::UpdateScreen {
+            title: "Preview channel".into(),
+            text: "This portable test build stays separate from the signed stable updater. Get new previews from the repository and check their hashes before use.".into(),
+            tone: "info",
+            banner: None,
+            can_check: false,
+            policy_has_effect: false,
+            release_page: None,
+            install: None,
+        }
+    } else {
+        update::screen(&update_state, automatic)
+    };
     let jobs = match (&active, unlocked) {
         (Some(id), _) => qidjobs::views(app, id, snapshot.as_ref()),
         _ => Vec::new(),
@@ -563,7 +595,7 @@ pub fn state_json(app: &App) -> Value {
     json!({
         "app": {
             "name": "QUBIQOIN Wallet",
-            "version": env!("CARGO_PKG_VERSION"),
+            "version": if cfg!(feature="preview") {"1.1.0-preview.1"}else{env!("CARGO_PKG_VERSION")},
             "network": app.network.as_str(),
             "network_name": params.name,
             "ticker": "QBQ",
@@ -594,8 +626,60 @@ pub fn state_json(app: &App) -> Value {
     })
 }
 
-async fn state(State(app): S) -> Response {
-    ok(state_json(&app))
+async fn state(State(app): S, headers: axum::http::HeaderMap) -> Response {
+    let given = headers
+        .get(TOKEN_HEADER)
+        .map(|h| h.as_bytes())
+        .unwrap_or_default();
+    let mut data = state_json(&app);
+    if !same(given, app.token.as_bytes()) {
+        // A wallet switch can revoke the grant during snapshot creation.
+        if !app
+            .companion
+            .lock()
+            .accept(given, "/api/state", &Method::GET)
+        {
+            return err(StatusCode::UNAUTHORIZED, "Session ended.");
+        }
+        data["app"]["data_dir"] = json!("");
+        // Let the browser open a documented project link directly on a
+        // user gesture. The companion cannot ask the desktop to launch it.
+        for target in [
+            "website",
+            "talks",
+            "news",
+            "developers",
+            "chrome",
+            "docs",
+            "security",
+            "source",
+            "releases",
+            "download",
+            "explorer",
+        ] {
+            if let Some(url) = link_for(&app, target, "") {
+                data["links"][target] = json!(url);
+            }
+        }
+        data["settings"]["manual_peers"] = json!([]);
+        data["settings"]["light_nodes"] = json!([]);
+        data["plan"] = Value::Null;
+        data["qid_jobs"] = json!([]);
+        data["miner_account"] = Value::Null;
+        if let Some(wallets) = data["wallets"].as_array_mut() {
+            wallets.retain(|wallet| wallet["active"] == true);
+        }
+        let mut totals = data["wallets"][0]["balance"].clone();
+        if !totals.is_object() {
+            return err(StatusCode::UNAUTHORIZED, "Unlock the wallet first.");
+        }
+        totals["wallets"] = json!(1);
+        totals["unlocked"] = json!(1);
+        totals["locked"] = json!(0);
+        totals["max_unlocked"] = json!(1);
+        data["wallet_totals"] = totals;
+    }
+    ok(data)
 }
 
 async fn activity() -> Response {
@@ -619,6 +703,11 @@ pub fn link_for(app: &App, target: &str, id: &str) -> Option<String> {
     let explorer = app.network == qubiqoin_core::Network::Mainnet && app.launched;
     Some(match target {
         "website" => "https://qubiqoin.com/".into(),
+        "talks" => "https://qubiqoin.com/talks/".into(),
+        "news" => "https://qubiqoin.com/news/".into(),
+        "developers" => "https://qubiqoin.org/developers/".into(),
+        "chrome" => "https://qubiqoin.org/chrome/".into(),
+        "echange" => "https://qubiqoin.com/echange/".into(),
         "docs" => "https://qubiqoin.org/docs/".into(),
         "download" => "https://qubiqoin.org/download/".into(),
         "security" => "https://qubiqoin.org/security/".into(),
@@ -2264,6 +2353,7 @@ async fn dna_peer(State(app): S, Json(r): Json<PeerReq>) -> Response {
 
 #[derive(Deserialize)]
 struct SettingsReq {
+    sounds: Option<bool>,
     auto_lock_minutes: Option<u32>,
     auto_update: Option<bool>,
     update_check_minutes: Option<u32>,
@@ -2285,6 +2375,9 @@ async fn save_settings(State(app): S, Json(r): Json<SettingsReq>) -> Response {
             );
         }
         s.auto_lock_minutes = m;
+    }
+    if let Some(v) = r.sounds {
+        s.sounds = v;
     }
     if let Some(v) = r.auto_update {
         s.auto_update = v;
@@ -2398,6 +2491,12 @@ async fn update_check(State(app): S) -> Response {
 /// "Install and restart": `install::run`, which says in its first lines why
 /// a build without the production release key never gets further.
 async fn update_install(State(app): S) -> Response {
+    if cfg!(feature = "preview") {
+        return err(
+            StatusCode::CONFLICT,
+            "The preview cannot install stable updates.",
+        );
+    }
     let a = app.clone();
     match blocking(move || crate::install::run(&a, &crate::install::OsStarter)).await {
         Ok(Ok(version)) => ok(json!({"started": true, "version": version})),
@@ -2423,9 +2522,18 @@ async fn window_show(State(app): S) -> Response {
 pub fn router(app: Arc<App>) -> Router {
     Router::new()
         .route("/", get(index))
+        .route("/chrome", get(index))
         .route("/ui/{*path}", get(asset))
         .route("/assets/{*path}", get(asset))
         .route("/api/ping", get(|| async { PING }))
+        .route("/api/chrome/{op}", post(crate::companion::chrome))
+        .route(
+            "/api/talks",
+            get(crate::companion::read_chat).post(crate::companion::write_chat),
+        )
+        .route("/api/bitcoin/{op}", post(crate::echange::bitcoin))
+        .route("/api/echange/{op}", post(crate::echange::order))
+        .route("/api/echange", get(crate::echange::book))
         .route("/api/state", get(state))
         .route("/api/activity", post(activity))
         .route("/api/quit", post(quit))

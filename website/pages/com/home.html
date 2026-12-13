@@ -3,16 +3,24 @@
   <div class="wrap">
     <div class="hero-top">
       <div class="hero-copy">
-        <p class="eyebrow">Open money. Built to endure.</p>
-        <h1 id="hero-h">QUBIQOIN: a mineable <span class="accent">post-quantum cryptocurrency</span></h1>
-        <p class="t-lead">QBQ is a transparent, quantum-resistant coin with its own network. Every spend carries two post-quantum signatures, ML-DSA and SLH-DSA, and consensus requires both.</p>
+        <p class="eyebrow">{{ic:q}}QUBIQOIN NETWORK &nbsp; / &nbsp; QBQ</p>
+        <h1 id="hero-h">Open money.<br><span class="accent">Two signatures.</span></h1>
+        <p class="t-lead">Mine QBQ on a CPU or GPU. Verify every payment on a public ledger secured by two post-quantum signatures, ML-DSA and SLH-DSA.</p>
         <div class="hero-cta">
-          <a class="btn btn-primary btn-lg" href="{{org}}/download/">{{ic:download}}Download the wallet</a>
-          <a class="btn btn-lg" href="/explorer/">{{ic:blocks}}Open the explorer</a>
+          <a class="btn btn-primary btn-lg" href="{{org}}/download/">{{ic:download}}Get the wallet</a>
+          <a class="btn btn-lg" href="/explorer/">{{ic:blocks}}Explorer</a>
         </div>
       </div>
       {{coin}}
     </div>
+    <nav class="launch-rail" aria-label="Explore QUBIQOIN">
+      <a href="/echange/">{{ic:swap}}Echange <span>Preview</span></a>
+      <a href="{{org}}/chrome/">{{ic:globe}}Chrome</a>
+      <a href="/q-id/">{{ic:at}}Q-ID</a>
+      <a href="/talks/">{{ic:people}}Talks</a>
+      <a href="/news/">{{ic:doc}}News</a>
+      <a href="{{org}}/developers/">{{ic:code}}Developer Center</a>
+    </nav>
     <div class="hero-cards hero-cards-find hero-cards-live">
       {{search_card}}
       {{pulse_card}}
@@ -266,7 +274,7 @@
         <h3 class="t-h3">{{ic:info}}What is true today</h3>
         {{#prelaunch}}<p><b>Pre-launch.</b> The QUBIQOIN Network has not launched. No QBQ exists, and nothing can be mined, bought or sold.</p>{{/prelaunch}}
         {{#launched}}<p>The network is running. Live figures are on the <a href="/network/">network page</a>.</p>{{/launched}}
-        <p>QBQ is listed on no exchange, and this site promises no listing and predicts no price. Start with amounts you can afford to lose to a bug.</p>
+        <p>The <a href="/echange/">Echange preview</a> uses test networks. Keep real funds out of that build.</p>
         <p>Report a vulnerability privately. No maintainer will ever ask for your recovery phrase, password or wallet file.</p>
         <p class="btn-row"><a class="btn" href="{{org}}/security/">{{ic:lock}}Security model and reporting</a><a class="more" href="/why-qubiqoin/">The trade-offs{{ic:arrow}}</a></p>
       </div>
@@ -289,7 +297,7 @@
       </div>
       <div class="glass pad stack founder">
         <p class="eyebrow">{{ic:people}}Founder</p>
-        <h3 class="t-h3">{{founder}}</h3>
+        <div class="author-row"><span class="portrait"><img width="72" height="72" src="/s/img/zarazi.webp" loading="lazy" alt=""></span><h3 class="t-h3">{{founder}}</h3></div>
         <p>QUBIQOIN was started by {{founder}}, a pseudonym; the person behind it is not public. The founder holds no premine and no special key in consensus: there is no admin key, no freeze and no checkpoint. The one lever that exists, the release signing key for wallet updates, is described in the open.</p>
         <p><a class="more" href="/about/">About the project{{ic:arrow}}</a></p>
       </div>

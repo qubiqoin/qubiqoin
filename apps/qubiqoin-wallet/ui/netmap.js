@@ -261,7 +261,7 @@ export function countryList(h, nm, max) {
   const peers = new Set(nm && nm.peers_reported ? (nm.peer_countries || []).map((k) => k.country) : []);
   const top = Math.max(1, ...counts.map((k) => k.nodes));
   return counts.slice(0, max || counts.length).map((k) => h("li", { class: "nm-row" + (peers.has(k.country) ? " hub" : "") },
-    h("span", { class: "nm-code", text: k.country }),
+    h("span", { class: "nm-code flag", title: k.country, text: /^[A-Z]{2}$/.test(k.country) ? String.fromCodePoint(...Array.from(k.country, c => c.charCodeAt(0) + 127397)) : k.country }),
     h("span", { class: "nm-name", text: countryName(k.country) + (peers.has(k.country) ? " (your peer)" : "") + (placed(k) ? "" : " (not drawn: no centre known)") }),
     h("span", { class: "nm-bar" }, h("i", { data: { w: String(Math.round((k.nodes / top) * 100)) } })),
     h("b", { class: "nm-n", text: String(k.nodes) })));

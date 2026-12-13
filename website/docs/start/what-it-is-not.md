@@ -22,13 +22,13 @@ ML-DSA-87 and SLH-DSA-SHAKE-256s are NIST standards designed against the known q
 
 The protocol and the software are internally reviewed, not independently audited. No outside party has examined them. See [review status]({{doc:sec-review}}).
 
-## Not launched
+## Network status
 
 {{#prelaunch}}The QUBIQOIN Network has not launched. No QBQ exists, nothing can be mined, bought or sold, and the consensus specification is a draft that is frozen only when the genesis block is built.{{/prelaunch}}{{#launched}}The network is running; its state is on the network page of qubiqoin.com.{{/launched}}
 
 ## Not an investment product
 
-Nothing here promises a price, a listing or a return. QBQ is not listed on any exchange, and there is no market and no swap service on these sites or in the wallet. Mining earns QBQ according to the rules and the hashrate; what that QBQ is worth, these sites do not say, and nothing on them says that mining covers its electricity.
+Nothing here promises a price, a listing or a return. The [Echange preview]({{com}}/echange/) uses test networks only. Mining earns QBQ according to the rules and the hashrate. The sites make no claim that mining covers its electricity costs.
 
 ## Not run by a company with a key
 

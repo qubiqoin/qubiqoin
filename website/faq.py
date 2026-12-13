@@ -12,8 +12,8 @@ GROUPS = [
                          "Until a DNA answers, every live figure on these sites reads &ldquo;Network data unavailable&rdquo; instead of a number.",
             "launched": "Yes. Live figures are on the <a href=\"{{com}}/network/\">network page</a> and in the <a href=\"{{com}}/explorer/\">explorer</a>."}),
         ("Is QBQ listed on an exchange?",
-         "No. QBQ is not listed on any exchange, and these sites announce no listing and show no price. New QBQ comes only from mining. "
-         "There is no market and no swap service, on these sites or in the wallet."),
+         "This project operates no live mainnet market. The <a href=\"{{com}}/echange/\">Echange preview</a> uses QBQ devnet and Bitcoin regtest. "
+         "The preview accepts no real coins."),
         ("Has QUBIQOIN been audited?",
          "No independent audit has been done. The status is: internally reviewed, not independently audited. "
          "Read the <a href=\"{{org}}/security/\">security page</a> before you trust the software with value."),
@@ -129,8 +129,8 @@ GROUPS = [
          "Privately, through a <a href=\"https://github.com/qubiqoin/qubiqoin/security/advisories/new\">GitHub security advisory</a>. "
          "No maintainer will ever ask for your recovery phrase, password or wallet file."),
         ("Do these websites track me?",
-         "No. They set no cookies and use no analytics. See <a href=\"{{org}}/privacy/\">Privacy</a>, which also explains that the "
-         "blockchain itself is public."),
+         "The sites use no analytics. Signing in to Talks sets a session cookie. Posts in Talks and blockchain records are public. "
+         "See <a href=\"{{org}}/privacy/\">Privacy</a>."),
     ]),
 ]
 

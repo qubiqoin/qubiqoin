@@ -67,7 +67,7 @@ Real requests and responses, including the registration of a name on a developme
 
 ## Status
 
-The API contract is a draft and the software is not released. Names and fields can still change before the first release.
+The API contract is a draft. Check the release you are running before depending on field names.
 
 ## Related
 

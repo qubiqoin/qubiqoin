@@ -315,7 +315,7 @@ pub fn verification_note(source: &NodeSource) -> &'static str {
     }
 }
 
-fn summary(
+pub(crate) fn summary(
     app: &App,
     kind: PlanKind,
     plan: &Plan,

@@ -1,0 +1,36 @@
+<div class="wrap narrow">
+  <header class="page-head">
+    <p class="eyebrow">{{ic:doc}}Project journal</p>
+    <h1 class="t-h1">News</h1>
+    <p class="t-lead">Software releases, network milestones and work in testing.</p>
+    <div class="btn-row">
+      <a href="{{repo}}/releases" class="btn">{{ic:tag}}Release archive</a>
+      <a href="/talks/" class="btn">{{ic:people}}Discuss in Talks</a>
+    </div>
+  </header>
+  <section class="section tight journal" aria-label="Project updates">
+    <article class="glass pad stack" id="preview">
+      <div class="card-head"><time class="t-label" datetime="2026-12-13">13 December 2026</time><span class="pill warn">Developer preview</span></div>
+      <h2 class="t-h2">A Chrome companion and a test market</h2>
+      <p>The companion lets you watch public addresses and check a Q-ID in Chrome. The Echange preview explores QBQ devnet and Bitcoin regtest contracts, including a seven-week hold on listed QBQ. Keep real coins and recovery words out of the preview.</p>
+      <div class="btn-row">
+        <a class="more" href="{{org}}/chrome/">Chrome companion{{ic:arrow}}</a>
+        <a class="more" href="/echange/">Explore Echange{{ic:arrow}}</a>
+      </div>
+    </article>
+    {{#launched}}
+    <article class="glass pad stack" id="release-102">
+      <div class="card-head"><time class="t-label" datetime="2026-12-06">6 December 2026</time><span class="pill">Wallet 1.0.2</span></div>
+      <h2 class="t-h2">More control over each payment</h2>
+      <p>Version 1.0.2 adds coin selection, fee controls, a dashboard and support for keeping several wallets open. Review the amount and fee before sending.</p>
+      <a class="more" href="{{repo}}/releases/tag/v1.0.2">Read the release notes{{ic:arrow}}</a>
+    </article>
+    <article class="glass pad stack" id="genesis">
+      <div class="card-head"><time class="t-label" datetime="2026-12-05T16:42:00Z">5 December 2026</time><span class="pill">Mainnet</span></div>
+      <h2 class="t-h2">The first QUBIQOIN block</h2>
+      <p>Mainnet launched at 16:42 UTC. The genesis block created no QBQ. Search height zero in the explorer to inspect its header and the start of the chain.</p>
+      <a class="more" href="/explorer/#/block/0">Inspect genesis{{ic:arrow}}</a>
+    </article>
+    {{/launched}}
+  </section>
+</div>

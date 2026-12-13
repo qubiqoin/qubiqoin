@@ -1,0 +1,156 @@
+# QUBIQOIN Talks
+
+Talks is an optional public room at `https://qubiqoin.com/talks/`.
+The service owns a separate SQLite database. It has no wallet, chain,
+miner, private key or Q-ID access. Posts are public plaintext and can be
+copied by anyone. Anyone may read the latest 50. A single server runs
+the room, and an operator can remove posts or disable users.
+
+## Preview and tests
+
+Use Node.js 22.18+ or 24 LTS with built-in `node:sqlite`. No npm packages.
+From the repository root, build the site as usual and run
+
+```sh
+node --test deploy/talks/api.test.mjs
+node deploy/talks/dev.mjs website/dist/com
+```
+
+Open `http://127.0.0.1:40921/talks/`. Preview accounts, messages and
+sessions disappear when the process stops. Use test credentials only.
+The preview has its own non-secure HTTP cookie and never opens the production
+database. The automated tests use production cookie and host checks.
+
+## Production
+
+The service expects the TLS, Cloudflare authenticated origin pulls and
+firewall configuration in [the Caddyfile](../caddy/Caddyfile). Only that
+proxy should reach port 40921 on loopback. Caddy passes the Cloudflare
+visitor address as `X-Real-IP`. Ensure Cloudflare preserves it, bypasses
+the cache for `/api/talks/*` and never logs request bodies, cookies or
+authorization headers. Keep the service on one host and one process.
+Rate limits are in memory. Monitor resource usage and configure edge
+throttling for abusive traffic.
+
+The installer pins the official Node v24.24.0 Linux x64 binary and license.
+On a trusted Linux workstation, follow the
+[Node release verification instructions](https://github.com/nodejs/node#verifying-binaries).
+In an empty staging directory, verify the signed digest list before extracting.
+
+```sh
+set -euo pipefail
+version=v24.24.0
+archive="node-$version-linux-x64.tar.xz"
+url="https://nodejs.org/dist/$version"
+curl -fsSLo nodejs-keyring.kbx https://raw.githubusercontent.com/nodejs/release-keys/HEAD/gpg/pubring.kbx
+curl -fsSLo SHASUMS256.txt.asc "$url/SHASUMS256.txt.asc"
+gpgv --keyring="$PWD/nodejs-keyring.kbx" --output SHASUMS256.txt < SHASUMS256.txt.asc
+curl -fsSLo "$archive" "$url/$archive"
+grep -F "  $archive" SHASUMS256.txt | sha256sum -c -
+tar xf "$archive" --strip-components=2 "node-$version-linux-x64/bin/node"
+tar xf "$archive" --strip-components=1 "node-$version-linux-x64/LICENSE"
+./node --version
+```
+
+Copy `node`, `LICENSE` and the repository's `deploy/talks/` directory to a
+root-owned staging directory outside the web root on the Ubuntu 24.04
+x86_64 origin. From that directory, as root, run
+
+```sh
+bash talks/install.sh "$PWD/node"
+systemctl status qubiqoin-talks
+```
+
+Install the generated websites with the updated repository Caddyfile via
+the existing [web deployment script](../server/03-web.sh). Check both
+anonymous responses and confirm the session is never cached.
+
+```sh
+curl -fsSi https://qubiqoin.com/api/talks/session
+curl -fsSi https://qubiqoin.com/api/talks/messages
+```
+
+The session should contain `{"user":null}` without a Set-Cookie header.
+Test registration, posting, linking and logout in staging. To roll back,
+restore the previous Caddyfile and site archive, then disable the service
+with `systemctl disable --now qubiqoin-talks`. Preserve its data directory.
+For Node security updates, verify a new release, update both pinned digests,
+run the tests again on Linux and rerun the installer.
+
+## Founder and moderation
+
+The database reserves `zarazi` for Zarazi Sokani with no usable credential.
+Only an operator can activate it, once. The role adds a display badge only.
+Verify the founder's identity independently before importing a verifier.
+Never send anyone a password or put it in an argument or environment variable.
+On a trusted Linux device the founder can generate a verifier with a hidden
+prompt, using a unique password saved in their own password manager.
+
+```sh
+umask 077
+systemd-ask-password 'New Talks password' | node deploy/talks/admin.mjs founder-verifier > /private/path/founder.secret
+```
+
+Use an authenticated confidential channel to give that file to the operator.
+Treat verifiers as sensitive because they enable offline guessing. On the
+origin, as root, run
+
+```sh
+cd /opt/qubiqoin-talks
+runuser -u qubiqoin-talks -- ./node admin.mjs activate-founder < /private/path/founder.secret
+```
+
+No public registration or reset route can activate that account. No account
+has password recovery. Two additional local commands, run from that same
+directory as the service user, moderate abuse. `./node admin.mjs remove ID`
+removes one public post. `./node admin.mjs disable USERNAME` disables an
+account and invalidates its active sessions and linked wallets.
+
+## HTTP contract
+
+Every route lives under `/api/talks`. Responses use JSON and `no-store`.
+Errors carry `{error}`. A user contains `{username,founder}`. A message
+contains `{id,username,founder,text,createdAt}` with a UTC ISO timestamp.
+Render user content as text nodes and never auto-link it. Do not display
+the founder badge based on message text.
+
+| Method and path | Request | Success |
+| --- | --- | --- |
+| GET /messages | Public, no credentials needed | `{messages}`, oldest first |
+| GET /session | Browser cookie if present | `{user}` or `{user:null}` |
+| POST /register or /login | `{username,password}` | `{user}` and fresh browser cookie |
+| POST /code | Browser session and `{}` | `{code,expiresIn:180}` |
+| POST /pair | Native wallet and `{code}` | `{token,user,expiresAt}` |
+| POST /messages | Session or wallet token and `{text}` | `{message}` |
+| POST /logout | Session or wallet token and `{}` | `{user:null}` |
+
+All POST bodies must be UTF-8 JSON, up to 8 KiB. Browser writes require the
+exact site Origin, same-origin fetch metadata when sent, and `X-QBQ-Talks: 1`.
+There is no CORS allowance. Native wallet requests send no cookies, Origin
+or Fetch Metadata headers. After pairing, use `Authorization: Bearer TOKEN`
+only for posting and unlinking. Keep the token in memory. A wallet may
+neither issue codes nor access registration or password controls. Pairing
+consumes the code once and replaces the previous wallet for that browser
+session. Browser logout revokes the linked wallet, too.
+
+## Data and limits
+
+Usernames are case-insensitive ASCII letters, numbers or underscores, 3–24
+characters. Passwords are NFC-normalized, 15–128 characters and hashed using
+an independent 16-byte salt with scrypt (`N=131072, r=8, p=1`). At most two
+password derivations run at once. See the OWASP guides to
+[password storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html),
+[sessions](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+and [CSRF defenses](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
+
+The server stores salted verifiers and SHA-256 digests of random session,
+wallet and pairing secrets. Browser sessions expire after eight hours.
+Cookies use the `__Host-` prefix, Secure, HttpOnly and SameSite=Strict.
+Messages have a 1,000-character cap. Link detection and flood controls
+reduce spam but cannot prevent every scam. Never post credentials.
+The database at `/var/lib/qubiqoin-talks/talks.sqlite` prunes to the last
+50,000 message IDs and 30 days at startup and every minute. The public
+feed filters expired rows on every read. Keep the database, WAL and any
+backups private. Restoring a backup can restore deleted posts, disabled
+accounts and valid sessions. Invalidate all sessions before reopening a
+restored instance and reapply moderation decisions.

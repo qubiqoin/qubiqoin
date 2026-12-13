@@ -60,8 +60,7 @@ In the main implementation, invalid authorizations are also pushed through real 
 ## What this does not show
 
 - **Agreement is not correctness.** Two implementations can share a misunderstanding of the specification. It is much less likely than one implementation being wrong, and it is not impossible.
-- **Devnet parameters.** The block-level vectors use development-network parameters. Blocks mined under mainnet-size proof-of-work parameters through the full validation path have not been run.
-- **No mainnet genesis.** It does not exist yet, so nothing can be said about it.
+- **Devnet parameters.** The block-level vectors use development-network parameters. They do not establish mainnet validation performance or verify the mainnet genesis block.
 - **Not an audit.** Both implementations were written inside the project.
 
 ## Running them

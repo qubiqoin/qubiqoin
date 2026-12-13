@@ -13,9 +13,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 #[derive(Parser)]
-#[command(name = "qubiqoin-wallet", version, about = "QUBIQOIN desktop wallet")]
+#[command(name = "qubiqoin-wallet", about = "QUBIQOIN desktop wallet")]
+#[cfg_attr(feature = "preview", command(version = "1.1.0-preview.1"))]
+#[cfg_attr(not(feature = "preview"), command(version))]
 struct Args {
-    /// mainnet or devnet (default: the network chosen in Settings, mainnet at first)
+    /// mainnet or devnet (default: saved network, initially devnet for preview builds)
     #[arg(long)]
     network: Option<String>,
     /// Directory for wallet files, settings and the DNA's data (default: the user's QUBIQOIN directory)
@@ -40,15 +42,21 @@ struct Args {
 
 fn main() -> Result<()> {
     let a = Args::parse();
-    let base_dir = a
-        .data_dir
-        .clone()
-        .unwrap_or_else(settings::default_base_dir);
+    let base_dir = a.data_dir.clone().unwrap_or_else(|| {
+        if cfg!(feature = "preview") {
+            settings::default_base_dir().join("preview-1.1")
+        } else {
+            settings::default_base_dir()
+        }
+    });
     std::fs::create_dir_all(&base_dir).with_context(|| format!("create {}", base_dir.display()))?;
-    let network_name = a
-        .network
-        .clone()
-        .unwrap_or_else(|| settings::load_base(&base_dir).network);
+    let network_name = a.network.clone().unwrap_or_else(|| {
+        if !cfg!(feature = "preview") || base_dir.join("app.json").exists() {
+            settings::load_base(&base_dir).network
+        } else {
+            "devnet".into()
+        }
+    });
     let network =
         Network::parse(&network_name).context("unknown network: use mainnet or devnet")?;
     let dir = settings::network_dir(&base_dir, network);

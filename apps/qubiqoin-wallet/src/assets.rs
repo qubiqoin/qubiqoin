@@ -92,6 +92,31 @@ const FILES: &[(&str, &[u8])] = &[
     ui!("netmap.js"),
     ui!("dash.js"),
     ui!("dash.css"),
+    ui!("studio.css"),
+    ui!("studio.js"),
+    ui!("price.mjs"),
+    ui!("echange.js"),
+    ui!("audio.js"),
+    (
+        "assets/flags.woff2",
+        include_bytes!("../../../website/shared/flags.woff2"),
+    ),
+    (
+        "assets/flags-license.txt",
+        include_bytes!("../../../website/shared/flags-license.txt"),
+    ),
+    (
+        "assets/zarazi.webp",
+        include_bytes!("../../../website/shared/img/zarazi.webp"),
+    ),
+    (
+        "assets/zarazi-license.txt",
+        include_bytes!("../../../website/shared/img/zarazi-license.txt"),
+    ),
+    (
+        "assets/qid-card.js",
+        include_bytes!("../../../website/shared/qid-card.js"),
+    ),
 ];
 
 /// Wallet icon id and the name of the same icon in `website/icons.py`. The
@@ -136,7 +161,8 @@ pub fn content_type(path: &str) -> &'static str {
     match path.rsplit('.').next().unwrap_or("") {
         "html" => "text/html; charset=utf-8",
         "css" => "text/css; charset=utf-8",
-        "js" => "text/javascript; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "webp" => "image/webp",
         "svg" => "image/svg+xml",
         "png" => "image/png",
         "woff2" => "font/woff2",
@@ -337,6 +363,12 @@ mod tests {
         assert!(!lower.contains("javascript:"));
         // Nothing is loaded from another origin.
         for file in [
+            "ui/studio.js",
+            "ui/studio.css",
+            "ui/audio.js",
+            "ui/echange.js",
+            "ui/price.mjs",
+            "assets/qid-card.js",
             "ui/index.html",
             "ui/app.css",
             "ui/app.js",
@@ -478,17 +510,19 @@ mod tests {
     }
 
     #[test]
-    fn unfinished_features_are_not_in_the_page() {
+    fn preview_does_not_promote_unverified_quotes() {
         let html = text("ui/index.html").to_lowercase();
         let js = text("ui/views.js").to_lowercase() + &text("ui/app.js").to_lowercase();
         for phrase in ["coming soon", "data-tab=\"swap\"", "data-tab=\"market\""] {
             assert!(!html.contains(phrase) && !js.contains(phrase), "{phrase}");
         }
-        // No fiat value and no price anywhere: there is no market.
+        // The preview does not present a synthetic fiat quote.
         for sign in ["usd", "eur", "$ "] {
             assert!(!js.contains(&format!("\"{sign}")), "{sign}");
         }
-        assert!(js.contains("in qbq only") && !js.contains("price forming"));
+        assert!(
+            js.contains("no verified price") && text("ui/echange.js").contains("referencePrice(")
+        );
     }
 
     #[test]

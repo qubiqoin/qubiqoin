@@ -4,7 +4,7 @@
 
 It never needs, reads or accepts a private key or a recovery phrase. Rewards are credited by consensus to the address inside the mined header, and nothing is signed while mining. Something that calls itself a QUBIQOIN miner and asks for a key is not this program.
 
-**Nothing can be mined today.** The QUBIQOIN Network has not launched, no release of the miner has been published, and the run on this page is a development network on one machine: test coins without value. The miner exists as source code; see [building from source]({{doc:dev-build}}). This page makes no statement about whether mining pays for its electricity.
+**Scope.** The run below uses a private development network on one machine with test coins of no value. Follow [installation]({{doc:install}}) for released miner packages or [building from source]({{doc:dev-build}}) for a local build. The recorded run cannot establish whether mining pays for electricity.
 
 ## Every option, from the program itself
 

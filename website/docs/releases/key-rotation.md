@@ -4,7 +4,7 @@ A signing key should not live forever. Releases are signed by a **release key**;
 
 ## Status
 
-**Specified and implemented in the release library; never used.** No release has been published, so no key record exists yet. A threshold of several key holders and hardware-held keys are not implemented.
+The release library implements key rotation. A threshold of several key holders and hardware-held keys are outside this procedure.
 
 ## The design
 

@@ -50,7 +50,7 @@ Until it exists, nothing on these sites should be read as saying that a DNA can 
 
 ## What is not collected
 
-- These websites set no cookies and use no analytics.
+- These websites use no analytics. Signing in to Talks sets a session cookie.
 - The public API of a DNA does not return peer addresses.
 - The search of this documentation runs in your browser.
 

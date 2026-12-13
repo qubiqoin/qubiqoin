@@ -2,7 +2,7 @@
 
 `qubiqoin-wallet-cli` is a complete QUBIQOIN wallet without a window: it creates and restores wallets, hands out addresses, pays, registers Q-ID names, makes backups, and builds and signs partially signed transactions for contracts and offline signing. It is also the program that creates the wallet file the [wallet daemon]({{doc:walletd}}) serves.
 
-**Status.** No release has been published and the QUBIQOIN Network has not launched. The program refuses to create a mainnet wallet for a chain that has no genesis block. Every command on this page was run on a development network on one machine, with test coins that have no value. The program exists as source code; see [building from source]({{doc:dev-build}}).
+**Scope.** This guide records a private development network on one computer. Its coins have no value. Follow [building from source]({{doc:dev-build}}) for the command-line wallet and [the wallet handbook]({{doc:wallet-handbook}}) for the Windows desktop application.
 
 The wallet talks to a DNA through its API. DNA is what QUBIQOIN Network calls a node; the program's options and outputs say "node", and this page keeps the word where it quotes them.
 

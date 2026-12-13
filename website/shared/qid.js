@@ -1,9 +1,48 @@
 /* /q-id/: look a name up with GET /v1/name/{name}. The name typed by the visitor is validated
    against the consensus rule before it is sent, and everything the API returns is escaped. */
 import { get, resume, whyUnavailable, html, setHTML, bareName, isAddress, fmtInt, qbq } from "./api.js";
+import { addressNetwork, drawQidCard } from "./qid-card.js";
+import { qrMatrix } from "./qrcode.js";
 
 const form = document.getElementById("qidForm");
 const out = document.getElementById("qidOut");
+let lookupId = 0;
+
+function showCard(name, address) {
+  const canvas = out.querySelector("canvas");
+  const actions = out.querySelector("[data-card-actions]");
+  const status = out.querySelector("[data-card-status]");
+  drawQidCard(canvas, { name, address, matrix: qrMatrix(address) });
+  const fileName = name + ".png";
+  canvas.toBlob(blob => {
+    if (!canvas.isConnected) return;
+    if (!blob) { status.textContent = "PNG export is unavailable in this browser."; return; }
+    const save = document.createElement("button");
+    save.className = "btn btn-primary";
+    save.textContent = "Download PNG";
+    save.type = "button";
+    save.addEventListener("click", () => {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = fileName;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    });
+    actions.append(save);
+    const files = [new File([blob], fileName, {type: "image/png"})];
+    if (navigator.canShare?.({files})) {
+      const share = document.createElement("button");
+      share.className = "btn";
+      share.textContent = "Share image";
+      share.type = "button";
+      share.addEventListener("click", async () => {
+        try { await navigator.share({ files, title: name }); }
+        catch (e) { if (e.name !== "AbortError") status.textContent = "Sharing failed. Download the image instead."; }
+      });
+      actions.append(share);
+    }
+  }, "image/png");
+}
 
 const STATE = {
   available: ["Available", "ok", "Nobody has registered this name. It can be registered from the wallet."],
@@ -16,6 +55,7 @@ const STATE = {
 function addr(a) { return isAddress(a) ? html`<a class="mono addr" href="/explorer/#/address/${a}">${a}</a>` : html`<span class="mono">${String(a ?? "")}</span>`; }
 
 async function look(text) {
+  const id = ++lookupId;
   const name = bareName(text);
   if (!name) {
     setHTML(out, html`<div class="notice warn" role="status"><div><b>That is not a possible name.</b> A name is 3 to 32 characters from <code>a-z</code>, <code>0-9</code> and <code>-</code>. It does not start or end with a hyphen and has no double hyphen. Type it with or without <code>.q</code>.</div></div>`);
@@ -24,6 +64,7 @@ async function look(text) {
   setHTML(out, html`<div class="state-box" role="status" aria-busy="true"><span class="skel state-skel">Loading</span></div>`);
   resume();       // the visitor asked: the request really goes out, also right after a failure
   const r = await get("/v1/name/" + name);
+  if (id !== lookupId) return;
   if (r.state !== "ok") {
     const text2 = r.state === "invalid" || r.state === "not_found"
       ? "The DNA refused this name."
@@ -34,9 +75,13 @@ async function look(text) {
   }
   const d = r.data, st = Object.prototype.hasOwnProperty.call(STATE, d.state) ? STATE[d.state] : [String(d.state ?? "Unknown").slice(0, 30), "", ""];
   const live = d.state === "active" || d.state === "grace", last = d.state === "expired";
+  const card = d.state === "active" && d.name === name && addressNetwork(d.target);
   setHTML(out, html`<section class="glass qid-result" aria-label="Result for ${name}.q">
     <div class="card-head"><h3 class="t-h3">${name}.q</h3><span class="pill ${st[1]}">${st[0]}</span></div>
     <p>${st[2]}</p>
+    ${card ? html`<canvas class="qid-art" aria-label="Payment card for ${name}.q on ${card}"></canvas>
+      <div class="btn-row" data-card-actions></div>
+      <p class="t-caption" data-card-status role="status">Public snapshot on ${card}. The QR contains only the address. Check the current target in your wallet before paying.</p>` : ""}
     <dl class="kv">
       ${d.owner ? html`<div><dt>${last ? "Last owner" : "Owner"}</dt><dd>${addr(d.owner)}</dd></div>` : ""}
       ${d.target ? html`<div><dt>${last ? "Last target (does not resolve)" : d.state === "grace" ? "Target (does not resolve in grace)" : "Resolves to"}</dt><dd>${addr(d.target)}</dd></div>` : ""}
@@ -47,6 +92,7 @@ async function look(text) {
       ${d.fee_to_register !== undefined && d.fee_to_register !== null ? html`<div><dt>${live ? "Fee to renew" : "Fee to register"}</dt><dd>${qbq(d.fee_to_register)}</dd></div>` : ""}
     </dl>
     <p><a href="/explorer/#/name/${name}">Open ${name}.q in the explorer</a></p></section>`);
+  if (card) showCard(name + ".q", d.target);
 }
 
 if (form && out) {

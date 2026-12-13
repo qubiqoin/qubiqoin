@@ -54,7 +54,7 @@ None of this is a rule of the protocol, and all of it can be replaced by anyone:
 
 - **Not a company selling a product.** There is no token sale, no investment offer and no promise of a return.
 - **Not audited.** Internally reviewed, not independently audited.
-- **Not launched.** {{#prelaunch}}The network does not exist yet, and no QBQ exists.{{/prelaunch}}{{#launched}}See the network page of qubiqoin.com for its state.{{/launched}}
+- **Network status.** {{#prelaunch}}The network does not exist yet, and no QBQ exists.{{/prelaunch}}{{#launched}}See the network page of qubiqoin.com for its state.{{/launched}}
 - **Not partnered with anyone.** No exchange, company or institution is a partner of the project. If that changes, it will be stated here with evidence.
 
 ## Funding
@@ -63,7 +63,7 @@ The protocol funds nothing: there is no treasury and no tax on blocks. Developme
 
 ## Contact
 
-The project has no support desk and no private chat. The only official channels are the repository, its issues and its security advisories. See [brand and community]({{doc:proj-brand}}).
+The project has no support desk and no private chat. Use [Talks]({{com}}/talks/) for public discussion and the repository’s security advisories for private reports. See [brand and community]({{doc:proj-brand}}).
 
 **No maintainer will ever ask for your recovery phrase, your password or your wallet file.** See [how to report, and never share your phrase]({{doc:sec-report}}).
 

@@ -2,7 +2,7 @@
 
 This page takes an engineer from an empty machine to a loop that credits deposits and pays withdrawals in QBQ. Every command, request and response on it was recorded on 2026-12-04 from the real programs on a development network. The reference documents behind it are [exchange integration]({{doc:exchanges}}) and [the wallet daemon]({{doc:walletd}}).
 
-**What exists and what does not.** The QUBIQOIN Network has not launched, there is no public test network, and no release has been published: the programs are built from source ([building from source]({{doc:dev-build}})). The API contract is a draft. You can build and test an integration today on a development network of your own; you cannot yet point it at a real one. The development network uses short waiting periods, which this page names wherever they matter.
+**Scope.** These examples use programs [built from source]({{doc:dev-build}}) and a private development network. It uses shorter waiting periods and test coins with no value. Confirm the network, API version and production parameters before considering a deployment.
 
 DNA is what QUBIQOIN Network calls a node. The programs, their options and their RPC methods say "node", and this page keeps the word where it quotes them.
 

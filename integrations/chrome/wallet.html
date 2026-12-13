@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>QUBIQOIN • Watch wallet</title>
+  <link rel="stylesheet" href="wallet.css">
+  <link rel="icon" href="favicon-32.png">
+  <script type="module" src="wallet.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <img src="qubiqoin-mark-on-dark.svg" alt="" width="25" height="25">
+      <strong>QUBIQOIN</strong><span class="net" id="state">Mainnet</span>
+      <button id="sound" data-icon="mute" data-mute aria-label="Enable sound" aria-pressed="false"></button>
+      <button id="expand" data-icon="expand" aria-label="Open in a tab"></button>
+    </header>
+    <main>
+      <section id="home">
+        <div id="start">
+          <div class="hero welcome">
+            <p class="eyebrow">Watch wallet</p>
+            <h1>Follow your QBQ</h1>
+            <p>Check a public balance and share a payment card from Chrome.</p>
+          </div>
+          <form id="watch">
+            <label for="entry">Public address or Q-ID</label>
+            <input id="entry" maxlength="65" required placeholder="qbq1… or alex.q" autocomplete="off" autocapitalize="none" spellcheck="false">
+            <p class="hint">Saved in this browser. The public QBQ API sees the address or name you look up. Never enter recovery words.</p>
+            <button class="primary" data-icon="eye">Watch address</button>
+          </form>
+          <button class="secondary" data-page="link" data-icon="link">Link desktop wallet</button>
+        </div>
+        <div hidden id="portfolio">
+          <div class="hero account">
+            <div class="row"><p class="eyebrow">Confirmed balance</p>
+              <button id="privacy" data-icon="eye" aria-label="Hide amounts"></button></div>
+            <h1 id="balance">—</h1>
+            <div class="row left"><code id="alias"></code><button id="copy" data-icon="copy" aria-label="Copy address"></button></div>
+            <div class="row buttons">
+              <button class="primary" data-page="card" data-icon="receive">Receive</button>
+              <button class="subtle" id="explore" data-icon="expand">Explorer</button>
+            </div>
+          </div>
+          <div class="row heading"><h2>Activity</h2><span id="height"></span>
+            <button data-icon="refresh" class="refresh" aria-label="Refresh balance"></button></div>
+          <div id="history"></div>
+          <button class="text" id="forget">Forget this address</button>
+        </div>
+      </section>
+      <section hidden id="card">
+        <p class="eyebrow">Receive QBQ</p><h1>Payment card</h1>
+        <div id="cardEmpty" class="panel"><p>Watch a public address or active Q-ID to create a card. The QR carries only the address.</p>
+          <button class="primary" data-page="home" data-icon="eye">Watch address</button></div>
+        <div hidden id="cardReady">
+          <canvas id="art" aria-label="Public address and QR code"></canvas>
+          <code id="address"></code>
+          <div class="row buttons"><button class="primary" id="save" data-icon="save">Save PNG</button>
+            <button class="secondary" id="copyCard" data-icon="copy">Copy address</button></div>
+          <p class="hint">Check the full address before sharing. Names can change. Resolve the Q-ID again before paying.</p>
+        </div>
+      </section>
+      <section hidden id="echange">
+        <div class="row"><h1>Echange</h1><span class="badge">Test networks</span></div>
+        <div class="hero pair">
+          <p class="eyebrow">Atomic swaps</p>
+          <div class="row left"><img src="qubiqoin-mark-on-dark.svg" alt="" width="24" height="24"><h2>QBQ</h2>
+            <span data-icon="swap"></span><span class="btc">₿</span><h2>BTC</h2></div>
+          <p>QBQ devnet · Bitcoin regtest</p>
+        </div>
+        <div class="panel"><div class="row"><b>Mainnet market</b><span>Unavailable</span></div>
+          <p>The desktop preview checks swap contracts on test networks. Listed QBQ stays locked for at least seven weeks, even after cancellation.</p>
+          <p>Use test coins only. The Chrome companion cannot sign or move funds.</p></div>
+        <button class="primary" data-page="link" data-icon="link">Link desktop wallet</button>
+        <a href="https://qubiqoin.com/echange/" target="_blank" rel="noreferrer">Swap and refund guide ↗</a>
+      </section>
+      <section hidden id="network">
+        <div class="row"><h1>Network</h1><button data-icon="refresh" class="refresh" aria-label="Refresh network"></button></div>
+        <div class="stats">
+          <div>Height<b id="tip">—</b></div><div>Observed nodes<b id="nodes">—</b></div><div>Countries<b id="count">—</b></div>
+        </div>
+        <canvas id="world" width="720" height="300" aria-label="Countries observed by the public DNA"></canvas>
+        <p class="hint" id="networkNote">One observer’s view. Dots mark country centers.</p>
+        <div id="countries"></div>
+        <a href="https://db-ip.com/" target="_blank" rel="noreferrer">IP geolocation by DB-IP ↗</a>
+      </section>
+      <section hidden id="link">
+        <p class="eyebrow">Local connection</p><h1>Link desktop wallet</h1>
+        <ol>
+          <li>Unlock QUBIQOIN on this computer.</li>
+          <li>Open Chrome in the desktop wallet and generate a one-time code.</li>
+          <li>Paste it here within 90 seconds.</li>
+        </ol>
+        <form id="linkForm">
+          <label for="code">Desktop pairing code</label>
+          <input id="code" type="password" placeholder="QBQ-…" maxlength="64" autocomplete="off" spellcheck="false" required>
+          <button class="primary" data-icon="link">Open paired tab</button>
+        </form>
+        <p class="hint">Use a code only from your own wallet. A local tab opens for 15 minutes of limited access. Confirm payments in the desktop app.</p>
+        <a href="https://qubiqoin.org/wallet/" target="_blank" rel="noreferrer">Get the desktop wallet ↗</a>
+      </section>
+      <div id="notice" role="status" hidden></div>
+    </main>
+    <nav aria-label="Wallet">
+      <button data-tab="home" data-icon="home" aria-current="page">Wallet</button>
+      <button data-tab="card" data-icon="card">Q-ID</button>
+      <button data-tab="echange" data-icon="swap">Echange</button>
+      <button data-tab="network" data-icon="world">Network</button>
+      <button data-tab="link" data-icon="link">Link</button>
+    </nav>
+  </div>
+</body>
+</html>

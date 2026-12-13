@@ -27,7 +27,7 @@
 	admin off
 	# The static sites keep no access log and make no decision based on the
 	# client address, so no forwarded-address header is trusted for them.
-	# Only the API block passes the visitor's address on: (api_upstream).
+	# Only the node API and Talks pass on the visitor's address for limiting.
 }
 
 (cloudflare_tls) {
@@ -94,6 +94,18 @@
 https://qubiqoin.com {
 	import cloudflare_tls
 	root * /var/www/qubiqoin/com
+	# Talks has its own process and SQLite database. Preserve the Host, Origin
+	# and path. As for the node API, only the authenticated Cloudflare edge
+	# reaches this listener, and the visitor cannot supply X-Real-IP.
+	handle /api/talks/* {
+		request_body {
+			max_size 8KiB
+		}
+		reverse_proxy 127.0.0.1:40921 {
+			header_up X-Real-IP {http.request.header.CF-Connecting-IP}
+			header_up -X-Forwarded-For
+		}
+	}
 	import static_site
 }
 

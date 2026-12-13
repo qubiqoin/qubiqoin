@@ -370,7 +370,7 @@ class Build:
                 '<span class="find-key t-caption" aria-hidden="true">Press <kbd class="kbd">/</kbd></span></div>'
                 f'<form class="find" role="search" action="{com}/explorer/" method="get" data-find>'
                 '<label class="sr-only" for="findQ">Search by block height, block hash, transaction id, address or name.q</label>'
-                '<input id="findQ" name="q" type="search" placeholder="Height, hash, transaction id, address or name.q" autocomplete="off" '
+                '<input id="findQ" name="q" type="search" placeholder="Address, name or hash" autocomplete="off" '
                 'autocapitalize="off" spellcheck="false" maxlength="200" aria-keyshortcuts="/" data-find-input>'
                 f'<button class="btn btn-primary" type="submit">{ic("search")}<span>Search</span></button></form>'
                 f'<ul class="find-kinds" aria-label="What the search accepts">{kinds}</ul>'
@@ -557,7 +557,7 @@ class Build:
     </div>
     <div class="foot-legal">
       <p>QUBIQOIN is derived from Genoryn Krypton (<a href="{P.UPSTREAM}" rel="noopener">{P.UPSTREAM}</a>). Licensed under MIT OR Apache-2.0.</p>
-      <p>Internally reviewed, not independently audited. Nothing on this site is investment advice. This site sets no cookies and uses no analytics.</p>
+      <p>Internal review only. No independent audit or investment advice. We use no analytics. Signing in to Talks sets a session cookie. <a href="{self.site_base(site, 'org')}/privacy/">Privacy</a></p>
     </div>
   </div>
 </footer>"""

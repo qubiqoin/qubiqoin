@@ -17,7 +17,7 @@ Words about security are cheap, and in this field many of them are false. This p
 
 - **That it cannot be broken.** Nothing in cryptography earns that word. Both algorithms rest on assumptions, and assumptions fail.
 - **That it is safe from quantum computers for all time.** It is designed against the attacks known today.
-- **That it is safer than every other coin.** Security is not one number, and a network that has not launched has no track record at all.
+- **That it is safer than every other coin.** Security depends on the implementation, usage and threat model.
 - **That it has been audited**, by anyone, until an independent audit has happened and its report is public.
 - **That two signatures make a wallet safe.** They protect the rule about who may spend. They do not protect a recovery phrase written in a note-taking app.
 - **That standards are a guarantee.** A standard is the result of years of public analysis. It is the best available evidence, and it is not a proof.

@@ -255,17 +255,19 @@ COLLECTIONS = [
            "Every method that reads or changes a name, and which program answers it."),
      ]},
     {"id": "wallet", "title": "Wallets", "icon": "wallet",
-     "blurb": "The command-line wallet today; the desktop wallet handbook with its first release.",
+     "blurb": "Install the wallet, keep keys safe and try the developer tools.",
      "pages": [
          D("cli-wallet", "/docs/wallets/command-line-wallet/", "wallet/command-line-wallet.md", "Command-line wallet", "The command-line wallet: qubiqoin-wallet-cli",
            "qubiqoin-wallet-cli: Create, Receive, Send, Names, Backup",
            "The QUBIQOIN command-line wallet from its own help text and a recorded development-network session: create and restore, "
            "addresses, balance, sending, Q-ID names, backup, contracts by descriptor, PSQT and signed messages.",
            "Every command on this page was run; the outputs are what the program printed."),
-         D("wallet-handbook", "/docs/wallet-handbook/", "@stub", "Desktop wallet handbook", "Desktop wallet handbook",
+         D("wallet-handbook", "/docs/wallet-handbook/", "wallet/handbook.md", "Desktop wallet handbook", "Desktop wallet handbook",
            "QUBIQOIN Wallet Handbook",
-           "Every screen of the QUBIQOIN desktop wallet, explained. " + STUB_NOTE,
-           "A handbook describes screens and buttons, so it is written against the released wallet.", stub=True),
+           "Back up the wallet, check balances, receive, send and mine QBQ. Learn to use Q-ID, Talks, the console, Chrome and the Echange preview."),
+         D("echange-price", "/docs/wallets/echange-price/", "@repo:docs/spec/echange-price.md", "Echange reference price", "Echange reference price",
+           "QBQ and Bitcoin Reference Price",
+           "How the experimental QBQ and Bitcoin price estimator checks settlement evidence, limits quote influence and reports insufficient data."),
      ]},
     {"id": "mining", "title": "Mining", "icon": "chip",
      "blurb": "KryptoHash, shares and the reward pool, payout timing and the measured economics.",
@@ -724,23 +726,20 @@ COLLECTIONS = [
          D("proj-brand", "/docs/project/brand-and-community/", "project/brand-and-community.md", "Brand and community", "Brand and community",
            "QUBIQOIN Brand Assets, Design System and Official Channels",
            "The QUBIQOIN mark and its construction, the shared design tokens with measured contrast, where to download the "
-           "brand kit, and the only official channels: the repository, issues and security advisories.",
+           "brand kit, public chat, news, repository, issues and private security advisories.",
            "The mark, the design system behind these pages, and where the project can really be reached."),
-         D("install", "/docs/install/", "@stub", "Install", "Install QUBIQOIN",
+         D("install", "/docs/install/", "project/install.md", "Install", "Install QUBIQOIN",
            "Install QUBIQOIN on Windows, Linux and Hive OS",
-           "Step-by-step installation of the QUBIQOIN wallet, miner and DNA. " + STUB_NOTE,
-           "Installation steps depend on the exact files of a release, so they are written against one.", stub=True),
-         D("linux-docker", "/docs/install/linux-packages-and-docker/", "@stub", "Linux packages and Docker", "Linux packages and Docker",
+           "Verify your download and install the desktop wallet, Full DNA or miner on Windows, Linux and Hive OS."),
+         D("linux-docker", "/docs/install/linux-packages-and-docker/", "project/linux-and-docker.md", "Linux packages and Docker", "Linux packages and Docker",
            "QUBIQOIN on Linux: Packages and Docker Image",
-           "The .deb package, the archive, the Hive OS package and the Docker image of QUBIQOIN for Linux. " + STUB_NOTE,
-           "Packages and an image are being built and checked; a guide is published with files that exist and are signed.", stub=True),
+           "Install the QUBIQOIN Full DNA and miner on Debian and Ubuntu or build a local Docker development network."),
      ]},
 ]
 
 # Where a stub sends its readers today: (label, site, path).
 STUB_RELATED = {
     "doc-install": [("Download", "org", "/download/"), ("Building from source", "org", "/docs/developers/build-and-test/"), ("Run a Full DNA (full node)", "org", "/docs/dna/run-a-full-dna/"), ("Verifying a download by hand", "org", "/docs/releases/verify-a-download/")],
-    "doc-wallet-handbook": [("Wallet", "org", "/wallet/"), ("The command-line wallet", "org", "/docs/wallets/command-line-wallet/"), ("Sending to a name safely", "org", "/docs/q-id/sending-to-a-name/")],
     "doc-linux-docker": [("Run a Full DNA (full node)", "org", "/docs/dna/run-a-full-dna/"), ("Run the miner", "org", "/docs/mining/run-the-miner/"), ("Building from source", "org", "/docs/developers/build-and-test/")],
 }
 

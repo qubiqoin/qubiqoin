@@ -1,12 +1,12 @@
 # Project status
 
-This page separates what has been built and checked from what has not. The words follow the repository's own rule: nothing is called done because it compiles; a part is done when the stated check was run and passed.
+{{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-## In one paragraph
+The [wallet handbook]({{doc:wallet-handbook}}) distinguishes the stable software from the developer preview. [Echange]({{com}}/echange/) uses QBQ devnet and Bitcoin regtest only. The [Chrome companion]({{org}}/chrome/) is read-only. The consensus specification is labelled **{{spec:status}}** in the repository. The project has no independent audit.
 
-{{#prelaunch}}**Pre-launch.** The QUBIQOIN Network has not launched. No mainnet genesis block exists, no QBQ exists, and no software release has been published.{{/prelaunch}}{{#launched}}The network is running.{{/launched}} The consensus specification is **{{spec:status}}**. The libraries for cryptography, proof of work, consensus, storage and networking pass their tests on development-network parameters. The DNA software, the miner, the light client and the wallet are being built. Nothing has been independently audited.
+## Recorded development checks
 
-## What has been checked
+These results describe the test environments used by the project. They do not establish mainnet performance or safety.
 
 | Part | State | The check that was run |
 |---|---|---|
@@ -21,28 +21,13 @@ This page separates what has been built and checked from what has not. The words
 | Miner (`qubiqoin-miner`) | Run against the real DNA software, on devnet parameters | Blocks and shares it found were accepted by a development network; every submission is validated by the consensus code |
 | Wallet daemon and command-line wallet | Run against the real DNA software, on devnet parameters | Deposits, withdrawals, reorganizations of up to 3 blocks, names and multisignature spends through the real programs; see [exchange integration]({{doc:exchanges}}) |
 | Reward economics | Measured by simulation, then decided | The share inclusion window is {{spec:share_window}} blocks. See [measured reward economics]({{doc:mining-economics}}) |
-| Websites | Deployed pre-launch | Static checks and screenshots. The explorer, the DNA Map and the calculator were run in one browser against a development-network DNA; on the public sites the live widgets show "Network data unavailable" |
+| Websites | Local testing | Both sites, including the explorer and map, have browser checks against development fixtures. |
 
-DNA is what QUBIQOIN Network calls a node.
-
-## What has not been run
-
-- Blocks mined under mainnet-size proof-of-work parameters through the full validation path.
-- Networking beyond loopback: NAT, real DNS seeds, IPv6 sockets, Tor.
-- A real process kill or power loss against the store (simulated in memory only).
-- Real installation, uninstallation and live downloads of a release.
-- A public test network. Everything above ran on development networks on one machine, with chains of at most a few hundred blocks.
-- The explorer of these sites against a long chain, through a public API host, or in a browser other than Microsoft Edge. No public API host exists yet.
-- Any independent audit.
+DNA is what QUBIQOIN Network calls a node. Read the [review status]({{doc:sec-review}}) for the scope and limits of these checks.
 
 ## Decisions
 
 - **The reward rule: decided.** The share inclusion window is {{spec:share_window}} blocks, where the upstream project has {{spec:share_window_upstream}}. The best share-timing strategy found in simulation then earns about {{spec:measured_timing_pct}} percent more than its share; that is a lower bound, not measured on a live network. See [measured reward economics]({{doc:mining-economics}}).
-
-## Decisions that are still open
-
-- **Genesis.** The mainnet genesis block is not built, so every consensus number is still a draft.
-- **The production release key.** It does not exist yet. Until it does, no update can be accepted by any build.
 
 ## How to verify this page
 

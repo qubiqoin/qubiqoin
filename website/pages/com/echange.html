@@ -1,0 +1,82 @@
+<div class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">{{ic:swap}}Echange <span class="pill warn">Test networks only</span></p>
+    <h1 class="t-h1">QBQ <span class="accent">↔</span> Bitcoin</h1>
+    <p class="t-lead">Explore the wallet’s atomic swap preview on QBQ devnet and Bitcoin regtest. The website accepts no deposits or orders. Keep real coins out of the preview.</p>
+  </header>
+  <div class="workspace section tight">
+    <section class="glass pad stack" aria-labelledby="book-h">
+      <div class="card-head">
+        <h2 id="book-h" class="t-h3">Order book</h2>
+        <span class="pill">No live trading</span>
+      </div>
+      <dl class="market-ticker">
+        <div><dt>Reference price</dt><dd>Unavailable</dd></div>
+        <div><dt>Best bid</dt><dd>—</dd></div>
+        <div><dt>Best ask</dt><dd>—</dd></div>
+      </dl>
+      <div class="empty-book">
+        {{ic:chart}}
+        <h3 class="t-h3">No verified mainnet feed</h3>
+        <p>The preview works with test coins. An offer alone cannot set the QBQ price.</p>
+        <a class="more" href="#pricing">How pricing works{{ic:arrow}}</a>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="{{org}}/docs/wallet-handbook/#echange">{{ic:book}}Wallet guide</a>
+        <a class="btn" href="{{repo}}/releases/tag/v1.1.0-preview.1">{{ic:code}}Preview release</a>
+      </div>
+    </section>
+    <section class="glass pad stack" aria-labelledby="clock-h">
+      <h2 class="t-h3" id="clock-h">Swap timeline</h2>
+      <label class="field" for="listedAt">Example listing time in UTC
+        <input id="listedAt" type="datetime-local" min="2009-01-01T00:00" max="2099-12-31T23:59" required>
+      </label>
+      <ol class="timeline" aria-live="polite">
+        <li><b>BTC claim safety cutoff</b><time data-duration="18">Hour 18</time></li>
+        <li><b>Buyer’s BTC refund opens</b><time data-duration="24">Day 1</time></li>
+        <li><b>Buyer’s QBQ claim opens</b><time data-duration="1176">Day 49</time></li>
+        <li><b>Seller’s QBQ refund opens</b><time data-duration="1200">Day 50</time></li>
+      </ol>
+      <p class="t-caption">Illustration only. Each network’s chain time controls eligibility. A refund needs a transaction and a fee.</p>
+    </section>
+  </div>
+  <section class="section" aria-labelledby="quick">
+    <div class="section-head"><p class="eyebrow">{{ic:swap}}Quick Swap</p>
+      <h2 class="t-h2" id="quick">Choose a specific offer</h2></div>
+    <div class="grid cols-3">
+      <article class="glass feature">
+        <span class="tile">{{ic:list}}</span>
+        <h3 class="t-h3">Review terms</h3>
+        <p>Compare the QBQ amount, total satoshis, fees and deadlines. Check both participants’ keys, the secret hash and the exact outputs on both test chains.</p>
+      </article>
+      <article class="glass feature">
+        <span class="tile">{{ic:lock}}</span>
+        <h3 class="t-h3">Check both deposits</h3>
+        <p>The QBQ seller locks the coins first. The buyer funds the matching Bitcoin contract. Verify both unspent outputs and wait for six confirmations on each test chain before revealing a secret.</p>
+      </article>
+      <article class="glass feature">
+        <span class="tile">{{ic:clock}}</span>
+        <h3 class="t-h3">Claim or refund</h3>
+        <p>Claiming BTC reveals the secret. The buyer can claim QBQ only after seven weeks and should act before day 50. Cancelling removes the listing while the lock stays in force.</p>
+      </article>
+    </div>
+    <p class="t-small market-note">Refunds require monitoring. Once a refund path opens, it can race a valid claim. Keep backups and check both chains even when a listing disappears.</p>
+  </section>
+  <section class="section" aria-labelledby="pricing">
+    <div class="section-head"><p class="eyebrow">{{ic:chart}}Pricing policy</p>
+      <h2 class="t-h2" id="pricing">What counts towards a price?</h2></div>
+    <div class="grid cols-2">
+      <article class="glass pad stack">
+        <h3 class="t-h3">Completed swaps anchor the price</h3>
+        <p>In a seven-day window the preview looks for at least five eligible settlements of 100,000 satoshis or more, five different makers and three distinct six-hour intervals. It filters outliers and takes a volume-weighted median with a cap on weight.</p>
+        <p>With too little evidence the reference price stays unavailable. A single listing for 10 QBQ cannot set it.</p>
+        <a class="more" href="{{org}}/docs/wallets/echange-price/">Read the pricing algorithm{{ic:arrow}}</a>
+      </article>
+      <article class="glass pad stack">
+        <h3 class="t-h3">Offers have limited influence</h3>
+        <p>Funded offers on both sides can adjust the reference by at most 1%. Unfunded quotes add no evidence. This estimate cannot rule out collusion, wash trades or one person controlling multiple makers.</p>
+        <a class="more" href="{{org}}/docs/contracts/htlc/">Read the contract guide{{ic:arrow}}</a>
+      </article>
+    </div>
+  </section>
+</div>

@@ -161,6 +161,8 @@ pub struct App {
     pub launched: bool,
     pub dir: PathBuf,
     pub token: String,
+    pub(crate) companion: Mutex<crate::companion::Session>,
+    pub(crate) market_gate: Mutex<()>,
     pub origin: Mutex<String>,
     pub settings: Mutex<Settings>,
     pub vault: Mutex<Vault>,
@@ -256,6 +258,8 @@ impl App {
             rounds: AtomicU64::new(0),
             resume_done: AtomicBool::new(false),
             origin: Mutex::new(String::new()),
+            companion: Mutex::default(),
+            market_gate: Mutex::new(()),
             token,
             dir,
             opts,
@@ -535,6 +539,7 @@ impl App {
         *self.plan.lock() = None;
         self.signing.reset();
         self.log.line("wallet_parked", &[("wallet", &id)]);
+        *self.companion.lock() = Default::default();
         Ok(())
     }
 
@@ -674,6 +679,7 @@ impl App {
         let id = session.id.clone();
         drop(session);
         *self.snapshot.lock() = None;
+        *self.companion.lock() = Default::default();
         *self.plan.lock() = None;
         self.signing.reset();
         self.log
@@ -1414,7 +1420,10 @@ pub fn spawn_background(app: Arc<App>) -> std::thread::JoinHandle<()> {
             app.round();
             // The look for a release when it is due, and the automatic
             // installation. Without a release key both return at once.
-            app.update_step();
+            // Preview installations never enter the stable automatic rollout.
+            if !cfg!(feature = "preview") {
+                app.update_step();
+            }
             for _ in 0..20 {
                 if app.quitting.load(Ordering::SeqCst) {
                     break;

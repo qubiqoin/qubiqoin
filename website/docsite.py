@@ -575,12 +575,10 @@ class Docs:
                     stubs += f'<li><a href="{self.href(site, d["key"])}">{e(d["nav"])}</a><span class="muted">{e(d["lead"])}</span></li>'
         total = len(self.order)
         return (f'<p class="hub-count"><b class="tnum">{total}</b> pages in <b class="tnum">{len(docsmap.COLLECTIONS)}</b> collections. '
-                'Everything is searchable in your browser: no query leaves it.</p>'
+                'Your browser searches these pages locally.</p>'
                 f'<div class="hub-grid">{cards}</div>'
-                '<h2 class="t-h2" id="with-first-release">Published with the first release</h2>'
-                '<p class="t-small">These guides depend on the released software: file names, screens, flags, recorded examples and measured '
-                'requirements. They are not written from guesses, so each one is a short, honest placeholder until then, and none of them is in the sitemap or the search.</p>'
-                f'<ul class="stub-list glass">{stubs}</ul>')
+                + ('<h2 class="t-h2" id="with-first-release">Upcoming guides</h2>'
+                   f'<ul class="stub-list glass">{stubs}</ul>' if stubs else ''))
 
     # ------------------------------------------------------------------ search index and text
 

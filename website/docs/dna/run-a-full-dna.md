@@ -2,14 +2,13 @@
 
 `qubiqoind` is the program that makes a computer a Full DNA: it validates and stores the chain, relays blocks, transactions and shares, and serves the REST and JSON-RPC API that wallets, miners, the explorer and exchanges use. DNA is what QUBIQOIN Network calls a node. This page keeps the word "node" where the program, its options and its API use it.
 
-Two things are true today and shape everything below:
+See [Install QUBIQOIN]({{doc:install}}) for current packages and [building from source]({{doc:dev-build}}) for a local build. Check the network explicitly before starting the program. The released Full DNA defaults to mainnet.
 
-- **No release has been published.** There is no signed file to download. The program exists as source code and is built from it; see [building from source]({{doc:dev-build}}).
-- **The QUBIQOIN Network has not launched.** The program refuses to run mainnet, in these words:
+**Historical example.** The recordings on this page come from an early development build. That build refused mainnet before launch as shown below.
 
 {{recorded:node-mainnet-refused}}
 
-So everything on this page was run on a **development network** (devnet) on one machine: test coins without value, with shortened waiting periods. Nothing here is a statement about mainnet performance or storage.
+The examples below ran on a **development network** (devnet) on one machine: test coins without value, with shortened waiting periods. Nothing here is a statement about mainnet performance or storage.
 
 ## Every option, from the program itself
 
@@ -100,7 +99,7 @@ The peer book is written on the way out, so the next start finds its peers again
 
 ## What was not run for this page
 
-- Testnet and mainnet. Mainnet is not launched, and no public test network exists.
+- Testnet and mainnet behaviour in the current release.
 - More than one machine, a firewall, a home router, a public address.
 - The pruned mode, `--portmap`, `--relay` and `--reach`.
 - A chain longer than a few hundred blocks, and the proof-of-work parameters of the real network.

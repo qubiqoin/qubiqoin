@@ -4,11 +4,12 @@
     <div class="wl-hero">
       <header class="wl-hero-copy">
         <p class="eyebrow">{{ic:wallet}}QUBIQOIN Wallet</p>
-        <h1 class="t-h1" id="wl-h1">QUBIQOIN Wallet: a post-quantum desktop wallet with its own DNA and a miner</h1>
-        <p class="t-lead">The QUBIQOIN Wallet is a desktop application for Windows that keeps your keys on your computer and signs every payment with two post-quantum signatures, ML-DSA-87 and SLH-DSA-SHAKE-256s. It checks the chain with its own DNA, mines QBQ on your processor or graphics card, registers Q-ID names and installs signed updates by itself.</p>
+        <h1 class="t-h1" id="wl-h1">Your QBQ wallet on Windows</h1>
+        <p class="t-lead">Keep your keys on your computer, check the chain with your own DNA and mine with a CPU or GPU. Every payment uses both ML-DSA-87 and SLH-DSA-SHAKE-256s signatures.</p>
         <p class="t-small muted">DNA is what QUBIQOIN Network calls a node. The wallet runs a full one by default.</p>
         <div class="btn-row wl-cta">{{wallet_cta}}</div>
         <p class="wl-release">{{wallet_release}}</p>
+        <div class="btn-row"><a class="more" href="/docs/wallet-handbook/">Wallet handbook{{ic:arrow}}</a><a class="more" href="/chrome/">Chrome preview{{ic:arrow}}</a><a class="more" href="{{com}}/echange/">Echange preview{{ic:arrow}}</a></div>
         <ul class="wl-trust" aria-label="In short">
           <li>{{ic:shield}}Two signatures on every spend</li>
           <li>{{ic:check}}Files listed from a signed manifest</li>
@@ -17,8 +18,8 @@
         </ul>
       </header>
       <figure class="shot wl-hero-shot">
-        <img class="only-light" src="/s/img/wallet-overview-light.webp" width="960" height="645" decoding="async" alt="The wallet's Overview screen in the light theme: 159.59 QBQ available to spend, a note that no value in any other currency is shown, buttons to send, receive and see the history, four smaller balances (immature mining payouts, unconfirmed, held by names, unpaid mining credits), recent activity and the verification card of the wallet's own DNA.">
-        <img class="only-dark" src="/s/img/wallet-overview-dark.webp" width="960" height="645" decoding="async" alt="The wallet's Overview screen in the dark theme: the balance available to spend, the four smaller balances, recent activity and the verification card of the wallet's own DNA.">
+        <img class="only-light" src="/s/img/wallet-overview-light.webp" width="960" height="645" decoding="async" alt="Light theme wallet overview showing spendable test coins, balances by status and the network map.">
+        <img class="only-dark" src="/s/img/wallet-overview-dark.webp" width="960" height="645" decoding="async" alt="Dark theme wallet overview showing spendable test coins, balances by status and the network map.">
         <figcaption class="t-caption">The Overview in the theme you are reading this page in. The wallet has a light and a dark theme of its own. Development network, test coins.</figcaption>
       </figure>
     </div>
@@ -54,50 +55,50 @@
     <div class="section-head">
       <p class="eyebrow">{{ic:image}}A look inside</p>
       <h2 class="t-h2" id="screens">The wallet, screen by screen</h2>
-      <p>Real screenshots of the running wallet, taken from the program itself on a private development network (Devnet) with test coins that have no value. That is why every screen carries the badge "Devnet: test coins, no value"; on mainnet the same screens show mainnet. Where a recovery phrase would appear, a screenshot mode shows sample words such as <code>example-00</code>: no real phrase is on any picture.</p>
+      <p>These screenshots show the developer preview running on a private development network. The test coins have no value. Backup screens use sample words such as <code>example-00</code>. Your stable build may look different.</p>
     </div>
     <div class="wl-tour">
       <figure class="shot">
-        <img src="/s/img/wallet-send-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Send screen: a recipient address confirmed as a valid address of this network, the amount, fee choices Low, Normal, High and Custom with the fee explained, the fee ceiling and coin control, and the Transaction Guard reporting nothing unusual about this recipient, next to a note that payments are public.">
+        <img src="/s/img/wallet-send-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Send form with recipient checks, payment details, fee options and coin selection.">
         <figcaption class="t-caption"><b>Send.</b> Pay an address or a Q-ID name. Before you sign, the Transaction Guard checks for the mistakes and tricks that lose coins: a wrong network, an address you never paid, a look-alike of one you know, your whole balance, an unusual fee, and a name that changed hands, is about to expire or is easily confused.</figcaption>
       </figure>
       <figure class="shot">
-        <img class="only-light" src="/s/img/wallet-review-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The review dialog before sending 2.50 QBQ: the full address paid, amount, network fee and total leaving the wallet; size 223,024 bytes, 6 coins spent, 2 outputs, 6 signatures to make with two post-quantum signatures each, an expected signing time of about 19 seconds, the fee ceiling, and the Transaction Guard reporting nothing unusual.">
-        <img class="only-dark" src="/s/img/wallet-review-dark.webp" width="960" height="645" loading="lazy" decoding="async" alt="The review dialog before sending, in the dark theme: address, amount, fee, size, coins spent, signatures to make and the expected signing time.">
+        <img class="only-light" src="/s/img/wallet-review-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Review of the recipient, amount, fee, total and signing details before sending.">
+        <img class="only-dark" src="/s/img/wallet-review-dark.webp" width="960" height="645" loading="lazy" decoding="async" alt="Payment details and fee review in the dark theme.">
         <figcaption class="t-caption"><b>Review before sending.</b> Amount, fee and total; the size in bytes, the coins spent, the signatures to make (two per coin) and the signing time measured on this computer; the fee ceiling and the verdict of the Transaction Guard. Nothing is signed before you press Sign and send.</figcaption>
       </figure>
       <figure class="shot">
-        <img src="/s/img/wallet-signing-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The signing dialog: a progress line for the inputs being signed and a button to stop signing.">
+        <img src="/s/img/wallet-signing-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Signing progress by input and the option to stop signing.">
         <figcaption class="t-caption"><b>Signing.</b> A progress line per input and a Stop button. Stopping sends nothing; the signatures already made are kept, and signing can continue later.</figcaption>
       </figure>
       <figure class="shot">
-        <img class="only-light" src="/s/img/wallet-mining-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Mining screen while mining: searching on the CPU with 2 threads, a measured hashrate, accepted shares, stale and rejected shares, blocks found, the device selection and the reward stages.">
-        <img class="only-dark" src="/s/img/wallet-mining-dark.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Mining screen in the dark theme while mining: 325 kH/s measured, 99 accepted shares, 0 stale or rejected, 1 block found, the device list with a CPU limit of 50 percent, and the reward stages.">
+        <img class="only-light" src="/s/img/wallet-mining-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="CPU mining activity, hashrate and shares on a development network.">
+        <img class="only-dark" src="/s/img/wallet-mining-dark.webp" width="960" height="645" loading="lazy" decoding="async" alt="CPU mining activity, hashrate and shares on a development network in dark mode.">
         <figcaption class="t-caption"><b>Mining.</b> Start, pause and stop; the measured hashrate; accepted, stale and rejected shares; the device (processor, NVIDIA through CUDA, or any GPU through OpenCL) with a CPU limit; and every stage a reward goes through before it can be spent.</figcaption>
       </figure>
       <figure class="shot">
-        <img src="/s/img/wallet-receive-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Receive screen: a receiving address with its QR code and a copy button, a label field, a button for a new address, the list of the wallet's addresses with their state, and the separate mining address.">
+        <img src="/s/img/wallet-receive-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Receiving address and QR code with a separate address for mining rewards.">
         <figcaption class="t-caption"><b>Receive.</b> A fresh address for every payment, with a QR code computed on this computer, a label kept in this wallet only, the list of your addresses, and the separate mining address that rewards are paid to.</figcaption>
       </figure>
       <figure class="shot">
-        <img src="/s/img/wallet-history-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The History screen: pending and confirmed payments and mining payouts, each with its amount, confirmations and block.">
+        <img src="/s/img/wallet-history-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Wallet payment and mining history with amounts and confirmation status.">
         <figcaption class="t-caption"><b>History.</b> Pending and confirmed payments and mining payouts, with confirmations and block. A click opens the inputs and outputs of a transaction, read from the wallet's own DNA.</figcaption>
       </figure>
       <figure class="shot">
-        <img src="/s/img/wallet-qid-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Q-ID screen: a field to find a name of 3 to 32 characters, and the table of the wallet's own names with state, expiry height and the address each resolves to, with buttons to renew, change the address and transfer.">
+        <img src="/s/img/wallet-qid-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Q-ID name lookup and the wallet’s list of names.">
         <figcaption class="t-caption"><b>Q-ID names.</b> Look up a name such as <code>alex.q</code>; register one; renew it, point it at another address or transfer it. The answer comes from the chain your wallet verifies.</figcaption>
       </figure>
       <figure class="shot">
-        <img src="/s/img/wallet-dna-map-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The DNA screen: the DNA Map with its map and table views, the list of connected DNA, and a field to add a peer by hand.">
+        <img src="/s/img/wallet-dna-map-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Network map showing the connected nodes available to this test wallet.">
         <figcaption class="t-caption"><b>DNA Map and peers.</b> The DNA your node observes on a world map or as a table, the DNA it is connected to right now, and peers you add by hand. No IP address is shown. On a development network the map stays empty, because no DNA there publishes a position.</figcaption>
       </figure>
       <figure class="shot">
-        <img class="only-light" src="/s/img/wallet-security-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Security center: the signature profile PQ-DUAL-v1, the recovery phrase backup marked confirmed, wallet file encryption marked encrypted, and the automatic lock after 15 minutes.">
-        <img class="only-dark" src="/s/img/wallet-security-dark.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Security center in the dark theme: signature profile, recovery phrase backup, wallet file encryption and automatic lock.">
+        <img class="only-light" src="/s/img/wallet-security-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Signature profile, backup status, wallet file encryption and automatic lock settings.">
+        <img class="only-dark" src="/s/img/wallet-security-dark.webp" width="960" height="645" loading="lazy" decoding="async" alt="Security controls and wallet backup status in dark mode.">
         <figcaption class="t-caption"><b>Security center.</b> The real state of what protects the wallet, without a score: the two signature families, whether your backup was confirmed, the encryption of the wallet file (XChaCha20-Poly1305, with a key derived from your password by Argon2id using 256 MiB of memory) and the automatic lock.</figcaption>
       </figure>
       <figure class="shot">
-        <img src="/s/img/wallet-command-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The command panel opened over the wallet, listing screens and actions that can be found by typing.">
+        <img src="/s/img/wallet-command-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Keyboard command panel with a search field for wallet screens and actions.">
         <figcaption class="t-caption"><b>Command panel.</b> <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">K</kbd> finds any screen or action by its name. Several wallets can live side by side; the switcher in the top bar changes between them.</figcaption>
       </figure>
     </div>
@@ -291,7 +292,7 @@ sha256sum -c SHA256SUMS
           <p>Choose <b>Create a new wallet</b> if this is your first QUBIQOIN wallet. Choose <b>Restore a wallet</b> if you already have a QUBIQOIN recovery phrase (see <a href="#restore">restore</a> below).</p>
         </div>
         <figure class="shot">
-          <img src="/s/img/wallet-welcome-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The welcome screen: Welcome to QUBIQOIN, with two choices, Create a new wallet and Restore a wallet.">
+          <img src="/s/img/wallet-welcome-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="First launch options for creating or restoring a wallet.">
           <figcaption class="t-caption">Welcome: create a new wallet or restore one.</figcaption>
         </figure>
       </li>
@@ -302,7 +303,7 @@ sha256sum -c SHA256SUMS
           <p><b>The password cannot be reset.</b> It is not a backup either: on a new computer only the recovery phrase restores the wallet.</p>
         </div>
         <figure class="shot">
-          <img src="/s/img/wallet-create-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Create a wallet form: wallet name, password with a strength bar showing a weak password and the hint to use at least 12 characters or four or more unrelated words, password again, and the Create wallet button.">
+          <img src="/s/img/wallet-create-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Wallet creation form with password strength feedback.">
           <figcaption class="t-caption">Creating a wallet. The strength line reacts while you type.</figcaption>
         </figure>
       </li>
@@ -317,7 +318,7 @@ sha256sum -c SHA256SUMS
           </ul>
         </div>
         <figure class="shot">
-          <img src="/s/img/wallet-phrase-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The recovery phrase screen with 24 numbered fields showing sample words example-00 to example-23, a notice that the two digits after every word are part of the phrase, and five lines of safe practice.">
+          <img src="/s/img/wallet-phrase-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Recovery phrase practice screen with numbered sample words and backup instructions.">
           <figcaption class="t-caption">The recovery phrase, here with the sample words of the screenshot mode, never a real phrase.</figcaption>
         </figure>
       </li>
@@ -327,7 +328,7 @@ sha256sum -c SHA256SUMS
           <p>After you tick "I wrote down all 24 words with their numbers, in order", the wallet asks for four of them by position. A wrong answer is marked and named by its position. <b>Do this later</b> is allowed; a warning then stays at the top of every screen, and the Security center shows the backup as not confirmed, until you do it.</p>
         </div>
         <figure class="shot">
-          <img src="/s/img/wallet-confirm-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Confirm your backup form asking for words number 1, 2, 21 and 24, with wrong answers marked in red and a message naming positions 1, 2, 21 and 24.">
+          <img src="/s/img/wallet-confirm-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Backup challenge asking for four words and highlighting wrong answers.">
           <figcaption class="t-caption">Confirming four words. Wrong answers are named by position.</figcaption>
         </figure>
       </li>
@@ -337,7 +338,7 @@ sha256sum -c SHA256SUMS
           <p>Once, the wallet explains that it runs its own DNA, a full node that downloads the chain and checks every block itself, so that it has to trust nobody. <b>Let other DNAs connect to mine</b> is on: your DNA then helps others join and stay in sync, sharing blocks and transactions, which are public anyway, and never anything of your wallet. <b>Ask my router to open the port (UPnP)</b> is off unless you turn it on. Both can be changed later on the DNA tab.</p>
         </div>
         <figure class="shot">
-          <img src="/s/img/wallet-first-dna-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Your DNA dialog of the first start: the wallet runs its own DNA by default; a ticked box Let other DNAs connect to mine; an unticked box Ask my router to open the port (UPnP); and a Continue button.">
+          <img src="/s/img/wallet-first-dna-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="First launch options for incoming connections and automatic port mapping.">
           <figcaption class="t-caption">The DNA question of the first start. Here on Devnet, which stays on this computer.</figcaption>
         </figure>
       </li>
@@ -350,7 +351,7 @@ sha256sum -c SHA256SUMS
         <p>Before you receive anything of value, restore your paper copy once and check that the wallet shows the same addresses.</p>
       </div>
       <figure class="shot">
-        <img src="/s/img/wallet-restore-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The Restore from a recovery phrase form: wallet name, the phrase field with an error saying that word 3 has no number, a password field, and Scan from block set to 0.">
+        <img src="/s/img/wallet-restore-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Restore form highlighting an invalid recovery word.">
         <figcaption class="t-caption">Restoring: the wallet says exactly which position is wrong, here a word without its number.</figcaption>
       </figure>
     </div>
@@ -366,7 +367,7 @@ sha256sum -c SHA256SUMS
         <div class="card-head"><h3 class="t-h3">{{ic:node}}Full DNA</h3><span class="pill info">Default</span></div>
         <p>The wallet runs its own node. It downloads the whole chain and checks every block, transaction and signature itself, so nobody is trusted, and your node helps others stay in sync. It needs disk space for the chain and time to synchronise the first time.</p>
         <figure class="shot">
-          <img src="/s/img/wallet-dna-full-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="The DNA screen in Full DNA mode: Full DNA selected as the default, the message Your DNA has verified every block itself, a Few connections badge with the text Connected to 2 DNA; looking for more outgoing connections, the status table and the network health card.">
+          <img src="/s/img/wallet-dna-full-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Full DNA verification, connection status and network health.">
           <figcaption class="t-caption">Full DNA. "Few connections" shows while the DNA is still looking for peers.</figcaption>
         </figure>
       </article>
@@ -374,7 +375,7 @@ sha256sum -c SHA256SUMS
         <div class="card-head"><h3 class="t-h3">{{ic:globe}}Light DNA</h3><span class="pill">Optional</span></div>
         <p>No node of your own. The wallet checks the proof of work of every header and every proof it uses, and trusts a node you choose for availability only: that node can withhold data, but it cannot show you a payment that is not in the chain. It needs almost no disk space. You type in the address of the node's API yourself; there is no list to choose from.</p>
         <figure class="shot">
-          <img src="/s/img/wallet-dna-light-dark.webp" width="960" height="645" loading="lazy" decoding="async" alt="The DNA screen in Light DNA mode, dark theme: Light DNA selected, the node address field, the message headers and proofs verified; trusting a node for availability, and Connected.">
+          <img src="/s/img/wallet-dna-light-dark.webp" width="960" height="645" loading="lazy" decoding="async" alt="Light DNA connection with header and proof verification in dark mode.">
           <figcaption class="t-caption">Light DNA, in the dark theme: headers and proofs verified, a node trusted for availability.</figcaption>
         </figure>
       </article>

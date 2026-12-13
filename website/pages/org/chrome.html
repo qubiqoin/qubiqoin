@@ -1,0 +1,34 @@
+<div class="wrap narrow">
+  <header class="page-head">
+    <p class="eyebrow">{{ic:globe}}Chrome companion <span class="pill warn">Developer preview</span></p>
+    <h1 class="t-h1">Watch QBQ in Chrome</h1>
+    <p class="t-lead">Monitor a public address, display a QR code, look up a Q-ID and follow the network from your browser. The desktop wallet keeps the keys and signs payments.</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="{{repo}}/releases/tag/v1.1.0-preview.1">{{ic:external}}Preview on GitHub</a>
+      <a class="btn" href="/docs/wallet-handbook/">{{ic:book}}Wallet handbook</a>
+    </div>
+  </header>
+  <section class="section tight">
+    <article class="glass pad stack">
+      <h2 class="t-h3">Load the preview locally</h2>
+      <p>This is an unpacked developer build. Chrome Web Store installation and automatic updates are unavailable.</p>
+      <ol class="install-steps">
+        <li>Open the preview release above. Find <code>qubiqoin-chrome-1.1.0-preview.1.zip</code> under Assets. Check its published checksum and extract the archive into a folder you will keep.</li>
+        <li>Open <code>chrome://extensions</code> in Chrome, turn on <b>Developer mode</b> and choose <b>Load unpacked</b>.</li>
+        <li>Select the extracted folder that contains <code>manifest.json</code>. Review its permissions. Pin QUBIQOIN in the Extensions menu.</li>
+        <li>Open the companion and add a public receive address. Compare the full address and network with the Receive screen in your wallet.</li>
+      </ol>
+    </article>
+  </section>
+  <article class="prose">
+    <h2>What stays on your computer?</h2>
+    <p>Keep recovery words, wallet passwords and private keys out of the browser. A public lookup can reveal which address interests you to the API host. An address balance alone cannot prove ownership.</p>
+    <h2>Desktop and browser</h2>
+    <p>For read-only access, open the desktop preview, select <b>Chrome</b> and choose <b>Create pairing code</b>. Enter the code in the companion’s <b>Link</b> tab within 90 seconds. Only enter this code in your own companion. Talks has a separate linking code.</p>
+    <p>Access to balances, addresses, history and network details lasts 15 minutes. Lock the desktop wallet, switch wallets or choose <b>Revoke access</b> to end it early.</p>
+    <p>Use the desktop wallet for spending and reviewing fees. Echange is a test-only preview. Do not send real QBQ or BTC to a swap preview. <a href="{{com}}/echange/">Review the test workflow</a>.</p>
+    <p>Toggle interface sounds with the sound button at the top of the companion. Chrome may require a click before playing audio and can stop playback when the popup closes.</p>
+    <h2>Update or remove</h2>
+    <p>To update, verify the next release and replace the contents of the extracted folder. Select <b>Reload</b> in Chrome’s extension list. Select <b>Remove</b> to uninstall the companion. Your desktop wallet remains on your computer.</p>
+  </article>
+</div>

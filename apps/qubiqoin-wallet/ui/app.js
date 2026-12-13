@@ -20,13 +20,24 @@ import { emblem, placeCoin } from "/ui/coin.js";
 import { walletsUi } from "/ui/wallets.js";
 import { initLive } from "/ui/live.js";
 import { initDash } from "/ui/dash.js";
+import { sounds, tone } from "/ui/audio.js";
+import { studioTabs } from "/ui/studio.js";
 
 // ------------------------------------------------------------------ token
 
 const TOKEN_KEY = "qbq-wallet-session";
 let token = "";
+let pairing = "", paired = false;
 try {
   token = location.hash.slice(1) || sessionStorage.getItem(TOKEN_KEY) || "";
+  if (location.pathname === "/chrome" && /^pair-[0-9a-f]{32}$/.test(token)) {
+    pairing = token.slice(5); token = "";
+    sessionStorage.removeItem(TOKEN_KEY);
+  }
+  paired = location.pathname === "/chrome" || (!location.hash && sessionStorage.getItem("chrome-paired") === "1");
+  if (paired && !pairing && (location.hash || sessionStorage.getItem("chrome-paired") !== "1")) token = "";
+  if (!paired) sessionStorage.removeItem("chrome-paired");
+  document.documentElement.classList.toggle("companion", paired);
   if (token) sessionStorage.setItem(TOKEN_KEY, token);
   // The token leaves the address bar and the history at once.
   history.replaceState(null, "", location.pathname);
@@ -264,15 +275,29 @@ export async function copyChecked(text, btn) {
 // ------------------------------------------------------------------ state
 
 export let S = null;
-let offline = false, pollTimer = 0, lastGood = 0;
+let offline = false, pollTimer = 0, lastGood = 0, sessionEnded = false;
 const listeners = [];
 
 async function refresh() {
   try {
+    const old = S;
     S = await api("/api/state");
+    sounds(S.settings.sounds);
+    if (!old) tone("open");
+    if (old?.unlocked && !S.unlocked) {
+      tone("close");
+      if (!$("modal").hidden && !$("modal").dataset.locked) closeModal();
+    }
+    if (paired && S.signing?.outcome?.result === "sent" && old && old.signing?.outcome?.txid !== S.signing.outcome.txid) tone("sent");
     offline = false; lastGood = Date.now();
   } catch (e) {
-    if (e.status === 401 || e.status === 403) { showFatal("This window is not the wallet's own window. Close it and start QUBIQOIN Wallet again."); return; }
+    if (e.status === 401 || e.status === 403 || (paired && e.offline)) {
+      if (paired) {
+        token = ""; sessionStorage.removeItem(TOKEN_KEY);
+        closeModal(); $("views").replaceChildren(); S = null;
+      }
+      showFatal(paired ? "This read-only session has ended. Pair again from the desktop wallet." : "This window is not the wallet's own window. Close it and start QUBIQOIN Wallet again."); return;
+    }
     offline = true;
   }
   try { render(); } catch (e) { console.error(e); }
@@ -282,6 +307,7 @@ async function refresh() {
 }
 function schedule() {
   clearTimeout(pollTimer);
+  if (sessionEnded) return;
   const fast = S && S.signing && S.signing.active;
   pollTimer = setTimeout(async () => { await refresh(); schedule(); }, fast ? 350 : 1500);
 }
@@ -292,6 +318,7 @@ export async function refreshNow() {
 }
 
 function showFatal(text) {
+  sessionEnded = true;
   clearTimeout(pollTimer);
   $("splash").hidden = false;
   $("splash").classList.remove("is-leaving");
@@ -322,6 +349,7 @@ function showRefresh() {
 // A person did something: the automatic lock starts counting again.
 let lastPing = 0;
 function activity() {
+  if (paired) return;
   const now = Date.now();
   if (!S || !S.unlocked || now - lastPing < 20000) return;
   lastPing = now;
@@ -371,10 +399,13 @@ const TABS = [
   { id: "send", label: "Send", icon: "send", title: "Send", sub: "Pay an address or a Q-ID name. Every payment is checked before you sign it." },
   { id: "receive", label: "Receive", icon: "receive", title: "Receive", sub: "A fresh address for every payment, with its QR code." },
   { id: "history", label: "History", icon: "history", title: "History", sub: "Every transaction of this wallet and every mining payout." },
-  { group: "Network" },
   { id: "qid", label: "Q-ID", icon: "qid", title: "Q-ID names", sub: "A readable name such as alice.q that resolves to an address." },
+  ...studioTabs.exchange,
+  { group: "Network" },
+  ...studioTabs.network,
   { id: "mining", label: "Mining", icon: "mining", title: "Mining", sub: "Earn QBQ with your CPU or graphics card. It never starts by itself." },
   { id: "dna", label: "DNA", icon: "dna", title: "Your DNA", sub: "The node this wallet verifies the chain with." },
+  ...studioTabs.tools,
   { group: "Application" },
   { id: "settings", label: "Settings", icon: "settings", title: "Settings", sub: "Appearance, network, updates and behaviour." },
   { id: "security", label: "Security", icon: "security", title: "Security center", sub: "The real state of what protects this wallet. No scores." },
@@ -396,6 +427,7 @@ export function go(id) {
   tab = id;
   try { sessionStorage.setItem("qbq-tab", id); } catch (e) { /* private mode */ }
   showTab();
+  if (innerWidth <= 860) $("rail").querySelector('[aria-current="page"]')?.scrollIntoView({block:"nearest",inline:"center"});
   $("page").scrollTop = 0;
 }
 function showTab() {
@@ -423,7 +455,7 @@ function renderTop() {
   tag.title = long;
   tag.className = "tag net-tag" + (a.devnet ? " devnet" : "");
   wallets.chip(S);
-  $("lockBtn").hidden = !S.unlocked;
+  $("lockBtn").hidden = paired || !S.unlocked;
   $("cmdBtn").hidden = !S.unlocked;
   const pillEl = $("syncPill"), c = S.chain;
   pillEl.hidden = !a.launched;
@@ -453,6 +485,12 @@ function renderBanners() {
 }
 
 export async function openLink(target, id) {
+  if (paired) {
+    const url = S?.links?.[target];
+    if (typeof url === "string") window.open(url, "_blank", "noopener,noreferrer");
+    else toast("Open this link from the desktop wallet.");
+    return;
+  }
   try { await api("/api/open", { target, id: id || "" }); } catch (e) { fail(e); }
 }
 
@@ -754,6 +792,7 @@ document.addEventListener("pointerdown", (e) => { const box = $("switcher"); if 
 
 let firstRunShown = false;
 function maybeFirstRun() {
+  if (paired) return;
   if (firstRunShown || S.settings.first_run_done || !$("modal").hidden || backupTokens) return;
   firstRunShown = true;
   const inbound = h("input", { type: "checkbox", checked: true });
@@ -778,6 +817,8 @@ export async function lockNow() { try { await api("/api/lock", {}); await refres
 export async function quitApp() {
   const mining = S && S.miner.phase !== "stopped";
   if (!(await confirmModal({ title: "Quit QUBIQOIN Wallet?", text: (mining ? "Mining stops. " : "") + "The miner and your DNA are asked to stop and are waited for; the wallet is locked.", ok: "Quit" }))) return;
+  tone("close");
+  await new Promise(done => setTimeout(done, 300));
   openModal({ title: "Stopping", locked: true, body: h("p", { class: "muted", text: "Stopping the miner and the DNA in order. This window can be closed when the wallet has ended." }) });
   try { await api("/api/quit", {}); } catch (e) { /* the server is going away */ }
 }
@@ -822,7 +863,7 @@ $("cmdBtn").addEventListener("click", openCmd);
 $("cmdkVeil").addEventListener("click", closeCmd);
 $("cmdkInput").addEventListener("input", () => { cmdSel = 0; renderCmd(); });
 document.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if ($("cmdk").hidden) openCmd(); else closeCmd(); return; }
+  if (!paired && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if ($("cmdk").hidden) openCmd(); else closeCmd(); return; }
   if (!$("cmdk").hidden) {
     if (e.key === "Escape") { e.preventDefault(); closeCmd(); }
     else if (e.key === "ArrowDown") { e.preventDefault(); cmdSel = Math.min(cmdShown.length - 1, cmdSel + 1); renderCmd(); }
@@ -836,6 +877,7 @@ document.addEventListener("keydown", (e) => {
 // ------------------------------------------------------------------ what the views get
 
 const ctx = {
+  paired, tone, sounds,
   h, icon, svgEl, put, setText, api, toast, fail, openModal, closeModal, confirmModal, button, field, notice, pill, hashbox, copyChecked,
   qbq, int, hashrate, bytes, duration, when, go, refreshNow, openLink, switchNetwork, lockNow, startBackupCheck, revealFlow, wordsGrid, practices, drawQr, emblem, placeCoin,
   state: () => S,
@@ -849,4 +891,17 @@ const wallets = walletsUi(ctx, { onAdd: () => { adding = true; onboardMode = "we
 ctx.walletsCard = wallets.card;
 ctx.deleteWallet = wallets.deleteFlow;
 
-refresh().then(schedule);
+async function start() {
+  if (pairing) {
+    token = pairing; pairing = "";
+    try {
+      const result = await api("/api/chrome/redeem", {});
+      token = result.token;
+      sessionStorage.setItem(TOKEN_KEY, token);
+      sessionStorage.setItem("chrome-paired", "1");
+      tab = "overview";
+    } catch { showFatal("Pairing failed. Use a new code from the desktop wallet."); return; }
+  }
+  await refresh(); schedule();
+}
+start();

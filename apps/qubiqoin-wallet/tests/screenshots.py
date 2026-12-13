@@ -1,36 +1,39 @@
 """Screenshots of the real running wallet, for docs/evidence/wallet.
 
-The release build of the wallet runs headless (its local server, its own DNA
+The wallet runs headless (its local server, its own DNA
 and miner); Microsoft Edge (headless) loads the wallet's page from that server
 exactly as the wallet's own window does, and the script clicks and types in
-the page. Three sources:
+the page. Two sources:
 
-  devnet-run  the data directory the end-to-end run left behind
+  devnet-run  a temporary copy of the data directory the end-to-end run left behind
               (.local/devnet/wallet-app/e2e): two test wallets, mined coins,
               payments, a Q-ID name. Run e2e_devnet.py first.
   fixture     a fresh wallet started with --screenshot-fixture: wherever a
               recovery phrase would be shown, the sample words "example-00"
               ... are shown instead, marked as a sample. No real phrase is
               ever on a screenshot.
-  mainnet     the wallet on mainnet, which has not launched.
 
-    python apps/qubiqoin-wallet/tests/screenshots.py [--dev] [--out DIR] [devnet] [fixture] [mainnet]
+    python apps/qubiqoin-wallet/tests/screenshots.py [--dev] [--out DIR] [devnet] [fixture]
+
+Use --dev for target/debug/qubiqoin-wallet.exe and the working tree UI.
+By default the DNA and miner come from target/release. Set
+QUBIQOIN_WALLET_TEST_BIN_DIR to use a separate directory for them.
 
 Passwords typed here are the fake ones of the test wallets; password fields
 are masked by the page.
 """
 
-import base64
-import io
+import argparse
 import json
 import os
 import shutil
 import sys
+import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(__file__))
 from browser import Browser  # noqa: E402
-from walletctl import (API_A, API_B, API_F, API_M, P2P_A, P2P_B, P2P_F, P2P_M, PASSWORD_A, PASSWORD_B, ROOT,  # noqa: E402
+from walletctl import (API_A, API_B, API_F, P2P_A, P2P_B, P2P_F, PASSWORD_A, PASSWORD_B, ROOT,  # noqa: E402
                        WORK, Node, Wallet, log)
 
 OUT = os.path.join(ROOT, "docs", "evidence", "wallet")
@@ -39,40 +42,13 @@ problems = []
 DEV = False
 
 
-COIN = """(() => {
-  if (!document.getElementById('modal').hidden || !document.getElementById('cmdk').hidden) return null;
-  const e = [...document.querySelectorAll('.emblem')].find(x => x.offsetParent !== null && x.querySelector('.coin-live.is-3d'));
-  if (!e) return null;
-  const r = e.getBoundingClientRect();
-  if (r.width < 10 || r.bottom > innerHeight || r.top < 0) return null;
-  return JSON.stringify({x: r.x, y: r.y, width: r.width, height: r.height});
-})()"""
-
-
-def coin_faces(b):
-    """The 3D coin turns all the time. A picture taken while it is edge-on shows a thin line
-    where the coin is, so a shot waits (at most 12 s) for a moment in which a face is towards
-    the reader. The page is only looked at: nothing in it is changed or stopped."""
-    from PIL import Image
-    for _ in range(40):
-        r = b.js(COIN)
-        if not r:
-            return
-        data = b.cmd("Page.captureScreenshot", format="png", clip={**json.loads(r), "scale": 1})["data"]
-        px = list(Image.open(io.BytesIO(base64.b64decode(data))).convert("RGB").getdata())
-        if sum(1 for (red, _, blue) in px if blue > red + 60) / len(px) > 0.28:
-            return
-        time.sleep(0.3)
-
-
 def save(b, name, screen, theme, source, width=1280, height=860):
-    coin_faces(b)
     path = os.path.join(OUT, name + ".png")
     size = b.shot(path)
     if size > 400_000:
         # Keep every file small: the same picture with a 256-colour palette.
         from PIL import Image
-        Image.open(path).convert("RGB").quantize(256, method=2).save(path, optimize=True)
+        Image.open(path).convert("RGB").quantize(256).save(path, optimize=True)
         size = os.path.getsize(path)
     manifest.append({"file": name + ".png", "screen": screen, "theme": theme, "size": f"{width}x{height}",
                      "data_source": source, "date": time.strftime("%Y-%m-%d"), "bytes": size})
@@ -117,12 +93,13 @@ def note(b, where):
 
 # ---------------------------------------------------------------- devnet-run
 
-def devnet():
-    data = os.path.join(WORK, "e2e")
-    if not os.path.isdir(os.path.join(data, "devnet", "wallets")):
+def devnet(scratch):
+    if not os.path.isdir(os.path.join(WORK, "e2e", "devnet", "wallets")):
         raise SystemExit("run e2e_devnet.py first: its data directory is the source of these screenshots")
+    data = shutil.copytree(os.path.join(WORK, "e2e"), os.path.join(scratch, "e2e"))
+    node_data = shutil.copytree(os.path.join(WORK, "e2e-node2"), os.path.join(scratch, "e2e-node2"))
     src = "devnet-run"
-    node2 = Node(os.path.join(WORK, "e2e-node2"), api=API_B, p2p=P2P_B, peers=[f"127.0.0.1:{P2P_A}"])
+    node2 = Node(node_data, api=API_B, p2p=P2P_B, peers=[f"127.0.0.1:{P2P_A}"])
     b = Browser()
     w = Wallet(data, dna_api=API_A, dna_p2p=P2P_A, dev=DEV)
     try:
@@ -221,7 +198,8 @@ def devnet():
         # ---- DNA
         tab(b, "dna", 8.0)
         save(b, "18-dna-full-light", "DNA: Full DNA (default), status, health", "light", src)
-        scroll(b, 640)
+        b.js("document.getElementById('dnaMap').closest('.card').scrollIntoView({block:'start',behavior:'instant'})")
+        b.settle(0.5)
         save(b, "19-dna-map-peers-light", "DNA: map (honest empty state), connected DNA, manual peers", "light", src)
         scroll(b, 0)
 
@@ -259,15 +237,15 @@ def devnet():
         b.click_text("Discard", scope="#modal button")
         b.wait("document.getElementById('modal').hidden", 20, "the review to close")
         b.settle(0.6)
-        # Effects reduced in Settings: the coin is the still picture, no canvas exists and
+        # Effects reduced in Settings: the sphere is a still picture, no canvas exists and
         # no drawing loop runs. The page's own counters are read to confirm it.
         tab(b, "settings")
         b.click("#fx-low")
         tab(b, "overview", 1.5)
         quiet = json.loads(b.js("JSON.stringify({live: !!document.querySelector('.coin-live'), running: (window.__qbq3d || {running: 0}).running, fx: document.documentElement.getAttribute('data-fx')})"))
         if quiet["live"] or quiet["running"] or quiet["fx"] != "low":
-            problems.append(f"effects reduced, but the 3D coin is still there: {quiet}")
-        save(b, "28-overview-reduced-effects-dark", "Overview with effects reduced: the still coin, no blur, nothing animated", "dark", src)
+            problems.append(f"effects reduced, but the 3D sphere is still there: {quiet}")
+        save(b, "28-overview-reduced-effects-dark", "Overview with effects reduced: the still sphere, no blur, nothing animated", "dark", src)
         tab(b, "settings")
         b.click("#fx-high")
         tab(b, "mining", 6.0)
@@ -297,17 +275,15 @@ def devnet():
         w.wait("Full DNA to be ready", lambda s: s["chain"]["mode"] == "full" and s["chain"]["stage"] == "ready", 300)
         b.settle(1.0)
 
-        # ---- The second wallet owns the name that was transferred to it
+        # ---- Q-ID in the second wallet
         b.click("#walletChip")
         b.settle(0.4)
-        b.js("(() => { const it = [...document.querySelectorAll('#switcher .sw-item')].find(x => /Second wallet/.test(x.textContent)); it.click(); })()")
-        b.settle(0.5)
-        b.click_text("Switch")
+        b.js("(() => { const it = [...document.querySelectorAll('#switcher .wl-main')].find(x => /Second wallet/.test(x.textContent)); it.click(); })()")
         b.wait("!document.getElementById('unlock').hidden", 30, "the unlock screen")
         unlock(b, PASSWORD_B)
         w.wait("in step", lambda s: s["wallet"] and s["wallet"]["height"] == s["chain"]["height"], 120)
         tab(b, "qid", 1.5)
-        save(b, "34-qid-your-names-light", "Q-ID: names of the second wallet (renew, change address, transfer)", "light", src)
+        save(b, "34-qid-your-names-light", "Q-ID: names of the second wallet", "light", src)
 
         # ---- A narrow window
         b.size(430, 860)
@@ -333,9 +309,8 @@ def devnet():
 
 # ---------------------------------------------------------------- fixture
 
-def fixture():
-    data = os.path.join(WORK, "shots-fixture")
-    shutil.rmtree(data, ignore_errors=True)
+def fixture(scratch):
+    data = os.path.join(scratch, "shots-fixture")
     src = "fixture"
     b = Browser()
     w = Wallet(data, dna_api=API_F, dna_p2p=P2P_F, extra=["--screenshot-fixture"], dev=DEV)
@@ -407,59 +382,41 @@ def fixture():
     finally:
         b.close()
         log("wallet ended with status", w.quit())
-        shutil.rmtree(data, ignore_errors=True)
-
-
-# ---------------------------------------------------------------- mainnet
-
-def mainnet():
-    data = os.path.join(WORK, "shots-mainnet")
-    shutil.rmtree(data, ignore_errors=True)
-    src = "mainnet (not launched)"
-    b = Browser()
-    w = Wallet(data, network="mainnet", dna_api=API_M, dna_p2p=P2P_M, dev=DEV)
-    try:
-        b.open(w.page_url)
-        b.wait("!document.getElementById('prelaunch').hidden", 30, "the pre-launch screen")
-        b.settle(1.2)
-        save(b, "60-mainnet-not-launched-light", "Mainnet before launch: the whole window", "light", src)
-        set_theme(b, w, "dark")
-        save(b, "61-mainnet-not-launched-dark", "Mainnet before launch: the whole window", "dark", src)
-        b.size(430, 860)
-        b.settle(0.8)
-        note(b, "mainnet")
-    finally:
-        b.close()
-        log("wallet ended with status", w.quit())
-        shutil.rmtree(data, ignore_errors=True)
 
 
 def main():
     global OUT, DEV
-    args = sys.argv[1:]
-    DEV = "--dev" in args
-    if "--out" in args:
-        OUT = os.path.abspath(args[args.index("--out") + 1])
-        args.remove(args[args.index("--out") + 1])
-    which = [a for a in args if not a.startswith("--")] or ["devnet", "fixture", "mainnet"]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dev", action="store_true")
+    parser.add_argument("--out", default=OUT, type=os.path.abspath)
+    parser.add_argument("screens", nargs="*", metavar="{devnet,fixture}")
+    args = parser.parse_intermixed_args()
+    DEV, OUT = args.dev, args.out
+    runs = {"devnet": devnet, "fixture": fixture}
+    which = args.screens or list(runs)
+    if any(name not in runs for name in which) or len(set(which)) != len(which):
+        parser.error("choose devnet and/or fixture once each")
     os.makedirs(OUT, exist_ok=True)
-    for name in which:
-        log(name)
-        {"devnet": devnet, "fixture": fixture, "mainnet": mainnet}[name]()
+    os.makedirs(WORK, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="shots-", dir=WORK) as scratch:
+        for name in which:
+            log(name)
+            runs[name](scratch)
     path = os.path.join(OUT, "manifest.json")
     old = []
     if os.path.exists(path):
         with open(path, "r", encoding="utf-8") as f:
-            old = [e for e in json.load(f).get("screenshots", []) if e["file"] not in {m["file"] for m in manifest}]
+            old = [e for e in json.load(f).get("screenshots", []) if e["data_source"] in {"devnet-run", "fixture"} and e["file"] not in {m["file"] for m in manifest}]
     entries = sorted(old + manifest, key=lambda e: e["file"])
+    build = "preview debug build with local interface files" if DEV else "release build"
+    flags = "--dev " if DEV else ""
     with open(path, "w", encoding="utf-8") as f:
         json.dump({
-            "what": "Screenshots of the real running QUBIQOIN wallet (release build), taken in headless Microsoft Edge from the wallet's own local server.",
-            "how": "python apps/qubiqoin-wallet/tests/screenshots.py (after e2e_devnet.py)",
+            "what": f"Screenshots of the real running QUBIQOIN wallet ({build}), taken in headless Microsoft Edge from the wallet's own local server.",
+            "how": f"python apps/qubiqoin-wallet/tests/screenshots.py {flags}devnet fixture (using a private copy of the devnet test data from e2e_devnet.py)",
             "data_sources": {
                 "devnet-run": "the state the end-to-end run left on a private Devnet of this computer; test coins without value",
                 "fixture": "the wallet started with --screenshot-fixture: sample words (example-00 ...) stand in for a recovery phrase; no real phrase is on any screenshot",
-                "mainnet (not launched)": "the wallet on mainnet, which has no chain yet",
             },
             "screenshots": entries,
         }, f, indent=1)

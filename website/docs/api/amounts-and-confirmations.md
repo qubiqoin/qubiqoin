@@ -40,7 +40,7 @@ Everything else about confirmations is policy that you choose.
 
 ## Guidance on confirmations
 
-**This is guidance, not a rule, and it is not a promise of safety.** The network has not launched; there is no history of reorganizations to learn from.
+Confirmation counts are guidelines. A reorganisation may still reverse a payment. Review your own risk limits and monitor chain health.
 
 What the integration guide in the repository says:
 

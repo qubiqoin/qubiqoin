@@ -19,6 +19,7 @@ name = "qubiqoin-wallet"
 path = "src/main.rs"
 
 [features]
+preview = []
 # TEST ONLY. Passes the feature of the same name on to `qubiqoin-update`, so
 # that the unit tests of `install.rs` can run the whole update path with a
 # release signed by the public TEST key. Never enabled by default; a wallet
@@ -26,6 +27,7 @@ path = "src/main.rs"
 test-trust-root = ["qubiqoin-update/test-trust-root"]
 
 [dependencies]
+qubiqoin-swap.workspace = true
 qubiqoin-core.workspace = true
 qubiqoin-crypto.workspace = true
 qubiqoin-wallet-core.workspace = true
