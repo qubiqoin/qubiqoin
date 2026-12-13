@@ -61,7 +61,7 @@ export function initDash(ctx) {
     const el = h("div", { class: "dash", id: "dash", role: "dialog", "aria-modal": "true", "aria-label": "Dashboard", hidden: true },
       h("div", { class: "dk-frame", id: "dkFrame" },
         h("header", { class: "dk-head" },
-          h("img", { class: "dk-mark", src: "/assets/brand/qubiqoin-tile-blue.svg", alt: "", width: "34", height: "34" }),
+          h("img", { class: "dk-mark", src: "/assets/brand/qubiqoin-tile-dark.svg", alt: "", width: "34", height: "34" }),
           h("div", { class: "dk-brand" }, h("b", { text: "QUBIQOIN" }), h("span", { id: "dkNet", text: "" })),
           h("span", { class: "dk-state", id: "dkState" }),
           h("span", { class: "spacer" }),

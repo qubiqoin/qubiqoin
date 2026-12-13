@@ -130,7 +130,7 @@ pub fn show(url: &str, app: Option<Arc<App>>, server: Option<Server>) {
 #[cfg(windows)]
 fn decode_icon() -> Option<(Vec<u8>, u32, u32)> {
     let mut dec = png::Decoder::new(
-        &include_bytes!("../../../design/assets/brand/png/qubiqoin-tile-blue-256.png")[..],
+        &include_bytes!("../../../design/assets/brand/png/qubiqoin-tile-dark-256.png")[..],
     );
     dec.set_transformations(png::Transformations::EXPAND | png::Transformations::ALPHA);
     let mut r = dec.read_info().ok()?;

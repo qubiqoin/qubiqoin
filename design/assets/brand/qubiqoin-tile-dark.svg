@@ -1,9 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="QUBIQOIN">
-  <title>QUBIQOIN</title>
-  <rect width="64" height="64" rx="14" fill="#1d2843"/>
-  <rect x="1" y="1" width="62" height="62" rx="13" fill="#060a14"/>
-  <g fill="#ffffff">
-    <path d="M27 12H36A15 15 0 0 1 51 27V36A15 15 0 0 1 36 51H27A15 15 0 0 1 12 36V27A15 15 0 0 1 27 12ZM27 21A6 6 0 0 0 21 27V36A6 6 0 0 0 27 42H36A6 6 0 0 0 42 36V27A6 6 0 0 0 36 21Z"/>
-    <path d="M36 36H42L54 48V54H48L36 42Z"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="QUBIQOIN">
+<title>QUBIQOIN</title>
+<rect width="64" height="64" rx="14" fill="#06101a"/><g transform="translate(8.0 8.0) scale(0.75)"><path d="M56 43L44 31V24Q44 23 43 22.4L31 15.6Q30 15 29 15.6L17 22.4Q16 23 16 24V38Q16 39 17 39.6L29 46.4Q30 47 31 46.4L33 45.3L42.5 54.8L35 59.1Q30 62 25 59.1L7 48.9Q2 46 2 40.5V21.5Q2 16 7 13.1L25 2.9Q30 0 35 2.9L53 13.1Q58 16 58 21.5V37.8Q58 41 56 43Z" fill="#5ce8d6"/>
+<path d="M25 25H33L62 54V62H54L25 33Z" fill="#eef9ff"/></g>
 </svg>

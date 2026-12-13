@@ -4,7 +4,7 @@
    SVG from the same numbers as the website's still picture (website/bloch.py) and 3D scene
    (BLOCH in website/shared/coin3d.js; keep the three in step). It is always there and never
    moves. Every colour is a design token; the mark is the brand file itself
-   (/assets/brand/qubiqoin-mark-blue.svg), never redrawn.
+   (/assets/brand/qubiqoin-mark-on-light.svg), never redrawn.
 
    `placeCoin()` puts the one live sphere into the emblem that is on screen. The live sphere is
    the website's own WebGL module, unchanged (website/shared/coin3d.js on website/shared/gl.js,
@@ -17,7 +17,7 @@
    is missing or a shader fails, the still picture simply stays. The sphere is decoration: it
    carries no information and sits beside the figures, never over them. */
 
-const MARK = "/assets/brand/qubiqoin-mark-blue.svg";
+const MARK = "/assets/brand/qubiqoin-mark-on-light.svg";
 const WIDE = "(min-width: 760px)";            // the same limit as the module's own
 const STILL = "(prefers-reduced-motion: reduce)";
 const SIZES = { sm: 104, lg: 196 };           // app.css .emblem sizes; 148 px otherwise
@@ -191,7 +191,9 @@ function picture(size) {
 function paint(svg) {
   const p = parts.get(svg);
   if (!p) return;
-  const s = STRENGTH[document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"];
+  const dark = document.documentElement.getAttribute("data-theme") === "dark";
+  p.mark.setAttribute("href", dark ? "/assets/brand/qubiqoin-mark-on-dark.svg" : MARK);
+  const s = STRENGTH[dark ? "dark" : "light"];
   const set = (e, v) => e.style.setProperty("opacity", String(v));
   for (const k of ["lattice", "body", "gridFar", "eqFar", "plane", "axis", "gridNear", "eqNear", "rim", "spec", "lift", "outline"]) set(p[k], s[k]);
   set(p.trail, s.trail);

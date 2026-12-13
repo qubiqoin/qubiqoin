@@ -1,9 +1,8 @@
 """Assemble design/dist/qubiqoin-brand-kit.zip.
 
 The kit is a build output (design/dist/ is not tracked). Everything in it is
-copied from design/assets/ or written by this script from the live tokens, so
-the colour values and contrast ratios in the guide cannot drift from
-design/assets/tokens.css.
+copied from design/assets. The logo palette is independent
+of the original desktop theme, whose contrast tables remain in the guide.
 
 Contents
   logos/svg/        every brand SVG (mark, tiles, wordmarks, lockups)
@@ -40,17 +39,17 @@ KIT = DIST / "qubiqoin-brand-kit.zip"
 ROOT = "qubiqoin-brand-kit"
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)
 
-BANNERS = ("og-image.png", "twitter-card.png", "github-social-preview.png", "readme-banner-dark.png", "readme-banner-light.png")
+BANNERS = ("github-avatar.png", "og-image.png", "twitter-card.png", "github-social-preview.png", "readme-banner-dark.png", "readme-banner-light.png")
 KIT_FONTS = ("space-grotesk-600.woff2", "space-grotesk-700.woff2", "inter-400.woff2", "inter-600.woff2", "jetbrains-mono-400.woff2")
 
 BRAND_COLOURS = [
-    ("QUBIQOIN Blue", "--brand-blue", "Primary colour: the mark, primary buttons, focus"),
-    ("Blue, deep", "--brand-blue-deep", "Hover of primary actions, links on light"),
-    ("Blue, deeper", "--brand-blue-deeper", "Pressed state"),
-    ("Blue, light", "--brand-blue-light", "Accent and links on dark backgrounds"),
-    ("Ink", "--brand-ink", "Text on light, elevated surface on dark"),
-    ("White", "--brand-white", "Surfaces on light, text on dark"),
-    ("Black", "--brand-black", "Page on dark"),
+    ("Mint", "#5ce8d6", "Ring on dark backgrounds"),
+    ("Ice", "#eef9ff", "Tail and wordmark on dark backgrounds"),
+    ("Ink", "#06101a", "Dark background"),
+    ("Teal", "#006b72", "Ring on light backgrounds"),
+    ("Blue", "#255ee5", "Tail on light backgrounds"),
+    ("Navy", "#0b2032", "Wordmark on light backgrounds"),
+    ("Frost", "#f4f9fc", "Light background"),
 ]
 ROLES = [
     ("Page", "--bg-app"), ("Surface", "--bg-card"), ("Elevated surface", "--bg-pop"), ("Code surface", "--bg-code"),
@@ -68,7 +67,7 @@ MAIN_PAIRINGS = [
     "Error text on its tint (in a card)", "Disabled text on disabled fill",
 ]
 TYPE = [
-    ("Display", "Space Grotesk 700", "Headlines, the wordmark, large figures", "64 / 48 / 36 px, tracking -0.035 em"),
+    ("Display", "Space Grotesk 700", "Headlines and large figures", "64 / 48 / 36 px, tracking -0.035 em"),
     ("Heading", "Space Grotesk 600 and 700", "Section titles", "28 / 22 px, tracking -0.02 em"),
     ("Interface", "Inter 400 and 600", "Body text, labels, controls", "18 / 16 / 14 / 13 / 12 px"),
     ("Numbers", "JetBrains Mono 400", "Amounts in tables, hashes, addresses", "14 / 12.5 px, tabular"),
@@ -78,7 +77,7 @@ USAGE = """QUBIQOIN BRAND KIT
 ==================
 
 QUBIQOIN (ticker QBQ) runs on the QUBIQOIN Network. The base unit is the qubit.
-Primary line:     Open money. Built to endure.
+Primary line:     One world. One open currency.
 Supporting line:  Transparent digital cash for the quantum age.
 
 This file is a usage guideline, not a licence. See the LICENSE files of the
@@ -90,46 +89,39 @@ WHAT IS IN THE KIT
 ------------------
 logos/svg/   Vector originals. Prefer these.
                qubiqoin-mark.svg                 one colour, takes the text colour (currentColor)
-               qubiqoin-mark-blue.svg            QUBIQOIN Blue
-               qubiqoin-mark-on-light.svg        ink, for light backgrounds
-               qubiqoin-mark-on-dark.svg         white, for dark backgrounds
-               qubiqoin-tile-blue.svg            app tile: white mark on blue (48 px and larger)
+               qubiqoin-mark-blue.svg            blue single-colour mark
+               qubiqoin-mark-on-light.svg        teal and blue, for light backgrounds
+               qubiqoin-mark-on-dark.svg         mint and ice, for dark backgrounds
+               qubiqoin-tile-blue.svg            app tile on blue (48 px and larger)
                qubiqoin-tile-small.svg           small tile for 16 to 32 px (favicons, small icons)
                qubiqoin-tile-light.svg / -dark   tile on white / on near-black
-               qubiqoin-wordmark-light / -dark   mark + QUBIQOIN, for light / dark backgrounds
-               qubiqoin-lockup-horizontal-*      mark + QUBIQOIN + primary line
-logos/png/   The same artwork as PNG, with transparent backgrounds unless the
-             name ends in -on-white or -on-black.
+               qubiqoin-wordmark-light / -dark   QUBIQOIN, for light / dark backgrounds
+               qubiqoin-lockup-horizontal-*      mark + QUBIQOIN
+logos/png/   Transparent marks and wordmarks, plus ready-to-use square tiles.
 icons/       favicon.ico (16, 32, 48), qubiqoin.ico for Windows (16 to 256),
-             apple-touch-icon.png (180), icon-192.png, icon-512.png,
+             favicon.svg, apple-touch-icon.png (180), icon-128.png, icon-192.png,
+             icon-512.png,
              icon-maskable-512.png.
 banners/     og-image.png 1200 x 630, twitter-card.png 1200 x 600,
-             github-social-preview.png 1280 x 640, README banners 1280 x 320.
+             github-social-preview.png 1280 x 640, github-avatar.png 1024 x 1024,
+             README banners 1280 x 320.
 fonts/       The Latin files of Space Grotesk, Inter and JetBrains Mono used by
              brand-guide.html, with their SIL Open Font License texts.
 
 In the file names, "light" and "dark" name the BACKGROUND the file is made for.
-The word QUBIQOIN in the wordmark and lockups is stored as outlines; no font
-has to be installed to use them.
+The name is drawn as vector outlines and needs no installed font.
 
 
 COLOURS
 -------
-QUBIQOIN Blue  #2563eb     the mark, primary buttons, focus
-Blue, deep     #1d4ed8     hover, links on light
-Blue, deeper   #1e40af     pressed
-Blue, light    #7aa7ff     accent and links on dark
-Ink            #0b1222     text on light
-White          #ffffff
-Black          #000000     page on dark
-Full tables with measured contrast ratios: brand-guide.html or brand-guide.md.
+""" + "\n".join(f"{name:10s} {colour}    {use}" for name, colour, use in BRAND_COLOURS) + """
 
 
 CLEAR SPACE
 -----------
 Keep a margin free of text, other logos and edges on every side of the mark.
-The margin is the thickness of the ring: 12 units on the 64 unit grid, which
-is 3/16 of the height of the mark's canvas (about 19 percent). The same
+The margin is 14 units on the 64-unit grid, about 22 percent of the mark's
+height and equal to the thickness of its vertical strokes. The same
 distance applies around the wordmark and the lockups, measured from the
 outermost ink. The app tiles already contain their own margin.
 
@@ -138,16 +130,15 @@ MINIMUM SIZES
 -------------
 Mark                       16 px on screen, 5 mm in print
 App tile                   16 px; use qubiqoin-tile-small.svg up to 32 px
-Wordmark (mark + name)     20 px high on screen, 8 mm in print
-Lockup with primary line   64 px high on screen, 20 mm in print
+Wordmark                   16 px high on screen, 5 mm in print
+Lockup (mark + name)       24 px high on screen, 8 mm in print
 Below these sizes use the mark alone.
 
 
 DO
 --
 - Use the supplied files, at any size at or above the minimum.
-- Use the blue mark on light backgrounds, and the blue or the white mark on
-  dark backgrounds.
+- Use teal and blue on light backgrounds and mint and ice on dark backgrounds.
 - Use the one-colour mark (ink or white) where colour is not available.
 - Keep at least 3:1 contrast between the mark and what is behind it.
 - Write the name in capitals: QUBIQOIN. The ticker is QBQ.
@@ -218,25 +209,23 @@ def guide_markdown(themes, table) -> str:
         "",
         "QUBIQOIN (QBQ), QUBIQOIN Network. Base unit: qubit.",
         "",
-        "> Open money. Built to endure.",
+        "> One world. One open currency.",
         ">",
         "> Transparent digital cash for the quantum age.",
         "",
         "## Logo",
         "",
-        "The mark is a letter Q built from two shapes on a 64 unit grid: a squared ring",
-        "(outer square 52 with corner radius 20, counter 28 with corner radius 8, stroke 12)",
-        "and a short diagonal bar that crosses the lower right corner. Use the files in",
-        "`logos/`; rules for clear space, minimum sizes and use of the marks are in `USAGE.txt`.",
+        "The Q has an open hexagonal ring and a separate diagonal on a 64-unit grid.",
+        "Use the originals in `logos/`. See `USAGE.txt` for clear space and minimum sizes.",
         "",
         "## Brand colours",
         "",
         "| Name | Value | Use |",
         "|---|---|---|",
     ]
-    for name, token, use in BRAND_COLOURS:
-        out.append(f"| {name} | `{value(light, token)}` | {use} |")
-    out += ["", "## Colour roles", "", "Light is the default theme. Translucent values are given as written in the token file.", "",
+    for name, v, use in BRAND_COLOURS:
+        out.append(f"| {name} | `{v}` | {use} |")
+    out += ["", "## Desktop theme reference", "", "Desktop UI colours follow the shared design tokens. Translucent values are given as written in the token file.", "",
             "| Role | Token | Light | Dark |", "|---|---|---|---|"]
     for name, token in ROLES:
         out.append(f"| {name} | `{token}` | `{value(light, token)}` | `{value(dark, token)}` |")
@@ -290,8 +279,7 @@ def guide_html(themes, table) -> str:
         return cls
 
     brand_cards = []
-    for name, token, use in BRAND_COLOURS:
-        v = value(light, token)
+    for name, v, use in BRAND_COLOURS:
         brand_cards.append(f'<div class="card"><div class="chip {swatch(v)}"></div><b>{e(name)}</b><code>{e(v)}</code><small>{e(use)}</small></div>')
     role_rows = []
     for name, token in ROLES:
@@ -306,22 +294,22 @@ def guide_html(themes, table) -> str:
     ]
     type_rows = [f"<tr><td>{e(r)}</td><td>{e(f)}</td><td>{e(u)}</td><td>{e(s)}</td></tr>" for r, f, u, s in TYPE]
     body = f"""<main>
-<img src="logos/svg/qubiqoin-wordmark-light.svg" alt="QUBIQOIN" width="260" height="64">
+<img src="logos/svg/qubiqoin-lockup-horizontal-light.svg" alt="QUBIQOIN" width="296" height="64">
 <h1>Brand guide</h1>
-<p class="lead">QUBIQOIN (QBQ), QUBIQOIN Network. Open money. Built to endure. Transparent digital cash for the quantum age.</p>
+<p class="lead">QUBIQOIN (QBQ), QUBIQOIN Network. One world. One open currency. Transparent digital cash for the quantum age.</p>
 
 <h2>Logo</h2>
-<p>The mark is a letter Q built from two shapes on a 64 unit grid: a squared ring (outer square 52 with corner radius 20, counter 28 with corner radius 8, stroke 12) and a short diagonal bar that crosses the lower right corner. Clear space, minimum sizes and the rules for using the marks are in USAGE.txt.</p>
+<p>The Q has an open hexagonal ring and a separate diagonal on a 64-unit grid. Clear space, minimum sizes and the rules for using the marks are in USAGE.txt.</p>
 <div class="logos">
-<div class="panel light"><div class="row"><img src="logos/svg/qubiqoin-mark-blue.svg" alt="" width="96" height="96"><img src="logos/svg/qubiqoin-mark-on-light.svg" alt="" width="48" height="48"><img src="logos/svg/qubiqoin-tile-blue.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-light.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="32" height="32"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="16" height="16"></div><img src="logos/svg/qubiqoin-lockup-horizontal-light.svg" alt="QUBIQOIN lockup for light backgrounds" width="292" height="80"></div>
-<div class="panel dark"><div class="row"><img src="logos/svg/qubiqoin-mark-blue.svg" alt="" width="96" height="96"><img src="logos/svg/qubiqoin-mark-on-dark.svg" alt="" width="48" height="48"><img src="logos/svg/qubiqoin-tile-blue.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-dark.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="32" height="32"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="16" height="16"></div><img src="logos/svg/qubiqoin-lockup-horizontal-dark.svg" alt="QUBIQOIN lockup for dark backgrounds" width="292" height="80"></div>
+<div class="panel light"><div class="row"><img src="logos/svg/qubiqoin-mark-blue.svg" alt="" width="96" height="96"><img src="logos/svg/qubiqoin-mark-on-light.svg" alt="" width="48" height="48"><img src="logos/svg/qubiqoin-tile-blue.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-light.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="32" height="32"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="16" height="16"></div><img src="logos/svg/qubiqoin-lockup-horizontal-light.svg" alt="QUBIQOIN lockup for light backgrounds" width="296" height="64"></div>
+<div class="panel dark"><div class="row"><img src="logos/svg/qubiqoin-mark-blue.svg" alt="" width="96" height="96"><img src="logos/svg/qubiqoin-mark-on-dark.svg" alt="" width="48" height="48"><img src="logos/svg/qubiqoin-tile-blue.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-dark.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="32" height="32"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="16" height="16"></div><img src="logos/svg/qubiqoin-lockup-horizontal-dark.svg" alt="QUBIQOIN lockup for dark backgrounds" width="296" height="64"></div>
 </div>
 
 <h2>Brand colours</h2>
 <div class="grid">{''.join(brand_cards)}</div>
 
-<h2>Colour roles</h2>
-<p>Light is the default theme. Translucent values are written as in the token file; the small square shows them over the surface.</p>
+<h2>Desktop theme reference</h2>
+<p>Desktop UI colours follow the shared design tokens. Translucent values are written as in the token file; the small square shows them over the surface.</p>
 <table><thead><tr><th>Role</th><th>Token</th><th>Light</th><th>Dark</th></tr></thead><tbody>{''.join(role_rows)}</tbody></table>
 
 <h2>Contrast</h2>
@@ -329,7 +317,7 @@ def guide_html(themes, table) -> str:
 <table><thead><tr><th>Pairing</th><th class="n">Light</th><th class="n">Dark</th><th class="n">Minimum</th></tr></thead><tbody>{''.join(contrast_rows_html)}</tbody></table>
 
 <h2>Typography</h2>
-<p class="d1">Open money. Built to endure.</p>
+<p class="d1">One world. One open currency.</p>
 <p class="d2">Transparent digital cash for the quantum age</p>
 <p class="d3">Inter carries the interface: body text, labels and controls, in regular and semibold.</p>
 <p class="d4">0123456789  1,284,019.5274 QBQ  9f2c4a7de1b05863</p>
@@ -355,17 +343,18 @@ def collect() -> dict[str, bytes]:
         if not found:
             raise SystemExit(f"nothing matches {src / pattern}; run tools/design/build_brand.py")
         for p in found:
-            files[f"{dest}/{p.name}"] = p.read_bytes()
+            data = p.read_bytes()
+            if dest == "icons" and p.name in BANNERS:
+                continue
+            files[f"{dest}/{p.name}"] = data.replace(b"\r\n", b"\n") if p.suffix in (".svg", ".txt") else data
 
     add_dir(ASSETS / "brand", "logos/svg", "*.svg")
     add_dir(ASSETS / "brand" / "png", "logos/png", "*.png")
-    add_dir(ASSETS / "icons", "icons", "*.ico")
-    add_dir(ASSETS / "icons", "icons", "*.png", only=None)
-    for name in BANNERS:
-        key = f"icons/{name}"
-        if key not in files:
-            raise SystemExit(f"missing banner {name}; run tools/design/build_brand.py")
-        files[f"banners/{name}"] = files.pop(key)
+    for pattern in ("*.svg", "*.ico", "*.png"):
+        add_dir(ASSETS / "icons", "icons", pattern)
+    add_dir(ASSETS / "icons", "banners", "*.png", only=BANNERS)
+    for filename in ("LICENSE-APACHE", "LICENSE-MIT", "NOTICE"):
+        files[filename] = (REPO / filename).read_bytes().replace(b"\r\n", b"\n")
     add_dir(ASSETS / "fonts", "fonts", "*.woff2", only=set(KIT_FONTS))
     add_dir(ASSETS / "fonts", "fonts", "*-OFL.txt")
 
@@ -378,15 +367,21 @@ def collect() -> dict[str, bytes]:
     return files
 
 
-def main() -> int:
+def write_kit(path: Path):
     files = collect()
-    DIST.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(KIT, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for name in sorted(files):
             info = zipfile.ZipInfo(f"{ROOT}/{name}", FIXED_TIME)
+            info.create_system = 3
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             z.writestr(info, files[name])
+    return files
+
+
+def main() -> int:
+    files = write_kit(KIT)
     counts: dict[str, int] = {}
     for name in files:
         top = name.split("/")[0] if "/" in name else "(root)"

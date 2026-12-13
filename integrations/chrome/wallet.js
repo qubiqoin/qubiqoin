@@ -127,7 +127,7 @@ function showBalance() {
     const symbol = el("i"), description = el("div"), figures = el("div", undefined, "amount");
     symbol.append(icon(mining ? "reward" : outgoing ? "send" : "receive"));
     description.append(el("b", mining ? "Mining reward" : outgoing ? "Sent" : net === 0 ? "Transfer" : "Received"),
-      el("small", new Date(tx.time * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })));
+      el("small", new Date(tx.time * 1000).toLocaleString("en-US", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })));
     const value = (outgoing ? "−" : "+") + format(Math.abs(net)).replace(/0+$/, "").replace(/\.$/, "");
     figures.append(el("b", hide ? "•••• QBQ" : value + " QBQ"), el("small", number(tx.confirmations) + " confirmations"));
     row.append(symbol, description, figures);

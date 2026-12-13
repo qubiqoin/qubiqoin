@@ -5,17 +5,17 @@ An optional paired tab opens the desktop wallet running on this computer.
 Both features work without importing any private key into Chrome. Never
 type recovery words, a wallet password or a GitHub token into the extension.
 
-## Install the preview
+## Install manually
 
-1. Download `qubiqoin-chrome-1.1.0-preview.1.zip` from the project's
-   [preview release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.1.0-preview.1).
+1. Download `qubiqoin-chrome-1.1.0.zip` from the project's
+   [v1.1.0 release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.1.0).
    Check the published digest before extracting it to a permanent folder.
 2. Open `chrome://extensions`. Enable Developer mode and choose **Load
    unpacked**. Pick the extracted folder containing `manifest.json`.
 3. Pin QUBIQOIN from the Extensions menu. For an update, replace the
    extracted files with a verified release and reload the extension.
 
-This is an unpacked preview. There is no automatic Chrome Web Store update.
+This watch-only extension loads manually. Updates require another download.
 
 ## Watch a balance
 
@@ -38,7 +38,7 @@ enables short local tones, off by default.
 
 ## Connect the desktop app
 
-1. Open the preview desktop wallet and unlock it. In **Chrome**, issue
+1. Open the desktop wallet and unlock it. In **Chrome**, issue
    a pairing code. Treat the code as private.
 2. Open **Link** in this extension. Paste the code and select **Open
    paired tab** within 90 seconds.
@@ -50,8 +50,8 @@ enables short local tones, off by default.
 The tab expires after 15 minutes. It can inspect wallet data but cannot
 sign a payment, reveal private keys or unlock a wallet. Keep the computer
 and Chrome profile private. Never link using a code supplied by another
-person. **Echange** describes the test-only QBQ devnet and Bitcoin regtest
-preview. No mainnet swap or Bitcoin deposit is available in the extension.
+person. **Echange** runs only on QBQ devnet and Bitcoin regtest. The
+extension cannot accept Bitcoin deposits or initiate swaps.
 
 ## Data and permissions
 

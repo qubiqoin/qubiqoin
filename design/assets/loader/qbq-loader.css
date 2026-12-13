@@ -17,7 +17,7 @@
 
 .qbq-loader {
   --qbq-loader-size: 72px;
-  --qbq-loader-color: var(--btn-primary-bg, #2563eb);
+  --qbq-loader-color: var(--accent, #006b72);
   --qbq-loader-progress: 0;
   display: grid;
   place-items: center;
@@ -30,13 +30,12 @@
 .qbq-loader__mark { display: block; width: var(--qbq-loader-size); height: var(--qbq-loader-size); overflow: visible; }
 
 /* The whole mark, very faint, so the shape is there from the first frame. */
-.qbq-loader__track { fill: none; stroke: var(--qbq-loader-color); stroke-width: 12; opacity: .16; }
+.qbq-loader__track { fill: none; stroke: var(--qbq-loader-color); stroke-width: 14; stroke-linejoin: round; opacity: .16; }
 .qbq-loader__track-tail { fill: var(--qbq-loader-color); opacity: .16; }
 
-/* The ring: the centre line of the mark's ring, 12 units wide, drawn clockwise from the
-   lower right, where the tail will cover the joint. pathLength is 100 in the markup. */
+/* The ring: the centre line of the mark's ring, 14 units wide. pathLength is 100 in the markup. */
 .qbq-loader__ring {
-  fill: none; stroke: var(--qbq-loader-color); stroke-width: 12;
+  fill: none; stroke: var(--qbq-loader-color); stroke-width: 14; stroke-linejoin: round;
   stroke-dasharray: 100px; stroke-dashoffset: 100px;
   animation: qbq-loader-ring 2.2s cubic-bezier(.45, 0, .2, 1) infinite;
 }
