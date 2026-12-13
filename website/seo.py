@@ -15,7 +15,7 @@ KEYWORDS = ("QUBIQOIN, QBQ, post-quantum cryptocurrency, quantum-resistant coin,
             "mineable post-quantum coin, CPU and GPU mining, ML-DSA, SLH-DSA, fair launch no premine, how to mine QBQ")
 ORG_ID = P.SITES["com"]["url"] + "/#org"
 WALLET_ID = P.SITES["org"]["url"] + "/#wallet"
-OG_ALT = "QUBIQOIN. Open money. Built to endure."
+OG_ALT = "QUBIQOIN. One world. One open currency."
 
 
 def esc(s):
@@ -128,7 +128,10 @@ def head(page, ctx):
         f'<meta name="theme-color" content="{esc(ctx["theme_color"])}">',
         '<link rel="manifest" href="/site.webmanifest">',
         '<link rel="icon" href="/favicon.ico" sizes="any">',
+        '<link rel="icon" href="/assets/icons/favicon-16.png" type="image/png" sizes="16x16">',
         '<link rel="icon" href="/assets/icons/favicon-32.png" type="image/png" sizes="32x32">',
+        '<link rel="icon" href="/assets/icons/favicon-48.png" type="image/png" sizes="48x48">',
+        '<link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml" sizes="any">',
         '<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">',
         f'<meta property="og:type" content="{kind}">',
         f'<meta property="og:site_name" content="{esc(site["name"])}">',

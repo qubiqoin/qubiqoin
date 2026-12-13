@@ -70,7 +70,7 @@ test('auth, no secrets in responses, Unicode public messages, logout and session
   const wrong = await call('login', { ...login, password: randomUUID() });
   assert.equal(guest.status, 401);
   assert.deepEqual(guest.body, wrong.body);
-  const text = 'გამარჯობა ყველას 🎉';
+  const text = 'Hello everyone 🎉';
   const message = await call('messages', { text }, auth);
   assert.equal(message.status, 201);
   assert.deepEqual({ ...message.body.message, createdAt: null }, { id: 1, text, ...user, createdAt: null });

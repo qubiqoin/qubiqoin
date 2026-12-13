@@ -10,12 +10,12 @@ The DNA Map is the public picture of the network: which DNA one observer knows, 
 
 | Field | What it is |
 |---|---|
-| Id | A keyed identifier that is stable for the observer and useless for finding the machine |
+| Id | A hash of the node ID, shared across observers. The public peer list uses a different, temporary identifier. |
 | Kind | Full, Light, Archive or Relay, derived from the capabilities the DNA announces; "unknown" when it announced none |
 | Capabilities | The capability names the DNA announces, such as `full`, `archive`, `mining` |
 | Version | The software version string the DNA announces |
-| Country | Empty. The DNA software (`qubiqoind`) never fills it; see below |
-| Position | Empty, for the same reason. If an observer adds its own data, a latitude and longitude, **rounded** |
+| Country | Always empty for an individual DNA. Country totals are separate. |
+| Position | Always empty for an individual DNA. Only an aggregate can have a position. |
 | State | Connected, stale or offline, as this observer sees it |
 | Last seen | When this observer last heard from it, **rounded to the hour** |
 
@@ -38,9 +38,9 @@ The public API has no endpoint that returns peer addresses, and the page has not
 
 The network page of qubiqoin.com offers the map as a flat 2D map, a 3D globe and a table. All three are drawn from the same response.
 
-- **2D** places a mark at each rounded position and a number where several DNA share one.
-- **3D** places the same marks on a globe. DNA whose location is not known are drawn on a ring around the globe, not on a guessed spot.
-- **Table** lists every observed DNA with the fields above. Nothing depends on seeing a picture.
+- **2D** draws each available count at the centre of the corresponding country. The flags and country list show the same totals.
+- **3D** places the same marks on a globe. The outer ring represents observations without a known country.
+- **Table** lists the first 500 observations and shows country totals separately. The API can return up to 1,000 individual observations. The table remains available without the globe.
 
 The 3D view needs WebGL and is switched off when effects are reduced. Then the 2D map shows, and the table is always there.
 
@@ -54,19 +54,19 @@ Everything on the map is what **one** DNA has seen or been told. Another observe
 
 The page says this above the map, every time.
 
-## Where a location comes from
+## Where country totals come from
 
-Today, from nowhere. The DNA software sends `country`, `lat` and `lon` as empty for every DNA: it holds no geolocation database, and looking a peer's address up at a third party would disclose that address to the third party. This was checked against a running development network: the answer of `GET /v1/netmap` carried an id, a kind, capabilities, a version, a state and an hour for each DNA, and nothing else.
+An operator can start `qubiqoind` with `--geo-db` and a local table of IP ranges. The node looks up countries on that machine without sending peer addresses to an external geolocation service. The reference packages include DB-IP’s IP to Country Lite table.
 
-So with the software as it is, the 2D view states that no DNA can be placed, the 3D view draws every DNA on the ring around the globe, and the table lists them all. The map does not pretend to know where anybody is.
+`GET /v1/netmap` carries a separate `countries` list. Its counts cover all observations with a known country, including observations beyond the individual record limit. Each row contains a two-letter country code, a count and, when available, the centre of the country in whole degrees. An observer without a table reports `geography` as `none` and leaves the list empty.
 
-An observer that wants a geographic map has to bring its own data for the DNA it is itself connected to. A position from such a source is coarse by design and can be wrong: a DNA behind a VPN appears where the VPN exits. A DNA with no usable position has none, and is shown as unknown rather than placed somewhere plausible.
+The local wallet can also receive `peer_countries`, which counts current connections by country. In public mode this field is empty. A country assignment can be wrong. A VPN exit or a hosting provider may be in a different country from the operator.
 
 ## Honest notes on privacy
 
 {{include:docs/spec/node-records-and-network-map.md#7. Honest notes on privacy}}
 
-## Before launch
+## Check the observer
 
 {{#prelaunch}}There is no network, so there is nothing to map. The page draws the empty world, says "Network data unavailable" and invents no DNA.{{/prelaunch}}{{#launched}}The map shows live data from one observer.{{/launched}}
 

@@ -1,7 +1,5 @@
-/* Layout of qubiqoin.com and qubiqoin.org. Loaded after the design system
-   (design/assets: tokens.css, fx.css), and built ONLY from its semantic tokens and classes:
-   no colour, font or radius is defined here, so both themes and any change to the design
-   system carry through. Mobile first. Nothing here hides content while the page loads. */
+/* Shared layouts for qubiqoin.com and qubiqoin.org. Loaded after design/assets/
+   tokens.css and fx.css. Site-specific theme values live in interface.css. */
 
 /* An anchor target must not land under the sticky header. */
 html { scroll-padding-top: 84px; }
@@ -189,7 +187,8 @@ a.tag:hover { color: var(--text-primary); border-color: var(--line-mid); }
 .bl-axis { stroke: var(--text-tertiary); stroke-width: .8; opacity: var(--bl-axis); }
 .bl-proj { stroke: var(--text-tertiary); stroke-width: .9; stroke-dasharray: 3.3 2.7; opacity: .75; }
 .bl-vec { stroke: var(--text-primary); stroke-width: 1.7; stroke-linecap: round; }
-.bl-mark { fill: var(--brand-blue); }
+.bl-mark { fill: #006b72; }
+[data-theme="dark"] .bl-mark { fill: #5ce8d6; }
 .bl-tip { fill: var(--text-primary); }
 .bl-core { fill: var(--brand-white); opacity: .9; }
 .bl-pole { fill: var(--text-tertiary); opacity: .9; }
@@ -481,17 +480,20 @@ html[data-fx="low"] .pm-link, html[data-fx="low"] .pm-svg .map-node .map-halo { 
 .brand-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin: 0 0 var(--space-8); }
 .brand-card { margin: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-card); }
 .brand-art { display: grid; place-items: center; padding: var(--space-6); min-height: 132px; background: var(--brand-white); border-bottom: 1px solid var(--line); color: var(--brand-ink); }
-.brand-art.on-dark { background: var(--brand-ink); }
-.brand-art img { max-height: 72px; width: auto; max-width: 100%; }
+.brand-art.on-dark { background: #06101a; }
+.brand-art img { height: 72px; width: 100%; object-fit: contain; }
 .brand-card figcaption { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); font-size: var(--fs-md); }
 .swatches { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); list-style: none; margin: 0 0 var(--space-5); padding: 0; }
 .swatches li { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: var(--fs-sm); background: var(--bg-card); }
 .swatches i { display: block; height: 56px; }
 .swatches span { display: block; padding: 8px 10px; }
-.sw-blue { background: var(--brand-blue); }
-.sw-ink { background: var(--brand-ink); }
-.sw-white { background: var(--brand-white); border-bottom: 1px solid var(--line); }
-.sw-black { background: var(--brand-black); }
+.sw-blue { background: #255ee5; }
+.sw-ink { background: #06101a; }
+.sw-teal { background: #006b72; }
+.sw-mint { background: #5ce8d6; }
+.sw-ice { background: #eef9ff; }
+.sw-navy { background: #0b2032; }
+.sw-frost { background: #f4f9fc; }
 
 /* ------------------------------------------------------------------ search forms */
 .lookup { display: flex; gap: var(--space-2); max-width: 560px; }
@@ -628,20 +630,42 @@ html[data-fx="low"] .doc-card:hover { transform: none; }
 
 /* ------------------------------------------------------------------ landing pages (home.js) */
 /* The explorer's search, under the first screen of the hero. */
-.search-card { padding: var(--space-4) var(--space-5) var(--space-5); display: grid; gap: var(--space-3); align-content: start; position: relative; overflow: hidden;
-  background: linear-gradient(160deg, var(--accent-soft), transparent 55%), var(--bg-card); border-color: var(--accent-line); box-shadow: var(--glass-rim), var(--shadow-pop); }
+.hero-cards-live { align-items: stretch; }
+.search-card { min-width: 0; padding: var(--space-4) var(--space-5); display: grid; gap: var(--space-3);
+  grid-template-rows: auto auto auto auto 1fr auto; grid-template-columns: minmax(0, 1fr);
+  background: radial-gradient(120% 80% at 40% 0%, var(--neon-soft), transparent 62%), var(--bg-card);
+  box-shadow: var(--glass-rim), var(--shadow-card); }
 .search-card > * { margin: 0; }
-.search-card .card-head { margin-bottom: 0; }
-.search-card h2 { display: inline-flex; align-items: center; gap: var(--space-2); }
-.search-card h2 .ic { width: 15px; height: 15px; color: var(--accent-text); }
+.search-card .card-head { margin-bottom: 0; min-height: 23px; }
+.search-card .t-label { display: inline-flex; align-items: center; gap: var(--space-2); }
+.search-card .t-label .ic { width: 15px; height: 15px; color: var(--accent-text); }
+#find-help { color: var(--text-secondary); line-height: 1.5; font-size: 15px; text-wrap: balance; }
 .find-key { display: none; color: var(--text-tertiary); }
-.find { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-.find input { height: 52px; font-size: var(--fs-lg); padding-left: var(--space-4); padding-right: var(--space-4); }
-.find .btn { height: 52px; justify-content: center; }
-.find-kinds { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
-.find-kinds li { padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line-mid); background: var(--bg-card); font-size: var(--fs-xs); color: var(--text-secondary); }
-.find-note { color: var(--text-tertiary); }
-@media (min-width: 480px) { .find { grid-template-columns: minmax(0, 1fr) auto; } .find .btn { padding-left: var(--space-5); padding-right: var(--space-5); } }
+.find { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 5px; gap: 4px;
+  background: var(--bg-field); border: 1px solid var(--line-mid); border-radius: 14px; }
+.find:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.find input, .find input:focus-visible { min-width: 0; padding: 0 10px; height: 44px; font-size: 16px;
+  background: transparent; border: 0; box-shadow: none; outline: none; }
+.find .btn { height: 44px; justify-content: center; padding-inline: 16px; border-radius: 10px; }
+.find-links { display: grid; margin: 6px 0; }
+.find-links a { display: flex; align-items: center; gap: 12px; min-height: 49px; text-decoration: none; font-weight: 600; font-size: 15px; color: var(--text-primary); }
+.find-links a + a { border-top: 1px solid var(--line); }
+.find-links a:hover, .find-links a:focus-visible { color: var(--accent-text); }
+.find-links .ic:first-child { color: var(--accent-text); width: 18px; height: 18px; }
+.find-links .ic:last-child { color: var(--text-tertiary); width: 16px; height: 16px; }
+.find-links a:hover .ic:last-child { color: var(--accent-text); }
+.find-links span { margin-right: auto; }
+.find-links b { color: var(--accent-text); font: 500 13px/1.2 var(--font-mono); }
+.find-note { color: var(--text-tertiary); display: flex; gap: 10px; align-items: flex-start; border-top: 1px solid var(--line-mid); padding-top: 14px; }
+.find-note .ic { margin-top: 1px; width: 15px; height: 15px; flex: none; }
+@media (max-width: 434px), (min-width: 980px) and (max-width: 1080px) {
+  .find .btn { width: 44px; padding-inline: 0; }
+  .find .btn span { display: none; }
+}
+@media (max-width: 365px) {
+  .search-card { padding-inline: 14px; }
+  .find input { padding-inline: 4px; }
+}
 @media (min-width: 760px) { .hero-cards.hero-cards-find { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 980px) and (hover: hover) { .find-key { display: inline; } }
 
@@ -698,7 +722,7 @@ html[data-fx="low"] .doc-card:hover { transform: none; }
 .lt-side b { font-weight: var(--fw-semibold); white-space: nowrap; }
 
 /* The live DNA Map in the hero (pulsemap.js), next to the search from 980 px. */
-@media (min-width: 980px) { .hero-cards.hero-cards-find.hero-cards-live { grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); } }
+@media (min-width: 980px) { .hero-cards.hero-cards-find.hero-cards-live { grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); } }
 .pulse-card { padding: var(--space-4) var(--space-5); display: grid; gap: var(--space-3); align-content: start; min-width: 0; position: relative; overflow: hidden; scroll-margin-top: 90px;
   background: radial-gradient(120% 80% at 60% 0%, var(--neon-soft), transparent 62%), var(--bg-card); box-shadow: var(--glass-rim), var(--shadow-card); }
 .pulse-card > * { margin: 0; }

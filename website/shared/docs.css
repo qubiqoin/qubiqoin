@@ -8,6 +8,19 @@
 .docs-body { order: 1; max-width: 82ch; min-width: 0; }
 .docs-toc { display: none; }
 
+.guide-gallery { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.guide-gallery a, .guide-plate { display:block; background:var(--bg-card); border:1px solid var(--line); padding:var(--space-3); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); }
+.guide-gallery a { text-decoration:none; font-weight:var(--fw-semibold); }
+.guide-gallery span { display:block; margin:var(--space-3) var(--space-1) var(--space-1); }
+.guide-gallery a:hover { border-color:currentColor; }
+.guide-plate { margin:var(--space-5) 0; }
+.guide-gallery svg,.guide-plate svg { display:block; width:100%; height:auto; }
+.guide-plate figcaption { font-size:var(--fs-sm); margin:var(--space-3) var(--space-2) var(--space-1); color:var(--text-secondary); }
+.guide-control { padding:var(--space-3) var(--space-2); border-bottom:1px solid var(--line); }
+.guide-control label { display:grid; font-weight:var(--fw-semibold); gap:var(--space-2); }
+.guide-control input { width:100%; min-height:30px; margin:0; cursor:pointer; }
+.guide-control output { display:block; margin-top:var(--space-1); font-size:var(--fs-sm); font-variant-numeric:tabular-nums; color:var(--text-primary); }
+
 /* ---- sidebar: collections grouped by role, the current one open ---- */
 .docs-nav { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg-card); padding: var(--space-3); display: grid; gap: 2px; box-shadow: var(--shadow-card); }
 .docs-nav-home { display: flex; align-items: center; gap: var(--space-2); padding: 6px 8px; font: var(--fw-semibold) var(--fs-md)/1.3 var(--font-sans); color: var(--text-primary); text-decoration: none; border-radius: var(--radius-sm); }

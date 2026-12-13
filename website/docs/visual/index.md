@@ -1,0 +1,42 @@
+# QUBIQOIN in pictures
+
+Start with a task. Each picture uses a worked example, and the controls on the charts let you change one number at a time. The amounts and network snapshots here are examples. Check your own wallet for a live result.
+
+{{visual:index}}
+
+## Install or move a wallet
+
+- [Update an installed wallet]({{doc:visual-updates}}) explains which files are checked, when the wallet restarts and which editions require a manual update.
+- [What a wallet backup restores]({{doc:visual-backup}}) separates access to coins from local labels, credentials and swap evidence.
+
+## Follow a payment
+
+1. [Receive QBQ]({{doc:visual-receive}}) and check that the right wallet sees it.
+2. [Review a payment]({{doc:visual-send}}) and account for the change and fee.
+3. [Create a Q-ID card]({{doc:visual-qid}}) and check a name again before paying.
+4. [Read confirmations]({{doc:visual-confirmations}}) across competing branches of the chain.
+5. [Use the console]({{doc:visual-console}}) to investigate a payment you cannot find.
+
+## Connect a second screen
+
+- [Chrome]({{doc:visual-chrome}}) can display a public address or a temporary local wallet session.
+- [Talks]({{doc:visual-talks}}) uses a separate account and a short-lived linking code.
+- [Data sharing]({{doc:visual-privacy}}) compares what a public API, a peer and a local wallet can see.
+
+## Explore the network
+
+- [Read the map]({{doc:visual-map}}) to understand which nodes a single observer sees.
+- [Compare signature sizes]({{doc:visual-signatures}}) and measure the space used by multiple authorizations.
+- [Explore the supply curve]({{doc:visual-issuance}}) through the last nonzero subsidy.
+- [Track a mining credit]({{doc:visual-mining}}) from its first block through payout and maturity.
+
+## Try a two-chain contract with test coins
+
+Echange operates on QBQ devnet and Bitcoin regtest. Keep both environments separate from any real funds. The deadlines below can lead to a loss if a participant misses a claim.
+
+1. [Connect Bitcoin Core]({{doc:visual-bitcoin}}).
+2. [Inspect and fund both deposits]({{doc:visual-swap-funding}}).
+3. [Follow the two claims]({{doc:visual-swap-claims}}).
+4. [Check a cancellation or refund]({{doc:visual-swap-refunds}}).
+5. [Recover a missing ticket]({{doc:visual-swap-recovery}}).
+6. [Calculate a reference price]({{doc:visual-swap-price}}) from verified settlements and funded quotes.

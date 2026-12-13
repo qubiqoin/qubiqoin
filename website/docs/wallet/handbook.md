@@ -1,6 +1,6 @@
 # Desktop wallet handbook
 
-The desktop wallet keeps the keys on your computer. The [signed downloads]({{org}}/download/) page identifies the stable build. Sections marked preview describe the separate development release. Never import a wallet holding real coins into an experimental build.
+The desktop wallet keeps the keys on your computer. The [signed downloads]({{org}}/download/) page identifies the stable build. The Echange tools in version 1.1.0 use private test networks only.
 
 ## Install and back up
 
@@ -22,7 +22,7 @@ Use Receive for the public address and QR code. Confirm the network before shari
 
 A Q-ID is a renewable name. For a new name, commit first and wait for the required number of blocks before revealing. Monitor the registration until confirmed. Read [the Q-ID guide]({{doc:qid}}) before transferring or renewing a name.
 
-The preview wallet and the [Q-ID lookup]({{com}}/q-id/) can produce a PNG payment card. The card contains public information. The QR encodes the address at the time the image was created. A name may later change hands, expire or point to another address. Resolve it again before sending.
+The desktop wallet and the [Q-ID lookup]({{com}}/q-id/) can produce a PNG payment card. The card contains public information. The QR encodes the address at the time the image was created. A name may later change hands, expire or point to another address. Resolve it again before sending.
 
 ## Send
 
@@ -38,7 +38,7 @@ The [network map]({{com}}/network/) shows country totals when an observer provid
 
 ## Echange
 
-**Preview only.** The experiment uses QBQ devnet and Bitcoin regtest. It does not provide real-money trading. Check the [swap timeline]({{com}}/echange/) before evaluating an offer.
+**Test networks only.** Echange uses QBQ devnet and Bitcoin regtest. It does not provide real-money trading. Check the [swap timeline]({{com}}/echange/) before evaluating an offer.
 
 - Review the exact offer, counterparty keys, amounts on both chains, secret hash and deadlines. A listing alone cannot prove that either chain has a funded contract.
 - Verify the funding outputs against the reconstructed contracts and check that both remain unspent and sufficiently confirmed. A secret revealed on Bitcoin is public.
@@ -57,7 +57,7 @@ Read [News]({{com}}/news/) for updates. Check the signed manifest before install
 
 ## Console and preferences
 
-The preview’s Console exposes wallet and node diagnostics. Start with `help` to see the available commands. Check the selected network and sync status before interpreting a result. Console output may contain private information. Avoid posting it publicly. For public requests without a wallet use the [Developer Center]({{org}}/developers/).
+The desktop Console exposes wallet and node diagnostics. Start with `help` to see the available commands. Check the selected network and sync status before interpreting a result. Console output may contain private information. Avoid posting it publicly. For public requests without a wallet use the [Developer Center]({{org}}/developers/).
 
 Use Tab for suggestions and the Up and Down arrows for command history. Enter `clear` to clear the display.
 
@@ -70,10 +70,10 @@ Use Tab for suggestions and the Up and Down arrows for command history. Enter `c
 | Which names are registered? | `listnames`, `resolve alex.q` |
 | Which Echange features are available? | `getmarketinfo`, `getbtcinfo` |
 
-Settings lets you change appearance and interface sounds. The preview offers sounds on opening, navigation, button clicks, payment success and locking or closing. Browser audio may require a first click. The extension has a sound button at the top. Chrome can stop playback when closing its popup. Always use the visible transaction status to confirm a payment.
+Settings lets you change appearance and interface sounds. The wallet offers sounds on opening, navigation, button clicks, payment success and locking or closing. Browser audio may require a first click. The extension has a sound button at the top. Chrome can stop playback when closing its popup. Always use the visible transaction status to confirm a payment.
 
 ## Chrome companion
 
-The [Chrome preview]({{org}}/chrome/) watches public addresses. Compare its network and the complete address with Receive in the desktop wallet. Keep private keys and wallet passwords out of the browser. Use the desktop wallet to sign.
+The [Chrome companion]({{org}}/chrome/) watches public addresses. Compare its network and the complete address with Receive in the desktop wallet. Keep private keys and wallet passwords out of the browser. Use the desktop wallet to sign.
 
-Select Chrome in the desktop preview and choose Create pairing code. Paste the code into Link in your own extension within 90 seconds. Read-only access expires after 15 minutes. Revoke access from the desktop wallet, lock it or switch wallets to disconnect early.
+Select Chrome in the desktop wallet and choose Create pairing code. Paste the code into Link in your own extension within 90 seconds. Read-only access expires after 15 minutes. Revoke access from the desktop wallet, lock it or switch wallets to disconnect early.

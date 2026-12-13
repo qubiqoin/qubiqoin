@@ -66,8 +66,11 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT.parent / "tools" / "design"))
 
+import build_brand_kit  # noqa: E402
 import bloch         # noqa: E402
+import orbit         # noqa: E402
 import diagrams      # noqa: E402
 import docsite       # noqa: E402
 import faq as F      # noqa: E402
@@ -82,7 +85,7 @@ from icons import ic, os_logo  # noqa: E402
 
 REPO_ROOT = ROOT.parent
 DESIGN = REPO_ROOT / "design" / "assets"
-BRAND_KIT = REPO_ROOT / "design" / "dist" / "qubiqoin-brand-kit.zip"
+BRAND_KIT = "qubiqoin-brand-kit.zip"
 API_MD = REPO_ROOT / "docs" / "spec" / "api.md"
 DEFAULT_API = "https://api.qubiqoin.com"
 DEFAULT_MANIFEST = ROOT / "data" / "release" / "qubiqoin-mainnet.manifest"
@@ -90,8 +93,9 @@ DEFAULT_RELEASE_KEY = REPO_ROOT / "release-keys" / "production.pub"
 
 # Files of the design system this build cannot work without.
 DESIGN_REQUIRED = ["tokens.css", "fx.css", "fx.js", "theme-init.js", "loader/qbq-loader.css", "loader/qbq-loader.js",
-                   "loader/loader.html", "brand/qubiqoin-wordmark-light.svg", "brand/qubiqoin-wordmark-dark.svg",
-                   "brand/qubiqoin-mark-blue.svg", "icons/favicon.ico", "icons/favicon-32.png", "icons/apple-touch-icon.png",
+                   "loader/loader.html", "brand/qubiqoin-lockup-horizontal-light.svg", "brand/qubiqoin-lockup-horizontal-dark.svg",
+                   "brand/qubiqoin-mark-blue.svg", "icons/favicon.ico", "icons/favicon.svg", "icons/favicon-16.png",
+                   "icons/favicon-32.png", "icons/favicon-48.png", "icons/apple-touch-icon.png",
                    "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/og-image.png"]
 
 NO_RELEASE_NOTE = ('<p><b>Today none of this can be downloaded.</b> No release has been signed, so this page offers no file for any platform. The Linux packages and the container image are still being built and checked; their page says what exists: <a href="/docs/install/linux-packages-and-docker/">Linux packages and Docker</a>. The DNA software, the miner, the command-line wallet and the wallet daemon can be built from the source code: <a href="/docs/developers/build-and-test/">building from source</a>.</p>')
@@ -124,27 +128,11 @@ def seed_geo(args, api):
 def check_design():
     missing = [f for f in DESIGN_REQUIRED if not (DESIGN / f).is_file()]
     if missing:
-        fail("the design system is not complete yet, missing in design/assets: " + ", ".join(missing))
-
-
-def token(css, name, block_start=":root, [data-theme=\"light\"]"):
-    """The value of a custom property in the light block of tokens.css (read, never copied
-    into this repository's own files)."""
-    at = css.find(block_start)
-    scope = css[at:] if at >= 0 else css
-    m = re.search(r"--" + re.escape(name) + r"\s*:\s*([^;]+);", scope)
-    return m.group(1).strip() if m else None
+        fail("the design system is not complete yet, missing: " + ", ".join(missing))
 
 
 def design_colors():
-    css = (DESIGN / "tokens.css").read_text(encoding="utf-8")
-    background = token(css, "bg-app") or "#ffffff"
-    theme = token(css, "brand-blue", ":root {") or token(css, "accent") or "#2563eb"
-    if not re.fullmatch(r"#[0-9a-fA-F]{3,8}", background):
-        background = "#ffffff"
-    if not re.fullmatch(r"#[0-9a-fA-F]{3,8}", theme):
-        theme = "#2563eb"
-    return {"background": background, "theme": theme}
+    return {"background": "#f4f9fc", "theme": "#006b72"}
 
 
 def loader_markup():
@@ -305,8 +293,10 @@ class Build:
             paths = re.findall(r'<path d="([^"]+)"', mark)
             if len(paths) != 2:
                 fail("design/assets/brand/qubiqoin-mark.svg: expected the two paths of the mark")
-            self._coin = ('<div class="hero-coin" data-coin aria-hidden="true"><div class="coin-static">' + bloch.svg(paths) +
-                          '</div><canvas class="coin-canvas" hidden></canvas></div>')
+            self._coin = ('<div class="hero-coin" data-coin aria-hidden="true">' + orbit.illustration()
+                          + '<div class="coin-static">' + bloch.svg(paths)
+                          + '</div><canvas class="coin-canvas" hidden></canvas>'
+                          + orbit.illustration(front=True) + '</div>')
         return self._coin
 
     def compare(self):
@@ -364,17 +354,23 @@ class Build:
         """The explorer's search on both landing pages. A plain GET form to the explorer, which
         reads ?q= and classifies it with its own search(): the same parsing, and it works
         without script and before launch (the explorer then states its pre-launch state)."""
-        kinds = "".join(f"<li>{k}</li>" for k in ("Block height", "Block hash", "Transaction id", "Address", "Q-ID name"))
         return ('<section class="glass search-card" aria-labelledby="find-h">'
-                f'<div class="card-head"><h2 class="t-label" id="find-h">{ic("search")}Search the chain</h2>'
-                '<span class="find-key t-caption" aria-hidden="true">Press <kbd class="kbd">/</kbd></span></div>'
+                f'<div class="card-head"><span class="t-label">{ic("blocks")}Block explorer</span>'
+                '<span class="find-key t-caption" aria-hidden="true">Press <kbd class="kbd">/</kbd> to focus</span></div>'
+                '<h2 class="pm-big" id="find-h">Search the chain</h2>'
+                '<p id="find-help">Enter a block height or hash, transaction&nbsp;ID, wallet address or Q&#8209;ID name.</p>'
                 f'<form class="find" role="search" action="{com}/explorer/" method="get" data-find>'
-                '<label class="sr-only" for="findQ">Search by block height, block hash, transaction id, address or name.q</label>'
-                '<input id="findQ" name="q" type="search" placeholder="Address, name or hash" autocomplete="off" '
-                'autocapitalize="off" spellcheck="false" maxlength="200" aria-keyshortcuts="/" data-find-input>'
-                f'<button class="btn btn-primary" type="submit">{ic("search")}<span>Search</span></button></form>'
-                f'<ul class="find-kinds" aria-label="What the search accepts">{kinds}</ul>'
-                '<p class="t-caption find-note">Opens the QUBIQOIN Explorer on qubiqoin.com. Your search is sent to no one else.</p></section>')
+                '<label class="sr-only" for="findQ">Search the QUBIQOIN blockchain</label>'
+                '<input id="findQ" name="q" type="search" placeholder="Height, hash or name.q" autocomplete="off" required '
+                'autocapitalize="off" spellcheck="false" maxlength="200" aria-describedby="find-help" aria-keyshortcuts="/" data-find-input>'
+                f'<button class="btn btn-primary" type="submit" aria-label="Search">{ic("search")}<span>Search</span></button></form>'
+                '<nav class="find-links" aria-label="Explorer shortcuts">'
+                f'<a href="{com}/explorer/#/blocks" data-find-block>{ic("cube")}<span>Browse blocks</span>'
+                f'<b class="tnum"></b>{ic("arrow")}</a>'
+                f'<a href="{com}/explorer/#/mining">{ic("pickaxe")}<span>Mining activity</span>{ic("arrow")}</a>'
+                f'<a href="{com}/explorer/#/distribution">{ic("chart")}<span>Supply distribution</span>{ic("arrow")}</a>'
+                f'<a href="{com}/q-id/">{ic("at")}<span>Q-ID lookup</span>{ic("arrow")}</a></nav>'
+                f'<p class="t-caption find-note">{ic("shield")}<span>Search public data only. Never enter private keys or recovery words.</span></p></section>')
 
     def net_strip(self, com):
         """The live figures of the network, filled by site.js (and the DNA count by home.js). The
@@ -513,8 +509,8 @@ class Build:
         return f"""<header class="site-head float" id="site-head">
   <div class="wrap site-head-in">
     <a class="logo" href="/" aria-label="{e(P.SITES[site]['name'])} home">
-      <img class="only-light" src="/assets/brand/qubiqoin-wordmark-light.svg" alt="QUBIQOIN" width="130" height="32">
-      <img class="only-dark" src="/assets/brand/qubiqoin-wordmark-dark.svg" alt="QUBIQOIN" width="130" height="32">
+      <img class="only-light" src="/assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QUBIQOIN" width="146" height="32">
+      <img class="only-dark" src="/assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QUBIQOIN" width="146" height="32">
     </a>
     <nav class="nav" aria-label="Main"><ul class="nav-list">{groups}</ul></nav>
     <div class="head-tools">
@@ -547,9 +543,9 @@ class Build:
   <div class="wrap">
     <div class="foot-top">
       <div class="foot-brand">
-        <img class="only-light" src="/assets/brand/qubiqoin-wordmark-light.svg" alt="QUBIQOIN" width="130" height="32" loading="lazy">
-        <img class="only-dark" src="/assets/brand/qubiqoin-wordmark-dark.svg" alt="QUBIQOIN" width="130" height="32" loading="lazy">
-        <p>Open money. Built to endure.</p>
+        <img class="only-light" src="/assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QUBIQOIN" width="146" height="32" loading="lazy">
+        <img class="only-dark" src="/assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QUBIQOIN" width="146" height="32" loading="lazy">
+        <p>One world. One open currency.</p>
         {state}
         <p><a class="foot-src" href="{P.REPO}" rel="noopener">{ic("code")}<span>Source code on GitHub</span></a></p>
       </div>
@@ -591,12 +587,9 @@ class Build:
                       f'<figcaption><span>{e(words(f.stem).capitalize())}</span>'
                       f'<a href="/assets/brand/{e(f.name)}" download>Download SVG<span class="sr-only"> of the {e(words(f.stem))}</span></a></figcaption></figure>')
         rows = "".join(f'<li><a href="/assets/brand/png/{e(f.name)}" download>{e(f.name)}</a></li>' for f in pngs)
-        if BRAND_KIT.is_file():
-            kit = (f'<p><a class="btn btn-primary" href="/brand/qubiqoin-brand-kit.zip" download>{ic("download")}Download the brand kit (zip, '
-                   f'{size_text(BRAND_KIT.stat().st_size)})</a></p>')
-        else:
-            kit = ('<p class="muted">The brand-kit archive has not been built for this version of the site. '
-                   'Every file is available individually below.</p>')
+        file_size = size_text((self.out / "com" / "brand" / BRAND_KIT).stat().st_size)
+        kit = (f'<p><a class="btn btn-primary" href="/brand/{BRAND_KIT}" download>{ic("download")}'
+               f'Download the brand kit (ZIP, {file_size})</a></p>')
         png_block = f'<h3 class="t-h3">PNG files</h3><ul class="file-list">{rows}</ul>' if rows else ""
         return f'{kit}<h3 class="t-h3">SVG files</h3><div class="brand-grid">{cards}</div>{png_block}'
 
@@ -696,9 +689,8 @@ class Build:
         (dest / "data").mkdir()
         shutil.copy(ROOT / "data" / "devices.json", dest / "data" / "devices.json")
         shutil.copy(DESIGN / "icons" / "favicon.ico", dest / "favicon.ico")
-        if site == "com" and BRAND_KIT.is_file():
-            (dest / "brand").mkdir(exist_ok=True)
-            shutil.copy(BRAND_KIT, dest / "brand" / "qubiqoin-brand-kit.zip")
+        if site == "com":
+            build_brand_kit.write_kit(dest / "brand" / BRAND_KIT)
 
     def spec_js(self):
         """shared/spec.js: the consensus constants the pages' scripts quote, generated from the

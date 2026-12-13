@@ -142,6 +142,20 @@ document.addEventListener("keydown", (e) => {
 });
 document.querySelectorAll("[data-docs-key]").forEach((el) => { el.textContent = /Mac|iPhone|iPad/.test(navigator.platform || "") ? "\u2318K" : "Ctrl K"; });
 
+document.querySelectorAll("[data-viz-steps]").forEach((panel) => {
+  const steps = JSON.parse(panel.dataset.vizSteps);
+  const input = panel.querySelector("input");
+  const result = panel.querySelector("output");
+  const update = () => {
+    const value = steps[Number(input.value) - 1];
+    result.textContent = value;
+    input.setAttribute("aria-valuetext", value);
+  };
+  input.addEventListener("input", update);
+  update();
+  panel.hidden = false;
+});
+
 /* ---- "On this page": mark the section being read ---- */
 const toc = document.querySelector(".docs-toc");
 if (toc && "IntersectionObserver" in window) {

@@ -10,7 +10,7 @@
    The search box is a GET form to the explorer, which reads ?q= and classifies the text with
    its own search(); here the form is only submitted by navigation, so a cross-site search from
    qubiqoin.org is not subject to form-action, and the chosen theme travels along. */
-import { config, get, listOf, whyUnavailable, html, raw, setHTML, fmtInt, fmtQBQ, qbq, fmtBytes, fmtHashrate, fmtPpm, ago, utc, shortHash, isHash, num } from "./api.js";
+import { config, get, listOf, whyUnavailable, html, raw, setHTML, fmtInt, fmtQBQ, qbq, fmtBytes, fmtHashrate, fmtPpm, ago, utc, shortHash, isHash, isAddress, isHeight, bareName, num } from "./api.js";
 import { lastInfo, lastTip } from "./site.js";
 import { estimate, toHashrate } from "./calc.js";
 import { mapModel, mountPulseMap } from "./pulsemap.js";
@@ -38,10 +38,15 @@ function theme() {
 /* ------------------------------------------------------------------ search */
 document.querySelectorAll("[data-find]").forEach((form) => {
   const input = form.querySelector("[data-find-input]");
+  input.addEventListener("input", () => input.setCustomValidity(""));
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    const q = String(input.value || "").trim().slice(0, 200);
-    if (!q) { input.focus(); return; }
+    const q = input.value.trim().toLowerCase();
+    if (!isHeight(q) && !isHash(q) && !isAddress(q) && !bareName(q)) {
+      input.setCustomValidity("Enter a height, a 64-character hash or transaction ID, a QBQ address or a name such as alex.q.");
+      input.reportValidity();
+      return;
+    }
     let url;
     try { url = new URL(form.getAttribute("action"), window.location.href); } catch (err) { return; }
     url.searchParams.set("q", q);
@@ -49,6 +54,19 @@ document.querySelectorAll("[data-find]").forEach((form) => {
     window.location.assign(url.toString());
   });
 });
+
+const blockLink = document.querySelector("[data-find-block]");
+if (blockLink) {
+  const fallback = blockLink.href;
+  const updateBlock = info => {
+    const available = Number.isSafeInteger(info?.height) && info.height >= 0;
+    blockLink.href = available ? explorer + "#/block/" + info.height : fallback;
+    blockLink.querySelector("span").textContent = available ? "Latest block" : "Browse blocks";
+    blockLink.querySelector("b").textContent = available ? "#" + fmtInt(info.height) : "";
+  };
+  window.addEventListener("qbq-info", event => updateBlock(event.detail));
+  updateBlock(lastInfo());
+}
 
 /* ------------------------------------------------------------------ the DNA count of the strip */
 const dnaCells = document.querySelectorAll('[data-net="dna"]');

@@ -71,7 +71,16 @@ function paintStatus(kind, text) {
     const dot = pill.querySelector(".dot");
     if (dot) dot.classList.toggle("live", kind === "ok" || kind === "test");
   });
-  setText("[data-net-status-text]", text);
+  document.querySelectorAll("[data-net-status-text]").forEach(el => {
+    const split = text.indexOf(" · ");
+    el.textContent = split < 0 ? text : text.slice(0, split);
+    if (split >= 0) {
+      const height = document.createElement("span");
+      height.className = "net-height";
+      height.textContent = text.slice(split);
+      el.append(height);
+    }
+  });
 }
 
 function paintCards(state, info, note) {

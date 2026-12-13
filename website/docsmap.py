@@ -18,6 +18,8 @@ A stub is noindex, is left out of the sitemap, the search index and llms.txt, an
 on the hub under "Published with the first release".
 """
 
+import visual_guides
+
 REPO_BLOB = "https://github.com/qubiqoin/qubiqoin/blob/main/"
 REPO_EDIT = "https://github.com/qubiqoin/qubiqoin/edit/main/"
 STUB_NOTE = "This guide is published with the first release."
@@ -63,6 +65,7 @@ COLLECTIONS = [
            "be met before the mainnet genesis is frozen.",
            "No dates. Each item carries a label and the evidence or the missing step."),
      ]},
+    visual_guides.collection(D),
     {"id": "pq", "title": "Post-quantum security", "icon": "shield",
      "blurb": "PQ-DUAL-v1: two signatures on every spend, what they cost and what they do not cover.",
      "pages": [
@@ -264,7 +267,7 @@ COLLECTIONS = [
            "Every command on this page was run; the outputs are what the program printed."),
          D("wallet-handbook", "/docs/wallet-handbook/", "wallet/handbook.md", "Desktop wallet handbook", "Desktop wallet handbook",
            "QUBIQOIN Wallet Handbook",
-           "Back up the wallet, check balances, receive, send and mine QBQ. Learn to use Q-ID, Talks, the console, Chrome and the Echange preview."),
+           "Back up the wallet, check balances, receive, send and mine QBQ. Learn to use Q-ID, Talks, the console, Chrome and Echange on test networks."),
          D("echange-price", "/docs/wallets/echange-price/", "@repo:docs/spec/echange-price.md", "Echange reference price", "Echange reference price",
            "QBQ and Bitcoin Reference Price",
            "How the experimental QBQ and Bitcoin price estimator checks settlement evidence, limits quote influence and reports insufficient data."),

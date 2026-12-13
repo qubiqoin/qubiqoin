@@ -1,0 +1,40 @@
+# Where your wallet data goes
+
+{{visual:privacy}}
+
+Imagine a customer asks whether an invoice arrived. The payment is public. The fact that your browser just looked up that particular address is extra information. Choose the tool according to who should see the lookup.
+
+## Follow the data
+
+DNA is what QUBIQOIN Network calls a node. A Full DNA on your computer checks the chain locally. You can use it for wallet queries without giving a public API host the list of addresses you are checking.
+
+| Action | Who can learn what |
+|---|---|
+| Look up a transaction in the public explorer | The API host receives the transaction ID, your IP address and the request time. A server can keep access logs. |
+| Watch a balance in Chrome | The public API receives the address, recent activity requests and any name you ask it to resolve. Chrome stores the watched address, optional name and sound preference in your browser profile. |
+| Check History through your local Full DNA | Local wallet queries stay on your computer. Direct network peers can still see the node’s IP address and connection times. |
+| Open a paired Chrome tab | Someone with access to that tab can read wallet information, including labels and balances, for the duration of the grant. |
+| Send a Q-ID card | A recipient can copy the address, inspect its history and forward the image. The QR code contains the address. |
+| Write in Talks | The room publishes your username, message and time. The service uses your IP address for abuse controls. |
+
+## Check an invoice privately on your computer
+
+1. Open your desktop wallet. Check which wallet and network are selected. Confirm that it is using your local Full DNA and that synchronisation has finished. A remote observer can see the requests you send to it.
+2. Open **History**. Find the payment by amount and time, then compare its destination and transaction ID with the invoice. Check the confirmation count. A matching amount alone can identify the wrong payment.
+3. Reply through the customer’s existing private channel. Confirm only the information they need. A full History screenshot may reveal other customers, balances or labels.
+
+Opening a public explorer link from the wallet sends a separate lookup to that service. The same applies to a watched address in the Chrome extension, even when the desktop wallet is running a local node. The eye button changes what appears on screen. It has no effect on the public ledger or API requests.
+
+## Share a useful support report
+
+For a map problem, try “Windows, wallet 1.1.0, Network map. The country list is empty but the block height is increasing.” That gives someone enough information to start checking the observer and its country data. There is no reason to include a payment address, pairing code, wallet file or screenshot of your console.
+
+Before attaching an image, check its edges for account names, notifications and other tabs. Remove QR codes as well as address text. A readable QR code can expose the same information as the text you covered.
+
+## End each connection separately
+
+- **Chrome watch list.** Choose **Forget this address** below Activity. This clears the watched entry from the extension. A saved image, a browser history entry or a server log may remain.
+- **Paired tab.** Use **Revoke access** in the desktop Chrome screen or lock the wallet. The read-only session otherwise lasts up to 15 minutes.
+- **Talks.** Choose **Sign out and unlink** on the website to end the browser session and its wallet link. The browser session lasts up to eight hours. Public messages can remain for up to 30 days, and other readers may keep copies longer.
+
+Confirmed blockchain data remains public after you remove an extension, sign out or change a Q-ID. Read [what peers can see]({{doc:dna-privacy}}) and the [site privacy notice]({{org}}/privacy/) before deciding what to share.

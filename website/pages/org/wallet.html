@@ -9,12 +9,12 @@
         <p class="t-small muted">DNA is what QUBIQOIN Network calls a node. The wallet runs a full one by default.</p>
         <div class="btn-row wl-cta">{{wallet_cta}}</div>
         <p class="wl-release">{{wallet_release}}</p>
-        <div class="btn-row"><a class="more" href="/docs/wallet-handbook/">Wallet handbook{{ic:arrow}}</a><a class="more" href="/chrome/">Chrome preview{{ic:arrow}}</a><a class="more" href="{{com}}/echange/">Echange preview{{ic:arrow}}</a></div>
+        <div class="btn-row"><a class="more" href="/docs/wallet-handbook/">Wallet handbook{{ic:arrow}}</a><a class="more" href="/docs/visual-guides/">Illustrated guides{{ic:arrow}}</a><a class="more" href="/chrome/">Chrome companion{{ic:arrow}}</a><a class="more" href="{{com}}/echange/">Echange on test networks{{ic:arrow}}</a></div>
         <ul class="wl-trust" aria-label="In short">
           <li>{{ic:shield}}Two signatures on every spend</li>
           <li>{{ic:check}}Files listed from a signed manifest</li>
           <li>{{ic:code}}Open source, MIT or Apache-2.0</li>
-          <li>{{ic:eye}}No account, no telemetry</li>
+          <li>{{ic:eye}}No account needed for the wallet</li>
         </ul>
       </header>
       <figure class="shot wl-hero-shot">
@@ -30,7 +30,7 @@
     <div class="wl-dl">
       {{wallet_downloads}}
     </div>
-    <p class="t-small wl-dl-foot">Every file of the release, with its SHA3-256 checksum as well, is on the <a href="/download/">download page</a>. Check a file before you run it: <a href="#verify">how to verify a download</a>. Desktop wallets for Linux and macOS are planned, with no date; iOS: coming soon. No file exists for them, and any file that claims to be one is not from this project.</p>
+    <p class="t-small wl-dl-foot">The <a href="/download/">download page</a> lists the signed release packages and their checksums. <a href="#verify">Verify a download</a> before running it. The <a href="/chrome/">Chrome companion</a> has a separate ZIP and SHA-256 checksum. Only Windows has a desktop wallet. No mobile wallet is available.</p>
   </div>
 </section>
 
@@ -55,9 +55,30 @@
     <div class="section-head">
       <p class="eyebrow">{{ic:image}}A look inside</p>
       <h2 class="t-h2" id="screens">The wallet, screen by screen</h2>
-      <p>These screenshots show the developer preview running on a private development network. The test coins have no value. Backup screens use sample words such as <code>example-00</code>. Your stable build may look different.</p>
+      <p>The desktop screenshots use a private development network and test coins with no value. Backup screens use sample words such as <code>example-00</code>. The Chrome network view shows a mainnet snapshot.</p>
     </div>
     <div class="wl-tour">
+      <figure class="shot">
+        <a href="/s/img/wallet-echange.webp"><img src="/s/img/wallet-echange.webp" width="1536" height="1080" loading="lazy" decoding="async" alt="Enlarge the Echange order book with a funded test offer."></a>
+        <figcaption class="t-caption"><b>Echange.</b> Review the funded QBQ devnet and Bitcoin regtest contracts before choosing an offer. <a href="/docs/visual-guides/swap-refunds/">See the refund deadlines</a> before locking any test coins.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="/s/img/wallet-console.webp"><img src="/s/img/wallet-console.webp" width="1500" height="1080" loading="lazy" decoding="async" alt="Enlarge the local wallet console showing read-only command output."></a>
+        <figcaption class="t-caption"><b>Console.</b> Check the network, block height and transaction history with read-only commands. <a href="/docs/visual-guides/console/">Follow a payment from the console</a>.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="/s/img/wallet-card.webp"><img src="/s/img/wallet-card.webp" width="1500" height="1080" loading="lazy" decoding="async" alt="Enlarge the wallet’s payment card with a public test address and QR code."></a>
+        <figcaption class="t-caption"><b>Payment card.</b> Download a card with your public address and QR code. Cards for registered Q-IDs also show the name. <a href="/docs/visual-guides/qid/">Check the current record</a> before sending.</figcaption>
+      </figure>
+      <figure class="shot companion-shot">
+        <a href="/s/img/chrome.webp"><img src="/s/img/chrome.webp" width="792" height="1180" loading="lazy" decoding="async" alt="Enlarge the Chrome extension’s network map showing country totals and flags."></a>
+        <figcaption class="t-caption">
+          <span class="eyebrow">{{ic:globe}}Chrome</span>
+          <b>Follow QBQ in your browser</b>
+          <span>Watch a public address, look up a Q-ID or open the country map. Pair with the desktop wallet for temporary read-only access.</span>
+          <a class="more" href="/chrome/">Install the companion{{ic:arrow}}</a>
+        </figcaption>
+      </figure>
       <figure class="shot">
         <img src="/s/img/wallet-send-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Send form with recipient checks, payment details, fee options and coin selection.">
         <figcaption class="t-caption"><b>Send.</b> Pay an address or a Q-ID name. Before you sign, the Transaction Guard checks for the mistakes and tricks that lose coins: a wrong network, an address you never paid, a look-alike of one you know, your whole balance, an unusual fee, and a name that changed hands, is about to expire or is easily confused.</figcaption>

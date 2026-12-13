@@ -1,4 +1,4 @@
-"""Exercise the preview pages offline in Chrome. Requires Python Playwright, Node with
+"""Exercise both sites offline in Chrome. Requires Python Playwright, Node with
 node:sqlite, Chrome and the release verifier. Run from any directory:
     python website/dev/preview_checks.py
     python website/dev/preview_checks.py --gallery docs/images
@@ -33,7 +33,16 @@ def check(browser, gallery):
     tab = context.new_page()
     tab.set_default_timeout(8000)
     tab.on("pageerror", lambda error: errors.append(str(error)))
-    tab.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+    def record_error(msg):
+        if msg.type != "error":
+            return
+        # A transaction ID and a block hash share the same format. The explorer
+        # checks for a block first and routes to the transaction on a 404.
+        if "404" in msg.text and msg.location["url"] == f"http://127.0.0.1:{API}/v1/block/{fx['tx_data']}":
+            return
+        errors.append((msg.text, msg.location["url"]))
+
+    tab.on("console", record_error)
 
     def visit(path, site="com", theme="dark", selector=None):
         tab.goto(origin(site) + path, wait_until="load")
@@ -54,6 +63,31 @@ def check(browser, gallery):
         tab.wait_for_timeout(550)
         tab.screenshot(path=gallery / (name + ".png"), animations="disabled")
         print("captured", name, flush=True)
+
+    # The search form must work from either origin with keyboard or pointer input.
+    for site, query, route in [
+        ("org", " Alex.Q ", "name/alex"),
+        ("com", str(fx["block_with_txs"]), "block/" + str(fx["block_with_txs"])),
+        ("org", fx["tip"], "block/" + fx["tip"]),
+        ("com", fx["address_miner"], "address/" + fx["address_miner"]),
+        ("com", fx["tx_data"], "tx/" + fx["tx_data"]),
+    ]:
+        visit("/", site, selector="[data-find-block] b:not(:empty)")
+        tab.keyboard.press("/")
+        assert tab.evaluate("document.activeElement.id === 'findQ'")
+        tab.fill("#findQ", "invalid lookup")
+        tab.press("#findQ", "Enter")
+        assert tab.evaluate("!document.querySelector('#findQ').validity.valid")
+        tab.fill("#findQ", query)
+        tab.click("[data-find] button")
+        tab.wait_for_url(origin("com") + "/explorer/#/" + route)
+    visit("/", selector=".pm-chips .pm-flag")
+    assert tab.evaluate("document.querySelector('.search-card').offsetHeight === document.querySelector('.pulse-card').offsetHeight")
+    link = tab.locator("[data-find-block]")
+    assert "#/block/" in link.get_attribute("href")
+    link.click()
+    tab.wait_for_url("**/explorer/#/block/*")
+    print("Explorer search, validation, shortcut and latest block OK", flush=True)
 
     visit("/talks/", selector="#registerMode:enabled")
     tab.click("#registerMode")
@@ -106,17 +140,55 @@ def check(browser, gallery):
     visit("/network/", selector=".pm-chips .pm-flag")
     photo("site-network")
     tab.click('[data-map-view="2d"]')
-    photo("site-dna-map", "[data-map-views]")
+    if gallery:
+        tab.set_viewport_size({"width": 1440, "height": 1160})
+        photo("site-dna-map", "#map-h")
     assert tab.evaluate("document.fonts.check('17px \"QBQ Flags\"', '🇬🇪')")
     tab.click('[data-map-view="table"]')
     tab.wait_for_selector("#dnaTable .pm-flag")
     print("Q-ID export, contracts timeline, API console and map flags OK", flush=True)
 
+    # Exercise real keyboard controls as well as all intermediate slider values.
+    guides = {
+        "issuance": (29, "Era 29 · 0.00000001 QBQ per block · 20,999,999.727 QBQ issued"),
+        "signatures": (10, "10 × 37,078 = 370,780 bytes"),
+        "mining": (100, "Wait 100 blocks · Payout at 10,460 · Mature at 10,560"),
+        "confirmations": (12, "Tip 8,421 · 12 confirmations for a payment in block 8,410"),
+    }
+    for width in (390, 1440):
+        tab.set_viewport_size({"width": width, "height": 980})
+        for slug, (count, expected) in guides.items():
+            visit(f"/docs/visual-guides/{slug}/", "org", "light" if width == 390 else "dark", ".guide-control")
+            slider = tab.get_by_role("slider")
+            assert slider.get_attribute("max") == str(count)
+            slider.press("End")
+            assert tab.inner_text(".guide-control output") == expected, (slug, width)
+            slider.press("Home")
+            assert slider.input_value() == "1"
+            assert slider.evaluate("""input => {
+                const panel = input.closest("[data-viz-steps]"), out = panel.querySelector("output");
+                const labels = new Set();
+                for (let n = 1; n <= Number(input.max); n++) {
+                    input.value = n;
+                    input.dispatchEvent(new Event("input"));
+                    if (!out.textContent || input.getAttribute("aria-valuetext") !== out.textContent ||
+                        panel.scrollWidth > panel.clientWidth || out.scrollWidth > out.clientWidth ||
+                        document.body.scrollWidth > innerWidth) return false;
+                    labels.add(out.textContent);
+                }
+                return labels.size === Number(input.max);
+            }"""), (slug, width)
+    print("Verified 151 slider positions on each of mobile and desktop", flush=True)
+
     if gallery:
+        tab.set_viewport_size({"width": 1440, "height": 1265})
         visit("/", theme="light", selector=".pm-chips .pm-flag")
         photo("site-home-light")
         visit("/", selector=".pm-chips .pm-flag")
         photo("site-home-dark")
+        tab.set_viewport_size({"width": 390, "height": 1205})
+        photo("site-home-mobile")
+        tab.set_viewport_size({"width": 1440, "height": 980})
         photo("site-home-live", ".home-live")
         photo("site-home-emission", "#emission")
         visit("/mining/", theme="light")
@@ -127,6 +199,8 @@ def check(browser, gallery):
         photo("site-mining-calculator", "#calculator")
         visit("/docs/", "org", "light")
         photo("site-docs-light")
+        visit("/docs/visual-guides/send/", "org", "dark")
+        photo("site-docs-illustrated")
         visit("/chrome/", "org")
         photo("site-chrome")
         visit("/news/", theme="light")
@@ -141,15 +215,21 @@ def check(browser, gallery):
         ]:
             visit("/explorer/" + fragment, theme=theme)
             photo("explorer-" + name)
-    for width in [360, 768]:
+    for width in [320, 360, 768, 980, 1170]:
         tab.set_viewport_size({"width": width, "height": 820})
         for site, paths in [
             ("com", ["/", "/echange/", "/talks/", "/news/", "/q-id/?name=alex.q", "/network/"]),
-            ("org", ["/", "/developers/", "/chrome/", "/docs/wallet-handbook/"]),
+            ("org", ["/", "/developers/", "/chrome/", "/wallet/", "/docs/wallet-handbook/", "/docs/visual-guides/send/"]),
         ]:
-            for path in paths:
+            for path in paths if width in (360, 768) else ["/"]:
                 visit(path, site, "light")
                 assert tab.evaluate("document.body.scrollWidth <= innerWidth"), (width, site, path)
+                if path == "/":
+                    assert tab.evaluate("""() => {
+                      const input = document.querySelector('#findQ').getBoundingClientRect();
+                      const action = document.querySelector('[data-find] button').getBoundingClientRect();
+                      return input.width >= 150 && input.right <= action.left && action.right <= innerWidth;
+                    }"""), (width, site, "search layout")
     assert not errors, errors
     context.close()
     print("Mobile layouts OK, no browser errors", flush=True)

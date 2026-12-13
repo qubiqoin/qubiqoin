@@ -28,7 +28,7 @@ Fields
 import docsmap
 
 SITES = {
-    "com": {"url": "https://qubiqoin.com", "name": "QUBIQOIN", "tagline": "Open money. Built to endure."},
+    "com": {"url": "https://qubiqoin.com", "name": "QUBIQOIN", "tagline": "One world. One open currency."},
     "org": {"url": "https://qubiqoin.org", "name": "QUBIQOIN Software", "tagline": "Wallet, miner, DNA and documentation."},
 }
 
@@ -83,7 +83,7 @@ PAGES = [
       "key: registered by commit and reveal, renewed, transferred or sold atomically. Look a name up.",
       "0.7", "weekly", "WebPage", "Q-ID", "q-id", ["qid.js"]),
     P("com", "echange", "/echange/", "com/echange.html",
-      "Echange | QBQ and Bitcoin Atomic Swap Preview",
+      "Echange | QBQ and Bitcoin Test Swaps",
       "Explore the test-only QBQ and BTC swap workflow, funded offers, release dates, refunds and how the reference price is calculated.",
       "0.8", "weekly", "WebPage", "Echange", "echange", ["echange.js"]),
     P("com", "news", "/news/", "com/news.html",
@@ -150,7 +150,7 @@ PAGES = [
       "0.8", "weekly", "WebPage", "Developer Center", "developers", ["developer.js"]),
     P("org", "chrome", "/chrome/", "org/chrome.html",
       "QUBIQOIN for Chrome | Watch-Only Wallet Companion",
-      "Install the Chrome preview, watch a QBQ address, check the network, inspect a Q-ID and learn when the desktop wallet is needed.",
+      "Install the Chrome companion, watch a QBQ address, check the network, inspect a Q-ID and learn when the desktop wallet is needed.",
       "0.7", "weekly", "WebPage", "Chrome companion", "chrome"),
     P("org", "security", "/security/", "org/security.html",
       "QUBIQOIN Security: Model, Review Status, How to Report",

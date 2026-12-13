@@ -1,8 +1,9 @@
 """Export the wallet walkthrough to both sites. Requires Pillow.
 
-Run apps/qubiqoin-wallet/tests/screenshots.py first, check the captures, then
-run python website/dev/wallet_gallery.py. Only private test or sample screens
-listed in the manifest can enter the gallery.
+Run apps/qubiqoin-wallet/tests/screenshots.py and the release gallery checks,
+review the captures, then run python website/dev/wallet_gallery.py. The
+walkthrough uses private test or sample screens listed in the manifest.
+Four supplementary figures use the same published captures as the README.
 """
 import json
 from pathlib import Path
@@ -22,6 +23,12 @@ SCREENS = {
     "dna-switch-dark": "31", "security-light": "22", "security-dark": "30",
     "welcome-light": "40", "restore-light": "41", "create-light": "42",
     "phrase-light": "43", "confirm-light": "45", "first-dna-light": "46",
+}
+RELEASE_FIGURES = {
+    "wallet-echange": (1536, 1080),
+    "wallet-console": (1500, 1080),
+    "wallet-card": (1500, 1080),
+    "chrome": (792, 1180),
 }
 
 
@@ -43,6 +50,12 @@ def main():
             scaled = original.convert("RGB").resize((960, 645), Image.Resampling.LANCZOS)
             scaled.save(OUT / f"wallet-{name}.webp", quality=92, method=6)
     print(f"Exported {len(SCREENS)} wallet screenshots.")
+    for name, size in RELEASE_FIGURES.items():
+        with Image.open(SITE.parent / "docs/images" / (name + ".png")) as original:
+            if original.size != size:
+                raise ValueError("Update gallery dimensions for " + name)
+            original.convert("RGB").save(OUT / (name + ".webp"), quality=93, method=6)
+    print(f"Exported {len(RELEASE_FIGURES)} release figures.")
 
 
 if __name__ == "__main__":

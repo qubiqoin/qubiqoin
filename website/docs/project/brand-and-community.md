@@ -4,9 +4,7 @@ The mark, the design system behind these pages, where to get the brand files, an
 
 ## The mark
 
-The QUBIQOIN mark is a letter Q built from two shapes on a 64-unit grid: a rounded-square ring and a diagonal tail that leaves it at the lower right. It is original work for this project; nothing of the upstream project's logo is used.
-
-{{include:docs/design.md#Construction}}
+The QUBIQOIN mark combines an open hexagonal ring with a diagonal tail. Both shapes sit on a 64 by 64 grid. A narrow gap keeps the ring and tail distinct even in a single colour.
 
 ## Clear space and sizes
 
@@ -14,15 +12,13 @@ The QUBIQOIN mark is a letter Q built from two shapes on a 64-unit grid: a round
 
 ## Colours and themes
 
-The palette is blue, white and black. Light is the default theme and dark is offered on every page; both are built from the same named tokens, so a component never carries a colour of its own.
+Choose the artwork for your background. The dark theme uses a mint ring and an ice-white tail. The light theme uses a teal ring and a blue tail.
 
-{{include:docs/design.md#Principles}}
-
-Every pairing of text and background in the token set is checked against the contrast thresholds by a script: 182 pairings, no failures.
+{{include:docs/design.md#Colours and contrast}}
 
 ## Motion and 3D
 
-These sites use a small amount of 3D: a coin in the hero of both landing pages, a globe for the DNA Map and bars for the halving schedule. The rules are the same for all of them:
+The home pages show a Bloch sphere with orbital paths. A separate globe displays the DNA Map, and bars illustrate the halving schedule. These effects share a few rules.
 
 - Content comes first. Nothing waits for an effect.
 - With reduced motion requested by the system, nothing moves by itself.
@@ -71,10 +67,10 @@ Coins attract impersonators. Expect accounts with the project's logo that offer 
 
 ## Taking part
 
-- **Read and check.** The specification is public, and a mistake found before launch is worth more than one found after.
+- **Read and check.** Report any differences between the published specification and the software.
 - **Run the tests** and report what fails. See [building from source]({{doc:dev-build}}).
 - **Write a second wallet, explorer or implementation.** The vectors exist for that. See [test vectors]({{doc:vectors}}).
-- **Run a DNA** once the software is released.
+- **Run a DNA** to verify transactions and blocks.
 - **Report problems** through the channels above. See [how to report]({{doc:sec-report}}).
 
 ## What the project asks of a community

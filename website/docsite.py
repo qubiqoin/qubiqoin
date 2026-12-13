@@ -19,6 +19,7 @@ import re
 
 import diagrams
 import docsmap
+import visual_guides
 import htmltext
 import md
 import pages as P
@@ -268,6 +269,7 @@ class Docs:
             if "{{" + name + "}}" in text:
                 text = text.replace("{{" + name + "}}", "\n\n" + fn() + "\n\n")
         text = text.replace("{{emission}}", self.raw(self.emission()))
+        text = re.sub(r"\{\{visual:([a-z-]+)\}\}", lambda m: self.raw(visual_guides.render(m.group(1), self.c)), text)
         text = re.sub(r"\{\{diagram:([a-z-]+)\}\}", lambda m: self.raw(diagrams.render(m.group(1), self.c)), text)
         text = re.sub(r"\{\{spec:([a-z_.]+)\}\}", lambda m: self.fmt(m.group(1)), text)
         text = re.sub(r"\{\{doc:([a-z0-9-]+)\}\}", lambda m: self.href(site, "doc-" + m.group(1)), text)
@@ -574,7 +576,10 @@ class Docs:
                 if d["stub"]:
                     stubs += f'<li><a href="{self.href(site, d["key"])}">{e(d["nav"])}</a><span class="muted">{e(d["lead"])}</span></li>'
         total = len(self.order)
-        return (f'<p class="hub-count"><b class="tnum">{total}</b> pages in <b class="tnum">{len(docsmap.COLLECTIONS)}</b> collections. '
+        plates = "".join(f'<a href="{self.href(site, "doc-visual-"+key)}">{visual_guides.plate(key, self.c)}<span>{title} →</span></a>'
+                         for key, title in (("map","Read the network map"), ("issuance","Explore the supply curve"), ("confirmations","Count confirmations")))
+        return (f'<div class="guide-gallery">{plates}</div>'
+                f'<p class="hub-count"><b class="tnum">{total}</b> pages in <b class="tnum">{len(docsmap.COLLECTIONS)}</b> collections. '
                 'Your browser searches these pages locally.</p>'
                 f'<div class="hub-grid">{cards}</div>'
                 + ('<h2 class="t-h2" id="with-first-release">Upcoming guides</h2>'

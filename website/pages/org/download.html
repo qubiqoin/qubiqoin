@@ -2,19 +2,19 @@
   <header class="page-head">
     <p class="eyebrow">Download</p>
     <h1 class="t-h1">Download QUBIQOIN for Windows, Linux and Hive OS</h1>
-    <p class="t-lead">Stable downloads come from the signed release manifest. Check the checksum for your file before installing it.</p>
-    <div class="btn-row"><a class="more" href="/docs/wallet-handbook/">Wallet handbook{{ic:arrow}}</a><a class="more" href="/chrome/">Separate Chrome preview{{ic:arrow}}</a></div>
+    <p class="t-lead">The signed release manifest covers Windows, Linux and Hive OS. Check the checksum for your file before installing it.</p>
+    <div class="btn-row"><a class="more" href="/docs/wallet-handbook/">Wallet handbook{{ic:arrow}}</a><a class="more" href="/chrome/">Chrome companion{{ic:arrow}}</a></div>
   </header>
 
   <section class="section tight stack" aria-label="Downloads">
     {{downloads}}
   </section>
 
-  <section class="glass pad stack" aria-labelledby="preview-h">
-    <p class="eyebrow">Developer preview · Test coins only</p>
-    <h2 id="preview-h" class="t-h3">Try Echange on Windows and link Chrome</h2>
-    <p>Use a fresh devnet wallet and Bitcoin Core regtest. The portable preview stays separate from stable updates. The Chrome ZIP is a read-only companion. Verify both archives against the SHA256SUMS file on GitHub.</p>
-    <div class="btn-row"><a class="btn" href="{{repo}}/releases/tag/v1.1.0-preview.1">Preview 1.1.0 on GitHub{{ic:external}}</a><a class="more" href="{{com}}/echange/">Review the 49-day lock{{ic:arrow}}</a></div>
+  <section class="glass pad stack" aria-labelledby="chrome-h">
+    <p class="eyebrow">Chrome · Watch-only</p>
+    <h2 id="chrome-h" class="t-h3">Watch your wallet in Chrome</h2>
+    <p>The Chrome extension comes separately from the signed desktop and mining packages. Follow the installation guide to find the ZIP, check its checksum and load it manually. The desktop wallet signs payments.</p>
+    <div class="btn-row"><a class="btn" href="/chrome/">Install the extension{{ic:arrow}}</a><a class="more" href="{{repo}}/releases/tag/v1.1.0">GitHub release{{ic:external}}</a></div>
   </section>
 
   <section class="section tight prose" aria-labelledby="verify-h">
@@ -25,7 +25,7 @@ Linux:                  sha256sum the-file-you-downloaded</code></pre>
     <p>If they differ, do not run the file. Download it again from this page, and if it still differs, <a href="/security/">report it</a>.</p>
 
     <h2 id="manifest">Where this list comes from</h2>
-    <p>Every release is described by one small file, the release manifest: the version, and for each file its exact name, size, SHA-256 and SHA3-256. The manifest is signed with the project's release key, and the signature counts only if both of its parts verify: ML-DSA-87 and SLH-DSA-SHAKE-256s.</p>
+    <p>The release manifest lists the version, filename, size, SHA-256 and SHA3-256 of each desktop and mining package. The manifest is signed with the project's release key, and the signature counts only if both of its parts verify: ML-DSA-87 and SLH-DSA-SHAKE-256s.</p>
     <p>This page is generated from that manifest. The build of this site checks the signature with the project's own release tool before it reads a single field, and it stops instead of listing a file it could not verify. Download addresses are built from the signed version and file name. You can repeat the check yourself with the same tool:</p>
     <pre class="code-block"><code>qubiqoin-release verify --public release-key.pub --manifest qubiqoin-mainnet.manifest --sig qubiqoin-mainnet.manifest.sig --asset the-file-you-downloaded</code></pre>
     <p>The release key is not part of consensus. It cannot create coins, move anybody's coins or change the rules of the network. The wallet's automatic update trusts it, and can be switched to notify only.</p>
