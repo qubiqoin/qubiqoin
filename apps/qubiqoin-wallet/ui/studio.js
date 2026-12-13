@@ -200,7 +200,10 @@ export function buildStudio(c){
       next=0;
     }
   });
-  const news=view("news",card("Wallet · 1.2.1","receive",h("h2",null,"Follow incoming payments"),
+  const news=view("news",card("Wallet · 1.2.2 · 14 December 2026","qsplit",h("h2",null,"Send again with verified change"),
+    text("Use eligible change for another payment while the first is pending. Q-Split accepts lists of up to 1,000 recipients within transaction limits. Q-Express offers a higher fee for priority without guaranteeing a confirmation time."),
+    h("div",{class:"cluster"},button("Send QBQ",{on:()=>go("send")}),button("Q-Split",{on:()=>go("split")}))),
+    card("Wallet · 1.2.1","receive",h("h2",null,"Follow incoming payments"),
     text("Your wallet now watches for incoming QBQ while it is open. Pending entries can disappear. Check History for confirmations before releasing goods."),
     h("div",{class:"cluster"},button("Payment history",{on:()=>go("history")}),link("Release notes","releases"))),
     card("Wallet · 1.2.0","bolt",h("h2",null,"Choose how to connect"),

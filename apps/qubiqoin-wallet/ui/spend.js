@@ -7,6 +7,55 @@
 /* ceil(size * rate / 1000): the fee of `size` bytes at `rate` qubit per 1000 bytes. */
 export const feeFor = (size, rate) => Math.ceil((size * rate) / 1000);
 
+export const MAX_RECIPIENTS = 1000;
+
+function qubits(text, where) {
+  const m = /^([0-9]{1,8})(?:\.([0-9]{1,8}))?$/.exec(text);
+  const n = m ? Number(m[1]) * 1e8 + Number((m[2] || "").padEnd(8, "0")) : 0;
+  if (!Number.isSafeInteger(n) || n < 1) throw new Error(where + " needs a positive amount with up to 8 decimal places.");
+  return n;
+}
+
+export function splitAmounts(total, count) {
+  const n = qubits(total.trim(), "The total");
+  if (!Number.isInteger(count) || count < 2 || count > MAX_RECIPIENTS) throw new Error("Use 2 to 1,000 recipients.");
+  if (n < count) throw new Error("The total is too small to divide.");
+  const each = Math.floor(n / count), extra = n % count;
+  return Array.from({ length: count }, (_, i) => {
+    const v = each + (i < extra ? 1 : 0);
+    return Math.floor(v / 1e8) + "." + String(v % 1e8).padStart(8, "0");
+  });
+}
+
+// Simple two-column text. Keep amounts decimal until the core validates
+// supply, available funds, resolved addresses, size, fees and dust.
+export function parseSplitList(text, total = null) {
+  const recipients = [], seen = new Set();
+  let sum = 0;
+  for (const [i, line] of text.split(/\r\n?|\n/).entries()) {
+    const s = line.trim();
+    if (!s) continue;
+    if (recipients.length === MAX_RECIPIENTS) throw new Error("Use at most 1,000 recipients per payment.");
+    const match = /^([^\s,]{1,128})(?:(?:\s*,\s*|\s+)([^\s,]+))?$/.exec(s);
+    const where = "Line " + (i + 1);
+    if (!match) throw new Error(where + " needs one address and one amount.");
+    const [, address, amount] = match;
+    if (seen.has(address.toLowerCase())) throw new Error(where + " repeats a recipient.");
+    seen.add(address.toLowerCase());
+    if (total === null || amount !== undefined) {
+      sum += qubits(amount || "", where);
+      if (!Number.isSafeInteger(sum)) throw new Error("The total is too large.");
+    }
+    recipients.push({ address, amount });
+  }
+  if (recipients.length < 2) throw new Error("Add at least two recipients.");
+  if (total !== null) {
+    const amounts = splitAmounts(total, recipients.length);
+    recipients.forEach((r, i) => { r.amount = amounts[i]; });
+  }
+  return recipients;
+}
+
 /* Bytes of a payment with `inputs` single-owner inputs and one or two outputs. */
 export const paymentSize = (o, inputs, change) => 6 + inputs * o.input_bytes + (change ? 2 : 1) * o.output_bytes;
 
@@ -49,15 +98,31 @@ function minutes(m) {
 export function waitWords(o, st, int, bytes) {
   const perBlock = Math.max(1, Math.round((o.block_secs || 60) / 60));
   if (!o.pool) return { speed: "unknown", head: "No time estimate", text: "Your node's memory pool could not be read, so the wallet cannot say how long a payment waits." };
-  if (o.pool.count === 0) return { speed: "fast", head: "Next block, about " + perBlock + " min", text: "Your node's memory pool is empty: any fee, the lowest included, confirms in the next block." };
-  const ahead = st.bytes_ahead > 0
-    ? bytes(st.bytes_ahead) + (o.pool.count === 1 ? " of it pays" : " of them pay") + " at least this rate and go first; a block holds " + bytes(o.block_bytes) + ", one about every " + perBlock + " min."
-    : (o.pool.count === 1 ? "It does not pay this much" : "None of them pays this much") + ", so this payment goes first.";
-  const text = int(o.pool.count) + (o.pool.count === 1 ? " transaction (" + bytes(o.pool.bytes) + ") waits" : " transactions (" + bytes(o.pool.bytes) + ") wait") + " in your node's memory pool. " + ahead
-    + (st.upper_bound ? " Your node lists only the best-paying ones, so this is the longest it should take." : "");
-  if (st.blocks <= 1) return { speed: "fast", head: "Next block, about " + perBlock + " min", text };
+  const text = o.pool.count ? int(o.pool.count) + " pending at this node. " +
+    (st.upper_bound ? "Partial data." : bytes(st.bytes_ahead) + " at this rate or above.") : "Your node’s mempool is empty.";
+  if (st.blocks <= 1) return { speed: "fast", head: "Estimate · about " + perBlock + " min", text };
   const m = Math.round((st.secs || st.blocks * 60) / 60);
-  return { speed: st.blocks <= 6 ? "medium" : "slow", head: (st.upper_bound ? "Up to about " : "About ") + minutes(m) + " (" + int(st.blocks) + " blocks)", text };
+  return { speed: st.blocks <= 6 ? "medium" : "slow", head: "Estimate · about " + minutes(m) + " (" + int(st.blocks) + " blocks)", text };
+}
+
+export function feeModes(c, prefix, onSelect) {
+  const { h, setText, int } = c;
+  const button = (suffix, label, express) => h("button", { class: "btn btn-sm", type: "button",
+    id: prefix + suffix, text: label, disabled: true, "aria-pressed": "false", on: { click: () => onSelect(express) } });
+  const standard = button("Standard", "Standard", false), fast = button("Express", "Q-Express", true);
+  const note = h("small", { class: "field-hint" });
+  const root = h("div", { class: "fee-choice" },
+    h("div", { class: "cluster", role: "group", "aria-label": "Fee preference" }, standard, fast), note);
+  function update(rates, current, express) {
+    standard.disabled = !rates?.normal;
+    fast.disabled = !rates?.express;
+    standard.setAttribute("aria-pressed", String(!express && current === rates?.normal));
+    fast.setAttribute("aria-pressed", String(express && !fast.disabled));
+    setText(note, !rates ? "Waiting for fee estimates." : fast.disabled
+      ? "Q-Express is unavailable within the current fee limits."
+      : "Q-Express · " + int(rates.express) + " qubits/kB. A higher fee can improve priority. Relay is pending until mined. Confirmation time is never guaranteed.");
+  }
+  return { root, update };
 }
 
 /* The fee control: a slider over the node's fee steps with a minus and a plus button, the fee in
@@ -65,6 +130,12 @@ export function waitWords(o, st, int, bytes) {
 export function feeControl(c, onChange) {
   const { h, setText, qbq, int, bytes } = c;
   let o = null, steps = [], idx = 0, size = null, sizeNote = "";
+  let express = false;
+  const modes = feeModes(c, "fee", (fast) => {
+    const wanted = fast ? o.rates.express : o.rates.normal;
+    const i = steps.findIndex(s => s.rate === wanted);
+    if (i >= 0) select(i, fast);
+  });
   const label = h("span", { class: "field-label", id: "feeLabel", text: "Network fee" });
   const feeOut = h("output", { class: "feectl-fee", id: "feeOut", for: "feeRange" });
   const range = h("input", { type: "range", class: "feectl-range", id: "feeRange", min: "0", max: "0", step: "1", value: "0", "aria-labelledby": "feeLabel", disabled: true });
@@ -77,11 +148,13 @@ export function feeControl(c, onChange) {
   const note = h("div", { class: "field-hint", id: "feeNote", text: "Fee suggestions come from your node." });
   const root = h("div", { class: "feectl", role: "group", "aria-labelledby": "feeLabel" },
     h("div", { class: "feectl-head" }, label, feeOut),
+    modes.root,
     h("div", { class: "feectl-row" }, down, h("div", { class: "feectl-track" }, range, marks), up),
     eta, note);
 
   const rate = () => (steps[idx] ? steps[idx].rate : 0);
   function render() {
+    modes.update(o?.rates, rate(), express);
     if (!o || !steps.length) { range.disabled = true; down.disabled = up.disabled = true; return; }
     const st = steps[idx], n = steps.length;
     range.disabled = n < 2;
@@ -100,12 +173,13 @@ export function feeControl(c, onChange) {
       + " Lowest rate your node relays: " + int(o.min_relay) + ". Ceiling for the fee of one transaction: " + qbq(o.fee_ceiling) + " QBQ.");
     range.setAttribute("aria-valuetext", int(st.rate) + " qubit per 1000 bytes" + (fee === null ? "" : ", fee " + qbq(fee) + " QBQ") + ", " + w.head);
   }
-  function select(i, notify = true) {
+  function select(i, fast = false) {
     const j = Math.max(0, Math.min(steps.length - 1, i));
-    if (j === idx && range.value === String(j)) return;
+    if (j === idx && range.value === String(j) && express === fast) return;
+    express = fast;
     idx = j;
     render();
-    if (notify) onChange(rate());
+    onChange(rate());
   }
   range.addEventListener("input", () => select(Number(range.value)));
   down.addEventListener("click", () => select(idx - 1));
@@ -114,19 +188,21 @@ export function feeControl(c, onChange) {
   return {
     root,
     rate,
+    express: () => express,
     /* New answers from the node. The chosen rate stays where it was if it is still a step;
        otherwise the nearest step below it, and the node's six-block estimate the first time. */
     setOptions(opts) {
       const before = rate();
       o = opts;
       steps = (opts && opts.steps) || [];
+      express = express && before === opts?.rates?.express;
       if (!steps.length) { render(); return; }
       if (before) {
         let best = 0;
         steps.forEach((s, i) => { if (s.rate <= before) best = i; });
         idx = best;
       } else {
-        const normal = steps.findIndex((s) => s.mark === "normal");
+        const normal = steps.findIndex((s) => s.rate === opts.rates.normal);
         idx = normal >= 0 ? normal : 0;
       }
       // One word per step; estimates that fall on one step show the fastest. Positioned through
@@ -188,7 +264,7 @@ export function coinControl(c, picked, onChange) {
   function describe(x) {
     if (x.confirmed) return (x.reward ? "Mining payout, block " : "Block ") + int(x.height);
     const chain = x.depth > 1 ? " (" + x.depth + " unconfirmed in a row)" : "";
-    return x.spendable ? "Confirming: your own change" + chain : "Waits for a block: the chain of unconfirmed payments is as long as the network relays" + chain;
+    return x.spendable ? "Pending change available now" + chain : "Unavailable until the node verifies the payment chain and relay limits allow another spend" + chain;
   }
   function render(force) {
     if (force) list._memo = null;

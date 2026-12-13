@@ -101,6 +101,7 @@
 #![forbid(unsafe_code)]
 
 pub mod amount;
+pub mod change;
 pub mod error;
 pub mod express;
 pub mod http;

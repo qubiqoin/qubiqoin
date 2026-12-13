@@ -590,14 +590,22 @@ struct RawTxInput {
     signers: u64,
 }
 
+// Unspent-output listings can omit spent_by. For an unconfirmed payment
+// we need the transaction endpoint to explicitly report a spender or null.
+fn reported_spender<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<Option<Option<String>>, D::Error> {
+    Option::<String>::deserialize(d).map(Some)
+}
+
 #[derive(Deserialize)]
 struct RawOutput {
     index: u32,
     kind: String,
     value: u64,
     address: Option<String>,
-    #[serde(default)]
-    spent_by: Option<String>,
+    #[serde(default, deserialize_with = "reported_spender")]
+    spent_by: Option<Option<String>>,
     name: Option<String>,
     op: Option<String>,
     target: Option<String>,
@@ -771,7 +779,12 @@ fn convert_output(o: RawOutput) -> Result<TxOutputInfo> {
         kind: clean_text(&o.kind),
         value: o.value,
         address: o.address.as_deref().map(clean_text),
-        spent_by: o.spent_by.as_deref().map(hash_from_hex).transpose()?,
+        spent_by: o
+            .spent_by
+            .flatten()
+            .as_deref()
+            .map(hash_from_hex)
+            .transpose()?,
         name: o.name.as_deref().map(clean_text),
         op: o.op.as_deref().map(clean_text),
         target: o.target.as_deref().map(clean_text),
@@ -1237,10 +1250,21 @@ impl NodeClient {
     /// `GET /v1/tx/{txid}`: a transaction of the mempool or the main chain,
     /// decoded by the node.
     pub fn tx(&self, txid: &Hash32) -> Result<Option<TxInfo>> {
+        self.tx_detail(txid, false)
+    }
+
+    pub(crate) fn tx_with_spenders(&self, txid: &Hash32) -> Result<Option<TxInfo>> {
+        self.tx_detail(txid, true)
+    }
+
+    fn tx_detail(&self, txid: &Hash32, require_spenders: bool) -> Result<Option<TxInfo>> {
         let path = format!("v1/tx/{}", hex::encode(txid));
         let Some(r) = self.get_json::<RawTx>(&path, LIMIT_PAGE)? else {
             return Ok(None);
         };
+        if require_spenders && r.outputs.iter().any(|o| o.spent_by.is_none()) {
+            return Err(ClientError::invalid("missing output spender information"));
+        }
         if hash_from_hex(&r.txid)? != *txid {
             return Err(ClientError::invalid("another transaction than asked for"));
         }
@@ -1639,6 +1663,17 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn explicit_null_spender_is_distinct_from_missing_information() {
+        let parse = |row| serde_json::from_value::<RawOutput>(row).unwrap().spent_by;
+        let mut row = serde_json::json!({"index":0, "kind":"pay", "value":80_000});
+        assert_eq!(parse(row.clone()), None);
+        row["spent_by"] = serde_json::Value::Null;
+        assert_eq!(parse(row.clone()), Some(None));
+        row["spent_by"] = "abc".into();
+        assert_eq!(parse(row), Some(Some("abc".into())));
+    }
 
     #[test]
     fn urls_are_checked() {

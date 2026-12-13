@@ -122,6 +122,7 @@ fn mainnet_signs_locally_and_rejects_changed_chain_or_offline_node() {
             }],
             MAINNET,
             1_000,
+            false,
             |_| unreachable!(),
         )
     };
@@ -129,14 +130,19 @@ fn mainnet_signs_locally_and_rejects_changed_chain_or_offline_node() {
     let (mut reorg, _) = make(&mut wallet, Network::Mainnet).unwrap();
     reorg.anchor.hash[0] ^= 1;
     let id = reorg.id.clone();
-    assert!(submit(&mut wallet, reorg, &id, &node, lease, || Ok(())).is_err());
+    assert!(submit(&mut wallet, reorg, &id, &node, lease, |_, _| Ok(())).is_err());
     let (offline, _) = make(&mut wallet, Network::Mainnet).unwrap();
     let id = offline.id.clone();
-    assert!(submit(&mut wallet, offline, &id, &node, lease, || Err(NODE.into())).is_err());
+    assert!(
+        submit(&mut wallet, offline, &id, &node, lease, |_, _| Err(
+            NODE.into()
+        ))
+        .is_err()
+    );
     assert!(node.captured.borrow().is_none());
     let (plan, summary) = make(&mut wallet, Network::Mainnet).unwrap();
     let id = plan.id.clone();
-    let response = submit(&mut wallet, plan, &id, &node, lease, || Ok(())).unwrap();
+    let response = submit(&mut wallet, plan, &id, &node, lease, |_, _| Ok(())).unwrap();
     let mut signed = node.captured.take().unwrap();
     let checked = verifier.dry_run(&signed, &Offline::new([0; 32]), None);
     assert!(checked.is_err());

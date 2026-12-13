@@ -20,15 +20,14 @@ pub fn address_of(network: Network, commitment: &Hash32) -> String {
     Address::new(network, *commitment).encode()
 }
 
-pub fn balance_json(b: &Balance) -> Value {
+pub fn balance_json(b: &Balance, spendable: u64) -> Value {
     json!({
         "available": b.available,
         "immature": b.immature,
         "unconfirmed": b.unconfirmed,
         "unconfirmed_untrusted": b.unconfirmed_untrusted,
-        // What the next payment can spend: the desktop wallet spends the
-        // change of its own unconfirmed transactions.
-        "spendable": b.spendable_with_change(),
+        "spendable": spendable,
+        "eligible_change": spendable.saturating_sub(b.available),
         "names": b.names,
         "contracts": b.locked_in_contracts,
         "watched": b.watched,
@@ -558,7 +557,7 @@ pub fn snapshot(w: &Wallet, reorged: &BTreeMap<String, ReorgNote>) -> Value {
         "height": w.height(),
         "next_height": next,
         "birthday": state.birthday,
-        "balance": balance_json(&w.balance()),
+        "balance": balance_json(&w.balance(), w.spendable_balance()),
         "history": rows,
         "payments": crate::incoming::snapshot(w),
         "receive": {"current": current, "addresses": receive},
@@ -847,12 +846,13 @@ mod tests {
             names: 5,
             watched: 6,
         };
-        let j = balance_json(&b);
+        let j = balance_json(&b, 2);
         assert_eq!(j["available"], 1);
         assert_eq!(j["immature"], 2);
         assert_eq!(j["unconfirmed"], 3);
         assert_eq!(j["unconfirmed_untrusted"], 7);
-        assert_eq!(j["spendable"], 4, "available and the wallet's own change");
+        assert_eq!(j["spendable"], 2);
+        assert_eq!(j["eligible_change"], 1);
         assert_eq!(j["names"], 5);
         assert_eq!(j["total"], 22, "watched coins are not the wallet's");
     }

@@ -3,9 +3,10 @@
 
 use crate::{Args, Lease, Recipient, Result, wallet::Session};
 use qubiqoin_client::{
-    ClientOptions, Mode, NameLevel, NodeOutcome, NodeSource, NodeSourceOptions, SyncStatus,
-    Verification,
+    ClientOptions, Mode, NameLevel, NodeClient, NodeOutcome, NodeSource, NodeSourceOptions,
+    SyncStatus, Verification,
     amount::{format_qbq, parse_qbq},
+    change, express,
 };
 use qubiqoin_core::{
     Hash32, Network,
@@ -21,6 +22,7 @@ use qubiqoin_wallet_core::{
     Wallet, WalletError,
     chain::SourceResult,
     guard::{self, Warning},
+    send::{fee_for, max_pay_outputs},
 };
 use rand_core::{OsRng, RngCore};
 use serde_json::{Value, json};
@@ -41,12 +43,15 @@ const NODE: &str = "Could not verify the chain. Check the node URL, network and 
 const EXPIRED: &str = "Review expired or changed. Review the payment again.";
 const SAVE: &str = "Could not save the encrypted wallet. Check available storage and sync again.";
 const TTL: Duration = Duration::from_secs(120);
+const BATCH_TTL: Duration = Duration::from_secs(20 * 60);
 
 pub(super) struct Review {
     id: String,
     wallet_id: Hash32,
     anchor: ChainTip,
     created: Instant,
+    ttl: Duration,
+    express_rate: Option<u64>,
     invoice_expires: u64,
     node: String,
     plan: Plan,
@@ -55,7 +60,7 @@ pub(super) struct Review {
 
 impl Review {
     fn check(&self, id: &str) -> Result<()> {
-        if self.id != id || self.created.elapsed() >= TTL {
+        if self.id != id || self.created.elapsed() >= self.ttl {
             return Err(EXPIRED.into());
         }
         check_invoice(self.invoice_expires)
@@ -65,6 +70,13 @@ impl Review {
 fn check_invoice(expires: u64) -> Result<()> {
     if expires != 0 && expires <= qubiqoin_core::now() {
         return Err("This invoice has expired. Request a new one.".into());
+    }
+    Ok(())
+}
+
+fn check_express(rate: u64, fee: &qubiqoin_client::FeeInfo) -> Result<()> {
+    if express::rate(fee.six, fee.next, fee.min_relay) != Some(rate) {
+        return Err("The Express fee changed. Review the payment again.".into());
     }
     Ok(())
 }
@@ -266,18 +278,45 @@ fn resolve(source: &NodeSource, name: &str) -> Result<Hash32> {
     Ok(target)
 }
 
+pub(super) fn refresh_change(wallet: &mut Wallet, client: &NodeClient) {
+    let allowed = change::eligible(wallet, client).unwrap_or_default();
+    wallet.set_unconfirmed_change_allowlist(Some(allowed));
+}
+
+fn check_recipients(recipients: &[Recipient]) -> Result<()> {
+    if !(1..=express::MAX_RECIPIENTS).contains(&recipients.len()) {
+        return Err(format!(
+            "Choose between 1 and {} recipients.",
+            express::MAX_RECIPIENTS
+        ));
+    }
+    // Each Q-ID requires a verified online lookup here and again on send.
+    if recipients
+        .iter()
+        .filter(|row| row.address.trim().starts_with('@'))
+        .count()
+        > 32
+    {
+        return Err(
+            "Use full addresses for larger batches. Up to 32 Q-IDs can be verified together."
+                .into(),
+        );
+    }
+    Ok(())
+}
+
 fn review(
     wallet: &mut Wallet,
     recipients: &[Recipient],
     node: &str,
     rate: u64,
+    express: bool,
     resolve_name: impl Fn(&str) -> Result<Hash32>,
 ) -> Result<(Review, Value)> {
-    if !(1..=32).contains(&recipients.len()) {
-        return Err("Choose between 1 and 32 recipients.".into());
-    }
+    check_recipients(recipients)?;
     let mut names = Vec::new();
     let mut warnings = BTreeSet::new();
+    let mut destinations = BTreeSet::new();
     let paid: Vec<&str> = wallet
         .state()
         .paid_addresses
@@ -285,8 +324,8 @@ fn review(
         .map(String::as_str)
         .collect();
     let settings = wallet.settings().guard.clone();
-    let mut outputs = Vec::new();
-    let mut rows = Vec::new();
+    let mut outputs = Vec::with_capacity(recipients.len());
+    let mut rows = Vec::with_capacity(recipients.len());
     let mut sent = 0u64;
     for recipient in recipients {
         let amount =
@@ -339,7 +378,7 @@ fn review(
                 _ => {}
             }
         }
-        if outputs.iter().any(|(c, _)| *c == report.commitment) {
+        if !destinations.insert(report.commitment) {
             return Err(
                 "The same destination appeared twice. Combine its amounts and review again.".into(),
             );
@@ -355,9 +394,25 @@ fn review(
             "Insufficient available QBQ for these payments and their fee.".to_owned()
         }
         WalletError::FeeAboveCeiling { .. } => "The fee exceeds the wallet limit.".to_owned(),
+        WalletError::Invalid(_) => {
+            "Check the batch size and available inputs. Try fewer recipients.".to_owned()
+        }
         _ => "The wallet could not plan this payment.".to_owned(),
     })?;
-    for warning in guard::check_amount(sent, plan.fee, wallet.balance().available, &settings) {
+    let tx = &plan.psqt.tx;
+    if tx.outputs.len() > max_pay_outputs(tx.inputs.len()) {
+        return Err("The transaction is too large. Try fewer recipients.".into());
+    }
+    // Core can add a sub-dust remainder to a regular network fee. Express
+    // is strictly capped at the quoted rate, including that remainder.
+    if express && (rate > express::MAX_RATE || plan.fee > fee_for(plan.size, rate)) {
+        return Err("Change would raise the fee above the Express quote. Adjust the amount or use the standard fee.".into());
+    }
+    let uses_change = tx
+        .inputs
+        .iter()
+        .any(|input| !wallet.state().outputs.contains_key(input));
+    for warning in guard::check_amount(sent, plan.fee, wallet.spendable_balance(), &settings) {
         match warning {
             Warning::HighFee { .. } => {
                 warnings.insert("The fee exceeds 1% of the payment.");
@@ -374,10 +429,17 @@ fn review(
         .map_err(|_| "Secure randomness unavailable.")?;
     let id = hex::encode(token);
     let tip = wallet.state().scan.recent.last().ok_or(NODE)?;
+    let ttl = if recipients.len() > 16 {
+        BATCH_TTL
+    } else {
+        TTL
+    };
     let result = json!({
         "reviewId": id, "recipients": rows, "fee": format_qbq(plan.fee),
         "sent": format_qbq(sent), "debit": format_qbq(sent + plan.fee),
         "bytes": plan.size, "warnings": warnings,
+        "express": express, "feeRate": rate, "usesPendingChange": uses_change,
+        "reviewSeconds": ttl.as_secs(),
     });
     Ok((
         Review {
@@ -389,6 +451,8 @@ fn review(
             },
             node: node.into(),
             created: Instant::now(),
+            ttl,
+            express_rate: express.then_some(rate),
             invoice_expires: 0,
             plan,
             names,
@@ -403,7 +467,7 @@ fn submit(
     id: &str,
     source: &dyn ChainSource,
     lease: Lease<'_>,
-    check_live: impl Fn() -> Result<()>,
+    check_live: impl Fn(&mut Wallet, &[OutPoint]) -> Result<()>,
 ) -> Result<Value> {
     if review.wallet_id != wallet.wallet_id() {
         return Err(EXPIRED.into());
@@ -417,7 +481,13 @@ fn submit(
     if anchor.hash() != review.anchor.hash {
         return Err("The chain changed after the review. Review the payment again.".into());
     }
-    check_live()?;
+    let recheck = |wallet: &mut Wallet, inputs: &[OutPoint]| -> Result<()> {
+        check_live(wallet, inputs)?;
+        wallet
+            .check_change_inputs(inputs)
+            .map_err(|_| "A payment input is no longer available. Sync and review again.".into())
+    };
+    recheck(wallet, &review.plan.psqt.tx.inputs)?;
     lease.check()?;
     review.check(id)?;
     let plan = &mut review.plan;
@@ -435,7 +505,7 @@ fn submit(
     if signed.txid() != txid || signed.size() != plan.size || signed.fee() != plan.fee {
         return Err("The signed transaction differs from the review.".into());
     }
-    check_live()?;
+    recheck(wallet, &signed.tx().inputs)?;
     review.check(id)?;
     deliver(
         wallet,
@@ -500,9 +570,7 @@ pub(super) fn prepare(session: &mut Session, op: &str, args: &Args) -> Result<(N
     }
     if op == "review" {
         check_invoice(args.invoice_expires)?;
-        if !(1..=32).contains(&args.recipients.len()) {
-            return Err("Choose between 1 and 32 recipients.".into());
-        }
+        check_recipients(&args.recipients)?;
     }
     Ok((network, endpoint.clone()))
 }
@@ -550,20 +618,32 @@ pub(super) fn run(
     }
     let height = status.tip.height;
     lease.check()?;
+    let clients = source.clients().map_err(|_| NODE)?;
+    let client = clients.first().ok_or(NODE)?;
+    if matches!(op, "sync" | "review") {
+        refresh_change(wallet, client);
+        session.change_checked = Some(Instant::now());
+        lease.check()?;
+    }
     match op {
         "sync" => Ok(json!({"lightNode": url, "verifiedTip": height})),
         "review" => {
-            let clients = source.clients().map_err(|_| NODE)?;
-            let fee = clients
-                .first()
-                .ok_or(NODE)?
+            let fee = client
                 .fee()
                 .map_err(|_| "Could not obtain a fee estimate.")?;
             wallet.set_node_dust_threshold(fee.dust_threshold.unwrap_or(0));
-            let rate = fee.six.max(fee.min_relay).max(1_000);
-            let (mut plan, mut result) = review(wallet, &args.recipients, &url, rate, |name| {
-                resolve(&source, name)
-            })?;
+            let rate = if args.express {
+                express::rate(fee.six, fee.next, fee.min_relay).ok_or(
+                    "Express is unavailable within its fee limit. Review the standard fee.",
+                )?
+            } else {
+                fee.six.max(fee.min_relay).max(1_000)
+            };
+            let (mut plan, mut result) =
+                review(wallet, &args.recipients, &url, rate, args.express, |name| {
+                    lease.check()?;
+                    resolve(&source, name)
+                })?;
             check_invoice(args.invoice_expires)?;
             plan.invoice_expires = args.invoice_expires;
             result["invoiceExpires"] = json!(args.invoice_expires);
@@ -574,18 +654,48 @@ pub(super) fn run(
         }
         "send" => {
             let plan = approved.ok_or(EXPIRED)?;
+            let express_rate = plan.express_rate;
             for (name, target) in &plan.names {
+                lease.check()?;
+                plan.check(&args.review_id)?;
                 if resolve(&source, name)? != *target {
                     return Err("The Q-ID destination changed. Review again.".into());
                 }
             }
-            submit(wallet, plan, &args.review_id, &source, lease, || {
-                let status = source.status().map_err(|_| NODE)?;
-                if !live_tip(&source, &status)? {
-                    return Err(EXPIRED.into());
-                }
-                Ok(())
-            })
+            let reply = submit(
+                wallet,
+                plan,
+                &args.review_id,
+                &source,
+                lease,
+                |wallet, inputs| {
+                    lease.check()?;
+                    if let Some(rate) = express_rate {
+                        let fee = client
+                            .fee()
+                            .map_err(|_| "Could not recheck the Express fee.")?;
+                        check_express(rate, &fee)?;
+                    }
+                    let status = source.status().map_err(|_| NODE)?;
+                    if !live_tip(&source, &status)? {
+                        return Err(EXPIRED.into());
+                    }
+                    if inputs
+                        .iter()
+                        .any(|input| !wallet.state().outputs.contains_key(input))
+                    {
+                        refresh_change(wallet, client);
+                    }
+                    Ok(())
+                },
+            )?;
+            // A failure after broadcast cannot undo a submitted transaction
+            // and must never turn a successful send into a retry prompt.
+            if reply["submission"] == "accepted" && lease.check().is_ok() {
+                refresh_change(wallet, client);
+                session.change_checked = Some(Instant::now());
+            }
+            Ok(reply)
         }
         _ => Err(crate::INVALID.into()),
     }
@@ -656,7 +766,7 @@ mod tests {
         };
         let address = Address::new(Network::Devnet, [6; 32]).encode();
         let mut build =
-            |rows: &[Recipient]| review(&mut wallet, rows, "", 1000, |_| unreachable!());
+            |rows: &[Recipient]| review(&mut wallet, rows, "", 1000, false, |_| unreachable!());
         assert!(build(&[]).is_err());
         assert!(build(&[recipient("not an address".into(), "1")]).is_err());
         assert!(
@@ -675,6 +785,71 @@ mod tests {
     }
 
     #[test]
+    fn batch_limits_are_checked_before_any_name_resolution() {
+        let mut rows: Vec<_> = (0..=express::MAX_RECIPIENTS)
+            .map(|i| Recipient {
+                address: format!("row{i}"),
+                amount: "0.001".into(),
+            })
+            .collect();
+        assert!(check_recipients(&rows).is_err());
+        rows.pop();
+        assert!(check_recipients(&rows).is_ok());
+        for row in rows.iter_mut().take(33) {
+            row.address.insert(0, '@');
+        }
+        assert!(check_recipients(&rows).is_err());
+        assert!(check_recipients(&rows[1..]).is_ok());
+    }
+
+    #[test]
+    fn changed_or_unavailable_express_quote_requires_another_review() {
+        let mut fee = qubiqoin_client::FeeInfo {
+            min_relay: 1_000,
+            next: 1_000,
+            six: 1_000,
+            day: 1_000,
+            dust_threshold: None,
+        };
+        assert!(check_express(1_250, &fee).is_ok());
+        fee.next = 1_251;
+        assert!(check_express(1_250, &fee).is_err());
+        fee.min_relay = 9_000;
+        assert!(check_express(1_250, &fee).is_err());
+    }
+
+    #[test]
+    fn express_rejects_even_one_qubit_beyond_the_exact_quote() {
+        use qubiqoin_wallet_core::send::{PAY_OUTPUT_BYTES, SINGLE_OWNER_INPUT_BYTES};
+        let mut wallet = test_chain::wallet_with_gap(29, 1);
+        let node = test_chain::TestNode::new();
+        node.mine_n(wallet.mining_address().unwrap().commitment, 9);
+        wallet.sync(&node).unwrap();
+        let rate = 1_250;
+        let fee = fee_for(6 + SINGLE_OWNER_INPUT_BYTES + PAY_OUTPUT_BYTES, rate);
+        let exact = wallet.spendable_balance() - fee;
+        let address = Address::new(wallet.network(), [5; 32]).encode();
+        let mut build = |send, express| {
+            review(
+                &mut wallet,
+                &[Recipient {
+                    address: address.clone(),
+                    amount: format_qbq(send),
+                }],
+                "",
+                rate,
+                express,
+                |_| unreachable!(),
+            )
+        };
+        let (review, _) = build(exact, true).unwrap();
+        assert_eq!(review.plan.fee, fee);
+        assert_eq!(review.express_rate, Some(rate));
+        assert_eq!(build(exact - 1, false).unwrap().0.plan.fee, fee + 1);
+        assert!(matches!(build(exact - 1, true), Err(msg) if msg.contains("Express quote")));
+    }
+
+    #[test]
     fn records_before_network_and_preserves_unknown_submissions() {
         let engine = Engine::default();
         let lease = Lease {
@@ -684,6 +859,8 @@ mod tests {
         let work = tempfile::tempdir().unwrap();
         let path = work.path().join("test.wallet");
         let mut wallet = test_chain::wallet_with_gap(33, 1);
+        wallet.set_unconfirmed_change_allowlist(Some(BTreeSet::new()));
+        wallet.set_spend_unconfirmed_change(true);
         let node = test_chain::TestNode::new();
         node.mine_n(wallet.mining_address().unwrap().commitment, 9);
         wallet.sync(&node).unwrap();
@@ -695,7 +872,7 @@ mod tests {
             amount: "0.01".into(),
         };
         let (mut payment, summary) =
-            review(&mut wallet, &[row], "", 1000, |_| Ok([4; 32])).unwrap();
+            review(&mut wallet, &[row], "", 1000, false, |_| Ok([4; 32])).unwrap();
         assert_eq!(
             summary["recipients"][0]["address"],
             Address::new(Network::Devnet, [4; 32]).encode()
@@ -752,5 +929,40 @@ mod tests {
         assert_eq!(result["submission"], "unknown");
         assert_eq!(load().pending().len(), 1);
         assert_eq!(wallet.balance().available, 0);
+        assert!(wallet.balance().unconfirmed > 0);
+        assert_eq!(wallet.spendable_balance(), 0);
+
+        // A later observation can prove the first transaction was relayed.
+        // If it disappears between signature and broadcast, refuse its child.
+        let input = wallet.unconfirmed_change()[0].coin.outpoint;
+        wallet.set_unconfirmed_change_allowlist(Some(BTreeSet::from([input])));
+        let recipient = Recipient {
+            address: Address::new(Network::Devnet, [9; 32]).encode(),
+            amount: "0.02".into(),
+        };
+        let (child, summary) = review(
+            &mut wallet,
+            &[recipient],
+            "",
+            1_000,
+            false,
+            |_| unreachable!(),
+        )
+        .unwrap();
+        assert_eq!(summary["usesPendingChange"], true);
+        let calls = std::cell::Cell::new(0);
+        let id = child.id.clone();
+        let failure = submit(&mut wallet, child, &id, &node, lease, |wallet, _| {
+            calls.set(calls.get() + 1);
+            if calls.get() == 2 {
+                wallet.set_unconfirmed_change_allowlist(Some(BTreeSet::new()));
+            }
+            Ok(())
+        })
+        .unwrap_err();
+        assert_eq!(calls.get(), 2);
+        assert!(failure.contains("no longer available"));
+        assert_eq!(wallet.spendable_balance(), 0);
+        assert_eq!(load().pending().len(), 1);
     }
 }

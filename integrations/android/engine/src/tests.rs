@@ -225,14 +225,21 @@ fn loopback_devnet_review_sign_and_confirm() {
     assert_eq!(before["poolComplete"], true);
     assert_eq!(before["needsSync"], false);
     assert_eq!(before["incoming"], json!([]));
-    let plan = app("review", json!({"node":node.url(),"recipients":[
-        {"address":recipient,"amount":"0.01"},{"address":second["address"],"amount":"0.00400001"}
-    ]})).unwrap();
-    assert_eq!(plan["sent"], "0.01400001");
+    let plan = app(
+        "review",
+        json!({"node":node.url(),"recipients":[
+            {"address":recipient,"amount":"2"},{"address":second["address"],"amount":"0.00400001"}
+        ]}),
+    )
+    .unwrap();
+    assert_eq!(plan["sent"], "2.00400001");
+    assert_eq!(plan["express"], false);
+    assert_eq!(plan["reviewSeconds"], 120);
+    assert_eq!(plan["usesPendingChange"], false);
     let fee = parse_qbq(plan["fee"].as_str().unwrap()).unwrap();
     assert_eq!(
         parse_qbq(plan["debit"].as_str().unwrap()).unwrap(),
-        1_400_001 + fee
+        200_400_001 + fee
     );
     let send = || {
         app(
@@ -253,13 +260,15 @@ fn loopback_devnet_review_sign_and_confirm() {
     let sent = send().unwrap();
     assert_eq!(sent["submission"], "accepted");
     assert_eq!(sent["history"][0]["status"], "pending");
+    assert_eq!(sent["spendableChange"], sent["pendingChange"]);
+    assert_ne!(sent["spendableChange"], "0.00000000");
     assert!(send().is_err());
     // The sender also owns an explicit receiving output in this exact
     // transaction. That output must not produce an incoming notification.
     assert_eq!(app("watch", config()).unwrap()["incoming"], json!([]));
     let parked = payee("watch", config()).unwrap();
     assert_eq!(parked["poolComplete"], true);
-    assert_eq!(parked["incomingTotal"], "0.01000000");
+    assert_eq!(parked["incomingTotal"], "2.00000000");
     assert_eq!(parked["incoming"][0]["txid"], sent["txid"]);
     assert_eq!(parked["incoming"][0]["status"], "pending");
     assert_eq!(parked["incoming"][0]["outputs"][0]["address"], recipient);
@@ -279,6 +288,12 @@ fn loopback_devnet_review_sign_and_confirm() {
     let reopened = app("unlock", json!({"password":TEST_PASSWORD})).unwrap();
     assert_eq!(reopened["address"], second["address"]);
     assert_eq!(reopened["history"][0]["txid"], sent["txid"]);
+    assert_eq!(reopened["pendingChange"], sent["pendingChange"]);
+    assert_eq!(reopened["spendableChange"], "0.00000000");
+    assert_eq!(
+        app("watch", config()).unwrap()["spendableChange"],
+        sent["pendingChange"]
+    );
     // The miner may already be working on a template from before submission.
     for _ in 0..5 {
         miner.mine(&node, 1);
@@ -292,7 +307,7 @@ fn loopback_devnet_review_sign_and_confirm() {
     assert_eq!(confirmed["history"][0]["txid"], sent["txid"]);
     assert_eq!(confirmed["history"][0]["kind"], "received");
     assert_eq!(confirmed["history"][0]["status"], "confirmed");
-    assert_eq!(confirmed["available"], "0.01000000");
+    assert_eq!(confirmed["available"], "2.00000000");
     let cleared = payee("watch", config()).unwrap();
     assert_eq!(cleared["incoming"], json!([]));
     assert_eq!(cleared["needsSync"], false);
@@ -307,6 +322,103 @@ fn loopback_devnet_review_sign_and_confirm() {
     assert_eq!(payment["outputs"][0]["index"], 1);
     assert_eq!(payment["outputs"][0]["address"], second["address"]);
     assert_eq!(payment["outputs"][0]["amount"], "0.00400001");
+
+    // Spend part of a single coin. Only change from this wallet's own
+    // transaction can possibly fund the next two sends before mining.
+    let approve = |plan: &Value| {
+        payee(
+            "send",
+            json!({"reviewId":plan["reviewId"], "password":TEST_PASSWORD}),
+        )
+        .unwrap()
+    };
+    let small = || {
+        json!({"node":node.url(), "recipients":[
+            {"address":first["address"],"amount":"0.01"}
+        ]})
+    };
+    let parent = approve(&payee("review", small()).unwrap());
+    assert_eq!(parent["submission"], "accepted");
+    assert_eq!(parent["confirmedAvailable"], "0.00000000");
+    assert_eq!(parent["available"], parent["spendableChange"]);
+    assert_eq!(parent["total"], parent["available"]);
+    assert_ne!(parent["available"], "0.00000000");
+    // A failed check must discard the last successful snapshot.
+    assert!(payee("watch", json!({"node":""})).is_err());
+    assert_eq!(
+        payee("status", json!({})).unwrap()["available"],
+        "0.00000000"
+    );
+    assert_eq!(
+        payee("sync", config()).unwrap()["available"],
+        parent["available"]
+    );
+    let mut rows: Vec<_> = (1u32..1_000)
+        .map(|i| {
+            let hash = qubiqoin_crypto::hash::tagged("QBQ/devnet/batch", &i.to_le_bytes());
+            json!({"address":Address::new(Network::Devnet, hash).encode(), "amount":"0.0012"})
+        })
+        .collect();
+    rows.push(json!({"address":second["address"], "amount":"0.0012"}));
+    let batch = json!({"node":node.url(),"express":true,"recipients":rows});
+    let length = serde_json::to_vec(&batch).unwrap().len();
+    assert!(length > request_limit("send") as usize && length < request_limit("review") as usize);
+    let start = std::time::Instant::now();
+    let quote = payee("review", batch).unwrap();
+    eprintln!(
+        "1,000-recipient private devnet review in {:?}, {} bytes at {} qubits/kB.",
+        start.elapsed(),
+        quote["bytes"],
+        quote["feeRate"]
+    );
+    assert_eq!(quote["reviewSeconds"], 1_200);
+    assert_eq!(quote["recipients"].as_array().unwrap().len(), 1_000);
+    assert_eq!(quote["express"], true);
+    assert_eq!(quote["usesPendingChange"], true);
+    let rate = quote["feeRate"].as_u64().unwrap();
+    assert!((1_250..=2_000).contains(&rate));
+    assert_eq!(
+        parse_qbq(quote["fee"].as_str().unwrap()).unwrap(),
+        qubiqoin_wallet_core::send::fee_for(quote["bytes"].as_u64().unwrap() as usize, rate)
+    );
+    let child = approve(&quote);
+    assert_eq!(child["submission"], "accepted");
+    assert_eq!(child["available"], child["spendableChange"]);
+    assert_eq!(child["total"], child["available"]);
+    assert_ne!(child["available"], "0.00000000");
+    let pending = app("watch", config()).unwrap();
+    assert_eq!(pending["poolComplete"], true);
+    assert_eq!(pending["incomingTotal"], "0.01120000");
+    assert!(
+        pending["incoming"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["txid"] == child["txid"] && row["outputs"][0]["index"] == 999)
+    );
+    let grandchild = approve(&payee("review", small()).unwrap());
+    assert_eq!(grandchild["submission"], "accepted");
+    assert_eq!(node.client().mempool().unwrap().count, 3);
+    for _ in 0..5 {
+        miner.mine(&node, 1);
+        if node.client().mempool().unwrap().count == 0 {
+            break;
+        }
+    }
+    assert_eq!(node.client().mempool().unwrap().count, 0);
+    let final_balance = payee("sync", config()).unwrap();
+    assert_eq!(final_balance["pendingChange"], "0.00000000");
+    assert_eq!(final_balance["confirmedAvailable"], grandchild["available"]);
+    assert_eq!(final_balance["total"], grandchild["total"]);
+    let incoming = app("sync", config()).unwrap();
+    assert_eq!(incoming["incoming"], json!([]));
+    assert!(
+        incoming["history"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["txid"] == child["txid"] && row["outputs"][0]["index"] == 999)
+    );
     assert_eq!(miner.stop(), Some(0));
     assert_eq!(node.stop(), Some(0));
 }

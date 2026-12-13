@@ -55,6 +55,7 @@ struct Args {
     name: String,
     review_id: String,
     invoice_expires: u64,
+    express: bool,
     recipients: Vec<Recipient>,
 }
 
@@ -111,6 +112,7 @@ impl Engine {
             // Match against the wallet only after the public requests return.
             // Leave secret material available to the lifecycle lock meanwhile.
             let session = active.as_mut().ok_or(LOCKED)?;
+            session.clear_change();
             let network = session.wallet.network();
             let mut pool = std::mem::take(&mut session.pool);
             *self.slot(lease)? = active;
@@ -120,6 +122,7 @@ impl Engine {
             None
         } else if matches!(op, "sync" | "resolve" | "review" | "send") {
             let session = active.as_mut().ok_or(LOCKED)?;
+            session.clear_change();
             let settings = payments::prepare(session, op, &args);
             args.password.zeroize();
             // Consume an authenticated approval even on a transport failure.
@@ -148,6 +151,16 @@ impl Engine {
 
 static ENGINE: std::sync::LazyLock<Engine> = std::sync::LazyLock::new(Engine::default);
 
+// A thousand full addresses and amounts exceed the usual request budget.
+// No other operation needs a larger input, including the one-use approval.
+fn request_limit(op: &str) -> i32 {
+    if op == "review" {
+        192 * 1024
+    } else {
+        64 * 1024
+    }
+}
+
 // SAFETY: these are unique JNI symbols matching NativeWallet.kt. There are
 // no raw handle dereferences. Java arrays are copied, bounded and then wiped.
 #[unsafe(no_mangle)]
@@ -164,11 +177,11 @@ pub extern "system" fn Java_org_qubiqoin_mobile_NativeWallet_dispatch(
     request: JByteArray,
 ) -> jbyteArray {
     let result = catch_unwind(AssertUnwindSafe(|| -> Result<Value> {
-        if env.get_array_length(&request).map_err(|_| INVALID)? > 64 * 1024 {
+        let operation: String = env.get_string(&op).map_err(|_| INVALID)?.into();
+        if env.get_array_length(&request).map_err(|_| INVALID)? > request_limit(&operation) {
             return Err(INVALID.into());
         }
         let path: String = env.get_string(&root).map_err(|_| INVALID)?.into();
-        let operation: String = env.get_string(&op).map_err(|_| INVALID)?.into();
         let input = Zeroizing::new(env.convert_byte_array(&request).map_err(|_| INVALID)?);
         env.set_byte_array_region(&request, 0, &vec![0; input.len()])
             .map_err(|_| INVALID)?;

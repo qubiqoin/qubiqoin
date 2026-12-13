@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="docs/releases/1.2.1.md"><img alt="Wallet 1.2.1" src="https://img.shields.io/badge/wallet-1.2.1-077e78?style=flat-square"></a>
+  <a href="docs/releases/1.2.2.md"><img alt="Wallet 1.2.2" src="https://img.shields.io/badge/wallet-1.2.2-077e78?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-096c75?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-0b1222?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -27,7 +27,7 @@
 
 **Post-quantum money. Built on qubits.**
 
-[Signed downloads](https://qubiqoin.org/download/) · [Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.1/QUBIQOIN-1.2.1-android.apk) · [Verify Android](integrations/android/README.md) · [Chrome](https://qubiqoin.org/chrome/) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Developer Center](https://qubiqoin.org/developers/)
+[Signed downloads](https://qubiqoin.org/download/) · [Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.2/QUBIQOIN-1.2.2-android.apk) · [Verify Android](integrations/android/README.md) · [Chrome](https://qubiqoin.org/chrome/) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Developer Center](https://qubiqoin.org/developers/)
 
 **QUBIQOIN (QBQ) is a mineable, transparent, post-quantum cryptocurrency with
 its own network, the QUBIQOIN Network.** Every spend must carry two
@@ -43,9 +43,13 @@ ledger is public: amounts and addresses are visible to everyone.
 > **Status: mainnet launched on 2026-12-05 16:42 UTC.** Genesis block `35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d`, anchored to Bitcoin block 978903 (`00000000000000000000f64a8cb7cd7e138008a84e5fcaa2dfbbe04d28d3526c`). Release [v1.0.0](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.0.0). Release key fingerprint `1de4acaa6d0d2c0021239f66c3c65b699470834459faf6b05b3ed4a7e5040009`, root key fingerprint `ac231b944eeeb45f7aa67b7f74c8b4c94fa7fd97b5f4dde700950d025fc06f94`.
 > QUBIQOIN is **internally reviewed, not independently audited**.
 
-## Wallet 1.2.1
+## Wallet 1.2.2
 
-One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.2.1.md) before moving funds.
+**Sending again before the first block.** Spend verified change from your own payments on Windows and Android. A standard 5 QBQ payment from one 10 QBQ coin leaves 4.99962756 QBQ at an example fee of 0.00037244 QBQ. The wallet checks that the original payment is still in the node’s pool before allowing another spend.
+
+[Q-Express](docs/q-express.md) offers an optional higher fee for priority. **Q-Split** can pay up to 1,000 distinct recipients with a single transaction and fee. Both use ordinary QBQ signatures and consensus. Confirmation time depends on miners. Check the exact fee and recipients before signing.
+
+One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.2.2.md) before moving funds.
 
 [Windows guide](docs/wallet-guide.md) · [Full or Light DNA](docs/light-wallet.md) · [Payment tools](docs/payment-tools.md) · [Release verification](https://qubiqoin.org/docs/releases/verify-a-download/)
 
@@ -56,6 +60,7 @@ One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this
 <p align="center">
   <img src="integrations/android/screenshots/android-home.png" width="24%" alt="Android light wallet after mainnet sync with an empty account">
   <img src="integrations/android/screenshots/android-payments.png" width="24%" alt="Android payment requests and recipient tools">
+  <img src="integrations/android/screenshots/android-network.png" width="24%" alt="Android network globe and country breakdown">
   <img src="integrations/android/screenshots/android-more.png" width="24%" alt="Android wallet tools and settings">
 </p>
 
@@ -63,7 +68,9 @@ One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this
 
 Use **Q-Pay** for an invoice, **Q-Verify** to match incoming payments, **Q-Split** to pay several recipients and **Q-Alert** for notifications. Windows and Android display pending incoming QBQ separately from the spendable balance. A pending transfer can disappear. Check confirmations in History. [Q-Vault, Q-Inheritance and Q-Escrow](docs/payments-contracts.md) use a synchronized desktop Full DNA. Back up each contract descriptor and signing wallet before funding on either network.
 
-![Wallet overview on a private test network](docs/images/wallet-overview.png)
+![Wallet showing the last confirmed receipt on a private test network](docs/images/wallet-overview.png)
+
+[View the matching History entry](docs/images/wallet-history.png) · [Android bulk payments](integrations/android/screenshots/android-batch.png) · [Fee and change examples](docs/q-express.md)
 
 **Updating Windows?** Open **Settings → Updates → Check now**. A Setup installation verifies the signed mainnet manifest and installer before updating while idle. Portable installations require a manual update. The [Chrome wallet](https://qubiqoin.org/chrome/) has its own checksum. Keep your wallet backup offline. An update never asks for recovery words.
 
@@ -120,7 +127,7 @@ The seller may collect BTC on the first day. The buyer cannot claim QBQ until **
 
 ## Contents
 
-- [Wallet 1.2.1](#wallet-121)
+- [Wallet 1.2.2](#wallet-122)
 - [Illustrated guides](#illustrated-guides)
 
 - [What is in this repository](#what-is-in-this-repository)

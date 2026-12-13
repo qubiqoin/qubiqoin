@@ -19,6 +19,8 @@ Each input spends a previous output. The wallet must supply the required signatu
 
 Start with automatic selection. Use coin control if you need particular outputs. Check the number of inputs, size and fee again after each change. A fee rate determines what you pay for the transaction’s size. A fee ceiling limits the total fee you are willing to accept. If a transaction exceeds the ceiling, inspect the size, selected outputs and rate before changing that limit.
 
+Use Standard for the normal estimate. Optional [Q-Express]({{repo}}/blob/main/docs/q-express.md) raises the fee rate for a chance of earlier inclusion. Confirmation time still depends on miners. For several recipients, **Q-Split** combines up to 1,000 payments in one public transaction. Compare every output and the total fee before signing.
+
 ## Reconcile a worked payment
 
 Suppose the wallet selects one spendable output worth 3.00000000 QBQ. The recipient requested 2.50000000 QBQ. For this example the review shows a network fee of 0.00040000 QBQ. Your actual fee comes from your transaction.
@@ -31,6 +33,8 @@ Suppose the wallet selects one spendable output worth 3.00000000 QBQ. The recipi
 | Change | 0.49960000 | A new output returns to your wallet. |
 
 Your wallet pays **2.50040000 QBQ** including the fee. Check the arithmetic by adding the payment, fee and change. Together they equal the original 3.00000000 QBQ. The change output explains why the sum of the transaction’s inputs exceeds the amount you paid.
+
+If the wallet verifies the earlier payment in your node’s pool, it may offer the change for another send. The recipient still needs a confirmation to spend the incoming payment. The [wallet handbook]({{doc:wallet-handbook}}) explains the limit of eight linked pending transactions.
 
 ## Review and sign
 

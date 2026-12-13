@@ -570,7 +570,23 @@ fn wallets_json(app: &App) -> (Vec<Value>, Option<String>, Value) {
 
 pub fn state_json(app: &App) -> Value {
     let (wallets, active, totals) = wallets_json(app);
-    let snapshot = app.snapshot.lock().clone();
+    let mut snapshot = app.snapshot.lock().clone();
+    let chain = chain_json(app);
+    let sync_error = app.sync_error.lock().clone();
+    // A previous observation of a parent expires when the source goes
+    // away. Keep its value in the wallet, never in the next payment.
+    if (chain["stage"] != "ready" || sync_error.is_some())
+        && let Some(w) = &mut snapshot
+    {
+        let balance = &mut w["balance"];
+        balance["spendable"] = balance["available"].clone();
+        balance["eligible_change"] = json!(0);
+        if let Some(coins) = w["coins"].as_array_mut() {
+            for coin in coins.iter_mut().filter(|c| c["confirmed"] == false) {
+                coin["spendable"] = json!(false);
+            }
+        }
+    }
     let unlocked = snapshot.is_some();
     let params = app.network.params();
     let update_state = app.update.lock().clone();
@@ -599,6 +615,7 @@ pub fn state_json(app: &App) -> Value {
             "fixture": app.opts.fixture,
             "headless": app.opts.headless,
             "has_public_explorer": app.network == qubiqoin_core::Network::Mainnet && app.launched,
+            "explorer_base": "https://qubiqoin.com/explorer/#/",
             "data_dir": crate::settings::shown_path(&app.dir, crate::settings::home_dir().as_deref()),
             "address_prefix": params.address_hrp,
             "signature_profile": "PQ-DUAL-v1",
@@ -608,7 +625,7 @@ pub fn state_json(app: &App) -> Value {
         "active": active,
         "unlocked": unlocked,
         "wallet": snapshot,
-        "chain": chain_json(app),
+        "chain": chain,
         "miner": app.miner.view(),
         "miner_account": app.miner_account.lock().clone(),
         "signing": app.signing.view(),
@@ -616,7 +633,7 @@ pub fn state_json(app: &App) -> Value {
         "qid_jobs": jobs,
         "update": {"state": update_state, "screen": screen},
         "settings": settings_json(app),
-        "sync_error": app.sync_error.lock().clone(),
+        "sync_error": sync_error,
         "locks_in_secs": app.locks_in(),
     })
 }
@@ -1571,6 +1588,8 @@ async fn send_options(State(app): S, Query(q): Query<RateQ>) -> Response {
 #[derive(Deserialize)]
 struct PlanReq {
     #[serde(default)]
+    express: bool,
+    #[serde(default)]
     invoice_expires: Option<u64>,
     recipient: String,
     #[serde(default)]
@@ -1585,6 +1604,8 @@ struct PlanReq {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SplitReq {
+    #[serde(default)]
+    express: bool,
     wallet: String,
     recipients: Vec<spend::SplitRow>,
     fee_rate: u64,
@@ -1597,14 +1618,14 @@ async fn split_plan(State(app): S, Json(r): Json<SplitReq>) -> Response {
                 "Finish the current review and check the active wallet.",
             ));
         }
-        let pending = spend::plan_split(
-            a,
-            session,
-            source.ok_or_else(|| b400("No node"))?,
-            &r.recipients,
-            r.fee_rate,
-        )
-        .map_err(b400)?;
+        let source = source.ok_or_else(|| b400("No node"))?;
+        if r.express {
+            spend::check_express(source, r.fee_rate).map_err(b400)?;
+        }
+        let mut pending =
+            spend::plan_split(a, session, source, &r.recipients, r.fee_rate).map_err(b400)?;
+        pending.summary["express"] = json!(r.express);
+        pending.summary["fee_rate"] = json!(r.fee_rate);
         let summary = pending.summary.clone();
         *a.plan.lock() = Some(pending);
         a.signing.reset();
@@ -1642,7 +1663,12 @@ async fn send_plan(State(app): S, Json(r): Json<PlanReq>) -> Response {
         {
             return Err(b400("This invoice has expired."));
         }
+        if r.express {
+            spend::check_express(source, r.fee_rate).map_err(b400)?;
+        }
         let mut pending = spend::plan_payment(a, session, source, &req).map_err(b400)?;
+        pending.summary["express"] = json!(r.express);
+        pending.summary["fee_rate"] = json!(r.fee_rate);
         if let Some(end) = r.invoice_expires {
             pending.summary["invoice_expires"] = json!(end);
         }
@@ -2617,7 +2643,10 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/send/options", get(send_options))
         .route("/api/send/check", post(send_check))
         .route("/api/send/plan", post(send_plan))
-        .route("/api/send/split", post(split_plan))
+        .route(
+            "/api/send/split",
+            post(split_plan).layer(DefaultBodyLimit::max(256 * 1024)),
+        )
         .route("/api/send/execute", post(send_execute))
         .route("/api/send/cancel", post(send_cancel))
         .route("/api/send/discard", post(send_discard))

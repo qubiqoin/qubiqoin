@@ -62,8 +62,9 @@ pub struct Balance {
     /// yet (and payments to itself): outputs of unconfirmed transactions
     /// whose every input was a coin of this wallet or such change. Counted
     /// once: change that a later unconfirmed transaction of the wallet
-    /// spends is not counted again. A wallet that spends unconfirmed change
-    /// ([`Wallet::set_spend_unconfirmed_change`]) can spend it now.
+    /// spends is not counted again. Pending parents may have left the pool,
+    /// reached the relay depth limit or be reserved. Use
+    /// [`Wallet::spendable_balance`] for payment planning.
     pub unconfirmed: u64,
     /// Outputs to this wallet in its unconfirmed transactions that others
     /// funded in part (a PSQT signed together): not spendable before a
@@ -90,8 +91,9 @@ impl Balance {
             .saturating_add(self.names)
     }
 
-    /// What the next payment can spend when unconfirmed change may be
-    /// spent: the confirmed coins and the wallet's own unconfirmed change.
+    /// Confirmed coins plus all locally funded unconfirmed change, even
+    /// when it cannot be spent yet. For a payment use
+    /// [`Wallet::spendable_balance`] instead.
     pub fn spendable_with_change(&self) -> u64 {
         self.available.saturating_add(self.unconfirmed)
     }
@@ -134,6 +136,9 @@ pub(crate) struct PendingNode {
     /// Every input is a coin of the wallet's keys, confirmed or change of
     /// another trusted transaction of the wallet.
     pub trusted: bool,
+    /// Competes with another live branch, or descends from one. Neither
+    /// branch can be counted as a balance until the conflict is resolved.
+    ambiguous: bool,
 }
 
 /// Something the user should know about the state of the wallet.
@@ -377,6 +382,9 @@ pub struct Wallet {
     /// Whether new transactions may spend the wallet's own unconfirmed
     /// change. Not stored in the file; off until the program says so.
     pub(crate) spend_unconfirmed_change: bool,
+    /// Additional client-side evidence about unconfirmed outputs. Never
+    /// persist the current view of a node's transaction pool.
+    unconfirmed_change_allowlist: Option<BTreeSet<OutPoint>>,
     /// The smallest PAY output the wallet's node says it relays (zero: it
     /// did not say). Not stored in the file.
     pub(crate) node_dust_threshold: u64,
@@ -480,6 +488,7 @@ impl Wallet {
             key_ids: HashMap::new(),
             watched: Vec::new(),
             spend_unconfirmed_change: false,
+            unconfirmed_change_allowlist: None,
             node_dust_threshold: 0,
         };
         w.rebuild_index();
@@ -499,6 +508,32 @@ impl Wallet {
 
     pub fn spends_unconfirmed_change(&self) -> bool {
         self.spend_unconfirmed_change
+    }
+
+    /// Narrow the pending change available to new payments to outputs
+    /// whose parents the client has checked. An empty set blocks all
+    /// pending change, including newly submitted transactions until the
+    /// client observes them. `None` removes this extra filter. Neither
+    /// setting enables change spending or grants trust to an external coin.
+    ///
+    /// Clients using this policy should start with an empty set, refresh
+    /// after syncing and before use, and install an empty set on failure.
+    /// Existing transaction verification and rebroadcast are unaffected.
+    pub fn set_unconfirmed_change_allowlist(&mut self, allowed: Option<BTreeSet<OutPoint>>) {
+        self.unconfirmed_change_allowlist = allowed;
+    }
+
+    /// The current in-memory filter, before wallet ownership and depth checks.
+    pub fn unconfirmed_change_allowlist(&self) -> Option<&BTreeSet<OutPoint>> {
+        self.unconfirmed_change_allowlist.as_ref()
+    }
+
+    /// After rollback an old output may become pending again, without its
+    /// parent returning to the client's node. Keep the filter enabled.
+    pub(crate) fn clear_change_evidence(&mut self) {
+        if let Some(allowed) = &mut self.unconfirmed_change_allowlist {
+            allowed.clear();
+        }
     }
 
     /// The smallest payment output the wallet's node says it relays (the
@@ -1237,6 +1272,16 @@ impl Wallet {
             .filter(|p| p.status == PendingStatus::Broadcast)
             .map(|p| (p.txid, p))
             .collect();
+        // A replaced payment may win in a block which is then disconnected.
+        // Both alternatives can now be marked Broadcast. Keep their inputs
+        // reserved, and never credit two payouts backed by the same coin.
+        let mut seen = HashSet::new();
+        let mut contested = HashSet::new();
+        for input in live.values().flat_map(|p| &p.tx.inputs) {
+            if !seen.insert(*input) {
+                contested.insert(*input);
+            }
+        }
         let mut graph: HashMap<Hash32, PendingNode> = HashMap::with_capacity(live.len());
         loop {
             let before = graph.len();
@@ -1252,11 +1297,14 @@ impl Wallet {
                     continue;
                 }
                 let mut depth = 1usize;
-                let mut trusted = true;
+                let mut trusted = !p.tx.inputs.is_empty();
+                let mut ambiguous = false;
                 for i in &p.tx.inputs {
+                    ambiguous |= contested.contains(i);
                     match (live.get(&i.txid), graph.get(&i.txid)) {
                         (Some(parent), Some(node)) => {
                             depth = depth.max(node.depth.saturating_add(1));
+                            ambiguous |= node.ambiguous;
                             let own_change = matches!(
                                 parent.tx.outputs.get(i.index as usize),
                                 Some(TxOut::Pay { commitment, .. })
@@ -1266,12 +1314,21 @@ impl Wallet {
                         }
                         _ => {
                             trusted &= self.state.outputs.get(i).is_some_and(|o| {
-                                o.spent.is_none() && matches!(o.owner, Owner::Key(_))
+                                o.spent.is_none()
+                                    && self.is_mature(o)
+                                    && matches!(o.owner, Owner::Key(_))
                             });
                         }
                     }
                 }
-                graph.insert(p.txid, PendingNode { depth, trusted });
+                graph.insert(
+                    p.txid,
+                    PendingNode {
+                        depth,
+                        trusted: trusted && !ambiguous,
+                        ambiguous,
+                    },
+                );
             }
             if graph.len() == before {
                 break;
@@ -1371,7 +1428,7 @@ impl Wallet {
         }
         let graph = self.pending_graph();
         for p in &self.state.pending {
-            if !graph.contains_key(&p.txid) {
+            if graph.get(&p.txid).is_none_or(|node| node.ambiguous) {
                 continue;
             }
             for (i, o) in p.tx.outputs.iter().enumerate() {
@@ -1415,7 +1472,7 @@ impl Wallet {
         }
         let graph = self.pending_graph();
         for p in &self.state.pending {
-            let Some(node) = graph.get(&p.txid) else {
+            let Some(node) = graph.get(&p.txid).filter(|node| !node.ambiguous) else {
                 continue;
             };
             for (i, out) in p.tx.outputs.iter().enumerate() {
@@ -1464,7 +1521,8 @@ impl Wallet {
     /// The unconfirmed change a new transaction may spend: what
     /// [`Wallet::unconfirmed_change`] lists, not reserved by a stored PSQT,
     /// and less than [`MAX_UNCONFIRMED_CHAIN`] deep, so that a transaction
-    /// spending it is still relayed. Empty unless
+    /// spending it is still relayed, and allowed by the optional client
+    /// filter. Empty unless
     /// [`Wallet::set_spend_unconfirmed_change`] is on.
     pub fn spendable_unconfirmed_change(&self) -> Vec<UnconfirmedCoin> {
         if !self.spend_unconfirmed_change {
@@ -1473,8 +1531,58 @@ impl Wallet {
         let reserved = self.reserved();
         self.unconfirmed_change()
             .into_iter()
-            .filter(|c| c.depth < MAX_UNCONFIRMED_CHAIN && !reserved.contains(&c.coin.outpoint))
+            .filter(|c| {
+                c.depth < MAX_UNCONFIRMED_CHAIN
+                    && !reserved.contains(&c.coin.outpoint)
+                    && self
+                        .unconfirmed_change_allowlist
+                        .as_ref()
+                        .is_none_or(|allowed| allowed.contains(&c.coin.outpoint))
+            })
             .collect()
+    }
+
+    /// Total value eligible for ordinary payments, before network fees,
+    /// input costs and transaction size limits. Excludes active PSQT
+    /// reservations and applies the same change policy as coin selection.
+    pub fn spendable_balance(&self) -> u64 {
+        self.spendable_coins()
+            .into_iter()
+            .map(|c| c.output.value())
+            .chain(
+                self.spendable_unconfirmed_change()
+                    .into_iter()
+                    .map(|c| c.coin.output.value()),
+            )
+            .fold(0, u64::saturating_add)
+    }
+
+    /// Recheck a new ordinary payment against the current coin selection
+    /// rules before signing and again before committing it. A parent that
+    /// confirmed in the meantime is accepted as a confirmed coin. A lost
+    /// parent, a reservation or a conflict invalidates the review.
+    ///
+    /// This is for fresh single-owner sends, not replacements, contract
+    /// spends, saved PSQTs or historical transaction validation.
+    pub fn check_change_inputs(&self, inputs: &[OutPoint]) -> Result<()> {
+        let mut remaining: HashSet<_> = inputs.iter().copied().collect();
+        if remaining.is_empty() || remaining.len() != inputs.len() {
+            return invalid("a payment needs distinct inputs");
+        }
+        for coin in self.spendable_coins() {
+            remaining.remove(&coin.outpoint);
+        }
+        if !remaining.is_empty() {
+            for change in self.spendable_unconfirmed_change() {
+                remaining.remove(&change.coin.outpoint);
+            }
+        }
+        if !remaining.is_empty() {
+            return refused(
+                "a payment input is no longer spendable: refresh and review the payment again",
+            );
+        }
+        Ok(())
     }
 
     /// Every coin a new transaction may spend: [`Wallet::spendable_coins`]
@@ -1662,6 +1770,7 @@ impl Wallet {
         }
         let mut gone = self.pending_descendants(txid);
         gone.push(*txid);
+        self.clear_change_evidence();
         self.state
             .pending
             .retain(|p| !(gone.contains(&p.txid) && p.status == PendingStatus::Broadcast));
@@ -2018,6 +2127,11 @@ impl Wallet {
     pub fn commit(&mut self, tx: VerifiedTx) -> Committed {
         let txid = tx.txid;
         let inputs: HashSet<OutPoint> = tx.tx.inputs.iter().copied().collect();
+        if let Some(allowed) = &mut self.unconfirmed_change_allowlist {
+            // Commit precedes submission. Even a resubmission with the
+            // same transaction id needs fresh evidence of acceptance.
+            allowed.retain(|point| point.txid != txid && !inputs.contains(point));
+        }
         let mut replaces = None;
         let mut replaced = Vec::new();
         for p in self.state.pending.iter_mut() {

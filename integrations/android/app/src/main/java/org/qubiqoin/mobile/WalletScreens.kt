@@ -144,6 +144,14 @@ import org.json.JSONObject
         Box(Modifier.weight(1f)){Action("Receive"){a.open("Receive")}}
         Box(Modifier.weight(1f)){Action("Send"){a.open("Send")}}
     }
+    if(w.optString("pendingChange").toBigDecimalOrNull()?.signum()==1)Panel{
+        Head("Your change")
+        Hint(w.optString("confirmedAvailable")+" QBQ from confirmed funds")
+        Text("+"+w.optString("spendableChange")+" QBQ available from change",color=Accent,fontWeight=display)
+        if(w.optString("pendingChange")!=w.optString("spendableChange"))
+            Hint(w.optString("pendingChange")+" QBQ total change. Some is waiting for a node check or a block.")
+        Hint("Available already includes eligible change. A new payment can depend on an earlier one.")
+    }
     Panel {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Head("Incoming");Spacer(Modifier.weight(1f))
@@ -165,6 +173,14 @@ import org.json.JSONObject
             !w.optBoolean("poolComplete") -> "Checking more pending transactions…"
             else -> "No incoming payments waiting for confirmation."
         })
+        w.optJSONArray("history").objects().firstOrNull{
+            it.optString("kind")=="received" && it.optString("status")=="confirmed" &&
+                it.optLong("height",-1) in 0..height
+        }?.let{tx->
+            HorizontalDivider(color=Border)
+            MenuItem("Received +"+tx.getString("amount")+" QBQ",
+                "Last confirmed payment · Block "+tx.getLong("height")){a.open("History")}
+        }
     }
     if(!a.linked && !a.hintDismissed)Panel{
         Head("Use biometrics")
@@ -211,23 +227,6 @@ import org.json.JSONObject
     Panel{
         MenuItem("DNA network","Live nodes and countries"){a.open("Network")}
         MenuItem("Privacy","Read the mobile privacy notice in your browser"){a.browse("https://qubiqoin.org/privacy/#android")}
-    }
-}
-@Composable fun History(a:MainActivity){
-    val rows=a.wallet.timeline()
-    if(rows.isEmpty())Panel{Hint("No recent transactions in your wallet.");Action("Sync wallet"){a.engine("sync")}}
-    for(row in rows)Panel{
-        val incoming=row.optString("kind")=="received"
-        val waiting=row.optLong("height",-1)<0
-        Tag(when{
-            incoming && waiting -> if(a.watchOk)"INCOMING   /   PENDING" else "INCOMING   /   CHECKING"
-            incoming -> "RECEIVED   /   CONFIRMED"
-            else ->row.optString("status").uppercase()
-        })
-        Head((if(incoming)"+" else "")+row.optString("amount")+" QBQ")
-        Hint(if(waiting)"Waiting for a block" else "Block "+row.optLong("height"))
-        Address(row.optString("txid"))
-        Action("Copy transaction ID",false){a.copyPublic(row.optString("txid"))}
     }
 }
 @Composable fun SwitchLine(title:String,checked:Boolean,set:(Boolean)->Unit){
@@ -289,7 +288,7 @@ import org.json.JSONObject
         Head("Advanced")
         Hint(if(a.mainnet)"Mainnet · Devnet is available in Settings before creating a separate test wallet."
              else "Devnet · This test wallet is separate from mainnet.")
-        Hint("QUBIQOIN Mobile · 1.2.1")
+        Hint("QUBIQOIN Mobile · 1.2.2")
         Action("Privacy",false){a.browse("https://qubiqoin.org/privacy/#android")}
     }
 }

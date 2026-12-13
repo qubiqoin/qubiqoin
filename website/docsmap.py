@@ -265,7 +265,7 @@ COLLECTIONS = [
            "The QUBIQOIN command-line wallet from its own help text and a recorded development-network session: create and restore, "
            "addresses, balance, sending, Q-ID names, backup, contracts by descriptor, PSQT and signed messages.",
            "Every command on this page was run; the outputs are what the program printed."),
-         D("wallet-handbook", "/docs/wallet-handbook/", "wallet/handbook.md", "Desktop wallet handbook", "Desktop wallet handbook",
+         D("wallet-handbook", "/docs/wallet-handbook/", "wallet/handbook.md", "Wallet handbook", "Wallet handbook",
            "QUBIQOIN Wallet Handbook",
            "Back up the wallet, check balances, receive, send and mine QBQ. Learn to use Q-ID, Talks, the console, Chrome and Exchange on test networks."),
          D("echange-price", "/docs/wallets/echange-price/", "@repo:docs/spec/echange-price.md", "Exchange reference price", "Exchange reference price",

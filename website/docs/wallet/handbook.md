@@ -1,6 +1,6 @@
-# Desktop wallet handbook
+# Windows and Android wallet handbook
 
-The desktop wallet keeps the keys on your computer. See [what changed in 1.2.1]({{repo}}/blob/main/docs/releases/1.2.1.md). The [signed downloads]({{org}}/download/) page identifies the stable build.
+Windows and Android sign QBQ payments on your device. See [what changed in 1.2.2]({{repo}}/blob/main/docs/releases/1.2.2.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
 
 ## Install and back up
 
@@ -18,7 +18,7 @@ The [native Android wallet]({{org}}/wallet/#android) uses light verification. Bo
 
 ## Android setup and approval
 
-The standalone Android app handles QBQ only. New wallets use mainnet automatically. For testing, choose Devnet in Settings before creating a wallet. Existing wallets keep their network. Keep all 24 recovery tokens offline. Use **Wallet**, **Pay**, **Network** and **More** to navigate. Network shows DNA activity. The new opening screen includes optional welcome and lock sounds.
+The standalone Android app handles QBQ only. New wallets use mainnet automatically. For testing, choose Devnet in Settings before creating a wallet. Existing wallets keep their network. Keep all 24 recovery tokens offline. Use **Wallet**, **Pay**, **Network** and **More** to navigate. The Network globe scales to the phone screen. Use the upper-right theme control to switch between light and dark.
 
 Under **More → Settings → Biometric security**, enable a supported fingerprint or other strong biometric to unlock. New enrollments also enable **Approve payments**. You can switch this off or enable it for an older enrollment. Check every recipient, amount, fee and total before approving with a fresh biometric prompt or your wallet password. Keep the password available. See [Android privacy]({{org}}/privacy/#android).
 
@@ -26,7 +26,9 @@ Under **More → Settings → Biometric security**, enable a supported fingerpri
 
 Check which wallet and network are selected. Switch wallets before copying an address or preparing a payment. Wait for the wallet to finish syncing. DNA is what QUBIQOIN Network calls a node. Full mode checks the chain locally. A remote data source gives you a different level of verification.
 
-While open and unlocked, the Android wallet updates automatically. Both Windows and Android show pending incoming transfers separately from the available balance. A node may miss a payment, and a pending transfer can be replaced or dropped. Mining rewards must mature. Check the transaction ID, amount and confirmations in History. An [explorer]({{com}}/explorer/) lookup sends the transaction ID to the site’s API host.
+While open and unlocked, the Android wallet updates automatically. Both wallets show the last confirmed payment received separately from pending incoming transfers. An incoming payment becomes available after confirmation. A node may miss a transfer, and a pending payment can be replaced or dropped. Mining rewards must mature.
+
+Open **History** to check the amount, ID and confirmations. **Copy ID** copies the identifier. On mainnet you can also copy the explorer link. Neither action opens a website. Choose **Explorer** to open [qubiqoin.com]({{com}}/explorer/) in a browser. The site’s API receives the selected transaction ID or the block height for a mining payout. A pending payment may take time to appear.
 
 ## Receive and share a Q-ID
 
@@ -42,11 +44,31 @@ Paste an address or enter a Q-ID. Check the network and the full resolved addres
 
 Read every warning in the transaction review. Confirm only if you recognise the destination and amount. If broadcasting appears to fail, check History and your node before retrying to avoid paying twice.
 
+## Standard and Q-Express fees
+
+Standard uses the normal fee estimate. **Q-Express** offers a rate 25–100% higher, capped at 10,000 qubits per 1,000 bytes. If the minimum premium would exceed the cap, Express is unavailable. A higher rate may improve priority. It cannot guarantee a confirmation time.
+
+Suppose you send 5 QBQ from one confirmed 10 QBQ coin. With one payment and one change output, the transaction is 37,244 bytes. These examples assume a standard rate of 1,000 qubits per 1,000 bytes and the minimum Express premium.
+
+| Mode | Fee | Change returned to you |
+| --- | ---: | ---: |
+| Standard | 0.00037244 QBQ | 4.99962756 QBQ |
+| Q-Express | 0.00046555 QBQ | 4.99953445 QBQ |
+
+Both modes can reuse your own pending change after the wallet checks the earlier payments with your node. The next payment also needs a fee. A chain can contain up to eight unconfirmed transactions including the new payment. If a parent is missing or the limit is reached, wait for confirmation or use independent confirmed coins. See [Q-Express v1]({{repo}}/blob/main/docs/q-express.md) for the rate calculation and test results.
+
+## Pay several recipients with Q-Split
+
+1. Open **Q-Split**. Enter 2–16 recipients individually or paste a bulk list of up to 1,000 distinct destinations. Use one `address, amount` pair per line. Android allows up to 32 Q-ID names per batch.
+2. Enter each amount or use **Divide equally** for a shared total in the individual form. Check every resolved address and amount. The network fee is added separately.
+3. Choose Standard or Q-Express and review the final total. One input, 1,000 recipients and change cost 0.00078203 QBQ at the example standard rate. More inputs increase the fee and may require a smaller batch.
+4. Approve the batch once. Look for one transaction ID in History. Every recipient has a separate output. Anyone can see all outputs together and they confirm in the same block.
+
 ## Request and verify payments
 
 Open **Payments** on Windows or **Pay** on Android. **Q-Pay** creates an invoice with a dedicated address, amount and expiry. An expired request can still receive a transfer sent directly to the address.
 
-Use **Q-Verify** to compare the requested amount with confirmed payments. **Q-Alert** can report activity before confirmation. A pending transaction can disappear. For several recipients, use **Q-Split** and check each resolved address and amount. All recipients appear in one public transaction.
+Use **Q-Verify** to compare the requested amount with confirmed payments. **Q-Alert** can report activity before confirmation. A pending transaction can disappear.
 
 The [desktop payment guide]({{repo}}/blob/main/docs/payment-tools.md) covers partial payments and expiry. [Q-Vault, Q-Inheritance and Q-Escrow]({{repo}}/blob/main/docs/payments-contracts.md) require a synchronized local desktop Full DNA on either network. Try the full recovery path on devnet before using real QBQ. Keep separate backups of contract descriptors.
 
@@ -58,7 +80,7 @@ The [network map]({{com}}/network/) shows country totals when an observer provid
 
 ## Bitcoin
 
-**Recovering a Bitcoin address from Android 1.2.0?** Android 1.2.1 removes the Bitcoin screen. It leaves the recovery phrase and funds unchanged. Restore your original 24 QUBIQOIN tokens in a verified Windows mainnet wallet. Open **Bitcoin → Add Bitcoin** and compare the full address with the old receiving address. Stop if they differ. No transfer from the phone is needed. Never enter recovery words on a website.
+**Recovering a Bitcoin address from Android 1.2.0?** The Bitcoin screen was removed in 1.2.1. The recovery phrase and funds are unchanged. Restore your original 24 QUBIQOIN tokens in a verified Windows mainnet wallet. Open **Bitcoin → Add Bitcoin** and compare the full address with the old receiving address. Stop if they differ. No transfer from the phone is needed. Never enter recovery words on a website.
 
 Choose **Bitcoin → Add Bitcoin** in a backed-up mainnet wallet. Compare the entire address before using the QR code. The built-in account reuses one address. Balance checks and payments share this address and your IP with Blockstream. Review the exact amount, address and fee before approving. The separate Bitcoin Core option requires its own backup. See [Bitcoin and recovery]({{doc:visual-bitcoin}}).
 

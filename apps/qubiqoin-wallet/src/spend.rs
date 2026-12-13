@@ -415,9 +415,60 @@ fn node_dust_threshold(source: &NodeSource) -> Option<u64> {
 /// as dust. When the node cannot be asked, the last answer stays.
 pub fn prepare(session: &mut Session, source: &NodeSource) {
     session.wallet.set_spend_unconfirmed_change(true);
+    refresh_change(session, source);
     if let Some(d) = node_dust_threshold(source) {
         session.wallet.set_node_dust_threshold(d);
     }
+}
+
+/// Never infer a payment can spend its parent's change just because the
+/// wallet still remembers it. Relay evidence can change without a block.
+pub(crate) fn refresh_change(session: &mut Session, source: &NodeSource) {
+    let w = &mut session.wallet;
+    let allowed = if w.pending().is_empty() {
+        Default::default()
+    } else {
+        source
+            .change_client()
+            .and_then(|client| qubiqoin_client::change::eligible(w, &client).ok())
+            .unwrap_or_default()
+    };
+    w.set_unconfirmed_change_allowlist(Some(allowed));
+}
+
+fn recheck_payment(
+    session: &mut Session,
+    source: &NodeSource,
+    pending: &PendingPlan,
+) -> Result<(), Outcome> {
+    if pending.kind == PlanKind::Payment && pending.summary["detail"]["contract"] != true {
+        if pending.summary["review_expires"]
+            .as_u64()
+            .is_some_and(|v| v <= qubiqoin_core::now())
+        {
+            return Err(Outcome::Failed(
+                "The split review expired. Review the list again. Nothing was sent.".into(),
+            ));
+        }
+        if pending.plan.fee > session.wallet.settings().fee_ceiling {
+            return Err(Outcome::Failed(
+                "The fee now exceeds your fee ceiling. Nothing was sent.".into(),
+            ));
+        }
+        if pending.summary["express"] == true {
+            check_express(
+                source,
+                pending.summary["fee_rate"].as_u64().unwrap_or_default(),
+            )
+            .map_err(|e| Outcome::Failed(format!("{e} Nothing was sent.")))?;
+        }
+        refresh_change(session, source);
+        session
+            .wallet
+            .check_change_inputs(&pending.plan.psqt.tx.inputs)
+            .map_err(|e| Outcome::Failed(format!("{} Nothing was sent.", wallet_error(&e))))?;
+    }
+    Ok(())
 }
 
 /// Hands the wallet's unconfirmed transactions to its node again, parents
@@ -563,8 +614,10 @@ pub fn plan_split(
     rows: &[SplitRow],
     rate: u64,
 ) -> Result<PendingPlan, String> {
-    if !(2..=16).contains(&rows.len()) || !(1..=1_000_000).contains(&rate) {
-        return Err("Use 2 to 16 recipients and a valid fee rate.".into());
+    if !(2..=qubiqoin_client::express::MAX_RECIPIENTS).contains(&rows.len())
+        || !(1..=1_000_000).contains(&rate)
+    {
+        return Err("Use 2 to 1,000 recipients and a valid fee rate.".into());
     }
     prepare(session, source);
     let w = &mut session.wallet;
@@ -614,18 +667,18 @@ pub fn plan_split(
         .map_err(|e| wallet_error(&e))?;
     let mut items = Vec::new();
     let mut warnings = Vec::new();
+    let reviewed: std::collections::BTreeSet<_> = plan
+        .psqt
+        .tx
+        .outputs
+        .iter()
+        .filter_map(|o| Some((*o.commitment()?, o.value())))
+        .collect();
     for (addr, value, key) in amounts {
         let check = w
             .check_payment(&addr, value, plan.fee, source)
             .map_err(|e| wallet_error(&e))?;
-        if check.commitment != key
-            || !plan
-                .psqt
-                .tx
-                .outputs
-                .iter()
-                .any(|o| o.commitment() == Some(&key) && o.value() == value)
-        {
+        if check.commitment != key || !reviewed.contains(&(key, value)) {
             return Err("A destination changed during review. Start again.".into());
         }
         items.push(json!({"address":check.address,"name":check.name,"amount":value}));
@@ -634,7 +687,7 @@ pub fn plan_split(
     warnings.extend(qubiqoin_wallet_core::guard::check_amount(
         sent,
         plan.fee,
-        w.balance().available,
+        w.spendable_balance(),
         &w.state().settings.guard,
     ));
     let total = sent.checked_add(plan.fee).ok_or("Invalid total.")?;
@@ -650,6 +703,9 @@ pub fn plan_split(
     let id = new_id();
     s["id"] = json!(id);
     s["needs_acknowledgement"] = json!(true);
+    if rows.len() > 16 {
+        s["review_expires"] = json!(qubiqoin_core::now().saturating_add(20 * 60));
+    }
     Ok(PendingPlan {
         id,
         kind: PlanKind::Payment,
@@ -974,6 +1030,9 @@ pub fn sign_and_send(
             None,
         );
     }
+    if let Err(e) = recheck_payment(session, source, &pending) {
+        return (e, None);
+    }
     // The salt of a name pre-commitment must be on disk before anything
     // leaves the wallet.
     if let Err(e) = session.wallet.save() {
@@ -1116,6 +1175,9 @@ pub fn sign_and_send(
             }
         }
     }
+    if let Err(e) = recheck_payment(session, source, &pending) {
+        return (e, None);
+    }
     if pending.summary["invoice_expires"]
         .as_u64()
         .is_some_and(|end| end <= qubiqoin_core::now())
@@ -1129,6 +1191,7 @@ pub fn sign_and_send(
     let (fee, size) = (tx.fee(), tx.size());
     match session.wallet.broadcast(tx, source) {
         Ok(txid) => {
+            refresh_change(session, source);
             if let Some(rows) = pending.summary["detail"]["split"].as_array() {
                 for name in rows.iter().filter_map(|r| r["name"].as_str()) {
                     session.wallet.note_paid_name(name);
@@ -1168,6 +1231,15 @@ pub fn start(app: &Arc<App>, plan_id: &str, acknowledged: bool) -> Result<(), St
             None => return Err("There is nothing to sign. Review the payment again.".into()),
             Some(p) if p.id != plan_id => {
                 return Err("This review is out of date. Review the payment again.".into());
+            }
+            Some(p)
+                if p.summary["review_expires"]
+                    .as_u64()
+                    .is_some_and(|v| v <= qubiqoin_core::now()) =>
+            {
+                return Err(
+                    "This Q-Split review expired. Discard it and review the list again.".into(),
+                );
             }
             Some(p)
                 if p.summary["invoice_expires"]
@@ -1324,11 +1396,12 @@ pub fn fee_steps(f: &FeeEstimate, pool: &PoolView, max_rate: u64) -> Vec<Value> 
         1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10_000, 12_000, 15_000, 20_000,
         25_000, 30_000, 40_000, 50_000, 60_000, 80_000, 100_000,
     ];
-    let top = max_rate.max(min).max(high);
+    let top = max_rate.max(min);
     let mut rates: Vec<u64> = STEPS_PERMILLE
         .iter()
         .map(|p| min.saturating_mul(*p) / 1000)
         .chain([low, normal, high])
+        .chain(qubiqoin_client::express::rate(f.six, f.next, f.min_relay))
         .filter(|r| *r <= top)
         .collect();
     rates.sort_unstable();
@@ -1351,6 +1424,15 @@ pub fn fee_steps(f: &FeeEstimate, pool: &PoolView, max_rate: u64) -> Vec<Value> 
         .collect()
 }
 
+/// Do not silently reprice a Q-Express request after the user chose a rate.
+pub fn check_express(source: &NodeSource, rate: u64) -> Result<(), String> {
+    let f = source.fee_estimate().map_err(|e| e.to_string())?;
+    if qubiqoin_client::express::rate(f.six, f.next, f.min_relay) != Some(rate) {
+        return Err("Q-Express fees changed. Refresh the fee estimate and review again.".into());
+    }
+    Ok(())
+}
+
 /// The fee rates the node suggests and the wallet's own limits.
 pub fn options(session: &mut Session, source: &NodeSource) -> Result<Value, String> {
     prepare(session, source);
@@ -1368,7 +1450,8 @@ pub fn options(session: &mut Session, source: &NodeSource) -> Result<Value, Stri
     let balance = session.wallet.balance();
     Ok(json!({
         "min_relay": f.min_relay,
-        "rates": {"low": f.day.max(f.min_relay), "normal": f.six.max(f.min_relay), "high": f.next.max(f.min_relay)},
+        "rates": {"low": f.day.max(f.min_relay), "normal": f.six.max(f.min_relay), "high": f.next.max(f.min_relay),
+                  "express": qubiqoin_client::express::rate(f.six, f.next, f.min_relay).filter(|r| *r <= max_rate)},
         "typical_size": single,
         "typical_fee": {
             "low": qubiqoin_wallet_core::send::fee_for(single, f.day.max(f.min_relay)),
@@ -1388,7 +1471,7 @@ pub fn options(session: &mut Session, source: &NodeSource) -> Result<Value, Stri
         "dust_floor": session.wallet.dust_threshold(1),
         "available": balance.available,
         "unconfirmed": balance.unconfirmed,
-        "spendable": balance.spendable_with_change(),
+        "spendable": session.wallet.spendable_balance(),
     }))
 }
 
@@ -1530,6 +1613,16 @@ mod tests {
             six: 1_000,
             day: 1_000,
         }
+    }
+
+    #[test]
+    fn express_quote_is_a_slider_step_only_within_the_total_fee_limit() {
+        let mut f = estimate();
+        f.next = 1_791;
+        let steps = fee_steps(&f, &PoolView::default(), 1_800);
+        assert!(steps.iter().any(|s| s["rate"] == 1_791));
+        let lower = fee_steps(&f, &PoolView::default(), 1_500);
+        assert!(lower.iter().all(|s| s["rate"].as_u64().unwrap() <= 1_500));
     }
 
     #[test]

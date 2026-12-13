@@ -17,7 +17,7 @@ class WalletDeviceTest {
     private fun sample(file:String) {
         compose.waitForIdle()
         compose.runOnIdle {
-            check(a.ready && a.wallet.optString("total")=="0.00000000" && a.phrase.isBlank() && a.page in setOf("Wallet","Pay","More","Q-Pay"))
+            check(a.ready && a.wallet.optString("total")=="0.00000000" && a.phrase.isBlank() && a.page in setOf("Wallet","Pay","More","Q-Pay","Network","Q-Split"))
             val root=a.window.decorView
             val picture=android.graphics.Bitmap.createBitmap(root.width,root.height,android.graphics.Bitmap.Config.ARGB_8888)
             root.draw(android.graphics.Canvas(picture))
@@ -70,6 +70,20 @@ class WalletDeviceTest {
         compose.onNodeWithText("Incoming").assertExists()
         compose.onNodeWithText("Bitcoin",substring=true).assertDoesNotExist()
         sample("home")
+        val wasDark=a.dark
+        compose.onNodeWithContentDescription(if(wasDark)"Switch to light theme" else "Switch to dark theme").performClick()
+        compose.waitUntil(5000){a.dark!=wasDark}
+        compose.onNodeWithContentDescription(if(!wasDark)"Switch to light theme" else "Switch to dark theme").performClick()
+        compose.waitUntil(5000){a.dark==wasDark}
+        open("Q-Split")
+        compose.onNodeWithText("Paste a batch").assertExists()
+        compose.onNodeWithText("Q-Express").assertExists()
+        sample("batch")
+        if(useMainnet){
+            open("Network")
+            compose.waitUntil(32000){compose.onAllNodesWithText("LIVE").fetchSemanticsNodes().isNotEmpty()}
+            sample("network")
+        }
         open("Pay")
         sample("payments")
         open("More")
@@ -88,6 +102,7 @@ class WalletDeviceTest {
         assertNotEquals(first,Invoice.parse(uri,a.network).address)
         compose.runOnIdle { a.scanned=uri; a.open("Send") }
         compose.onNodeWithText("0.01000001 QBQ").assertExists()
+        compose.onNodeWithText("Q-Express").assertExists()
         for(page in listOf("Wallet","More","Q-ID","Receive","Settings","Q-Verify","Q-Split","History","Network")){
             open(page)
             check(a.ready)

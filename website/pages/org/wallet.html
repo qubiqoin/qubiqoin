@@ -4,9 +4,9 @@
     <div class="wl-hero">
       <header class="wl-hero-copy">
         <p class="eyebrow">{{ic:wallet}}QUBIQOIN Wallet</p>
-        <h1 class="t-h1" id="wl-h1">Your QBQ wallet on Windows</h1>
-        <p class="t-lead">Keep your keys on your computer, check the chain with your own DNA and mine with a CPU or GPU. Every payment uses both ML-DSA-87 and SLH-DSA-SHAKE-256s signatures.</p>
-        <p class="t-small muted">DNA is what QUBIQOIN Network calls a node. The wallet runs a full one by default.</p>
+        <h1 class="t-h1" id="wl-h1">Your QBQ wallet on Windows and Android</h1>
+        <p class="t-lead">Keep your keys on your computer or phone. Send a single payment or <a href="#payments">pay up to 1,000 recipients</a> together. Every payment uses both ML-DSA-87 and SLH-DSA-SHAKE-256s signatures.</p>
+        <p class="t-small muted">DNA is what QUBIQOIN Network calls a node. Windows runs a Full DNA by default and includes a CPU and GPU miner. The <a href="#android">Android wallet</a> uses light verification.</p>
         <div class="btn-row wl-cta">{{wallet_cta}}</div>
         <p class="wl-release">{{wallet_release}}</p>
         <div class="btn-row"><a class="more" href="/docs/wallet-handbook/">Wallet handbook{{ic:arrow}}</a><a class="more" href="/docs/visual-guides/">Illustrated guides{{ic:arrow}}</a><a class="more" href="/chrome/">Chrome wallet{{ic:arrow}}</a><a class="more" href="{{com}}/echange/">Exchange on test networks{{ic:arrow}}</a></div>
@@ -104,7 +104,7 @@
       </figure>
       <figure class="shot">
         <img src="/s/img/wallet-history-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Wallet payment and mining history with amounts and confirmation status.">
-        <figcaption class="t-caption"><b>History.</b> Pending and confirmed payments and mining payouts, with confirmations and block. A click opens the inputs and outputs of a transaction, read from the wallet's own DNA.</figcaption>
+        <figcaption class="t-caption"><b>History.</b> Check payments, mining payouts and confirmations. Copy an ID or mainnet link, or choose to open the public explorer.</figcaption>
       </figure>
       <figure class="shot">
         <img src="/s/img/wallet-qid-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Q-ID name lookup and the wallet’s list of names.">
@@ -404,16 +404,36 @@ sha256sum -c SHA256SUMS
     </div>
     <p class="t-small wl-note">When free disk space falls below 5 GiB, the wallet suggests Light DNA. More: <a href="{{doc:dna}}">DNA types</a>, <a href="{{doc:light}}">what a Light DNA verifies</a>, <a href="{{doc:light-levels}}">verification levels</a>.</p>
   </section>
+  <section class="section" aria-labelledby="payments">
+    <div class="section-head">
+      <p class="eyebrow">{{ic:wallet}}Windows and Android · 1.2.2</p>
+      <h2 class="t-h2" id="payments">Send again or pay several people at once</h2>
+      <p>After a payment, the wallet can reuse eligible change once it checks the previous transaction with your node. Incoming transfers from other people still need confirmation. The wallet shows pending receipts separately from the last confirmed payment you received.</p>
+    </div>
+    <div class="grid cols-2">
+      <article class="glass pad stack">
+        <h3 class="t-h3">One list, one fee with Q-Split</h3>
+        <p>Enter 2–16 recipients individually or paste a list of up to 1,000 addresses and amounts. Verify every row before signing. The whole batch shares one transaction ID, one fee and one confirmation status. The outputs are public together.</p>
+        <a class="more" href="/docs/wallet-handbook/">Check a batch in the wallet{{ic:arrow}}</a>
+      </article>
+      <article class="glass pad stack">
+        <h3 class="t-h3">Choose Standard or Q-Express</h3>
+        <p>Q-Express offers a higher fee rate for a chance of earlier inclusion. Compare the exact fee and the amount returned as change. The fee cannot guarantee when a miner will confirm the payment. Standard payments can use eligible change too.</p>
+        <a class="more" href="{{repo}}/blob/main/docs/q-express.md">Compare fees and change{{ic:arrow}}</a>
+      </article>
+    </div>
+    <p class="t-small wl-note">In History, copy a transaction ID or its mainnet link. Only the explorer action opens <a href="{{com}}/explorer/">qubiqoin.com</a> and requests the selected transaction or mining payout block. The theme control is in the upper right.</p>
+  </section>
   <section class="section" aria-labelledby="android">
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}Wallet 1.2.1</p>
+      <p class="eyebrow">{{ic:wallet}}Wallet 1.2.2</p>
       <h2 class="t-h2" id="android">QBQ payments on Android</h2>
       <p>The standalone Android wallet handles QBQ only. It starts new wallets on mainnet automatically. For testing, choose Devnet in Settings before creation. Existing wallets keep their network. The app verifies headers and matching block data and signs locally. A public node can see your IP and requests or omit data.</p>
     </div>
     <div class="grid cols-2">
       <article class="glass pad stack">
         <h3 class="t-h3">Request or check a payment</h3>
-        <p>Open <b>Pay</b> on Android or <b>Payments</b> on Windows. Use Q-Pay for an invoice, Q-Verify for a receipt and Q-Split for several recipients. Both wallets separate pending incoming funds from spendable QBQ. Check confirmations in History.</p>
+        <p>Open <b>Pay</b> on Android or <b>Payments</b> on Windows. Use Q-Pay for an invoice and Q-Verify to check the receipt. Check confirmations in History. The Android Network globe now scales to the phone screen.</p>
         <a class="more" href="/docs/wallet-handbook/">Read the wallet handbook{{ic:arrow}}</a>
       </article>
       <article class="glass pad stack">
@@ -469,7 +489,7 @@ sha256sum -c SHA256SUMS
       <article class="glass feature">
         <span class="tile">{{ic:eye}}</span>
         <h3 class="t-h3">A careful send</h3>
-        <p>Send to an address or a Q-ID name; the full address is repeated as soon as it is valid. The Transaction Guard checks the recipient, the amount and the fee. Fee choices low, normal, high or custom, a fee ceiling that refuses a typing mistake, and coin control. The review states size, signatures and signing time before anything is signed.</p>
+        <p>Send to an address or a Q-ID name. Transaction Guard checks the recipient, amount and fee. Review the full address, fee rate, total, number of signatures and estimated signing time. Desktop coin control lets you select specific inputs.</p>
         <a class="more" href="{{doc:qid-send}}">Sending to a name safely{{ic:arrow}}</a>
       </article>
       <article class="glass feature">

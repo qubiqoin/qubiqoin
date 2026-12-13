@@ -16,7 +16,7 @@
   <article class="prose">
     <section aria-labelledby="android">
       <h2 id="android" tabindex="-1">Android wallet privacy policy</h2>
-      <p>Updated 14 December 2026 for QUBIQOIN Mobile 1.2.1, package <code>org.qubiqoin.mobile</code>. The QUBIQOIN project provides this standalone, non-custodial QBQ wallet. You control the keys. The app requires no online account and includes no chat, trading or merchant service.</p>
+      <p>Updated 14 December 2026 for QUBIQOIN Mobile 1.2.2, package <code>org.qubiqoin.mobile</code>. The QUBIQOIN project provides this standalone, non-custodial QBQ wallet. You control the keys. The app requires no online account and includes no chat, trading or merchant service.</p>
 
       <h3>What stays on the phone</h3>
       <p>The device creates your keys and signs payments locally. The app keeps your encrypted wallet, verified headers, wallet history, settings and saved requests in private app storage. Android app backup is disabled. The app does not send your recovery words, wallet password or private keys to a node.</p>
@@ -25,9 +25,11 @@
       <h3>What a node can see</h3>
       <p>The default mainnet node is <code>api.qubiqoin.com</code>. You can choose another node in Settings. The release app uses HTTPS for node connections. There is no advertising SDK or third-party analytics service in the app. To update the wallet, verify payments and estimate fees, the app requests headers, filters, selected blocks and transaction data. It matches receiving addresses locally. A node can associate your IP address and request times with requested blocks, transaction IDs, outputs and Q-ID lookups.</p>
       <p>When you approve a payment the app sends the signed transaction to your node for relay. It reveals the inputs, recipients and amounts, including the recipients of a split payment. Network participants can retain a broadcast transaction even if it never confirms. Confirmed payments form a <a href="#chain">permanent public record</a>.</p>
+      <p>Before offering change from your own pending payments, the wallet may request the earlier transactions and their spending records from the node. This can link several transaction IDs to your connection. Standard and Q-Express payments use the same checks. All recipients of a Q-Split batch appear in one public transaction.</p>
       <p>The Network globe requests DNA statistics from the project API, even if you use a different wallet node. Its country estimates describe observed nodes. The app does not request your device location. The API sees the connecting IP, which can suggest an approximate location.</p>
 
       <h3>Camera, sharing and alerts</h3>
+      <p>In History, <b>Copy ID</b> and <b>Copy explorer link</b> put public information on the clipboard. Apps with clipboard access may read it. Copying does not open the explorer. Choosing <b>Explorer</b> on a mainnet entry opens qubiqoin.com in your browser. Its API receives the selected transaction ID or block height and can associate the lookup with your IP address.</p>
       <p>Camera access is optional. QR scanning happens on the phone and camera images stay there. You can paste a request instead. A payment card you export or share can expose your address, Q-ID and any details on the card. Recipients and other apps may retain copies.</p>
       <p>While the wallet is open, it can check for activity and show local notifications if allowed. Notifications can be visible on your lock screen. Manage alerts and camera permissions in Android settings. The app does not continuously monitor payments in the background.</p>
 
@@ -56,6 +58,7 @@
     <p>The service retains up to 50,000 messages for up to 30 days. Other readers may keep copies. The service uses your IP address to limit requests and abuse. Moderation records include the action, target and time for up to 90 days. The founder needs a separate sign-in code to moderate through the website. A linked desktop wallet cannot access the moderation dashboard.</p>
 
     <h2 id="wallets">Desktop and Chrome wallets</h2>
+    <p>Desktop payments use the selected DNA to check fees, pending change and submission status. A remote node can associate these requests with your IP address. In History, copying a transaction ID or a mainnet link uses the clipboard. The public explorer opens only when you ask to look up the transaction or payout block.</p>
     <p>The built-in Bitcoin account uses a fixed address. A balance check or payment contacts Blockstream, which sees the address, client IP and requested transaction IDs. The desktop signs locally and sends the signed transaction for broadcast. Address generation works offline. Using a separate Bitcoin Core wallet keeps its RPC requests on your device.</p>
     <p>The Chrome wallet stores an encrypted copy in the browser profile. The public node sees address lookups and signed payments. Desktop pairing gives temporary read access to the wallet, including labels and balances. Read the <a href="/docs/visual-guides/privacy/">data sharing guide</a> for details.</p>
     <h2 id="chain">The blockchain: public and permanent</h2>

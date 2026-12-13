@@ -1,24 +1,32 @@
-# QUBIQOIN Mobile 1.2.1 for Android
+# QUBIQOIN Mobile 1.2.2 for Android
 
 This standalone QBQ light wallet signs on your phone. It opens on mainnet and requires no online account. The four tabs are **Wallet**, **Pay**, **Network** and **More**. The app has no Bitcoin, markets or chat. See [Android privacy](https://qubiqoin.org/privacy/#android) for permissions, network requests and storage.
 
 The app runs on Android 9 or newer (API 28+) on `arm64-v8a` and `x86_64`. Kotlin and Jetpack Compose call the [native Rust engine](engine/src/lib.rs) through [NativeWallet.kt](app/src/main/java/org/qubiqoin/mobile/NativeWallet.kt). The software has no independent audit. Never use a real recovery phrase in an emulator or test harness.
 
+## Payments and History
+
+Choose **Standard** or **Q-Express** and check the exact fee and total. The wallet can reuse its own verified pending change up to the eight-transaction chain limit. If a parent is missing or a quote changes, check the payment before trying again. The recipient must still wait for confirmation. [Q-Express examples and limits](../../docs/q-express.md).
+
+Paste up to 1,000 distinct recipients in **Q-Split**, one `address, amount` per line. Use at most 32 Q-ID names. Review each page before approving the single public transaction. Never paste a recovery phrase. In **History**, copy an ID or a mainnet link, or open the explorer in your browser. Copying uses the device clipboard. Opening the explorer sends the lookup to qubiqoin.com.
+
+The theme control is in the top right. Open **Network** to view the globe and select a country. Counts reflect the reporting node’s observations.
+
 ## Verify the Android release
 
-[Standalone Android 1.2.1 APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.1/QUBIQOIN-1.2.1-android.apk). The desktop update signature covers separate files. There is no Google Play listing for this release.
+[Standalone Android 1.2.2 APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.2/QUBIQOIN-1.2.2-android.apk). The desktop update signature covers separate files. There is no Google Play listing for this release.
 
 | Identifier | Expected value |
 | --- | --- |
 | Package | `org.qubiqoin.mobile` |
-| APK SHA-256 | `1a09fb39319d0c90162001b15aa8bdb82714b7a38aa5054fc5e27e624b3dd288` |
+| APK SHA-256 | `fb97a00266834e43078d4147deea4cd895f424b3681cae2245bf523321e82b77` |
 | Signing certificate SHA-256 | `0e86279ac55c8b7806df83460cddf1bbc52c9827d6c7888ffeaaa1cc1ce96029` |
 
 Before installing, compare the complete APK digest and verify the signing certificate using the Android SDK build tools. This is the same signing identity as 1.2.0. Stop if either value is missing, incomplete or different. Keep an offline recovery backup before updating.
 
 ```powershell
-Get-FileHash .\QUBIQOIN-1.2.1-android.apk -Algorithm SHA256
-& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs .\QUBIQOIN-1.2.1-android.apk
+Get-FileHash .\QUBIQOIN-1.2.2-android.apk -Algorithm SHA256
+& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs .\QUBIQOIN-1.2.2-android.apk
 ```
 
 ## What works

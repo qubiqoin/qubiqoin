@@ -32,6 +32,105 @@ fn change_of(txid: Hash32) -> OutPoint {
 }
 
 #[test]
+fn eight_signed_batches_from_one_coin_then_confirm_and_reorganise() {
+    use qubiqoin_wallet_core::wallet::MAX_UNCONFIRMED_CHAIN;
+    use std::collections::BTreeSet;
+
+    const ROWS: usize = 1_000;
+    const VALUE: u64 = COIN / 1_000;
+    const INITIAL: u64 = 12 * COIN;
+    let node = base().node.fork();
+    let mut funding = synced(0, &node);
+    let mut payer = synced(81, &node);
+    let mut recipient = synced(82, &node);
+    let destination = recipient.new_address(None).unwrap().commitment;
+    let address = payer.new_address(None).unwrap().commitment;
+    let deposit = funding.plan_payment(&[(address, INITIAL)], RATE).unwrap();
+    let deposited = run(&mut funding, deposit, &node);
+    confirm(&node, &mut [&mut payer, &mut recipient]);
+    payer.set_spend_unconfirmed_change(true);
+    payer.set_unconfirmed_change_allowlist(Some(BTreeSet::new()));
+    let mut point = OutPoint {
+        txid: deposited.txid(),
+        index: 0,
+    };
+    let mut remaining = INITIAL;
+    let mut ids = Vec::new();
+    for depth in 1..=MAX_UNCONFIRMED_CHAIN {
+        let mut payments = vec![(destination, VALUE)];
+        for row in 1..ROWS {
+            let mut commitment = [0x72; 32];
+            commitment[..8].copy_from_slice(&((depth * ROWS + row) as u64).to_be_bytes());
+            payments.push((commitment, VALUE));
+        }
+        let plan = payer.plan_payment(&payments, RATE).unwrap();
+        assert_eq!(plan.psqt.tx.inputs, [point]);
+        assert_eq!(plan.own_signatures, 1);
+        assert_eq!(
+            plan.size,
+            6 + SINGLE_OWNER_INPUT_BYTES + (ROWS + 1) * PAY_OUTPUT_BYTES
+        );
+        let fee = fee_for(plan.size, RATE);
+        assert_eq!(plan.fee, fee);
+        remaining -= fee + ROWS as u64 * VALUE;
+        assert_eq!(plan.change, Some((ROWS, remaining)));
+        payer.check_change_inputs(&[point]).unwrap();
+        let tx = run(&mut payer, plan, &node);
+        assert!(payer.check_change_inputs(&[point]).is_err());
+        assert_eq!(payer.spendable_balance(), 0, "no fresh pool evidence");
+        assert_eq!(payer.balance().total(), remaining);
+        assert_eq!(payer.balance().unconfirmed, remaining);
+        ids.push(tx.txid());
+        let pool = node.mempool();
+        assert_eq!(pool.iter().map(|t| t.txid()).collect::<Vec<_>>(), ids);
+        assert_eq!(pool.last().unwrap().outputs[ROWS].value(), remaining);
+        point = OutPoint {
+            txid: tx.txid(),
+            index: ROWS as u32,
+        };
+        payer.set_unconfirmed_change_allowlist(Some(BTreeSet::from([point])));
+        if depth < MAX_UNCONFIRMED_CHAIN {
+            assert_eq!(payer.spendable_balance(), remaining);
+            payer.check_change_inputs(&[point]).unwrap();
+        }
+    }
+    assert_eq!(payer.spendable_balance(), 0);
+    assert!(payer.check_change_inputs(&[point]).is_err());
+    assert!(payer.plan_payment(&[(destination, VALUE)], RATE).is_err());
+    assert_eq!(recipient.spendable_balance(), 0);
+    confirm(&node, &mut [&mut payer, &mut recipient]);
+    assert_eq!(payer.spendable_balance(), remaining);
+    assert_eq!(
+        recipient.spendable_balance(),
+        MAX_UNCONFIRMED_CHAIN as u64 * VALUE
+    );
+    assert_eq!(payer.balance().unconfirmed, 0);
+    payer.check_change_inputs(&[point]).unwrap();
+    for id in &ids {
+        assert_eq!(
+            status(&payer, *id),
+            Some(PendingStatus::Confirmed {
+                height: node.height()
+            })
+        );
+    }
+    assert_eq!(node.undo(1).len(), MAX_UNCONFIRMED_CHAIN);
+    node.clear_mempool();
+    node.mine_block(base().miners[1], &base().miners, 2, vec![]);
+    payer.sync(&node).unwrap();
+    assert_eq!(payer.unconfirmed_change_allowlist(), Some(&BTreeSet::new()));
+    assert_eq!(payer.spendable_balance(), 0);
+    assert_eq!(payer.balance().total(), remaining);
+    assert_eq!(payer.rebroadcast(&node), MAX_UNCONFIRMED_CHAIN);
+    confirm(&node, &mut [&mut payer, &mut recipient]);
+    assert_eq!(payer.spendable_balance(), remaining);
+    assert_eq!(
+        recipient.spendable_balance(),
+        MAX_UNCONFIRMED_CHAIN as u64 * VALUE
+    );
+}
+
+#[test]
 fn payments_in_a_row_from_one_coin() {
     let node = base().node.fork();
     let m = base().miners;

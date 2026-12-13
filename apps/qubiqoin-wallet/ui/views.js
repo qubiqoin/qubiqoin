@@ -15,7 +15,7 @@ import { buildEchange } from "/ui/echange.js";
 import { buildPlans } from "/ui/plans.js";
 import { neuralMap, linesCaption, countryList, sizeBars, countryName } from "/ui/netmap.js";
 import * as live from "/ui/live.js";
-import { feeControl, coinControl, addressTable, renameDialog, estimateInputs, paymentSize } from "/ui/spend.js";
+import { feeControl, feeModes, coinControl, addressTable, renameDialog, estimateInputs, paymentSize, parseSplitList, splitAmounts } from "/ui/spend.js";
 
 export function buildViews(c) {
   const { h, icon, svgEl, put, setText, api, toast, fail, openModal, closeModal, confirmModal, button, field, notice, pill, hashbox, qbq, int, hashrate, bytes, duration, when, go, refreshNow, openLink } = c;
@@ -42,20 +42,42 @@ export function buildViews(c) {
     const stop = () => { clearInterval(timer); timer = 0; };
     const d = plan.detail || {};
 
+    function reviewList(items, label, render) {
+      const batch = 25;
+      if (items.length <= batch) return h("div", { class: "stack" }, items.map(render));
+      const list = h("div", { class: "review-list", tabindex: "0" });
+      const position = h("b", { role: "status" });
+      let start = 0;
+      const back = button("Previous", { small: true, on: () => show(start - batch) });
+      const more = button("Next", { small: true, on: () => show(start + batch) });
+      function show(at) {
+        start = at;
+        back.disabled = start === 0;
+        more.disabled = start + batch >= items.length;
+        setText(position, label + " " + (start + 1) + "–" + Math.min(items.length, start + batch) + " of " + int(items.length));
+        list.replaceChildren(...items.slice(start, start + batch).map((x, i) => render(x, i + start)));
+        list.scrollTop = 0;
+      }
+      show(0);
+      return h("div", { class: "stack" }, h("div", { class: "cluster" }, position, back, more), list);
+    }
+
     function summary() {
       const rows = [];
       if (plan.kind === "payment") {
         if (d.contract) rows.push(notice("warn", d.contract_network === "mainnet" ? "Mainnet contract · real QBQ" : "Devnet contract", d.contract_note || "Double-check the amounts, contract, times and your backup. Cancelling an offer cannot unlock a funded contract early."));
         if (d.split) {
           rows.push(notice("warn","One public transaction","All recipients can see these payments together. Verify every amount and full address."));
-          for (const p of d.split) rows.push(h("div", { class: "resolved" },
-            h("b",{text:(p.name ? p.name+".q · " : "")+qbq(p.amount)+" QBQ"}),h("span",{class:"addr",text:p.address})));
+          if (plan.review_expires) rows.push(row("Review expires", new Date(plan.review_expires * 1000).toLocaleTimeString()));
+          rows.push(reviewList(d.split, "Recipients", (p, i) => h("div", { class: "resolved" },
+            h("b",{text:(i+1)+". "+(p.name ? p.name+".q · " : "")+qbq(p.amount)+" QBQ"}),h("span",{class:"addr",text:p.address}))));
         } else rows.push(h("div", { class: "resolved" },
           h("span", { class: "t-label" }, icon("user"), d.name ? "Pays " + d.name + ".q, which resolves to this address" : "Pays this address"),
           h("span", { class: "addr", text: d.address }),
           d.name ? h("span", { class: "faint", text: d.verification }) : null));
         rows.push(h("div", { class: "rows" },
           row("Amount", qbq(d.amount) + " QBQ"),
+          plan.fee_rate ? row(plan.express ? "Q-Express" : "Fee rate", int(plan.fee_rate) + " qubits/kB") : null,
           row("Network fee", qbq(plan.fee) + " QBQ"),
           row(d.contract ? "Total including fee" : "Total leaving your wallet", qbq(d.total) + " QBQ")));
       } else {
@@ -76,10 +98,11 @@ export function buildViews(c) {
         row("Signatures to make", int(plan.signatures) + " (two post-quantum signatures each)"),
         row("Expected signing time", "about " + (plan.expected_secs < 10 ? plan.expected_secs.toFixed(1) + " s" : duration(Math.round(plan.expected_secs))) + ": " + plan.threads + (plan.threads === 1 ? " signature" : " signatures") + " at a time, " + (plan.measured ? plan.per_signature_secs.toFixed(1) + " s a round when last measured on this computer" : "about 2 s a round (not measured on this computer yet)"), true),
         row("Fee ceiling", qbq(plan.fee_ceiling) + " QBQ")));
+      if (plan.express) rows.push(notice("info", "Q-Express", "A higher fee can improve priority. The payment stays pending until mined and confirmation time is never guaranteed."));
       const g = plan.guard;
       rows.push(h("h3", { class: "card-title" }, icon("security"), "Transaction Guard"));
       rows.push(g.warnings.length
-        ? h("div", { class: "guard-list" }, g.warnings.map((w) => notice(w.severity === "danger" ? "bad" : w.severity === "caution" ? "warn" : "info", w.title, w.text)))
+        ? h("div", { class: "guard-list" }, reviewList(g.warnings, "Warnings", w => notice(w.severity === "danger" ? "bad" : w.severity === "caution" ? "warn" : "info", w.title, w.text)))
         : notice("ok", "Nothing unusual found", "The recipient, the amount and the fee passed every check of the guard."));
       rows.push(notice("info", "This transaction is public", plan.public_notice));
       if (plan.needs_acknowledgement) rows.push(h("label", { class: "switch" }, ack, h("span", null, h("b", { text: "I have read the warning above and want to continue" }), h("small", { text: "Signing stays disabled until this is ticked." }))));
@@ -177,17 +200,27 @@ export function buildViews(c) {
   }
   function pendingSummary(el, s) {
     const { count, total, coverage } = incoming?.wallet === s.wallet.id ? incoming : { coverage: "checking" };
-    put(el, [count, total, coverage], () => {
-      const value = coverage === "complete" || count ? qbq(total) + " QBQ"
+    const latest = s.wallet.history.find(r => r.kind === "received" && r.direction === "in" && r.state === "confirmed" && r.confirmations > 0);
+    put(el, [count, total, coverage, latest], () => {
+      const value = count ? qbq(total) + " QBQ" : coverage === "complete" ? "None seen"
         : coverage === "checking" ? "Checking…" : "Unavailable";
       const note = coverage === "checking" ? "Checking the node’s mempool."
         : coverage === "unavailable" ? "Waiting for a current mempool scan."
         : coverage === "partial" ? "Partial scan. Some payments may be missing."
         : count ? (count === 1 ? "1 payment" : count + " payments") + " awaiting confirmation."
-        : "No incoming payments in this node’s mempool.";
+        : "This node may miss a payment before its first confirmation.";
       return [h("div", { class: "pending-line" }, icon("receive"), h("span", { text: "Pending incoming" }),
-        h("strong", { text: value })), h("small", { text: note + (count ? " Not spendable." : "") })];
+        h("strong", { text: value })), h("small", { text: note + (count ? " Not spendable." : "") }),
+        ...(latest ? [h("div", { class: "pending-line last-receipt" }, h("span", { text: "Last received" }),
+          h("strong", { text: "+" + qbq(latest.amount) + " QBQ" }),
+          h("small", { text: "Confirmed · " + int(latest.confirmations) + (latest.confirmations === 1 ? " block" : " blocks") + " · height " + int(latest.height) }))] : [])];
     });
+  }
+  function changeNote(b) {
+    const ready = b.eligible_change || 0;
+    const held = Math.max(0, (b.unconfirmed || 0) + (b.unconfirmed_untrusted || 0) - ready);
+    return [ready ? qbq(ready) + " QBQ of pending change is available for another payment." : "",
+      held ? qbq(held) + " QBQ pending and unavailable until verified or confirmed." : ""].filter(Boolean).join(" ");
   }
   function activities(s) {
     return incoming?.wallet === s.wallet.id ? paymentHistory(s.wallet.history, incoming.rows) : s.wallet.history;
@@ -296,8 +329,8 @@ export function buildViews(c) {
     const w = s.wallet, b = w.balance, ch = s.chain;
     // The wallet's own unconfirmed change is part of what it can spend, shown as confirming.
     setText(ovEl("ovAvail"), qbq(b.spendable ?? b.available));
-    ovEl("ovConfirming").hidden = !b.unconfirmed;
-    setText(ovEl("ovConfirming"), b.unconfirmed ? "Includes " + qbq(b.unconfirmed) + " QBQ of your own change that is confirming." : "");
+    ovEl("ovConfirming").hidden = !changeNote(b);
+    setText(ovEl("ovConfirming"), changeNote(b));
     put(ovEl("ovImm"), b.immature, () => amount(b.immature));
     const confirming = (b.unconfirmed || 0) + (b.unconfirmed_untrusted || 0);
     put(ovEl("ovUnc"), confirming, () => amount(confirming));
@@ -495,7 +528,7 @@ export function buildViews(c) {
         h("div", { class: "cluster" }, button("Review payment", { kind: "btn-primary btn-lg", id: "reviewBtn", on: async () => {
           const request = paymentRequest(sendTo.value.trim(), S().app.address_prefix);
           const plan = await api("/api/send/plan", { recipient: request?.address ?? sendTo.value, amount: request?.amount ?? sendAmt.value,
-            invoice_expires: request?.expires, max: !request && useMax, fee_rate: feeRate(), coins: pickedCoins.size ? [...pickedCoins] : null });
+            invoice_expires: request?.expires, max: !request && useMax, fee_rate: feeRate(), express: fee.express(), coins: pickedCoins.size ? [...pickedCoins] : null });
           await refreshNow();
           openReview(plan);
         } }), h("span", { class: "faint", text: "Nothing is signed or sent until you confirm the review." }))),
@@ -508,7 +541,7 @@ export function buildViews(c) {
     if (requestExpires && requestExpires * 1000 <= Date.now()) liveCheck();
     if (sendAmt.readOnly) maxButton.disabled = true;
     const b = s.wallet.balance;
-    setText(send.root.querySelector("#sendAvail"), "Available: " + qbq(b.spendable ?? b.available) + " QBQ" + (b.unconfirmed ? " (" + qbq(b.unconfirmed) + " of it is your own change, confirming; it can be spent now)" : ""));
+    setText(send.root.querySelector("#sendAvail"), "Available · " + qbq(b.spendable ?? b.available) + " QBQ. " + changeNote(b));
     // A new block changes the pool and so the expected wait.
     if (sendOpts && !send.root.hidden && s.chain && s.chain.height !== optsHeight) loadOpts();
     put(sendPending, s.plan && !s.signing.active ? [s.plan.id, s.signing.phase] : s.signing.active ? "signing" : null, () => {
@@ -559,6 +592,22 @@ export function buildViews(c) {
 
   // ================================================================ History
 
+  function historyActions(r, app) {
+    if (!/^[a-f0-9]{64}$/i.test(r.id)) return null;
+    const block = r.kind === "mined";
+    const target = block ? "explorer-block" : "explorer-tx";
+    const key = block ? String(r.height) : r.id;
+    const link = app.has_public_explorer && !app.devnet && (!block || Number.isSafeInteger(r.height) && r.height >= 0)
+      ? app.explorer_base + (block ? "block/" : "tx/") + key : null;
+    const control = (name, glyph, run) => h("button", {
+      type: "button", title: name, "aria-label": name, class: "history-action",
+      on: { click: e => { e.stopPropagation(); run(); }, keydown: e => e.stopPropagation() }
+    }, icon(glyph));
+    return h("div", { class: "history-actions" },
+      control(block ? "Copy payout ID" : "Copy transaction ID", "copy", () => c.copyChecked(r.id)),
+      link ? control("Copy explorer link", "link", () => c.copyChecked(link)) : null,
+      link && !c.paired ? control("Open in explorer", "external", () => openLink(target, key)) : null);
+  }
   let histFilter = "all";
   const histSeg = h("div", { class: "seg", role: "group", "aria-label": "Filter" });
   const histBody = h("div", { id: "histBody" });
@@ -579,7 +628,7 @@ export function buildViews(c) {
         const tone = { pending: "warn", confirmed: "ok", replaced: "warn", conflicted: "bad", reorged: "warn", immature: "warn", spendable: "ok" }[r.state] || "info";
         const word = { pending: "Pending", absent: "No longer seen", unknown: "Status unavailable", confirmed: "Confirmed", replaced: "Replaced", conflicted: "Conflicted", reorged: "Reorganised out", immature: "Immature until " + r.spendable_at, spendable: "Mature" }[r.state] || r.state;
         return h("tr", rowProps(r),
-          h("td", null, activityRow(r)), h("td", null, pill(tone, word)),
+          h("td", null, activityRow(r), historyActions(r, s.app)), h("td", null, pill(tone, word)),
           h("td", { class: "nowrap" }, r.height ? h("span", null, "Block " + int(r.height), h("br"), h("small", { class: "faint", text: when(r.time) })) : h("span", { class: "faint", text: r.observed ? "Unconfirmed" : "Not in a block" })),
           h("td", { class: "num" }, activityAmount(r),
             r.fee ? [h("br"), h("small", { class: "faint", text: "fee " + qbq(r.fee) })] : null));
@@ -1187,41 +1236,123 @@ export function buildViews(c) {
   };
 
   function splitView() {
-    const fields=h("div",{class:"stack"});
-    const add=button("Add recipient",{icon:"plus",on:()=>append()});
-    const price=h("input",{type:"number",min:1,max:1000000,step:1,id:"splitRate",placeholder:"Use normal rate"});
-    const budget=h("input",{inputmode:"decimal",placeholder:"Total QBQ to divide","aria-label":"Split amount"});
-    let entries=[],owner=null;
-    function append(){
-      if(entries.length>=16)return;
-      const address=h("input",{placeholder:"Address or name.q","aria-label":"Recipient",autocomplete:"off",spellcheck:false});
-      const value=h("input",{placeholder:"Amount in QBQ","aria-label":"Amount",inputmode:"decimal"});
-      const remove=button("Remove",{small:true,on:()=>{entries=entries.filter(x=>x.address!==address);root.remove();redraw();}});
-      const root=h("div",{class:"stack"},address,h("div",{class:"field-row"},value,remove));
-      entries.push({address,value,remove});fields.append(root);redraw();
+    const fields = h("div", { class: "stack" });
+    const add = button("Add recipient", { icon: "plus", on: () => append() });
+    const price = h("input", { type: "number", min: 1, max: 1000000, step: 1, id: "splitRate", placeholder: "Use standard rate" });
+    const budget = h("input", { inputmode: "decimal", placeholder: "Total QBQ to divide", "aria-label": "Split amount" });
+    const list = h("textarea", { id: "splitBulk", rows: 10, autocomplete: "off", spellcheck: "false",
+      "aria-label": "Bulk recipients", placeholder: "One address and amount per line\nalice.q, 0.25\nbob.q, 0.75" });
+    const count = h("small", { class: "field-hint", role: "status", id: "splitCount" });
+    const bulk = h("div", { class: "stack", hidden: true },
+      h("p", { class: "muted", text: "Paste 2 to 1,000 rows. Separate each address or Q-ID and amount with a comma, tab or space. For equal amounts paste just the addresses and use Divide equally." }),
+      list, count);
+    const manual = button("Enter individually", { small: true, on: () => choose(false) });
+    const paste = button("Bulk list", { small: true, id: "splitPaste", on: () => choose(true) });
+    let entries = [], owner = null, rates = null, express = false, generation = 0;
+    const modes = feeModes(c, "split", fast => {
+      express = fast;
+      price.value = fast ? rates.express : rates.normal;
+      displayFee();
+    });
+    function displayFee() {
+      modes.update(rates, price.value ? Number(price.value) : rates?.normal, express);
     }
-    function redraw(){for(const r of entries)r.remove.disabled=entries.length<=2; add.disabled=entries.length===16;}
-    function reset(){fields.replaceChildren();entries=[];budget.value=price.value="";append();append();}
-    const divide=button("Divide equally",{on:()=>{
-      const value=budget.value.trim();
-      if(!/^[0-9]{1,8}([.][0-9]{1,8})?$/.test(value))throw new Error("Enter a total with up to 8 decimal places.");
-      const qubits=typedQubit(value);
-      if(!Number.isSafeInteger(qubits)||qubits<entries.length)throw new Error("The total is too small or out of range.");
-      entries.forEach((r,i)=>{const n=Math.floor(qubits/entries.length)+(i<qubits%entries.length?1:0);r.value.value=Math.floor(n/1e8)+"."+String(n%1e8).padStart(8,"0");});
-    }});
-    const review=button("Review split",{id:"splitReview",kind:"btn-primary",on:async()=>{
-      const wallet=S().active, recipients=entries.map(r=>({address:r.address.value.trim(),amount:r.value.value.trim()}));
-      const rate=price.value?Number(price.value):(await api("/api/send/options?rate=0")).rates.normal;
-      const plan=await api("/api/send/split",{wallet,recipients,fee_rate:rate});
-      if(S().active!==wallet||!S().unlocked)return;
-      await refreshNow(); openReview(plan);
-    }});
-    const split=view("split",c.paired?notice("info","Read only","Open Q-Split in the desktop wallet."):h("div",{class:"grid-side"},
-      card("Recipients","qsplit",fields,h("div",{class:"cluster"},add,review)),
-      card("Divide a total","send",budget,divide,h("p",{class:"muted",text:"The first recipients receive any leftover qubits, one each. You can edit each amount. The network fee is added separately."}),
-      field("Fee rate in qubits per 1,000 bytes",price))));
-    c.onState(s=>{const current=s.unlocked?s.active:null;if(owner!==current){owner=current;reset();}});
-    reset();return split;
+    price.addEventListener("input", () => { express = false; displayFee(); });
+    function choose(useBulk) {
+      bulk.hidden = !useBulk;
+      fields.hidden = add.hidden = useBulk;
+      manual.setAttribute("aria-pressed", String(!useBulk));
+      paste.setAttribute("aria-pressed", String(useBulk));
+    }
+    function append() {
+      if (entries.length >= 16) return;
+      const address = h("input", { placeholder: "Address or name.q", "aria-label": "Recipient", autocomplete: "off", spellcheck: "false" });
+      const value = h("input", { placeholder: "Amount in QBQ", "aria-label": "Amount", inputmode: "decimal" });
+      const remove = button("Remove", { small: true, on: () => {
+        entries = entries.filter(x => x.address !== address);
+        root.remove();
+        redraw();
+      } });
+      const root = h("div", { class: "stack" }, address, h("div", { class: "field-row" }, value, remove));
+      entries.push({ address, value, remove });
+      fields.append(root);
+      redraw();
+    }
+    function redraw() {
+      for (const r of entries) r.remove.disabled = entries.length <= 2;
+      add.disabled = entries.length === 16;
+    }
+    function describe() {
+      const n = list.value.split(/\r\n?|\n/).filter(s => s.trim()).length;
+      setText(count, int(n) + " / 1,000 rows · The wallet checks available funds, minimum amounts and transaction size before signing.");
+    }
+    list.addEventListener("input", describe);
+    function reset() {
+      generation++;
+      fields.replaceChildren();
+      entries = [];
+      budget.value = price.value = list.value = "";
+      rates = null;
+      express = false;
+      displayFee();
+      choose(false);
+      describe();
+      append();
+      append();
+    }
+    async function loadRates() {
+      const id = ++generation;
+      const opts = await api("/api/send/options?rate=0");
+      if (id !== generation) return;
+      rates = opts.rates;
+      if (express && Number(price.value) !== rates.express) {
+        express = false;
+        price.value = "";
+      }
+      displayFee();
+    }
+    const divide = button("Divide equally", { on: () => {
+      if (bulk.hidden) {
+        const values = splitAmounts(budget.value, entries.length);
+        entries.forEach((r, i) => { r.value.value = values[i]; });
+      } else {
+        list.value = parseSplitList(list.value, budget.value).map(r => r.address + ", " + r.amount).join("\n");
+        describe();
+      }
+    } });
+    const review = button("Review split", { id: "splitReview", kind: "btn-primary", on: async () => {
+      const wallet = S().active;
+      const recipients = bulk.hidden ? entries.map(r => ({ address: r.address.value.trim(), amount: r.value.value.trim() }))
+        : parseSplitList(list.value);
+      if (!rates) await loadRates();
+      if (!rates || S().active !== wallet) return;
+      const fee_rate = price.value ? Number(price.value) : rates.normal;
+      if (!Number.isInteger(fee_rate) || fee_rate < 1 || fee_rate > 1000000) throw new Error("Enter a valid whole fee rate.");
+      let plan;
+      try {
+        plan = await api("/api/send/split", { wallet, recipients, fee_rate, express });
+      } catch (e) {
+        if (express) loadRates().catch(() => {});
+        throw e;
+      }
+      if (S().active !== wallet || !S().unlocked) return;
+      await refreshNow();
+      openReview(plan);
+    } });
+    const split = view("split", c.paired ? notice("info", "Read only", "Open Q-Split in the desktop wallet.") :
+      h("div", { class: "grid-side" },
+        card("Recipients", "qsplit", h("div", { class: "fee-choice" }, h("div", { class: "cluster" }, manual, paste)),
+          fields, bulk, h("div", { class: "cluster" }, add, review)),
+        card("Divide a total", "send", budget, divide,
+          h("p", { class: "muted", text: "The first recipients receive any leftover qubits, one each. The network fee is added separately." }),
+          modes.root, field("Fee rate in qubits per 1,000 bytes", price))));
+    c.onState(s => {
+      const current = s.unlocked ? s.active : null;
+      if (owner !== current) { owner = current; reset(); }
+    });
+    split.shown = () => { if (!c.paired) loadRates().catch(() => { rates = null; displayFee(); }); };
+    reset();
+    return split;
   }
   const all = { split:splitView(), overview: ov, send, receive, history, qid, mining, dna, settings, security, about, ...buildStudio({ ...c, onIncoming }), ...buildEchange(c, openReview), ...buildPlans(c, openReview) };
   for (const v of Object.values(all)) if (!v.update) v.update = () => {};

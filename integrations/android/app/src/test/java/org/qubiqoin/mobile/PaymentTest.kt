@@ -31,6 +31,23 @@ class PaymentTest {
         wallet.remove("incoming")
         assertTrue(invoice.receipt(wallet).startsWith("No matching"))
     }
+    @Test fun batchInputsAreBoundedAndExact(){
+        val lines=(0..999).joinToString("\n") { "recipient$it, 0.01000001" }
+        val rows=parseBatch(lines)
+        assertEquals(1000,rows.size)
+        assertEquals(1000001000L,rows.sumOf { qubits(it.second) })
+        for(bad in listOf("$lines\nextra,1","a 1\na 2","a,1,2\nb 3","a 0.000000001\nb 3","a 1\nb -2",
+            (1..33).joinToString("\n"){"user$it.q,1"}))assertTrue(runCatching{parseBatch(bad)}.isFailure)
+    }
+    @Test fun explorerRoutesStayOnTheRightNetwork(){
+        val id="a".repeat(64)
+        val row=json("txid" to id, "kind" to "received","height" to 13)
+        assertEquals("https://qubiqoin.com/explorer/#/tx/$id",explorerUrl("mainnet",row))
+        assertNull(explorerUrl("devnet",row))
+        assertNull(explorerUrl("mainnet",row.put("txid","https://elsewhere.example")))
+        row.put("kind","mined")
+        assertEquals("https://qubiqoin.com/explorer/#/block/13",explorerUrl("mainnet",row))
+    }
     @Test fun exactDivision(){
         for(count in 2..16){
             val payments=divide(99999999,count)

@@ -205,7 +205,10 @@ impl Pool {
             let Ok(tx) = Transaction::from_bytes(&bytes) else {
                 continue;
             };
-            if tx.txid() != id || tx.outputs.len() > 512 || tx.inputs.len() > 512 {
+            if tx.txid() != id
+                || tx.outputs.len() > qubiqoin_client::express::MAX_RECIPIENTS + 1
+                || tx.inputs.len() > 512
+            {
                 continue;
             }
             let outputs = tx
@@ -361,6 +364,20 @@ mod tests {
         assert_eq!(cache.seen.len(), 1);
         assert!(cache.scan(&json!({"count":0,"txs":[]}), |_| unreachable!()));
         assert!(cache.seen.is_empty());
+
+        // A full-size Q-Split plus change must still be observable, even
+        // when our payment is its final output.
+        let mut bulk = tx;
+        bulk.outputs = vec![
+            TxOut::Pay {
+                commitment: [9; 32],
+                value: 100_000
+            };
+            qubiqoin_client::express::MAX_RECIPIENTS + 1
+        ];
+        let pool = json!({"count":1,"txs":[{"txid":hex::encode(bulk.txid())}]});
+        assert!(cache.scan(&pool, |_| Some(json!({"hex":hex::encode(bulk.to_bytes())}))));
+        assert_eq!(cache.seen[&bulk.txid()].outputs.len(), 1001);
     }
 
     #[test]

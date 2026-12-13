@@ -57,7 +57,7 @@ def run():
                 page.locator('[data-tab="qalert"]').click()
                 page.uncheck("#qalert0")
                 page.locator('[data-tab="overview"]').click()
-            expect(page.locator("#ovPending")).to_contain_text("0.00 QBQ", timeout=20000)
+            expect(page.locator("#ovPending .pending-line").first).to_contain_text("None seen", timeout=20000)
             icons = ("qpay", "qverify", "qalert", "split", "vault", "inheritance", "escrow")
             for tab in icons:
                 icon = page.locator(f'#rail [data-tab="{tab}"] svg')
@@ -70,6 +70,15 @@ def run():
                 expect(page.locator("#view-split")).to_be_visible()
                 page.locator('[data-tab="overview"]').click()
             receivers.append((wallet, page, page.locator("#ovAvail").inner_text()))
+        # A relay can miss a payment entirely before a block arrives. This
+        # client must still show the verified receipt even with no hint.
+        missed = browser.new_page(viewport={"width": 1050, "height": 850})
+        missed.on("pageerror", lambda e: errors.append(str(e)))
+        active = light.state()["active"]
+        missed.route("**/api/payments/incoming", lambda route: route.fulfill(
+            json={"wallet": active, "outputs": [], "complete": True}))
+        missed.goto(light.page_url)
+        expect(missed.locator("#ovPending .pending-line").first).to_contain_text("None seen")
         receive = full.state()["wallet"]["receive"]
         address = receive["current"]
         second = next(a["address"] for a in receive["addresses"] if a["address"] != address)
@@ -110,20 +119,54 @@ def run():
             expect(page.locator("#qverifyResult")).to_contain_text("0.03000001 QBQ")
             page.locator('[data-tab="overview"]').click()
         receivers[1][1].locator('[data-tab="history"]').click()
+        expect(missed.locator("#ovPending .pending-line").first).to_contain_text("None seen")
+        expect(missed.locator("#ovRecent " + selector)).to_have_count(0)
         full.call("/api/mining/start", {"backend": "cpu", "max_cpu": 50, "threads": 2})
         full.wait("confirmation", lambda s: any(r["id"] == txid and r["state"] == "confirmed"
                                                   for r in s["wallet"]["history"]), 180)
         full.call("/api/mining/stop", {})
+        expect(missed.locator("#ovPending .last-receipt")).to_contain_text("+0.03000001 QBQ", timeout=25000)
+        expect(missed.locator("#ovRecent " + selector)).to_have_attribute("data-state", "confirmed")
         for wallet, page, available in receivers:
             root_id = "#ovRecent" if wallet is full else "#histBody"
             expect(page.locator(root_id + " " + selector)).to_have_attribute("data-state", "confirmed", timeout=25000)
             page.locator('[data-tab="overview"]').click()
-            expect(page.locator("#ovPending")).to_contain_text("0.00 QBQ")
+            expect(page.locator("#ovPending .pending-line").first).to_contain_text("None seen")
+            expect(page.locator("#ovPending .last-receipt")).to_contain_text("+0.03000001 QBQ")
+            expect(page.locator("#ovPending .last-receipt")).to_contain_text("Confirmed")
             expect(page.locator("#ovAvail")).not_to_have_text(available)
             page.locator('[data-tab="history"]').click()
             expect(page.locator("#histBody " + selector)).to_have_count(1)
             expect(page.locator("#histBody " + selector)).to_have_attribute("data-state", "confirmed")
             expect(page.locator("#histBody " + selector)).to_contain_text("0.03000001")
+        expect(page.locator('#histBody [aria-label="Open in explorer"]')).to_have_count(0)
+        expect(page.locator('#histBody [aria-label="Copy explorer link"]')).to_have_count(0)
+        # Exercise public link controls with local test data. No browser
+        # leaves the test origin or touches the system clipboard.
+        links = browser.new_page(viewport={"width": 1320, "height": 900})
+        links.on("pageerror", lambda e: errors.append(str(e)))
+        links.add_init_script("""Object.defineProperty(navigator, 'clipboard', {value:{
+          writeText: async text => {window.copied=text}, readText: async () => window.copied
+        }})""")
+
+        def public_view(route):
+            response = route.fetch()
+            data = response.json()
+            data["app"].update(devnet=False, has_public_explorer=True)
+            route.fulfill(response=response, json=data)
+
+        links.route("**/api/state", public_view)
+        links.goto(light.page_url)
+        links.locator('[data-tab="history"]').click()
+        row = links.locator("#histBody " + selector)
+        expect(row.locator('[aria-label="Open in explorer"]')).to_be_visible()
+        row.locator('[aria-label="Copy transaction ID"]').click()
+        links.wait_for_function("id => window.copied === id", arg=txid, timeout=4000)
+        row.locator('[aria-label="Copy explorer link"]').click()
+        url = "https://qubiqoin.com/explorer/#/tx/" + txid
+        links.wait_for_function("target => window.copied === target", arg=url, timeout=4000)
+        links.set_viewport_size({"width": 390, "height": 850})
+        assert links.locator("#histBody .table-wrap").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
         assert not errors, errors
         print("Both wallets replaced the observed payment with verified history without reloading", flush=True)
 

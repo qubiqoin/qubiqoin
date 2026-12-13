@@ -82,9 +82,10 @@ val round=RoundedCornerShape(20.dp)
                 }
                 Spacer(Modifier.weight(1f))
                 if(a.wallet.optBoolean("unlocked")){
-                    Tag(a.network.uppercase(Locale.ROOT))
+                    if(!a.mainnet)Tag("TEST")
                     TextButton(onClick={a.lock()}){ Text("Lock") }
-                } else TextButton(onClick={a.theme()}){Text(if(a.dark)"Light" else "Dark")}
+                }
+                ThemeSwitch(a)
             }
             if(a.busy.isNotEmpty()){
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -103,7 +104,7 @@ val round=RoundedCornerShape(20.dp)
                             !a.wallet.optBoolean("unlocked")->Welcome(a)
                             !a.ready->Backup(a)
                             else->{
-                                if(page!="Wallet") Title(page)
+                                if(page!="Wallet" && page!="Network") Title(page)
                                 when(page) {
                                     "Wallet"->Home(a)
                                     "Pay"->PayHub(a)

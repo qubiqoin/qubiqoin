@@ -2,7 +2,11 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-The [wallet handbook]({{doc:wallet-handbook}}) covers the 1.2.1 Windows wallet, its default Full DNA mode, optional Light DNA and payment tools. The [standalone Android app]({{repo}}/tree/main/integrations/android) handles QBQ only and signs on the phone. Windows and Android show pending incoming funds separately. Desktop [Exchange]({{com}}/echange/) uses QBQ devnet and Bitcoin regtest only. The [Chrome wallet]({{org}}/chrome/) has a separate release. The project has no independent audit.
+The stable [1.2.2 wallet]({{org}}/wallet/#payments) is available for Windows and Android. Windows uses Full DNA by default and offers Light DNA. The [standalone Android app]({{repo}}/tree/v1.2.2/integrations/android) handles QBQ only and signs on the phone.
+
+Both wallets support Q-Split batches of up to 1,000 recipients and optional [Q-Express fees]({{repo}}/blob/main/docs/q-express.md). Eligible change from your own pending payments can fund another send. Incoming transfers remain separate from your last confirmed receipt and available balance. See the [wallet handbook]({{doc:wallet-handbook}}) for the checks and limits.
+
+Desktop [Exchange]({{com}}/echange/) uses QBQ devnet and Bitcoin regtest only. The [Chrome wallet]({{org}}/chrome/) has a separate release. The project has no independent audit.
 
 ## Recorded development checks
 
@@ -20,6 +24,7 @@ These results describe the test environments used by the project. They do not es
 | DNA software (`qubiqoind`) | Run on development networks, on one machine | Several DNA and the real miner on loopback: identical tips, the supply invariant on every DNA, catch-up after a restart, and a new DNA that syncs from a survivor when the first one is gone |
 | Miner (`qubiqoin-miner`) | Run against the real DNA software, on devnet parameters | Blocks and shares it found were accepted by a development network; every submission is validated by the consensus code |
 | Wallet daemon and command-line wallet | Run against the real DNA software, on devnet parameters | Deposits, withdrawals, reorganizations of up to 3 blocks, names and multisignature spends through the real programs; see [exchange integration]({{doc:exchanges}}) |
+| Repeated batch payments | Mined in-memory devnet | The [wallet test]({{repo}}/blob/main/crates/qubiqoin-wallet-core/tests/wallet_parts/unconfirmed.rs) signed eight batches of 1,000 payments from one starting coin. It rejected a ninth link, confirmed all eight and recovered after a rollback. |
 | Reward economics | Measured by simulation, then decided | The share inclusion window is {{spec:share_window}} blocks. See [measured reward economics]({{doc:mining-economics}}) |
 | Websites | Local testing | Both sites, including the explorer and map, have browser checks against development fixtures. |
 

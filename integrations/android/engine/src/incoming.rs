@@ -18,7 +18,7 @@ use std::{
 
 const UNAVAILABLE: &str = "Incoming payment check unavailable. Sync to check confirmed payments.";
 const MAX_POOL: usize = 500;
-const MAX_ITEMS: usize = 512;
+const MAX_ITEMS: usize = qubiqoin_client::express::MAX_RECIPIENTS + 1;
 const MAX_FETCH: usize = 8;
 const FETCH_TIME: Duration = Duration::from_secs(2);
 const HINT_LIFETIME: Duration = Duration::from_secs(45);
@@ -72,6 +72,10 @@ pub(super) struct Matches {
 }
 
 impl Pool {
+    pub fn client(&self) -> Option<&NodeClient> {
+        self.client.as_ref()
+    }
+
     pub fn retain_node(&mut self, url: &str) {
         if self
             .client

@@ -1,6 +1,6 @@
 # QUBIQOIN for Google Play
 
-Version 1.2.1, code 2, package `org.qubiqoin.mobile`. The signed Android App Bundle is private release material. Its SHA-256 is `eea4e164781d5b89d95b1fcdb373e41c4f45c6dfd389921d3a2471311e44bd8f`. Use the AAB in Play Console, never the debug APK, private signing key or recovery words. This build is a non-custodial QBQ wallet. A completed local checklist is not Play approval.
+Version 1.2.2, code 3, package `org.qubiqoin.mobile`. The signed Android App Bundle is private release material. Its SHA-256 is `978e100e423f4cade57189c3959eb2849caade6f5f3a10e732edade8d7b298a1`. Use the AAB in Play Console, never the debug APK, private signing key or recovery words. This build is a non-custodial QBQ wallet. A completed local checklist is not Play approval.
 
 ## Publisher checks
 
@@ -26,7 +26,8 @@ QUBIQOIN Wallet lets you manage QBQ on Android without downloading a full node. 
 - Receive QBQ with an address or QR code. View pending payments separately from available funds.
 - Send to a QBQ address or resolve a Q-ID. Review each destination, amount and fee before signing.
 - Use Q-Pay for a request with an amount and expiry. Scan a QR code or paste the request.
-- Divide a payment across recipients with Q-Split. Check recent incoming payments with Q-Verify.
+- Pay several recipients together with Q-Split. Check incoming payments with Q-Verify.
+- Compare Standard and Q-Express fees. Check confirmations and copy transaction IDs in History.
 - See your transaction history and network activity. Choose light or dark mode and optional sounds.
 - Use your wallet password or set up a supported strong biometric. Each payment needs a separate approval.
 
@@ -52,6 +53,7 @@ Use the [Data safety definitions](https://support.google.com/googleplay/android-
 | --- | --- | --- |
 | Open wallet and sync | The selected node sees IP, timing, header, filter, block, output and transaction requests. Addresses are matched locally. | Core app functionality. Review identifiers, network logs and any inferred location. Verify actual retention. |
 | Pay or look up a name | A requested Q-ID goes to the node. Approved signed transactions reveal public addresses, inputs and amounts. Confirmed records persist. | Review financial information, user IDs and transaction data. Document the public relay and user-initiated transfer separately from ordinary sync. |
+| Open the explorer from History | The external browser connects to qubiqoin.com. The selected transaction ID or block height is used to look up public data. | This action is optional. Copying uses the system clipboard without opening the explorer. |
 | Network screen | The project API receives a connection and returns aggregate country counts. | No device location permission. Check operational IP processing and logs with the provider. |
 | QR, credentials, biometrics | QR decoding, recovery words and key operations stay on the phone. Android verifies the biometric. The app never receives fingerprint images. | Camera and biometric use are optional. No remote camera or biometric uploads. |
 | Images and alerts | User-selected public address card export, clipboard copies and local notifications can be visible to others. | No automatic photo upload or push service. Delete exported copies separately. |

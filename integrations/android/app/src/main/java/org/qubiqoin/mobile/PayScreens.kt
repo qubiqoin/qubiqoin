@@ -225,6 +225,10 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
 }
 @Composable fun Send(a:MainActivity){
     val split=a.page=="Q-Split"
+    var express by remember{mutableStateOf(false)}
+    var bulk by remember{mutableStateOf(false)}
+    var list by remember{mutableStateOf("")}
+    var overflow by remember{mutableStateOf(false)}
     val rows=remember{mutableStateListOf("" to "").apply{if(split)add("" to "")}}
     var total by remember {mutableStateOf("")}
     var request by remember {mutableStateOf<Invoice?>(null)}
@@ -243,6 +247,18 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
         if(paste.isNotBlank())Action("Read request",false){load(paste.trim())}
     }
     if(split)Panel{
+        SwitchLine("Paste a batch",bulk){bulk=it}
+        if(bulk){
+            Hint("Use one destination and amount per line, separated by a comma or space. Up to 1,000 different addresses or 32 Q-ID names. All outputs share one transaction and fee.")
+            Entry("Address, amount",list,lines=5){
+                overflow=it.length>128_000
+                list=if(overflow)"" else it
+            }
+            if(overflow)Warn("List too long. No rows were imported.")
+            if(list.isNotBlank())Hint(list.lineSequence().count{it.isNotBlank()}.toString()+" rows · Check the resolved addresses on the next screen.")
+        }
+    }
+    if(split&&!bulk)Panel{
         Entry("Total QBQ (optional)",total,decimal=true){total=it}
         Action("Divide equally",false){
             runCatching {divide(qubits(total),rows.size).forEachIndexed{i,v->rows[i]=rows[i].first to coins(v)}}
@@ -250,7 +266,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
         }
         Hint("All recipients are visible together. The fee is added separately.")
     }
-    for(i in rows.indices)Panel{
+    if(!bulk)for(i in rows.indices)Panel{
         val dest=rows[i]
         if(split)Head("Recipient "+(i+1))
         if(request!=null){
@@ -265,19 +281,24 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
         }
         if(split && rows.size>2)Action("Remove",false){rows.removeAt(i)}
     }
-    if(split && rows.size<16)Action("Add recipient",false){rows.add("" to "")}
+    if(split && !bulk && rows.size<16)Action("Add recipient",false){rows.add("" to "")}
+    ExpressOption(express){express=it}
     if(a.mainnet)Hint("Mainnet · Real QBQ. Check every destination before signing.")
     Action("Review payment",enabled=a.ready && (a.mainnet || a.network=="devnet")){
         try{
             val recipients=JSONArray()
-            for((address,value) in rows){
+            val payments=if(bulk)runCatching{parseBatch(list)}.getOrElse{
+                a.notice=it.message?:"Check each row."
+                return@Action
+            }else rows
+            for((address,value) in payments){
                 val to=address.trim()
                 require(to.isNotEmpty() && !to.startsWith("qubiqoin:"))
                 recipients.put(json("address" to if(to.endsWith(".q",true))"@"+to.lowercase().removeSuffix(".q") else to,"amount" to coins(qubits(value))))
             }
             a.invoiceExpiry=request?.expires?:0
             if(request!=null&&a.invoiceExpiry<=now()){a.notice="This invoice expired.";return@Action}
-            a.engine("review",json("recipients" to recipients,"invoiceExpires" to a.invoiceExpiry))
+            a.engine("review",json("recipients" to recipients,"invoiceExpires" to a.invoiceExpiry,"express" to express))
         }catch(_:Exception){a.notice="Check the destination and amount for each recipient."}
     }
 }
@@ -291,12 +312,12 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
             Hint("Verified block "+r.getLong("verifiedTip")+" · Signing on this device")
             Address(r.getString("lightNode"))
         }else Tag("DEVNET   ·   TEST COINS")
-        r.getJSONArray("recipients").objects().forEach{
-            Head(it.getString("amount")+" QBQ")
-            if(it.optString("name").isNotBlank())Hint(it.getString("name")+".q")
-            Address(it.getString("address"))
-        }
+        val reviewed=RecipientPages(r.getString("reviewId"),r.getJSONArray("recipients").objects())
+        if(!reviewed)Warn("Open all recipient pages before approving this batch.")
         HorizontalDivider(color=Border)
+        if(r.optBoolean("usesPendingChange"))Warn("Uses change from an earlier payment. If that payment is dropped or replaced, this one may also fail.")
+        if(r.optBoolean("express"))Tag("Q-EXPRESS   /   PRIORITY")
+        if(r.has("feeRate"))Hint(r.optLong("feeRate").toString()+" qubits per kB · "+r.getString("sent")+" QBQ to recipients")
         Hint("Network fee · "+r.getString("fee")+" QBQ")
         Head("Total · "+r.getString("debit")+" QBQ")
         val w=r.getJSONArray("warnings")
@@ -305,7 +326,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
             Warn("Approval sends this signed payment to your node. Addresses and amounts are public. A confirmed payment cannot be reversed by the wallet.")
             SwitchLine("I checked the addresses, amounts and fee",approved){approved=it}
         }
-        val allowed=approved || !a.mainnet
+        val allowed=reviewed && (approved || !a.mainnet)
         var fallback by remember(r.optString("reviewId")) {mutableStateOf(false)}
         if(a.payBiometric && !fallback){
             Action("Approve with biometrics",enabled=allowed){

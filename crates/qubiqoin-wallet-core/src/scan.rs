@@ -198,6 +198,7 @@ impl Wallet {
 
     /// Undoes everything learned from blocks above `keep`.
     pub(crate) fn rewind_to(&mut self, keep: u64) {
+        self.clear_change_evidence();
         self.state.outputs.retain(|_, o| o.height <= keep);
         for o in self.state.outputs.values_mut() {
             if o.spent.is_some_and(|s| s.height > keep) {
@@ -222,6 +223,7 @@ impl Wallet {
     /// Forgets everything learned from the chain; the next sync starts at
     /// the birthday.
     fn clear_chain_state(&mut self) {
+        self.clear_change_evidence();
         self.state.outputs.clear();
         self.state.history.clear();
         for p in self.state.pending.iter_mut() {

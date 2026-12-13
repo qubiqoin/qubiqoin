@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -68,11 +69,12 @@ class BiometricPaymentDeviceTest {
         compose.runOnUiThread {
             host.open("Send")
             val rows = JSONArray().put(json("address" to address, "amount" to "0.01"))
-            host.engine("review", json("recipients" to rows))
+            host.engine("review", json("recipients" to rows, "express" to true))
         }
         await("payment review") { host.page == "Review" && host.review != null }
         val r = compose.runOnUiThread { checkNotNull(host.review) }
         check(r.getString("network") == "devnet")
+        check(r.getBoolean("express") && r.getLong("feeRate") in 1250..10000)
         check(r.getJSONArray("recipients").getJSONObject(0).getString("address") == address)
         check(r.getString("sent") == "0.01000000")
         check(qubits(r.getString("debit")) == 1_000_000L + qubits(r.getString("fee")))
@@ -142,13 +144,21 @@ class BiometricPaymentDeviceTest {
                 host.wallet.optJSONArray("history").objects().none { it.optString("status") == "pending" }
             })
             signal("CANCELLED")
+            val before = compose.runOnUiThread { host.wallet.getString("available").toBigDecimal() }
             val approved = review(destination)
+            val debit = compose.runOnUiThread { checkNotNull(host.review).getString("debit").toBigDecimal() }
             check(approved != cancelled)
             prompt("PAYMENT")
             await("signed submission") {
                 host.ready && host.page == "History" && host.review == null && !host.polling &&
                     host.wallet.optJSONArray("history").objects().any { it.optString("status") == "pending" }
             }
+            await("immediately spendable change") {
+                host.wallet.getString("available").toBigDecimal()==before-debit &&
+                    host.wallet.getString("spendableChange").toBigDecimal().signum()==1
+            }
+            compose.onAllNodesWithText("Copy ID")[0].performScrollTo().assertExists()
+            compose.onNodeWithText("Explorer").assertDoesNotExist()
             val id = compose.runOnUiThread {
                 host.wallet.getJSONArray("history").objects()
                     .single { it.getString("status") == "pending" }.getString("txid")

@@ -201,6 +201,15 @@ pub fn max_sweep_inputs() -> usize {
     (MAX_TX_BYTES - 6 - PAY_OUTPUT_BYTES) / SINGLE_OWNER_INPUT_BYTES
 }
 
+/// Maximum PAY outputs, including change, that fit in one standard
+/// single-owner transaction. Zero means the input count is invalid.
+pub const fn max_pay_outputs(inputs: usize) -> usize {
+    if inputs == 0 || inputs > (MAX_TX_BYTES - 6) / SINGLE_OWNER_INPUT_BYTES {
+        return 0;
+    }
+    (MAX_TX_BYTES - 6 - inputs * SINGLE_OWNER_INPUT_BYTES) / PAY_OUTPUT_BYTES
+}
+
 fn base_len(n_in: usize, outputs: &[TxOut], extra_pay: bool) -> usize {
     6 + OUTPOINT_LEN * n_in
         + outputs.iter().map(TxOut::encoded_len).sum::<usize>()
@@ -242,8 +251,12 @@ fn select_coins<'a>(
     unconfirmed: &[OutPoint],
 ) -> Result<Vec<&'a OwnedOutput>> {
     let single_witness = SINGLE_OWNER_INPUT_BYTES - OUTPOINT_LEN;
-    let size_of =
-        |n_in: usize, witness: usize, change: bool| base_len(n_in, s.outputs, change) + witness;
+    // A large batch can contain thousands of outputs. Their contribution
+    // is fixed throughout selection, even if the wallet is fragmented.
+    let fixed_bytes = base_len(0, s.outputs, false);
+    let size_of = |n_in: usize, witness: usize, change: bool| {
+        fixed_bytes + OUTPOINT_LEN * n_in + witness + usize::from(change) * PAY_OUTPUT_BYTES
+    };
     let is_unconfirmed = |c: &OwnedOutput| unconfirmed.contains(&c.outpoint);
     let available: u64 = pool
         .iter()
@@ -255,6 +268,11 @@ fn select_coins<'a>(
     loop {
         let n = s.n_required + selected.len();
         let witness = s.witness_bytes + single_witness * selected.len();
+        if size_of(n, witness, false) > MAX_TX_BYTES {
+            return invalid(
+                "the payment needs too many inputs or outputs: use fewer recipients or consolidate first",
+            );
+        }
         let need = s
             .fixed_out
             .saturating_add(fee_for(size_of(n, witness, false), s.rate));
@@ -469,7 +487,11 @@ impl Wallet {
                 // unconfirmed change only when they do not suffice.
                 confirmed.sort_by(largest_first);
                 selected = match select_coins(&base, &confirmed, &[]) {
-                    Err(WalletError::InsufficientFunds { .. }) if !unconfirmed.is_empty() => {
+                    // Confirmed coins alone may cover the value but need
+                    // more inputs than fit in one transaction.
+                    Err(WalletError::InsufficientFunds { .. } | WalletError::Invalid(_))
+                        if !unconfirmed.is_empty() =>
+                    {
                         let mut all = confirmed.clone();
                         all.extend(unconfirmed.iter());
                         all.sort_by(largest_first);
@@ -529,6 +551,11 @@ impl Wallet {
             };
             let extra = fee_with_change - fee_plain;
             if surplus >= extra.saturating_add(dust) {
+                if size_of(n_in, witness_bytes, true) > MAX_TX_BYTES {
+                    return invalid(
+                        "the payment has no room for change: use fewer recipients or consolidate first",
+                    );
+                }
                 // Change that is worth an output.
                 let value = surplus - extra;
                 let (commitment, hint) = match spec.change_to {
@@ -633,6 +660,9 @@ impl Wallet {
     pub fn plan_payment(&mut self, recipients: &[(Hash32, u64)], fee_rate: u64) -> Result<Plan> {
         if recipients.is_empty() {
             return invalid("a payment needs a recipient");
+        }
+        if recipients.len() > max_pay_outputs(1) {
+            return invalid("too many recipients for one transaction");
         }
         for (commitment, _) in recipients {
             if let Some(Owner::Contract { .. }) = self.owners.get(commitment) {

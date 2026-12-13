@@ -747,6 +747,9 @@ impl App {
 
     fn install_session(&self, mut session: Session) {
         session.wallet.set_spend_unconfirmed_change(true);
+        session
+            .wallet
+            .set_unconfirmed_change_allowlist(Some(Default::default()));
         self.remember_mining_address(&mut session);
         // Always one receiving address that nobody has paid yet.
         let has_fresh = session.wallet.addresses().iter().any(|a| {
@@ -902,6 +905,7 @@ impl App {
                 if session.wallet.next_height() != next_before || report.rewound_to.is_some() {
                     crate::spend::resend_pending(session, source);
                 }
+                crate::spend::refresh_change(session, source);
                 let mut changed = session.wallet.next_height() != next_before
                     || session.wallet.pending().len() != pending_before
                     || report.outputs_found > 0

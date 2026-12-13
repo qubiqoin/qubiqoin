@@ -271,7 +271,17 @@ html[data-theme="dark"] .on-dark { display:block; }
 #view-publish .hash,.view details .hash{word-break:break-all}
 #view-publish details,.view details summary{overflow-wrap:anywhere}
 #view-publish summary,.view details summary{cursor:pointer}
-#view-map .nmap-box{min-height:350px}
+#view-map .nmap-box { border-radius:16px; }
+#view-map .nmap { aspect-ratio:2/1; }
+#view-map .nm-list { max-height:clamp(280px,56vh,720px); scrollbar-gutter:stable; }
+#view-map .nm-row { padding:8px; }
+#view-map .nm-row:hover { background:var(--bg-hover); }
+#view-map .nm-bar { height:6px; }
+@media (max-width:760px) {
+  #view-map .nmap { aspect-ratio:1.6; }
+  #view-map .nm-list { max-height:none; }
+  #view-map .nm-row { grid-template-columns:26px minmax(0,1fr) minmax(32px,18%) auto; }
+}
 .companion :is(#quitBtn,#walletChip,#pgWallet,#cmdBtn,[data-tab="settings"],[data-tab="send"],[data-tab="security"],[data-tab="mining"],[data-tab="publish"],#newAddrBtn,#view-receive .field-row){display:none!important}
 .companion .brand-name small::after{content:" · Read only";color:var(--accent-text)}
 @media(max-width:1190px){.desk-layout .grid-2{grid-template-columns:1fr}}

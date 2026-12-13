@@ -1,6 +1,6 @@
-# QUBIQOIN Wallet 1.2.1
+# QUBIQOIN Wallet 1.2.2
 
-[Release notes](releases/1.2.1.md) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
+[Release notes](releases/1.2.2.md) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
 
 ## Update an existing wallet
 
@@ -32,9 +32,17 @@ Both light wallets check proof of work, compact filters and matching block data.
 
 Mainnet synchronization was tested with read-only requests. Payment tests used isolated networks. Use a disposable devnet wallet for Android development builds. See [Android setup, recovery and tests](../integrations/android/README.md).
 
+## Sending again and checking receipts
+
+**Available to spend** includes change the wallet can safely identify from its own payments. If a single 10 QBQ coin funds a 5 QBQ payment, the change equals 5 QBQ less the fee. After the node accepts the payment and the wallet checks its signed parents, you can spend the change without waiting for a block. Allow room for each fee. Up to eight unconfirmed transactions can depend on one another. If the node drops a parent or the check fails, wait for a refresh or confirmation.
+
+**Standard** is the default. Choose **Q-Express** to quote a higher fee for priority and review the total. A miner decides when to include the transaction. [Fee examples and relay limits](https://github.com/qubiqoin/qubiqoin/blob/v1.2.2/docs/q-express.md) cover both modes. Use **Q-Split** for up to 1,000 distinct destinations in one public transaction.
+
+**Last received** on Windows shows the latest confirmed receipt separately. A transfer can confirm before your node ever reports it as pending. An empty pending list alone tells you nothing about previous receipts. Check the transaction ID, destination, amount and confirmations in **History**. On mainnet, copy the explorer link or open the transaction in your browser. Only opening the link contacts the explorer. Your browser may record the visit and other apps may read the clipboard. The theme switch is at the top right.
+
 ## Payment tools
 
-**Pending incoming QBQ is separate from your balance on Android and Windows.** A node may see a transfer before a block includes it. Pending funds are unavailable to spend and can disappear if the transaction is dropped or replaced. Check the amount and confirmations in History before treating an invoice as paid.
+**Pending incoming QBQ is separate from your balance on Android and Windows.** A node may see a transfer before a block includes it. Incoming funds from other senders are unavailable to spend and can disappear if the transaction is dropped or replaced. Check the amount and confirmations in History before treating an invoice as paid.
 
 Open **Payments** on Windows or **Pay** on Android. Create an expiring request with **Q-Pay**, check the amount received with **Q-Verify** or inspect several recipients in one **Q-Split** review. The ledger shows all recipients together. **Q-Alert** reports activity while the wallet is running. A pending notification can disappear. Check confirmations in History.
 
@@ -42,7 +50,7 @@ The [desktop payment guide](payment-tools.md) explains partial payments, expiry 
 
 ## Bitcoin on mainnet
 
-**Recover a Bitcoin address from Android 1.2.0.** Android 1.2.1 has no Bitcoin account screen. The upgrade does not change your recovery phrase or move any funds. Keep the original 24 recovery tokens offline. Restore the same phrase in a verified Windows mainnet wallet, choose **Bitcoin → Add Bitcoin** and compare the full address with your old receiving address. Stop if it differs. You do not need to send BTC from the phone. Never enter recovery words on a website.
+**Recover a Bitcoin address from Android 1.2.0.** Android 1.2.2 has no Bitcoin account screen. The upgrade does not change your recovery phrase or move any funds. Keep the original 24 recovery tokens offline. Restore the same phrase in a verified Windows mainnet wallet, choose **Bitcoin → Add Bitcoin** and compare the full address with your old receiving address. Stop if it differs. You do not need to send BTC from the phone. Never enter recovery words on a website.
 
 Choose **Bitcoin → Add Bitcoin** in a backed-up, unlocked desktop wallet. Compare the address before sharing its QR code. The built-in account derives one fixed native SegWit address from your QUBIQOIN recovery words. Generating an address works offline. Saving the address alone cannot restore the key. Use the same QUBIQOIN phrase in the desktop wallet to restore this account. The derivation is specific to QUBIQOIN. Bitcoin uses conventional signatures, separate from the post-quantum QBQ keys.
 

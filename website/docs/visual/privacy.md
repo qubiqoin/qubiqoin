@@ -25,7 +25,9 @@ DNA is what QUBIQOIN Network calls a node. A Full DNA on your computer checks th
 2. Open **History**. Find the payment by amount and time, then compare its destination and transaction ID with the invoice. Check the confirmation count. A matching amount alone can identify the wrong payment.
 3. Reply through the customer’s existing private channel. Confirm only the information they need. A full History screenshot may reveal other customers, balances or labels.
 
-Opening a public explorer link from the wallet sends a separate lookup to that service. The same applies to a watched address in the Chrome extension, even when the desktop wallet is running a local node. The eye button changes what appears on screen. It has no effect on the public ledger or API requests.
+In Windows and Android History, copying a transaction ID or mainnet explorer link puts it on your clipboard. The explorer opens only on request. Opening it sends a separate transaction or block lookup to the public service. Other apps may have clipboard access. A watched address in the Chrome extension can also trigger a public lookup, even when the desktop wallet is running a local node.
+
+Both Standard and Q-Express payments can involve checks of earlier pending transactions. A remote node can associate those transaction IDs with your connection. Q-Split places all recipients and amounts in the same public transaction. The eye button changes what appears on screen. It has no effect on the public ledger or API requests.
 
 ## Share a useful support report
 

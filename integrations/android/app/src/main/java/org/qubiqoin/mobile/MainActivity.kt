@@ -188,6 +188,7 @@ class MainActivity : ComponentActivity() {
         if(next!=page)bio.cancel()
         if(next!="Review"){review=null;invoiceExpiry=0L}
         if(next!="Send")scanned=""
+        if(next in setOf("History","Q-Pay","Receive","Q-Verify"))nextWatch=0L
         notice="";page=next;beep()
     }
     fun browse(url:String){
@@ -307,7 +308,11 @@ class MainActivity : ComponentActivity() {
             runOnUiThread{
                 if(epoch!=generation || !foreground)return@runOnUiThread
                 polling=false
-                nextWatch=SystemClock.elapsedRealtime()+8_000L
+                nextWatch=SystemClock.elapsedRealtime()+when {
+                    watch.isFailure -> 10_000L
+                    page in setOf("Receive","History","Q-Pay","Q-Verify") -> 2_000L
+                    else -> 5_000L
+                }
                 if(!ready || endpoint!=node || review!=null || wallet!==previous)return@runOnUiThread
                 watchOk=watch.isSuccess
                 networkIssue=watch.isFailure || update?.isFailure==true

@@ -247,6 +247,12 @@ impl NodeSource {
         self.verified.mode()
     }
 
+    /// Use the same currently agreeing source as the wallet sync. A
+    /// disconnected Light node must not authorise a pending ancestor.
+    pub(crate) fn change_client(&self) -> Option<qubiqoin_client::NodeClient> {
+        self.verified.clients().ok()?.into_iter().next()
+    }
+
     pub fn label(&self) -> String {
         self.api.label()
     }

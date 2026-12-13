@@ -1,5 +1,12 @@
 /* Local invoices and payment notifications. */
 .pending-incoming { display:grid; gap:3px; min-width:0; }
+.last-receipt { margin-top:5px; }
+.last-receipt strong { color:var(--accent-text); }
+.fee-choice { display:grid; gap:6px; margin:8px 0; min-width:0; }
+.fee-choice button[aria-pressed=true] { color:var(--accent-text); border-color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,transparent); }
+.review-list { display:grid; gap:8px; overflow:auto; max-height:32vh; min-width:0; }
+.review-list .addr { overflow-wrap:anywhere; }
+#splitBulk { resize:vertical; min-height:220px; width:100%; line-height:1.5; font-size:13px; }
 .pending-line { display:flex; align-items:center; flex-wrap:wrap; gap:5px 8px; font-size:14px; font-weight:500; }
 .pending-line strong { font-size:15px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .pending-incoming small { color:var(--text-secondary); font-size:12px; line-height:1.45; }

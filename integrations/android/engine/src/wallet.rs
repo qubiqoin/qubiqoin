@@ -13,7 +13,10 @@ use qubiqoin_wallet_core::{
     state::{DEFAULT_GAP_LIMIT, PendingStatus},
 };
 use serde_json::{Value, json};
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
 
 const FILE: &str = "mobile.wallet";
 const INVOICE_LABEL: &str = "Q-Pay invoice";
@@ -32,9 +35,16 @@ pub(super) struct Session {
     pub wallet: Wallet,
     pub review: Option<payments::Review>,
     pub pool: crate::incoming::Pool,
+    pub change_checked: Option<Instant>,
 }
 
 impl Session {
+    pub fn clear_change(&mut self) {
+        self.wallet
+            .set_unconfirmed_change_allowlist(Some(Default::default()));
+        self.change_checked = None;
+    }
+
     fn marker(&self) -> PathBuf {
         let id = tagged("QBQ/Android/backup/v1", &self.wallet.wallet_id());
         self.root.join(format!("backup-{}", hex::encode(id)))
@@ -63,6 +73,21 @@ impl Session {
     fn snapshot(&self) -> Result<Value> {
         let wallet = &self.wallet;
         let balance = wallet.balance();
+        let confirmed_available = wallet
+            .spendable_coins()
+            .into_iter()
+            .map(|c| c.output.value())
+            .fold(0u64, u64::saturating_add);
+        // A display hint only. The signer repeats the live checks and never
+        // relies on this timer or on a previously displayed amount.
+        let available = if self
+            .change_checked
+            .is_some_and(|t| t.elapsed() < Duration::from_secs(30))
+        {
+            wallet.spendable_balance()
+        } else {
+            confirmed_available
+        };
         let confirmed = self.backup_confirmed();
         let address = wallet
             .state()
@@ -82,7 +107,10 @@ impl Session {
             "incoming": incoming.rows, "incomingTotal": format_qbq(incoming.total),
             "poolComplete": incoming.complete,
             "height": wallet.height().map(i128::from).unwrap_or(-1),
-            "total": format_qbq(balance.total()), "available": format_qbq(balance.available),
+            "total": format_qbq(balance.total()), "available": format_qbq(available),
+            "confirmedAvailable": format_qbq(confirmed_available),
+            "pendingChange": format_qbq(balance.unconfirmed),
+            "spendableChange": format_qbq(available.saturating_sub(confirmed_available)),
             "immature": format_qbq(balance.immature),
             "pending": format_qbq(balance.unconfirmed.saturating_add(balance.unconfirmed_untrusted)),
             "history": history(wallet),
@@ -184,18 +212,23 @@ pub(super) fn run(
         return Ok(json!({"exists": path.try_exists().map_err(|_| STORAGE)?, "unlocked": false}));
     }
     if matches!(op, "create" | "restore" | "unlock") {
-        let wallet = if op == "unlock" {
+        let mut wallet = if op == "unlock" {
             *active = None;
             Wallet::open(&path, &args.password, None).map_err(|_| OPEN)?
         } else {
             create(&path, args, op == "restore", lease)?
         };
         lease.check()?;
+        // A local pending transaction might never have reached the relay.
+        // Reopening an encrypted file confers no mempool trust.
+        wallet.set_unconfirmed_change_allowlist(Some(Default::default()));
+        wallet.set_spend_unconfirmed_change(true);
         *active = Some(Session {
             root: root.to_owned(),
             wallet,
             review: None,
             pool: crate::incoming::Pool::default(),
+            change_checked: None,
         });
     }
     let session = active.as_mut().ok_or(LOCKED)?;
@@ -204,7 +237,15 @@ pub(super) fn run(
         "status" | "unlock" | "create" => {}
         "confirmBackup" | "restore" => session.confirm_backup()?,
         "reveal" | "authenticate" => session.authenticate(&args.password)?,
-        "watch" => extra = session.pool.info(&session.wallet),
+        "watch" => {
+            extra = session.pool.info(&session.wallet);
+            if extra["needsSync"] == false
+                && let Some(client) = session.pool.client()
+            {
+                payments::refresh_change(&mut session.wallet, client);
+                session.change_checked = Some(Instant::now());
+            }
+        }
         "newAddress" | "invoiceAddress" => {
             session.review = None;
             let invoice = op == "invoiceAddress";

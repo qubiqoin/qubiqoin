@@ -12,6 +12,10 @@ While the desktop wallet is unlocked, **Overview** and **History** show
 Light DNA check automatically, even when Q-Alert notifications are off.
 One transaction paying several receiving addresses appears once, with
 the amounts added together. Pending incoming payments cannot be spent.
+**Last received** shows the newest confirmed receipt even when the node
+missed it before the first confirmation. Check the amount, height and
+transaction ID in **History**. Use the adjacent controls to copy the
+transaction ID, copy its mainnet explorer link or open the explorer.
 
 Open an incoming row to see the transaction ID and outputs in Q-Verify.
 Verified history replaces the pending entry after confirmation. **No longer
@@ -66,6 +70,12 @@ It checks up to 500 listed transactions, fetching at most eight new bodies
 per pass and skipping transactions with more than 512 inputs or outputs. A busy or
 unreachable node can delay or miss a pending alert.
 
+## Reusing change and Q-Express
+
+After a send the wallet verifies the change against its own signed transactions and the current node. Verified, unreserved change can fund another payment. Neither a payment from another wallet nor a missing parent qualifies. A chain can contain up to eight unconfirmed transactions. If the previous submission is uncertain, check the transaction ID in History before sending again.
+
+Choose **Q-Express** for a higher fee quote on ordinary sends or splits. Compare the fee and total before signing. A changed quote needs another review. The higher rate can improve priority, but only a mined block confirms a payment. See [rates, examples and safety checks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.2/docs/q-express.md).
+
 ## Q-Split
 
 Open **Q-Split** under Payments or from **Send**. Enter 2 to 16 distinct
@@ -74,6 +84,8 @@ or enter a total and choose **Divide equally**. The first recipients get
 one extra qubit each until the remainder is allocated. The fee is added
 separately. Duplicate destinations and amounts below the relay minimum are
 rejected.
+
+For larger payouts, open **Bulk list** and paste up to 1,000 distinct destinations, one `address, amount` per line. The amount is in QBQ and may have up to eight decimal places. A batch with many small funding inputs may exceed the transaction size limit. Split the list into smaller batches if needed.
 
 Select **Review split** and check every resolved address, amount, fee and
 total before approving. All recipients appear together in one public
