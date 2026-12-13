@@ -2,7 +2,7 @@
 
 A recipient can claim this payment by revealing a secret. Once the deadline passes, the sender can submit a refund transaction. This takes a valid spend and a fee. Atomic swaps use two contracts on two chains locked to the same secret.
 
-**Scope.** This page describes the standard height-based template. The [Echange test market]({{com}}/echange/) uses a separate policy with time constraints on both QBQ paths. It is restricted to QBQ devnet and Bitcoin regtest. Mainnet settlement is unavailable.
+**Scope.** This page describes the standard height-based template. The [Exchange test market]({{com}}/echange/) uses a separate policy with time constraints on both QBQ paths. It is restricted to QBQ devnet and Bitcoin regtest. Mainnet settlement is unavailable.
 
 {{diagram:htlc}}
 

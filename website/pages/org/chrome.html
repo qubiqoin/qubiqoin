@@ -1,37 +1,38 @@
 <div class="wrap narrow">
   <header class="page-head">
-    <p class="eyebrow">{{ic:globe}}Chrome companion <span class="pill">Watch-only</span></p>
-    <h1 class="t-h1">Watch QBQ in Chrome</h1>
-    <p class="t-lead">Monitor a public address, display a QR code, look up a Q-ID and follow the network from your browser. The desktop wallet keeps the keys and signs payments.</p>
+    <p class="eyebrow">{{ic:globe}}Chrome wallet <span class="pill">Mainnet · QBQ</span></p>
+    <h1 class="t-h1">Send and receive QBQ in Chrome</h1>
+    <p class="t-lead">Create an independent wallet in Chrome. Check the recipient, fee and change, then sign locally with both post-quantum signatures. The desktop app can stay closed.</p>
     <div class="btn-row">
-      <a class="btn btn-primary" href="{{repo}}/releases/download/v1.1.0/qubiqoin-chrome-1.1.0.zip">{{ic:download}}Download Chrome ZIP</a>
-      <a class="btn" href="{{repo}}/releases/tag/v1.1.0">{{ic:external}}Release 1.1.0 on GitHub</a>
-      <a class="btn" href="/docs/visual-guides/chrome/">{{ic:book}}Connection guide</a>
+      <a class="btn btn-primary" href="{{repo}}/releases/download/v1.1.1/qubiqoin-chrome-1.1.1.zip">{{ic:download}}Download Chrome ZIP</a>
+      <a class="btn" href="{{repo}}/releases/tag/v1.1.1">{{ic:external}}Release 1.1.1 on GitHub</a>
+      <a class="btn" href="/docs/visual-guides/chrome/">{{ic:book}}Wallet guide</a>
     </div>
   </header>
   <section class="section tight">
     <article class="glass pad stack">
-      <h2 class="t-h3">Install the Chrome companion</h2>
-      <p>Install the ZIP manually. Chrome Web Store installation and automatic updates are unavailable. This ZIP is separate from the signed desktop and mining packages.</p>
-      <p class="t-label">Chrome 1.1.0 ZIP · SHA-256</p>
-      <pre class="code-block wrap"><code>1a6191d88d7e27b1482530fc5bc4dbd63a8b909d92231a0898f98c21f5725de5</code></pre>
+      <h2 class="t-h3">Install the Chrome wallet</h2>
+      <p>This release installs manually. The ZIP is separate from the signed desktop installer. It has no Chrome Web Store listing or automatic updates.</p>
+      <p class="t-label">Chrome 1.1.1 ZIP · SHA-256</p>
+      <pre class="code-block wrap"><code>65987591162ae317e2340b0182e59c65b34e915adea0b2d25cf2731afaf86c7f</code></pre>
       <ol class="install-steps">
-        <li>Download <code>qubiqoin-chrome-1.1.0.zip</code> and compare its SHA-256 with the value above. If they match, extract the archive into a folder you will keep. See <a href="/download/#verify-h">checksum instructions</a>.</li>
-        <li>Open <code>chrome://extensions</code> in Chrome, turn on <b>Developer mode</b> and choose <b>Load unpacked</b>.</li>
-        <li>Select the extracted folder that contains <code>manifest.json</code>. Review its permissions. Pin QUBIQOIN in the Extensions menu.</li>
-        <li>Open the companion and add a public receive address. Compare the full address and network with the Receive screen in your wallet.</li>
+        <li>Download <code>qubiqoin-chrome-1.1.1.zip</code>. Follow the <a href="/download/#verify-h">checksum instructions</a> and stop if any character differs. Extract the verified archive into a permanent folder.</li>
+        <li>Open <code>chrome://extensions</code>, enable <b>Developer mode</b> and select <b>Load unpacked</b>.</li>
+        <li>Select the folder containing <code>manifest.json</code>. Review the local storage and public API permissions. Pin QUBIQOIN in the Extensions menu.</li>
+        <li>Choose <b>Create wallet</b>. Write down all 24 word-number pairs in order, complete the backup check and choose a unique password. Keep the paper offline. Anyone with a copy can spend the QBQ.</li>
       </ol>
     </article>
   </section>
   <article class="prose">
-    <h2>What stays on your computer?</h2>
-    <p>Keep recovery words, wallet passwords and private keys out of the browser. A public lookup can reveal which address interests you to the API host. An address balance alone cannot prove ownership.</p>
-    <h2>Desktop and browser</h2>
-    <p>For read-only access, open the desktop wallet, select <b>Chrome</b> and choose <b>Create pairing code</b>. Enter the code in the companion’s <b>Link</b> tab within 90 seconds. Only enter this code in your own companion. Talks has a separate linking code.</p>
-    <p>Read-only access to balances, labels, addresses, history, swaps and network details lasts 15 minutes. Lock the desktop wallet, switch wallets or choose <b>Revoke access</b> to end it early.</p>
-    <p>Use the desktop wallet for spending and reviewing fees. Echange uses QBQ devnet and Bitcoin regtest. Never send real QBQ or BTC to these test contracts. <a href="{{com}}/echange/">Review the test workflow</a>.</p>
-    <p>Toggle interface sounds with the sound button at the top of the companion. Chrome may require a click before playing audio and can stop playback when the popup closes.</p>
-    <h2>Update or remove</h2>
-    <p>To update, verify the next release and replace the contents of the extracted folder. Select <b>Reload</b> in Chrome’s extension list. Select <b>Remove</b> to uninstall the companion. Your desktop wallet remains on your computer.</p>
+    <h2>Which wallet are you using?</h2>
+    <p><b>My wallet</b> uses a single mainnet address. The encrypted backup stays in this Chrome profile. Use <b>Receive</b> for the public address and a downloadable QR card. To pay a Q-ID, compare the full resolved address with your recipient before entering your password.</p>
+    <p><b>Watch only</b> lets you check a public address or Q-ID without storing keys. If the destination changes, the original address stays pinned. Choose <b>Open my wallet</b> to return to your local funds.</p>
+    <p><b>Link</b> opens a separate read-only tab for the desktop wallet. Generate the code in the desktop Chrome screen and use it within 90 seconds. Lock the desktop wallet or revoke access to end the 15-minute session early.</p>
+    <h2>Before you send</h2>
+    <p>The extension checks each signature locally and sends the signed transaction to the public QBQ node. That node sees your IP address, address lookups, Q-ID requests and submitted transactions. It supplies balances and confirmations. Chrome does not verify the full chain. If a relay reply is missing, check the transaction ID before trying again.</p>
+    <p>Chrome supports ordinary QBQ payments. Use the desktop app for Bitcoin. <a href="{{com}}/echange/">Exchange</a> contracts currently use QBQ devnet and Bitcoin regtest. Never send real funds to a test contract.</p>
+    <h2>Restore, update or remove</h2>
+    <p>Use <b>Restore</b> in the verified extension for a Chrome backup. Chrome uses account 0, receive address 0, with no extra passphrase. Restore a desktop wallet in the desktop app to see every account, change address and passphrase-protected balance.</p>
+    <p>Check your offline backup before updating. Extract the next verified ZIP into the same folder and use <b>Reload</b> in Chrome’s extension list. Removing the extension or clearing the profile can erase its only local key copy. Never send your recovery words to a website or support contact.</p>
   </article>
 </div>

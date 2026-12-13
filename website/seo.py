@@ -15,7 +15,7 @@ KEYWORDS = ("QUBIQOIN, QBQ, post-quantum cryptocurrency, quantum-resistant coin,
             "mineable post-quantum coin, CPU and GPU mining, ML-DSA, SLH-DSA, fair launch no premine, how to mine QBQ")
 ORG_ID = P.SITES["com"]["url"] + "/#org"
 WALLET_ID = P.SITES["org"]["url"] + "/#wallet"
-OG_ALT = "QUBIQOIN. One world. One open currency."
+OG_ALT = "QUBIQOIN. Post-quantum money. Built on qubits."
 
 
 def esc(s):

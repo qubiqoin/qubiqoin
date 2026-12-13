@@ -132,7 +132,7 @@ def check_design():
 
 
 def design_colors():
-    return {"background": "#f4f9fc", "theme": "#006b72"}
+    return {"background": "#f3f9f7", "theme": "#006d60"}
 
 
 def loader_markup():
@@ -502,6 +502,7 @@ class Build:
             mobile += (f'<section class="menu-group{on}" aria-labelledby="menu-h-{g["id"]}"><h2 class="t-label" id="menu-h-{g["id"]}">'
                        f'{ic(g["icon"])}{e(g["title"])}</h2><ul>{items}</ul></section>')
         status = "Checking network" if self.launched else "Pre-launch"
+        talks_current = ' aria-current="page"' if page["key"] == "talks" else ""
         theme_btn = ('<button class="btn btn-ghost btn-icon theme-btn head-theme" type="button" data-qbq-theme-toggle aria-pressed="false" '
                      f'aria-label="Dark theme">{ic("theme")}</button>')
         search = (f'<button class="btn btn-ghost btn-icon head-search" type="button" data-docs-search aria-label="Search the documentation" '
@@ -515,6 +516,7 @@ class Build:
     <nav class="nav" aria-label="Main"><ul class="nav-list">{groups}</ul></nav>
     <div class="head-tools">
       <a class="pill net-pill" id="netStatus" href="{self.site_base(site, 'com')}/network/" data-net-status><span class="dot" aria-hidden="true"></span><span data-net-status-text>{status}</span></a>
+      <a class="btn btn-sm head-talks" href="{self.site_base(site, 'com')}/talks/"{talks_current}>{ic('people')}Talks</a>
       {search}
       {theme_btn}
       <a class="btn btn-primary btn-sm head-cta" href="{self.site_base(site, 'org')}/download/">{ic('download')}Download</a>
@@ -545,7 +547,7 @@ class Build:
       <div class="foot-brand">
         <img class="only-light" src="/assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QUBIQOIN" width="146" height="32" loading="lazy">
         <img class="only-dark" src="/assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QUBIQOIN" width="146" height="32" loading="lazy">
-        <p>One world. One open currency.</p>
+        <p>Post-quantum money. Built on qubits.</p>
         {state}
         <p><a class="foot-src" href="{P.REPO}" rel="noopener">{ic("code")}<span>Source code on GitHub</span></a></p>
       </div>
@@ -663,7 +665,8 @@ class Build:
             "csp": html.escape(self.csp(site), quote=True), "title": html.escape(page["title"]),
             "description": html.escape(page["desc"], quote=True), "seo": seo.head(page, ctx), "preload": preload,
             "page_scripts": scripts, "site": site, "key": page["key"], "loader": self.loader,
-            "page_styles": '<link rel="stylesheet" href="/s/docs.css">' if page["doc"] or page["key"] == "docs" else "",
+            "page_styles": ('<link rel="stylesheet" href="/s/docs.css">' if page["doc"] or page["key"] == "docs"
+                            else '<link rel="stylesheet" href="/s/talks-room.css">' if page["key"] == "talks" else ""),
             "header": self.header(site, page), "prelaunch_band": prelaunch_band, "content": content,
             "footer": self.footer(site), "launch_state": "launched" if self.launched else "prelaunch",
         }.items():

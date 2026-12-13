@@ -9,12 +9,14 @@ A successful restore should give you control of the same addresses on the same n
 | Record | What it helps recover | How to handle it |
 |---|---|---|
 | Recovery words | The keys derived from those words | Keep the exact order offline and away from cameras. |
+| Chrome wallet backup | Account 0, first receive address, no extra passphrase | Record all 24 word-number pairs offline. Use the verified extension to restore a Chrome wallet, and the desktop app for a desktop backup. |
 | Encrypted wallet and password | Access to the saved wallet file | Store an offline copy and protect the password separately. |
 | Labels and contacts | Your own interpretation of old payments | Keep a private copy of records you rely on. |
-| Bitcoin Core backup | Control of the Bitcoin wallet | Follow the backup procedure for that Core wallet. |
+| Built-in Bitcoin | The same mainnet address derived from your QUBIQOIN words | Restore the original wallet in QUBIQOIN Desktop. |
+| Bitcoin Core backup | Control of your separate Core wallet | Follow the backup procedure for that Core wallet. |
 | Swap records | The two deposits, deadlines and claim paths | Keep the full ticket and required secrets safe throughout the contract. |
 
-Wallet recovery words are never a website sign-in. A public Q-ID card, a Talks account and a Chrome session cannot restore spending keys. Treat any request to send your words to a support agent as unsafe.
+Wallet recovery words are never a website sign-in. A public Q-ID card, a Talks account and a read-only desktop pairing code cannot restore spending keys. Treat any request to send your words to a support agent as unsafe.
 
 ## Check before replacing a computer
 

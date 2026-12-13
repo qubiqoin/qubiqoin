@@ -4,7 +4,7 @@ QUBIQOIN (ticker QBQ, QUBIQOIN Network, base unit: qubit) has one visual system 
 desktop wallet and both websites. This document describes it, records the measured contrast
 of every colour pairing that carries meaning, and says how each file is regenerated.
 
-* “One world. One open currency.”
+* “Post-quantum money. Built on qubits.”
 * Supporting line: "Transparent digital cash for the quantum age."
 
 ## Files
@@ -42,7 +42,7 @@ words:
    because they share the same few numbers.
 4. **Strong type, large figures.** Headlines are tight and heavy; money is shown large, in
    tabular numerals, so digits stay in their columns.
-5. **Restraint.** One accent colour. Effects are quiet and optional: a faint navy mesh, a
+5. **Restraint.** One accent colour. Effects are quiet and optional: a faint jade mesh, a
    grid, a little grain, a soft light under the cursor on capable devices.
 6. **Fast on weak devices.** Only opacity and transform are animated. Blur is limited to
    layers over moving content and is switched off, with every animation, on weak devices and
@@ -77,82 +77,78 @@ Light is the default theme for everyone. Dark is available through a toggle.
 
 ## Palette
 
-The logo uses mint and ice on ink, or teal and blue on frost. See [Logo](#logo)
+The logo uses mint and ice on ink, or teal and jade on frost. See [Logo](#logo)
 for the precise values. The tables below document the underlying tokens in
 `design/assets/tokens.css`. Individual products can override these tokens in the
 wallet and website stylesheets.
 
 | Name | Value | Use |
 |---|---|---|
-| Base blue | `#2563eb` | Primary buttons (white text, both themes), focus and accent on light |
-| Blue, deep | `#1d4ed8` | Primary hover; links and accent text on light |
-| Blue, deeper | `#1e40af` | Primary pressed; link hover on light |
-| Blue, light | `#7aa7ff` | Accent, links and focus on dark |
-| Ink | `#0b1222` | Text on light; elevated surface on dark |
+| Base teal | `#006d60` | Primary buttons (white text, both themes), focus and accent on light |
+| Teal, deep | `#005c51` | Primary hover; links and accent text on light |
+| Teal, deeper | `#00483e` | Primary pressed; link hover on light |
+| Mint | `#5ce8d6` | Accent, links and focus on dark |
+| Ink | `#0b211d` | Text on light; elevated surface on dark |
 | White | `#ffffff` | Surface on light; text on dark |
 | Black | `#000000` | Page on dark |
 
-White text on `#3b82f6` measures 3.68:1 and is therefore not used for button text. The
-primary button is `#2563eb` (5.17:1 with white) and gets darker, never lighter, when hovered
-or pressed.
+The base action colour `#006d60` has a contrast ratio of 6.26:1 with white text.
+The hover and pressed states use progressively darker shades.
 
 ### Token values
 
 | Token | Light | Dark |
 |---|---|---|
-| `--bg-app` (page) | `#f7f9fc` | `#000000` |
-| `--bg-card` (surface) | `#ffffff` | `#060a14` |
-| `--bg-card-2` | `#ffffff` | `#080d1a` |
-| `--bg-pop` (elevated surface) | `#ffffff` | `#0b1222` |
-| `--bg-inset` | `rgba(11, 18, 34, .035)` | `rgba(120, 160, 255, .045)` |
-| `--bg-raised` | `rgba(11, 18, 34, .06)` | `rgba(120, 160, 255, .09)` |
-| `--bg-hover` | `rgba(11, 18, 34, .05)` | `rgba(120, 160, 255, .07)` |
-| `--bg-field` | `#ffffff` | `#03060d` |
-| `--bg-code` (code and mono surface) | `#eef2f8` | `#0a1020` |
-| `--bg-disabled` | `#e9edf3` | `#0e1526` |
-| `--bg-float` | `rgba(255, 255, 255, .88)` | `rgba(6, 10, 20, .84)` |
-| `--bg-float-low` | `#ffffff` | `#080d1a` |
-| `--bg-solid` | `#f7f9fc` | `#060a14` |
-| `--text-primary` | `#0b1222` | `#ffffff` |
-| `--text-secondary` | `#414d63` | `#a9b4c8` |
-| `--text-tertiary` (muted) | `#5d687c` | `#8490a8` |
-| `--text-disabled` | `#76819a` | `#6b7690` |
-| `--ink-2` (far end of the headline gradient) | `#33415c` | `#9fb4dc` |
-| `--line` (hairline, decorative) | `rgba(11, 18, 34, .10)` | `rgba(120, 160, 255, .10)` |
-| `--line-mid` (dialogs, selected segment) | `rgba(11, 18, 34, .20)` | `rgba(120, 160, 255, .20)` |
-| `--line-strong` (border of controls) | `#7b869b` | `#5a6a8c` |
-| `--line-solid` | `#e3e8f0` | `#111a2e` |
-| `--line-disabled` | `#d5dbe6` | `#1d2843` |
-| `--btn-primary-bg` | `#2563eb` | `#2563eb` |
-| `--btn-primary-bg-hover` | `#1d4ed8` | `#1d4ed8` |
-| `--btn-primary-bg-active` | `#1e40af` | `#1e40af` |
+| `--bg-app` (page) | `#f8fbfa` | `#000000` |
+| `--bg-card` (surface) | `#ffffff` | `#081410` |
+| `--bg-card-2` | `#ffffff` | `#0d1a17` |
+| `--bg-pop` (elevated surface) | `#ffffff` | `#0b211d` |
+| `--bg-inset` | `rgba(11, 33, 29, .035)` | `rgba(123, 221, 203, .045)` |
+| `--bg-raised` | `rgba(11, 33, 29, .06)` | `rgba(123, 221, 203, .09)` |
+| `--bg-hover` | `rgba(11, 33, 29, .05)` | `rgba(123, 221, 203, .07)` |
+| `--bg-field` | `#ffffff` | `#030b09` |
+| `--bg-code` (code and mono surface) | `#f1f5f4` | `#061714` |
+| `--bg-disabled` | `#ecf0ef` | `#151f1c` |
+| `--bg-float` | `rgba(255, 255, 255, .88)` | `rgba(8, 20, 16, .84)` |
+| `--bg-float-low` | `#ffffff` | `#0d1a17` |
+| `--bg-solid` | `#f8fbfa` | `#081410` |
+| `--text-primary` | `#0b211d` | `#ffffff` |
+| `--text-secondary` | `#354e46` | `#b0c6bf` |
+| `--text-tertiary` (muted) | `#4e645e` | `#91a9a1` |
+| `--text-disabled` | `#6f837e` | `#697b76` |
+| `--ink-2` (far end of the headline gradient) | `#3e514b` | `#abd3c5` |
+| `--line` (hairline, decorative) | `rgba(11, 33, 29, .10)` | `rgba(123, 221, 203, .10)` |
+| `--line-mid` (dialogs, selected segment) | `rgba(11, 33, 29, .20)` | `rgba(123, 221, 203, .20)` |
+| `--line-strong` (border of controls) | `#70847e` | `#5a746d` |
+| `--line-solid` | `#e7eceb` | `#192622` |
+| `--line-disabled` | `#dae1df` | `#273934` |
+| `--btn-primary-bg` | `#006d60` | `#006d60` |
+| `--btn-primary-bg-hover` | `#005c51` | `#005c51` |
+| `--btn-primary-bg-active` | `#00483e` | `#00483e` |
 | `--btn-primary-text` | `#ffffff` | `#ffffff` |
-| `--btn-primary-line` | `transparent` | `#5b8def` |
-| `--btn-fill` (secondary button) | `#ffffff` | `#0b1222` |
-| `--btn-fill-hover` | `#f1f4f9` | `#131c31` |
+| `--btn-primary-line` | `transparent` | `#39bba4` |
+| `--btn-fill` (secondary button) | `#ffffff` | `#0b211d` |
+| `--btn-fill-hover` | `#f3f7f6` | `#1b2925` |
 | `--danger-bg` / `--danger-bg-hover` / `--danger-text` | `#b91c1c` / `#991b1b` / `#ffffff` | `#b91c1c` / `#991b1b` / `#ffffff` |
-| `--accent` | `#2563eb` | `#7aa7ff` |
-| `--accent-text` | `#1d4ed8` | `#7aa7ff` |
-| `--accent-soft` | `rgba(37, 99, 235, .09)` | `rgba(122, 167, 255, .13)` |
-| `--accent-line` | `rgba(37, 99, 235, .38)` | `rgba(122, 167, 255, .42)` |
-| `--link` / `--link-hover` | `#1d4ed8` / `#1e40af` | `#7aa7ff` / `#a5c3ff` |
-| `--focus-color` / `--focus-gap` | `#2563eb` / `#ffffff` | `#7aa7ff` / `#000000` |
+| `--accent` | `#006d60` | `#5ce8d6` |
+| `--accent-text` | `#005c51` | `#5ce8d6` |
+| `--accent-soft` | `rgba(0, 109, 96, .09)` | `rgba(92, 232, 214, .13)` |
+| `--accent-line` | `rgba(0, 109, 96, .38)` | `rgba(92, 232, 214, .42)` |
+| `--link` / `--link-hover` | `#005c51` / `#00483e` | `#5ce8d6` / `#b4f0df` |
+| `--focus-color` / `--focus-gap` | `#006d60` / `#ffffff` | `#5ce8d6` / `#000000` |
 | `--status-success` / `-bg` / `-line` | `#047857` / `#e7f7ef` / `#9ad9bd` | `#34d399` / `rgba(52, 211, 153, .12)` / `#164e3b` |
 | `--status-warning` / `-bg` / `-line` | `#92400e` / `#fff4d6` / `#efcb74` | `#fbbf24` / `rgba(251, 191, 36, .12)` / `#5a4512` |
 | `--status-error` / `-bg` / `-line` | `#b91c1c` / `#fdecec` / `#f0b1b1` | `#f87171` / `rgba(248, 113, 113, .13)` / `#6b2530` |
-| `--chart-1` to `--chart-5` | `#2563eb` `#0891b2` `#1e3a8a` `#64748b` `#b45309` | `#4f8bff` `#22d3ee` `#b7ccff` `#8490a8` `#fbbf24` |
-| `--chart-grid` / `--chart-fill` | `rgba(11, 18, 34, .10)` / `rgba(37, 99, 235, .16)` | `rgba(120, 160, 255, .12)` / `rgba(79, 139, 255, .2)` |
-| `--scrim` (overlay behind dialogs) | `rgba(11, 18, 34, .48)` | `rgba(0, 0, 0, .68)` |
-| `--shadow-card` | `0 1px 2px rgba(11, 18, 34, .05), 0 14px 30px -22px rgba(11, 18, 34, .22)` | `0 1px 0 rgba(0, 0, 0, .5), 0 22px 44px -30px rgba(0, 0, 0, .9)` |
-| `--shadow-pop` | `0 0 0 1px rgba(11, 18, 34, .06), 0 24px 60px -14px rgba(11, 18, 34, .28), 0 8px 20px -8px rgba(11, 18, 34, .14)` | `0 0 0 1px rgba(120, 160, 255, .08), 0 24px 70px -12px rgba(0, 0, 0, .85), 0 8px 24px -8px rgba(0, 0, 0, .7)` |
+| `--chart-1` to `--chart-5` | `#006d60` `#468223` `#13493f` `#59736b` `#b45309` | `#53e7ce` `#adcd62` `#c0f7ea` `#91a9a1` `#fbbf24` |
+| `--chart-grid` / `--chart-fill` | `rgba(11, 33, 29, .10)` / `rgba(0, 109, 96, .16)` | `rgba(123, 221, 203, .12)` / `rgba(83, 231, 206, .2)` |
+| `--scrim` (overlay behind dialogs) | `rgba(11, 33, 29, .48)` | `rgba(0, 0, 0, .68)` |
+| `--shadow-card` | `0 1px 2px rgba(11, 33, 29, .05), 0 14px 30px -22px rgba(11, 33, 29, .22)` | `0 1px 0 rgba(0, 0, 0, .5), 0 22px 44px -30px rgba(0, 0, 0, .9)` |
+| `--shadow-pop` | `0 0 0 1px rgba(11, 33, 29, .06), 0 24px 60px -14px rgba(11, 33, 29, .28), 0 8px 20px -8px rgba(11, 33, 29, .14)` | `0 0 0 1px rgba(123, 221, 203, .08), 0 24px 70px -12px rgba(0, 0, 0, .85), 0 8px 24px -8px rgba(0, 0, 0, .7)` |
 
 The focus ring is `--focus-ring`: 2 px of `--focus-gap`, then 2 px of `--focus-color`.
 
-Two starting values were changed after measuring. The suggested dark muted grey `#76819a`
-measures 4.21:1 on a raised row inside an elevated surface, below 4.5:1, so muted text on
-dark is `#8490a8`. The accent `#2563eb` measures 4.34:1 as text on its own tint over the
-light page, so words set in the accent use `--accent-text` (`#1d4ed8`) and `--accent` is
-kept for marks and indicators.
+Use `--text-tertiary` for muted text and `--accent-text` for text on an accent tint.
+Use `--accent` for the marks and indicators in that tint.
 
 ### Measured contrast
 
@@ -168,52 +164,52 @@ enforced, 0 failed, exit status 0.
 
 | Pairing | Light | Ratio | Dark | Ratio | Min |
 |---|---|---:|---|---:|---:|
-| Body text on page | `#0b1222` on `#f7f9fc` | 17.72 | `#ffffff` on `#000000` | 21.00 | 4.5 |
-| Body text on surface | `#0b1222` on `#ffffff` | 18.69 | `#ffffff` on `#060a14` | 19.79 | 4.5 |
-| Body text on elevated surface | `#0b1222` on `#ffffff` | 18.69 | `#ffffff` on `#0b1222` | 18.69 | 4.5 |
-| Body text on code surface | `#0b1222` on `#eef2f8` | 16.63 | `#ffffff` on `#0a1020` | 18.96 | 4.5 |
-| Secondary text on page | `#414d63` on `#f7f9fc` | 8.07 | `#a9b4c8` on `#000000` | 10.05 | 4.5 |
-| Secondary text on surface | `#414d63` on `#ffffff` | 8.51 | `#a9b4c8` on `#060a14` | 9.47 | 4.5 |
-| Secondary text on inset (on the page) | `#414d63` on `#eff1f4` | 7.52 | `#a9b4c8` on `#05070b` | 9.63 | 4.5 |
-| Secondary text on raised (in a card) | `#414d63` on `#f0f1f2` | 7.52 | `#a9b4c8` on `#101829` | 8.51 | 4.5 |
-| Muted text on page | `#5d687c` on `#f7f9fc` | 5.33 | `#8490a8` on `#000000` | 6.54 | 4.5 |
-| Muted text on surface | `#5d687c` on `#ffffff` | 5.62 | `#8490a8` on `#060a14` | 6.16 | 4.5 |
-| Muted text on elevated surface | `#5d687c` on `#ffffff` | 5.62 | `#8490a8` on `#0b1222` | 5.82 | 4.5 |
-| Muted text on inset (on the page) | `#5d687c` on `#eff1f4` | 4.96 | `#8490a8` on `#05070b` | 6.26 | 4.5 |
-| Muted text on raised (in elevated) | `#5d687c` on `#f0f1f2` | 4.97 | `#8490a8` on `#151f36` | 5.11 | 4.5 |
-| Placeholder on field | `#5d687c` on `#ffffff` | 5.62 | `#8490a8` on `#03060d` | 6.31 | 4.5 |
-| Headline gradient end on page | `#33415c` on `#f7f9fc` | 9.71 | `#9fb4dc` on `#000000` | 10.04 | 3.0 |
-| Primary button text, default | `#ffffff` on `#2563eb` | 5.17 | `#ffffff` on `#2563eb` | 5.17 | 4.5 |
-| Primary button text, hover | `#ffffff` on `#1d4ed8` | 6.70 | `#ffffff` on `#1d4ed8` | 6.70 | 4.5 |
-| Primary button text, active | `#ffffff` on `#1e40af` | 8.72 | `#ffffff` on `#1e40af` | 8.72 | 4.5 |
-| Primary button edge on surface, default | `#2563eb` on `#ffffff` | 5.17 | `#5b8def` on `#060a14` | 6.13 | 3.0 |
-| Primary button edge on elevated, active | `#1e40af` on `#ffffff` | 8.72 | `#5b8def` on `#0b1222` | 5.78 | 3.0 |
-| Secondary button text | `#0b1222` on `#ffffff` | 18.69 | `#ffffff` on `#0b1222` | 18.69 | 4.5 |
+| Body text on page | `#0b211d` on `#f8fbfa` | 16.14 | `#ffffff` on `#000000` | 21.00 | 4.5 |
+| Body text on surface | `#0b211d` on `#ffffff` | 16.81 | `#ffffff` on `#081410` | 18.79 | 4.5 |
+| Body text on elevated surface | `#0b211d` on `#ffffff` | 16.81 | `#ffffff` on `#0b211d` | 16.81 | 4.5 |
+| Body text on code surface | `#0b211d` on `#f1f5f4` | 15.29 | `#ffffff` on `#061714` | 18.41 | 4.5 |
+| Secondary text on page | `#354e46` on `#f8fbfa` | 8.66 | `#b0c6bf` on `#000000` | 11.68 | 4.5 |
+| Secondary text on surface | `#354e46` on `#ffffff` | 9.01 | `#b0c6bf` on `#081410` | 10.44 | 4.5 |
+| Secondary text on inset (on the page) | `#354e46` on `#f0f3f2` | 8.09 | `#b0c6bf` on `#060a09` | 11.07 | 4.5 |
+| Secondary text on raised (in a card) | `#354e46` on `#f0f2f1` | 8.01 | `#b0c6bf` on `#122621` | 8.80 | 4.5 |
+| Muted text on page | `#4e645e` on `#f8fbfa` | 6.10 | `#91a9a1` on `#000000` | 8.39 | 4.5 |
+| Muted text on surface | `#4e645e` on `#ffffff` | 6.35 | `#91a9a1` on `#081410` | 7.51 | 4.5 |
+| Muted text on elevated surface | `#4e645e` on `#ffffff` | 6.35 | `#91a9a1` on `#0b211d` | 6.72 | 4.5 |
+| Muted text on inset (on the page) | `#4e645e` on `#f0f3f2` | 5.70 | `#91a9a1` on `#060a09` | 7.96 | 4.5 |
+| Muted text on raised (in elevated) | `#4e645e` on `#f0f2f1` | 5.64 | `#91a9a1` on `#15322d` | 5.51 | 4.5 |
+| Placeholder on field | `#4e645e` on `#ffffff` | 6.35 | `#91a9a1` on `#030b09` | 7.95 | 4.5 |
+| Headline gradient end on page | `#3e514b` on `#f8fbfa` | 8.12 | `#abd3c5` on `#000000` | 12.86 | 3.0 |
+| Primary button text, default | `#ffffff` on `#006d60` | 6.26 | `#ffffff` on `#006d60` | 6.26 | 4.5 |
+| Primary button text, hover | `#ffffff` on `#005c51` | 7.93 | `#ffffff` on `#005c51` | 7.93 | 4.5 |
+| Primary button text, active | `#ffffff` on `#00483e` | 10.52 | `#ffffff` on `#00483e` | 10.52 | 4.5 |
+| Primary button edge on surface, default | `#006d60` on `#ffffff` | 6.26 | `#39bba4` on `#081410` | 7.89 | 3.0 |
+| Primary button edge on elevated, active | `#00483e` on `#ffffff` | 10.52 | `#39bba4` on `#0b211d` | 7.06 | 3.0 |
+| Secondary button text | `#0b211d` on `#ffffff` | 16.81 | `#ffffff` on `#0b211d` | 16.81 | 4.5 |
 | Danger button text | `#ffffff` on `#b91c1c` | 6.47 | `#ffffff` on `#b91c1c` | 6.47 | 4.5 |
-| Link on page | `#1d4ed8` on `#f7f9fc` | 6.35 | `#7aa7ff` on `#000000` | 8.80 | 4.5 |
-| Link on surface | `#1d4ed8` on `#ffffff` | 6.70 | `#7aa7ff` on `#060a14` | 8.29 | 4.5 |
-| Link on code surface | `#1d4ed8` on `#eef2f8` | 5.96 | `#7aa7ff` on `#0a1020` | 7.94 | 4.5 |
-| Accent text on its tint (on the page) | `#1d4ed8` on `#e4ecfa` | 5.63 | `#7aa7ff` on `#101621` | 7.61 | 4.5 |
-| Accent indicator on its tint (in a card) | `#2563eb` on `#ebf1fd` | 4.56 | `#7aa7ff` on `#151e33` | 6.93 | 3.0 |
-| Success text on its tint (in a card) | `#047857` on `#e7f7ef` | 4.95 | `#34d399` on `#0c2224` | 8.60 | 4.5 |
-| Success text on surface | `#047857` on `#ffffff` | 5.48 | `#34d399` on `#060a14` | 10.29 | 4.5 |
-| Warning text on its tint (in a card) | `#92400e` on `#fff4d6` | 6.47 | `#fbbf24` on `#232016` | 9.77 | 4.5 |
-| Warning text on surface | `#92400e` on `#ffffff` | 7.09 | `#fbbf24` on `#060a14` | 11.85 | 4.5 |
-| Error text on its tint (in a card) | `#b91c1c` on `#fdecec` | 5.66 | `#f87171` on `#251720` | 6.19 | 4.5 |
-| Error text on its tint (elevated) | `#b91c1c` on `#fdecec` | 5.66 | `#f87171` on `#2a1e2c` | 5.74 | 4.5 |
-| Error text on surface | `#b91c1c` on `#ffffff` | 6.47 | `#f87171` on `#060a14` | 7.15 | 4.5 |
-| Success text on code surface (copied) | `#047857` on `#eef2f8` | 4.88 | `#34d399` on `#0a1020` | 9.86 | 4.5 |
-| Focus ring against page | `#2563eb` on `#f7f9fc` | 4.90 | `#7aa7ff` on `#000000` | 8.80 | 3.0 |
-| Focus ring against surface | `#2563eb` on `#ffffff` | 5.17 | `#7aa7ff` on `#060a14` | 8.29 | 3.0 |
-| Focus gap against primary button | `#ffffff` on `#2563eb` | 5.17 | `#000000` on `#2563eb` | 4.06 | 3.0 |
-| Strong border against surface | `#7b869b` on `#ffffff` | 3.67 | `#5a6a8c` on `#060a14` | 3.65 | 3.0 |
-| Strong border against page | `#7b869b` on `#f7f9fc` | 3.48 | `#5a6a8c` on `#000000` | 3.88 | 3.0 |
-| Strong border against elevated surface | `#7b869b` on `#ffffff` | 3.67 | `#5a6a8c` on `#0b1222` | 3.45 | 3.0 |
-| Disabled text on disabled fill | `#76819a` on `#e9edf3` | 3.32 | `#6b7690` on `#0e1526` | 4.00 | 3.0 |
-| Chart series 1 on surface | `#2563eb` on `#ffffff` | 5.17 | `#4f8bff` on `#060a14` | 6.10 | 3.0 |
-| Chart series 2 on surface | `#0891b2` on `#ffffff` | 3.68 | `#22d3ee` on `#060a14` | 10.95 | 3.0 |
-| Chart series 4 on surface | `#64748b` on `#ffffff` | 4.76 | `#8490a8` on `#060a14` | 6.16 | 3.0 |
-| Hairline against surface (decorative) | `#e7e7e9` on `#ffffff` | 1.23 | `#11192c` on `#060a14` | 1.13 | - |
+| Link on page | `#005c51` on `#f8fbfa` | 7.61 | `#5ce8d6` on `#000000` | 13.97 | 4.5 |
+| Link on surface | `#005c51` on `#ffffff` | 7.93 | `#5ce8d6` on `#081410` | 12.50 | 4.5 |
+| Link on code surface | `#005c51` on `#f1f5f4` | 7.21 | `#5ce8d6` on `#061714` | 12.25 | 4.5 |
+| Accent text on its tint (on the page) | `#005c51` on `#e2eeec` | 6.68 | `#5ce8d6` on `#0c1e1c` | 11.45 | 4.5 |
+| Accent indicator on its tint (in a card) | `#006d60` on `#e8f2f1` | 5.48 | `#5ce8d6` on `#13302a` | 9.46 | 3.0 |
+| Success text on its tint (in a card) | `#047857` on `#e7f7ef` | 4.95 | `#34d399` on `#0d2b20` | 7.90 | 4.5 |
+| Success text on surface | `#047857` on `#ffffff` | 5.48 | `#34d399` on `#081410` | 9.77 | 4.5 |
+| Warning text on its tint (in a card) | `#92400e` on `#fff4d6` | 6.47 | `#fbbf24` on `#252912` | 8.99 | 4.5 |
+| Warning text on surface | `#92400e` on `#ffffff` | 7.09 | `#fbbf24` on `#081410` | 11.25 | 4.5 |
+| Error text on its tint (in a card) | `#b91c1c` on `#fdecec` | 5.66 | `#f87171` on `#27201d` | 5.79 | 4.5 |
+| Error text on its tint (elevated) | `#b91c1c` on `#fdecec` | 5.66 | `#f87171` on `#2a2b28` | 5.13 | 4.5 |
+| Error text on surface | `#b91c1c` on `#ffffff` | 6.47 | `#f87171` on `#081410` | 6.79 | 4.5 |
+| Success text on code surface (copied) | `#047857` on `#f1f5f4` | 4.99 | `#34d399` on `#061714` | 9.58 | 4.5 |
+| Focus ring against page | `#006d60` on `#f8fbfa` | 6.01 | `#5ce8d6` on `#000000` | 13.97 | 3.0 |
+| Focus ring against surface | `#006d60` on `#ffffff` | 6.26 | `#5ce8d6` on `#081410` | 12.50 | 3.0 |
+| Focus gap against primary button | `#ffffff` on `#006d60` | 6.26 | `#000000` on `#006d60` | 3.36 | 3.0 |
+| Strong border against surface | `#70847e` on `#ffffff` | 3.97 | `#5a746d` on `#081410` | 3.72 | 3.0 |
+| Strong border against page | `#70847e` on `#f8fbfa` | 3.81 | `#5a746d` on `#000000` | 4.15 | 3.0 |
+| Strong border against elevated surface | `#70847e` on `#ffffff` | 3.97 | `#5a746d` on `#0b211d` | 3.32 | 3.0 |
+| Disabled text on disabled fill | `#6f837e` on `#ecf0ef` | 3.50 | `#697b76` on `#151f1c` | 3.77 | 3.0 |
+| Chart series 1 on surface | `#006d60` on `#ffffff` | 6.26 | `#53e7ce` on `#081410` | 12.25 | 3.0 |
+| Chart series 2 on surface | `#468223` on `#ffffff` | 4.69 | `#adcd62` on `#081410` | 10.45 | 3.0 |
+| Chart series 4 on surface | `#59736b` on `#ffffff` | 5.14 | `#91a9a1` on `#081410` | 7.51 | 3.0 |
+| Hairline against surface (decorative) | `#e7e9e8` on `#ffffff` | 1.22 | `#142823` on `#081410` | 1.21 | - |
 
 The complete list is printed by `python tools/design/contrast_check.py` (add `--markdown`
 for tables). When a component needs a pairing that is not declared in the script, add it to
@@ -228,13 +224,13 @@ their markup and classes. What changed:
 |---|---|---|
 | `:root, [data-theme="dark"]` is the default | `:root, [data-theme="light"]` is the default | Light is the default theme. |
 | `--line-strong` was a translucent 16 to 18 percent line | `--line-strong` is an opaque line at 3:1 or more | It is the border of fields and secondary buttons. Use the new `--line-mid` where the old strong line was only a divider (dialogs, keys, the selected segment). |
-| `--btn-primary-bg` white or black (the theme's ink) | `--btn-primary-bg` blue, with new `--btn-primary-bg-hover`, `--btn-primary-bg-active`, `--btn-primary-line` | Blue is the primary action in both themes. |
+| `--btn-primary-bg` white or black (the theme's ink) | `--btn-primary-bg` teal, with new `--btn-primary-bg-hover`, `--btn-primary-bg-active`, `--btn-primary-line` | Teal is the primary action in both themes. |
 | `--btn-primary-fill`, `--btn-fill`, `--btn-fill-hover` were gradients | flat colours | Measured contrast must hold over the whole button. |
-| `--focus-ring` in the theme's ink | `--focus-ring` built from new `--focus-gap` and `--focus-color` | A blue two-tone ring that can be measured. |
+| `--focus-ring` in the theme's ink | `--focus-ring` built from new `--focus-gap` and `--focus-color` | A teal two-tone ring that can be measured. |
 | `--status-success`, `--status-warning`, `--status-error` had one value for both themes and sat on a dark pill in light | one value per theme, plus new `--status-*-bg` and `--status-error-line` | Status text passes on light surfaces without a backing pill. `--status-backing` remains and is `transparent`. |
 | `--status-error-site` | removed, use `--status-error` | One error colour. |
 | `--state-ok`, `--state-pending`, `--state-alert`, `--state-alert-bg` were greys | aliases of the status colours | State is shown with colour plus an icon or a word. |
-| `--g0` to `--g12` true greys | the same names, tinted towards navy | Palette. |
+| `--g0` to `--g12` true greys | the same names, tinted towards jade | Palette. |
 | `--brand-tile`, `--brand-ink`, `--brand-tile-line`, `--brand-gray` | the same names with QUBIQOIN values; new `--brand-blue`, `--brand-blue-deep`, `--brand-blue-deeper`, `--brand-blue-light`, `--brand-white`, `--brand-black` | Brand. |
 | `--mark-src` pointed at the upstream mark | points at `brand/qubiqoin-mark-blue.svg` | Brand. |
 | (none) | `--accent`, `--accent-text`, `--accent-soft`, `--accent-line`, `--link`, `--link-hover` | Accent and links. |
@@ -301,7 +297,7 @@ the large financial figure: Space Grotesk 700, tabular, never broken inside the 
 | `.hashbox`, `.hash`, `[data-copy]` | A long hash or address on the code surface with a copy button (`fx.js` copies and shows "Copied"). |
 | `.figure`, `.tnum`, `.num`, `.mono` | Figures and numerals. |
 | `.skel` | Loading placeholder. |
-| `.gk-*`, `[data-tone]` | Chart parts (line, area, bars, grid, axis, tooltip); blue leads, `data-tone="1"` to `"5"` picks a series. |
+| `.gk-*`, `[data-tone]` | Chart parts (line, area, bars, grid, axis, tooltip); teal leads, `data-tone="1"` to `"5"` picks a series. |
 | `.cmdk-*` | The search and command panel. |
 | `.fx-bg`, `.reveal`, `.drift`, `.edge`, `.ink`, `.rail` | Page background, reveal on scroll, slow drift, bright edge, headline gradient, tab underline. |
 | `.ic` | A 24 x 24 line icon drawn in the text colour. |
@@ -341,8 +337,8 @@ measured with the relative luminance calculation in `tools/design/contrast_check
 
 | Background | Ring | Tail | Wordmark |
 |---|---|---|---|
-| Ink `#06101a` | Mint `#5ce8d6` (12.74:1) | Ice `#eef9ff` (17.90:1) | Ice `#eef9ff` |
-| Frost `#f4f9fc` | Teal `#006b72` (5.92:1) | Blue `#255ee5` (5.20:1) | Navy `#0b2032` |
+| Ink `#06120f` | Mint `#5ce8d6` (12.69:1) | Ice `#edfff9` (18.41:1) | Ice `#edfff9` |
+| Frost `#f3f9f7` | Teal `#006d60` (5.87:1) | Jade `#009279` (3.66:1) | Ink `#0b231e` |
 
 ### Files
 

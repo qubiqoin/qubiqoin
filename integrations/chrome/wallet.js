@@ -2,6 +2,7 @@ import { addressNetwork, drawQidCard } from "./qid-card.js";
 import { qrMatrix } from "./qrcode.js";
 import { MAP, landDots, project } from "./worldmap.js";
 import { sounds, tone } from "./audio.js";
+import { payments } from "./payments.js";
 
 const $ = id => document.getElementById(id);
 function el(tag, text, cls) {
@@ -11,6 +12,7 @@ function el(tag, text, cls) {
   return result;
 }
 const glyphs = {
+  key: "M14 14a6 6 0 1 0-4-4L2 18v4h5v-4h4v-2zM16 7h.1",
   home: "M5 6h15v14H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12v3M20 10h-6v6h6M16 13h.1",
   card: "M3 4h18v16H3zM7 9h2v2H7zM6 16q2-4 4 0M14 9h4M14 13h4",
   swap: "M3 8h17l-4-4m5 12H4l4 4", world: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20",
@@ -68,9 +70,14 @@ function notice(text, error = false) {
   $("notice").classList.toggle("error", error);
   if (text) noticeTimer = setTimeout(() => notice(""), error ? 8000 : 3000);
 }
-async function api(path) {
+async function api(path, hex) {
+  if (hex !== undefined && (path !== "tx" || hex.length > 600000 || !/^[a-f0-9]+$/.test(hex))) throw new Error();
   const res = await fetch("https://api.qubiqoin.com/v1/" + path, {
-    method: "GET", credentials: "omit", redirect: "error", cache: "no-store",
+    ...hex === undefined ? { method: "GET" } : {
+      method: "POST", headers: { "Content-Type": "application/json", "X-QBQ-Wallet": "chrome-v1" },
+      body: JSON.stringify({ hex }),
+    },
+    credentials: "omit", redirect: "error", cache: "no-store",
     referrerPolicy: "no-referrer", signal: AbortSignal.timeout(9000),
   });
   if (!res.ok || !res.headers.get("Content-Type")?.includes("application/json")) throw new Error("Unavailable");
@@ -104,6 +111,7 @@ function showCard(checking = false) {
   drawQidCard($("art"), { name, address, network: "mainnet", matrix: qrMatrix(address) });
 }
 function showBalance() {
+  local.render();
   $("start").hidden = !!watch;
   $("portfolio").hidden = !watch;
   if (!watch) return;
@@ -144,7 +152,7 @@ function network(net) {
   $("networkNote").textContent = rows.length ? "One observer’s view. Dots mark country centers." : "Country data unavailable.";
   const ctx = $("world").getContext("2d");
   ctx.clearRect(0, 0, MAP.width, MAP.height);
-  ctx.fillStyle = "#325477";
+  ctx.fillStyle = "#28584c";
   for (const [x, y] of landDots()) ctx.fillRect(x, y, 3, 3);
   const regions = new Intl.DisplayNames(["en"], { type: "region" });
   for (const entry of rows) {
@@ -191,17 +199,20 @@ async function refresh() {
     ? { balance: balance.balance.confirmed, name: resolved === pinned.address ? pinned.name : "", txs } : null;
   if (pinned.name && !data?.name) notice("Q-ID changed or unavailable. Showing the saved address only.", true);
   showBalance();
+  if (view === "home" && online) local.reconcile();
   if (view === "card") showCard();
 }
 
 function go(page) {
+  local.navigate(page);
   selected = page;
   $("code").value = "";
   $("entry").value = "";
   notice("");
   for (const section of document.querySelectorAll("main section")) section.hidden = section.id !== page;
   for (const button of document.querySelectorAll("[data-tab]")) {
-    if (button.dataset.tab === page) button.setAttribute("aria-current", "page");
+    const tab = ["create", "restore", "watchOnly", "send", "security", "outcome"].includes(page) ? "home" : page;
+    if (button.dataset.tab === tab) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }
   document.querySelector("main").scrollTop = 0;
@@ -229,16 +240,17 @@ $("watch").onsubmit = async event => {
   button.disabled = true;
   try {
     const address = name ? await target(name) : value;
-    if (selected !== "home" || value !== $("entry").value.trim()) return;
+    if (!["home", "watchOnly"].includes(selected) || value !== $("entry").value.trim()) return;
     const next = { name, address };
     await chrome.storage.local.set({ watch: next });
     updateWatch(next);
-    tone("sent");
+    if (selected === "watchOnly") go("home");
   } catch { notice("Could not verify an active Q-ID. Check the name and connection.", true); }
   finally { button.disabled = false; }
 };
 $("privacy").onclick = () => { hide = !hide; showBalance(); };
 $("forget").onclick = async () => {
+  if (local.hasWallet()) return local.open();
   await chrome.storage.local.remove("watch");
   updateWatch(null);
 };
@@ -275,14 +287,19 @@ function setSound(on) {
   tone("open");
 }
 $("sound").onclick = () => { setSound(!audio); chrome.storage.local.set({ audio }); };
+const local = payments({ $, el, api, target, validName, mainnet, amount, format, notice, go, tone, updateWatch, watch: () => watch });
 await Promise.all([document.fonts.load('700 24px "Space Grotesk"'), document.fonts.load('400 13px "JetBrains Mono"')]);
-const saved = await chrome.storage.local.get(["watch", "audio"]);
+await chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+const saved = await chrome.storage.local.get(["watch", "audio", "vault", "pending"]);
+local.hydrate(saved);
 setSound(saved.audio);
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
+  if (changes.vault || changes.pending) local.changed(changes);
   if (changes.watch) updateWatch(changes.watch.newValue);
   if (changes.audio && changes.audio.newValue !== audio) setSound(changes.audio.newValue);
 });
 if (mainnet(saved.watch?.address)) updateWatch(saved.watch);
 else go("home");
+document.querySelector(".shell").inert = false;
 setInterval(() => { if (!document.hidden) refresh(); }, 60000);

@@ -1,20 +1,20 @@
 {
   "manifest_version": 3,
   "name": "QUBIQOIN",
-  "version": "1.1.0.2",
-  "version_name": "1.1.0",
-  "description": "Watch a public QBQ address, display your Q-ID card, follow the network and open a paired QUBIQOIN desktop session.",
+  "version": "1.1.1",
+  "version_name": "1.1.1",
+  "description": "Create a local QBQ wallet, receive and sign payments, back up your recovery words and explore the QUBIQOIN network.",
   "minimum_chrome_version": "110",
   "permissions": ["storage"],
   "host_permissions": ["https://api.qubiqoin.com/*"],
   "action": {
-    "default_title": "QUBIQOIN • Watch wallet",
+    "default_title": "QUBIQOIN Wallet",
     "default_popup": "wallet.html",
     "default_icon": { "16": "favicon-16.png", "32": "favicon-32.png", "48": "favicon-48.png" }
   },
   "icons": { "16": "favicon-16.png", "32": "favicon-32.png", "48": "favicon-48.png", "128": "icon-128.png", "192": "icon-192.png" },
   "background": { "service_worker": "worker.js" },
   "content_security_policy": {
-    "extension_pages": "default-src 'self'; connect-src https://api.qubiqoin.com; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+    "extension_pages": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://api.qubiqoin.com; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
   }
 }

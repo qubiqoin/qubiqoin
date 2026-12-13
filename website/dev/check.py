@@ -63,7 +63,8 @@ import pages as P       # noqa: E402
 import specdata         # noqa: E402
 
 HOSTS = {"qubiqoin.com": "com", "qubiqoin.org": "org"}
-LINK_ALLOW = ("https://github.com/qubiqoin/qubiqoin", "https://github.com/genoryn/genoryn", "https://csrc.nist.gov/pubs/fips/204/final",
+LINK_ALLOW = ("https://github.com/Blockstream/esplora/blob/master/API.md",
+              "https://github.com/qubiqoin/qubiqoin", "https://github.com/genoryn/genoryn", "https://csrc.nist.gov/pubs/fips/204/final",
               "https://csrc.nist.gov/pubs/fips/205/final")
 # URLs that may appear as identifiers inside JSON-LD or as XML namespaces: nothing is loaded from them.
 ID_ALLOW = ("https://schema.org", "https://spdx.org/licenses/", "http://www.w3.org/")

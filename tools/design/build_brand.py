@@ -18,11 +18,11 @@ ASSETS = ROOT / "design" / "assets"
 LOGOS = ASSETS / "brand"
 ICONS = ASSETS / "icons"
 CARDS = ICONS
-INK = "#06101a"
-ICE = "#eef9ff"
+INK = "#06120f"
+ICE = "#edfff9"
 MINT = "#5ce8d6"
-TEAL = "#006b72"
-BLUE = "#255ee5"
+TEAL = "#006d60"
+JADE = "#009279"
 
 # The open lower-right corner lets the detached diagonal remain clear in one colour.
 RING = ("M56 43L44 31V24Q44 23 43 22.4L31 15.6Q30 15 29 15.6L17 22.4Q16 23 16 24V38"
@@ -67,7 +67,7 @@ def lettering(color):
 
 def lockup(dark):
     return mark(MINT, ICE) + group(lettering(ICE), 74, 17) if dark else (
-        mark(TEAL, BLUE) + group(lettering("#0b2032"), 74, 17))
+        mark(TEAL, JADE) + group(lettering("#0b231e"), 74, 17))
 
 
 def group(body, x, y, scale=1):
@@ -103,19 +103,19 @@ def logos():
     tiny = tile(scale=.86)
     originals = {
         "mark": svg(mark("currentColor")),
-        "mark-blue": svg(mark(BLUE)),
-        "mark-on-light": svg(mark(TEAL, BLUE)),
+        "mark-blue": svg(mark(JADE)),
+        "mark-on-light": svg(mark(TEAL, JADE)),
         "mark-on-dark": svg(mark(MINT, ICE)),
         "mark-white": svg(mark("#ffffff")),
         "mark-ink": svg(mark(INK)),
         "tile-dark": tile(),
-        "tile-light": tile("#f4f9fc", TEAL, BLUE),
-        "tile-blue": tile(BLUE, "#ffffff", "#91ffef"),
+        "tile-light": tile("#f3f9f7", TEAL, JADE),
+        "tile-blue": tile(JADE, "#ffffff", "#a9ffde"),
         "tile-small": tiny,
     }
     for theme in ("dark", "light"):
         dark = theme == "dark"
-        originals["wordmark-" + theme] = svg(lettering(ICE if dark else "#0b2032"), 220, 31)
+        originals["wordmark-" + theme] = svg(lettering(ICE if dark else "#0b231e"), 220, 31)
         originals["lockup-horizontal-" + theme] = svg(lockup(dark), 296, 64)
     for name, content in originals.items():
         (LOGOS / f"qubiqoin-{name}.svg").write_text(content, encoding="utf-8", newline="\n")
@@ -151,19 +151,19 @@ def logos():
 def artwork(w, h, dark=True, avatar=False):
     """A latitude mesh on a tilted globe, with paths crossing its horizon."""
     compact = h == 320
-    bg = INK if dark else "#f4f9fc"
-    ink = ICE if dark else "#0b2032"
+    bg = INK if dark else "#f3f9f7"
+    ink = ICE if dark else "#0b231e"
     accent = MINT if dark else TEAL
-    blue = "#719fff" if dark else BLUE
+    jade = "#20bf92" if dark else JADE
     x, y = ((w / 2, h / 2) if avatar else (w - 258, h / 2) if compact else (w * .805, h / 2))
     r = h * .71 if compact else h * .365 if avatar else w * .168
     pieces = [
         f'<rect width="{w}" height="{h}" fill="{bg}"/>',
         f'<defs><radialGradient id="aura"><stop stop-color="{accent}" stop-opacity=".28"/>'
-        f'<stop offset=".58" stop-color="{blue}" stop-opacity=".12"/>'
+        f'<stop offset=".58" stop-color="{jade}" stop-opacity=".12"/>'
         f'<stop offset="1" stop-color="{bg}" stop-opacity="0"/></radialGradient>'
         f'<linearGradient id="horizon" x2="0.7" y2="1"><stop stop-color="{accent}"/>'
-        f'<stop offset=".48" stop-color="{blue}"/><stop offset="1" stop-color="{accent}"/></linearGradient></defs>',
+        f'<stop offset=".48" stop-color="{jade}"/><stop offset="1" stop-color="{accent}"/></linearGradient></defs>',
         f'<circle cx="{x}" cy="{y}" r="{r*2.35}" fill="url(#aura)"/>',
     ]
     if avatar:
@@ -206,15 +206,15 @@ def artwork(w, h, dark=True, avatar=False):
                           f'<circle cx="{tx}" cy="{ty}" r="3" fill="{accent}"/>')
         pieces.append('</g>')
     pieces.append(f'<circle cx="{x}" cy="{y}" r="{r*.47}" fill="{bg}" stroke="{accent}" stroke-opacity=".6"/>')
-    pieces.append(group(mark(accent, ink if dark else BLUE), x - r * .31, y - r * .31, r * .62 / 64))
+    pieces.append(group(mark(accent, ink if dark else JADE), x - r * .31, y - r * .31, r * .62 / 64))
     if compact:
         pieces.append(group(lettering(ink), 70, 92, 2.57))
-        pieces.append(text("One world. One open currency.", "display-600", 36, 69, 227, accent, -.022))
+        pieces.append(text("Post-quantum money. Built on qubits.", "display-600", 33, 69, 227, accent, -.022))
     else:
         pieces.append(group(lockup(dark), 72, 70, 1.12))
-        pieces.append(text("One world.", "display-700", w * .06, 71, h / 2 - 6, ink, -.045))
-        pieces.append(text("One open currency.", "display-700", w * .0525, 71, h / 2 + 72, accent, -.05))
-        pieces.append(text("QBQ   /   POST-QUANTUM DIGITAL CASH", "mono-400", 20, 76, h - 72, ink, .06))
+        pieces.append(text("Post-quantum money.", "display-700", w * .053, 71, h / 2 - 6, ink, -.045))
+        pieces.append(text("Built on qubits.", "display-700", w * .056, 71, h / 2 + 72, accent, -.05))
+        pieces.append(text("QBQ   /   100,000,000 QUBITS PER QBQ", "mono-400", 20, 76, h - 72, ink, .06))
     return svg("".join(pieces), w, h)
 
 

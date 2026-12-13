@@ -11,6 +11,8 @@ DNA is what QUBIQOIN Network calls a node. A Full DNA on your computer checks th
 | Action | Who can learn what |
 |---|---|
 | Look up a transaction in the public explorer | The API host receives the transaction ID, your IP address and the request time. A server can keep access logs. |
+| Refresh or spend built-in Bitcoin | Blockstream receives your fixed Bitcoin address, IP, requested transaction IDs and any signed transaction you broadcast. It reports confirmation status. |
+| Sign in Chrome | The encrypted QBQ wallet stays in your browser profile. The public node sees the addresses queried and signed transactions submitted. |
 | Watch a balance in Chrome | The public API receives the address, recent activity requests and any name you ask it to resolve. Chrome stores the watched address, optional name and sound preference in your browser profile. |
 | Check History through your local Full DNA | Local wallet queries stay on your computer. Direct network peers can still see the node’s IP address and connection times. |
 | Open a paired Chrome tab | Someone with access to that tab can read wallet information, including labels and balances, for the duration of the grant. |
@@ -27,13 +29,13 @@ Opening a public explorer link from the wallet sends a separate lookup to that s
 
 ## Share a useful support report
 
-For a map problem, try “Windows, wallet 1.1.0, Network map. The country list is empty but the block height is increasing.” That gives someone enough information to start checking the observer and its country data. There is no reason to include a payment address, pairing code, wallet file or screenshot of your console.
+For a map problem, try “Windows, wallet 1.1.1, Network map. The country list is empty but the block height is increasing.” That gives someone enough information to start checking the observer and its country data. There is no reason to include a payment address, pairing code, wallet file or screenshot of your console.
 
 Before attaching an image, check its edges for account names, notifications and other tabs. Remove QR codes as well as address text. A readable QR code can expose the same information as the text you covered.
 
 ## End each connection separately
 
-- **Chrome watch list.** Choose **Forget this address** below Activity. This clears the watched entry from the extension. A saved image, a browser history entry or a server log may remain.
+- **Chrome watch list.** Choose **Forget this address** below Activity, or **Stop watching and return to my wallet** if you have a local wallet. This clears the watched entry from the extension. A saved image, a browser history entry or a server log may remain.
 - **Paired tab.** Use **Revoke access** in the desktop Chrome screen or lock the wallet. The read-only session otherwise lasts up to 15 minutes.
 - **Talks.** Choose **Sign out and unlink** on the website to end the browser session and its wallet link. The browser session lasts up to eight hours. Public messages can remain for up to 30 days, and other readers may keep copies longer.
 

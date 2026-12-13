@@ -1,12 +1,12 @@
 /* Public, same-origin chat. No auth secrets in URLs, localStorage, logs or messages. */
 const byId = id => document.getElementById(id);
-const feed = byId("messages");
+import {createRoom, entry, action, founder} from "./talks-room.js";
+const founderCode = byId("founderCode");
 const password = byId("talksPassword");
 const username = byId("talksName");
-let account = null, registering = false, lastBatch = "", pending = false;
-let linkTimer, refreshing = false, refreshAgain = false;
+let account = null, registering = false, pending = false;
+let linkTimer;
 const validUser = user => user && typeof user.username === "string" && /^[a-z0-9_]{3,24}$/.test(user.username);
-const founder = user => user.founder === true && user.username === "zarazi";
 const offline = "Talks is unavailable. Try Refresh in a moment.";
 
 async function request(route, body) {
@@ -22,7 +22,7 @@ async function request(route, body) {
     if (!response.headers.get("Content-Type")?.includes("application/json")) throw new Error(offline);
     const data = await response.json();
     if (!response.ok) {
-      if (account && response.status === 401) renderUser(null);
+      if (account && response.status === 401) { room.reset(); renderUser(null); room.refresh(); }
       throw new Error(typeof data.error === "string" ? data.error.slice(0, 200) : offline);
     }
     return data;
@@ -38,85 +38,17 @@ function clearCode() {
   byId("linkCode").textContent = "";
 }
 
-function renderUser(user) {
-  if (user !== null && !validUser(user)) throw new Error(offline);
-  if (account?.username !== user?.username) {
-    clearCode();
-    byId("message").value = "";
-    password.value = "";
-  }
-  account = user;
-  byId("talksAuth").hidden = Boolean(user);
-  byId("authFields").disabled = Boolean(user);
-  byId("signedIn").hidden = !user;
-  byId("accountName").textContent = user ? "@" + user.username : "";
-  byId("composer").hidden = !user;
+function founderPrompt() {
+  const needed = !registering && username.value.trim().toLowerCase() === "zarazi";
+  byId("founderPrompt").hidden = !needed;
+  founderCode.required = needed;
+  founderCode.disabled = !needed;
+  if (!needed) founderCode.value = "";
 }
-
-function entry(tag, text, style) {
-  const el = document.createElement(tag);
-  if (style) el.className = style;
-  el.textContent = text;
-  return el;
-}
-
-function renderPosts(messages) {
-  if (!Array.isArray(messages)) throw new Error(offline);
-  const batch = messages.slice(-50).filter(m => validUser(m) && typeof m.text === "string" &&
-    Number.isFinite(Date.parse(m.createdAt)));
-  const signature = JSON.stringify(batch);
-  if (lastBatch === signature) return;
-  const nearEnd = !lastBatch || feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
-  lastBatch = signature;
-  const rows = batch.map(post => {
-    const row = entry("li", "");
-    const author = entry("div", "", "post-author");
-    if (founder(post)) {
-      const frame = entry("span", "", "portrait");
-      const image = document.createElement("img");
-      image.src = "/s/img/zarazi.webp";
-      image.alt = "";
-      frame.append(image);
-      author.append(frame, entry("b", "Zarazi Sokani"), entry("span", "Founder", "pill ok"));
-    } else {
-      author.append(entry("b", "@" + post.username));
-    }
-    const date = new Date(post.createdAt);
-    const stamp = entry("time", date.toLocaleString(undefined, {dateStyle:"medium", timeStyle:"short"}), "t-caption");
-    stamp.dateTime = date.toISOString();
-    author.append(stamp);
-    const body = entry("p", post.text.slice(0, 2000));
-    body.dir = "auto";
-    row.append(author, body);
-    return row;
-  });
-  feed.replaceChildren(...(rows.length ? rows : [entry("li", "No recent messages. Start the conversation.", "empty-message")]));
-  if (nearEnd) feed.scrollTop = feed.scrollHeight;
-}
-
-let revision = 0;
-async function refresh() {
-  if (refreshing) { refreshAgain = true; return; }
-  refreshing = true;
-  byId("refreshRoom").disabled = true;
-  const current = revision;
-  try {
-    const [session, data] = await Promise.all([request("session"), request("messages")]);
-    if (revision === current && !pending) renderUser(session.user);
-    renderPosts(data.messages);
-    byId("roomState").textContent = "Latest 50 posts · Updated " + new Date().toLocaleTimeString();
-  } catch {
-    byId("roomState").textContent = (lastBatch ? "Showing earlier posts. " : "") + offline;
-  } finally {
-    refreshing = false;
-    byId("refreshRoom").disabled = false;
-    if (refreshAgain) { refreshAgain = false; refresh(); }
-  }
-}
-
 function mode(signUp) {
   registering = signUp;
   password.value = "";
+  founderPrompt();
   password.autocomplete = signUp ? "new-password" : "current-password";
   byId("authAction").textContent = signUp ? "Create account" : "Sign in";
   byId("registrationHint").hidden = !signUp;
@@ -125,13 +57,109 @@ function mode(signUp) {
   byId("authError").textContent = "";
 }
 
+let adminRevision = 0, offset = 0, search = "", moderating = false;
+function resetAdmin() {
+  adminRevision++;
+  offset = 0;
+  search = "";
+  byId("adminSearch").value = "";
+  byId("adminUsers").replaceChildren();
+  byId("adminAudit").replaceChildren();
+  byId("adminCount").textContent = "";
+  byId("adminError").textContent = "";
+}
+function renderUser(user) {
+  if (user !== null && !validUser(user)) throw new Error(offline);
+  const wasFounder = founder(account);
+  if (account?.username !== user?.username) {
+    clearCode();
+    password.value = "";
+    founderCode.value = "";
+    resetAdmin();
+  }
+  account = user;
+  byId("talksAuth").hidden = Boolean(user);
+  byId("authFields").disabled = pending || Boolean(user);
+  byId("signedIn").hidden = !user;
+  byId("accountName").textContent = user ? "@" + user.username : "";
+  byId("adminLink").hidden = byId("moderation").hidden = !founder(user);
+  if (!wasFounder && founder(user)) loadAdmin();
+}
+
+async function moderate(body) {
+  if (moderating || !founder(account)) throw new Error("Moderation is unavailable.");
+  moderating = true;
+  try {
+    await request("moderate", body);
+    await loadAdmin();
+  } finally {
+    moderating = false;
+  }
+}
+function memberRow(user) {
+  const row = entry("div", "", "talk-member");
+  const info = entry("div");
+  const state = user.banned ? "Banned" : user.mutedUntil ? "Muted until " + new Date(user.mutedUntil).toLocaleString() : "";
+  const posts = user.posts === 1 ? "1 post" : user.posts + " posts";
+  info.append(entry("b", "@" + user.username), entry("div", [posts, state].filter(Boolean).join(" · "), "talk-caption"));
+  row.append(info);
+  if (founder(user)) {
+    row.append(entry("span", "Founder", "talk-badge"));
+  } else {
+    const operations = user.banned ? ["Unban"] : [user.mutedUntil ? "Unmute" : "Mute", "Ban"];
+    for (const op of operations) {
+      const duration = op === "Mute" ? " for one hour" : "";
+      row.append(action(op + (duration ? " · 1h" : ""), async () => {
+        if (moderating || !window.confirm(op + " @" + user.username + duration + "?")) return;
+        try {
+          await moderate({action:op.toLowerCase(), username:user.username});
+        } catch (e) { byId("adminError").textContent = e.message; }
+      }));
+    }
+  }
+  return row;
+}
+async function loadAdmin() {
+  if (!founder(account)) return;
+  const current = ++adminRevision;
+  const error = byId("adminError");
+  error.textContent = "";
+  try {
+    const data = await request("admin?search=" + encodeURIComponent(search) + "&offset=" + offset);
+    if (current !== adminRevision || !founder(account)) return;
+    const rows = data.users.filter(validUser).map(memberRow);
+    byId("adminCount").textContent = rows.length ? (offset + 1) + "–" + (offset + rows.length) + " of " + data.total : "No matching members";
+    byId("adminPrev").disabled = !offset;
+    byId("adminNext").disabled = offset + rows.length >= data.total;
+    byId("adminUsers").replaceChildren(...rows);
+    const audit = data.audit.map(a => {
+      const row = entry("li");
+      row.append(entry("b", a.action + " · " + a.target), entry("div", new Date(a.createdAt).toLocaleString(), "talk-caption"));
+      return row;
+    });
+    byId("adminAudit").replaceChildren(...(audit.length ? audit : [entry("li", "No actions yet.")]));
+  } catch (e) { if (current === adminRevision) error.textContent = e.message; }
+}
+
+const room = createRoom({
+  portrait: "/s/img/zarazi.webp",
+  signIn: "Sign in to reply or react to messages.",
+  load: async channel => {
+    const [session, data] = await Promise.all([request("session"), request("messages?channel=" + channel)]);
+    return {user:session.user, data};
+  },
+  onSession: renderUser,
+  send: payload => request(payload.emoji ? "react" : "messages", payload),
+  moderate
+});
+byId("roomHost").append(room.root);
+
 async function act(route, body) {
   if (pending) return;
   pending = true;
-  revision++;
-  const error = byId(route === "messages" ? "roomError" : "authError");
+  const error = byId("authError");
   error.textContent = "";
-  const controls = ["authFields", "createCode", "logout", "message", "post"].map(byId);
+  const controls = ["authFields", "createCode", "logout"].map(byId);
   controls.forEach(el => el.disabled = true);
   try {
     const result = await request(route, body);
@@ -147,36 +175,52 @@ async function act(route, body) {
       };
       linkTimer = setInterval(tick, 1000);
       tick();
-    } else if (route === "messages") {
-      byId("message").value = "";
-      refresh();
     } else {
+      room.reset();
       renderUser(result.user);
+      room.identify(account);
       if (!account) mode(false);
-      refresh();
+      room.refresh(true);
     }
   } catch (e) { error.textContent = e.message; }
   finally {
-    if (route === "login" || route === "register") password.value = "";
+    if (route === "login" || route === "register") password.value = founderCode.value = "";
     controls.forEach(el => el.disabled = false);
     byId("authFields").disabled = Boolean(account);
     pending = false;
-    revision++;
   }
 }
 
+byId("adminQuery").onsubmit = event => {
+  event.preventDefault();
+  offset = 0;
+  search = byId("adminSearch").value.trim();
+  loadAdmin();
+};
+byId("adminPrev").onclick = () => { offset = Math.max(0, offset - 50); loadAdmin(); };
+byId("adminNext").onclick = () => { offset += 50; loadAdmin(); };
+byId("adminLink").onclick = () => loadAdmin();
 byId("signInMode").onclick = () => mode(false);
 byId("registerMode").onclick = () => mode(true);
+username.addEventListener("input", founderPrompt);
 byId("talksAuth").onsubmit = event => {
   event.preventDefault();
-  act(registering ? "register" : "login", { username: username.value, password: password.value });
+  founderPrompt();
+  const payload = {username:username.value, password:password.value};
+  if (founderCode.required) payload.founderCode = founderCode.value.trim();
+  act(registering ? "register" : "login", payload);
 };
-byId("post").onclick = () => act("messages", {text: byId("message").value.trim()});
 byId("logout").onclick = () => { clearCode(); act("logout", {}); };
 byId("createCode").onclick = () => act("code", {});
 byId("hideCode").onclick = clearCode;
-byId("refreshRoom").onclick = refresh;
-window.addEventListener("pagehide", () => { clearCode(); password.value = ""; });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-setInterval(() => { if (!document.hidden && !refreshing && !pending) refresh(); }, 15000);
-refresh();
+window.addEventListener("pagehide", () => {
+  clearCode();
+  password.value = founderCode.value = "";
+  room.reset();
+  renderUser(null);
+});
+window.addEventListener("pageshow", e => { if (e.persisted) room.refresh(true); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) room.refresh(); });
+setInterval(() => { if (!document.hidden && !pending) room.refresh(); }, 15000);
+founderPrompt();
+room.refresh();

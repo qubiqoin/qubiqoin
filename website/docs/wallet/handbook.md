@@ -1,12 +1,12 @@
 # Desktop wallet handbook
 
-The desktop wallet keeps the keys on your computer. The [signed downloads]({{org}}/download/) page identifies the stable build. The Echange tools in version 1.1.0 use private test networks only.
+The desktop wallet keeps the keys on your computer. The [signed downloads]({{org}}/download/) page identifies the stable build. The Exchange tools in version 1.1.1 use private test networks only.
 
 ## Install and back up
 
 1. Check the version, file name and checksum before running the Windows installer. See [verify a download]({{doc:rel-verify}}).
 2. Create a new wallet or restore an existing one. For a new wallet, write the 24 recovery words in order on paper and complete the wallet’s backup check. Keep the paper separate from your computer.
-3. Choose a unique wallet password. Lock the wallet when you finish. Never type recovery words into Talks, a website, the console or a browser extension.
+3. Choose a unique wallet password. Lock the wallet when you finish. Never type recovery words into Talks, a website, the console or a pairing form.
 
 The password protects the local file. Anyone with the recovery words can spend the coins. If you use contracts, save their recovery information separately. A recovery phrase by itself may be insufficient.
 
@@ -36,9 +36,13 @@ Choose an available CPU or GPU in Mining. Confirm the reward address and monitor
 
 The [network map]({{com}}/network/) shows country totals when an observer provides them. Flags indicate countries, and the marks sit at country centres. Individual node locations are not disclosed. An unavailable observer does not mean zero nodes.
 
-## Echange
+## Bitcoin
 
-**Test networks only.** Echange uses QBQ devnet and Bitcoin regtest. It does not provide real-money trading. Check the [swap timeline]({{com}}/echange/) before evaluating an offer.
+Choose **Bitcoin → Add Bitcoin** in a backed-up mainnet wallet. Compare the entire address before using the QR code. The built-in account reuses one address. Balance checks and payments share this address and your IP with Blockstream. Review the exact amount, address and fee before approving. The separate Bitcoin Core option requires its own backup. See [Bitcoin and recovery]({{doc:visual-bitcoin}}).
+
+## Exchange
+
+**Test networks only.** Exchange uses QBQ devnet and Bitcoin regtest. It does not provide real-money trading. Check the [swap timeline]({{com}}/echange/) before evaluating an offer.
 
 - Review the exact offer, counterparty keys, amounts on both chains, secret hash and deadlines. A listing alone cannot prove that either chain has a funded contract.
 - Verify the funding outputs against the reconstructed contracts and check that both remain unspent and sufficiently confirmed. A secret revealed on Bitcoin is public.
@@ -53,7 +57,7 @@ Keep a separate backup for the Bitcoin Core regtest wallet. The [reference price
 
 Register on [Talks]({{com}}/talks/) with a fresh password. Use Link wallet and enter the single-use code in the desktop wallet’s Talks view within three minutes. Signing out on the website ends that session and its linked wallet access. Posts are public. Support will never ask for a recovery phrase or linking code.
 
-Read [News]({{com}}/news/) for updates. Check the signed manifest before installing stable software. Anyone can post text in Talks.
+Read [News]({{com}}/news/) for updates. Check the signed manifest before installing stable software. Registered users can post in the public channels. Announcements are reserved for the founder.
 
 ## Console and preferences
 
@@ -68,12 +72,12 @@ Use Tab for suggestions and the Up and Down arrows for command history. Enter `c
 | Which wallet and balance am I viewing? | `getwalletinfo`, `getaddress`, `getbalance` |
 | What are the last ten transactions? | `listtransactions 10` |
 | Which names are registered? | `listnames`, `resolve alex.q` |
-| Which Echange features are available? | `getmarketinfo`, `getbtcinfo` |
+| Which Exchange features are available? | `getmarketinfo`, `getbtcinfo` |
 
 Settings lets you change appearance and interface sounds. The wallet offers sounds on opening, navigation, button clicks, payment success and locking or closing. Browser audio may require a first click. The extension has a sound button at the top. Chrome can stop playback when closing its popup. Always use the visible transaction status to confirm a payment.
 
-## Chrome companion
+## Chrome wallet
 
-The [Chrome companion]({{org}}/chrome/) watches public addresses. Compare its network and the complete address with Receive in the desktop wallet. Keep private keys and wallet passwords out of the browser. Use the desktop wallet to sign.
+The [Chrome wallet]({{org}}/chrome/) can create its own encrypted wallet, sign payments and watch a public address. Only the first address is supported for signing. Use a separate password. Keep the offline backup safe. Read [the Chrome guide]({{doc:visual-chrome}}) for restoration limits.
 
 Select Chrome in the desktop wallet and choose Create pairing code. Paste the code into Link in your own extension within 90 seconds. Read-only access expires after 15 minutes. Revoke access from the desktop wallet, lock it or switch wallets to disconnect early.

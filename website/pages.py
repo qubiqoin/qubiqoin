@@ -28,7 +28,7 @@ Fields
 import docsmap
 
 SITES = {
-    "com": {"url": "https://qubiqoin.com", "name": "QUBIQOIN", "tagline": "One world. One open currency."},
+    "com": {"url": "https://qubiqoin.com", "name": "QUBIQOIN", "tagline": "Post-quantum money. Built on qubits."},
     "org": {"url": "https://qubiqoin.org", "name": "QUBIQOIN Software", "tagline": "Wallet, miner, DNA and documentation."},
 }
 
@@ -83,9 +83,9 @@ PAGES = [
       "key: registered by commit and reveal, renewed, transferred or sold atomically. Look a name up.",
       "0.7", "weekly", "WebPage", "Q-ID", "q-id", ["qid.js"]),
     P("com", "echange", "/echange/", "com/echange.html",
-      "Echange | QBQ and Bitcoin Test Swaps",
+      "Exchange | QBQ and Bitcoin Test Swaps",
       "Explore the test-only QBQ and BTC swap workflow, funded offers, release dates, refunds and how the reference price is calculated.",
-      "0.8", "weekly", "WebPage", "Echange", "echange", ["echange.js"]),
+      "0.8", "weekly", "WebPage", "Exchange", "echange", ["echange.js"]),
     P("com", "news", "/news/", "com/news.html",
       "QUBIQOIN News | Releases and Network Updates",
       "Read QUBIQOIN updates from the mainnet launch to desktop wallet releases and experimental tools for developers.",
@@ -149,9 +149,9 @@ PAGES = [
       "Try public API requests in a read-only console, build the software and explore the QBQ integration guides, protocol and test vectors.",
       "0.8", "weekly", "WebPage", "Developer Center", "developers", ["developer.js"]),
     P("org", "chrome", "/chrome/", "org/chrome.html",
-      "QUBIQOIN for Chrome | Watch-Only Wallet Companion",
-      "Install the Chrome companion, watch a QBQ address, check the network, inspect a Q-ID and learn when the desktop wallet is needed.",
-      "0.7", "weekly", "WebPage", "Chrome companion", "chrome"),
+      "QUBIQOIN for Chrome | Create, Receive and Send QBQ",
+      "Create or restore an encrypted QBQ wallet in Chrome, receive funds, sign payments locally and explore the network.",
+      "0.7", "weekly", "WebPage", "Chrome wallet", "chrome"),
     P("org", "security", "/security/", "org/security.html",
       "QUBIQOIN Security: Model, Review Status, How to Report",
       "The security model of QUBIQOIN, what has and has not been reviewed (internally reviewed, not "
@@ -181,8 +181,8 @@ for _c, _d in docsmap.all_pages():
 NAV_GROUPS = [
     {"id": "use", "title": "Use", "icon": "wallet", "home": ("org", "/wallet/"), "items": [
         ("Wallet", "org", "/wallet/", "wallet", "wallet", "Desktop wallet with a built-in miner"),
-        ("Chrome companion", "org", "/chrome/", "chrome", "globe", "Watch public addresses in your browser"),
-        ("Echange", "com", "/echange/", "echange", "swap", "QBQ and BTC swaps on test networks"),
+        ("Chrome wallet", "org", "/chrome/", "chrome", "globe", "Create, receive and send QBQ in your browser"),
+        ("Exchange", "com", "/echange/", "echange", "swap", "QBQ and BTC swaps on test networks"),
         ("Download", "org", "/download/", "download", "download", "Signed releases for Windows, Linux, Hive OS"),
         ("Start", "org", "/start/", "start", "flag", "Three steps: download, back up, mine"),
     ]},

@@ -12,7 +12,7 @@ GROUPS = [
                          "Until a DNA answers, every live figure on these sites reads &ldquo;Network data unavailable&rdquo; instead of a number.",
             "launched": "Yes. Live figures are on the <a href=\"{{com}}/network/\">network page</a> and in the <a href=\"{{com}}/explorer/\">explorer</a>."}),
         ("Is QBQ listed on an exchange?",
-         "This project operates no live mainnet market. <a href=\"{{com}}/echange/\">Echange</a> uses QBQ devnet and Bitcoin regtest. "
+         "This project operates no live mainnet market. <a href=\"{{com}}/echange/\">Exchange</a> uses QBQ devnet and Bitcoin regtest. "
          "Use test coins only."),
         ("Has QUBIQOIN been audited?",
          "No independent audit has been done. The status is: internally reviewed, not independently audited. "

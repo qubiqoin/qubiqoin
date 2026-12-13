@@ -90,8 +90,10 @@ def check(browser, gallery):
     print("Explorer search, validation, shortcut and latest block OK", flush=True)
 
     visit("/talks/", selector="#registerMode:enabled")
+    tab.fill("#talksName", "Zarazi")
+    assert tab.is_visible("#founderCode") and tab.is_hidden("#adminLink")
     tab.click("#registerMode")
-    photo("site-talks")
+    assert tab.is_hidden("#founderCode")
     username = "browser_" + secrets.token_hex(4)
     password = secrets.token_urlsafe(32)
     tab.fill("#talksName", username)
@@ -103,11 +105,28 @@ def check(browser, gallery):
     tab.wait_for_selector("#linkCode")
     assert len(tab.inner_text("#linkCode")) == 14
     tab.click("#hideCode")
+    tab.fill("#message", "My General draft")
+    tab.click('[data-name="announcements"]')
+    assert tab.is_hidden("#composer")
+    tab.click('[data-name="mining"]')
+    assert tab.input_value("#message") == ""
+    tab.click('[data-name="general"]')
+    assert tab.input_value("#message") == "My General draft"
     tab.fill("#message", "Plain text <b>only</b>")
     tab.click("#post")
     tab.wait_for_selector(".post-author")
     assert "<b>only</b>" in tab.inner_text("#messages")
     assert not tab.locator("#messages p b").count()
+    tab.locator("#messages .talk-row").last.locator("[title^='Toggle']").first.click()
+    tab.wait_for_selector(".talk-reacted")
+    tab.locator("#messages .talk-row").last.get_by_role("button", name="Reply").click()
+    tab.fill("#message", "Reply in the same channel")
+    tab.click("#post")
+    tab.wait_for_selector("#messages .talk-excerpt")
+    assert "<b>only</b>" in tab.inner_text("#messages .talk-excerpt")
+    tab.click(".talk-members summary")
+    assert username in tab.inner_text(".talk-members")
+    assert tab.is_hidden("#moderation")
     tab.click("#logout")
     tab.wait_for_selector("#authAction:enabled")
     tab.fill("#talksName", username)
@@ -117,7 +136,7 @@ def check(browser, gallery):
     tab.click("#logout")
     tab.wait_for_selector("#authAction:enabled")
     assert tab.is_hidden("#linkCode")
-    print("Talks registration, session, pairing, literal text and sign-out OK", flush=True)
+    print("Talks registration, pairing, channels, literal text, replies, reactions and sign-out OK", flush=True)
 
     visit("/q-id/?name=alex.q", selector="[data-card-actions] button")
     photo("site-q-id", "#look-h")
@@ -225,6 +244,11 @@ def check(browser, gallery):
                 visit(path, site, "light")
                 assert tab.evaluate("document.body.scrollWidth <= innerWidth"), (width, site, path)
                 if path == "/":
+                    assert tab.is_visible(".head-talks")
+                    assert tab.locator(".head-talks").evaluate("a => a.href") == origin("com") + "/talks/"
+                    assert tab.locator(".site-head-in").evaluate("el => el.scrollWidth <= el.clientWidth")
+                    assert "Post-quantum money." in tab.inner_text("#hero-h")
+                    assert "Built on qubits." in tab.inner_text("#hero-h")
                     assert tab.evaluate("""() => {
                       const input = document.querySelector('#findQ').getBoundingClientRect();
                       const action = document.querySelector('[data-find] button').getBoundingClientRect();

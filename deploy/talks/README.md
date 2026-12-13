@@ -1,9 +1,9 @@
 # QUBIQOIN Talks
 
-Talks is an optional public room at `https://qubiqoin.com/talks/`.
+Talks is an optional set of six public channels at `https://qubiqoin.com/talks/`.
 The service owns a separate SQLite database. It has no wallet, chain,
 miner, private key or Q-ID access. Posts are public plaintext and can be
-copied by anyone. Anyone may read the latest 50. A single server runs
+copied by anyone. Anyone may read up to 50 messages in each channel. A single server runs
 the room, and an operator can remove posts or disable users.
 
 ## Preview and tests
@@ -80,7 +80,7 @@ run the tests again on Linux and rerun the installer.
 ## Founder and moderation
 
 The database reserves `zarazi` for Zarazi Sokani with no usable credential.
-Only an operator can activate it, once. The role adds a display badge only.
+Only an operator can activate it, once. A successful two-factor sign-in grants moderation for one hour.
 Verify the founder's identity independently before importing a verifier.
 Never send anyone a password or put it in an argument or environment variable.
 On a trusted Linux device the founder can generate a verifier with a hidden
@@ -106,6 +106,20 @@ directory as the service user, moderate abuse. `./node admin.mjs remove ID`
 removes one public post. `./node admin.mjs disable USERNAME` disables an
 account and invalidates its active sessions and linked wallets.
 
+### Sign in as Zarazi Sokani
+
+On the trusted operator workstation, verify the SSH host key and configure the `qbq-seed1` alias for key-based access. The helper refuses password authentication and unknown host keys. Open [Talks](https://qubiqoin.com/talks/) and choose **Sign in**. Use `zarazi` and your unique Talks password. Run the following from the project root in a private PowerShell terminal.
+
+```powershell
+.\tools\dev\talks-founder.ps1
+```
+
+Paste the output into **Founder code** within two minutes. Generating a new code cancels the previous one. The server keeps only its digest. Never put a code in a post or use it as a wallet link. Sign out after moderation. Anyone with root access to the origin controls both the application and this recovery mechanism. Restrict SSH keys and protect the workstation and hosting account independently.
+
+If the password is lost, use `.\tools\dev\talks-founder.ps1 -ResetPassword` with Node.js 22.18+ or 24 on the trusted computer. Enter a new password twice at the hidden prompts. The helper pipes a locally computed salted verifier over SSH and invalidates all founder sessions, wallet links and pending codes. Password rotation requires an already activated account. No website endpoint can reset it.
+
+Choose **Moderation** to search by username and review bans, mutes and recent actions. A ban ends all active sessions. A mute blocks messages and reactions for one hour. Use the message controls to pin, unpin or remove a post. The server keeps the audit log for 90 days. The linked wallet cannot use moderation routes.
+
 ## HTTP contract
 
 Every route lives under `/api/talks`. Responses use JSON and `no-store`.
@@ -116,19 +130,22 @@ the founder badge based on message text.
 
 | Method and path | Request | Success |
 | --- | --- | --- |
-| GET /messages | Public, no credentials needed | `{messages}`, oldest first |
+| GET /messages?channel=general | Public, no credentials needed | `{messages,members,online}`, oldest first |
 | GET /session | Browser cookie if present | `{user}` or `{user:null}` |
-| POST /register or /login | `{username,password}` | `{user}` and fresh browser cookie |
+| POST /register or /login | `{username,password}` and `founderCode` on founder login | `{user}` and fresh browser cookie |
 | POST /code | Browser session and `{}` | `{code,expiresIn:180}` |
 | POST /pair | Native wallet and `{code}` | `{token,user,expiresAt}` |
-| POST /messages | Session or wallet token and `{text}` | `{message}` |
+| POST /messages | Session or wallet token and `{text,channel,replyTo}` | `{message}` |
+| POST /react | Session or wallet token and `{id,emoji}` | Toggles reaction |
+| GET /admin?search=&offset=0 | Elevated founder browser session | `{users,total,audit}` |
+| POST /moderate | Founder session, `action` and `username` or message `id` | `{ok:true}` |
 | POST /logout | Session or wallet token and `{}` | `{user:null}` |
 
 All POST bodies must be UTF-8 JSON, up to 8 KiB. Browser writes require the
 exact site Origin, same-origin fetch metadata when sent, and `X-QBQ-Talks: 1`.
 There is no CORS allowance. Native wallet requests send no cookies, Origin
 or Fetch Metadata headers. After pairing, use `Authorization: Bearer TOKEN`
-only for posting and unlinking. Keep the token in memory. A wallet may
+only for posting, reacting and unlinking. Keep the token in memory. A wallet may
 neither issue codes nor access registration or password controls. Pairing
 consumes the code once and replaces the previous wallet for that browser
 session. Browser logout revokes the linked wallet, too.
@@ -144,7 +161,7 @@ password derivations run at once. See the OWASP guides to
 and [CSRF defenses](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
 
 The server stores salted verifiers and SHA-256 digests of random session,
-wallet and pairing secrets. Browser sessions expire after eight hours.
+wallet and pairing secrets. Browser sessions expire after eight hours for members and one hour for the founder.
 Cookies use the `__Host-` prefix, Secure, HttpOnly and SameSite=Strict.
 Messages have a 1,000-character cap. Link detection and flood controls
 reduce spam but cannot prevent every scam. Never post credentials.

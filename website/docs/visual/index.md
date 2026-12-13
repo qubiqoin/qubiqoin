@@ -19,7 +19,7 @@ Start with a task. Each picture uses a worked example, and the controls on the c
 
 ## Connect a second screen
 
-- [Chrome]({{doc:visual-chrome}}) can display a public address or a temporary local wallet session.
+- [Chrome]({{doc:visual-chrome}}) can create an encrypted QBQ wallet, sign a payment or display a read-only desktop session.
 - [Talks]({{doc:visual-talks}}) uses a separate account and a short-lived linking code.
 - [Data sharing]({{doc:visual-privacy}}) compares what a public API, a peer and a local wallet can see.
 
@@ -32,7 +32,7 @@ Start with a task. Each picture uses a worked example, and the controls on the c
 
 ## Try a two-chain contract with test coins
 
-Echange operates on QBQ devnet and Bitcoin regtest. Keep both environments separate from any real funds. The deadlines below can lead to a loss if a participant misses a claim.
+Exchange operates on QBQ devnet and Bitcoin regtest. Keep both environments separate from any real funds. The deadlines below can lead to a loss if a participant misses a claim.
 
 1. [Connect Bitcoin Core]({{doc:visual-bitcoin}}).
 2. [Inspect and fund both deposits]({{doc:visual-swap-funding}}).

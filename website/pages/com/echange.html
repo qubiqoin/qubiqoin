@@ -1,6 +1,6 @@
 <div class="wrap">
   <header class="page-head">
-    <p class="eyebrow">{{ic:swap}}Echange <span class="pill warn">Test networks only</span></p>
+    <p class="eyebrow">{{ic:swap}}Exchange <span class="pill warn">Test networks only</span></p>
     <h1 class="t-h1">QBQ <span class="accent">↔</span> Bitcoin</h1>
     <p class="t-lead">Try atomic swaps in the desktop wallet using QBQ devnet and Bitcoin regtest. Use test coins only. This website accepts no deposits or orders.</p>
   </header>
@@ -18,12 +18,12 @@
       <div class="empty-book">
         {{ic:chart}}
         <h3 class="t-h3">No verified mainnet feed</h3>
-        <p>Echange uses test coins. An offer alone cannot set the QBQ price.</p>
+        <p>Exchange uses test coins. An offer alone cannot set the QBQ price.</p>
         <a class="more" href="#pricing">How pricing works{{ic:arrow}}</a>
       </div>
       <div class="btn-row">
-        <a class="btn btn-primary" href="{{org}}/docs/wallet-handbook/#echange">{{ic:book}}Wallet guide</a>
-        <a class="btn" href="{{repo}}/releases/tag/v1.1.0">{{ic:code}}Wallet 1.1.0</a>
+        <a class="btn btn-primary" href="{{org}}/docs/visual-guides/swap-funding/">{{ic:book}}Wallet guide</a>
+        <a class="btn" href="{{repo}}/releases/tag/v1.1.1">{{ic:code}}Wallet 1.1.1</a>
       </div>
     </section>
     <section class="glass pad stack" aria-labelledby="clock-h">
@@ -37,7 +37,7 @@
         <li><b>Buyer’s QBQ claim opens</b><time data-duration="1176">Day 49</time></li>
         <li><b>Seller’s QBQ refund opens</b><time data-duration="1200">Day 50</time></li>
       </ol>
-      <p class="t-caption">Illustration only. Each network’s chain time controls eligibility. A refund needs a transaction and a fee.</p>
+      <p class="t-caption">These dates are estimates. Bitcoin’s median time must pass hour 24 for a refund. The wallet stops preparing deposits at the start and stops signing Bitcoin claims at hour 18. The Bitcoin claim script itself has no expiry.</p>
       <a class="more" href="{{org}}/docs/visual-guides/swap-refunds/">Compare both refund clocks{{ic:arrow}}</a>
     </section>
   </div>
@@ -54,7 +54,7 @@
       <article class="glass feature">
         <span class="tile">{{ic:lock}}</span>
         <h3 class="t-h3">Check both deposits</h3>
-        <p>The QBQ seller locks the coins first. The buyer funds the matching Bitcoin contract. Verify both unspent outputs and wait for six confirmations on each test chain before revealing a secret.</p>
+        <p>The seller locks QBQ first. After six confirmations the buyer funds Bitcoin. Both deposits need six confirmations before the offer opens. Quick Swap shows what your wallet pays and receives.</p>
         <a class="more" href="{{org}}/docs/visual-guides/swap-funding/">Trace the funding steps{{ic:arrow}}</a>
       </article>
       <article class="glass feature">
@@ -64,7 +64,7 @@
         <a class="more" href="{{org}}/docs/visual-guides/swap-claims/">Follow a claim{{ic:arrow}}</a>
       </article>
     </div>
-    <p class="t-small market-note">Refunds require monitoring. Once a refund path opens, it can race a valid claim. Keep backups and check both chains even when a listing disappears.</p>
+    <p class="t-small market-note">Cancellation hides a local offer. Both locks remain in force. With a saved ticket, the buyer can check and refund unclaimed Bitcoin through Core even if the QBQ node is offline. A buyer who paid must claim QBQ promptly on day 49. From day 50 the seller can compete for the same output.</p>
   </section>
   <section class="section" aria-labelledby="pricing">
     <div class="section-head"><p class="eyebrow">{{ic:chart}}Pricing policy</p>

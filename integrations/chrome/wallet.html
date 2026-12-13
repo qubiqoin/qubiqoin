@@ -1,19 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>QUBIQOIN • Watch wallet</title>
+  <title>QUBIQOIN Wallet</title>
   <link rel="stylesheet" href="wallet.css">
   <link rel="icon" href="favicon-32.png">
   <script type="module" src="wallet.js"></script>
 </head>
 <body>
-  <div class="shell">
+  <div class="shell" inert>
     <header>
       <img src="qubiqoin-lockup-horizontal-dark.svg" alt="QUBIQOIN" width="134" height="29">
       <span class="net" id="state">Mainnet</span>
+      <button id="safe" data-icon="key" aria-label="Wallet security" data-page="security"></button>
       <button id="sound" data-icon="mute" data-mute aria-label="Enable sound" aria-pressed="false"></button>
       <button id="expand" data-icon="expand" aria-label="Open in a tab"></button>
     </header>
@@ -21,34 +22,151 @@
       <section id="home">
         <div id="start">
           <div class="hero welcome">
-            <p class="eyebrow">Watch wallet</p>
-            <h1>Follow your QBQ</h1>
-            <p>Check a public balance and share a payment card from Chrome.</p>
+            <p class="eyebrow">Post-quantum · QBQ</p>
+            <h1>Your QBQ wallet</h1>
+            <p>Keep your keys in Chrome. Receive QBQ and sign with both post-quantum signatures.</p>
           </div>
+          <div class="row buttons setup" id="onboard">
+            <button class="primary" data-page="create" data-icon="key">Create wallet</button>
+            <button class="secondary" data-page="restore" data-icon="receive">Restore</button>
+          </div>
+          <button class="primary localWallet" id="returnWallet" hidden>Open my wallet</button>
           <form id="watch">
-            <label for="entry">Public address or Q-ID</label>
+            <label for="entry">Watch a public address or Q-ID</label>
             <input id="entry" maxlength="65" required placeholder="qbq1… or alex.q" autocomplete="off" autocapitalize="none" spellcheck="false">
             <p class="hint">Saved in this browser. The public QBQ API sees the address or name you look up. Never enter recovery words.</p>
-            <button class="primary" data-icon="eye">Watch address</button>
+            <button class="secondary" data-icon="eye">Watch address</button>
           </form>
-          <button class="secondary" data-page="link" data-icon="link">Link desktop wallet</button>
+          <button class="text" data-page="link">Link desktop wallet ↗</button>
         </div>
         <div hidden id="portfolio">
           <div class="hero account">
-            <div class="row"><p class="eyebrow">Confirmed balance</p>
+            <div class="row"><p class="eyebrow" id="balanceLabel">Confirmed balance</p>
               <button id="privacy" data-icon="eye" aria-label="Hide amounts"></button></div>
             <h1 id="balance">—</h1>
             <div class="row left"><code id="alias"></code><button id="copy" data-icon="copy" aria-label="Copy address"></button></div>
             <div class="row buttons">
-              <button class="primary" data-page="card" data-icon="receive">Receive</button>
+              <button hidden class="primary" data-page="send" data-icon="send" id="pay">Send</button>
+              <button class="subtle" data-page="card" data-icon="receive">Receive</button>
               <button class="subtle" id="explore" data-icon="expand">Explorer</button>
             </div>
           </div>
+          <div id="localActions" class="row" hidden>
+            <button class="text" data-page="security">Backup &amp; security</button>
+            <button class="text" data-page="watchOnly">Watch an address</button>
+          </div>
+          <div id="watchActions" class="row" hidden>
+            <button class="text" id="myWallet">Open my wallet</button>
+            <button class="text" data-page="security">Wallet settings</button>
+          </div>
+          <a id="pendingTx" hidden target="_blank" rel="noreferrer"></a>
+          <button class="text" id="resolve" hidden>Review an unconfirmed payment</button>
           <div class="row heading"><h2>Activity</h2><span id="height"></span>
             <button data-icon="refresh" class="refresh" aria-label="Refresh balance"></button></div>
           <div id="history"></div>
           <button class="text" id="forget">Forget this address</button>
         </div>
+      </section>
+      <section hidden id="watchOnly">
+        <p class="eyebrow">Watch-only</p><h1>Check a public address</h1>
+        <div id="watchSlot"></div>
+        <button class="text" data-page="home">Back to wallet</button>
+      </section>
+      <section hidden id="create">
+        <p class="eyebrow">01 / 02 · Private backup</p><h1>Create a wallet</h1>
+        <p class="hint">Write down every word and its number in order, offline. This backup controls the wallet. Never send it to anyone or enter it on a website.</p>
+        <button id="newWords" class="primary" data-icon="key">Generate recovery words</button>
+        <div id="generated" hidden>
+          <div class="words" id="newPhrase"></div>
+          <button class="primary" id="quiz">I wrote down all 24 pairs</button>
+        </div>
+        <button class="text" data-page="home">Cancel</button>
+      </section>
+      <section hidden id="restore">
+        <p class="eyebrow" id="protectStage">Wallet recovery</p><h1 id="protectTitle">Restore wallet</h1>
+        <form id="enrol" autocomplete="off">
+          <div id="recovery">
+            <label for="phrase">24 QBQ word-number pairs</label>
+            <textarea id="phrase" placeholder="word-00 word-01 …" maxlength="600" rows="4" autocomplete="off" autocapitalize="none" spellcheck="false"></textarea>
+            <p class="hint">For Chrome wallet backups. This wallet uses only the first receive address of account 0, with no extra passphrase. Restore desktop wallets on desktop to see every address.</p>
+          </div>
+          <div id="challenge" class="row"></div>
+          <label for="password">New wallet password</label>
+          <input type="password" required id="password" minlength="14" maxlength="128" autocomplete="new-password" placeholder="14+ characters">
+          <label for="repeat">Repeat password</label>
+          <input type="password" required id="repeat" minlength="14" maxlength="128" autocomplete="new-password">
+          <p class="hint">Only the encrypted wallet and public details are saved locally. The public API sees your address when checking balances and payments.</p>
+          <button class="primary" id="protect">Save encrypted wallet</button>
+        </form>
+        <button class="text" data-page="home">Cancel</button>
+      </section>
+      <section hidden id="security">
+        <p class="eyebrow">Local keys · Mainnet</p><h1>Wallet security</h1>
+        <div class="panel" id="vaultEmpty">
+          <p>Create a local wallet in Chrome, or recover one from its 24 word-number pairs.</p>
+          <div class="row buttons setup"><button class="primary" data-page="create">Create</button><button class="secondary" data-page="restore">Restore</button></div>
+        </div>
+        <div id="vaultActive" hidden>
+          <p class="hint">This wallet stays encrypted between operations. Enter your password for each signature and recovery check. Never share it or your recovery words.</p>
+          <code id="vaultAddress"></code>
+          <form id="reveal" autocomplete="off">
+            <label for="secret">Wallet password</label>
+            <input type="password" id="secret" required maxlength="128" autocomplete="off">
+            <button class="secondary" data-icon="key">Show backup privately</button>
+          </form>
+          <div id="sensitive" hidden>
+            <p class="hint">Copy these 24 pairs offline. They disappear after one minute or when you leave this tab.</p>
+            <div class="words" id="backupWords"></div>
+            <button class="primary" id="conceal">Hide backup</button>
+          </div>
+          <p class="hint">Account 0, receive index 0. Change returns to this address. The extension does not scan the other addresses of a desktop wallet.</p>
+        </div>
+        <button class="text" data-page="home">Back to wallet</button>
+      </section>
+      <section hidden id="send">
+        <p class="eyebrow">Mainnet · QBQ</p><h1>Send QBQ</h1>
+        <form id="payment" autocomplete="off">
+          <label for="destination">Destination address or Q-ID</label>
+          <input id="destination" placeholder="qbq1… or alex.q" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="65">
+          <label for="amount">Amount in QBQ</label>
+          <input id="amount" placeholder="0.00000000" required inputmode="decimal" maxlength="17" autocomplete="off">
+          <p class="hint">Use a decimal point and up to eight places. The next screen shows the exact fee, destination and change before you sign.</p>
+          <button class="primary" id="prepare">Review payment</button>
+        </form>
+        <form id="approve" hidden autocomplete="off">
+          <p class="hint">Verify the full address with your recipient. This payment cannot be reversed.</p>
+          <div class="panel">
+            <b id="recipient"></b><code id="receiver"></code>
+            <div class="row"><span>Recipient gets</span><b id="gets"></b></div>
+            <div class="row"><span>Network fee</span><b id="fee"></b></div>
+            <div class="row"><span>Total debit</span><b id="debit"></b></div>
+            <div class="row"><span>Back to your address</span><b id="change"></b></div>
+            <p class="hint" id="details"></p>
+          </div>
+          <label for="signPassword">Wallet password</label>
+          <input id="signPassword" maxlength="128" type="password" required autocomplete="off">
+          <button class="primary" id="sign" data-icon="send">Sign and send QBQ</button>
+        </form>
+        <button class="text" data-page="home">Cancel</button>
+      </section>
+      <section id="reconcile" hidden>
+        <p class="eyebrow">Payment recovery</p><h1>Check the previous transfer</h1>
+        <p class="hint">Chrome waits for confirmation before sending again. Check the transaction ID and your recipient’s wallet. Retrying a payment that reached the network could pay twice.</p>
+        <code id="waiting"></code>
+        <a id="inspect" target="_blank" rel="noreferrer">Check in Explorer ↗</a>
+        <form id="release">
+          <label for="confirmId">If the transfer failed, enter the last 8 characters of its ID to clear the local warning. This cannot cancel a payment.</label>
+          <input required id="confirmId" autocomplete="off" maxlength="8" spellcheck="false">
+          <button class="secondary">I verified the payment failed</button>
+        </form>
+        <button class="text" data-page="home">Back to wallet</button>
+      </section>
+      <section id="outcome" hidden>
+        <p class="eyebrow">Mainnet transaction</p><h1 id="outcomeTitle"></h1>
+        <p class="hint" id="outcomeDetail"></p>
+        <code id="transaction"></code>
+        <a href="#" id="follow" target="_blank" rel="noreferrer">Check in Explorer ↗</a>
+        <button class="primary" data-page="home">Back to wallet</button>
       </section>
       <section hidden id="card">
         <p class="eyebrow">Receive QBQ</p><h1>Payment card</h1>
@@ -62,17 +180,17 @@
           <p class="hint">Check the full address before sharing. Names can change. Resolve the Q-ID again before paying.</p>
         </div>
       </section>
-      <section hidden id="echange">
-        <div class="row"><h1>Echange</h1><span class="badge">Test networks</span></div>
+      <section hidden id="exchange">
+        <div class="row"><h1>Exchange</h1><span class="badge">Test networks</span></div>
         <div class="hero pair">
           <p class="eyebrow">Atomic swaps</p>
           <div class="row left"><img src="qubiqoin-mark-on-dark.svg" alt="" width="24" height="24"><h2>QBQ</h2>
-            <span data-icon="swap"></span><span class="btc">₿</span><h2>BTC</h2></div>
+            <span data-icon="swap"></span><span class="btc">₿</span><h2>Bitcoin</h2></div>
           <p>QBQ devnet · Bitcoin regtest</p>
         </div>
         <div class="panel"><div class="row"><b>Mainnet market</b><span>Unavailable</span></div>
-          <p>Desktop Echange checks swap contracts on test networks only. Listed QBQ stays locked for at least seven weeks, even after cancellation.</p>
-          <p>Use test coins only. The Chrome companion cannot sign or move funds.</p></div>
+          <p>Desktop Exchange checks swap contracts on test networks only. Listed QBQ stays locked for at least seven weeks, even after cancellation.</p>
+          <p>Chrome signs ordinary QBQ payments. Use the desktop for Bitcoin and the swap lab.</p></div>
         <button class="primary" data-page="link" data-icon="link">Link desktop wallet</button>
         <a href="https://qubiqoin.com/echange/" target="_blank" rel="noreferrer">Swap and refund guide ↗</a>
       </section>
@@ -98,7 +216,7 @@
           <input id="code" type="password" placeholder="QBQ-…" maxlength="64" autocomplete="off" spellcheck="false" required>
           <button class="primary" data-icon="link">Open paired tab</button>
         </form>
-        <p class="hint">Use a code only from your own wallet. A local tab opens for 15 minutes of limited access. Confirm payments in the desktop app.</p>
+        <p class="hint">A separate read-only tab opens for 15 minutes. Desktop keys stay on your computer. The paired tab cannot sign with your Chrome wallet.</p>
         <a href="https://qubiqoin.org/wallet/" target="_blank" rel="noreferrer">Get the desktop wallet ↗</a>
       </section>
       <div id="notice" role="status" hidden></div>
@@ -106,7 +224,7 @@
     <nav aria-label="Wallet">
       <button data-tab="home" data-icon="home" aria-current="page">Wallet</button>
       <button data-tab="card" data-icon="card">Q-ID</button>
-      <button data-tab="echange" data-icon="swap">Echange</button>
+      <button data-tab="exchange" data-icon="swap">Exchange</button>
       <button data-tab="network" data-icon="world">Network</button>
       <button data-tab="link" data-icon="link">Link</button>
     </nav>

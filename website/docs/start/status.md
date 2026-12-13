@@ -2,7 +2,7 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-The [wallet handbook]({{doc:wallet-handbook}}) covers version 1.1.0, including the console, desktop pairing and downloadable payment cards. [Echange]({{com}}/echange/) uses QBQ devnet and Bitcoin regtest only. The [Chrome companion]({{org}}/chrome/) is read-only. The consensus specification is labelled **{{spec:status}}** in the repository. The project has no independent audit.
+The [wallet handbook]({{doc:wallet-handbook}}) covers version 1.1.1, including the console, desktop pairing and downloadable payment cards. [Exchange]({{com}}/echange/) uses QBQ devnet and Bitcoin regtest only. The [Chrome wallet]({{org}}/chrome/) signs ordinary payments locally from the first QBQ address. The desktop also provides a separate Bitcoin mainnet account. The consensus specification is labelled **{{spec:status}}** in the repository. The project has no independent audit.
 
 ## Recorded development checks
 

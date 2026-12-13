@@ -1,97 +1,65 @@
 # QUBIQOIN for Chrome
 
-The Manifest V3 companion can follow a public QBQ mainnet address directly.
-An optional paired tab opens the desktop wallet running on this computer.
-Both features work without importing any private key into Chrome. Never
-type recovery words, a wallet password or a GitHub token into the extension.
+Create a mainnet wallet, recover an existing Chrome backup, receive QBQ, sign payments, check recent history and share a Q-ID card. The Manifest V3 extension bundles the Rust wallet engine and all assets. A running desktop wallet is optional.
 
-## Install manually
+## Install and update
 
-1. Download `qubiqoin-chrome-1.1.0.zip` from the project's
-   [v1.1.0 release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.1.0).
-   Check the published digest before extracting it to a permanent folder.
-2. Open `chrome://extensions`. Enable Developer mode and choose **Load
-   unpacked**. Pick the extracted folder containing `manifest.json`.
-3. Pin QUBIQOIN from the Extensions menu. For an update, replace the
-   extracted files with a verified release and reload the extension.
+1. Download `qubiqoin-chrome-1.1.1.zip` from the [v1.1.1 release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.1.1). Compare its SHA-256 with the [published digest](https://qubiqoin.org/chrome/) before extracting to a permanent folder.
+2. Open `chrome://extensions`. Enable **Developer mode** and choose **Load unpacked**. Select the extracted folder containing `manifest.json`.
+3. Pin QUBIQOIN. Open it and use the expand button for a full tab.
 
-This watch-only extension loads manually. Updates require another download.
+Updates are manual. Check your offline backup, verify the new ZIP, replace the contents of the same folder and click **Reload**. Removing the extension or clearing the profile can erase its encrypted key. An existing watch-only user can open the key icon to create a local wallet. Public addresses stay watch-only.
 
-## Watch a balance
+## Make and recover your wallet
 
-Enter a public `qbq1…` address or active name ending in `.q` and choose
-**Watch address**. The extension checks the address checksum locally.
-For a name it first requests the current target and then pins that address.
-If the name expires or moves, the address stays pinned and the card loses
-its name. Use **Forget this address** below Activity to remove it or switch
-to a different one.
+Select **Create wallet** and write down all 24 word-number pairs offline, in order. Confirm the requested positions and set a unique password of at least 14 characters. The key icon opens **Wallet security**. Your password is required for every signature and backup check. The recovery display closes after a minute or when you leave the tab.
 
-The first tab shows the confirmed balance and up to five recent entries.
-Pending amounts and immature payouts are separate from that balance. The
-eye hides amounts in the current view. **Explorer** opens the full history.
-**Q-ID** renders a 1200 × 700 PNG locally with an address-only QR code.
-Check the entire address before sharing the image. A card is a snapshot.
+Select **Restore** in a clean profile to recover a Chrome wallet from its pairs. Check the full address against your records. This wallet uses a single mainnet address at account 0, receive index 0, without an extra passphrase. Change returns to the same address. Use the desktop app to recover a desktop backup with its other accounts, addresses and change paths.
 
-The **Network** map shows counts from one observer. Marks indicate country
-centers. The bundled flag font works on Windows. The top sound control
-enables short local tones, off by default.
+The extension encrypts the 48-byte recovery entropy using Argon2id with 64 MiB, three passes, one lane and a fresh 32-byte salt. XChaCha20-Poly1305 authenticates the ciphertext with a fresh 24-byte nonce and a domain bound to this network and derivation path. One disposable worker runs each operation. Secrets must pass through browser memory while in use. Keep your computer and browser profile private. The extension has no protection against malware on your computer.
 
-## Connect the desktop app
+## Receive and pay
 
-1. Open the desktop wallet and unlock it. In **Chrome**, issue
-   a pairing code. Treat the code as private.
-2. Open **Link** in this extension. Paste the code and select **Open
-   paired tab** within 90 seconds.
-3. Chrome opens a tab at the wallet's own IPv4 loopback address. The code
-   travels in a URL fragment and the wallet page replaces it with a
-   short-lived, restricted session. A new pairing replaces the old one.
-   Lock the desktop wallet or revoke pairing to end access early.
+**Receive** shows the full address. **Save PNG** creates a 1200 × 700 payment card locally. The QR code contains only the public address. The eye button hides amounts in the interface. **Explorer** opens history beyond the five most recent entries.
 
-The tab expires after 15 minutes. It can inspect wallet data but cannot
-sign a payment, reveal private keys or unlock a wallet. Keep the computer
-and Chrome profile private. Never link using a code supplied by another
-person. **Echange** runs only on QBQ devnet and Bitcoin regtest. The
-extension cannot accept Bitcoin deposits or initiate swaps.
+For **Send**, enter a mainnet address or Q-ID and up to eight decimal places. Verify the full address with the recipient and check the network fee, total debit and change before entering your password. The wallet rechecks the destination and funding inputs, signs both post-quantum signatures and verifies the transaction with the core verifier. It selects up to eight mature ordinary payment outputs from the first 100 records and caps the absolute fee at 0.01 QBQ. The relay sees the signed transaction.
+
+Chrome saves the transaction ID before submitting and blocks another payment while awaiting confirmation. If the popup closes or the reply is missing, check the transaction ID and your recipient’s wallet. The extension never retries automatically. Only clear an unresolved warning after independently verifying that the payment failed. Clearing a warning cannot reverse a transaction.
+
+The [visual guide](https://qubiqoin.org/docs/visual-guides/chrome/) covers each step.
+
+## Watch, link and explore
+
+- **Watch an address** accepts a public `qbq1…` address or an active Q-ID ending in `.q`. Chrome checks address checksums locally and pins the original resolved address even if a Q-ID moves. Select **Open my wallet** to return.
+- **Link** accepts a one-time code from the Chrome screen of your own unlocked desktop wallet within 90 seconds. The separate loopback tab gets read-only access for 15 minutes. Lock the desktop wallet or revoke access to end the session. Never enter a code supplied by another person.
+- **Network** shows counts from a single observer and country flags. The sound button toggles local tones.
+- **Exchange** describes test swaps on QBQ devnet and Bitcoin regtest. The desktop app handles Bitcoin. Chrome does not initiate swaps or sign Bitcoin transactions.
 
 ## Data and permissions
 
-The extension uses `storage` for the watched public address, optional
-Q-ID and sound preference. Only the profile's local storage is used.
-Removing the extension removes those preferences. The pairing code is
-cleared immediately on submission and is never written to extension
-storage. The desktop session lives in the separate local tab.
+Chrome stores the encrypted wallet, public address, optional Q-ID, audio preference and pending payment details in local extension storage. The pairing code is cleared on submission and never saved there. The extension does not request access to other websites, tabs or browsing history. No content scripts, analytics or remote executable code are used.
 
-The only host permission is `https://api.qubiqoin.com/*`. The public
-node sees your IP address and any address or name you query. While the
-view is visible, it refreshes every 60 seconds. The data comes from this
-observer and the extension does not validate blocks itself. When the node
-is unavailable the balance is shown as unavailable. The extension has
-no content scripts, page-reading permission, analytics, key vault or
-background polling. Explicit links open project pages and the DB-IP credit.
+The only host permission is `https://api.qubiqoin.com/*`. The public node sees your IP address, lookups and any signed transactions you submit. Chrome refreshes visible views every 60 seconds and relies on this node for balances, Q-ID resolution, funding outputs, fees and confirmation status. Local signature verification cannot replace independent chain validation. Use a full node for that.
+
+The proxy accepts JSON only on the exact POST path `/v1/tx`, with an extension origin and `X-QBQ-Wallet: chrome-v1`. The 600 KiB limit accommodates eight inputs. These public headers are request filters. The node enforces rate limits and validates transactions. See [API specification](../../docs/spec/api.md).
 
 ## Build and test
 
-The source uses shared project assets. Run these commands at repository
-root and load the generated directory, `.local/preview/chrome/`, in Chrome.
-The ZIP is its sibling. Packaging requires only Python's standard library.
+Use Python 3.10 or newer and the [pinned Rust toolchain](../../rust-toolchain.toml) at repository root. The engine is a separate locked Cargo workspace. The build requires wasm-bindgen CLI 0.2.130, matching its Rust crate.
 
 ```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
 python integrations/chrome/build.py
 python -m pip install playwright
 python -m playwright install chromium
 python integrations/chrome/test_chrome.py
 ```
 
-The test loads the ZIP in a clean Chrome for Testing profile. It exercises
-checksum rejection, name resolution, balance, history, address persistence,
-PNG export, sound, country rendering, offline handling, pairing navigation
-and removal. The default API data is simulated. Two optional switches
-enable integration checks.
+The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.1.1.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
 
-* `--live` looks up a public address using the project's live API and
-  saves the observed network view in `docs/images/chrome.png`.
-* `--desktop` starts a disposable Windows devnet wallet with the repository's
-  debug UI and release node. Build `qubiqoin-wallet` in debug mode and
-  `qubiqoind` and `qubiqoin-miner` in release mode first. The test uses ports
-  42960 and 42961 and checks pairing, restricted controls, denial of a
-  privileged API, and revocation on lock.
+The default test loads the ZIP into a temporary Chrome profile. It tests create, backup, restore, approval, wrong passwords, moved names, signing, a simulated broadcast and confirmation. It also checks address handling, offline mode, QR card export, sound, country rendering and pairing navigation. It never submits test transactions to a public node.
+
+- `--live` uses one public address and saves the observed Network view in `docs/images/chrome.png`. Payment tests are skipped.
+- `--desktop` pairs with a disposable Windows devnet wallet. Build release binaries for the wallet, node and miner first. Set `QUBIQOIN_WALLET_TEST_BIN_DIR` to their folder if outside `target/release`. Ports 42960 and 42961 must be free.
+- `python deploy/caddy/test_wallet_proxy.py` tests the proxy against a disposable loopback server. Supply Caddy 2.6.2 on PATH or set the `CADDY` environment variable.

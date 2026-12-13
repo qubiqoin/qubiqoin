@@ -84,7 +84,7 @@ The full report, with its method and limitations, is `docs/benchmarks/pq-dual-v1
 
 ## The Bitcoin-swap boundary
 
-A BTC/QBQ atomic swap uses a hash time-locked contract on each chain, both naming the same SHA-256 hash. SHA-256 enables interoperability with Bitcoin. The [Echange test market]({{com}}/echange/) is restricted to test networks. Bitcoin keys do not inherit QBQ’s signature guarantees.
+A BTC/QBQ atomic swap uses a hash time-locked contract on each chain, both naming the same SHA-256 hash. SHA-256 enables interoperability with Bitcoin. The [Exchange test market]({{com}}/echange/) is restricted to test networks. Bitcoin keys do not inherit QBQ’s signature guarantees.
 
 - On QUBIQOIN, claiming or refunding the locked QBQ needs PQ-DUAL-v1 signatures, like any spend.
 - On Bitcoin, the locked bitcoin is protected by Bitcoin's own rules and its elliptic-curve signatures. QUBIQOIN cannot change that.

@@ -28,7 +28,7 @@ The website draws lines between country centres and the seed serving the page. P
 
 ## Compare the wallet and Chrome
 
-Open **Network map** in the desktop wallet. Check the **DNA activity** and **By country** panels. When the observer supplies current peer countries, the wallet can highlight them. The public observer omits this peer breakdown. In the Chrome companion, select **Network** and use the refresh button to request a new view.
+Open **Network map** in the desktop wallet. Check the **DNA activity** and **By country** panels. When the observer supplies current peer countries, the wallet can highlight them. The public observer omits this peer breakdown. In the Chrome wallet, select **Network** and use the refresh button to request a new view.
 
 Compare the source, network and time before comparing numbers. The API lists up to 1,000 individual observations. Country totals can include additional records beyond that limit. If the website says **at least**, it has counted connections in a partial list.
 

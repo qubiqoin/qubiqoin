@@ -1,10 +1,35 @@
-# Connect your Bitcoin Core wallet
+# Receive and send Bitcoin
 
 {{visual:bitcoin}}
 
-The **Bitcoin** page connects to a Bitcoin Core wallet running on your own computer. Core holds the receiving keys and signs ordinary Bitcoin payments. Keep a separate Core backup. The QUBIQOIN recovery phrase cannot restore that wallet.
+The Windows desktop wallet has two ways to hold BTC. **Built-in** is the default on mainnet. **Bitcoin Core** connects to a separate local wallet and is required for the Exchange lab. Check the account heading every time you switch. Switching does not transfer any coins.
 
-For an Echange exercise, use **QBQ devnet with Bitcoin regtest**. Regtest coins have no real value. The separate Bitcoin connection on QBQ mainnet can show a balance, request a receiving address and prepare an unsigned payment. Mainnet Echange trading is disabled.
+## Receive without a node
+
+1. Unlock your mainnet wallet. Confirm the recovery backup and keep all 24 word and number pairs offline.
+2. Choose **Bitcoin → Add Bitcoin**. A native SegWit address and QR code appear without contacting a server. The address starts with `bc1q`. Compare the entire address with the one shown by the sender before approving any payment.
+3. Send only BTC on Bitcoin mainnet. Do not send QBQ, wrapped Bitcoin or a Lightning payment to this address.
+4. Choose **Refresh balance**. Wait for at least one confirmation before spending. A balance of zero and an unavailable provider are different states. If a payment is missing, check the transaction ID, network and receiving address with the sender.
+
+The built-in account has a single address per wallet. Repeated use and change can link your payments. Restoring the original QUBIQOIN words in the desktop wallet restores this address. The key derivation is specific to QUBIQOIN. A generic Bitcoin wallet will normally derive different keys. The built-in account has no access to BTC held in a previous Bitcoin Core wallet.
+
+## Review and sign
+
+Under **Send Bitcoin**, enter a Bitcoin mainnet destination, the amount in BTC and a whole fee rate from 1 to 100 satoshis per virtual byte. Use at most eight decimal places. The smallest payment is 600 satoshis. The wallet selects at most eight confirmed outputs. Many small deposits may add up to more than the amount available in one payment.
+
+Choose **Review payment**. Compare the complete address, amount, actual network fee, change and total with what you intend to pay. For example, a recipient payment of 100,000 satoshis with a fee of 300 costs 100,300 satoshis in all. Very small change can be included in the fee. The wallet refuses fees above either 100,000 satoshis or a quarter of the payment.
+
+Cancel to discard the review. To proceed, confirm with the desktop wallet password within two minutes. Signing happens on your computer. Save the transaction ID. A successful broadcast still needs confirmations. **If the result is uncertain, check the transaction ID before retrying.** Sending again could pay twice.
+
+## Trust and recovery
+
+Blockstream supplies the [Esplora service](https://github.com/Blockstream/esplora/blob/master/API.md). It can see the requested address, transaction IDs, IP address and any signed payment it relays. The wallet checks selected previous transactions against their IDs, scripts and amounts locally. The provider supplies the list of unspent outputs and confirmation state. It can be unavailable, omit transactions or report stale information. This account does not independently validate Bitcoin blocks.
+
+Bitcoin uses conventional signatures. The post-quantum protections for QBQ do not extend to BTC. The desktop derives its native SegWit key from the recovery seed using the domain `QBQ/Bitcoin/main/P2WPKH/v1` and the context `account/0/receive/0`. These labels are recovery parameters. Never type your recovery words into a website.
+
+## Optional local Bitcoin Core
+
+Choose **Use Bitcoin Core** to work with an existing Core account. Core holds its own keys. Keep a separate backup. Choose **Use built-in Bitcoin** to return to the mainnet account. On QBQ devnet, the only Bitcoin option is Core regtest. Exchange contracts use test networks only.
 
 ## Choose the matching network
 
@@ -15,7 +40,7 @@ For an Echange exercise, use **QBQ devnet with Bitcoin regtest**. Regtest coins 
 
 1. Start Bitcoin Core on the matching network. Wait for synchronization. For swaps, enable transaction indexing with `-txindex=1` and let the index catch up. The swap tests used Bitcoin Core 32.1.
 2. Load a Core wallet named `qubiqoin`. For a different name, set `QBQ_BITCOIN_WALLET` before opening QUBIQOIN. Use only letters, digits, hyphens and underscores.
-3. Set the matching variable to the **file path** of Core's `.cookie` file. Never copy its contents into a message, a wallet field or a website. Keep the RPC service on loopback.
+3. Standard cookie paths are detected automatically. For a custom directory, set the matching variable to the **file path** of Core's `.cookie` file. Never copy its contents into a message, a wallet field or a website. Keep the RPC service on loopback.
 4. Start QUBIQOIN from the same environment. Unlock a wallet, open **Bitcoin** and choose **Refresh balance**. Check the displayed network and read the pending amount separately.
 
 For example, if your isolated regtest data directory is `C:\QBQ-Lab\bitcoin`, the cookie path is normally `C:\QBQ-Lab\bitcoin\regtest\.cookie`. In PowerShell, set the path before starting the desktop from that shell.
@@ -25,15 +50,15 @@ $env:QBQ_BITCOIN_REGTEST_COOKIE = 'C:\QBQ-Lab\bitcoin\regtest\.cookie'
 $env:QBQ_BITCOIN_WALLET = 'qubiqoin'
 ```
 
-## Receive Bitcoin
+## Receive in Core
 
-Choose **Add bitcoin** on the desktop. Core generates a fresh address and QUBIQOIN verifies that the connected wallet owns it. Compare the full address with the one in Core and check the network before sharing the QR code. Regtest receiving addresses generated here start with `bcrt1`.
+Choose **Add Bitcoin** on the desktop. Core generates a fresh address and QUBIQOIN verifies that the connected wallet owns it. Compare the full address with the one in Core and check the network before sharing the QR code. Regtest receiving addresses generated here start with `bcrt1`.
 
 A newly received payment may appear as pending. Choose **Refresh balance** after confirmation. If you switch between two QBQ wallets in one desktop installation, check which Core wallet is connected. A different QBQ wallet does not automatically select a different Bitcoin wallet.
 
 ## Review an unsigned payment
 
-1. Under **Send out**, enter the recipient and the BTC amount. Use a decimal point and at most eight fractional digits. Enter `0.001` for 100,000 satoshis.
+1. Under **Send Bitcoin**, enter the recipient and the BTC amount. Use a decimal point and at most eight fractional digits. Enter `0.001` for 100,000 satoshis.
 2. Choose **Prepare PSBT**. A PSBT is a partially signed Bitcoin transaction. This step produces an unsigned payment for your review. It does not broadcast anything.
 3. Use **Copy PSBT** and inspect the transaction independently in Core. Check every input, the destination, the amount, any change address and the total fee. An unsigned PSBT can disclose account details. Keep it private.
 4. Sign and broadcast in Core only after the review. Record the transaction ID. If the result is unclear, check Core's transaction history before preparing another payment.
@@ -44,4 +69,4 @@ For a payment of **100,000 satoshis** with an illustrative fee of **300 satoshis
 
 Check that Core is running, the wallet is loaded, the network matches and the cookie path is readable. Restart QUBIQOIN if you changed its environment. The desktop connects to `127.0.0.1` and does not accept a custom remote RPC address.
 
-To fund an Echange order, use [the contract funding screen]({{doc:visual-swap-funding}}). **Prepare BTC PSBT** there first verifies the seller's locked QBQ deposit. An ordinary **Send out** payment skips that contract check.
+To fund an Exchange order, use [the contract funding screen]({{doc:visual-swap-funding}}). **Prepare BTC PSBT** there first verifies the seller's locked QBQ deposit. An ordinary **Send Bitcoin** payment skips that contract check.

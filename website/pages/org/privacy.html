@@ -21,9 +21,12 @@
 
     <h2 id="talks">Talks</h2>
     <p>To post in <a href="{{com}}/talks/">Talks</a>, choose a username and a unique password. The service stores a username and a salted password verifier. Your username is public. The site never needs a wallet password, recovery phrase or private key.</p>
-    <p>Signing in or registering creates a session cookie for up to eight hours. The cookie is sent over HTTPS and cannot be read by page scripts. An optional single-use code links the desktop wallet to that session. A code expires in three minutes. Signing out on the website revokes the session and its linked access.</p>
-    <p>Posts are public, including their author and time. The room displays the latest 50 messages. The service retains up to 50,000 messages for up to 30 days. Other readers may keep copies. The service uses your IP address to limit requests and abuse.</p>
+    <p>Signing in or registering creates a session cookie for up to eight hours for members or one hour for the founder. The cookie is sent over HTTPS and cannot be read by page scripts. An optional single-use code links the desktop wallet to that session. A code expires in three minutes. Signing out on the website revokes the session and its linked access.</p>
+    <p>Posts are public, including their author and time. Each channel displays up to 50 recent or pinned messages. Replies and reaction counts are public. The service tracks reactions by account and displays the number of recent posters. Moderation records include the action, target and time for up to 90 days. The service retains up to 50,000 messages for up to 30 days. Other readers may keep copies. The service uses your IP address to limit requests and abuse.</p>
 
+    <h2 id="wallets">Desktop and Chrome wallets</h2>
+    <p>The built-in Bitcoin account uses a fixed address. A balance check or payment contacts Blockstream, which sees the address, client IP and requested transaction IDs. The desktop signs locally and sends the signed transaction for broadcast. Address generation works offline. Using a separate Bitcoin Core wallet keeps its RPC requests on your device.</p>
+    <p>The Chrome wallet stores an encrypted copy in the browser profile. The public node sees address lookups and signed payments. Desktop pairing gives temporary read access to the wallet, including labels and balances. Read the <a href="/docs/visual-guides/privacy/">data sharing guide</a> for details.</p>
     <h2 id="chain">The blockchain: public and permanent</h2>
     <p>QUBIQOIN is a transparent chain. This is a property of the protocol, not a setting.</p>
     <ul>

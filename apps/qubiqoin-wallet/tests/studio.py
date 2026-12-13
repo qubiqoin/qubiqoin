@@ -49,6 +49,24 @@ def run():
 
             tab("overview")
             shot("overview")
+            menu = page.locator('[data-section="Exchange"] .rail-group')
+            menu.click()
+            expect(page.locator('[data-tab="echange"]')).to_be_hidden()
+            menu.click()
+            expect(page.locator('[data-tab="echange"]')).to_be_visible()
+            for anchor in ("recvList", "revealBtn", "lockSel", "soundSwitch", "autoUpdNote"):
+                page.locator('[data-shortcut="' + anchor + '"]').click()
+                assert page.locator("#" + anchor).evaluate('el => el.closest(".card") === document.activeElement')
+                expect(page.locator("#modal")).to_be_hidden()
+            # Keep the private QA wallet offline when checking the public room.
+            page.route("**/api/talks?*", lambda route: route.fulfill(json={
+                "username": None, "messages": [], "members": [], "online": 0
+            }))
+            tab("talks")
+            expect(page.locator("#messages")).to_contain_text("Welcome to #general")
+            page.click('[data-name="mining"]')
+            expect(page.locator("#messages")).to_contain_text("Welcome to #mining")
+            expect(page.locator("#composer")).to_be_hidden()
             for name in ["echange","swap","publish","refunds","swaps","trades","bitcoin","map","developers","news","chrome","console"]:
                 tab(name)
                 assert page.locator("#page").evaluate("x=>x.scrollWidth<=x.clientWidth+1"), name
@@ -105,7 +123,7 @@ def run():
                 shot("card")
                 page.locator("#modalClose").click()
             page.set_viewport_size({"width":430,"height":860})
-            for name in ["overview","echange","publish","console","bitcoin","map","developers","swaps","refunds"]:
+            for name in ["overview","echange","publish","console","bitcoin","map","talks","developers","swaps","refunds"]:
                 tab(name)
                 if not page.locator("#page").evaluate("x=>x.scrollWidth<=x.clientWidth+1"):
                     errors.append("narrow overflow in "+name)

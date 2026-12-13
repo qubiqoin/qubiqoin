@@ -2,7 +2,7 @@
 
 {{visual:swap-claims}}
 
-In Echange the seller collects Bitcoin first. That transaction makes a secret public. The buyer needs the secret **and** the buyer's own QBQ signatures to collect QBQ on day 49. The buyer must return to finish the swap.
+In Exchange the seller collects Bitcoin first. That transaction makes a secret public. The buyer needs the secret **and** the buyer's own QBQ signatures to collect QBQ on day 49. The buyer must return to finish the swap.
 
 This walkthrough uses a [funded test offer]({{doc:visual-swap-funding}}) for 1 QBQ and 100,000 satoshis on QBQ devnet and Bitcoin regtest. Only the desktop wallet can approve the claims.
 
@@ -21,14 +21,14 @@ The two chains each measure time from recent blocks. A wall clock is an estimate
 
 ## Select the whole offer
 
-1. In **Echange** or **Quick Swap**, use **Buy QBQ** to see sell offers and **Sell QBQ** to see buy offers. These filters describe the trade from the other side of the order book. Your contract keys determine which claim you can sign.
+1. Choose **Your swaps → Verify spends**. The Exchange book groups offers by maker and hides them after five minutes without a fresh check. **Quick Swap** shows your side of the contract. If you locked QBQ, choose **Sell QBQ**. If you paid Bitcoin, choose **Buy QBQ**.
 2. Select the agreed offer. Compare its full ticket, both outpoints and the amounts with your saved copy. A similar price or a shortened identifier cannot identify the correct contract on its own.
 3. After T, choose **Review swap → Check both deposits**. Selection is local to the active wallet. The seller also needs to select the ticket on the seller's desktop. This step does not broadcast a payment.
 
 ## Seller — claim Bitcoin
 
 1. Open **Your swaps**. Check that the intended sale is selected and both deposits remain locked with six or more confirmations. Verify that the connected Bitcoin Core wallet belongs to you.
-2. Choose **Claim BTC**. Review the amount and fee. The transaction pays a new address in your connected Core wallet, with the fee deducted from the 100,000 satoshi deposit.
+2. Choose **Claim Bitcoin**. Review the amount and fee. The transaction pays a new address in your connected Core wallet, with the fee deducted from the 100,000 satoshi deposit.
 3. Choose **Sign and broadcast** only if you are ready to disclose the secret. Anyone who sees that transaction may learn it, even before a block includes it.
 4. Open **Public ticket and transaction IDs**, copy the **BTC spend** ID and send it to the buyer. Wait for six confirmations. Keep the ID even if the wallet closes.
 

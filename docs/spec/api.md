@@ -269,6 +269,15 @@ nodes the last one moves up unpaired and has no sibling entry.
 **`POST /v1/tx`**: body `{"hex": "..."}` (at most 2,052 KiB); answer
 `{txid}`.
 
+The public proxy at `api.qubiqoin.com` accepts a narrower request from
+the Chrome wallet. It requires the exact path `/v1/tx` without a query, a
+Chrome extension origin, `Content-Type: application/json`, the header
+`X-QBQ-Wallet: chrome-v1` and a body of at most 600 KiB. The extension
+sends a locally signed transaction. The resulting transaction ID indicates
+relay acceptance. Use `GET /v1/tx/{txid}` to check confirmation before
+considering another payment. Service integrations should submit directly
+to their own node.
+
 **`GET /v1/utxo/{txid}/{index}`**: the unspent output: the output object,
 plus `txid`, `height` (of the block that created it), `confirmations`,
 `reward` (bool: a consensus-created reward output), `spendable_height`.
@@ -667,7 +676,16 @@ another site in this computer's browser must not read the node.
 A POST with an `Origin` header is refused unless the origin is this
 computer or was named with `--api-origin`. The node answers every GET with
 `Access-Control-Allow-Origin: *`; a public proxy narrows that
-(`deploy/caddy/api.Caddyfile.snippet`).
+(`deploy/caddy/Caddyfile`).
+
+The deployed proxy grants browser pages read-only CORS access. Its sole
+transaction route validates the Chrome request shape described in section
+2, then removes the extension origin and credentials before forwarding
+the request as an API client with the original client IP. Unpacked Chrome
+extension IDs vary by installation path. These headers prevent normal web
+pages from submitting through this route. Native clients can set headers,
+so the relay remains public and relies on the node's rate limits, signature
+checks and transaction policy. The proxy rejects all other POST requests.
 
 ### 7.5 Cache headers
 

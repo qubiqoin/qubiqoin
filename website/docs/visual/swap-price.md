@@ -1,10 +1,10 @@
-# How Echange calculates the QBQ price
+# How Exchange calculates the QBQ price
 
 {{visual:swap-price}}
 
-The price beside your wallet balance is an estimate in **satoshis per QBQ**. It comes from evidence in that wallet's local Echange book. An offer for 10 QBQ at an unusual price can appear in the book without setting the reference price. With too little settlement evidence, the wallet displays **No verified price**.
+The price beside your wallet balance is an estimate in **satoshis per QBQ**. It comes from evidence in that wallet's local Exchange book. An offer for 10 QBQ at an unusual price can appear in the book without setting the reference price. With too little settlement evidence, the wallet displays **No verified price**.
 
-The figures below are a worked example on private test networks. Echange has no live mainnet price feed. The amounts in a signed contract stay fixed when the estimate changes.
+The figures below are a worked example on private test networks. Exchange has no live mainnet price feed. The amounts in a signed contract stay fixed when the estimate changes.
 
 ## Which trades count
 

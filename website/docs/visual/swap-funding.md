@@ -4,7 +4,7 @@
 
 The seller wants to exchange **1 QBQ for 0.001 BTC**. The buyer agrees to pay 100,000 satoshis. Before the offer opens, each wallet must be able to find two matching deposits with six confirmations each.
 
-Echange uses **QBQ devnet and Bitcoin regtest**. These are test coins. Use the desktop wallet, a synchronized local Full DNA and a [connected Bitcoin Core wallet]({{doc:visual-bitcoin}}). The two participants must already know how to reach each other. Publishing saves a ticket in your own wallet. There is no public trading service to find a buyer for you.
+Exchange uses **QBQ devnet and Bitcoin regtest**. These are test coins. Use the desktop wallet, a synchronized local Full DNA and a [connected Bitcoin Core wallet]({{doc:visual-bitcoin}}). The two participants must already know how to reach each other. Publishing saves a ticket in your own wallet. There is no public trading service to find a buyer for you.
 
 ## Decide whether you can meet the deadlines
 
@@ -31,6 +31,8 @@ Keep an offline backup of the public terms, the descriptor and the encrypted wal
 | Both | Wait for six confirmations of each deposit and compare the two outpoints. | Both outputs are still unspent and match the reconstructed contracts. |
 
 An **outpoint** identifies one output of one transaction. Copy the full transaction ID and its zero-based output index as `txid:index`. A payment can have a change output. In this example the QBQ deposit might be output 1 and the BTC deposit output 0. Read the actual indexes from the transactions.
+
+The wallet saves the terms when it prepares funding and checks them again before listing. If you lose the unsigned PSBT, first check Bitcoin Core for pending or confirmed payments. Choose **Replace unsigned PSBT** only after discarding every previous copy and confirming no payment was sent. An older copy could still be signed. The desktop stops preparing deposits at T.
 
 ## Save the funded offer
 

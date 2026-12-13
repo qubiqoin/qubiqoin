@@ -1,13 +1,13 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="design/assets/icons/readme-banner-dark.png">
-    <img src="design/assets/icons/readme-banner-light.png" alt="QUBIQOIN. One world. One open currency." width="100%">
+    <img src="design/assets/icons/readme-banner-light.png" alt="QUBIQOIN. Post-quantum money. Built on qubits." width="100%">
   </picture>
 </p>
 
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/qubiqoin/qubiqoin/releases/latest"><img alt="Stable 1.1.0" src="https://img.shields.io/badge/stable-1.1.0-077e78?style=flat-square"></a>
+  <a href="https://github.com/qubiqoin/qubiqoin/releases/latest"><img alt="Stable 1.1.1" src="https://img.shields.io/badge/stable-1.1.1-077e78?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-096c75?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-0b1222?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -25,9 +25,9 @@
 
 # QUBIQOIN
 
-**One world. One open currency.**
+**Post-quantum money. Built on qubits.**
 
-[Download 1.1.0](https://qubiqoin.org/download/) · [Update your wallet](https://qubiqoin.org/docs/visual-guides/updates/) · [Chrome](https://qubiqoin.org/chrome/) · [21 illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Developer Center](https://qubiqoin.org/developers/)
+[Download 1.1.1](https://qubiqoin.org/download/) · [Update your wallet](https://qubiqoin.org/docs/visual-guides/updates/) · [Chrome](https://qubiqoin.org/chrome/) · [21 illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Developer Center](https://qubiqoin.org/developers/)
 
 **QUBIQOIN (QBQ) is a mineable, transparent, post-quantum cryptocurrency with
 its own network, the QUBIQOIN Network.** Every spend must carry two
@@ -43,29 +43,43 @@ ledger is public: amounts and addresses are visible to everyone.
 > **Status: mainnet launched on 2026-12-05 16:42 UTC.** Genesis block `35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d`, anchored to Bitcoin block 978903 (`00000000000000000000f64a8cb7cd7e138008a84e5fcaa2dfbbe04d28d3526c`). Release [v1.0.0](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.0.0). Release key fingerprint `1de4acaa6d0d2c0021239f66c3c65b699470834459faf6b05b3ed4a7e5040009`, root key fingerprint `ac231b944eeeb45f7aa67b7f74c8b4c94fa7fd97b5f4dde700950d025fc06f94`.
 > QUBIQOIN is **internally reviewed, not independently audited**.
 
-## Wallet 1.1.0
+## Wallet 1.1.1
 
-[Stable release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.1.0) · [Wallet guide](docs/wallet-guide.md) · [Release verification](https://qubiqoin.org/docs/releases/verify-a-download/) · [Design and downloads](https://qubiqoin.com/brand/)
+One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.1.1.md) before moving funds.
+
+[Stable release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.1.1) · [Wallet guide](docs/wallet-guide.md) · [Release verification](https://qubiqoin.org/docs/releases/verify-a-download/) · [Design and downloads](https://qubiqoin.com/brand/)
 
 ![Wallet overview on a private test network](docs/images/wallet-overview.png)
 
-**Upgrading from 1.0.2 on Windows?** Open **Settings → Updates → Check now**. With automatic updates enabled, a Setup installation checks the signed mainnet manifest, verifies the new installer and waits for the wallet to be idle. Portable installations and Chrome require a manual update. Keep your wallet backup offline. An update never asks for recovery words.
+**Upgrading from 1.0.2 or 1.1.0 on Windows?** Open **Settings → Updates → Check now**. With automatic updates enabled, a Setup installation checks the signed mainnet manifest, verifies the new installer and waits for the wallet to be idle. Portable installations and Chrome require a manual update. Keep your wallet backup offline. An update never asks for recovery words.
 
-### Echange
+### Bitcoin on desktop
 
-![Echange showing a funded, private devnet offer with Bitcoin Core regtest](docs/images/wallet-echange.png)
+Open **Bitcoin → Add Bitcoin** to display the address and QR code after confirming your wallet backup. No node is required for the built-in account. The desktop derives one native SegWit address per QBQ wallet, reviews payments and signs locally. Blockstream provides balance information and broadcast. It sees your address and IP. Using one address links transactions. **Use Bitcoin Core** selects a separate wallet with a separate backup. [Receiving, signing and recovery](https://qubiqoin.org/docs/visual-guides/bitcoin/).
+
+### Talks and founder moderation
+
+Open [Talks](https://qubiqoin.com/talks/) from the top navigation on desktop or mobile. The same six channels appear in the wallet. Readers can search recent posts. A separate website account unlocks replies and reactions. A three-minute linking code connects a desktop session. Registration, rate limits and duplicate filters run on the service.
+
+The reserved founder signs in with a password and a two-minute single-use code. Moderation is available only in that elevated browser session. The dashboard lists members, post counts, mutes, bans and recent actions. [Operator guide](deploy/talks/README.md#founder-and-moderation).
+
+![Moderation dashboard with sample accounts on an isolated server](docs/images/site-moderation.png)
+
+### Exchange
+
+![Exchange showing a funded, private devnet offer with Bitcoin Core regtest](docs/images/wallet-echange.png)
 
 > [!WARNING]
-> **Use test coins only in Echange.** The stable wallet starts on QBQ mainnet. Bilateral swaps require QBQ devnet and a separate Bitcoin Core regtest wallet. Mainnet swaps are disabled. The protocol has no public order relay, automatic settlement service or independent audit.
+> **Use test coins only in Exchange.** The stable wallet starts on QBQ mainnet. Bilateral swaps require QBQ devnet and a separate Bitcoin Core regtest wallet. Mainnet swaps are disabled. The protocol has no public order relay, automatic settlement service or independent audit.
 
 | Open | What you can do |
 |---|---|
-| [Echange](https://qubiqoin.com/echange/) | Inspect public terms, verify deposits and choose a whole bilateral offer in Quick Swap. Follow both claims in Your swaps or recover an expired contract in Refunds. [Contract walkthrough](docs/spec/echange-protocol.md) |
+| [Exchange](https://qubiqoin.com/echange/) | Inspect public terms, verify deposits and choose a whole bilateral offer in Quick Swap. Follow both claims in Your swaps or recover an expired contract in Refunds. [Contract walkthrough](docs/spec/echange-protocol.md) |
 | [Price model](docs/spec/echange-price.md) | Inspect a settlement-based price in satoshis per QBQ. One listing cannot set a price. In the capture above there is one funded ask and no qualifying trade history, so the reference stays empty. |
-| [Chrome](integrations/chrome/README.md) | Watch a public address or Q-ID, see recent activity and save a card. Pair a read-only local tab for up to 15 minutes. Signing remains on the desktop. |
+| [Chrome](integrations/chrome/README.md) | Create, back up or restore a local QBQ wallet, receive funds and sign ordinary payments from the first address. Public watching and temporary read-only desktop pairing are separate options. |
 | [Q-ID](https://qubiqoin.com/q-id/) | Create a PNG with the name, public payment address, network and QR code. Look the name up again before sending. |
 | [Network](https://qubiqoin.com/network/) | Explore country totals, Windows-compatible flags and live activity from one observer. The wallet also has its own node view. |
-| [Talks](https://qubiqoin.com/talks/) and [News](https://qubiqoin.com/news/) | Register on the website with a separate password. Link the public room to the desktop with a single-use code. Read release notes without joining. |
+| [Talks](https://qubiqoin.com/talks/) and [News](https://qubiqoin.com/news/) | Read six public channels, reply, react and link the desktop. The founder can pin or remove posts and mute or ban accounts. [Access and moderation](deploy/talks/README.md#founder-and-moderation). |
 | [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) | Set up a wallet, review a transaction, adjust sounds and inspect local data through a read-only console. |
 
 ### What the seven-week lock means
@@ -85,12 +99,12 @@ QBQ is locked until **day 49 from the agreed listing time**, even after cancella
 |---|---|
 | Wallet | [Recovery](https://qubiqoin.org/docs/visual-guides/backup/) · [Receive](https://qubiqoin.org/docs/visual-guides/receive/) · [Send](https://qubiqoin.org/docs/visual-guides/send/) · [Console](https://qubiqoin.org/docs/visual-guides/console/) |
 | Identity and access | [Q-ID cards](https://qubiqoin.org/docs/visual-guides/qid/) · [Talks](https://qubiqoin.org/docs/visual-guides/talks/) · [Chrome](https://qubiqoin.org/docs/visual-guides/chrome/) · [Privacy](https://qubiqoin.org/docs/visual-guides/privacy/) |
-| Networks | [Mining credits](https://qubiqoin.org/docs/visual-guides/mining/) · [Connect Bitcoin Core](https://qubiqoin.org/docs/visual-guides/bitcoin/) |
+| Networks | [Mining credits](https://qubiqoin.org/docs/visual-guides/mining/) · [Use Bitcoin](https://qubiqoin.org/docs/visual-guides/bitcoin/) |
 | Swap lab | [Funding](https://qubiqoin.org/docs/visual-guides/swap-funding/) · [Claims](https://qubiqoin.org/docs/visual-guides/swap-claims/) · [Refunds](https://qubiqoin.org/docs/visual-guides/swap-refunds/) · [Recovery](https://qubiqoin.org/docs/visual-guides/swap-recovery/) · [Price example](https://qubiqoin.org/docs/visual-guides/swap-price/) |
 
 ## Contents
 
-- [Wallet 1.1.0](#wallet-110)
+- [Wallet 1.1.1](#wallet-111)
 - [Illustrated guides](#illustrated-guides)
 
 - [What is in this repository](#what-is-in-this-repository)
@@ -114,7 +128,7 @@ QBQ is locked until **day 49 from the agreed listing time**, even after cancella
 | **Miner** `qubiqoin-miner` | KryptoHash on the CPU, on NVIDIA GPUs through CUDA, or on any GPU through OpenCL. It needs a node and a payout address, never a key. |
 | **Desktop wallet** | The Windows app keeps keys on the device and includes its own DNA, mining controls, Q-ID names, payment review and verified updates. Linux packages provide the node and miner. Hive OS has a separate miner package. |
 | **Wallet daemon and command-line wallet** | `qubiqoin-walletd` for exchanges (deposits, withdrawals, JSON-RPC) and `qubiqoin-wallet-cli` for scripts and servers. |
-| **qubiqoin.com** | The landing page with the explorer's search, the live network strip, latest blocks and transactions, the DNA Map, the calculator and the emission chart; the explorer (blocks, transactions with both signature sizes, addresses, names, rich list, distribution, mining and DNA statistics, network security); the network page with the DNA Map in 2D, 3D and as a table; mining and calculator; Q-ID lookup; Echange timing and pricing, Talks and News. |
+| **qubiqoin.com** | The landing page with the explorer's search, the live network strip, latest blocks and transactions, the DNA Map, the calculator and the emission chart; the explorer (blocks, transactions with both signature sizes, addresses, names, rich list, distribution, mining and DNA statistics, network security); the network page with the DNA Map in 2D, 3D and as a table; mining and calculator; Q-ID lookup; Exchange timing and pricing, Talks and News. |
 | **qubiqoin.org** | Downloads (listed only from a signed release manifest), the guided start, security and more than a hundred pages of documentation, from a ten-minute introduction to the full consensus specification. |
 | **Integrations** | [Chrome extension](integrations/chrome/), [Talks service](deploy/talks/), [swap contracts](crates/qubiqoin-swap/) and the [desktop wallet](apps/qubiqoin-wallet/). |
 | **Specifications and evidence** | Consensus, API, P2P, releases; design decisions; measured benchmarks and reward simulations; the internal review reports. |
@@ -144,7 +158,7 @@ All images were captured from the new interfaces. The desktop uses disposable pr
   </tr>
   <tr>
     <td width="50%"><a href="docs/images/wallet-settings.png"><img src="docs/images/wallet-settings.png" alt="Preferences"></a><br><sub><b>Preferences</b> · Theme, sounds and locking controls.</sub></td>
-    <td width="50%"><a href="docs/images/chrome.png"><img src="docs/images/chrome.png" alt="Chrome companion"></a><br><sub><b>Chrome companion</b> · Watch a public address directly from the toolbar.</sub></td>
+    <td width="50%"><a href="docs/images/chrome.png"><img src="docs/images/chrome.png" alt="Chrome wallet"></a><br><sub><b>Chrome wallet</b> · Sign QBQ payments locally and explore network activity.</sub></td>
   </tr>
 </table>
 
@@ -161,11 +175,11 @@ All images were captured from the new interfaces. The desktop uses disposable pr
     <td width="50%"><a href="docs/images/site-home-light.png"><img src="docs/images/site-home-light.png" alt="Light theme"></a><br><sub><b>Light theme</b> · The same tools in daylight.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/site-echange.png"><img src="docs/images/site-echange.png" alt="Echange"></a><br><sub><b>Echange</b> · Explore the swap timeline with test terms.</sub></td>
-    <td width="50%"><a href="docs/images/site-chrome.png"><img src="docs/images/site-chrome.png" alt="Install Chrome"></a><br><sub><b>Install Chrome</b> · Guide to the companion and pairing.</sub></td>
+    <td width="50%"><a href="docs/images/site-echange.png"><img src="docs/images/site-echange.png" alt="Exchange"></a><br><sub><b>Exchange</b> · Explore the swap timeline with test terms.</sub></td>
+    <td width="50%"><a href="docs/images/site-chrome.png"><img src="docs/images/site-chrome.png" alt="Install Chrome"></a><br><sub><b>Install Chrome</b> · Set up a wallet, verify the ZIP and back up your words.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/site-talks.png"><img src="docs/images/site-talks.png" alt="Talks"></a><br><sub><b>Talks</b> · Public room and separate website account.</sub></td>
+    <td width="50%"><a href="docs/images/site-talks.png"><img src="docs/images/site-talks.png" alt="Talks"></a><br><sub><b>Talks</b> · Public channels, replies, reactions and member controls.</sub></td>
     <td width="50%"><a href="docs/images/site-news.png"><img src="docs/images/site-news.png" alt="News"></a><br><sub><b>News</b> · Announcements and release notes.</sub></td>
   </tr>
   <tr>

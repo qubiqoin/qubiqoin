@@ -7,6 +7,7 @@ import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
 from zipfile import ZipFile
+import secrets
 
 from playwright.sync_api import sync_playwright, expect
 
@@ -61,7 +62,7 @@ def check_desktop(page, ctx):
     sys.path.insert(0, str(ROOT / "apps/qubiqoin-wallet/tests"))
     from walletctl import Wallet, PASSWORD_A
     with TemporaryDirectory(prefix="qbq-pair-devnet-") as work:
-        wallet = Wallet(work, dev=True, network="devnet", dna_p2p=42960, dna_api=42961)
+        wallet = Wallet(work, dev=False, network="devnet", dna_p2p=42960, dna_api=42961)
         try:
             created = wallet.call("/api/wallets/create", {"name": "Extension test", "password": PASSWORD_A})
             quiz = wallet.call("/api/wallets/backup-quiz", {})
@@ -100,6 +101,144 @@ def check_desktop(page, ctx):
             wallet.quit()
 
 
+def check_wallet(page, fixtures, requests, broadcasts):
+    """This test runs only in a temporary profile with every public API call mocked."""
+    fixtures["info"] = {"chain_id": "qubiqoin-mainnet-1", "network": "mainnet", "height": 11213, "synced": True,
+                        "genesis": "35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d"}
+    fixtures["fee"] = {"min_relay": 1000, "dust_threshold": 37156}
+    fixtures["name/alex"]["state"] = "active"
+    password = secrets.token_urlsafe(24)
+    field = page.locator
+    field("#onboard [data-page=create]").click()
+    field("#newWords").click()
+    expect(field("#newPhrase span")).to_have_count(24, timeout=10000)
+    words = field("#newPhrase span").all_text_contents()
+    field("#quiz").click()
+    assert not field("#newPhrase").text_content()
+    for challenge in field("#challenge input").all():
+        challenge.fill(words[int(challenge.get_attribute("data-index"))])
+    field("#password").fill(password)
+    field("#repeat").fill(password)
+    field("#protect").click()
+    expect(field("#pay")).to_be_visible(timeout=30000)
+    saved = page.evaluate("chrome.storage.local.get(null)")
+    assert password not in json.dumps(saved) and all(w not in json.dumps(saved) for w in words)
+    assert len(saved["vault"]["vault"]) == 240
+    owner = saved["watch"]["address"]
+    assert saved["vault"]["address"] == owner and owner.startswith("qbq1")
+    base = "address/" + owner
+    fixtures[base] = {"address": owner, "balance": {"confirmed": 200000000}}
+    fixtures[base + "/txs?limit=5"] = {"txs": []}
+    coin = {"address": owner, "height": 10009, "confirmations": 1205, "spendable_height": 10009,
+            "reward": False, "txid": "ab" * 32, "index": 1, "kind": "pay", "value": 200000000}
+    fixtures[base + "/utxos?limit=100"] = {"utxos": [coin]}
+    field("#portfolio .refresh").click()
+    expect(field("#balance")).to_have_text("2.00000000 QBQ")
+    page.screenshot(path=OUT / "chrome-local.png")
+    field("#safe").click()
+    field("#secret").fill("incorrect")
+    field("#reveal button").click()
+    expect(field("#notice")).to_contain_text("Incorrect password", timeout=30000)
+    assert not field("#backupWords").text_content() and not field("#secret").input_value()
+    field("#secret").fill(password)
+    field("#reveal button").click()
+    expect(field("#backupWords span")).to_have_count(24, timeout=30000)
+    assert field("#backupWords span").all_text_contents() == words
+    field("#conceal").click()
+    assert not field("#backupWords").text_content()
+    field("[data-tab=home]").click()
+    field("#localActions [data-page=watchOnly]").click()
+    field("#entry").fill(PUBLIC)
+    field("#watch button").click()
+    expect(field("#pay")).to_be_hidden()
+    field("#myWallet").click()
+    field("#pay").click()
+    field("#destination").fill("alex.q")
+    field("#amount").fill("1.000000001")
+    field("#prepare").click()
+    expect(field("#notice")).to_contain_text("eight decimal places")
+    field("#amount").fill("1.2")
+    genesis = fixtures["info"]["genesis"]
+    fixtures["info"]["genesis"] = "00" * 32
+    field("#prepare").click()
+    expect(field("#notice")).to_contain_text("Mainnet identity")
+    fixtures["info"]["genesis"] = genesis
+    fixtures[base + "/utxos?limit=100"]["utxos"].append(coin)
+    field("#prepare").click()
+    expect(field("#notice")).to_contain_text("Duplicate funding output")
+    fixtures[base + "/utxos?limit=100"]["utxos"].pop()
+    coin["spent"] = True
+    field("#prepare").click()
+    expect(field("#notice")).to_contain_text("Insufficient")
+    coin["spent"] = False
+    field("#prepare").click()
+    expect(field("#receiver")).to_have_text(PUBLIC)
+    expect(field("#debit")).to_have_text("1.20037244 QBQ")
+    expect(field("#change")).to_have_text("0.79962756 QBQ")
+    page.screenshot(path=OUT / "chrome-approval.png")
+    fixtures["name/alex"]["target"] = owner
+    field("#signPassword").fill(password)
+    field("#sign").click()
+    expect(field("#notice")).to_contain_text("destination changed")
+    fixtures["name/alex"]["target"] = PUBLIC
+    coin["value"] += 1
+    field("#signPassword").fill(password)
+    field("#sign").click()
+    expect(field("#notice")).to_contain_text("Available funds or fees changed")
+    coin["value"] -= 1
+    field("#signPassword").fill("wrong")
+    field("#sign").click()
+    expect(field("#notice")).to_contain_text("Incorrect password", timeout=30000)
+    assert not broadcasts
+    field("#signPassword").fill(password)
+    field("#sign").click()
+    page.wait_for_function("() => !document.getElementById('sign').disabled", timeout=60000)
+    assert field("#outcomeTitle").text_content() == "Payment submitted", field("#notice").text_content()
+    txid = field("#transaction").text_content()
+    assert len(txid) == 64 and broadcasts == [37244]
+    assert all(password not in path and not any(w in path for w in words) for path in requests)
+    field("#outcome button").click()
+    expect(field("#pay")).to_be_disabled()
+    page.reload()
+    expect(field("#pay")).to_be_disabled()
+    fixtures["tx/" + txid] = {"txid": txid, "status": "confirmed", "in_main_chain": True, "confirmations": 1}
+    field("#portfolio .refresh").click()
+    expect(field("#pay")).to_be_enabled()
+    assert broadcasts == [37244]
+    # Simulate a lost relay reply. Pending state must survive a restart and
+    # must not be removed by the initial payment's confirmed receipt.
+    coin.update({"txid": txid, "index": 1, "value": 79962756})
+    field("#pay").click()
+    field("#destination").fill(PUBLIC)
+    field("#amount").fill("0.1")
+    field("#prepare").click()
+    field("#signPassword").fill(password)
+    field("#sign").click()
+    expect(field("#outcomeTitle")).to_have_text("Check payment status", timeout=60000)
+    second_id = field("#transaction").text_content()
+    assert second_id != txid and len(second_id) == 64
+    page.reload()
+    expect(field("#pay")).to_be_disabled()
+    field("#resolve").click()
+    field("#confirmId").fill(second_id[-8:])
+    field("#release button").click()
+    expect(field("#notice")).to_contain_text("five minutes")
+    assert broadcasts == [37244, 37244]
+    page.evaluate("chrome.storage.local.clear()")
+    page.reload()
+    expect(field("#state")).to_have_class("net live", timeout=15000)
+    field("#onboard [data-page=restore]").click()
+    expect(field("#phrase")).to_be_visible()
+    field("#phrase").evaluate("(e,w) => e.value = w", " ".join(words))
+    field("#password").fill(password)
+    field("#repeat").fill(password)
+    field("#protect").click()
+    expect(field("#pay")).to_be_visible(timeout=30000)
+    restored = page.evaluate("chrome.storage.local.get('vault')")
+    assert restored["vault"]["address"] == owner and restored["vault"]["vault"] != saved["vault"]["vault"]
+    print("Local creation, encrypted backup, restore, signing, simulated relay and receipt checks passed.")
+
+
 def run(live, desktop):
     package = build()
     with TemporaryDirectory(prefix="qbq-chrome-") as work, sync_playwright() as pw:
@@ -110,7 +249,8 @@ def run(live, desktop):
         ctx = pw.chromium.launch_persistent_context(
             user_data_dir=str(Path(work) / "profile"), headless=True, channel="chromium",
             executable_path=pw.chromium.executable_path, viewport={"width": 396, "height": 590},
-            device_scale_factor=2, args=[f"--disable-extensions-except={directory}", f"--load-extension={directory}"],
+            device_scale_factor=2, reduced_motion="reduce",
+            args=[f"--disable-extensions-except={directory}", f"--load-extension={directory}"],
         )
         try:
             worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker", timeout=12000)
@@ -130,16 +270,32 @@ def run(live, desktop):
                     "txs": [{"kind": "tx", "time": 1700000000, "sent": 0, "received": 123456789, "confirmations": 42}]},
             }
             requests = []
+            broadcasts = []
 
             def fixture(route):
                 name = route.request.url.removeprefix(API)
                 requests.append(name)
+                if name == "tx":
+                    assert route.request.method == "POST"
+                    headers = route.request.all_headers()
+                    assert headers["origin"] == endpoint.rsplit("/", 1)[0]
+                    assert headers["x-qbq-wallet"] == "chrome-v1" and headers["content-type"] == "application/json"
+                    assert not any(k in headers for k in ("cookie", "authorization", "referer"))
+                    body = route.request.post_data_json
+                    assert set(body.keys()) == {"hex"}
+                    broadcasts.append(len(bytes.fromhex(body["hex"])))
+                    submitted = page.evaluate("chrome.storage.local.get('pending')")
+                    if len(broadcasts) == 2:
+                        return route.abort()
+                    return route.fulfill(json={"txid": submitted["pending"]["txid"]})
                 if name not in fixtures:
                     return route.abort()
                 route.fulfill(json=fixtures[name])
 
             if not live:
                 ctx.route(API + "**", fixture)
+            else:
+                ctx.route(API + "**", lambda r: r.continue_() if r.request.method == "GET" else r.abort())
             page.goto(endpoint)
             expect(page.locator("#state")).to_have_class("net live", timeout=15000)
             page.screenshot(path=OUT / "chrome-start.png")
@@ -165,9 +321,9 @@ def run(live, desktop):
             image = pending.value.path().read_bytes()
             assert image.startswith(b"\x89PNG") and int.from_bytes(image[16:20], "big") == 1200
             assert int.from_bytes(image[20:24], "big") == 700
-            page.locator('[data-tab="echange"]').click()
-            expect(page.locator("#echange")).to_contain_text("Test networks")
-            page.screenshot(path=OUT / "chrome-echange.png")
+            page.locator('[data-tab="exchange"]').click()
+            expect(page.locator("#exchange")).to_contain_text("Test networks")
+            page.screenshot(path=OUT / "chrome-exchange.png")
             page.locator('[data-tab="network"]').click()
             expect(page.locator(".country").first).to_be_visible(timeout=15000)
             page.evaluate("document.fonts.ready")
@@ -201,6 +357,8 @@ def run(live, desktop):
                 expect(other.locator("#watch")).to_be_visible()
                 other.close()
             assert "watch" not in page.evaluate("chrome.storage.local.get(null)")
+            if not live:
+                check_wallet(page, fixtures, requests, broadcasts)
             assert not errors, errors
             print("Chrome checks passed.")
         finally:

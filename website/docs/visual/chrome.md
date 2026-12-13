@@ -1,43 +1,63 @@
-# Choose a Chrome connection
+# Create and use a Chrome wallet
 
 {{visual:chrome}}
 
-If you want to check whether a public address received QBQ, use **Watch address**. You can do this with the desktop wallet closed. To see wallet labels, balances and history together, open a temporary read-only tab from an unlocked desktop wallet on the same computer.
+The extension can sign ordinary QBQ mainnet payments with a local key. It can also watch a public address and open a separate read-only session with the desktop wallet. Check the heading above the balance before giving anyone a receiving address.
 
-## Install the companion
+## Install and verify
 
-1. Open the [Chrome download page]({{org}}/chrome/) and download `qubiqoin-chrome-1.1.0.zip`. This archive is separate from the signed desktop installer. Compare its SHA-256 with the value on the download page. Stop if any character differs.
-2. Extract the ZIP into a folder you intend to keep. In Chrome, open `chrome://extensions`, enable **Developer mode** and select **Load unpacked**. Select the folder containing `manifest.json`.
-3. Review the permissions. The companion uses local storage and can contact `api.qubiqoin.com`. Pin QUBIQOIN in the Extensions menu and open it.
+1. Open the [Chrome download page]({{org}}/chrome/) and download `qubiqoin-chrome-1.1.1.zip`. Compare its SHA-256 with the published digest. Stop if any character differs.
+2. Extract the verified ZIP into a permanent folder. Open `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the folder containing `manifest.json`.
+3. Review the permissions for local storage and `api.qubiqoin.com`. Pin QUBIQOIN in the Extensions menu. Use the expand button to open the wallet in a full tab.
 
-This is a manual installation. To update, verify the new ZIP, replace the files in the same folder and use **Reload** on the extension page. Chrome Web Store updates are unavailable.
+The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-## Watch one address
+## Create a local wallet
 
-In **Receive** on the desktop, copy a public mainnet address beginning with `qbq1`. Enter it in **Wallet** in Chrome and select **Watch address**. You can also enter an active Q-ID such as `aurora.q`. This is an example name. Check the complete address in the companion’s **Q-ID** tab against the address you intended to watch.
+1. Select **Create wallet** and **Generate recovery words**. Write every word and the number attached to it on paper in order. Keep all 24 pairs private. Avoid screenshots, cloud notes and clipboard managers.
+2. Select **I wrote down all 24 pairs**. Read the requested positions from your paper and type each complete pair including the hyphen.
+3. Choose a unique password of at least 14 characters. Confirm it and select **Save encrypted wallet**. Under **My wallet**, choose **Backup & security** to check the recovery words in private.
 
-Suppose a shop changes the destination of its Q-ID after you add it. Chrome continues watching the original address. If the name changes or cannot be checked, Chrome hides the name and shows a warning. To follow the new destination, verify it with the shop, choose **Forget this address** below Activity and add the name again.
+The password protects the copy in your Chrome profile. The recovery words alone can authorize spending. If the wallet closes before you save it, return to **Restore** using your written backup. If you missed any pairs and the wallet was never saved or funded, start again.
 
-| View | What to check |
-|---|---|
-| Wallet | The confirmed balance and up to five recent entries. Select **Explorer** for more history. |
-| Q-ID | The full public address. **Save PNG** creates a card locally. Its QR code carries that address even if a name later moves. |
-| Network | The block height, observed nodes and country totals from one public observer. |
-| Echange | The test network notice. Desktop swaps use QBQ devnet and Bitcoin regtest only. |
-| Link | The one-time code for a restricted desktop session. |
+## Receive and share
 
-The eye button hides amounts on this screen. The public API still receives balance lookups. If Chrome says **Offline**, a dash means the result is unavailable. Check your connection and refresh before interpreting the balance.
+Open **Receive** from **My wallet**. Check the full mainnet address beginning with `qbq1`. Copy the address or use **Save PNG** to create a payment card. The QR code contains the public address. Never send your recovery words to someone who asks for a receiving address.
 
-## Open a paired desktop tab
+The wallet shows the confirmed balance and up to five recent entries. Rewards need to mature before you can spend them. **Explorer** opens more history. If Chrome shows **Offline**, a dash means the result is unavailable. Check your connection and refresh.
 
-1. On your own computer, unlock the intended wallet. Check the selected wallet and network. Select **Chrome** and then **Create pairing code**.
-2. In the extension, select **Link**, paste the code into **Desktop pairing code** and choose **Open paired tab** within 90 seconds. Only use a code you just created. Keep it out of chats and screenshots.
-3. The new tab opens at the wallet’s local address on `127.0.0.1`. Check the wallet name and the read-only state before continuing. The tab can show sensitive labels, balances, history, swaps and network details. Use the desktop app to sign payments.
+## Review a payment
 
-If you create a code at 10:00:00, it expires at 10:01:30. Redeeming it at 10:01:00 consumes the code and starts a separate 15-minute session ending at 10:16:00. A second successful pairing replaces the first session.
+1. Select **Send** and enter a verified mainnet address or active Q-ID. Enter the amount in QBQ with a decimal point and up to eight fractional digits.
+2. Choose **Review payment**. Compare the complete address with your recipient over a trusted channel. A Q-ID can move. Chrome checks the destination again before signing.
+3. Check the amount, network fee, total debit and change. For example, sending 1.2 QBQ with a fee of 0.00037244 QBQ debits 1.20037244 QBQ. Change returns to your original address.
+4. Enter the wallet password and select **Sign and send QBQ**. Keep the popup or tab open. Each approval lasts two minutes. A changed quote requires a new review.
+5. Save the transaction ID. **Payment submitted** means the relay accepted the signed transaction. Wait for a block confirmation before sending again.
 
-## End access
+The extension signs both post-quantum signatures locally. The public node supplies spendable outputs, fees, Q-ID targets and confirmations. Chrome checks the transaction against that data without validating the full blockchain. It considers up to eight mature inputs from the first 100 outputs returned by the node. Its maximum fee is 0.01 QBQ. Some fragmented balances need a desktop wallet.
 
-In the desktop wallet, select **Revoke access** or lock the wallet. Switching wallets also ends access. Use this immediately if someone saw the code. Close the tab afterwards. A watched address remains in Chrome until you forget it or remove the extension.
+## If the relay does not respond
 
-**Never enter recovery words, a wallet password or a private key in the companion.** A Talks linking code belongs in the desktop Talks screen. It cannot open the Chrome tab.
+Keep the transaction ID. A network timeout can happen after a successful submission. Open **Check in Explorer**, verify the recipient’s wallet and wait for the public node to catch up. Chrome keeps a local warning between sessions and never automatically resubmits. Sending the same amount a second time can pay twice.
+
+Use **Review an unconfirmed payment** only after independently checking what happened. If the transfer failed, wait at least five minutes and enter the last eight characters of the transaction ID to clear the local warning. Clearing it cannot cancel a payment or recover funds.
+
+## Restore a Chrome backup
+
+In a fresh profile, install the verified extension and choose **Restore**. Enter the 24 pairs in order and choose a new password. Compare the full receiving address against your offline record before sending funds.
+
+Chrome uses only the first receive address of account 0, without an additional passphrase. It reuses this address for change. **Use the desktop app for a desktop backup.** Other accounts, change paths and additional passphrases can control funds the extension cannot see. Removing the extension or deleting its Chrome profile can erase the encrypted copy.
+
+## Watch a public address
+
+Choose **Watch an address** or use the initial watch form. Enter a public address or a Q-ID ending in `.q`. Chrome pins the address it resolves. If the alias changes or expires, the extension hides the alias and keeps the original address. **Open my wallet** returns to your local funds. Watching someone’s address does not give you spending rights.
+
+The public API sees your IP address, address and name lookups, and any signed transactions you submit. The eye button hides amounts on screen. The **Network** tab shows one observer’s country totals and the current height. Sound effects are optional.
+
+## Pair the desktop wallet
+
+1. On your own computer, unlock the intended desktop wallet. Check the selected network. Select **Chrome** and **Create pairing code**.
+2. In the extension, open **Link**, paste your new code and choose **Open paired tab** within 90 seconds. Keep the code out of chats and screenshots.
+3. A separate tab opens at the wallet’s local address on `127.0.0.1`. Review the wallet name and the read-only state. This tab can show labels, balances, history, swaps and network details. Sign desktop payments in the desktop app.
+
+The session ends after 15 minutes. A new pairing replaces the previous session. Choose **Revoke access**, lock the desktop wallet or switch wallets to end it early. Use the desktop app for Bitcoin. [Exchange]({{com}}/echange/) contracts use test networks only.

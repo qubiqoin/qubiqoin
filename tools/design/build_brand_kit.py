@@ -44,12 +44,12 @@ KIT_FONTS = ("space-grotesk-600.woff2", "space-grotesk-700.woff2", "inter-400.wo
 
 BRAND_COLOURS = [
     ("Mint", "#5ce8d6", "Ring on dark backgrounds"),
-    ("Ice", "#eef9ff", "Tail and wordmark on dark backgrounds"),
-    ("Ink", "#06101a", "Dark background"),
-    ("Teal", "#006b72", "Ring on light backgrounds"),
-    ("Blue", "#255ee5", "Tail on light backgrounds"),
-    ("Navy", "#0b2032", "Wordmark on light backgrounds"),
-    ("Frost", "#f4f9fc", "Light background"),
+    ("Ice", "#edfff9", "Tail and wordmark on dark backgrounds"),
+    ("Ink", "#06120f", "Dark background"),
+    ("Teal", "#006d60", "Ring on light backgrounds"),
+    ("Jade", "#009279", "Tail on light backgrounds"),
+    ("Obsidian", "#0b231e", "Wordmark on light backgrounds"),
+    ("Frost", "#f3f9f7", "Light background"),
 ]
 ROLES = [
     ("Page", "--bg-app"), ("Surface", "--bg-card"), ("Elevated surface", "--bg-pop"), ("Code surface", "--bg-code"),
@@ -77,7 +77,7 @@ USAGE = """QUBIQOIN BRAND KIT
 ==================
 
 QUBIQOIN (ticker QBQ) runs on the QUBIQOIN Network. The base unit is the qubit.
-Primary line:     One world. One open currency.
+Primary line:     Post-quantum money. Built on qubits.
 Supporting line:  Transparent digital cash for the quantum age.
 
 This file is a usage guideline, not a licence. See the LICENSE files of the
@@ -89,10 +89,10 @@ WHAT IS IN THE KIT
 ------------------
 logos/svg/   Vector originals. Prefer these.
                qubiqoin-mark.svg                 one colour, takes the text colour (currentColor)
-               qubiqoin-mark-blue.svg            blue single-colour mark
-               qubiqoin-mark-on-light.svg        teal and blue, for light backgrounds
+               qubiqoin-mark-blue.svg            jade single-colour mark
+               qubiqoin-mark-on-light.svg        teal and jade, for light backgrounds
                qubiqoin-mark-on-dark.svg         mint and ice, for dark backgrounds
-               qubiqoin-tile-blue.svg            app tile on blue (48 px and larger)
+               qubiqoin-tile-blue.svg            app tile on jade (48 px and larger)
                qubiqoin-tile-small.svg           small tile for 16 to 32 px (favicons, small icons)
                qubiqoin-tile-light.svg / -dark   tile on white / on near-black
                qubiqoin-wordmark-light / -dark   QUBIQOIN, for light / dark backgrounds
@@ -138,7 +138,7 @@ Below these sizes use the mark alone.
 DO
 --
 - Use the supplied files, at any size at or above the minimum.
-- Use teal and blue on light backgrounds and mint and ice on dark backgrounds.
+- Use teal and jade on light backgrounds and mint and ice on dark backgrounds.
 - Use the one-colour mark (ink or white) where colour is not available.
 - Keep at least 3:1 contrast between the mark and what is behind it.
 - Write the name in capitals: QUBIQOIN. The ticker is QBQ.
@@ -209,7 +209,7 @@ def guide_markdown(themes, table) -> str:
         "",
         "QUBIQOIN (QBQ), QUBIQOIN Network. Base unit: qubit.",
         "",
-        "> One world. One open currency.",
+        "> Post-quantum money. Built on qubits.",
         ">",
         "> Transparent digital cash for the quantum age.",
         "",
@@ -233,7 +233,7 @@ def guide_markdown(themes, table) -> str:
             "| Pairing | Light | Dark | Minimum |", "|---|---:|---:|---:|"]
     for label, lr, dr, need in table:
         out.append(f"| {label} | {lr:.2f} | {dr:.2f} | {need:.1f} |")
-    out += ["", "White text on `#3b82f6` measures 3.68:1 and is not used for button text.", "",
+    out += ["", "The primary action uses deep teal with white text.", "",
             "## Typography", "", "| Role | Typeface | Use | Sizes |", "|---|---|---|---|"]
     for role, face, use, sizes in TYPE:
         out.append(f"| {role} | {face} | {use} | {sizes} |")
@@ -296,7 +296,7 @@ def guide_html(themes, table) -> str:
     body = f"""<main>
 <img src="logos/svg/qubiqoin-lockup-horizontal-light.svg" alt="QUBIQOIN" width="296" height="64">
 <h1>Brand guide</h1>
-<p class="lead">QUBIQOIN (QBQ), QUBIQOIN Network. One world. One open currency. Transparent digital cash for the quantum age.</p>
+<p class="lead">QUBIQOIN (QBQ), QUBIQOIN Network. Post-quantum money. Built on qubits. Transparent digital cash for the quantum age.</p>
 
 <h2>Logo</h2>
 <p>The Q has an open hexagonal ring and a separate diagonal on a 64-unit grid. Clear space, minimum sizes and the rules for using the marks are in USAGE.txt.</p>
@@ -313,11 +313,11 @@ def guide_html(themes, table) -> str:
 <table><thead><tr><th>Role</th><th>Token</th><th>Light</th><th>Dark</th></tr></thead><tbody>{''.join(role_rows)}</tbody></table>
 
 <h2>Contrast</h2>
-<p>WCAG 2 contrast ratios, measured from the token file. White text on #3b82f6 measures 3.68:1 and is not used for button text.</p>
+<p>WCAG 2 contrast ratios, measured from the token file.</p>
 <table><thead><tr><th>Pairing</th><th class="n">Light</th><th class="n">Dark</th><th class="n">Minimum</th></tr></thead><tbody>{''.join(contrast_rows_html)}</tbody></table>
 
 <h2>Typography</h2>
-<p class="d1">One world. One open currency.</p>
+<p class="d1">Post-quantum money. Built on qubits.</p>
 <p class="d2">Transparent digital cash for the quantum age</p>
 <p class="d3">Inter carries the interface: body text, labels and controls, in regular and semibold.</p>
 <p class="d4">0123456789  1,284,019.5274 QBQ  9f2c4a7de1b05863</p>
