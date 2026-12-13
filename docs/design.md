@@ -4,7 +4,7 @@ QUBIQOIN (ticker QBQ, QUBIQOIN Network, base unit: qubit) has one visual system 
 desktop wallet and both websites. This document describes it, records the measured contrast
 of every colour pairing that carries meaning, and says how each file is regenerated.
 
-* Primary line: "Open money. Built to endure."
+* “One world. One open currency.”
 * Supporting line: "Transparent digital cash for the quantum age."
 
 ## Files
@@ -77,11 +77,14 @@ Light is the default theme for everyone. Dark is available through a toggle.
 
 ## Palette
 
-Blue, white and black, with greys tinted towards navy. Blue is the only accent.
+The logo uses mint and ice on ink, or teal and blue on frost. See [Logo](#logo)
+for the precise values. The tables below document the underlying tokens in
+`design/assets/tokens.css`. Individual products can override these tokens in the
+wallet and website stylesheets.
 
 | Name | Value | Use |
 |---|---|---|
-| QUBIQOIN Blue | `#2563eb` | The mark, primary buttons (white text, both themes), focus and accent on light |
+| Base blue | `#2563eb` | Primary buttons (white text, both themes), focus and accent on light |
 | Blue, deep | `#1d4ed8` | Primary hover; links and accent text on light |
 | Blue, deeper | `#1e40af` | Primary pressed; link hover on light |
 | Blue, light | `#7aa7ff` | Accent, links and focus on dark |
@@ -216,9 +219,6 @@ The complete list is printed by `python tools/design/contrast_check.py` (add `--
 for tables). When a component needs a pairing that is not declared in the script, add it to
 `PAIRINGS` first.
 
-The blue mark itself (`#2563eb`) measures 4.90:1 on the light page, 5.17:1 on white, and
-4.06:1, 3.83:1 and 3.62:1 on the dark page, surface and elevated surface.
-
 ### Tokens that differ from upstream
 
 Token names were kept wherever the role is the same, so upstream components port by copying
@@ -329,114 +329,63 @@ outline.
 
 ## Logo
 
-The mark is original QUBIQOIN artwork written by hand as SVG path data: a letter Q made of
-two shapes, a squared ring and a short diagonal bar that crosses its lower right corner.
-The two shapes are also a quiet reference to the two independent signatures every QUBIQOIN
-spend requires; in the loader they arrive one after the other.
+The original QUBIQOIN mark consists of an open hexagonal ring and a separate
+diagonal. The two paths sit on a 64 × 64 grid. The vertical strokes span 14
+units each. The 45-degree tail runs from (25, 25) to (62, 62). The gap around
+the tail keeps the shapes distinct in single-colour print.
 
-### Construction
+### Colours and contrast
 
-The grid is 64 x 64 units. At 16 px one pixel is exactly four units, and every straight
-edge of the mark lies on a multiple of four.
+In filenames, “light” and “dark” refer to the background. Contrast ratios are
+measured with the relative luminance calculation in `tools/design/contrast_check.py`.
 
-| Part | Geometry (units) | At 16 px |
-|---|---|---|
-| Margin | 4 on every side; the artwork spans 4 to 60 | 1 px |
-| Ring, outer | square from 4 to 56 (52 wide), corner radius 20 | 13 px |
-| Ring, counter | square from 16 to 44 (28 wide), corner radius 8 | 7 px |
-| Ring, stroke | 12 everywhere (the corner radii are concentric: 20 - 12 = 8) | 3 px |
-| Tail | the band within 8 units of the 45 degree diagonal, cut by the square from 36 to 60: a hexagon (36,36) (44,36) (60,52) (60,60) (52,60) (36,44) | 6 px square, 2 px either side of the diagonal |
-| Tail weight | 11.3 across (8 x 1.414), a little lighter than the 12 unit ring so the diagonal does not look heavier | |
-
-The inner corner of the tail, (36,36), is the centre of both lower right corner arcs of the
-ring, so the tail replaces the rounded inner corner of the counter with a square notch and
-leaves the ring at its outer corner. The centre line of the ring is the rounded square from
-10 to 50 with corner radius 14, which is what the loader strokes.
-
-```
-<path d="M24 4H36A20 20 0 0 1 56 24V36A20 20 0 0 1 36 56H24A20 20 0 0 1 4 36V24A20 20 0 0 1 24 4Z
-         M24 16A8 8 0 0 0 16 24V36A8 8 0 0 0 24 44H36A8 8 0 0 0 44 36V24A8 8 0 0 0 36 16Z"/>
-<path d="M36 36H44L60 52V60H52L36 44Z"/>
-```
-
-### Why this construction
-
-Five constructions were drawn and rendered at 16, 32, 64 and 512 px before choosing:
-a round ring with a crossing tail (in several weights and tail ends), a ring opened by
-a slot with the bar passing through it, a ring with the bar knocked out where it crosses,
-a ring split into two halves, and the squared ring. At 16 px the slot, the knock-out and the
-split all dissolved into grey pixels at the lower right. The round ring stayed legible, but
-in a browser tab it read as a magnifying glass, the search icon. The squared ring was the
-clearest: its sides are pixel-exact at 16 px (only the corners are anti-aliased), it cannot
-be taken for a search icon, and it sits well next to the squarish capitals of Space Grotesk
-in the wordmark. The rejected drawings are not in the repository.
+| Background | Ring | Tail | Wordmark |
+|---|---|---|---|
+| Ink `#06101a` | Mint `#5ce8d6` (12.74:1) | Ice `#eef9ff` (17.90:1) | Ice `#eef9ff` |
+| Frost `#f4f9fc` | Teal `#006b72` (5.92:1) | Blue `#255ee5` (5.20:1) | Navy `#0b2032` |
 
 ### Files
 
-All SVGs have a `viewBox`, a `<title>`, `role="img"`, no raster data, no editor metadata and
-no external reference. In file names, "light" and "dark" name the background the file is
-made for.
+The vector originals in `design/assets/brand/` have no external references,
+raster data or font dependency. The name is hand-drawn as vector outlines.
+The generator in `tools/design/build_brand.py` defines both shapes and letters.
 
-| File | Content |
+| File | Use |
 |---|---|
-| `qubiqoin-mark.svg` | One colour, `currentColor`. |
-| `qubiqoin-mark-blue.svg` | `#2563eb`. |
-| `qubiqoin-mark-on-light.svg` | Ink `#0b1222`, for light backgrounds. |
-| `qubiqoin-mark-on-dark.svg` | White, for dark backgrounds. |
-| `qubiqoin-tile-blue.svg` | App tile: white mark at 3/4 scale on a blue rounded square (radius 14 of 64). Used at 48 px and above. |
-| `qubiqoin-tile-small.svg` | Small tile: the mark at full scale on a blue square with radius 8. Used from 16 to 32 px, where the 3/4 scale mark would have 2.25 px strokes and blur. |
-| `qubiqoin-tile-light.svg`, `qubiqoin-tile-dark.svg` | Blue mark on a white tile; white mark on a near-black tile; both with a 1 unit border. |
-| `qubiqoin-wordmark-light.svg`, `-dark.svg` | Mark + QUBIQOIN. 260 x 64. |
-| `qubiqoin-lockup-horizontal-light.svg`, `-dark.svg` | Mark + QUBIQOIN + the primary line. 234 x 64. |
-
-The four mark files and the four tiles are hand-written. The wordmarks and lockups are
-generated by `tools/design/build_wordmark.py`, which reads the two paths of
-`qubiqoin-mark.svg` and never redraws them. **The text is stored as outlines**, taken from
-the bundled Space Grotesk 700 (the name) and Inter 400 (the primary line) with fontTools, so
-these files have no font dependency. Layout: advance widths plus the pair kerning of the
-font's `kern` feature, with 2 percent tracking on the name. In the wordmark the cap height
-of the name is 28 units, the height of the Q's counter, and sits on the counter's lines
-(16 to 44); the name starts 12 units, one ring stroke, after the tail. In the lockup the
-primary line is sized so that it is exactly as wide as the name.
-
-On dark backgrounds the wordmark keeps the blue mark with a white name; where more contrast
-is needed use the white mark.
+| `qubiqoin-mark.svg` | A single colour inherited from the surrounding SVG. |
+| `qubiqoin-mark-ink.svg`, `-white.svg`, `-blue.svg` | Fixed single-colour versions. |
+| `qubiqoin-mark-on-light.svg`, `-on-dark.svg` | The two-colour Q on a transparent background. |
+| `qubiqoin-tile-dark.svg`, `-light.svg`, `-blue.svg` | Rounded square tiles at three-quarter scale. The wallet window uses the dark tile. |
+| `qubiqoin-tile-small.svg` | A larger Q on an ink tile for browser tabs and small icons. |
+| `qubiqoin-wordmark-light.svg`, `-dark.svg` | QUBIQOIN lettering, 220 × 31. |
+| `qubiqoin-lockup-horizontal-light.svg`, `-dark.svg` | Mark with lettering, 296 × 64. |
 
 ### Clear space and minimum sizes
 
-* Clear space: the thickness of the ring, 12 units (3/16 of the canvas height), on every
-  side, measured from the artwork. The tiles contain their own margin.
-* Minimum size: mark 16 px on screen and 5 mm in print; tile 16 px (small tile up to
-  32 px); wordmark 20 px high and 8 mm; lockup with the primary line 64 px high and 20 mm.
-* Do not redraw, stretch, rotate, mirror or recolour the mark, add effects, set the name in
-  another typeface, or put the mark inside another shape. The full list and the statement on
-  using the name and marks are in `USAGE.txt` in the brand kit.
+Leave 14 units of clear space around the artwork, about 22% of the height of the
+mark. Tiles include a margin. Use the mark at 16 px or larger on screen and
+5 mm or larger in print. Use a minimum height of 16 px for the wordmark and
+24 px for the combined logo. Keep the original proportions and colours.
+The full usage statement is in `USAGE.txt` inside the brand kit.
 
 ### Raster outputs
 
-All built by `tools/design/build_brand.py`; none is edited by hand.
-
 | Folder | Files |
 |---|---|
-| `design/assets/brand/png/` | Mark in blue, white and ink at 16, 32, 48, 64, 128, 192, 256, 512, 1024 px (27 files); tiles blue, dark, light at 256, 512, 1024 (9); wordmarks at 1200 px and lockups at 1600 px wide, transparent and on their background (8). |
-| `design/assets/icons/` | `favicon.ico` (16, 32, 48) and `favicon-16/32/48.png`; `qubiqoin.ico` for the wallet executable and installer (16, 24, 32, 48, 64, 128, 256; 32-bit BMP entries, PNG at 256); `apple-touch-icon.png` (180, opaque, full bleed); `icon-192.png`, `icon-512.png` (app icon, transparent corners); `icon-maskable-512.png` (full bleed, mark at 0.625 scale: its farthest pixel is 197 px from the centre, inside the 205 px safe radius); `og-image.png` 1200 x 630; `twitter-card.png` 1200 x 600; `github-social-preview.png` 1280 x 640; `readme-banner-dark.png` and `readme-banner-light.png` 1280 x 320. |
-| `design/assets/noise.png` | Grain tile, fixed random seed. |
+| `design/assets/brand/png/` | Single-colour marks from 16 to 1024 px, two-colour marks at 256 and 1024 px, tiles at 256, 512 and 1024 px, transparent and solid-background lettering and lockups. |
+| `design/assets/icons/` | SVG, PNG and ICO favicons, native Windows icons at 16, 24, 32, 48, 64, 128 and 256 px, Apple touch icon, 128, 192 and 512 px app icons and a maskable 512 px icon. |
+| `design/assets/icons/` | Social cards at 1200 × 630 and 1200 × 600, GitHub social preview at 1280 × 640, avatar at 1024 × 1024 and both README banners at 1280 × 320. |
 
-Text in the rasters comes from the bundled fonts through the same outline code as the
-wordmark. The rasteriser (`tools/design/svgraster.py`) supports only the narrow SVG subset
-the brand files use (filled paths, circles and rectangles, solid colours, simple transforms)
-and refuses anything else. It computes exact winding at every sample centre on a canvas 4 to
-64 times larger than the output and averages with a box filter; `python
-tools/design/svgraster.py` runs its self-test. Compared with Microsoft Edge rendering the
-same SVG at the same pixel position, straight edges and filled pixels are identical; pixels
-on the curved corners differ by up to 0.18 coverage at 16 px because Edge quantises
-anti-aliasing to quarter steps there, while this rasteriser's coverage is exact.
+The generator rasterises SVG with resvg. It outlines the social headline and
+captions from the bundled fonts with fontTools. The globe mesh and orbit paths
+are generated directly from projected coordinates. Web, desktop and extension
+builds consume the checked-in artwork.
 
 ## Loader
 
 `design/assets/loader/`: `qbq-loader.css`, `qbq-loader.js`, and `loader.html` with the
-markup. The loader is the mark: a faint complete Q, over which the ring is drawn clockwise
-from the lower right and the tail then lands on the joint.
+markup. The loader is the mark: a faint complete Q, over which the open ring is drawn
+before the separate diagonal appears.
 
 | Placement (`data-qbq-loader`) | Behaviour |
 |---|---|
@@ -456,7 +405,7 @@ done. The status line is a live region.
 
 What is animated: the ring is drawn with `stroke-dashoffset` on one small SVG path (a
 repaint of a 72 to 88 px box, no layout). This is the single exception to the rule of
-opacity and transform; a rounded square cannot be revealed along its path by transform
+opacity and transform; the ring cannot be revealed along its path by transform
 alone. The tail, the fades and the progress bar use opacity and transform only. With
 `prefers-reduced-motion: reduce`, or `data-fx="low"`, nothing moves: the complete mark is
 shown and progress is carried by the bar and the text.
@@ -478,7 +427,7 @@ It replaced the turning coin with the Q.
 | Lattice | A faint skewed lattice of points behind the sphere, a nod to the lattice signatures (ML-DSA); dimmer through the glass, fading out before the edge of the slot. |
 | Depth | Orthographic view from 0.30 rad above the equator; a soft shadow under the sphere; with a fine pointer the view leans up to 0.14 rad towards it and the lattice shifts the other way. |
 
-Colours come only from tokens: lines, rim and lattice `--accent`, the vector `--text-primary`,
+The central Q uses mint on dark and teal on light. The lines, rim and lattice use `--accent`, the vector `--text-primary`,
 labels, poles and dashed lines `--text-tertiary`, highlights `--brand-white` and
 `--brand-blue-light`, the shadow `--text-primary` (light) or `--accent` (dark). How strong each
 layer is depends on the theme; the numbers are `STRENGTH` in `website/shared/coin3d.js`, the
@@ -487,13 +436,12 @@ and a test keeps the three equal.
 
 **Files.** `website/shared/coin3d.js` draws the live sphere with the site's own WebGL layer
 (`gl.js`): one triangle that covers the canvas, and a fragment shader that works out every
-part for each pixel (sphere, lines, trail, the mark as a distance field of its two exact
-shapes) with its own anti-aliasing. That is one draw call per frame, one 24-byte buffer and no
+part for each pixel (sphere, lines, trail, a distance field approximating the two shapes of the Q) with its own anti-aliasing. That is one draw call per frame, one 24-byte buffer and no
 depth buffer. `website/bloch.py` draws the still picture, the same sphere at the moment the
 motion starts, as inline SVG at build time, from the same numbers; the mark in it is the path
 data of `design/assets/brand/qubiqoin-mark.svg`. The wallet embeds `coin3d.js` and `gl.js`
 unchanged; its `ui/coin.js` builds the same still picture in the page and places the mark
-file `qubiqoin-mark-blue.svg`.
+file `qubiqoin-mark-on-light.svg` or `qubiqoin-mark-on-dark.svg`.
 
 | Situation | What is shown |
 |---|---|
@@ -548,7 +496,7 @@ their size declared.
 **Surfaces.** The search card and the signature cards carry a faint accent gradient from
 `--accent-soft` into the card colour; cards over bands use `--glass-rim` with `--shadow-card`
 or `--shadow-pop`; sections alternate between the page and `.band.tint` with the drifting grid.
-No colour is used that the token file does not define.
+Brand illustrations and logos use the colours in the logo table.
 
 ## Preview
 
@@ -560,21 +508,22 @@ dark, the construction grid and the loader. `?theme=dark`, `?fx=low` and `?captu
 (freeze motion) are read by `preview-init.js` for screenshots only.
 
 `design/preview/screens/` holds screenshots in light and dark at 1280 px and 390 px wide,
-taken with headless Microsoft Edge by `tools/design/render_preview.mjs`. The same script
+taken with headless Chromium by `tools/design/render_preview.mjs`. The same script
 reports, for each of the four runs, horizontal overflow, elements outside the viewport,
 clipped controls, touch targets under 44 px at phone width, broken images, console and CSP
 errors, and whether the loader overlay was removed; it exits non-zero on any of them.
 
 ## Regenerating everything
 
-Requirements: Python 3 with Pillow, numpy and fontTools (with brotli, for WOFF2); Node 22
-and a Chromium browser (Microsoft Edge on Windows) for the screenshots. No native graphics
-library is needed.
+Use Python 3.10 or newer, Node 22 and Chromium. Set `QBQ_BROWSER` to a local
+Chromium executable to override the default. Website and Chrome packaging use
+the Python standard library. Regenerating the actual artwork also needs the
+packages listed below.
 
 ```
-python tools/design/build_brand.py        # wordmark and lockup SVGs, all PNG and ICO files, noise.png
+python -m pip install resvg-py==0.5.0 "fonttools[woff]==4.69.1"
+python tools/design/build_brand.py        # SVG, PNG, ICO, social and GitHub artwork
 python tools/design/contrast_check.py     # contrast table; exit 1 on any failure
-python tools/design/svgraster.py          # rasteriser self-test
 node   tools/design/test_scripts.mjs      # theme-init.js and qbq-loader.js behaviour
 node   tools/design/render_preview.mjs    # screenshots and layout checks
 python tools/design/build_brand_kit.py    # design/dist/qubiqoin-brand-kit.zip
@@ -582,14 +531,14 @@ python tools/design/build_brand_kit.py    # design/dist/qubiqoin-brand-kit.zip
 
 | To change | Edit | Then run |
 |---|---|---|
-| The mark | `design/assets/brand/qubiqoin-mark*.svg` and the `qubiqoin-tile-*.svg` files (the same two paths; the app tiles hold them at 3/4 scale, moved by 9 units) and the paths in `loader.html` | `build_brand.py`, `build_brand_kit.py` |
-| Wordmark layout or colours | constants at the top of `tools/design/build_wordmark.py` | `build_brand.py` |
+| The mark | `RING` and `TAIL` in `tools/design/build_brand.py`, plus loader, Q-ID canvas and shader paths | `build_brand.py`, `build_brand_kit.py` |
+| Wordmark layout or colours | `LETTERS` and `lockup` in `tools/design/build_brand.py` | `build_brand.py` |
 | Social cards, banners, icon sizes | `tools/design/build_brand.py` | `build_brand.py` |
 | A colour or any token | `design/assets/tokens.css` | `contrast_check.py`, `render_preview.mjs`, `build_brand_kit.py` |
 | A pairing a component relies on | `PAIRINGS` in `tools/design/contrast_check.py` | `contrast_check.py` |
 
-`build_brand.py` and `build_brand_kit.py` are deterministic: two runs give byte-identical
-files, and the zip has sorted entries with a fixed timestamp.
+The brand archive uses sorted entries, a fixed timestamp and normalised line endings.
+Rebuilding from the same assets produces the same ZIP with the same Python and zlib versions.
 
 The brand kit contains the logos (SVG and PNG), icons, banners, the Latin font files with
 their licences, `brand-guide.html` and `brand-guide.md` (colours and contrast read from the

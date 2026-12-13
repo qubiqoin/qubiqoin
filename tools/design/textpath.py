@@ -1,10 +1,7 @@
 """Text to outlines, from the bundled WOFF2 fonts.
 
-Used for two things:
-  * the wordmark and lockup SVGs, where the word QUBIQOIN is stored as plain
-    path data so the files have no font dependency;
-  * text in the raster outputs (social cards, banners), so that every raster
-    is drawn by the same rasteriser from the same bundled fonts.
+Used for the slogans and captions on the social cards and README banners.
+The mark and the wordmark use their own geometry in build_brand.py.
 
 Layout is deliberately simple and fully specified: one line, left to right,
 advance widths from `hmtx`, pair kerning from the `kern` feature of `GPOS`

@@ -19,14 +19,12 @@ declares a Reserved Font Name.
 
 Where the fonts end up besides the font files themselves:
 
-* **Outlines in the logo files.** The word QUBIQOIN in
-  `design/assets/brand/qubiqoin-wordmark-*.svg` and `qubiqoin-lockup-horizontal-*.svg` is
-  stored as outlines of Space Grotesk Bold glyphs, and the primary line in the lockups as
-  outlines of Inter Regular glyphs. The Open Font License places no restriction on documents
+* **Logo artwork.** The Q and the eight-letter QUBIQOIN wordmark are custom
+  vector paths defined in `tools/design/build_brand.py`.
+* **Text in generated images.** The slogans and captions on the social cards
+  and README banners in `design/assets/icons/` use outlines from Space Grotesk
+  and JetBrains Mono. The Open Font License places no restriction on documents
   and artwork made with a font.
-* **Text in generated images.** The social cards and README banners in
-  `design/assets/icons/` and the PNG copies of the wordmarks are drawn from the same
-  outlines.
 * **The brand kit.** `design/dist/qubiqoin-brand-kit.zip` (a build output, not tracked)
   bundles the five Latin font files used by its `brand-guide.html` together with the three
   license texts, as the license requires when the fonts are redistributed.

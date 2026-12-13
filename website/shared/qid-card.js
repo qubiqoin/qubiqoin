@@ -56,7 +56,7 @@ export function drawQidCard(canvas, {name = "", address, network, matrix}) {
       (mono ? '"JetBrains Mono", Consolas, monospace' : '"Space Grotesk", system-ui, sans-serif');
     ctx.fillText(message, x, y, max);
   };
-  const logo = new Path2D("M24 4H36A20 20 0 0 1 56 24V36A20 20 0 0 1 36 56H24A20 20 0 0 1 4 36V24A20 20 0 0 1 24 4ZM24 16A8 8 0 0 0 16 24V36A8 8 0 0 0 24 44H36A8 8 0 0 0 44 36V24A8 8 0 0 0 36 16ZM36 36H44L60 52V60H52L36 44Z");
+  const logo = new Path2D("M56 43L44 31V24Q44 23 43 22.4L31 15.6Q30 15 29 15.6L17 22.4Q16 23 16 24V38Q16 39 17 39.6L29 46.4Q30 47 31 46.4L33 45.3L42.5 54.8L35 59.1Q30 62 25 59.1L7 48.9Q2 46 2 40.5V21.5Q2 16 7 13.1L25 2.9Q30 0 35 2.9L53 13.1Q58 16 58 21.5V37.8Q58 41 56 43ZM25 25H33L62 54V62H54L25 33Z");
   function mark(x, y, scale, colour) {
     ctx.save();
     ctx.translate(x, y);

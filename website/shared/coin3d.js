@@ -95,10 +95,14 @@ vec2 grid(vec3 p) {
 }
 
 float box(vec2 p, float c, float h, float r) { vec2 d = abs(p - vec2(c)) - vec2(h - r); return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
-// the mark on its 64-unit grid (y down): the ring between two rounded squares, and the tail
+
 float mark(vec2 m) {
-  float ring = max(box(m, 30.0, 26.0, 20.0), -box(m, 30.0, 14.0, 8.0));
-  float tail = max(max(max(36.0 - m.x, 36.0 - m.y), max(m.x - 60.0, m.y - 60.0)), (abs(m.x - m.y) - 8.0) * 0.70710678);
+  vec2 p = abs(m - vec2(30.0, 31.0));
+  float h = dot(p, vec2(0.496, 0.868));
+  float ring = max(max(p.x - 28.0, h - 26.5), -max(p.x - 14.0, h - 13.7));
+  ring = max(ring, min(min(m.x,m.y) - 24.0, (13.0 - abs(m.x-m.y)) * 0.7071));
+  float tail = max(max(max(25.0 - m.x, 25.0 - m.y), max(m.x - 62.0, m.y - 62.0)),
+                   (abs(m.x-m.y) - 8.0) * 0.7071);
   return min(ring, tail);
 }
 
@@ -256,7 +260,7 @@ function mount(slot) {
     gl.uniform3fv(U.cInk, accent);
     gl.uniform3fv(U.cVec, token("--text-primary", [0.04, 0.07, 0.13]));
     gl.uniform3fv(U.cMut, token("--text-tertiary", [0.36, 0.41, 0.49]));
-    gl.uniform3fv(U.cMark, token("--brand-blue", [0.145, 0.388, 0.922]));
+    gl.uniform3fv(U.cMark, dark ? [0.36, 0.91, 0.84] : [0.0, 0.42, 0.45]);
     gl.uniform3fv(U.cHi, token("--brand-white", [1, 1, 1]));
     gl.uniform3fv(U.cShade, dark ? accent : token("--text-primary", [0.04, 0.07, 0.13]));
     gl.uniform3fv(U.cLift, token("--brand-blue-light", [0.48, 0.65, 1]));
