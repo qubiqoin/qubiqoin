@@ -59,13 +59,16 @@ def run():
                 assert page.locator("#" + anchor).evaluate('el => el.closest(".card") === document.activeElement')
                 expect(page.locator("#modal")).to_be_hidden()
             # Keep the private QA wallet offline when checking the public room.
-            page.route("**/api/talks?*", lambda route: route.fulfill(json={
+            page.route("**/api/talks", lambda route: route.fulfill(json={
                 "username": None, "messages": [], "members": [], "online": 0
             }))
             tab("talks")
-            expect(page.locator("#messages")).to_contain_text("Welcome to #general")
-            page.click('[data-name="mining"]')
-            expect(page.locator("#messages")).to_contain_text("Welcome to #mining")
+            expect(page.locator("#messages")).to_contain_text("Welcome to Talks")
+            expect(page.locator("#view-talks [data-name]")).to_have_count(0)
+            page.click("#talkAccount")
+            expect(page.get_by_role("dialog", name="Talks account")).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(page.locator("#view-talks .talk-panel")).to_be_hidden()
             expect(page.locator("#composer")).to_be_hidden()
             for name in ["echange","swap","publish","refunds","swaps","trades","bitcoin","map","developers","news","chrome","console"]:
                 tab(name)

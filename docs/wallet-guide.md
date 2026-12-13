@@ -1,6 +1,6 @@
-# QUBIQOIN Wallet 1.1.1
+# QUBIQOIN Wallet 1.1.2
 
-[Release files](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.1.1) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
+[Release files](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.1.2) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
 
 ## Update an existing wallet
 
@@ -12,7 +12,7 @@ If sources are unavailable, check the connection and system clock, then retry. I
 
 ## Start on Windows
 
-1. Follow the [download verification guide](https://qubiqoin.org/download/). In PowerShell, use `Get-FileHash .\QUBIQOIN-1.1.1-windows-x64-setup.exe -Algorithm SHA256`. Compare all digits. The release manifest authenticates five native packages. Chrome has a separate checksum.
+1. Follow the [download verification guide](https://qubiqoin.org/download/). In PowerShell, use `Get-FileHash .\QUBIQOIN-1.1.2-windows-x64-setup.exe -Algorithm SHA256`. Compare all digits. The release manifest authenticates five native packages. Chrome has a separate checksum.
 2. Run the installer or extract the portable ZIP into a fresh folder. Keep the node, wallet, miner and geo directory together. A fresh installation starts on mainnet. Confirm the network before using an address.
 3. Securely back up your wallet before use. Write your recovery words offline in order, confirm the backup and choose a unique password. Wait for the node to finish verifying. Never enter recovery words on a website or in a pairing prompt.
 4. Use **Receive** to copy an address or save an address card. For a registered name, choose **Q-ID → Q-ID card → Save PNG**. The QR code contains the address. A name can expire or point elsewhere later. Sharing the picture also tells others which address you use.
@@ -30,12 +30,12 @@ Choose **Bitcoin → Add Bitcoin** in a backed-up, unlocked desktop wallet. Comp
 
 ## Exchange on test networks
 
-Follow the [step-by-step contract lab](https://github.com/qubiqoin/qubiqoin/blob/v1.1.1/docs/spec/echange-protocol.md). It sets up a separate local Bitcoin Core regtest wallet and includes the exact PowerShell commands. The example uses a private QBQ chain and Bitcoin regtest. Bitcoin Core owns the BTC keys. Back up both wallets, the public terms, descriptor, funding output references and spending transaction IDs. Keep secrets and authentication cookies private.
+Follow the [step-by-step contract lab](https://github.com/qubiqoin/qubiqoin/blob/v1.1.2/docs/spec/echange-protocol.md). It sets up a separate local Bitcoin Core regtest wallet and includes the exact PowerShell commands. The example uses a private QBQ chain and Bitcoin regtest. Bitcoin Core owns the BTC keys. Back up both wallets, the public terms, descriptor, funding output references and spending transaction IDs. Keep secrets and authentication cookies private.
 
 - **Bitcoin on devnet** shows the local Core wallet, creates a receiving address and prepares an unsigned withdrawal PSBT. Check every recipient, change output and fee independently in Bitcoin Core before signing.
 - **Publish an offer** builds public terms for an agreed pair of participants. Inspect the terms, import the descriptor, fund the two contracts, and verify both deposits. The local order book requires six confirmations on each chain. Exchange the public ticket with your partner privately. It may reveal the relationship between your addresses.
 - **Quick Swap** lets you select one whole funded offer. Selecting it records a local decision. Both participants still need to coordinate, monitor their own nodes and approve the required transactions. The wallet has no public order relay, escrow service or automatic claim service.
-- **Your swaps** tracks the two spends. Use **Verify spends** with confirmed spending transaction IDs. **Trade history** includes only swaps with two verified claims. A single ask or bid cannot create a reference price. See the [price rules and limitations](https://github.com/qubiqoin/qubiqoin/blob/v1.1.1/docs/spec/echange-price.md).
+- **Your swaps** tracks the two spends. Use **Verify spends** with confirmed spending transaction IDs. **Trade history** includes only swaps with two verified claims. A single ask or bid cannot create a reference price. See the [price rules and limitations](https://github.com/qubiqoin/qubiqoin/blob/v1.1.2/docs/spec/echange-price.md).
 - **Refunds** lists cancelled and expired tickets. Cancelling a listing leaves on-chain deadlines unchanged. Refunds require a valid spend and a fee. Import a lost ticket with **Recover ticket**. Use the separate unfilled QBQ path only if BTC was never received.
 
 | Time measured from the agreed opening | Action |
@@ -47,11 +47,13 @@ Follow the [step-by-step contract lab](https://github.com/qubiqoin/qubiqoin/blob
 
 **A buyer who misses day 49 can lose the payment.** Do not rely on the wall clock, a cancelled listing or a notification. Check both chains. The safety cutoff is wallet policy. Unconfirmed transactions and reorganizations can change the result.
 
-## Link a browser or join the community
+## Chrome wallet and Talks
 
-Open `chrome://extensions` and enable Developer mode. Choose **Load unpacked** and select the extracted extension directory containing `manifest.json`. Create a separate QBQ wallet or restore a supported phrase in the verified extension. Back up the 24 recovery words offline before funding. The extension signs locally and uses the public API. Only the first receiving address is supported. Use the desktop to recover other addresses. You can also watch a public address or name. This sends that lookup to the public API. For a private local view, choose **Chrome → Create pairing code** on the desktop and use **Link** in the extension within 90 seconds. The local tab has read access for 15 minutes. Revoke it on the desktop or lock the wallet. See the [Chrome guide](https://qubiqoin.org/chrome/).
+Download the [separate Chrome wallet 1.1.1](https://github.com/qubiqoin/qubiqoin/releases/download/v1.1.1/qubiqoin-chrome-1.1.1.zip) and verify its [published checksum](https://qubiqoin.org/chrome/). Open `chrome://extensions` and enable Developer mode. Choose **Load unpacked** and select the extracted extension directory containing `manifest.json`. Create a separate QBQ wallet or restore a supported phrase in the verified extension. Back up all 24 word-number pairs offline before funding. The extension signs locally and uses the public API. Only the first receiving address is supported. Use the desktop to recover other addresses. You can also watch a public address or name. This sends that lookup to the public API. For a private local view, choose **Chrome → Create pairing code** on the desktop and use **Link** in the extension within 90 seconds. The local tab has read access for 15 minutes. Revoke it on the desktop or lock the wallet. See the [Chrome guide](https://qubiqoin.org/chrome/).
 
-[Talks](https://qubiqoin.com/talks/) is a centrally hosted chat with six public channels, replies, reactions and moderation. Register with a separate, unique password. Generate a one-use linking code on the site and enter it under **Talks** in the desktop wallet within three minutes. The code is separate from Chrome pairing. Use **Disconnect** and sign out on the site. Never share recovery words, private tickets, login codes or wallet credentials in a post.
+[Talks](https://qubiqoin.com/talks/) opens one full-screen public conversation. Anyone can read it. Sign in to post, reply or react. Register with a separate, unique password. Generate a one-use linking code on the site and enter it under **Talks** in the desktop wallet within three minutes. The code is separate from Chrome pairing. Use **Disconnect** and sign out on the site. Never share recovery words, private tickets, login codes or wallet credentials in a post.
+
+Authorized operators can open [Talks moderation](https://qubiqoin.com/talks/#moderation) with their moderator account and second factor. The page address alone grants no access.
 
 [News](https://qubiqoin.com/news/) and the [Developer Center](https://qubiqoin.org/developers/) are public. The network map groups observed nodes by country. Geolocation is approximate. Empty country data on a private chain is normal.
 
@@ -71,10 +73,12 @@ Use Tab to complete a command, arrows for history and `clear` to clear the sessi
 
 ## Build and test from source
 
-Use the pinned Rust toolchain on Windows, Python 3 and Node.js 24. Run from the repository root. See the [integration test instructions](https://github.com/qubiqoin/qubiqoin/blob/v1.1.1/docs/spec/echange-protocol.md#repeatable-tests) for Bitcoin Core requirements.
+Use the pinned Rust toolchain on Windows, Python 3 and Node.js 24. Run from the repository root. See the [integration test instructions](https://github.com/qubiqoin/qubiqoin/blob/v1.1.2/docs/spec/echange-protocol.md#repeatable-tests) for Bitcoin Core requirements.
 
 ```powershell
 cargo build --release --locked -p qubiqoin-wallet -p qubiqoind -p qubiqoin-miner
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
 python integrations/chrome/build.py
 node --test apps/qubiqoin-wallet/tests/price.test.mjs deploy/talks/api.test.mjs
 cargo test --release --locked -p qubiqoin-wallet -p qubiqoin-swap

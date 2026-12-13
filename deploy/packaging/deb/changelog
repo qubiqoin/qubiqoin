@@ -1,3 +1,9 @@
+qubiqoin (1.1.2) unstable; urgency=medium
+
+  * One full-screen Talks conversation and a separate founder moderation panel
+
+ -- QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>  Sun, 13 Dec 2026 20:26:39 +0000
+
 qubiqoin (1.1.1) unstable; urgency=medium
 
   * Bitcoin accounts, Exchange safeguards, Chrome wallet, Talks channels and member moderation

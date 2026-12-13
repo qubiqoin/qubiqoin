@@ -136,12 +136,12 @@ export function buildStudio(c){
     countries.replaceChildren(...(items.length?items:[text("No country data from this observer yet.")]));sizeBars(countries);
   });
   live.onEvent(e=>{if(watching)map.pulse(e);});
-  const status=text("Public channels · Read only");
+  const status=text("Public chat · Read only");
   const pairingHelp=text("Register on the website. Generate a temporary code there to post from this wallet.");
   const code=h("input",{placeholder:"Pairing code",maxlength:20,autocomplete:"off","aria-label":"Talks pairing code"});
   let next=0,owner=state().active;
   const connect=h("div",{class:"field-row",hidden:true},code,button("Pair",{on:async()=>{
-    try { await api("/api/talks",{code:code.value}); }
+    try { await api("/api/talks",{code:code.value}); account.close(); }
     finally { code.value=""; await room.refresh(true); }
   }}));
   const disconnect=button("Disconnect",{on:async()=>{
@@ -149,19 +149,24 @@ export function buildStudio(c){
     finally { room.reset(); await room.refresh(true); }
   }});
   disconnect.hidden=true;
+  const moderateLink=link("Moderation","moderation");
+  moderateLink.hidden=true;
   const room=createRoom({
     portrait:"/assets/zarazi.webp",
     signIn:c.paired?"Open the desktop wallet to post.":"Pair a Talks account to reply and react.",
-    load:async channel=>{
+    accountLabel:c.paired?"Account":"Pair account",
+    openAccount:()=>{ if(!account.open)account.showModal(); },
+    load:async before=>{
       if(document.hidden||talks.root.hidden||!state()?.unlocked)return;
       next=Date.now()+12000;
-      const r=await api("/api/talks?channel="+channel);
+      const r=await api("/api/talks"+(before?"?before="+before:""));
       const user=!c.paired&&r.username?{username:r.username,founder:r.username==="zarazi"}:null;
       return {data:r,user};
     },
     onSession:user=>{
-      status.textContent=user?"Connected as @"+user.username:"Public channels · Read only";
+      status.textContent=user?"Connected as @"+user.username:"Public chat · Read only";
       pairingHelp.hidden=!!user||c.paired;
+      moderateLink.hidden=!user?.founder||c.paired;
       disconnect.hidden=!user||c.paired;
       connect.hidden=!!user||c.paired;
     },
@@ -171,26 +176,30 @@ export function buildStudio(c){
       if(payload.text)c.tone("sent");
     }
   });
-  const talks=view("talks",h("div",{class:"talks-shell"},room.root,card("Talks account","user",
-    status,disconnect,
+  const account=h("dialog",{class:"talk-panel","aria-label":"Talks account"},
+    h("div",{class:"talk-dialog-title"},h("h2",null,"Talks account"),button("Close",{on:()=>account.close()})),
+    status,moderateLink,disconnect,
     h("div",{class:"founder"},h("span",{class:"talk-avatar"},h("img",{src:"/assets/zarazi.webp",width:48,height:48,alt:""})),h("div",null,h("b",null,"Zarazi Sokani"),text("@zarazi · Founder"))),
     pairingHelp,link("Open Talks","talks"),connect,
-    notice("warn","Keep secrets offline","Never post a password, seed phrase or pairing code."))));
+    notice("warn","Keep secrets offline","Never post a password, seed phrase or pairing code."));
+  account.addEventListener("close",()=>{code.value="";});
+  const talks=view("talks",room.root,account);
   talks.shown=()=>room.refresh(true);
   talks.update=()=>{if(Date.now()>=next)room.refresh();};
   c.onState(s=>{
     if(owner!==s.active||!s.unlocked){
       owner=s.active;
+      if(account.open)account.close();
       room.reset();
       code.value="";
-      connect.hidden=disconnect.hidden=true;
+      connect.hidden=disconnect.hidden=moderateLink.hidden=true;
       status.textContent="";
       next=0;
     }
   });
-  const news=view("news",card("Stable · 1.1.1","bolt",h("h2",null,"Bitcoin, Chrome and Talks"),
-    text("Receive Bitcoin without a separate node, create a QBQ wallet in Chrome and join six public channels. Exchange contracts remain on test networks."),
-    h("div",{class:"cluster"},button("Open Exchange",{on:()=>go("echange")}),link("All news","news"),link("Release notes","releases"))),
+  const news=view("news",card("Stable · 1.1.2","bolt",h("h2",null,"A single public conversation"),
+    text("Talks now fills the available space. Read earlier messages, reply and react in one shared conversation."),
+    h("div",{class:"cluster"},button("Open Talks",{on:()=>go("talks")}),link("All news","news"),link("Release notes","releases"))),
     card("Earlier release · 1.0.2","wallet",text("Coin control, fee selection, multiple open wallets and a live mining dashboard.")));
   const developers=view("developers",h("div",{class:"grid-2"},
     card("Wallet handbook","book",text("Back up your phrase offline. Use Receive for a fresh address or look up an active Q-ID. Verify the destination and fee on the signing screen."),link("Browse documentation","docs")),

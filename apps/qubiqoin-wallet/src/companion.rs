@@ -188,28 +188,40 @@ async fn request(path: &str, body: Option<Value>, token: Option<&str>) -> Result
     serde_json::from_slice(&bytes).map_err(|_| fail())
 }
 
-fn channel_name(value: Option<&str>) -> Option<&str> {
-    let name = value.unwrap_or("general");
-    matches!(
-        name,
-        "general" | "mining" | "developers" | "exchange" | "announcements" | "help"
-    )
-    .then_some(name)
+// Every client reads the same public conversation. Only a canonical,
+// JavaScript-safe positive message ID may enter the upstream URL.
+fn messages_path(before: Option<&str>) -> Option<String> {
+    let Some(raw) = before else {
+        return Some("messages".to_owned());
+    };
+    let id = raw.parse::<u64>().ok()?;
+    (id > 0 && id <= 9_007_199_254_740_991 && raw == id.to_string())
+        .then(|| format!("messages?before={id}"))
 }
+
 pub async fn read_chat(
     State(app): State<Arc<App>>,
     Query(query): Query<std::collections::HashMap<String, String>>,
 ) -> Response {
-    if app.active_id().is_none() {
+    let Some(id) = app.active_id() else {
         return error("Unlock your wallet first.");
-    }
-    let Some(channel) = channel_name(query.get("channel").map(String::as_str)) else {
-        return error("Unknown channel.");
     };
-    match request(&format!("messages?channel={channel}"), None, None).await {
+    let Some(path) = messages_path(query.get("before").map(String::as_str)) else {
+        return error("Invalid message cursor.");
+    };
+    match request(&path, None, None).await {
         Ok(v) if v["messages"].is_array() => {
-            let username = app.companion.lock().chat.as_ref().map(|x| x.1.clone());
-            Json(json!({"messages":v["messages"],"username":username,"members":v["members"],"online":v["online"]})).into_response()
+            let session = app.companion.lock();
+            if app.active_id().as_ref() != Some(&id) {
+                return error("Wallet changed. Please reconnect.");
+            }
+            let username = session.chat.as_ref().map(|x| x.1.clone());
+            Json(json!({
+                "messages":v["messages"], "username":username,
+                "members":v["members"], "online":v["online"],
+                "nextBefore":v["nextBefore"], "pinned":v["pinned"]
+            }))
+            .into_response()
         }
         _ => error("Can't reach Talks. The chat needs an internet connection."),
     }
@@ -255,6 +267,9 @@ pub async fn write_chat(State(app): State<Arc<App>>, Json(data): Json<Value>) ->
     let disconnect = data["disconnect"] == true;
     let Some((token, _)) = ({
         let mut s = app.companion.lock();
+        if app.active_id().as_ref() != Some(&id) {
+            return error("Wallet changed. Please reconnect.");
+        }
         if disconnect {
             s.pending_chat = None;
             s.chat.take()
@@ -273,13 +288,17 @@ pub async fn write_chat(State(app): State<Arc<App>>, Json(data): Json<Value>) ->
         if text.is_empty() || text.chars().count() > 1000 {
             return error("Write a message of 1 to 1000 characters.");
         }
-        let Some(channel) = channel_name(data["channel"].as_str()) else {
-            return error("Unknown channel.");
-        };
-        (
-            "messages",
-            json!({"text":text,"channel":channel,"replyTo":data["replyTo"]}),
-        )
+        let mut message = json!({"text":text});
+        if !data["replyTo"].is_null() {
+            let Some(parent) = data["replyTo"]
+                .as_u64()
+                .filter(|n| (1..=9_007_199_254_740_991).contains(n))
+            else {
+                return error("Invalid reply.");
+            };
+            message["replyTo"] = json!(parent);
+        }
+        ("messages", message)
     };
     match request(path, Some(body), Some(&token)).await {
         Ok(_) => Json(json!({"ok":true})).into_response(),
@@ -317,6 +336,7 @@ mod tests {
             "/api/quit",
             "/api/wallets/delete",
             "/api/bitcoin/receive",
+            "/api/talks",
             "/api/settings",
             "/api/activity",
         ] {
@@ -324,6 +344,26 @@ mod tests {
         }
         s.paired = Some(("two".into(), Instant::now()));
         assert!(!s.accept(b"two", "/api/state", &Method::GET));
+    }
+
+    #[test]
+    fn talks_uses_one_feed_and_a_bounded_history_cursor() {
+        assert_eq!(messages_path(None).as_deref(), Some("messages"));
+        assert_eq!(
+            messages_path(Some("285")).as_deref(),
+            Some("messages?before=285")
+        );
+        for bad in [
+            "",
+            "0",
+            "-1",
+            "+1",
+            "0042",
+            "1&channel=help",
+            "9007199254740992",
+        ] {
+            assert!(messages_path(Some(bad)).is_none());
+        }
     }
 
     #[test]

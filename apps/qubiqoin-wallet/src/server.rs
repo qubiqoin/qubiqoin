@@ -691,6 +691,7 @@ pub fn link_for(app: &App, target: &str, id: &str) -> Option<String> {
     Some(match target {
         "website" => "https://qubiqoin.com/".into(),
         "talks" => "https://qubiqoin.com/talks/".into(),
+        "moderation" => "https://qubiqoin.com/talks/#moderation".into(),
         "news" => "https://qubiqoin.com/news/".into(),
         "developers" => "https://qubiqoin.org/developers/".into(),
         "chrome" => "https://qubiqoin.org/chrome/".into(),

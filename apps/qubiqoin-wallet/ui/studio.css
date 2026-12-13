@@ -121,6 +121,10 @@ html[data-theme="dark"] .on-dark { display:block; }
 
 /* Content and balance */
 #views,.pg-head { max-width:1500px; margin-inline:auto; }
+#page:has(#view-talks:not([hidden])) { padding:0; min-height:0; overflow:hidden; }
+#page:has(#view-talks:not([hidden])) .pg-head { display:none; }
+#page:has(#view-talks:not([hidden])) #views,#view-talks { height:100%; max-width:none; min-height:0; }
+#view-talks { display:block; }
 .page:has(#view-overview:not([hidden])) .pg-head { max-width:1560px; }
 .pg-head-t { display:flex; flex-wrap:wrap; align-items:center; gap:5px 14px; }
 .pg-head-a:empty { display:none; }
