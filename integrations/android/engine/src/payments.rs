@@ -25,7 +25,8 @@ use qubiqoin_wallet_core::{
 use rand_core::{OsRng, RngCore};
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeSet,
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet},
     path::Path,
     time::{Duration, Instant},
 };
@@ -68,7 +69,7 @@ fn check_invoice(expires: u64) -> Result<()> {
     Ok(())
 }
 
-fn endpoint(network: Network, raw: &str) -> Result<&str> {
+pub(super) fn endpoint(network: Network, raw: &str) -> Result<&str> {
     let url = match (network, raw.trim()) {
         (Network::Mainnet, "") => MAINNET,
         (Network::Mainnet | Network::Devnet, url) => url,
@@ -176,6 +177,17 @@ pub(super) fn connect(
 struct Scan<'a> {
     source: &'a dyn ChainSource,
     lease: Lease<'a>,
+    initial: Option<RefCell<InitialFilters>>,
+}
+
+// Key look-ahead can expand on the first scan, requiring another pass from
+// genesis. Keep small, verified filters across those passes only. Each filter
+// is still hashed against its header by Wallet::sync on every use. Drop all
+// of them before the next header refresh, including after a reorganisation.
+#[derive(Default)]
+struct InitialFilters {
+    entries: BTreeMap<u64, Vec<u8>>,
+    bytes: usize,
 }
 
 impl ChainSource for Scan<'_> {
@@ -188,7 +200,23 @@ impl ChainSource for Scan<'_> {
         self.source.header(height)
     }
     fn filter(&self, height: u64) -> SourceResult<Option<Vec<u8>>> {
-        self.source.filter(height)
+        self.lease.check().map_err(SourceError::Unavailable)?;
+        let Some(initial) = &self.initial else {
+            return self.source.filter(height);
+        };
+        let mut cache = initial.borrow_mut();
+        if let Some(bytes) = cache.entries.get(&height) {
+            return Ok(Some(bytes.clone()));
+        }
+        let result = self.source.filter(height)?;
+        if let Some(bytes) = &result
+            && cache.entries.len() < 32_768
+            && cache.bytes + bytes.len() <= 2 * 1024 * 1024
+        {
+            cache.bytes += bytes.len();
+            cache.entries.insert(height, bytes.clone());
+        }
+        Ok(result)
     }
     fn block(&self, height: u64) -> SourceResult<Option<Block>> {
         self.lease.check().map_err(SourceError::Unavailable)?;
@@ -492,6 +520,8 @@ pub(super) fn run(
     let mut status = source.status().map_err(|_| NODE)?;
     check_agreement(&status)?;
     let url = status.nodes.first().ok_or(NODE)?.url.clone();
+    session.pool.retain_node(&url);
+    let approved = session.review.take();
     if op == "resolve" {
         let name = checked_name(&args.name)?;
         let address = Address::new(network, resolve(&source, name)?).encode();
@@ -499,12 +529,14 @@ pub(super) fn run(
             json!({"name": name, "resolvedAddress": address, "lightNode": url, "verifiedTip": status.tip.height}),
         );
     }
-    let scan = Scan {
-        source: &source,
-        lease,
-    };
     for pass in 0..2 {
+        let scan = Scan {
+            source: &source,
+            lease,
+            initial: (!wallet.state().scan.first_scan_done).then(RefCell::default),
+        };
         let result = wallet.sync(&scan);
+        drop(scan);
         wallet.save().map_err(|_| SAVE)?;
         result.map_err(|_| NODE)?;
         lease.check()?;
@@ -541,7 +573,7 @@ pub(super) fn run(
             Ok(result)
         }
         "send" => {
-            let plan = session.review.take().ok_or(EXPIRED)?;
+            let plan = approved.ok_or(EXPIRED)?;
             for (name, target) in &plan.names {
                 if resolve(&source, name)? != *target {
                     return Err("The Q-ID destination changed. Review again.".into());

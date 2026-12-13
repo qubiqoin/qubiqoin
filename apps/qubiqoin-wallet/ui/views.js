@@ -10,7 +10,7 @@
 
 import { estimate } from "/assets/calc.js";
 import { buildStudio, showCard } from "/ui/studio.js";
-import { paymentRequest } from "/ui/payments.js";
+import { paymentRequest, paymentHistory } from "/ui/payments.js";
 import { buildEchange } from "/ui/echange.js";
 import { buildPlans } from "/ui/plans.js";
 import { neuralMap, linesCaption, countryList, sizeBars, countryName } from "/ui/netmap.js";
@@ -45,7 +45,7 @@ export function buildViews(c) {
     function summary() {
       const rows = [];
       if (plan.kind === "payment") {
-        if (d.contract) rows.push(notice("warn", "Devnet contract", d.contract_note || "Double-check the amounts, contract, times and your backup. Cancelling an offer cannot unlock a funded contract early."));
+        if (d.contract) rows.push(notice("warn", d.contract_network === "mainnet" ? "Mainnet contract · real QBQ" : "Devnet contract", d.contract_note || "Double-check the amounts, contract, times and your backup. Cancelling an offer cannot unlock a funded contract early."));
         if (d.split) {
           rows.push(notice("warn","One public transaction","All recipients can see these payments together. Verify every amount and full address."));
           for (const p of d.split) rows.push(h("div", { class: "resolved" },
@@ -162,18 +162,54 @@ export function buildViews(c) {
 
   // ================================================================ Overview
 
+  // Shared with Q-Pay and History. No pool value ever enters the wallet
+  // balance, coin selection or transaction planning.
+  let incoming = null;
+  function onIncoming(next) {
+    incoming = next;
+    const s = S();
+    if (!next) {
+      for (const el of [ovEl("ovPending"), ovEl("ovRecent"), histPending, histBody]) put(el, null, () => []);
+      return;
+    }
+    if (!ov.root.hidden) overviewActivity(s);
+    if (!history.root.hidden) history.update(s);
+  }
+  function pendingSummary(el, s) {
+    const { count, total, coverage } = incoming?.wallet === s.wallet.id ? incoming : { coverage: "checking" };
+    put(el, [count, total, coverage], () => {
+      const value = coverage === "complete" || count ? qbq(total) + " QBQ"
+        : coverage === "checking" ? "Checking…" : "Unavailable";
+      const note = coverage === "checking" ? "Checking the node’s mempool."
+        : coverage === "unavailable" ? "Waiting for a current mempool scan."
+        : coverage === "partial" ? "Partial scan. Some payments may be missing."
+        : count ? (count === 1 ? "1 payment" : count + " payments") + " awaiting confirmation."
+        : "No incoming payments in this node’s mempool.";
+      return [h("div", { class: "pending-line" }, icon("receive"), h("span", { text: "Pending incoming" }),
+        h("strong", { text: value })), h("small", { text: note + (count ? " Not spendable." : "") })];
+    });
+  }
+  function activities(s) {
+    return incoming?.wallet === s.wallet.id ? paymentHistory(s.wallet.history, incoming.rows) : s.wallet.history;
+  }
+  function showActivity(row) {
+    if (row.observed) {
+      if (incoming?.wallet === S().wallet?.id) incoming.open(row.id);
+    } else openDetail(row.id);
+  }
   const ov = view("overview",
     h("div", { class: "layered" }, h("div", { class: "card hero lift" },
       h("div", null,
         h("span", { class: "t-label", text: "Available to spend" }),
         h("p", { class: "figure lg" }, h("span", { id: "ovAvail", text: "0.00" }), h("span", { class: "unit", text: "QBQ" })),
         h("p", { class: "faint", id: "ovConfirming", hidden: true }),
+        h("div", { class: "pending-incoming", id: "ovPending", role: "status" }),
         h("div", { class: "hero-sub" }, h("button", {type:"button", class:"linkbtn", id:"ovPrice", text:"QBQ / BTC   ·   No verified price", on:{click:()=>go("echange")}})),
         h("div", { class: "hero-acts" }, button("Send", { kind: "btn-primary", icon: "send", on: () => go("send") }), button("Receive", { icon: "receive", on: () => go("receive") }), button("History", { icon: "history", on: () => go("history") }))),
       c.emblem("lg"))),
     h("div", { class: "grid-4" },
       kpi("Immature (mining)", "ovImm", "Mining payouts that cannot be spent yet", "mining"),
-      kpi("Confirming", "ovUnc", "Not in a block yet: your own change (spendable now) and payments to you that others helped fund", "history"),
+      kpi("Change confirming", "ovUnc", "Unconfirmed outputs of transactions this wallet helped fund", "history"),
       kpi("Held by names", "ovNames", "Inside Q-ID name records and commitments", "qid"),
       kpi("Unpaid mining credits", "ovUnpaid", "", "coins")),
     h("div", { class: "grid-side" },
@@ -236,9 +272,24 @@ export function buildViews(c) {
   function activityRow(r) {
     const mined = r.kind === "mined", incoming = r.direction === "in";
     const label = mined ? "Mining payout" : r.kind === "name" ? "Q-ID name operation" : r.kind === "internal" ? "To yourself" : incoming ? "Received" : "Sent";
-    const state = { pending: "Pending", confirmed: r.confirmations + " confirmations", replaced: "Replaced", conflicted: "Conflicted", reorged: "Reorganised out", immature: "Immature until height " + r.spendable_at, spendable: "Mature" }[r.state] || r.state;
+    const state = { pending: "Pending", absent: "No longer seen", unknown: "Status unavailable", confirmed: r.confirmations + (r.confirmations === 1 ? " confirmation" : " confirmations"), replaced: "Replaced", conflicted: "Conflicted", reorged: "Reorganised out", immature: "Immature until height " + r.spendable_at, spendable: "Mature" }[r.state] || r.state;
     return h("div", { class: "act" }, h("span", { class: "act-ic " + (mined ? "mine" : incoming ? "in" : "out") }, icon(mined ? "mining" : r.kind === "name" ? "qid" : incoming ? "receive" : "send")),
-      h("span", { class: "act-t" }, h("b", { text: label }), h("small", { text: state + (r.height ? " \u00b7 block " + int(r.height) : "") })));
+      h("span", { class: "act-t" }, h("b", { text: r.observed ? "Incoming" : label }), h("small", { text: state + (r.height ? " \u00b7 block " + int(r.height) : "") })));
+  }
+  function activityAmount(r) {
+    return h("span", { class: "amt " + (r.observed ? "observed" : r.direction === "in" ? "in" : "") },
+      r.observed ? qbq(r.amount) : signed(r), h("small", { text: "QBQ" }));
+  }
+  function rowProps(r) {
+    return { class: "clickable", tabindex: "0", data: { txid: r.id, state: r.state },
+      on: { click: () => showActivity(r), keydown: e => { if (e.key === "Enter") showActivity(r); } } };
+  }
+  function overviewActivity(s) {
+    pendingSummary(ovEl("ovPending"), s);
+    put(ovEl("ovRecent"), activities(s).slice(0, 6), rows => rows.length
+      ? h("table", null, h("tbody", null, rows.map(r => h("tr", rowProps(r), h("td", null, activityRow(r)),
+          h("td", { class: "num" }, activityAmount(r))))))
+      : empty("history", "Nothing yet", "Payments you receive or send and mining payouts appear here."));
   }
   ov.update = (s) => {
     if (!need(s)) return;
@@ -254,10 +305,7 @@ export function buildViews(c) {
     const acct = s.miner_account;
     put(ovEl("ovUnpaid"), acct ? acct.unpaid : null, () => (acct ? amount(acct.unpaid) : ["-"]));
     setText(ovEl("ovUnpaidNote"), !acct ? "Known once your DNA answers" : acct.unpaid > 0 && acct.next_payout_height ? "Credited by consensus; eligible for payout at height " + int(acct.next_payout_height) : "Earned by shares; none waiting now");
-    put(ovEl("ovRecent"), w.history.slice(0, 6), (rows) => rows.length
-      ? h("table", null, h("tbody", null, rows.map((r) => h("tr", { class: "clickable", on: { click: () => openDetail(r.id) } }, h("td", null, activityRow(r)),
-          h("td", { class: "num" }, h("span", { class: "amt " + (r.direction === "in" ? "in" : "") }, signed(r), h("small", { text: "QBQ" })))))))
-      : empty("history", "Nothing yet", "Payments you receive or send and mining payouts appear here."));
+    overviewActivity(s);
     put(ovEl("ovVerify"), [ch.verification, ch.mode, ch.height, ch.stage], () => [
       h("div", { class: "cluster" }, pill(ch.verification.level === "full" ? "ok" : ch.verification.level === "none" ? "bad" : ch.verification.level === "light" ? "info" : "warn", ch.mode === "full" ? "Full DNA" : "Light DNA", "dna"),
         h("span", { class: "faint", text: ch.height === null ? "" : "verified to block " + int(ch.height) })),
@@ -428,7 +476,10 @@ export function buildViews(c) {
     sendPending,
     h("div", { class: "grid-side" },
       h("div", { class: "card" },
-        h("div", { class: "field" }, h("label", { for: "sendTo", text: "Recipient" }), sendTo, requestInfo, sendResolved),
+        h("div", { class: "field" }, h("div", { class: "card-head" },
+          h("label", { for: "sendTo", text: "Recipient" }),
+          !c.paired ? button("Q-Split", { id: "sendSplit", small: true, icon: "qsplit", title: "Pay multiple recipients", on: () => go("split") }) : null),
+          sendTo, requestInfo, sendResolved),
         h("div", { class: "field" }, h("label", { for: "sendAmt", text: "Amount" }),
           h("div", { class: "field-row" }, h("div", { class: "input-suffix" }, sendAmt, h("span", { text: "QBQ" })),
             maxButton),
@@ -511,24 +562,26 @@ export function buildViews(c) {
   let histFilter = "all";
   const histSeg = h("div", { class: "seg", role: "group", "aria-label": "Filter" });
   const histBody = h("div", { id: "histBody" });
-  const history = view("history", h("div", { class: "card" }, h("div", { class: "card-head" }, histSeg, h("span", { class: "faint", id: "histCount" })), histBody));
-  const FILTERS = [["all", "All", () => true], ["pending", "Not confirmed", (r) => ["pending", "replaced", "conflicted", "reorged"].includes(r.state)], ["in", "Received", (r) => r.direction === "in" && r.kind !== "mined"], ["out", "Sent", (r) => r.direction === "out" && r.kind !== "name"], ["mined", "Mining", (r) => r.kind === "mined"], ["name", "Names", (r) => r.kind === "name"]];
+  const histPending = h("div", { class: "pending-incoming", id: "histPending", role: "status" });
+  const history = view("history", h("div", { class: "card" }, histPending, h("div", { class: "card-head" }, histSeg, h("span", { class: "faint", id: "histCount" })), histBody));
+  const FILTERS = [["all", "All", () => true], ["pending", "Not confirmed", (r) => r.observed || ["pending", "replaced", "conflicted", "reorged"].includes(r.state)], ["in", "Received", (r) => r.direction === "in" && r.kind !== "mined"], ["out", "Sent", (r) => r.direction === "out" && r.kind !== "name"], ["mined", "Mining", (r) => r.kind === "mined"], ["name", "Names", (r) => r.kind === "name"]];
   function renderHistSeg() { histSeg.replaceChildren(...FILTERS.map(([k, label]) => h("button", { type: "button", "aria-pressed": histFilter === k ? "true" : "false", text: label, on: { click: () => { histFilter = k; renderHistSeg(); histBody._memo = null; history.update(S()); } } }))); }
   renderHistSeg();
   history.update = (s) => {
     if (!need(s)) return;
     const f = FILTERS.find((x) => x[0] === histFilter)[2];
-    const rows = s.wallet.history.filter(f);
+    pendingSummary(histPending, s);
+    const rows = activities(s).filter(f);
     setText(history.root.querySelector("#histCount"), rows.length + (rows.length === 1 ? " entry" : " entries"));
     put(histBody, [histFilter, rows], () => rows.length ? h("div", { class: "table-wrap" }, h("table", null,
       h("thead", null, h("tr", null, h("th", { text: "What" }), h("th", { text: "State" }), h("th", { text: "When" }), h("th", { class: "num", text: "Amount" }))),
       h("tbody", null, rows.map((r) => {
         const tone = { pending: "warn", confirmed: "ok", replaced: "warn", conflicted: "bad", reorged: "warn", immature: "warn", spendable: "ok" }[r.state] || "info";
-        const word = { pending: "Pending", confirmed: "Confirmed", replaced: "Replaced", conflicted: "Conflicted", reorged: "Reorganised out", immature: "Immature until " + r.spendable_at, spendable: "Mature" }[r.state] || r.state;
-        return h("tr", { class: "clickable", tabindex: "0", on: { click: () => openDetail(r.id), keydown: (e) => { if (e.key === "Enter") openDetail(r.id); } } },
+        const word = { pending: "Pending", absent: "No longer seen", unknown: "Status unavailable", confirmed: "Confirmed", replaced: "Replaced", conflicted: "Conflicted", reorged: "Reorganised out", immature: "Immature until " + r.spendable_at, spendable: "Mature" }[r.state] || r.state;
+        return h("tr", rowProps(r),
           h("td", null, activityRow(r)), h("td", null, pill(tone, word)),
-          h("td", { class: "nowrap" }, r.height ? h("span", null, "Block " + int(r.height), h("br"), h("small", { class: "faint", text: when(r.time) })) : h("span", { class: "faint", text: "Not in a block" })),
-          h("td", { class: "num" }, h("span", { class: "amt " + (r.direction === "in" ? "in" : "") }, signed(r), h("small", { text: "QBQ" })),
+          h("td", { class: "nowrap" }, r.height ? h("span", null, "Block " + int(r.height), h("br"), h("small", { class: "faint", text: when(r.time) })) : h("span", { class: "faint", text: r.observed ? "Unconfirmed" : "Not in a block" })),
+          h("td", { class: "num" }, activityAmount(r),
             r.fee ? [h("br"), h("small", { class: "faint", text: "fee " + qbq(r.fee) })] : null));
       })))) : empty("history", histFilter === "all" ? "No transactions yet" : "Nothing of this kind", histFilter === "all" ? "Payments you receive or send and mining payouts appear here, each with its state." : ""));
   };
@@ -1164,13 +1217,13 @@ export function buildViews(c) {
       await refreshNow(); openReview(plan);
     }});
     const split=view("split",c.paired?notice("info","Read only","Open Q-Split in the desktop wallet."):h("div",{class:"grid-side"},
-      card("Recipients","user",fields,h("div",{class:"cluster"},add,review)),
+      card("Recipients","qsplit",fields,h("div",{class:"cluster"},add,review)),
       card("Divide a total","send",budget,divide,h("p",{class:"muted",text:"The first recipients receive any leftover qubits, one each. You can edit each amount. The network fee is added separately."}),
       field("Fee rate in qubits per 1,000 bytes",price))));
     c.onState(s=>{const current=s.unlocked?s.active:null;if(owner!==current){owner=current;reset();}});
     reset();return split;
   }
-  const all = { split:splitView(), overview: ov, send, receive, history, qid, mining, dna, settings, security, about, ...buildStudio(c), ...buildEchange(c, openReview), ...buildPlans(c, openReview) };
+  const all = { split:splitView(), overview: ov, send, receive, history, qid, mining, dna, settings, security, about, ...buildStudio({ ...c, onIncoming }), ...buildEchange(c, openReview), ...buildPlans(c, openReview) };
   for (const v of Object.values(all)) if (!v.update) v.update = () => {};
   return all;
 }

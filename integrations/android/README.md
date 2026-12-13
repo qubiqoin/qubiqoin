@@ -1,47 +1,54 @@
-# QUBIQOIN Mobile for Android
+# QUBIQOIN Mobile 1.2.1 for Android
 
-The default is a mainnet QBQ light wallet. The phone signs locally. It does not run a full node or download every block. This new mobile implementation has not been independently audited or published to Google Play. Use an empty wallet for testing. Never use a real recovery phrase in the emulator or test harness.
+This standalone QBQ light wallet signs on your phone. It opens on mainnet and requires no online account. The four tabs are **Wallet**, **Pay**, **Network** and **More**. The app has no Bitcoin, markets or chat. See [Android privacy](https://qubiqoin.org/privacy/#android) for permissions, network requests and storage.
 
-The app runs on Android 9 or newer (API 28+) on `arm64-v8a` and `x86_64`. The UI uses Kotlin and Jetpack Compose. The [native engine](engine/src/lib.rs) uses this repository’s wallet, client, consensus, crypto and swap crates. It runs inside the app process through [NativeWallet.kt](app/src/main/java/org/qubiqoin/mobile/NativeWallet.kt).
+The app runs on Android 9 or newer (API 28+) on `arm64-v8a` and `x86_64`. Kotlin and Jetpack Compose call the [native Rust engine](engine/src/lib.rs) through [NativeWallet.kt](app/src/main/java/org/qubiqoin/mobile/NativeWallet.kt). The software has no independent audit. Never use a real recovery phrase in an emulator or test harness.
 
 ## Verify the Android release
 
-[Download the signed Android 1.2.0 APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.0/QUBIQOIN-1.2.0-android.apk). This is the standalone Android package. The desktop update signature covers separate files. The Google Play upload bundle is kept separate.
+[Standalone Android 1.2.1 APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.1/QUBIQOIN-1.2.1-android.apk). The desktop update signature covers separate files. There is no Google Play listing for this release.
 
 | Identifier | Expected value |
 | --- | --- |
 | Package | `org.qubiqoin.mobile` |
-| APK SHA-256 | `7e26e94e6e1bb07b18e436e6568a5d6ecfd4b9e516a94af284e63e1dc8ab9686` |
+| APK SHA-256 | `1a09fb39319d0c90162001b15aa8bdb82714b7a38aa5054fc5e27e624b3dd288` |
 | Signing certificate SHA-256 | `0e86279ac55c8b7806df83460cddf1bbc52c9827d6c7888ffeaaa1cc1ce96029` |
 
-Compare the APK digest before installing. Verify the certificate using the Android SDK build tools. Future standalone updates should retain this signing identity. Stop if a check fails.
+Before installing, compare the complete APK digest and verify the signing certificate using the Android SDK build tools. This is the same signing identity as 1.2.0. Stop if either value is missing, incomplete or different. Keep an offline recovery backup before updating.
 
 ```powershell
-Get-FileHash .\QUBIQOIN-1.2.0-android.apk -Algorithm SHA256
-& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs .\QUBIQOIN-1.2.0-android.apk
+Get-FileHash .\QUBIQOIN-1.2.1-android.apk -Algorithm SHA256
+& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs .\QUBIQOIN-1.2.1-android.apk
 ```
 
 ## What works
 
 | Feature | Behavior and limits |
 | --- | --- |
-| Local wallet | Create one wallet per installation or restore a 24-token QUBIQOIN recovery phrase. Choose the same network as the original wallet. Recovery uses account 0 with no additional seed passphrase. |
-| QBQ | Receive, generate new addresses, scan the chain, view balances and recent activity. Sign and submit ordinary QBQ transfers and multi-recipient Q-Split payments on mainnet or devnet. Check every address and fee before signing. The wallet asks for the password again. |
+| Local wallet | Create one wallet per installation or restore the original 24-token QUBIQOIN phrase. Recovery uses account 0 with no additional seed passphrase. Existing wallets keep their saved network. |
+| QBQ | Generate addresses, receive QBQ, review activity and sign ordinary or multi-recipient Q-Split payments locally. Pending incoming transfers appear separately from spendable funds. |
 | Q-Pay and Q-Verify | Generate a QR payment request with an amount, expiry and optional label. Check a saved request or transaction ID against confirmed outputs retained by this wallet. Scan a QR or paste a request. |
 | Q-ID | Resolve a name against a verified chain, review the destination address and share an address card. PNG export needs Android 10 or newer. Registration and name transfers are outside this build. |
-| Bitcoin | A backed-up QBQ mainnet wallet derives the desktop-compatible native SegWit receiving address offline. An optional balance lookup sends that public address and the device IP to Blockstream. Its balance is a provider report. The app cannot sign or broadcast Bitcoin payments. |
-| Exchange | Inspect a public desktop ticket on QBQ devnet and Bitcoin regtest. Quick Swap compares locally imported offers. Refunds displays the script deadlines. The device reconstructs both scripts. Funding, unspent status, chain time, claims and refunds require independent verification and settlement on desktop. |
-| Talks | Read the public conversation. A temporary website pairing code enables posting, replying and reacting. Locking clears the local pairing session. Never post recovery words, passwords, pairing codes or swap secrets. |
 | Network and Q-Alert | The globe uses mainnet observer totals and approximate country locations, including DB-IP geography. Wallet and network notifications are driven by foreground activity. There is no always-on background monitor. |
 
 ## Connect on mainnet
 
-1. Select **Create wallet**. Mainnet is preselected. Write the 24 tokens down offline and complete the backup check. Restoring requires the original network and exact tokens.
+1. Select **Create wallet**. Mainnet is automatic, with no network prompt. Write down all 24 recovery tokens offline and complete the backup check. If restoring, use the original network and exact tokens.
 2. Keep the app open during the first sync. It checks proof of work from genesis and scans compact filters against the addresses on the phone. The first scan can take several minutes. It locks when you leave the app. Open it again to resume.
 3. The automatic endpoint is `https://api.qubiqoin.com`. To choose a different node go to **More → Settings → Light connection**. The public node can observe your IP, requested data and submitted transactions. A single node can omit data or delay a response. Use a full node you control to check an important payment independently.
-4. Check the verified block height. The home screen refreshes while open. For a payment, check the final addresses, total and fee, including Q-ID resolution. Confirm with the password. Wait for inclusion in a verified block. A pending or uncertain submission should be checked in history before retrying.
+4. Check the verified block height. The wallet refreshes while open and unlocked. For a payment, inspect every address, amount, total and fee, including Q-ID resolution. Approve only after checking the review. If submission is uncertain, sync and check the transaction ID in History before retrying.
 
-The client rejects wrong-network headers, stale mainnet tips, incomplete header downloads and changed Q-ID destinations during payment. The mobile app does not settle BTC swaps. Read the [timing experiment](../../docs/swap-v2.md) before testing any contract.
+The client rejects wrong-network headers, stale mainnet tips, incomplete header downloads and changed Q-ID destinations during payment. The app checks a limited number of pending transactions and matches outputs locally. A node may omit a transfer, or the transaction can be dropped or replaced. Pending incoming QBQ does not increase the spendable balance. Check History for confirmations.
+
+## Biometric security and sounds
+
+In **More → Settings → Biometric security**, enable unlocking with a supported fingerprint or another strong biometric. New enrollments also enable **Approve payments**. You can turn this off or opt in separately for an earlier enrollment. After you review a payment, approval uses a fresh system prompt. Unlocking the app cannot authorize a later payment. Use the wallet password if a biometric check fails. Keep the password and recovery tokens even when biometrics are enabled.
+
+The opening screen and optional welcome and lock sounds provide feedback. Check the visible transaction status to confirm a payment.
+
+## Recover a Bitcoin address from Android 1.2.0
+
+Removing the Bitcoin screen does not change your recovery phrase or move BTC. Keep your original 24 QUBIQOIN tokens offline. If you used a 1.2.0 Bitcoin receiving address, restore the same phrase in a [verified Windows mainnet wallet](../../docs/wallet-guide.md#bitcoin-on-mainnet). Open **Bitcoin → Add Bitcoin**. Compare the complete address with the previous one and stop if it differs. No transfer from the phone is needed. Never paste recovery words into a website, support message or generic Bitcoin tool.
 
 ## Build on Windows
 
@@ -74,23 +81,27 @@ Use a disposable Android emulator with a supported ABI. From `integrations/andro
 .\gradlew.bat :app:installDebug
 ```
 
-1. Choose **Create wallet** and select **Devnet**. Use a unique password of at least 16 characters. The engine also checks password strength.
+1. Before creating a wallet, open **Settings** and choose **Devnet**. Return to **Create wallet**. Use a unique password of at least 16 characters. The engine also checks password strength.
 2. Write down all 24 recovery tokens in order, including each hyphen and two-digit suffix. Complete the backup check. A restored wallet uses the QUBIQOIN phrase format, which differs from BIP-39.
-3. In **Settings**, enter a full devnet node URL. For a node listening on the emulator host at `127.0.0.1:42334`, use `http://10.0.2.2:42334` in the standard Android emulator. A physical device needs a reachable endpoint. Use HTTPS for mainnet. Keep credentials out of node URLs.
+3. In **Settings**, enter a full devnet node URL. The release app requires HTTPS for both networks. In the debug app only, use `http://10.0.2.2:42334` for an isolated devnet on the standard Android emulator host. Keep credentials out of node URLs.
 4. Select **Save and sync**. The first sync derives the address look-ahead and checks headers from genesis, which can take time. Until the first scan finishes, assume the displayed history is incomplete.
 5. Receive test coins and sync again. For a payment, inspect every destination, the amount, fee and total. Q-ID payments display the resolved address. Confirm with the wallet password. A submitted transaction remains pending until a later scan sees it in a block.
 
 ## Storage and transaction checks
 
-The encrypted `mobile.wallet` lives under Android’s private `noBackupFilesDir`. Wallet files use Argon2id with 64 MiB, three passes and parallelism four, followed by XChaCha20-Poly1305. The app disables Android backup and requests secure display protection. With optional biometrics the Android Keystore protects a wrapped copy of the wallet password. A password is still required for sending.
+The encrypted `mobile.wallet` lives under Android’s private `noBackupFilesDir`. Wallet files use Argon2id with 64 MiB, three passes and parallelism four, followed by XChaCha20-Poly1305. The app disables Android backup and requests secure display protection. Optional biometrics use an Android Keystore key to protect a wrapped copy of the wallet password. Each use requires a fresh biometric check.
 
-The wallet locks when the activity stops. A lock invalidates outstanding reviews and prevents a stale operation from restoring its session. A payment already handed to a node can still confirm. Clearing app storage or removing the app erases its local wallet and settings. A recovery phrase restores derived keys. It cannot recover local labels, unpaid requests, stored tickets or contacts with external services.
+The wallet locks when the activity stops. A lock invalidates outstanding reviews and prevents a stale operation from restoring its session. A payment already handed to a node can still confirm. Clearing app storage or removing the app erases its local wallet and settings. A recovery phrase restores derived keys but cannot recover local labels and unpaid requests.
 
 The native client checks headers, proof of work, compact filters and matched block data. It keeps a verified header file locally. A single node can still withhold data or report a stale chain. Fee estimates are node claims. The app uses a remote light client even when the chosen endpoint is on the emulator host.
 
-Payment reviews are single-use and expire after 120 seconds. Signing requires the same native plan, an unlocked devnet wallet and a matching password. The engine rechecks invoice expiry and Q-ID targets, runs the signed transaction through consensus validation, then saves the pending transaction **before** submitting it. An explicit rejection releases the reserved inputs. If the response is lost, the wallet retains the reservation. Check the transaction ID and sync before considering another payment. An uncertain response is not evidence that the payment failed.
+Payment reviews are single-use and expire after 120 seconds. Signing requires the same native plan, an unlocked wallet and fresh authorization. The engine rechecks invoice expiry and Q-ID targets, runs the signed transaction through consensus validation, then saves the pending transaction **before** submitting it. An explicit rejection releases the reserved inputs. If the response is lost, the wallet retains the reservation. Check the transaction ID and sync before considering another payment.
 
-Each invoice gets a dedicated receiving address and leaves the ordinary receiving address unchanged. The default recovery gap is 20 consecutive unused addresses. Sync after receiving payments to extend the range. The UI stores recent public requests and imported public tickets in local app preferences. The snapshot contains up to 250 recent transactions. The wallet core prunes outputs spent more than 288 blocks ago. A missing receipt in that window is inconclusive. Expiry limits wallet submission and cannot prevent a payment sent separately to the same address.
+Each invoice gets a dedicated receiving address and leaves the ordinary receiving address unchanged. The default recovery gap is 20 consecutive unused addresses. Sync after receiving payments to extend the range. The UI stores recent public requests in local app preferences. The snapshot contains up to 250 recent transactions. The wallet core prunes outputs spent more than 288 blocks ago. A missing receipt in that window is inconclusive. Expiry limits wallet submission and cannot prevent a payment sent separately to the same address.
+
+## Google Play preparation
+
+The [listing, privacy worksheet and reviewer instructions](play/README.md) accompany the signed AAB. The direct APK is distributed separately. No Play submission or approval is implied.
 
 ## Tests
 
@@ -103,11 +114,22 @@ cargo test --manifest-path .\engine\Cargo.toml --locked
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-The default Rust tests use disposable directories and an in-memory chain. They cover encrypted creation and recovery, locking, backup gating, desktop Bitcoin address compatibility, invoice address isolation and expiry, invalid recipients, uncertain submissions and strict public swap tickets.
+The default Rust tests use disposable directories and an in-memory chain. They cover encrypted creation and recovery, locking, backup gating, invoice address isolation and expiry, invalid recipients and uncertain submissions.
+
+### Biometric payment on a disposable Windows-hosted emulator
+
+Build the debug and test APKs with `gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest`. Start a clean Android emulator, enroll test fingerprint 1 and set `ANDROID_HOME` to the SDK. Use a separate test device because the harness creates two disposable wallets. From the repository root, run the following with the emulator serial and the directory containing the node and miner binaries.
+
+```powershell
+$env:QUBIQOIN_WALLET_TEST_BIN_DIR = (Resolve-Path 'target/release').Path
+python -B integrations/android/tests/biometric_payment.py --serial emulator-5582 --finger-id 1 --install
+```
+
+The fixture uses a private devnet and refuses an existing debug wallet. It tests biometric enrollment and unlock, cancellation with no transfer, a fresh approval for one payment, the pending balance and the mined receipt. It does not erase the debug sender. Discard the emulator after testing.
 
 ### End-to-end native tests
 
-The two optional tests start isolated local processes. From the repository root build the QBQ binaries and point the harness at their release directory.
+The optional devnet test starts isolated local processes. From the repository root build the QBQ binaries and point the harness at their release directory.
 
 ```powershell
 cargo build --locked --release -p qubiqoind -p qubiqoin-miner
@@ -118,14 +140,7 @@ cargo test --manifest-path $engine --locked loopback_devnet_review_sign_and_conf
 
 The harness starts a loopback-only devnet node without seeds and a CPU test miner. It checks synchronization, a two-recipient payment, failed password authentication, pending-state persistence, single-use review enforcement and confirmation against the mined outputs.
 
-For the Bitcoin test, replace the example path with a directory containing `bitcoind.exe` and `bitcoin-cli.exe`. The test uses a temporary Bitcoin Core regtest data directory with peer connections and DNS seeding disabled.
-
-```powershell
-$env:QBQ_REGTEST_BIN = 'C:\path\to\bitcoin\bin'
-cargo test --manifest-path $engine --locked recovered_mobile_bitcoin_key_spends_only_on_isolated_regtest -- --ignored
-```
-
-The host-only fixture recovers a disposable key, funds its regtest address, checks that changing the signed amount invalidates the transaction and mines the original payment. This signing fixture is excluded from the Android libraries. The optional read-only mainnet test needs a public HTTPS connection. It creates a new empty wallet, checks headers and filters, reopens the stored wallet and tests payment rejection. It never submits a mainnet transaction. From the repository root run the following.
+The optional read-only mainnet test needs a public HTTPS connection. It creates a new empty wallet, checks headers and filters, reopens the stored wallet and tests payment rejection. It never submits a mainnet transaction. From the repository root run the following.
 
 ```powershell
 $env:QBQ_MAINNET_READ = '1'

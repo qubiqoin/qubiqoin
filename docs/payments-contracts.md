@@ -1,10 +1,15 @@
 # Desktop contracts and payment channel tests
 
-**Use devnet test coins only.** The desktop wallet requires Full DNA for
-funding and signing. All participants must see the same devnet chain.
-Independent private chains can have different deposits even if the addresses
-match. To try the workflow on one computer, use separate devnet wallets
-connected to the same local DNA.
+**Practice on devnet before using real QBQ.** Q-Vault, Q-Inheritance and
+Q-Escrow use the existing QBQ consensus rules. The desktop wallet requires
+[Full DNA](light-wallet.md) for contract payments. On mainnet the local node
+must have a peer, report itself synced and agree with the wallet's recent
+verified tip. A disconnected node or an incorrect clock can prevent signing.
+These templates do not enable Bitcoin swaps or automatic transfers.
+
+All participants must see the same chain. For a rehearsal, open separate
+devnet wallets connected to the same local DNA. Two private chains can have
+different deposits even if the addresses match.
 
 ## Choose the spending rule
 
@@ -26,9 +31,13 @@ connected to the same local DNA.
    copying mistakes without authenticating the sender.
 3. Each participant backs up the descriptor separately and selects **Save
    contract**. Keep it private because it lets others monitor the contract.
-   The recovery phrase alone cannot reconstruct the terms.
+   Confirm everyone sees their own key beside the correct role before funding.
+   A mistyped ID or lost signing quorum can make the deposit inaccessible.
 4. Select **Fund**, review the fee and sign. Wait for a confirmed deposit
    before relying on the payment. A block height is independent of wall time.
+   Allow time for a deposit to confirm before an absolute lock opens. The
+   wallet checks the lock again at signing, but a delayed confirmation can
+   leave less protection than intended. Future withdrawal fees can rise.
 5. Choose **Spend** beside one deposit. The payout uses the entire deposit
    less the fee. For multiple signers, the first signer selects **Sign and
    export PSQT** and privately passes the complete Base64 [partially signed
@@ -36,6 +45,33 @@ connected to the same local DNA.
    same deposit and payout independently and pastes the latest PSQT. Check
    the full address and fee before approving. A shared signature cannot be
    recalled. The final signer reviews and sends the transaction.
+
+## Recover a deposit
+
+Restore the participant's wallet using its own recovery phrase and any
+original passphrase. Select the original network and let Full DNA sync.
+Open the relevant screen and choose **Import descriptor**. Verify the
+participants and terms, save the backed-up descriptor and wait for the
+rescan. Check the confirmed deposit against its original transaction and
+output number. A phrase restores one participant's keys. It cannot recreate
+other people's keys, the threshold or the timelocks. A restored wallet still
+needs every signature required by the rule.
+
+## Verify the desktop workflows
+
+The Rust tests mine an isolated devnet, exercise lock boundaries, restore a
+funded vault and reject signature tampering. Mainnet checks use offline
+descriptors and simulated node status. The Python test starts fresh release
+binaries on loopback and uses three disposable wallets, a local node and a
+CPU miner. It confirms a 2-of-3 vault payout, an arbiter-assisted escrow
+refund and an inheritance owner withdrawal. It requires free ports 42766
+and 42767. Neither test sends live funds.
+
+```sh
+cargo test --locked --release -p qubiqoin-wallet --lib plans::
+cargo build --locked --release -p qubiqoin-wallet -p qubiqoind -p qubiqoin-miner
+python apps/qubiqoin-wallet/tests/contracts_devnet.py
+```
 
 ## One-way channel experiment
 
@@ -51,10 +87,9 @@ The test reserves four blocks for settlement. A merchant who fails to confirm
 in time risks a competing refund. A working service would also need durable
 state, transport, monitoring and a strategy for fee changes and reorgs.
 
-Use the release profile to run both tests from the repository root.
+Run the separate channel experiment from the repository root.
 
 ```sh
-cargo test --locked --release -p qubiqoin-wallet --lib plans::
 cargo test --locked --release -p qubiqoin-wallet --lib channel:: -- --nocapture
 ```
 

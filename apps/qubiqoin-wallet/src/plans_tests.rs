@@ -1,6 +1,6 @@
 //! Exercise the desktop policy and signature path against the same in-memory
 //! devnet chain and public TEST seeds as wallet-core's own contract tests.
-use super::common::{COIN, RATE, advance, base, confirm, run, synced_with_gap, wallet};
+use super::common::{COIN, NET, RATE, advance, base, confirm, run, synced_with_gap, wallet};
 use super::*;
 use crate::proc::testing::FakeLauncher;
 
@@ -80,7 +80,7 @@ fn generated_key_and_stored_descriptor_survive_reopening_without_replacing_recei
 }
 
 #[test]
-fn devnet_only_and_descriptor_checks_apply_to_import_and_creation() {
+fn network_and_descriptor_checks_apply_to_import_and_creation() {
     let tmp = tempfile::tempdir().unwrap();
     let mainnet = test_app(tmp.path(), Network::Mainnet);
     let mut s = Session {
@@ -178,6 +178,234 @@ fn devnet_only_and_descriptor_checks_apply_to_import_and_creation() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn offline_mainnet_descriptors_are_network_bound_and_remote_signing_is_refused() -> Result<()> {
+    // No host is contacted. The URL is a loopback placeholder for a remote
+    // client that must fail the mode check before any attempted connection.
+    let tmp = tempfile::tempdir()?;
+    let app = test_app(tmp.path(), Network::Mainnet);
+    let mut s = Session {
+        id: "offline".into(),
+        wallet: Wallet::create(
+            Network::Mainnet,
+            &common::test_phrase(0),
+            "",
+            common::options(3),
+        )?,
+        reorged: Default::default(),
+    };
+    let own = issue(&mut s.wallet);
+    let peer = hex::encode([0x41; 32]);
+    let templates = [
+        Template::Vault {
+            keys: vec![own.clone(), peer.clone()],
+            required: 2,
+            height: None,
+        },
+        Template::Inheritance {
+            owner: own.clone(),
+            heir: peer.clone(),
+            blocks: 25,
+        },
+        Template::Escrow {
+            buyer: own,
+            seller: peer,
+            arbiter: hex::encode([0xaf; 32]),
+        },
+    ];
+    let remote = NodeSource::remote("http://127.0.0.1:1", Network::Mainnet)?;
+    for template in templates {
+        let preview = process(&app, &mut s, None, Action::Preview { template })?;
+        let desc = preview["descriptor"].as_str().unwrap();
+        let (net, policy) = descriptor::parse(desc)?;
+        assert_eq!(net, Network::Mainnet);
+        assert!(Contract::parse(&s.wallet, &policy.encode(NET)).is_err());
+        let addr = preview["address"].as_str().unwrap();
+        assert_eq!(
+            Address::decode_for(net, addr)?.commitment,
+            policy.policy()?.commitment()
+        );
+        assert!(Address::decode_for(NET, addr).is_err());
+        save(&mut s.wallet, desc);
+        let err = process(
+            &app,
+            &mut s,
+            Some(&remote),
+            Action::Fund {
+                descriptor: desc.into(),
+                amount: "1".into(),
+            },
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("Full DNA"));
+        assert!(app.plan.lock().is_none());
+    }
+    Ok(())
+}
+
+#[test]
+fn mainnet_requires_connected_recent_verified_tip() {
+    let hash = [0x33; 32];
+    let good = json!({"network":"mainnet", "synced":true, "height":90, "tip":hex::encode(hash), "peers":1});
+    let now = 1_900_000_000;
+    assert!(mainnet_ready(&good, 90, &hash, now - 60, now));
+    for (field, value) in [
+        ("synced", json!(false)),
+        ("network", json!("devnet")),
+        ("peers", json!(0)),
+        ("tip", json!(hex::encode([0x44; 32]))),
+        ("height", json!(91)),
+    ] {
+        let mut bad = good.clone();
+        bad[field] = value;
+        assert!(!mainnet_ready(&bad, 90, &hash, now, now));
+    }
+    assert!(!mainnet_ready(
+        &good,
+        90,
+        &hash,
+        now - 31 * qubiqoin_core::difficulty::TARGET_SPACING,
+        now
+    ));
+    assert!(!mainnet_ready(
+        &good,
+        90,
+        &hash,
+        now + qubiqoin_core::params::MAX_FUTURE_DRIFT + 1,
+        now
+    ));
+}
+
+#[test]
+fn recheck_refuses_wallet_change_and_lock_opening_during_funding() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let app = test_app(tmp.path(), NET);
+    let node = base().node.fork();
+    let mut s = Session {
+        id: "owner".into(),
+        wallet: synced_with_gap(0, 4, &node),
+        reorged: Default::default(),
+    };
+    let text = Template::Vault {
+        keys: vec![issue(&mut s.wallet)],
+        required: 1,
+        height: Some((node.height() + 2) as u32),
+    }
+    .build()?
+    .encode(NET);
+    let c = save(&mut s.wallet, &text);
+    let plan = fund(&mut s.wallet, &c, COIN, RATE)?;
+    review(&app, &s, &node, &c, plan, "Deposit", None)?;
+    let pending = app.plan.lock().take().unwrap();
+    check_review(&s, &node, &pending)?;
+    s.id = "different".into();
+    assert!(check_review(&s, &node, &pending).is_err());
+    s.id = "owner".into();
+    advance(&node, 1, &mut [&mut s.wallet]);
+    assert!(check_review(&s, &node, &pending).is_err());
+    assert!(node.mempool().is_empty());
+    Ok(())
+}
+
+#[test]
+fn phrase_plus_descriptor_recovers_confirmed_deposit_and_signs_with_surviving_quorum() -> Result<()>
+{
+    let tmp = tempfile::tempdir()?;
+    let app = test_app(tmp.path(), NET);
+    let node = base().node.fork();
+    let mut a = synced_with_gap(0, 4, &node);
+    let mut b = synced_with_gap(1, 4, &node);
+    let mut other = synced_with_gap(2, 4, &node);
+    let desc = Template::Vault {
+        keys: vec![issue(&mut a), issue(&mut b), issue(&mut other)],
+        required: 2,
+        height: None,
+    }
+    .build()?
+    .encode(NET);
+    let ca = save(&mut a, &desc);
+    let cb = save(&mut b, &desc);
+    let deposit = fund(&mut a, &ca, COIN, RATE)?;
+    let tx = run(&mut a, deposit, &node);
+    confirm(&node, &mut [&mut a, &mut b]);
+    let point = OutPoint {
+        txid: tx.txid(),
+        index: 0,
+    };
+    drop(a);
+    drop(other);
+    // Start from the same test phrase without a copy of the wallet file.
+    let mut recovery = Session {
+        id: "restored".into(),
+        wallet: synced_with_gap(0, 4, &node),
+        reorged: Default::default(),
+    };
+    assert!(recovery.wallet.contracts().is_empty());
+    assert!(recovery.wallet.contract_outputs(&ca.commitment).is_empty());
+    recovery.wallet.save_as(
+        &tmp.path().join("restored"),
+        "TEST-only",
+        qubiqoin_crypto::kdf::Argon2Params::TEST,
+    )?;
+    process(
+        &app,
+        &mut recovery,
+        None,
+        Action::Save {
+            descriptor: desc.clone(),
+            backed_up: true,
+        },
+    )?;
+    recovery.wallet.sync(&node)?;
+    let ac = Contract::parse(&recovery.wallet, &desc)?;
+    assert_eq!(ac.own, ca.own);
+    let coins = recovery.wallet.contract_outputs(&ac.commitment);
+    assert_eq!(coins.len(), 1);
+    assert_eq!(coins[0].outpoint, point);
+    let rates = node.fee_estimate()?;
+    let dest = address_of(NET, &base().miners[1]);
+    let (p, _, _) = withdrawal(&mut b, &node, &cb, point, &dest, None, rates)?;
+    let first = sign_partial(&b, &node, &cb, p)?;
+    let mut wrong = Psqt::from_base64(&first)?;
+    wrong.domain = Network::Mainnet.params().domain();
+    assert!(
+        withdrawal(
+            &mut recovery.wallet,
+            &node,
+            &ac,
+            point,
+            &dest,
+            Some(&wrong.to_base64()),
+            rates
+        )
+        .is_err()
+    );
+    let (last, title, required) = withdrawal(
+        &mut recovery.wallet,
+        &node,
+        &ac,
+        point,
+        &dest,
+        Some(&first),
+        rates,
+    )?;
+    review(&app, &recovery, &node, &ac, last, title, Some(required))?;
+    let pending = app.plan.lock().take().unwrap();
+    check_review(&recovery, &node, &pending)?;
+    let payout = run(&mut recovery.wallet, pending.plan.clone(), &node);
+    confirm(&node, &mut [&mut recovery.wallet, &mut b]);
+    let paid = node
+        .utxo(&OutPoint {
+            txid: payout.txid(),
+            index: 0,
+        })?
+        .unwrap();
+    assert_eq!(paid.output.commitment(), Some(&base().miners[1]));
+    assert_eq!(paid.output.value(), COIN - payout.fee());
+    assert!(check_review(&recovery, &node, &pending).is_err());
+    Ok(())
 }
 
 #[test]

@@ -7,12 +7,8 @@
 #[cfg(test)]
 #[path = "../../../../crates/qubiqoin-client/tests/devnet/mod.rs"]
 mod devnet;
+mod incoming;
 mod payments;
-#[cfg(test)]
-#[allow(dead_code)]
-#[path = "../../../../crates/qubiqoin-swap/tests/regtest/mod.rs"]
-mod regtest;
-mod swap;
 #[cfg(test)]
 #[path = "../../../../crates/qubiqoin-wallet-core/tests/common/mod.rs"]
 mod test_chain;
@@ -57,7 +53,6 @@ struct Args {
     network: String,
     node: String,
     name: String,
-    ticket: String,
     review_id: String,
     invoice_expires: u64,
     recipients: Vec<Recipient>,
@@ -112,16 +107,35 @@ impl Engine {
         drop(payload);
         let _worker = self.requests.lock().unwrap_or_else(|e| e.into_inner());
         let mut active = self.slot(lease)?.take().filter(|s| s.root == root);
-        let source = if matches!(op, "sync" | "resolve" | "review" | "send") {
+        let source = if op == "watch" {
+            // Match against the wallet only after the public requests return.
+            // Leave secret material available to the lifecycle lock meanwhile.
+            let session = active.as_mut().ok_or(LOCKED)?;
+            let network = session.wallet.network();
+            let mut pool = std::mem::take(&mut session.pool);
+            *self.slot(lease)? = active;
+            pool.watch(network, &args.node, lease)?;
+            active = self.slot(lease)?.take();
+            active.as_mut().ok_or(LOCKED)?.pool = pool;
+            None
+        } else if matches!(op, "sync" | "resolve" | "review" | "send") {
             let session = active.as_mut().ok_or(LOCKED)?;
             let settings = payments::prepare(session, op, &args);
             args.password.zeroize();
+            // Consume an authenticated approval even on a transport failure.
+            // A second attempt always needs a fresh review and credential.
+            let approved = if op == "send" && settings.is_ok() {
+                session.review.take()
+            } else {
+                None
+            };
             // Header verification may take minutes. It needs no secrets.
             // Return the keys to the slot so lock() can drop them immediately.
             *self.slot(lease)? = active;
             let (network, node) = settings?;
             let source = payments::connect(root, network, &node, lease)?;
             active = self.slot(lease)?.take();
+            active.as_mut().ok_or(LOCKED)?.review = approved;
             Some(source)
         } else {
             None

@@ -8,10 +8,6 @@ use qubiqoin_core::{
     tx::{OutPoint, TxOut},
 };
 use qubiqoin_crypto::{hash::tagged, kdf::Argon2Params};
-use qubiqoin_swap::bitcoin::{
-    self, CompressedPublicKey,
-    secp256k1::{Secp256k1, SecretKey},
-};
 use qubiqoin_wallet_core::{
     Purpose, RecoveryPhrase, Wallet, WalletOptions, file, password,
     state::{DEFAULT_GAP_LIMIT, PendingStatus},
@@ -35,6 +31,7 @@ pub(super) struct Session {
     pub root: PathBuf,
     pub wallet: Wallet,
     pub review: Option<payments::Review>,
+    pub pool: crate::incoming::Pool,
 }
 
 impl Session {
@@ -78,14 +75,12 @@ impl Session {
                 wallet.state().labels.get(address).map(String::as_str) != Some(INVOICE_LABEL)
             })
             .ok_or("No receiving address is available.")?;
-        let btc_address = if confirmed && wallet.network() == Network::Mainnet {
-            bitcoin_address(&wallet.recovery_phrase().map_err(|_| LOCKED)?)?
-        } else {
-            String::new()
-        };
+        let incoming = self.pool.matches(wallet);
         Ok(json!({
             "exists": true, "unlocked": true, "network": wallet.network(),
-            "backupConfirmed": confirmed, "address": address, "btcAddress": btc_address,
+            "backupConfirmed": confirmed, "address": address,
+            "incoming": incoming.rows, "incomingTotal": format_qbq(incoming.total),
+            "poolComplete": incoming.complete,
             "height": wallet.height().map(i128::from).unwrap_or(-1),
             "total": format_qbq(balance.total()), "available": format_qbq(balance.available),
             "immature": format_qbq(balance.immature),
@@ -93,19 +88,6 @@ impl Session {
             "history": history(wallet),
         }))
     }
-}
-
-// Keep these derivation labels identical to apps/qubiqoin-wallet/src/bitcoin.rs.
-// There is no Bitcoin service connection or Bitcoin signing entry point here.
-fn bitcoin_address(words: &RecoveryPhrase) -> Result<String> {
-    let secret = words
-        .master_seed("")
-        .derive_secret("QBQ/Bitcoin/main/P2WPKH/v1", b"account/0/receive/0");
-    let mut key =
-        SecretKey::from_slice(&*secret).map_err(|_| "Could not derive the Bitcoin address.")?;
-    let public = CompressedPublicKey(key.public_key(&Secp256k1::new()));
-    key.non_secure_erase();
-    Ok(bitcoin::Address::p2wpkh(&public, bitcoin::Network::Bitcoin).to_string())
 }
 
 fn history(wallet: &Wallet) -> Vec<Value> {
@@ -213,6 +195,7 @@ pub(super) fn run(
             root: root.to_owned(),
             wallet,
             review: None,
+            pool: crate::incoming::Pool::default(),
         });
     }
     let session = active.as_mut().ok_or(LOCKED)?;
@@ -221,7 +204,7 @@ pub(super) fn run(
         "status" | "unlock" | "create" => {}
         "confirmBackup" | "restore" => session.confirm_backup()?,
         "reveal" | "authenticate" => session.authenticate(&args.password)?,
-        "inspectSwap" => extra = crate::swap::inspect(&args.ticket, session.wallet.network())?,
+        "watch" => extra = session.pool.info(&session.wallet),
         "newAddress" | "invoiceAddress" => {
             session.review = None;
             let invoice = op == "invoiceAddress";

@@ -21,7 +21,7 @@ const templates = {
   },
   escrow: {
     name: "Q-Escrow", icon: "security", title: "Agree on three roles",
-    intro: "The buyer deposits test coins. Two participants approve a release to the seller or a refund to the buyer.",
+    intro: "The buyer deposits QBQ. Two participants approve a release to the seller or a refund to the buyer.",
     guide: [
       ["Verify the agreement", "Compare all three roles and the full descriptor. Swapping roles leaves the escrow address unchanged."],
       ["Deposit and check", "The buyer funds escrow. The seller checks the confirmed amount before delivery."],
@@ -61,7 +61,7 @@ export function buildPlans(c, openReview) {
 
   for (const [kind, t] of Object.entries(templates)) {
     const root = h("section", { class: "view", id: "view-" + kind, hidden: true });
-    let owner, generation = 0, feed, height, lastTip, lastRequest = 0, dialog;
+    let owner, mode, generation = 0, feed, height, lastTip, lastRequest = 0, dialog;
     // Never carry key IDs, notices or a signing request across wallet changes.
     function reset() {
       generation++;
@@ -102,7 +102,7 @@ export function buildPlans(c, openReview) {
     }
 
     function importDescriptor() {
-      const text = area("Paste the devnet descriptor, including its checksum", 5, 1200);
+      const text = area("Paste the descriptor, including its checksum", 5, 1200);
       modal("Import " + t.name, [
         field("Descriptor", text, "This wallet must hold exactly one of the participant keys."),
         note("Verify the terms and back up your copy before saving."),
@@ -110,7 +110,7 @@ export function buildPlans(c, openReview) {
     }
 
     function builder() {
-      const own = input("Generate or paste your key ID", { maxlength: 64 });
+      const own = input("Generate or paste your key ID");
       const issued = h("div", { class: "stack-sm", hidden: true });
       const generate = button("Generate key ID", { icon: "key", on: async b => {
         const data = await request("key");
@@ -126,7 +126,7 @@ export function buildPlans(c, openReview) {
         group(generate, button("Import descriptor", { on: importDescriptor, icon: "download" })),
         issued,
       ];
-      const key = () => input("64 hexadecimal characters", { maxlength: 64 });
+      const key = () => input("64 hexadecimal characters");
       let draft;
       if (kind === "vault") {
         const peers = area("One public key ID per line", 3, 1024);
@@ -166,9 +166,9 @@ export function buildPlans(c, openReview) {
     function fund(data) {
       const amount = input("0.00", { inputmode: "decimal", maxlength: 24 });
       modal("Fund " + t.name, [
-        note(data.rule), section("Deposit address", hashbox(data.address)),
+        ...details(data),
         field("Amount in QBQ", amount, "Available · " + qbq(state().wallet.balance.available) + " QBQ"),
-        notice("info", "Check the agreement", "Confirm every participant saved the same descriptor. Fees and the final amount appear before signing."),
+        notice("warn", "Check the agreement", "Confirm every participant imported the same descriptor and verified their own signing key. A mistyped key or lost backup can make the deposit permanently inaccessible."),
       ], [cancel(), primary("Review deposit", async () => openReview(await request("fund", {
         descriptor: data.descriptor, amount: amount.value.trim(),
       })), "eye")]);
@@ -194,6 +194,7 @@ export function buildPlans(c, openReview) {
       approve.disabled = true;
       ack.addEventListener("change", () => { approve.disabled = !ack.checked; });
       modal(plan.title, [
+        tag(d.contract_network === "mainnet" ? "Mainnet · real QBQ" : "Devnet · test QBQ"),
         note(d.contract_note),
         section("Pay this address", hashbox(d.address)),
         h("div", { class: "plan-pair" }, section("Payout", qbq(d.amount) + " QBQ"), section("Network fee", qbq(plan.fee) + " QBQ")),
@@ -206,7 +207,7 @@ export function buildPlans(c, openReview) {
     }
 
     function withdraw(data, deposit) {
-      const dest = input("Devnet receiving address", { maxlength: 120 });
+      const dest = input("Receiving address on this network", { maxlength: 120 });
       const psqt = area("Paste a PSQT from the previous signer", 4, 768 * 1024);
       const role = name => data.members.find(m => m.role === name);
       const body = [note(data.rule), section("Deposit · " + qbq(deposit.value) + " QBQ", hashbox(deposit.outpoint))];
@@ -271,11 +272,12 @@ export function buildPlans(c, openReview) {
 
     function mount(s) {
       owner = s.active;
-      if (c.paired || !s.app.devnet) {
+      mode = s.chain.mode;
+      if (c.paired || mode !== "full") {
         root.replaceChildren(panel(t.title, t.icon, note(t.intro), steps(t),
-          c.paired ? notice("info", "Open the desktop wallet", "Contract setup and approvals require an unlocked desktop wallet on devnet.") :
-            notice("info", "Try this on devnet", "The desktop contract tools use devnet test coins. Mainnet transactions are disabled here.",
-              group(button("Switch to Devnet", { on: () => c.switchNetwork("devnet") })))));
+          c.paired ? notice("info", "Open the desktop wallet", "Contract setup and approvals require an unlocked desktop wallet.") :
+            notice("info", "Use Full DNA", "Choose Full DNA and let your local node sync to verify deposits and sign contract payments.",
+              group(button("Open DNA", { on: () => c.go("dna") })))));
         return;
       }
       feed = h("div", { class: "stack", "aria-live": "polite" }, note("Reading contracts…"));
@@ -283,14 +285,15 @@ export function buildPlans(c, openReview) {
       const saved = panel("Saved contracts", "list",
         group(height, button("Refresh", { icon: "refresh", small: true, on: load })), feed);
       root.replaceChildren(
-        h("div", { class: "plan-intro" }, tag("Devnet"), note(t.intro)),
+        h("div", { class: "plan-intro" }, tag(s.app.devnet ? "Devnet · test QBQ" : "Mainnet · real QBQ"), note(t.intro)),
+        ...(s.app.devnet ? [] : [notice("warn", "Mainnet uses real funds", "Practice on devnet first. Check each key and keep a separate descriptor backup. Fees can change. A lost signing quorum can lock funds permanently.")]),
         h("div", { class: "plan-layout" }, builder(),
           h("div", { class: "stack" }, saved,
-            panel("How it works", "info", steps(t), note("Use Full DNA on the same devnet chain for all signatures and deposits.")))));
+            panel("How it works", "info", steps(t), note("Use Full DNA on the same chain for all signatures and deposits.")))));
     }
     function update(s) {
       if (!s?.unlocked) return reset();
-      if (owner !== s.active) { reset(); mount(s); }
+      if (owner !== s.active || mode !== s.chain.mode) { reset(); mount(s); }
       const tip = [s.wallet?.height, s.signing?.outcome?.txid, s.wallet?.balance?.contracts].join("/");
       if (feed && tip !== lastTip) { lastTip = tip; load(); }
     }

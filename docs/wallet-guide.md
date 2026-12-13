@@ -1,6 +1,6 @@
-# QUBIQOIN Wallet 1.2.0
+# QUBIQOIN Wallet 1.2.1
 
-[Release notes](releases/1.2.0.md) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
+[Release notes](releases/1.2.1.md) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
 
 ## Update an existing wallet
 
@@ -24,7 +24,9 @@ If sources are unavailable, check the connection and system clock, then retry. I
 
 Existing installations keep their settings. Switch later under **DNA**. The wallet keeps downloaded blocks when you switch to Light DNA. Choose **Full DNA** to resume local validation.
 
-**Android uses Light DNA.** The native app checks the chain locally and can sign and submit real mainnet QBQ payments. Confirm the backup, sync, then open **Pay** to scan a request or enter a recipient. Check each resolved address, amount, fee and total before approving with the wallet password. After a timeout, sync and check the transaction ID before attempting another payment.
+**Android is a standalone QBQ light wallet.** New wallets use mainnet without a network prompt. Devnet is a testing option under **Settings**. Check the network before sharing an address. The wallet refreshes while it is open and unlocked. The Network screen still shows DNA activity.
+
+Confirm your offline backup, then open **Pay** to scan a request or enter a recipient. Check every resolved address, amount, fee and total. If you enabled a fingerprint or another strong biometric in Settings, you can use it to unlock the wallet and authorize a reviewed payment. Your wallet password remains available. Keep the password and recovery phrase even if you use biometrics. After a timeout, sync and check the transaction ID before attempting another payment.
 
 Both light wallets check proof of work, compact filters and matching block data. The remote node sees your IP, lookups and transactions you submit. It may withhold data, report stale information or give a misleading fee estimate. Inclusion proofs show where an output was created. They cannot prove that it remains unspent. Read the [verification guide](light-wallet.md) before choosing a node.
 
@@ -32,13 +34,15 @@ Mainnet synchronization was tested with read-only requests. Payment tests used i
 
 ## Payment tools
 
+**Pending incoming QBQ is separate from your balance on Android and Windows.** A node may see a transfer before a block includes it. Pending funds are unavailable to spend and can disappear if the transaction is dropped or replaced. Check the amount and confirmations in History before treating an invoice as paid.
+
 Open **Payments** on Windows or **Pay** on Android. Create an expiring request with **Q-Pay**, check the amount received with **Q-Verify** or inspect several recipients in one **Q-Split** review. The ledger shows all recipients together. **Q-Alert** reports activity while the wallet is running. A pending notification can disappear. Check confirmations in History.
 
-The [desktop payment guide](payment-tools.md) explains partial payments, expiry and alerts. [Q-Vault, Q-Inheritance and Q-Escrow](payments-contracts.md) require Full DNA on devnet and separate contract backups.
+The [desktop payment guide](payment-tools.md) explains partial payments, expiry and alerts. [Q-Vault, Q-Inheritance and Q-Escrow](payments-contracts.md) require a synchronized local Full DNA and separate descriptor backups. Mainnet signing also requires a connected peer and a recent verified tip. Practice recovery with test coins before funding. These contracts are separate from the test-only Bitcoin swap protocol.
 
 ## Bitcoin on mainnet
 
-**Android supports receiving and balance lookup only.** Its optional Blockstream lookup sends the Bitcoin address and IP to that provider. The spending instructions below apply to Windows.
+**Recover a Bitcoin address from Android 1.2.0.** Android 1.2.1 has no Bitcoin account screen. The upgrade does not change your recovery phrase or move any funds. Keep the original 24 recovery tokens offline. Restore the same phrase in a verified Windows mainnet wallet, choose **Bitcoin → Add Bitcoin** and compare the full address with your old receiving address. Stop if it differs. You do not need to send BTC from the phone. Never enter recovery words on a website.
 
 Choose **Bitcoin → Add Bitcoin** in a backed-up, unlocked desktop wallet. Compare the address before sharing its QR code. The built-in account derives one fixed native SegWit address from your QUBIQOIN recovery words. Generating an address works offline. Saving the address alone cannot restore the key. Use the same QUBIQOIN phrase in the desktop wallet to restore this account. The derivation is specific to QUBIQOIN. Bitcoin uses conventional signatures, separate from the post-quantum QBQ keys.
 
@@ -48,7 +52,7 @@ Choose **Bitcoin → Add Bitcoin** in a backed-up, unlocked desktop wallet. Comp
 
 **Use Bitcoin Core** opens the separate local RPC wallet. Existing Core funds remain there. Back it up separately. [Bitcoin setup and recovery](https://qubiqoin.org/docs/visual-guides/bitcoin/) covers both modes.
 
-## Exchange on test networks
+## Windows Exchange on test networks
 
 Follow the [step-by-step contract lab](spec/echange-protocol.md). It sets up a separate local Bitcoin Core regtest wallet and includes the exact PowerShell commands. The example uses a private QBQ chain and Bitcoin regtest. Bitcoin Core owns the BTC keys. Back up both wallets, the public terms, descriptor, funding output references and spending transaction IDs. Keep secrets and authentication cookies private.
 
@@ -67,7 +71,7 @@ Follow the [step-by-step contract lab](spec/echange-protocol.md). It sets up a s
 
 **A buyer who misses day 49 can lose the payment.** On day 50 a seller who already collected BTC can recover QBQ if the buyer's claim has yet to confirm. An unconfirmed Bitcoin claim can also leak the secret and later disappear, allowing the buyer to claim QBQ and refund BTC. Neither chain enforces settlement on the other. See the [timing experiment](swap-v2.md).
 
-## Chrome wallet and Talks
+## Chrome wallet and Talks on the web and desktop
 
 Use the [Chrome wallet page](https://qubiqoin.org/chrome/) and verify the separate ZIP checksum. Open `chrome://extensions` and enable Developer mode. Choose **Load unpacked** and select the extracted extension directory containing `manifest.json`. Create a separate QBQ wallet or restore a supported phrase in the verified extension. Back up all 24 word-number pairs offline before funding. The extension signs locally and uses the public API. Only the first receiving address is supported. Use the desktop to recover other addresses. You can also watch a public address or name. This sends that lookup to the public API. For a private local view, choose **Chrome → Create pairing code** on the desktop and use **Link** in the extension within 90 seconds. The local tab has read access for 15 minutes. Revoke it on the desktop or lock the wallet. See the [Chrome guide](https://qubiqoin.org/chrome/).
 

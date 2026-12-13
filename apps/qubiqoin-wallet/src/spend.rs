@@ -937,7 +937,24 @@ pub fn sign_and_send(
     source: &NodeSource,
     mut pending: PendingPlan,
 ) -> (Outcome, Option<PendingPlan>) {
-    if pending.summary["detail"]["contract"] == true
+    // Only the desktop's native policy review supplies a saved contract
+    // address. Other contract flows retain their devnet-only gate.
+    let native = pending.summary["detail"]["contract"] == true
+        && pending.summary["detail"]["contract_address"].is_string();
+    if native {
+        let checked = (|| -> anyhow::Result<()> {
+            anyhow::ensure!(
+                source.mode() == crate::chain::Mode::LocalFullNode,
+                "Use Full DNA for contract payments."
+            );
+            source.refresh_for_spend()?;
+            session.wallet.sync(source)?;
+            crate::plans::check_at_sign(app, session, source, &pending)
+        })();
+        if let Err(e) = checked {
+            return (Outcome::Failed(format!("{e} Nothing was sent.")), None);
+        }
+    } else if pending.summary["detail"]["contract"] == true
         && (!app.devnet() || source.mode() != crate::chain::Mode::LocalFullNode)
     {
         return (
@@ -1037,6 +1054,9 @@ pub fn sign_and_send(
                 )),
                 None,
             );
+        }
+        if native && let Err(e) = crate::plans::check_at_sign(app, session, source, &pending) {
+            return (Outcome::Failed(format!("{e} Nothing was sent.")), None);
         }
         match session
             .wallet

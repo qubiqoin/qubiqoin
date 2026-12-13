@@ -64,6 +64,8 @@ html[data-theme="dark"] .on-dark { display:block; }
 .rail-btn[data-shortcut]::after { content:"↗"; font-size:12px; color:var(--text-tertiary); margin-left:auto; }
 .rail-btn:is([data-tab="talks"],[data-tab="map"],[data-tab="receive"],[data-tab="swap"]):not([aria-current]) .rail-ic { color:var(--jade); }
 .rail-btn:is([data-tab="mining"],[data-tab="console"],[data-tab="security"],[data-tab="qid"]):not([aria-current]) .rail-ic { color:var(--lime); }
+.rail-section[data-section="Payments"] .rail-btn:not([aria-current],:hover) .rail-ic { color:var(--jade); }
+.rail-section[data-section="Contracts"] .rail-btn:not([aria-current],:hover) .rail-ic { color:var(--lime); }
 .card[tabindex="-1"]:focus { outline:2px solid var(--accent); outline-offset:2px; }
 .companion [data-section="Protection"] { display:none; }
 @media(min-width:861px) {

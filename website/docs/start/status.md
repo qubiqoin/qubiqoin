@@ -2,7 +2,7 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-The [wallet handbook]({{doc:wallet-handbook}}) covers the 1.2.0 Windows wallet, its default Full DNA mode, optional Light DNA and payment tools. The [native Android app]({{repo}}/tree/main/integrations/android) signs QBQ payments locally. Its Bitcoin support is limited to receiving and balance lookup. [Exchange]({{com}}/echange/) uses QBQ devnet and Bitcoin regtest only. The [Chrome wallet]({{org}}/chrome/) has a separate release. The project has no independent audit.
+The [wallet handbook]({{doc:wallet-handbook}}) covers the 1.2.1 Windows wallet, its default Full DNA mode, optional Light DNA and payment tools. The [standalone Android app]({{repo}}/tree/main/integrations/android) handles QBQ only and signs on the phone. Windows and Android show pending incoming funds separately. Desktop [Exchange]({{com}}/echange/) uses QBQ devnet and Bitcoin regtest only. The [Chrome wallet]({{org}}/chrome/) has a separate release. The project has no independent audit.
 
 ## Recorded development checks
 

@@ -115,7 +115,7 @@ def check_config(source):
         text = source.read_text(encoding="utf-8")
         end = "# --------------------------------------------------------- update mirror" if source == SOURCE else "# Caching."
         rules += text[text.index("(api_cors) {"):text.index(end)]
-        rules = rules.replace("https://api.qubiqoin.com {", f"http://127.0.0.1:{port} {{")
+        rules = rules.replace("https://api.qubiqoin.com {", f"http://127.0.0.1:{port} {{\n\tbind 127.0.0.1")
         rules = rules.replace("import cloudflare_tls", "").replace("127.0.0.1:40334", f"127.0.0.1:{upstream.server_port}")
         config = Path(tmp) / "Caddyfile"
         config.write_text("{\n admin off\n auto_https off\n}\n" + rules, encoding="utf-8")

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { invoiceStatus, invoiceUri, paymentIndex, paymentRequest, verificationId } from "../ui/payments.js";
+import { incomingActivity, invoiceStatus, invoiceUri, paymentHistory, paymentIndex, paymentRequest, verificationId } from "../ui/payments.js";
 
 const address = "dqbq1qf4x56n2df4x56n2df4x56n2df4x56n2df4x56n2df4x56n2df4xs6x2exk";
 const invoice = {
@@ -63,6 +63,52 @@ test("mempool values never settle invoices and duplicate outpoints cannot double
   assert.equal(confirmed.confirmed, output.value);
   assert.equal(confirmed.state, "Paid");
   assert.equal(status([], []).state, "Awaiting payment");
+});
+
+test("the desktop aggregates each receipt once and verified history replaces it", () => {
+  const second = { ...output, index: 2, value: 8, address: "other" };
+  const separate = { ...output, id: "fe".repeat(32), value: 5 };
+  const pending = incomingActivity(lookup([], [], [output, output, second, separate]));
+  assert.equal(pending.count, 2);
+  assert.equal(pending.total, invoice.amount + 13);
+  assert.equal(pending.rows[0].amount, invoice.amount + 8);
+  const current = incomingActivity(lookup([tx], [output, second], [output, separate]), pending.rows);
+  assert.equal(current.count, 1);
+  assert.equal(current.total, 5);
+  assert.deepEqual(paymentHistory([tx], current.rows).map(r => r.state), ["pending", "confirmed"]);
+});
+
+test("missing, dropped and reorged payments never add to pending unless seen again", () => {
+  const start = incomingActivity(lookup([], [], [output]));
+  for (const coverage of ["unavailable", "partial", "checking"]) {
+    const partial = incomingActivity(lookup([], []), start.rows, coverage);
+    assert.equal(partial.total, 0);
+    assert.equal(partial.rows[0].state, "unknown");
+    assert.equal(partial.coverage, coverage);
+  }
+  const absent = incomingActivity(lookup([], []), start.rows);
+  assert.equal(absent.total, 0);
+  assert.equal(absent.rows[0].state, "absent");
+  const reorged = { ...tx, state: "reorged", confirmations: 0 };
+  const removed = incomingActivity(lookup([reorged], [output]), start.rows);
+  assert.equal(removed.total, 0);
+  assert.deepEqual(paymentHistory([reorged], removed.rows), [reorged]);
+  const returned = incomingActivity(lookup([reorged], [output], [output]), removed.rows);
+  assert.equal(returned.total, output.value);
+  assert.deepEqual(paymentHistory([reorged], returned.rows).map(r => r.state), ["pending"]);
+  assert.equal(status([reorged], [output], [output]).paid, false);
+  assert.equal(incomingActivity(lookup([tx], [output]), returned.rows).rows.length, 0);
+});
+
+test("outgoing, self and unrelated payments are excluded even after reorganization", () => {
+  for (const state of ["pending", "confirmed", "replaced", "reorged", "conflicted"]) {
+    for (const kind of ["internal", "sent"]) {
+      const own = { ...tx, direction: "out", state, kind, confirmations: 0 };
+      const result = incomingActivity(lookup([own], [], [output, { ...output, id: "00".repeat(32), address: "foreign" }]));
+      assert.equal(result.total, 0);
+      assert.equal(result.rows.length, 0);
+    }
+  }
 });
 
 test("only confirmed incoming history for the invoice address counts", () => {

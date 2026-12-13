@@ -26,12 +26,22 @@ class WalletDeviceTest {
         }
     }
     @Test fun roundTrip(){
-        waitFor{a.wallet.has("exists")}
+        waitFor{a.wallet.has("exists") && !a.showIntro}
         check(!a.wallet.optBoolean("exists")) { "Use an empty, temporary emulator." }
+        assertFalse(a.acceptsEndpoint("http://node.example.org"))
+        assertFalse(a.acceptsEndpoint("https://user:pass@node.example.org"))
+        assertFalse(a.acceptsEndpoint("https://node.example.org?apiKey=example"))
+        assertTrue(a.acceptsEndpoint("https://api.qubiqoin.com"))
         val pass=UUID.randomUUID().toString()+"!Mobile7"
-        compose.onNodeWithText("Create wallet").performClick()
-        compose.onNodeWithText("Mainnet").assertIsSelected()
-        if(!useMainnet)compose.onNodeWithText("Devnet").performClick()
+        if(!useMainnet){
+            compose.onNodeWithText("Settings").performScrollTo().performClick()
+            compose.onNodeWithText("Devnet").assertExists()
+            compose.onNode(isToggleable()).performClick()
+            compose.onNodeWithText("Done").performClick()
+        }
+        compose.onNodeWithText("Create wallet").performScrollTo().performClick()
+        compose.onNodeWithText("Devnet").assertDoesNotExist()
+        compose.onNodeWithText("Mainnet").assertDoesNotExist()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput(pass)
         compose.onAllNodes(hasSetTextAction())[1].performTextInput(pass)
         compose.onNodeWithText("Generate recovery phrase").performScrollTo().performClick()
@@ -56,10 +66,15 @@ class WalletDeviceTest {
             check(a.wallet.getString("lightNode").trimEnd('/')=="https://api.qubiqoin.com")
             println("Verified mainnet height "+a.wallet.getLong("height"))
         }
+        if(useMainnet)waitFor{a.watchOk}
+        compose.onNodeWithText("Incoming").assertExists()
+        compose.onNodeWithText("Bitcoin",substring=true).assertDoesNotExist()
         sample("home")
         open("Pay")
         sample("payments")
         open("More")
+        compose.onNodeWithText("Bitcoin",substring=true).assertDoesNotExist()
+        compose.onNodeWithText("Exchange",substring=true).assertDoesNotExist()
         sample("more")
         open("Q-Pay")
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("0.01000001")
@@ -73,7 +88,7 @@ class WalletDeviceTest {
         assertNotEquals(first,Invoice.parse(uri,a.network).address)
         compose.runOnIdle { a.scanned=uri; a.open("Send") }
         compose.onNodeWithText("0.01000001 QBQ").assertExists()
-        for(page in listOf("Wallet","More","Q-ID","Receive","Settings","Q-Verify","Q-Split","Exchange","Quick Swap","Refunds","History","Bitcoin")){
+        for(page in listOf("Wallet","More","Q-ID","Receive","Settings","Q-Verify","Q-Split","History","Network")){
             open(page)
             check(a.ready)
         }

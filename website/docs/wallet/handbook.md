@@ -1,6 +1,6 @@
 # Desktop wallet handbook
 
-The desktop wallet keeps the keys on your computer. See [what changed in 1.2.0]({{repo}}/blob/main/docs/releases/1.2.0.md). The [signed downloads]({{org}}/download/) page identifies the stable build.
+The desktop wallet keeps the keys on your computer. See [what changed in 1.2.1]({{repo}}/blob/main/docs/releases/1.2.1.md). The [signed downloads]({{org}}/download/) page identifies the stable build.
 
 ## Install and back up
 
@@ -16,11 +16,17 @@ On first launch Windows asks how to connect to mainnet. **Full DNA** is selected
 
 The [native Android wallet]({{org}}/wallet/#android) uses light verification. Both clients sign QBQ locally. A light wallet checks proof of work, filters and matching block data. A remote node can see your IP, requested blocks, name lookups and submissions. It can withhold data or show a stale tip. Proof of creation cannot show that an output remains unspent. See [Full and Light DNA]({{repo}}/blob/main/docs/light-wallet.md).
 
+## Android setup and approval
+
+The standalone Android app handles QBQ only. New wallets use mainnet automatically. For testing, choose Devnet in Settings before creating a wallet. Existing wallets keep their network. Keep all 24 recovery tokens offline. Use **Wallet**, **Pay**, **Network** and **More** to navigate. Network shows DNA activity. The new opening screen includes optional welcome and lock sounds.
+
+Under **More → Settings → Biometric security**, enable a supported fingerprint or other strong biometric to unlock. New enrollments also enable **Approve payments**. You can switch this off or enable it for an older enrollment. Check every recipient, amount, fee and total before approving with a fresh biometric prompt or your wallet password. Keep the password available. See [Android privacy]({{org}}/privacy/#android).
+
 ## Home and history
 
 Check which wallet and network are selected. Switch wallets before copying an address or preparing a payment. Wait for the wallet to finish syncing. DNA is what QUBIQOIN Network calls a node. Full mode checks the chain locally. A remote data source gives you a different level of verification.
 
-The available balance excludes funds that cannot be spent yet. Mining rewards must mature. Unconfirmed payments may change before inclusion in a block. Open History to inspect the transaction identifier and confirmations. Follow the public transaction in the [explorer]({{com}}/explorer/) if you are comfortable sending that lookup to the site’s API host.
+While open and unlocked, the Android wallet updates automatically. Both Windows and Android show pending incoming transfers separately from the available balance. A node may miss a payment, and a pending transfer can be replaced or dropped. Mining rewards must mature. Check the transaction ID, amount and confirmations in History. An [explorer]({{com}}/explorer/) lookup sends the transaction ID to the site’s API host.
 
 ## Receive and share a Q-ID
 
@@ -42,7 +48,7 @@ Open **Payments** on Windows or **Pay** on Android. **Q-Pay** creates an invoice
 
 Use **Q-Verify** to compare the requested amount with confirmed payments. **Q-Alert** can report activity before confirmation. A pending transaction can disappear. For several recipients, use **Q-Split** and check each resolved address and amount. All recipients appear in one public transaction.
 
-The [desktop payment guide]({{repo}}/blob/main/docs/payment-tools.md) covers partial payments and expiry. [Q-Vault, Q-Inheritance and Q-Escrow]({{repo}}/blob/main/docs/payments-contracts.md) require desktop Full DNA on devnet. Keep separate backups of contract descriptors.
+The [desktop payment guide]({{repo}}/blob/main/docs/payment-tools.md) covers partial payments and expiry. [Q-Vault, Q-Inheritance and Q-Escrow]({{repo}}/blob/main/docs/payments-contracts.md) require a synchronized local desktop Full DNA on either network. Try the full recovery path on devnet before using real QBQ. Keep separate backups of contract descriptors.
 
 ## Mining and the network map
 
@@ -52,7 +58,7 @@ The [network map]({{com}}/network/) shows country totals when an observer provid
 
 ## Bitcoin
 
-On Android you can receive BTC and look up a balance. The spending controls below are available on Windows.
+**Recovering a Bitcoin address from Android 1.2.0?** Android 1.2.1 removes the Bitcoin screen. It leaves the recovery phrase and funds unchanged. Restore your original 24 QUBIQOIN tokens in a verified Windows mainnet wallet. Open **Bitcoin → Add Bitcoin** and compare the full address with the old receiving address. Stop if they differ. No transfer from the phone is needed. Never enter recovery words on a website.
 
 Choose **Bitcoin → Add Bitcoin** in a backed-up mainnet wallet. Compare the entire address before using the QR code. The built-in account reuses one address. Balance checks and payments share this address and your IP with Blockstream. Review the exact amount, address and fee before approving. The separate Bitcoin Core option requires its own backup. See [Bitcoin and recovery]({{doc:visual-bitcoin}}).
 

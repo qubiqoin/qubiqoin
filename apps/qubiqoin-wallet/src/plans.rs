@@ -1,4 +1,4 @@
-//! Devnet contract workflows. The descriptor and PSQT are wallet-core's
+//! Desktop contract workflows. The descriptor and PSQT are wallet-core's
 //! portable formats. A participant signs one known, unspent output at a
 //! time. Other devices' transactions are rebuilt here before any review.
 use crate::{
@@ -33,7 +33,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-const NET: Network = Network::Devnet;
 const BACKUP: &str = "Back up the full descriptor outside this wallet before continuing.";
 
 // Contract keys come from the receive chain. Keep them out of the default
@@ -182,8 +181,8 @@ impl Contract {
         ensure!(text.len() <= 1200, "The descriptor is too long.");
         let (network, d) = descriptor::parse(text)?;
         ensure!(
-            network == NET && w.network() == NET,
-            "Use a devnet descriptor."
+            network == w.network(),
+            "Use a descriptor for this wallet's network."
         );
         let commitment = d.policy()?.commitment();
         let (kind, rule, members) = match &d {
@@ -295,7 +294,7 @@ impl Contract {
             .map(|(role, k)| {
                 Ok(json!({
                     "role":role, "key":hex::encode(k), "own":self.own == *k,
-                    "address":address_of(NET, &payment_key(*k)?),
+                    "address":address_of(w.network(), &payment_key(*k)?),
                 }))
             })
             .collect::<Result<Vec<_>>>()?;
@@ -320,7 +319,7 @@ impl Contract {
         }).collect::<Result<Vec<_>>>()?;
         Ok(json!({
             "kind":self.kind, "rule":self.rule, "members":members,
-            "address":address_of(NET,&self.commitment), "descriptor":self.descriptor.encode(NET),
+            "address":address_of(w.network(),&self.commitment), "descriptor":self.descriptor.encode(w.network()),
             "backup":record.is_some_and(|r| r.backup_confirmed),
             "funding_blocked":self.check_funding(w).err().map(|e| e.to_string()),
             "renewable":matches!(self.descriptor, Descriptor::Inherit { owner, delay: Delay::Older(_), .. } if owner == self.own),
@@ -353,8 +352,8 @@ impl Contract {
                 },
             ),
             (Descriptor::Multi { .. } | Descriptor::Timelock { .. }, _) => {
-                let address =
-                    Address::decode_for(NET, text).context("Enter a devnet payout address.")?;
+                let address = Address::decode_for(w.network(), text)
+                    .context("Enter a payout address for this network.")?;
                 ensure!(
                     !w.contracts()
                         .iter()
@@ -478,8 +477,12 @@ fn withdrawal(
     let mut other = incoming.map(Psqt::from_base64).transpose()?;
     let rate = if let Some(p) = &mut other {
         ensure!(
-            p.domain == w.domain() && p.tx.inputs == [point] && p.tx.outputs.len() == 1,
-            "The PSQT must spend only this deposit on devnet and have one payout."
+            p.domain == w.domain()
+                && p.tx.inputs == [point]
+                && p.inputs.len() == 1
+                && p.tx.outputs.len() == 1
+                && p.outputs.len() == 1,
+            "The PSQT must spend only this deposit on this network and have one payout."
         );
         let entry = &mut p.inputs[0];
         ensure!(
@@ -577,28 +580,139 @@ fn sign_partial(
     Ok(plan.psqt.to_base64())
 }
 
-fn prepare(
-    session: &mut Session,
-    source: Option<&NodeSource>,
-) -> Result<(NodeSource, FeeEstimate)> {
-    let source = source.context("Start Full DNA on devnet first.")?;
+// The local node can be fully caught up with zero peers and only genesis.
+// Require a connected current tip as well as the wallet's own verified scan.
+fn mainnet_ready(info: &Value, height: u64, hash: &Hash32, timestamp: u64, now: u64) -> bool {
+    info["network"] == Network::Mainnet.as_str()
+        && info["synced"] == true
+        && info["peers"].as_u64().is_some_and(|n| n > 0)
+        && height > 0
+        && info["height"] == height
+        && info["tip"] == hex::encode(hash)
+        && now.saturating_sub(timestamp) <= 30 * qubiqoin_core::difficulty::TARGET_SPACING
+        && timestamp <= now.saturating_add(qubiqoin_core::params::MAX_FUTURE_DRIFT)
+}
+
+fn check_node(w: &Wallet, source: &NodeSource) -> Result<()> {
     ensure!(
         source.mode() == Mode::LocalFullNode,
-        "Use Full DNA to verify these devnet transactions."
+        "Contract payments require Full DNA."
     );
-    source.refresh()?;
-    session.wallet.sync(source)?;
     let tip = source.tip()?;
     ensure!(
-        session
-            .wallet
-            .state()
+        w.state()
             .scan
             .recent
             .last()
             .is_some_and(|r| r.height == tip.height && r.hash == tip.hash),
         "Your chain changed. Sync and try again."
     );
+    if w.network() == Network::Mainnet {
+        let header = source
+            .header(tip.height)?
+            .context("Missing verified mainnet header.")?;
+        ensure!(
+            mainnet_ready(
+                &source.info()?,
+                tip.height,
+                &tip.hash,
+                header.timestamp,
+                qubiqoin_core::now()
+            ),
+            "Use a connected and synced Full DNA node. Check your clock and try again."
+        );
+    }
+    Ok(())
+}
+
+// Run immediately before signing and after the final rescan. In particular,
+// a deposit into a vault whose lock opened during signing must be reviewed
+// again even though the transaction itself would still pass consensus.
+pub(crate) fn check_at_sign(
+    app: &App,
+    session: &Session,
+    source: &NodeSource,
+    pending: &PendingPlan,
+) -> Result<()> {
+    signing_wallet(app, session)?;
+    check_node(&session.wallet, source)?;
+    check_review(session, source, pending)
+}
+
+fn check_review(session: &Session, source: &dyn ChainSource, pending: &PendingPlan) -> Result<()> {
+    let w = &session.wallet;
+    let d = &pending.summary["detail"];
+    let plan = &pending.plan;
+    ensure!(
+        d["contract_wallet"] == session.id
+            && d["contract_network"] == w.network().as_str()
+            && plan.psqt.domain == w.domain(),
+        "The wallet or network changed. Review again."
+    );
+    let address = Address::decode_for(
+        w.network(),
+        d["contract_address"]
+            .as_str()
+            .context("Missing contract address.")?,
+    )?;
+    let c = Contract::parse(w, &w.export_descriptor(&address.commitment)?)?;
+    c.saved(w)?;
+    let out = plan
+        .psqt
+        .tx
+        .outputs
+        .first()
+        .context("Missing contract payment.")?;
+    let to = out.commitment().context("Missing contract destination.")?;
+    ensure!(
+        d["address"] == address_of(w.network(), to)
+            && d["amount"] == out.value()
+            && plan.fee <= w.settings().fee_ceiling,
+        "Check the payment and fee ceiling again."
+    );
+    let rates = source.fee_estimate()?;
+    ensure!(
+        rates.min_relay > 0
+            && rates.next >= rates.min_relay
+            && plan.fee >= fee_for(plan.size, rates.min_relay),
+        "The relay fee changed. Review again."
+    );
+    if d["required"].is_null() {
+        c.check_funding(w)?;
+        ensure!(*to == c.commitment, "The deposit address changed.");
+    } else {
+        let [point] = plan.psqt.tx.inputs.as_slice() else {
+            bail!("Select one confirmed deposit.")
+        };
+        let path = verify_output(w, source, &c, point)?;
+        ensure!(
+            d["required"] == path.required
+                && plan.psqt.inputs[0].branch == path.branch
+                && plan.psqt.tx.outputs.len() == 1,
+            "The spending rule changed."
+        );
+    }
+    if *to == c.commitment {
+        ensure!(
+            out.value() >= minimum_deposit(w, &c, rates.next)?,
+            "The fee changed. Review the minimum deposit again."
+        );
+    }
+    Ok(())
+}
+
+fn prepare(
+    session: &mut Session,
+    source: Option<&NodeSource>,
+) -> Result<(NodeSource, FeeEstimate)> {
+    let source = source.context("Start Full DNA first.")?;
+    ensure!(
+        source.mode() == Mode::LocalFullNode,
+        "Use Full DNA to verify contract transactions."
+    );
+    source.refresh()?;
+    session.wallet.sync(source)?;
+    check_node(&session.wallet, source)?;
     spend::prepare(session, source);
     let rates = source.fee_estimate()?;
     ensure!(
@@ -618,7 +732,10 @@ fn review(
     required: Option<u8>,
 ) -> Result<Value> {
     let out = &plan.psqt.tx.outputs[0];
-    let address = address_of(NET, out.commitment().context("Missing payment address.")?);
+    let address = address_of(
+        session.wallet.network(),
+        out.commitment().context("Missing payment address.")?,
+    );
     let value = out.value();
     let check = session
         .wallet
@@ -645,6 +762,9 @@ fn review(
         json!({
             "address":address,"amount":value,"total":value + plan.fee, "contract":true,
             "contract_note":note, "previous":previous, "required":required,
+            "contract_address":address_of(session.wallet.network(), &c.commitment),
+            "contract_network":session.wallet.network().as_str(),
+            "contract_wallet":session.id,
         }),
         &check.warnings,
     );
@@ -670,7 +790,7 @@ fn review(
             id,
             wallet: session.id.clone(),
             created: Instant::now(),
-            descriptor: c.descriptor.encode(NET),
+            descriptor: c.descriptor.encode(session.wallet.network()),
             plan,
         });
     } else {
@@ -689,10 +809,12 @@ fn review(
     Ok(summary)
 }
 
-fn devnet(app: &App, session: &Session) -> Result<()> {
+fn signing_wallet(app: &App, session: &Session) -> Result<()> {
     ensure!(
-        app.devnet() && session.wallet.network() == NET,
-        "Contracts are available on devnet only."
+        app.launched
+            && app.network == session.wallet.network()
+            && matches!(app.network, Network::Devnet | Network::Mainnet),
+        "Open a wallet on the active network."
     );
     ensure!(
         !session.wallet.is_locked() && !session.wallet.is_watch_only(),
@@ -707,7 +829,7 @@ fn process(
     source: Option<&NodeSource>,
     action: Action,
 ) -> Result<Value> {
-    devnet(app, session)?;
+    signing_wallet(app, session)?;
     ensure!(
         !app.signing.is_active(),
         "Finish the current transaction first."
@@ -716,14 +838,14 @@ fn process(
     match action {
         Action::Key {} => {
             let key = w.new_contract_key()?;
-            let address = address_of(NET, &payment_key(key.key_id)?);
+            let address = address_of(w.network(), &payment_key(key.key_id)?);
             w.set_label(&reservation(&address), "reserved");
-            w.set_label(&address, "Devnet contract key");
+            w.set_label(&address, "Contract key");
             w.save()?;
             Ok(json!({"key":hex::encode(key.key_id), "path":key.path.to_string()}))
         }
         Action::Preview { template } => {
-            let c = Contract::parse(w, &template.build()?.encode(NET))?;
+            let c = Contract::parse(w, &template.build()?.encode(w.network()))?;
             c.check_funding(w)?;
             c.details(w)
         }
@@ -834,7 +956,7 @@ pub(crate) async fn handle(
 
 pub(crate) async fn list(State(app): State<Arc<App>>) -> Response {
     with_wallet(&app, false, |app, session, _| {
-        devnet(app, session).map_err(bad)?;
+        signing_wallet(app, session).map_err(bad)?;
         let w = &session.wallet;
         let contracts = w
             .contracts()

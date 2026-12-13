@@ -21,8 +21,22 @@ import org.json.JSONObject
     var password by remember {mutableStateOf("")}
     var repeat by remember {mutableStateOf("")}
     var phrase by remember {mutableStateOf("")}
-    var main by remember {mutableStateOf(true)}
-    if(!exists&&!create&&!restore){
+    val main=a.setupNetwork=="mainnet"
+    if(!exists && a.page=="Settings"){
+        var dev by remember {mutableStateOf(!main)}
+        Title("Settings")
+        Panel{
+            Head("Advanced")
+            SwitchLine("Devnet",dev){
+                dev=it
+                a.prefs.edit().putBoolean("devnet",it).apply()
+            }
+            if(dev)Warn("Test coins only. This setting applies to the next wallet you create or restore.")
+            else Hint("Mainnet is active. You can use the wallet without a local node.")
+            Hint("A wallet keeps its original network. Check the network before restoring an existing backup.")
+            Action("Done"){a.open("Wallet")}
+        }
+    }else if(!exists&&!create&&!restore){
         Hero("QUBIQOIN   /   MOBILE","Your keys.\nYour payments.","Post-quantum money. Built on qubits.")
         Panel {
             Head("A wallet on this device")
@@ -31,32 +45,29 @@ import org.json.JSONObject
             Action("Restore wallet",false){a.open("Restore")}
         }
         Panel {
-            Tag("MAINNET   /   LIGHT WALLET")
+            Tag(if(main)"MAINNET   /   LIGHT WALLET" else "TEST NETWORK")
+            if(!main)Warn("Test network enabled in Settings. Use test coins only.")
             Hint("Connect to the QUBIQOIN node automatically. This phone checks the chain headers and signs payments locally. No full node download.")
-            Hint("The node sees your IP and requests. It can withhold updates. This release has not been independently audited.")
+            Hint("The node sees your IP and sync requests. Approved payments are public. Read Privacy for details. This release has not been independently audited.")
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+            Action("Settings",false){a.open("Settings")}
+            Action("Privacy",false){a.browse("https://qubiqoin.org/privacy/#android")}
         }
     }else if(exists){
         Hero("WALLET   /   LOCKED","Welcome back","Your encrypted wallet is stored on this device.")
         Panel{
+            if(a.linked)Action("Unlock with biometrics"){a.promptUnlock()}
             Entry("Wallet password",password,true){password=it}
-            Action("Unlock",enabled=password.isNotEmpty()){
+            Action("Unlock",primary=!a.linked,enabled=password.isNotEmpty()){
                 a.engine("unlock",json("password" to password));password=""
             }
-            if(a.linked)Action("Use biometrics",false){
-                a.bio.authenticate(null,{a.engine("unlock",json("password" to it))},{a.notice=it})
-            }
+
         }
     }else{
         Title(if(create)"Create a wallet" else "Restore your wallet")
-        Panel{
-            Head("Network")
-            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                FilterChip(main,{main=true},{Text("Mainnet")})
-                FilterChip(!main,{main=false},{Text("Devnet")})
-            }
-            if(main)Hint("Real QBQ · Light mode. Your wallet connects automatically after backup. Check the network before restoring a phrase.")
-            else Hint("Devnet coins have no value. Connect your own devnet node to test payments.")
-        }
+        if(!main)Warn("Test network enabled in Settings. Only test coins can be used here.")
+        else Hint("Mainnet · Your phone signs payments locally.")
         Panel{
             if(restore)Entry("Recovery phrase",phrase,true,lines=3){phrase=it}
             Entry("New password",password,true){password=it}
@@ -121,38 +132,63 @@ import org.json.JSONObject
 @Composable fun Home(a:MainActivity){
     val w=a.wallet
     val height=w.optLong("height",-1)
-    Hero("AVAILABLE   /   "+a.network.uppercase(),if(height<0)"Not synced" else w.optString("available")+" QBQ",
-        when {
-            height<0 && a.mainnet -> "Light wallet · Checking the network for your balance."
-            height<0 -> "Sync your node to check the spendable balance."
-            a.mainnet && a.lastSync==0L -> "Saved balance at block $height · Check sync status"
-            else -> "Verified through block "+height
-        })
+    val incoming=w.incoming()
+    val freshness=when {
+        a.networkIssue -> "Connection interrupted · Retrying automatically"
+        height<0 -> if(a.currentNode.isBlank())"Set your node in Settings" else "Checking the network…"
+        a.lastSync==0L -> "Saved balance at block $height · Updating…"
+        else -> "Verified through block $height"
+    }
+    Hero("AVAILABLE   /   "+a.network.uppercase(),if(height<0)"— QBQ" else w.optString("available")+" QBQ", freshness)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
         Box(Modifier.weight(1f)){Action("Receive"){a.open("Receive")}}
         Box(Modifier.weight(1f)){Action("Send"){a.open("Send")}}
     }
-    Panel{
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            Head("Portfolio");Spacer(Modifier.weight(1f)); Action("Sync",false){a.engine("sync")}
-        }
-        MenuItem("QUBIQOIN  ·  QBQ",if(height<0)if(a.mainnet)"Waiting for verified chain data" else "Connect a node to see your balance" else w.optString("total")+" total · "+w.optString("pending")+" pending"){a.open("Receive")}
-        HorizontalDivider(color=Border)
-        MenuItem("Bitcoin  ·  BTC",if(w.optString("btcAddress").isEmpty())"Available with a mainnet wallet" else "Receive and check balance"){a.open("Bitcoin")}
-    }
     Panel {
-        MenuItem("Q-Pay","Create a payment request"){a.open("Q-Pay")}
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            Head("Incoming");Spacer(Modifier.weight(1f))
+            Tag(when{
+                !a.watchOk && a.networkIssue -> "OFFLINE"
+                !a.watchOk -> "CHECKING"
+                !w.optBoolean("poolComplete") -> "PARTIAL"
+                incoming.isEmpty() -> "LIVE"
+                else -> "PENDING"
+            })
+        }
+        if(incoming.isNotEmpty()){
+            Text("+"+w.optString("incomingTotal")+" QBQ",color=Accent,fontWeight=display,fontSize=25.sp)
+            Hint(if(a.watchOk)"Waiting for confirmation. These funds are not available to spend."
+                 else "Last seen before disconnect. Reconnecting to check confirmation.")
+            MenuItem("View payments",incoming.size.toString()+" incoming"){a.open("History")}
+        }else Hint(when{
+            !a.watchOk -> if(a.currentNode.isBlank())"Enter a node in Settings." else "Looking for incoming transfers…"
+            !w.optBoolean("poolComplete") -> "Checking more pending transactions…"
+            else -> "No incoming payments waiting for confirmation."
+        })
+    }
+    if(!a.linked && !a.hintDismissed)Panel{
+        Head("Use biometrics")
+        Hint("Unlock and confirm each payment with a fingerprint or another strong biometric.")
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Action("Set up",false){a.open("Settings")}
+            TextButton(onClick={a.dismissHint()}){Text("Later")}
+        }
+    }
+    Panel{
+        MenuItem("History","Payments and confirmations"){a.open("History")}
+        HorizontalDivider(color=Border)
+        MenuItem("Q-Pay","Create a QR payment request"){a.open("Q-Pay")}
         HorizontalDivider(color=Border)
         MenuItem("Q-ID","Save a shareable address card"){a.open("Q-ID")}
-        HorizontalDivider(color=Border)
-        MenuItem("History","Review payments and confirmations"){a.open("History")}
     }
-    if(a.mainnet)Panel{
-        MenuItem("Light wallet", (if(a.node.isBlank())"Automatic" else "Custom") + " · " +
-            runCatching{java.net.URI(a.currentNode).host}.getOrDefault("HTTPS")){a.open("Settings")}
-        Hint("Only your phone signs payments. The full chain stays on the network.")
+    Panel{
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            Head("Balance");Spacer(Modifier.weight(1f)); Action("Sync",false){a.engine("sync")}
+        }
+        Hint(if(height<0)"Waiting for chain data" else w.optString("total")+" QBQ total · "+w.optString("pending")+" unconfirmed")
+        MenuItem("Light wallet",if(a.mainnet && a.node.isBlank())"Automatic · api.qubiqoin.com" else a.currentNode.ifBlank{"Choose a node"}){a.open("Settings")}
+        if(!a.mainnet)Warn("Test coins have no monetary value.")
     }
-    else Hint("Devnet · Test coins have no monetary value.")
 }
 @Composable fun PayHub(a:MainActivity){
     Hero("Q-PAY   /   REQUESTS","Scan to pay","Check the network, amount and destination before signing.")
@@ -167,24 +203,29 @@ import org.json.JSONObject
 }
 @Composable fun More(a:MainActivity){
     Panel{
-        for((id,text) in listOf("Q-ID" to "Look up a name or share your card","Bitcoin" to "View the linked Bitcoin account",
-            "Exchange" to "Check public test contract terms","Quick Swap" to "Compare imported test offers",
-            "Refunds" to "Follow claim and refund deadlines")) MenuItem(id,text){a.open(id)}
+        MenuItem("Settings","Biometric security, sounds and appearance"){a.open("Settings")}
+        MenuItem("Q-ID","Look up a name or share your card"){a.open("Q-ID")}
+        MenuItem("Q-Alert","Incoming, confirmed and address alerts"){a.open("Settings")}
+        MenuItem("History","Transfers and confirmations"){a.open("History")}
     }
     Panel{
-        MenuItem("Network","Live mainnet globe and node counts"){a.open("Network")}
-        MenuItem("Q-Alert","Payment, address and network alerts"){a.open("Settings")}
-        MenuItem("Settings","Node, biometrics, sounds and appearance"){a.open("Settings")}
-        MenuItem("Guides","Opens qubiqoin.org and locks this wallet"){a.browse("https://qubiqoin.org/docs/")}
+        MenuItem("DNA network","Live nodes and countries"){a.open("Network")}
+        MenuItem("Privacy","Read the mobile privacy notice in your browser"){a.browse("https://qubiqoin.org/privacy/#android")}
     }
 }
 @Composable fun History(a:MainActivity){
-    val rows=a.wallet.optJSONArray("history").objects()
-    if(rows.isEmpty())Panel{Hint("No recent transactions in your synced history.");Action("Sync wallet"){a.engine("sync")}}
+    val rows=a.wallet.timeline()
+    if(rows.isEmpty())Panel{Hint("No recent transactions in your wallet.");Action("Sync wallet"){a.engine("sync")}}
     for(row in rows)Panel{
-        Tag(row.optString("status").uppercase())
-        Head(row.optString("amount")+" QBQ")
-        Hint(row.optString("kind")+" · "+if(row.optLong("height")<0)"Waiting for a block" else "Block "+row.optLong("height"))
+        val incoming=row.optString("kind")=="received"
+        val waiting=row.optLong("height",-1)<0
+        Tag(when{
+            incoming && waiting -> if(a.watchOk)"INCOMING   /   PENDING" else "INCOMING   /   CHECKING"
+            incoming -> "RECEIVED   /   CONFIRMED"
+            else ->row.optString("status").uppercase()
+        })
+        Head((if(incoming)"+" else "")+row.optString("amount")+" QBQ")
+        Hint(if(waiting)"Waiting for a block" else "Block "+row.optLong("height"))
         Address(row.optString("txid"))
         Action("Copy transaction ID",false){a.copyPublic(row.optString("txid"))}
     }
@@ -199,6 +240,24 @@ import org.json.JSONObject
         a.alerts=granted;a.prefs.edit().putBoolean("alerts",granted).apply()
     }
     Panel{
+        Head("Biometric security")
+        if(a.linked){
+            Tag("UNLOCK ENABLED")
+            SwitchLine("Approve payments",a.payBiometric){a.togglePaymentAuth(it)}
+            Hint("Each transfer requires a separate check after you review it. You can still use your wallet password.")
+            Action("Remove biometrics",false){
+                a.bio.forget();a.linked=false;a.payBiometric=false
+                a.notice="Biometrics removed."
+            }
+        }else {
+            Hint("Enable biometric unlock and payment approval on this phone. Strong biometrics enrolled on this device can authorize payments. Keep your password for recovery.")
+            Entry("Wallet password",password,true){password=it}
+            Action("Set up biometrics",enabled=password.isNotBlank()){
+                val pass=password;password="";a.enroll(pass)
+            }
+        }
+    }
+    Panel{
         Head(if(a.mainnet)"Light connection" else "Devnet connection")
         if(a.mainnet){
             Tag(if(a.node.isBlank())"AUTOMATIC" else "CUSTOM NODE")
@@ -206,21 +265,19 @@ import org.json.JSONObject
             Hint("Your phone checks headers and proofs. The node can see your IP and requests and may omit data. Choose a different HTTPS node here if needed.")
         }
         Entry(if(a.mainnet)"Custom HTTPS node (optional)" else "Node URL",endpoint){endpoint=it}
-        if(!a.mainnet)Hint("Use an isolated node. Android Emulator reaches the host at http://10.0.2.2:42334.")
+        if(!a.mainnet)Hint("Use an isolated devnet node with HTTPS. Keep credentials out of the URL.")
         if(a.mainnet && (endpoint.isNotBlank() || a.node.isNotBlank()))Action("Use automatic connection",false){
             endpoint="";a.saveEndpoint("")
         }
         Action("Save and sync"){
             if(a.mainnet && endpoint.isBlank()){a.saveEndpoint("");return@Action}
-            val u=runCatching{java.net.URI(endpoint.trim())}.getOrNull()
-            if(u?.host==null||u.userInfo!=null||u.rawQuery!=null||u.fragment!=null||
-                !(u.scheme=="https"||(u.scheme=="http"&&a.network=="devnet")))a.notice="Use a valid node URL without credentials."
+            if(endpoint.isBlank())a.notice="Enter the HTTPS address of your devnet node."
             else a.saveEndpoint(endpoint.trim().trimEnd('/'))
         }
     }
     Panel {
         Head("Q-Alert")
-        Hint("Notify on wallet sync, new receiving addresses and network height changes while the app is open.")
+        Hint("Get alerts for incoming payments, confirmations and new receiving addresses while the wallet is open. Notifications can appear on the lock screen.")
         SwitchLine("Notifications",a.alerts){
             if(it&&Build.VERSION.SDK_INT>=33)notification.launch(Manifest.permission.POST_NOTIFICATIONS)
             else{a.alerts=it;a.prefs.edit().putBoolean("alerts",it).apply()}
@@ -228,19 +285,11 @@ import org.json.JSONObject
         SwitchLine("Dark theme",a.dark){a.theme()}
         SwitchLine("Interface sounds",a.sounds){a.sounds=it;a.prefs.edit().putBoolean("sounds",it).apply();a.beep(1)}
     }
-    Panel{
-        Head("Biometric unlock")
-        Hint("Use a supported strong biometric on this device. Sending still requires your password.")
-        if(a.linked) Action("Remove biometric unlock",false){a.bio.forget();a.linked=false}
-        else {
-            Entry("Wallet password",password,true){password=it}
-            Action("Set up biometrics",enabled=password.isNotBlank()){
-                val pass=password;password=""
-                a.engine("authenticate",json("password" to pass)){
-                    a.bio.authenticate(pass,{a.linked=true;a.notice="Biometric unlock enabled."},{a.notice=it})
-                }
-            }
-        }
-        Hint("QUBIQOIN Mobile · 1.2.0 · Light wallet")
+    Panel {
+        Head("Advanced")
+        Hint(if(a.mainnet)"Mainnet · Devnet is available in Settings before creating a separate test wallet."
+             else "Devnet · This test wallet is separate from mainnet.")
+        Hint("QUBIQOIN Mobile · 1.2.1")
+        Action("Privacy",false){a.browse("https://qubiqoin.org/privacy/#android")}
     }
 }

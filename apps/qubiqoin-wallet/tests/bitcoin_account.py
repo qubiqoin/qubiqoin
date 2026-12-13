@@ -65,6 +65,14 @@ def check():
                     errors = []
                     page.on("pageerror", lambda error: errors.append(error))
                     page.goto(wallet.page_url)
+                    page.locator('[data-tab="echange"]').click(timeout=30000)
+                    for tab in ("swap", "publish", "swaps", "trades", "refunds"):
+                        expect(page.locator(f'[data-tab="{tab}"]')).to_have_count(0)
+                    exchange = page.locator("#view-echange")
+                    expect(exchange).to_contain_text("Trading is disabled on Mainnet")
+                    expect(exchange.get_by_text("49-day QBQ lock")).to_be_hidden()
+                    exchange.locator("summary").click()
+                    expect(exchange.get_by_text("49-day QBQ lock")).to_be_visible()
                     page.locator('[data-tab="bitcoin"]').click(timeout=30000)
                     box = page.locator("#view-bitcoin")
                     expect(box).to_contain_text("Built-in account")

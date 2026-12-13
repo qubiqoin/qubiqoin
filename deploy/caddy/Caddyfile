@@ -85,9 +85,22 @@
 
 	handle_errors {
 		import security_headers
+		# A missing versioned file must not inherit its successful response's
+		# immutable lifetime. Proxy errors must not fall through to HTML.
+		header Cache-Control "no-store"
+		@talks_error path /api/talks/*
+		handle @talks_error {
+			header Content-Type "application/json"
+			respond `{"error":"Talks could not process this request."}` {err.status_code}
+		}
 		@notfound expression {err.status_code} == 404
-		rewrite @notfound /404.html
-		file_server
+		handle @notfound {
+			rewrite * /404.html
+			file_server
+		}
+		handle {
+			respond "{err.status_code} {err.status_text}" {err.status_code}
+		}
 	}
 }
 
@@ -98,6 +111,12 @@ https://qubiqoin.com {
 	# and path. As for the node API, only the authenticated Cloudflare edge
 	# reaches this listener, and the visitor cannot supply X-Real-IP.
 	handle /api/talks/* {
+		# Replace any static cache lifetime or upstream default, even for
+		# URLs ending in a slash or a file extension.
+		header {
+			Cache-Control "no-store"
+			defer
+		}
 		request_body {
 			max_size 8KiB
 		}
@@ -111,6 +130,7 @@ https://qubiqoin.com {
 
 https://www.qubiqoin.com {
 	import cloudflare_tls
+	import security_headers
 	redir https://qubiqoin.com{uri} permanent
 }
 
@@ -122,6 +142,7 @@ https://qubiqoin.org {
 
 https://www.qubiqoin.org {
 	import cloudflare_tls
+	import security_headers
 	redir https://qubiqoin.org{uri} permanent
 }
 

@@ -63,11 +63,9 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
 }
 @Composable fun Receive(a:MainActivity,page:String){
     val w=a.wallet
-    val btc=page=="Bitcoin"
-    val address=w.optString(if(btc)"btcAddress" else "address")
+    val address=w.optString("address")
     var query by remember {mutableStateOf("")}
     var match by remember(address){mutableStateOf("")}
-    var balance by remember{mutableStateOf("")}
     fun export(){
         if(Build.VERSION.SDK_INT<29){
             a.notice="Image export requires Android 10 or later. You can copy the public address."
@@ -89,9 +87,6 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
         }.onSuccess {a.notice="Public receiving card saved in Pictures."}
             .onFailure {runCatching{resolver.delete(uri,null,null)};a.notice="Could not save the card."}
     }
-    if(btc&&address.isBlank()){
-        Panel{Head("Bitcoin mainnet");Hint("This is a QBQ devnet wallet. Bitcoin receiving addresses are derived for backed-up mainnet wallets only. Regtest swaps use the desktop.")};return
-    }
     if(page=="Q-ID"){
         Panel{
             Entry("Your name.q (optional)",query){query=it;match=""}
@@ -105,7 +100,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
         }
     }
     Panel{
-        Tag(if(btc)"BITCOIN   ·   MAINNET" else a.network.uppercase()+"   ·   QBQ")
+        Tag(a.network.uppercase()+"   ·   QBQ")
         if(match.isNotEmpty()) Head(match)
         Code(address)
         Address(address)
@@ -114,17 +109,6 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
         if(page=="Q-ID"){
             Hint("The QR code holds your public address only. Sharing reveals this address. Names may change.")
             Action("Save PNG card",false){export()}
-        }
-    }
-    if(btc)Panel{
-        if(balance.isNotEmpty())Head(balance)
-        Hint("The same receiving address is reused. A balance check sends your public address and IP to Blockstream. This is a provider report. Spending is disabled in this build.")
-        Action("Check via Blockstream",false){
-            a.task("Checking Bitcoin",{remote("https://blockstream.info/api/address/$address")}){
-                check(it.getString("address")==address)
-                val stats=it.getJSONObject("chain_stats")
-                balance=coins(stats.getLong("funded_txo_sum")-stats.getLong("spent_txo_sum"))+" BTC confirmed"
-            }
         }
     }
 }
@@ -137,7 +121,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
     var saved by remember {mutableStateOf(a.prefs.getString(key,"").orEmpty())}
     val invoices=remember(saved){saved.lines().mapNotNull { runCatching{Invoice.parse(it,a.network,false)}.getOrNull() }}
     var shown by remember{mutableStateOf<Invoice?>(null)}
-    val history=a.wallet.optJSONArray("history").objects()
+    val history=a.wallet.timeline()
     if(a.page=="Q-Pay")Panel{
         Entry("Request amount · QBQ",amount,decimal=true){amount=it}
         Entry("Label (optional)",label){label=it.take(40)}
@@ -171,16 +155,21 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
                 val match=invoices.firstOrNull {it==runCatching{Invoice.parse(raw,a.network,false)}.getOrNull()}
                 if(match==null)a.notice="Unknown invoice on this device." else shown=match
             }else{
+                if(!Regex("[a-fA-F0-9]{64}").matches(raw)){a.notice="Enter a transaction ID of 64 hexadecimal characters.";return@Action}
+                pasted=raw
                 val tx=history.firstOrNull { it.optString("txid").equals(raw,true) }
                 a.notice=when{
                     tx==null->"No match in recent wallet history."
-                    tx.optString("status")!="confirmed"->"Seen only. No confirmation."
+                    tx.optString("status")!="confirmed" || tx.optLong("height",-1) !in 0..a.wallet.optLong("height",-1)->"Seen only. No confirmation."
+                    tx.optString("kind")!="received"->"This is not a confirmed incoming payment. Check your history."
                     tx.optJSONArray("outputs").objects().isEmpty()->"Known transaction. No retained payment output to this wallet."
                     else->"Confirmed at block "+tx.getLong("height")+". Match the exact address and amount below."
                 }
             }
         }
         if(pasted.length==64)history.firstOrNull{it.optString("txid").equals(pasted,true)}
+            ?.takeIf { it.optString("kind")=="received" && it.optString("status")=="confirmed" &&
+                it.optLong("height",-1) in 0..a.wallet.optLong("height",-1) }
             ?.optJSONArray("outputs").objects().forEach{Head(it.getString("amount")+" QBQ");Address(it.getString("address"))}
         Action("Sync wallet",false){a.engine("sync")}
     }
@@ -313,13 +302,24 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
         val w=r.getJSONArray("warnings")
         for(i in 0 until w.length())Warn(w.getString(i))
         if(a.mainnet) {
-            Warn("Once confirmed, this payment cannot be reversed by the wallet.")
+            Warn("Approval sends this signed payment to your node. Addresses and amounts are public. A confirmed payment cannot be reversed by the wallet.")
             SwitchLine("I checked the addresses, amounts and fee",approved){approved=it}
         }
-        Entry("Confirm with password",password,true){password=it}
-        Action("Sign and send",enabled=password.isNotEmpty() && (approved || !a.mainnet)){
-            if(a.invoiceExpiry!=0L&&a.invoiceExpiry<=now()){a.notice="Invoice expired.";return@Action}
-            a.engine("send",json("reviewId" to r.getString("reviewId"),"password" to password));password=""
+        val allowed=approved || !a.mainnet
+        var fallback by remember(r.optString("reviewId")) {mutableStateOf(false)}
+        if(a.payBiometric && !fallback){
+            Action("Approve with biometrics",enabled=allowed){
+                if(a.invoiceExpiry!=0L&&a.invoiceExpiry<=now()){a.notice="Invoice expired.";return@Action}
+                a.authorizePayment()
+            }
+            Action("Use wallet password",false){fallback=true}
+        }else{
+            Entry("Confirm with password",password,true){password=it}
+            Action("Sign and send",enabled=password.isNotEmpty() && allowed){
+                if(a.invoiceExpiry!=0L&&a.invoiceExpiry<=now()){a.notice="Invoice expired.";return@Action}
+                a.engine("send",json("reviewId" to r.getString("reviewId"),"password" to password));password=""
+            }
+            if(a.payBiometric)Action("Use biometrics",false){password="";fallback=false}
         }
         Action("Cancel",false){a.open("Pay")}
     }

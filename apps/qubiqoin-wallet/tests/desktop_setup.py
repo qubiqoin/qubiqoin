@@ -42,6 +42,7 @@ def run():
                     picker = page.locator("#dnaSetup")
                     if first_run:
                         expect(picker).to_be_visible()
+                        expect(picker).not_to_contain_text("Devnet")
                         expect(page.locator("#setupFull")).to_have_attribute("aria-pressed", "true")
                         expect(page.locator("#setupInbound")).to_be_checked()
                         expect(page.locator("#setupUpnp")).not_to_be_checked()
@@ -68,6 +69,7 @@ def run():
                         page.fill("#setupNode", local)
                         page.click("#setupConnect")
                     expect(page.locator("#chooseCreate")).to_be_visible(timeout=12000)
+                    expect(page.locator("#onboard")).not_to_contain_text("Devnet")
                     expect(picker).not_to_be_visible()
                     state, _ = wallet.wait("offline light node", lambda s: s["chain"]["stage"] == "failed", 15)
                     assert state["settings"]["dna_mode"] == "light"

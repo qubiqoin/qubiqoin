@@ -13,6 +13,24 @@ class PaymentTest {
             uri.replace("0.01000001","1e8"),uri.replace("dqbq","qbq"),uri.replace("Order","%0A"),uri+"&amount=2",
             uri.replace(invoice.expires.toString(),"1"))) assertTrue(runCatching{Invoice.parse(bad,"devnet")}.isFailure)
     }
+    @Test fun pendingIsNeverProofOfPayment(){
+        val output=json("address" to address,"index" to 1,"amount" to coins(invoice.amount))
+        val row=json("txid" to "c".repeat(64),"status" to "pending","outputs" to JSONArray().put(output))
+        val wallet=json("height" to 7,"incoming" to JSONArray().put(row).put(row))
+        assertEquals(1,wallet.timeline().size)
+        assertTrue(invoice.receipt(wallet).startsWith("Incoming"))
+        val confirmed=json("kind" to "received","height" to 8,"txid" to row.getString("txid"),"status" to "confirmed",
+            "outputs" to JSONArray().put(output))
+        wallet.put("history",JSONArray().put(confirmed))
+        assertTrue(wallet.incoming().isEmpty())
+        assertTrue(invoice.receipt(wallet).startsWith("No matching"))
+        wallet.put("height",8)
+        assertTrue(invoice.receipt(wallet).startsWith("Confirmed"))
+        assertEquals(1,wallet.timeline().size)
+        wallet.remove("history")
+        wallet.remove("incoming")
+        assertTrue(invoice.receipt(wallet).startsWith("No matching"))
+    }
     @Test fun exactDivision(){
         for(count in 2..16){
             val payments=divide(99999999,count)
@@ -26,11 +44,14 @@ class PaymentTest {
     }
     @Test fun verifyOnlyMatchingConfirmedOutput(){
         val output=json("address" to address,"index" to 0,"amount" to coins(invoice.amount))
-        val tx=json("height" to 8,"outputs" to JSONArray().put(output).put(output),"txid" to "a".repeat(64),"status" to "pending")
+        val tx=json("kind" to "received","height" to 8,"outputs" to JSONArray().put(output).put(output),"txid" to "a".repeat(64),"status" to "pending")
         val wallet=json("height" to 9,"history" to JSONArray().put(tx).put(tx))
         assertTrue(invoice.receipt(wallet).startsWith("No matching"))
         tx.put("status","confirmed")
         assertTrue(invoice.receipt(wallet).startsWith("Confirmed"))
+        tx.put("kind","sent")
+        assertTrue(invoice.receipt(wallet).startsWith("No matching"))
+        tx.put("kind","received")
         output.put("address","not-my-address")
         assertTrue(invoice.receipt(wallet).startsWith("No matching"))
         output.put("address",address).put("amount","0.00001")

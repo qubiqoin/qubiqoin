@@ -1,11 +1,41 @@
 <div class="wrap narrow">
   <header class="page-head">
     <p class="eyebrow">Privacy</p>
-    <h1 class="t-h1">Privacy on these sites, and on the blockchain</h1>
-    <p class="t-lead">Browse without an account. Public discussion is optional. Payments and names on the blockchain are public and permanent.</p>
+    <h1 class="t-h1">Privacy in QUBIQOIN</h1>
+    <p class="t-lead">The wallet keeps keys on your device. Payments and names on the blockchain are public and permanent.</p>
+    <nav class="chip-row" aria-label="Privacy topics">
+      <a class="tag" href="#android">Android wallet</a>
+      <a class="tag" href="#sites">Websites</a>
+      <a class="tag" href="#talks">Talks</a>
+      <a class="tag" href="#wallets">Desktop and Chrome</a>
+      <a class="tag" href="#chain">Public ledger</a>
+      <a class="tag" href="#contact">Contact</a>
+    </nav>
   </header>
 
   <article class="prose">
+    <section aria-labelledby="android">
+      <h2 id="android" tabindex="-1">Android wallet privacy policy</h2>
+      <p>Updated 14 December 2026 for QUBIQOIN Mobile 1.2.1, package <code>org.qubiqoin.mobile</code>. The QUBIQOIN project provides this standalone, non-custodial QBQ wallet. You control the keys. The app requires no online account and includes no chat, trading or merchant service.</p>
+
+      <h3>What stays on the phone</h3>
+      <p>The device creates your keys and signs payments locally. The app keeps your encrypted wallet, verified headers, wallet history, settings and saved requests in private app storage. Android app backup is disabled. The app does not send your recovery words, wallet password or private keys to a node.</p>
+      <p>If you enable biometric security, the app stores an encrypted copy of the wallet password on this device. Android Keystore protects the key that decrypts it and requires a strong biometric check for each use. Unlocking and approving a reviewed payment use separate prompts. Android handles fingerprint or other biometric data. The app receives the result and can use the protected key. Disable biometric access in Settings to remove the saved credential.</p>
+
+      <h3>What a node can see</h3>
+      <p>The default mainnet node is <code>api.qubiqoin.com</code>. You can choose another node in Settings. The release app uses HTTPS for node connections. There is no advertising SDK or third-party analytics service in the app. To update the wallet, verify payments and estimate fees, the app requests headers, filters, selected blocks and transaction data. It matches receiving addresses locally. A node can associate your IP address and request times with requested blocks, transaction IDs, outputs and Q-ID lookups.</p>
+      <p>When you approve a payment the app sends the signed transaction to your node for relay. It reveals the inputs, recipients and amounts, including the recipients of a split payment. Network participants can retain a broadcast transaction even if it never confirms. Confirmed payments form a <a href="#chain">permanent public record</a>.</p>
+      <p>The Network globe requests DNA statistics from the project API, even if you use a different wallet node. Its country estimates describe observed nodes. The app does not request your device location. The API sees the connecting IP, which can suggest an approximate location.</p>
+
+      <h3>Camera, sharing and alerts</h3>
+      <p>Camera access is optional. QR scanning happens on the phone and camera images stay there. You can paste a request instead. A payment card you export or share can expose your address, Q-ID and any details on the card. Recipients and other apps may retain copies.</p>
+      <p>While the wallet is open, it can check for activity and show local notifications if allowed. Notifications can be visible on your lock screen. Manage alerts and camera permissions in Android settings. The app does not continuously monitor payments in the background.</p>
+
+      <h3>Retention, deletion and recovery</h3>
+      <p>Wallet data remains on your device until you remove it. Before clearing app storage or uninstalling, verify your offline backup of all 24 recovery tokens. Removing local data deletes the wallet and its settings from the app. Recovery restores derived keys, but cannot recreate every saved request or label. Delete exported images and copies separately.</p>
+      <p>Node operators and network providers may retain request logs for maintenance, rate limiting and abuse prevention. Retention varies by operator. The wallet cannot set a common deletion deadline or erase those logs, shared copies or blockchain entries. For questions about the project API, use the <a href="#contact">privacy contact</a>. Contact your chosen node operator about its own logs.</p>
+    </section>
+
     <h2 id="sites">These websites: qubiqoin.com and qubiqoin.org</h2>
     <ul>
       <li><b>Session cookie.</b> Signing in to Talks sets a cookie on qubiqoin.com.</li>
@@ -43,7 +73,7 @@
     <h2 id="network">The network: peers see your IP address</h2>
     <p>A wallet or DNA that connects to the QUBIQOIN Network is seen by the peers it connects to, with its IP address, as on any internet connection. A DNA that accepts connections also publishes how to reach it, so that others can. The network map on these sites shows no address, but that protects only against people who read the map, not against someone who takes part in the network. Tor support is planned and does not exist yet.</p>
 
-    <h2 id="contact">Questions</h2>
-    <p>These sites are part of the open-source repository. If something on them does not match this page, that is a bug: please report it in the <a href="{{repo}}/issues" rel="noopener">issue tracker on GitHub</a>.</p>
+    <h2 id="contact">Privacy contact</h2>
+    <p>Contact the QUBIQOIN maintainers through the <a href="{{repo}}/issues" rel="noopener">public issue tracker</a> for general privacy questions. Leave personal information and transaction details out of public reports. For a privacy or security vulnerability, use <a href="{{repo}}/security/advisories/new" rel="noopener">private vulnerability reporting</a>. Never share your recovery words, password, private keys or wallet file.</p>
   </article>
 </div>

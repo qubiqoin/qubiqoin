@@ -401,11 +401,11 @@ const TABS = [
   { id: "history", label: "History", icon: "history", title: "History", sub: "Every transaction of this wallet and every mining payout." },
   { id: "qid", label: "Q-ID", icon: "qid", title: "Q-ID names", sub: "A readable name such as alice.q that resolves to an address." },
   ...studioTabs.payments,
-  { id: "split", label: "Q-Split", icon: "send", title: "Q-Split", sub: "Pay several recipients in one transaction." },
+  { id: "split", label: "Q-Split", icon: "qsplit", title: "Q-Split", sub: "Pay several recipients in one transaction." },
   { group: "Contracts" },
-  { id: "vault", label: "Q-Vault", icon: "lock", title: "Q-Vault", sub: "Set a threshold for multiple signers and review spending conditions." },
-  { id: "inheritance", label: "Q-Inheritance", icon: "history", title: "Q-Inheritance", sub: "Plan access for a beneficiary after a deadline." },
-  { id: "escrow", label: "Q-Escrow", icon: "security", title: "Q-Escrow", sub: "Agree on buyer, seller and arbitrator keys." },
+  { id: "vault", label: "Q-Vault", icon: "qvault", title: "Q-Vault", sub: "Set a threshold for multiple signers and review spending conditions." },
+  { id: "inheritance", label: "Q-Inheritance", icon: "qinheritance", title: "Q-Inheritance", sub: "Plan access for a beneficiary after a deadline." },
+  { id: "escrow", label: "Q-Escrow", icon: "qescrow", title: "Q-Escrow", sub: "Agree on buyer, seller and arbitrator keys." },
   ...studioTabs.exchange,
   ...studioTabs.community,
   { group: "Network" },
@@ -443,6 +443,11 @@ function openShortcut(item) {
   card.focus({preventScroll:true});
   card.scrollIntoView({block:"nearest", behavior:"instant"});
 }
+// A saved tab or a palette shortcut must not reopen test-only swaps
+// when this is a mainnet wallet. The API independently enforces the gate.
+function availableTab(t) {
+  return !t.testSwap || S?.app?.devnet === true;
+}
 function buildRail() {
   const rail = $("rail");
   rail.replaceChildren();
@@ -451,7 +456,7 @@ function buildRail() {
     return h("button", {class:"rail-btn", type:"button", data, on:{click}},
       h("span", {class:"rail-ic"}, icon(glyph)), h("span", {text:label}));
   }
-  for (const t of TABS) {
+  for (const t of TABS.filter(availableTab)) {
     if (t.group) {
       const toggle = h("button", {class:"rail-group", type:"button", "aria-expanded":"true"},
         h("span", {text:t.group}), icon("chevron"));
@@ -468,7 +473,9 @@ function buildRail() {
   rail.append(h("div", {class:"rail-foot"}, icon("lock"), h("span", {text:"Keys never leave this computer."})));
 }
 export function go(id) {
-  if (!TABS.some((t) => t.id === id)) return;
+  const target = TABS.find(t => t.id === id);
+  if (!target) return;
+  if (!availableTab(target)) id = "echange";
   tab = id;
   try { sessionStorage.setItem("qbq-tab", id); } catch (e) { /* private mode */ }
   showTab();
@@ -476,6 +483,7 @@ export function go(id) {
   $("page").scrollTop = 0;
 }
 function showTab() {
+  if (!availableTab(TABS.find(x => x.id === tab))) tab = "echange";
   const t = TABS.find((x) => x.id === tab);
   setText($("pgTitle"), t.title); setText($("pgSub"), t.sub);
   for (const b of $("rail").querySelectorAll(".rail-btn")) {
@@ -614,13 +622,9 @@ function renderPrelaunch() {
           h("h1", { class: "t-h1", text: "The QUBIQOIN Network has not launched yet" }),
           h("p", { class: "t-lead", text: "There is no mainnet chain: its first block has not been made. So there are no coins, no balances, nothing to send and nothing to mine, and this wallet shows none of those." }))),
       notice("info", "Nothing here is pretending", "A wallet for a chain that does not exist would hold keys of nothing. This wallet refuses to create one, to start a DNA or to start mining on mainnet until the network is launched. The launch will be announced on qubiqoin.com; a new version of the wallet will carry the launch block."),
-      h("div", { class: "card inset stack-sm" },
-        h("h3", null, icon("box"), "What works today: Devnet"),
-        h("p", { class: "muted", text: "Devnet is a private test chain that runs on this computer only. Everything in the wallet works there: creating a wallet, running a DNA, mining, sending, Q-ID names. Devnet coins are test coins: they have no value and never will." }),
-        h("div", { class: "cluster" },
-          button("Switch to Devnet", { kind: "btn-primary", on: () => switchNetwork("devnet") }),
-          button("qubiqoin.com", { icon: "external", on: () => openLink("website") }),
-          button("Documentation", { icon: "external", on: () => openLink("docs") }))));
+      h("div", { class: "cluster" },
+        button("qubiqoin.com", { icon: "external", on: () => openLink("website") }),
+        button("Documentation", { icon: "external", on: () => openLink("docs") })));
     return [card];
   });
 }
@@ -962,7 +966,7 @@ $("syncPill").addEventListener("click", () => { if (S && S.unlocked) go("dna"); 
 // ------------------------------------------------------------------ command panel (Ctrl+K)
 
 function commands() {
-  const list = TABS.filter((t) => t.id).map((t) => ({ group: "Sections", label: t.label, hint: t.sub, icon: t.icon, run: () => go(t.id) }));
+  const list = TABS.filter((t) => t.id && availableTab(t)).map((t) => ({ group: "Sections", label: t.label, hint: t.sub, icon: t.icon, run: () => go(t.id) }));
   if (!paired) for (const j of shortcuts.filter(j => !j.control)) {
     list.push({group:"Shortcuts", label:j.label, hint:TABS.find(t => t.id === j.tab).title, icon:j.icon, run:() => openShortcut(j)});
   }

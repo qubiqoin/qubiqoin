@@ -6,6 +6,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use qubiqoin_core::address::Address;
+use qubiqoin_core::tx::OutPoint;
 use qubiqoin_core::{Hash32, Transaction, TxOut, emission::MAX_SUPPLY, now, params::MAX_TX_BYTES};
 use qubiqoin_wallet_core::Wallet;
 use qubiqoin_wallet_core::keys::Purpose;
@@ -142,13 +143,28 @@ pub(crate) fn snapshot(w: &Wallet) -> Value {
 // look forgets dropped transactions and fetches at most eight new bodies.
 #[derive(Default)]
 pub(crate) struct Pool {
-    seen: BTreeMap<Hash32, Vec<(usize, Hash32, u64)>>,
+    seen: BTreeMap<Hash32, PoolTx>,
+    tried: BTreeSet<Hash32>,
+}
+
+struct PoolTx {
+    inputs: Vec<OutPoint>,
+    outputs: Vec<(usize, Hash32, u64)>,
+}
+
+impl PoolTx {
+    // A second installation can broadcast a spend without leaving an
+    // outgoing history row in this one. Never count its change as a deposit.
+    fn spends_ours(&self, owns: impl Fn(&OutPoint) -> bool) -> bool {
+        self.inputs.iter().any(owns)
+    }
 }
 
 impl Pool {
     fn scan(&mut self, pool: &Value, mut raw: impl FnMut(&str) -> Option<Value>) -> bool {
         let Some(txs) = pool["txs"].as_array() else {
             self.seen.clear();
+            self.tried.clear();
             return false;
         };
         let mut ids = BTreeMap::new();
@@ -158,16 +174,24 @@ impl Pool {
             }
         }
         self.seen.retain(|id, _| ids.contains_key(id));
+        self.tried.retain(|id| ids.contains_key(id));
         let mut missing: Vec<_> = ids
             .iter()
             .filter(|(id, _)| !self.seen.contains_key(*id))
             .collect();
-        missing.sort_unstable_by_key(|(_, time)| std::cmp::Reverse(*time));
+        // Failed or oversize responses must not starve other transactions.
+        if missing.iter().all(|(id, _)| self.tried.contains(*id)) {
+            self.tried.clear();
+        }
+        missing.sort_unstable_by_key(|(id, time)| {
+            (self.tried.contains(*id), std::cmp::Reverse(*time))
+        });
         let start = Instant::now();
         for (&id, _) in missing.into_iter().take(8) {
             if start.elapsed() > Duration::from_secs(2) {
                 break;
             }
+            self.tried.insert(id);
             let Some(v) = raw(&hex::encode(id)) else {
                 continue;
             };
@@ -181,7 +205,7 @@ impl Pool {
             let Ok(tx) = Transaction::from_bytes(&bytes) else {
                 continue;
             };
-            if tx.txid() != id || tx.outputs.len() > 512 {
+            if tx.txid() != id || tx.outputs.len() > 512 || tx.inputs.len() > 512 {
                 continue;
             }
             let outputs = tx
@@ -193,7 +217,13 @@ impl Pool {
                     _ => None,
                 })
                 .collect();
-            self.seen.insert(id, outputs);
+            self.seen.insert(
+                id,
+                PoolTx {
+                    inputs: tx.inputs,
+                    outputs,
+                },
+            );
         }
         pool["count"].as_u64() == Some(self.seen.len() as u64) && self.seen.len() == txs.len()
     }
@@ -225,16 +255,47 @@ fn scan_active(app: &App) -> Result<Json<Value>, StatusCode> {
         .filter_map(|a| Address::decode_for(app.network, a["address"].as_str()?).ok())
         .map(|a| a.commitment)
         .collect();
+    drop(snapshot);
     let mut outputs = Vec::new();
-    for (id, tx) in &cache.seen {
-        for (index, commitment, value) in tx {
-            if addresses.contains(commitment) {
-                outputs.push(json!({
-                    "id":hex::encode(id), "index":index, "value":value,
-                    "address":address_of(app.network, commitment),
-                }));
+    let mut candidates = cache
+        .seen
+        .iter()
+        .filter(|(_, tx)| {
+            tx.outputs
+                .iter()
+                .any(|(_, commitment, _)| addresses.contains(commitment))
+        })
+        .peekable();
+    if candidates.peek().is_some() {
+        // Consult current ownership only for local matches, after all I/O.
+        let guard = app
+            .session
+            .try_lock_for(Duration::from_millis(250))
+            .ok_or(StatusCode::CONFLICT)?;
+        let w = &guard
+            .as_ref()
+            .filter(|s| s.id == owner)
+            .ok_or(StatusCode::LOCKED)?
+            .wallet;
+        for (id, tx) in candidates {
+            if tx.spends_ours(|p| w.state().outputs.contains_key(p))
+                || w.pending().iter().any(|p| p.txid == *id)
+                || w.state().history.iter().any(|e| e.txid == *id)
+            {
+                continue;
+            }
+            for (index, commitment, value) in &tx.outputs {
+                if addresses.contains(commitment) {
+                    outputs.push(json!({
+                        "id":hex::encode(id), "index":index, "value":value,
+                        "address":address_of(app.network, commitment),
+                    }));
+                }
             }
         }
+    }
+    if app.active_id().as_deref() != Some(owner.as_str()) {
+        return Err(StatusCode::LOCKED);
     }
     Ok(Json(
         json!({"wallet":owner,"outputs":outputs,"complete":complete}),
@@ -250,7 +311,7 @@ pub(crate) async fn pending(State(app): State<Arc<App>>) -> Result<Json<Value>, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use qubiqoin_core::tx::{OutPoint, TX_VERSION, Witness};
+    use qubiqoin_core::tx::{TX_VERSION, Witness};
 
     #[test]
     fn invoice_labels_cannot_break_a_line_or_change_the_direction_of_the_text() {
@@ -290,7 +351,10 @@ mod tests {
         assert!(cache.seen.is_empty());
         let pool = json!({"count":1,"txs":[{"txid":id}]});
         assert!(cache.scan(&pool, |_| Some(raw.clone())));
-        assert_eq!(cache.seen[&tx.txid()], vec![(1, [9; 32], 100_000)]);
+        let entry = &cache.seen[&tx.txid()];
+        assert_eq!(entry.outputs, vec![(1, [9; 32], 100_000)]);
+        assert!(entry.spends_ours(|p| *p == tx.inputs[0]));
+        assert!(!entry.spends_ours(|p| p.txid == [7; 32]));
         assert!(cache.scan(&pool, |_| panic!("a known tx was fetched again")));
         let duplicate = json!({"count":2,"txs":[{"txid":id},{"txid":id}]});
         assert!(!cache.scan(&duplicate, |_| unreachable!()));
@@ -306,12 +370,18 @@ mod tests {
             .collect();
         txs.push(json!({"txid":"../bad","added":26}));
         let mut calls = Vec::new();
-        let complete = Pool::default().scan(&json!({"count":26,"txs":txs}), |id| {
+        let mut pool = Pool::default();
+        let response = json!({"count":26,"txs":txs});
+        let complete = pool.scan(&response, |id| {
             calls.push(id.to_owned());
             None
         });
         assert!(!complete);
         assert_eq!(calls.len(), 8);
         assert_eq!(calls[0], hex::encode([24; 32]));
+        assert!(!pool.scan(&response, |id| {
+            assert!(!calls.iter().any(|first| first == id));
+            None
+        }));
     }
 }

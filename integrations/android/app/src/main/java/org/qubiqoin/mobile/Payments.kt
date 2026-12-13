@@ -34,8 +34,11 @@ data class Invoice(val address:String,val amount:Long,val expires:Long,val label
     fun encode()="qubiqoin:$address?amount="+coins(amount)+"&id=$id&expires=$expires"+
         if(label.isEmpty()) "" else "&label="+URLEncoder.encode(label,"UTF-8").replace("+","%20")
     fun receipt(wallet:JSONObject):String {
+        val waiting=wallet.incoming().any { row ->
+            row.optJSONArray("outputs").objects().any { it.optString("address")==address }
+        }
         val rows=wallet.optJSONArray("history").objects()
-        val observed=rows.filter { it.optString("status")=="confirmed" && it.optLong("height",-1) in 0..wallet.optLong("height",-1) }
+        val observed=rows.filter { it.optString("kind")=="received" && it.optString("status")=="confirmed" && it.optLong("height",-1) in 0..wallet.optLong("height",-1) }
             .distinctBy {it.getString("txid")}
             .flatMap { it.optJSONArray("outputs").objects().distinctBy { o->o.getInt("index") } }
             .filter {it.optString("address")==address}.sumOf {qubits(it.getString("amount"))}
@@ -43,6 +46,7 @@ data class Invoice(val address:String,val amount:Long,val expires:Long,val label
             observed > amount -> "Overpaid · "+coins(observed)+" QBQ confirmed"
             observed == amount -> "Confirmed · "+coins(observed)+" QBQ"
             observed > 0 -> "Partial · "+coins(observed)+" QBQ confirmed"
+            waiting -> "Incoming · Pending confirmation"
             expires <= now() -> "Expired · no matching confirmation in recent history"
             else -> "No matching confirmation in recent history"
         }
@@ -67,3 +71,12 @@ data class Invoice(val address:String,val amount:Long,val expires:Long,val label
         }
     }
 }
+
+/** A transaction already in the wallet journal supersedes any pool hint. */
+fun JSONObject.incoming():List<JSONObject>{
+    val known=optJSONArray("history").objects().map{it.optString("txid")}.toSet()
+    return optJSONArray("incoming").objects()
+        .filter{it.optString("status")=="pending" && it.optString("txid") !in known}
+        .distinctBy{it.getString("txid")}
+}
+fun JSONObject.timeline()=incoming()+optJSONArray("history").objects()

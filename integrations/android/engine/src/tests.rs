@@ -31,7 +31,7 @@ fn round_trip_lock_authentication_and_mainnet_backup() {
     let address = first["address"].as_str().unwrap();
     assert!(Address::decode_for(Network::Mainnet, address).is_ok());
     assert_eq!(first["backupConfirmed"], false);
-    assert_eq!(first["btcAddress"], "");
+    assert_eq!(first["incoming"], json!([]));
     let path = dir.path().join("mobile.wallet");
     let raw = std::fs::read(&path).unwrap();
     for secret in [words, TEST_PASSWORD, address] {
@@ -44,12 +44,7 @@ fn round_trip_lock_authentication_and_mainnet_backup() {
         assert!(app(op, json!({})).unwrap_err().contains("backup"));
     }
     let backed_up = app("confirmBackup", json!({})).unwrap();
-    assert!(
-        backed_up["btcAddress"]
-            .as_str()
-            .unwrap()
-            .starts_with("bc1q")
-    );
+    assert_eq!(backed_up["backupConfirmed"], true);
     assert!(app("review", json!({})).unwrap_err().contains("recipients"));
     assert!(
         app("sync", json!({"node":"http://localhost"}))
@@ -57,6 +52,8 @@ fn round_trip_lock_authentication_and_mainnet_backup() {
             .contains("HTTPS")
     );
     assert!(app("sync", json!({"node":"https://user@example.com"})).is_err());
+    assert!(app("watch", json!({"node":"http://localhost"})).is_err());
+    assert_eq!(app("status", json!({})).unwrap()["poolComplete"], false);
     assert!(app("send", password()).unwrap_err().contains("expired"));
     engine.lock();
     assert_eq!(
@@ -64,10 +61,11 @@ fn round_trip_lock_authentication_and_mainnet_backup() {
         json!({"exists":true,"unlocked":false})
     );
     assert!(app("reveal", password()).is_err());
+    assert!(app("watch", json!({})).is_err());
     assert!(app("unlock", json!({"password":"invalid"})).is_err());
     let reopened = app("unlock", password()).unwrap();
     assert_eq!(reopened["address"], first["address"]);
-    assert_eq!(reopened["btcAddress"], backed_up["btcAddress"]);
+    assert_eq!(reopened["backupConfirmed"], true);
     assert!(reopened.get("phrase").is_none());
     assert!(
         app("authenticate", password())
@@ -87,7 +85,6 @@ fn round_trip_lock_authentication_and_mainnet_backup() {
     )
     .unwrap();
     assert_eq!(restored["address"], first["address"]);
-    assert_eq!(restored["btcAddress"], backed_up["btcAddress"]);
     assert_eq!(restored["backupConfirmed"], true);
     assert!(restored.get("phrase").is_none());
     assert!(
@@ -111,6 +108,10 @@ fn public_mainnet_read_only() {
     let first = app("create", auth()).unwrap();
     assert_eq!(first["network"], "mainnet");
     app("confirmBackup", json!({})).unwrap();
+    let initial = app("watch", json!({})).unwrap();
+    assert_eq!(initial["needsSync"], true);
+    assert_eq!(initial["height"], -1);
+    assert!(initial.get("phrase").is_none());
     let snapshot = app("sync", json!({})).unwrap();
     let height = snapshot["verifiedTip"].as_u64().unwrap();
     assert_eq!(snapshot["lightNode"], "https://api.qubiqoin.com");
@@ -121,6 +122,11 @@ fn public_mainnet_read_only() {
         0
     );
     assert!(snapshot["history"].as_array().unwrap().is_empty());
+    let pending = app("watch", json!({"node":""})).unwrap();
+    assert_eq!(pending["height"], height);
+    assert_eq!(pending["incoming"], json!([]));
+    assert_eq!(pending["available"], snapshot["available"]);
+    assert_eq!(pending["lightNode"], snapshot["lightNode"]);
     eprintln!("Verified the public mainnet tip at height {height}.");
     engine.lock();
     let reopened = app("unlock", auth()).unwrap();
@@ -160,23 +166,6 @@ fn invoice_addresses_are_dedicated_persisted_and_never_reissued() {
 }
 
 #[test]
-fn mainnet_bitcoin_matches_the_desktop_recovery_vector() {
-    let dir = tempdir().unwrap();
-    let phrase = RecoveryPhrase::from_entropy(&[45; 48]).to_text();
-    let response = request(
-        &Engine::default(),
-        dir.path(),
-        "restore",
-        json!({"password":TEST_PASSWORD,"network":"mainnet","phrase":phrase.as_str()}),
-    )
-    .unwrap();
-    assert_eq!(
-        response["btcAddress"],
-        "bc1qyxkhn8seh8uysztxcmm8w5ja3etkjgws50kkhc"
-    );
-}
-
-#[test]
 fn lock_invalidates_in_flight_work_without_waiting_for_the_worker() {
     let engine = Engine::default();
     let _worker = engine.requests.lock().unwrap();
@@ -187,103 +176,6 @@ fn lock_invalidates_in_flight_work_without_waiting_for_the_worker() {
     engine.lock();
     assert_eq!(lease.check().unwrap_err(), LOCKED);
     assert!(engine.slot(lease).is_err());
-}
-
-// The signing fixture and Bitcoin Core RPC helper compile only in host tests.
-// There is intentionally no BTC spending operation in the Android ABI.
-#[test]
-#[ignore = "set QBQ_REGTEST_BIN to a disposable Bitcoin Core test installation"]
-fn recovered_mobile_bitcoin_key_spends_only_on_isolated_regtest() {
-    use btc::{
-        Address as BitcoinAddress, Amount, CompressedPublicKey, Network as BitcoinNetwork,
-        Sequence, Transaction, TxIn, TxOut, Witness,
-        absolute::LockTime,
-        ecdsa,
-        secp256k1::{Message, Secp256k1, SecretKey},
-        sighash::{EcdsaSighashType, SighashCache},
-        transaction::Version,
-    };
-    use qubiqoin_swap::bitcoin as btc;
-    let node = regtest::Regtest::start(qubiqoin_core::now());
-    let work = tempdir().unwrap();
-    let words = RecoveryPhrase::generate().unwrap();
-    let restored = request(
-        &Engine::default(),
-        work.path(),
-        "restore",
-        json!({
-            "network":"mainnet", "password":TEST_PASSWORD, "phrase":words.to_text().as_str()
-        }),
-    )
-    .unwrap();
-    let displayed = restored["btcAddress"]
-        .as_str()
-        .unwrap()
-        .parse::<BitcoinAddress<_>>()
-        .unwrap()
-        .require_network(BitcoinNetwork::Bitcoin)
-        .unwrap();
-    let secp = Secp256k1::new();
-    let material = words
-        .master_seed("")
-        .derive_secret("QBQ/Bitcoin/main/P2WPKH/v1", b"account/0/receive/0");
-    let mut key = SecretKey::from_slice(&*material).unwrap();
-    let public = key.public_key(&secp);
-    let source = BitcoinAddress::p2wpkh(&CompressedPublicKey(public), BitcoinNetwork::Regtest);
-    assert_eq!(source.script_pubkey(), displayed.script_pubkey());
-    // Only the regtest address is sent to the disposable, peerless daemon.
-    let prev = node.fund(&source.to_string(), 100_000);
-    let (index, coin) = prev
-        .output
-        .iter()
-        .enumerate()
-        .find(|(_, out)| out.script_pubkey == source.script_pubkey())
-        .unwrap();
-    assert_eq!(coin.value.to_sat(), 100_000);
-    let dest = node.payout();
-    let mut tx = Transaction {
-        version: Version::TWO,
-        lock_time: LockTime::ZERO,
-        input: vec![TxIn {
-            previous_output: btc::OutPoint::new(prev.compute_txid(), index as u32),
-            sequence: Sequence::ENABLE_RBF_NO_LOCKTIME,
-            ..Default::default()
-        }],
-        output: vec![
-            TxOut {
-                value: Amount::from_sat(60_000),
-                script_pubkey: dest.script_pubkey(),
-            },
-            TxOut {
-                value: Amount::from_sat(39_700),
-                script_pubkey: source.script_pubkey(),
-            },
-        ],
-    };
-    let reviewed = tx.compute_txid();
-    let fee = coin.value.to_sat() - tx.output.iter().map(|out| out.value.to_sat()).sum::<u64>();
-    assert_eq!(fee, 300);
-    let mode = EcdsaSighashType::All;
-    let hash = SighashCache::new(&tx)
-        .p2wpkh_signature_hash(0, &coin.script_pubkey, coin.value, mode)
-        .unwrap();
-    let message = Message::from(hash);
-    let signature = secp.sign_ecdsa(&message, &key);
-    key.non_secure_erase();
-    secp.verify_ecdsa(&message, &signature, &public).unwrap();
-    tx.input[0].witness = Witness::p2wpkh(
-        &ecdsa::Signature {
-            signature,
-            sighash_type: mode,
-        },
-        &public,
-    );
-    assert_eq!(reviewed, tx.compute_txid());
-    let mut changed = tx.clone();
-    changed.output[0].value = Amount::from_sat(59_999);
-    assert_eq!(node.acceptance(&changed)["allowed"], false);
-    assert_eq!(node.acceptance(&tx)["allowed"], true);
-    assert_eq!(node.submit_and_mine(&tx).compute_txid(), reviewed);
 }
 
 #[test]
@@ -317,7 +209,22 @@ fn loopback_devnet_review_sign_and_confirm() {
     assert_eq!(synced["history"][0]["outputs"], json!([]));
     let second = app("newAddress", json!({})).unwrap();
     assert_ne!(second["address"], first["address"]);
-    let recipient = Address::new(Network::Devnet, [10; 32]).encode();
+    let receiving = Engine::default();
+    let other_dir = tempdir().unwrap();
+    let payee = |op, args| request(&receiving, other_dir.path(), op, args);
+    payee(
+        "create",
+        json!({"password":TEST_PASSWORD,"network":"devnet"}),
+    )
+    .unwrap();
+    payee("confirmBackup", json!({})).unwrap();
+    let recipient = payee("invoiceAddress", json!({})).unwrap()["invoiceAddress"].clone();
+    let empty = payee("sync", config()).unwrap();
+    assert_eq!(empty["available"], "0.00000000");
+    let before = payee("watch", config()).unwrap();
+    assert_eq!(before["poolComplete"], true);
+    assert_eq!(before["needsSync"], false);
+    assert_eq!(before["incoming"], json!([]));
     let plan = app("review", json!({"node":node.url(),"recipients":[
         {"address":recipient,"amount":"0.01"},{"address":second["address"],"amount":"0.00400001"}
     ]})).unwrap();
@@ -341,10 +248,33 @@ fn loopback_devnet_review_sign_and_confirm() {
         .is_err()
     );
     assert_eq!(node.client().mempool().unwrap().count, 0);
+    // A foreground check must not invalidate a reviewed payment.
+    assert_eq!(app("watch", config()).unwrap()["incoming"], json!([]));
     let sent = send().unwrap();
     assert_eq!(sent["submission"], "accepted");
     assert_eq!(sent["history"][0]["status"], "pending");
     assert!(send().is_err());
+    // The sender also owns an explicit receiving output in this exact
+    // transaction. That output must not produce an incoming notification.
+    assert_eq!(app("watch", config()).unwrap()["incoming"], json!([]));
+    let parked = payee("watch", config()).unwrap();
+    assert_eq!(parked["poolComplete"], true);
+    assert_eq!(parked["incomingTotal"], "0.01000000");
+    assert_eq!(parked["incoming"][0]["txid"], sent["txid"]);
+    assert_eq!(parked["incoming"][0]["status"], "pending");
+    assert_eq!(parked["incoming"][0]["outputs"][0]["address"], recipient);
+    assert_eq!(parked["incoming"][0]["outputs"][0]["index"], 0);
+    for field in ["available", "total", "pending", "history", "height"] {
+        assert_eq!(parked[field], empty[field]);
+    }
+    assert_eq!(
+        payee("watch", config()).unwrap()["incoming"],
+        parked["incoming"]
+    );
+    assert_eq!(
+        payee("status", json!({})).unwrap()["incoming"],
+        parked["incoming"]
+    );
     engine.lock();
     let reopened = app("unlock", json!({"password":TEST_PASSWORD})).unwrap();
     assert_eq!(reopened["address"], second["address"]);
@@ -356,6 +286,16 @@ fn loopback_devnet_review_sign_and_confirm() {
             break;
         }
     }
+    let confirmed = payee("sync", config()).unwrap();
+    assert_eq!(confirmed["incoming"], json!([]));
+    assert_eq!(confirmed["incomingTotal"], "0.00000000");
+    assert_eq!(confirmed["history"][0]["txid"], sent["txid"]);
+    assert_eq!(confirmed["history"][0]["kind"], "received");
+    assert_eq!(confirmed["history"][0]["status"], "confirmed");
+    assert_eq!(confirmed["available"], "0.01000000");
+    let cleared = payee("watch", config()).unwrap();
+    assert_eq!(cleared["incoming"], json!([]));
+    assert_eq!(cleared["needsSync"], false);
     let synced = app("sync", config()).unwrap();
     let payment = synced["history"]
         .as_array()

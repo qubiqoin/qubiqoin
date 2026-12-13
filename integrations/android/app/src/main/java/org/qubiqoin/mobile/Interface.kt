@@ -44,11 +44,11 @@ val round=RoundedCornerShape(20.dp)
         outlineVariant=Color(0xffcfe2db),secondaryContainer=Color(0xffcef6ec),tertiary=Color(0xff8b4d07))
     MaterialTheme(colorScheme=colors) {
         val page=a.page
-        val tabs=listOf("Wallet","Pay","Talks","More")
+        val tabs=listOf("Wallet","Pay","Network","More")
         // Keep the display awake for a bounded first scan. Backgrounding
         // still locks immediately and cancels the worker's session lease.
         LaunchedEffect(a.busy, a.ready) {
-            if(a.ready && a.mainnet && a.busy=="Verifying chain data"){
+            if(a.ready && a.mainnet && a.busy=="Syncing wallet"){
                 val window=a.window
                 val flag=android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 window.addFlags(flag)
@@ -56,20 +56,25 @@ val round=RoundedCornerShape(20.dp)
                 finally { window.clearFlags(flag) }
             }
         }
-        LaunchedEffect(page, a.sessionId, a.ready) {
-            if(a.ready && a.mainnet && page=="Wallet"){
-                while(true) {
-                    kotlinx.coroutines.delay(120_000)
-                    if(a.busy.isBlank() && a.review==null && a.notice.isBlank())a.engine("sync")
-                }
+        if(a.showIntro){
+            Opening(a)
+            return@MaterialTheme
+        }
+        LaunchedEffect(a.wallet.optBoolean("exists"),a.sessionId,a.busy,a.linked){
+            if(a.busy.isEmpty() && a.linked && !a.wallet.optBoolean("unlocked"))a.promptUnlock(true)
+        }
+        LaunchedEffect(a.sessionId,a.ready){
+            while(a.ready){
+                a.tick()
+                kotlinx.coroutines.delay(1000)
             }
         }
         BackHandler(enabled=page!="Wallet" && a.busy.isEmpty()){
-            a.open(when(page){"Review"->"Send";"Quick Swap","Refunds"->"Exchange";else->"Wallet"})
+            a.open(if(page=="Review")"Send" else "Wallet")
         }
         Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
-                if(page !in tabs) Action("Back",false){a.open(if(page=="Quick Swap"||page=="Refunds")"Exchange" else "Wallet")}
+                if(page !in tabs) Action("Back",false){a.open("Wallet")}
                 else {
                     Image(painterResource(R.drawable.qbq),null,Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)))
                     Spacer(Modifier.width(8.dp))
@@ -91,8 +96,7 @@ val round=RoundedCornerShape(20.dp)
             }
             Box(Modifier.weight(1f).widthIn(max=680.dp).align(Alignment.CenterHorizontally).fillMaxWidth()){
                 key(page,a.ready,a.wallet.optBoolean("unlocked"),a.sessionId){
-                    if(a.ready && page=="Talks") Talks(a)
-                    else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp,10.dp,18.dp,30.dp),
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp,10.dp,18.dp,30.dp),
                         verticalArrangement=Arrangement.spacedBy(14.dp)) {
                         when {
                             !a.wallet.has("exists")->Hint("Opening your local wallet…")
@@ -106,13 +110,12 @@ val round=RoundedCornerShape(20.dp)
                                     "More"->More(a)
                                     "Settings"->Settings(a)
                                     "History"->History(a)
-                                    "Receive","Q-ID","Bitcoin"->Receive(a,page)
+                                    "Receive","Q-ID"->Receive(a,page)
                                     "Q-Pay","Q-Verify"->Invoices(a)
                                     "Scan"->Scanner(a)
                                     "Send","Q-Split"->Send(a)
                                     "Review"->Review(a)
                                     "Network"->Globe(a)
-                                    "Exchange","Quick Swap","Refunds"->Exchange(a)
                                 }
                             }
                         }
@@ -147,8 +150,8 @@ val round=RoundedCornerShape(20.dp)
             0->{drawRoundRect(tint,Offset(2*d,5*d),androidx.compose.ui.geometry.Size(20*d,15*d),androidx.compose.ui.geometry.CornerRadius(d*3),style=s)
                 line(16,12,22,12);drawCircle(tint,d*1.3f,Offset(16*d,12*d))}
             1->{line(3,8,20,8);line(15,3,20,8);line(4,16,21,16);line(4,16,9,21)}
-            2->{drawRoundRect(tint,Offset(2*d,3*d),androidx.compose.ui.geometry.Size(20*d,14*d),androidx.compose.ui.geometry.CornerRadius(d*5),style=s)
-                line(7,17,7,21);line(7,21,12,17);line(8,10,16,10)}
+            2->{drawCircle(tint,10*d,style=s);line(3,12,21,12)
+                drawOval(tint,Offset(8*d,2*d),androidx.compose.ui.geometry.Size(8*d,20*d),style=s)}
             else->for(x in listOf(6,17)) for(y in listOf(6,17))
                 drawRoundRect(tint,Offset((x-3)*d,(y-3)*d),androidx.compose.ui.geometry.Size(7*d,7*d),androidx.compose.ui.geometry.CornerRadius(d*2),style=s)
         }
@@ -187,6 +190,7 @@ val round=RoundedCornerShape(20.dp)
     val a=LocalActivity.current as MainActivity
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled=a.busy.isEmpty(),onClick=action).padding(vertical=7.dp),
         verticalAlignment=Alignment.CenterVertically){
+        MenuMark(title)
         Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.Bold,color=On,fontSize=16.sp);Hint(sub)}
         Text("›",color=Accent,fontSize=25.sp,modifier=Modifier.padding(start=8.dp))
     }

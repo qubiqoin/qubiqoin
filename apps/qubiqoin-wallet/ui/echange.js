@@ -44,7 +44,7 @@ export function buildEchange(c,openReview){
   const metric=(label,value,desc)=>h("div",{class:"market-metric"},h("small",null,label),h("strong",null,value),h("small",null,desc));
   const empty=(label,desc,ic="swap")=>h("div",{class:"empty market-empty"},icon(ic),h("b",null,label),text(desc));
   const hold=()=>notice("warn","49-day QBQ lock","Cancellation keeps the deposit locked. After paying BTC, the buyer must claim QBQ on day 49. From day 50 a competing seller refund can take the same coins. Missing the deadline can cost the buyer the entire payment.");
-  const locked=()=>notice("info","Mainnet swaps unavailable","The current contract can leave a buyer without either asset after day 50. Only a QBQ devnet wallet and Bitcoin regtest can exchange private test tickets. No public orders are relayed.");
+  const locked=()=>notice("info","Mainnet swaps unavailable","Swap tickets work only on private test networks.");
   const preview=()=>h("div",{class:"market-notice"},icon("security"),"Private test networks · No real funds",h("span",{class:"spacer"}),button("How it works",{small:true,on:()=>go("developers")}));
   const actions=()=>group(paired||!state().app.devnet?null:action("Publish an offer",()=>go("publish"),"plus"),button("Refunds",{icon:"refund",on:()=>go("refunds")}));
   let data={orders:[],time:0},side="sell",owner=null,balance=null,busy=false,deadline=0,selected=null;
@@ -96,6 +96,22 @@ export function buildEchange(c,openReview){
   function render(){
     const price=quote(),b=state()?.wallet?.balance;
     if(!b)return;
+    if(!state().app.devnet){
+      document.getElementById("ovPrice").textContent="QBQ and Bitcoin accounts";
+      header.replaceChildren(
+        h("div",{class:"grid-2"},
+          panel("QUBIQOIN","wallet",metric("Available",qbq(b.available)+" QBQ","Mainnet"),
+            group(button("Receive QBQ",{icon:"receive",on:()=>go("receive")}),
+              paired?null:button("Send QBQ",{icon:"send",on:()=>go("send")}))),
+          panel("Bitcoin","btc",metric("Bitcoin balance",balanceText(),coreMode()?"Bitcoin Core":"Built-in wallet"),
+            button("Bitcoin wallet",{icon:"btc",on:()=>go("bitcoin")}))),
+        panel("Cross-chain swaps","security",
+          text("QBQ and Bitcoin transfers are available separately. Trading is disabled on Mainnet because the current swap can leave the buyer without either asset."),
+          h("details",null,h("summary",null,"Why swaps are restricted"),hold(),
+            text("This timing applies only to swap tickets. Ordinary transfers and QBQ contracts have their own spending conditions."))));
+      book.replaceChildren();quick.replaceChildren();
+      return;
+    }
     const bids=orders("buy"),asks=orders("sell");
     const value=price.satsPerQbq;
     const display=value===null?"No verified price":number(value)+" sat";
@@ -114,7 +130,7 @@ export function buildEchange(c,openReview){
       h("div",{class:"grid-2"},offerList("sell"),offerList("buy")),
       panel("Price protection","security",text(price.reason),text("A listing alone cannot set the price. Settled trades must meet size, diversity and timing thresholds. Funded quotes can move the estimate by at most 1%.")));
     quick.replaceChildren(quickPanel());
-    standalone.replaceChildren(warn(),h("div",{class:"grid-side"},h("div",{class:"stack"},offerList(side,true),hold()),quickPanel()));
+    standalone.replaceChildren(warn(),h("div",{class:"grid-side"},h("div",{class:"stack"},offerList(side,true),orders(side,true).length?hold():null),quickPanel()));
     function list(target,match,explanation){
       const rows=data.orders.filter(match);
       target.root.replaceChildren(warn(),...(rows.length?rows.map(orderCard):[empty("No matching contracts",explanation,"history")]),actions());
@@ -122,7 +138,7 @@ export function buildEchange(c,openReview){
     list(trades,o=>o.progress.settled,"Both claims must be confirmed before a swap appears here.");
     list(swaps,o=>!o.progress.settled,"Build a contract or add a ticket from your trading partner.");
     list(refunds,o=>!o.progress.settled&&(o.cancelled||data.time>=o.ticket.terms.listed_at+64800||o.progress.can_refund_btc||o.progress.btc==="refunded"||o.progress.qbq==="refunded"),"Cancelled or expired tickets will appear with their original refund times.");
-    refunds.root.append(hold());
+    if(data.orders.some(o=>!o.progress.settled)) refunds.root.append(hold());
     if (!paired) refunds.root.append(button("Recover an unfilled deposit",{icon:"refund",on:()=>go("publish")}));
   }
   function orderCard(o){
@@ -166,7 +182,7 @@ export function buildEchange(c,openReview){
   }
   async function load(){
     const active=state()?.active;
-    if(!active||busy)return;
+    if(!state()?.app?.devnet || !active || busy)return;
     busy=true;
     try{const r=await api("/api/echange");if(state()?.unlocked&&active===state().active){
       const hadOffers=current().length>0;
@@ -261,7 +277,7 @@ export function buildEchange(c,openReview){
   btcView.shown=renderBitcoin;
   const pub=view("publish");
   function publishing(){
-    if(!state().app.devnet||paired){pub.root.replaceChildren(paired?text("Create contracts in the desktop window."):locked(),hold());return;}
+    if(!state().app.devnet||paired){pub.root.replaceChildren(paired?text("Create contracts in the desktop window."):locked());return;}
     const sell=h("select",null,h("option",{value:"sell"},"Sell QBQ"),h("option",{value:"buy"},"Buy QBQ"));
     const q=input("QBQ"),b=input("BTC"),key=input("Partner QBQ key ID"),pk=input("Partner Bitcoin public key"),hash=input("Seller hashlock");
     const raw=h("textarea",{rows:5,placeholder:"Paste public terms or a public ticket",spellcheck:"false","aria-label":"Public contract terms"});
@@ -327,7 +343,7 @@ export function buildEchange(c,openReview){
       if(owner){publishing();renderBitcoin();}
     }
     if(owner&&!document.hidden){
-      if(Date.now()>deadline){deadline=Date.now()+15000;load().catch(c.fail);}
+      if(s.app.devnet && Date.now()>deadline){deadline=Date.now()+15000;load().catch(c.fail);}
       if(previous!==s.wallet.balance.available){previous=s.wallet.balance.available;render();}
     }
   });

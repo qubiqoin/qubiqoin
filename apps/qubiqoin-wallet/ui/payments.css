@@ -1,4 +1,11 @@
 /* Local invoices and payment notifications. */
+.pending-incoming { display:grid; gap:3px; min-width:0; }
+.pending-line { display:flex; align-items:center; flex-wrap:wrap; gap:5px 8px; font-size:14px; font-weight:500; }
+.pending-line strong { font-size:15px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.pending-incoming small { color:var(--text-secondary); font-size:12px; line-height:1.45; }
+#ovPending { margin:12px 0 0; padding:10px 13px; width:fit-content; max-width:100%; background:#0724225e; border:1px solid #c9f6e72b; border-radius:12px; }
+#ovPending .ic { color:#8ff8e9; width:16px; height:16px; }
+.amt.observed { color:var(--text-secondary); }
 .pay-grid { display:grid; gap:var(--space-4); grid-template-columns:minmax(270px, .8fr) minmax(0, 1.3fr); align-items:start; }
 .pay-grid .card, .pay-item > *, .pay-details > *, .pay-list { min-width:0; overflow-wrap:anywhere; }
 .pay-grid .card { grid-template-columns:minmax(0, 1fr); }

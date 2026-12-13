@@ -5,16 +5,17 @@ import {neuralMap, countryList, sizeBars} from "/ui/netmap.js";
 import * as live from "/ui/live.js";
 
 const tab = (id,label,icon,sub) => ({id,label,icon,title:label,sub});
+const testSwap=(...args)=>({...tab(...args),testSwap:true});
 export const studioTabs = {
   payments:paymentTabs,
   exchange: [
     {group:"Exchange"},
-    tab("echange","Exchange","dash","QBQ / BTC  ·  Bilateral order book and verified settlements"),
-    tab("swap","Quick Swap","bolt","Choose a funded offer and review both legs before settlement."),
-    tab("publish","Publish an offer","plus","Build a two-chain contract and share the public terms directly."),
-    tab("swaps","Your swaps","swap","Track funding, claims and the time left on each chain."),
-    tab("trades","Trade history","history","Completed exchanges with a claim on each chain."),
-    tab("refunds","Refunds","refund","Cancelled and expired orders keep their original deadlines."),
+    tab("echange","Exchange","dash","QBQ and Bitcoin accounts · Check available balances and settlement support."),
+    testSwap("swap","Quick Swap","bolt","Choose a funded offer and review both legs before settlement."),
+    testSwap("publish","Publish an offer","plus","Build a two-chain contract and share the public terms directly."),
+    testSwap("swaps","Your swaps","swap","Track funding, claims and the time left on each chain."),
+    testSwap("trades","Trade history","history","Completed exchanges with a claim on each chain."),
+    testSwap("refunds","Refunds","refund","Cancelled and expired orders keep their original deadlines."),
     tab("bitcoin","Bitcoin","btc","Receive, check your balance and review payments."),
   ],
   network:[tab("map","Network map","globe","Country totals from your DNA. No peer addresses.")],
@@ -199,7 +200,10 @@ export function buildStudio(c){
       next=0;
     }
   });
-  const news=view("news",card("Wallet · 1.2.0","bolt",h("h2",null,"Choose how to connect"),
+  const news=view("news",card("Wallet · 1.2.1","receive",h("h2",null,"Follow incoming payments"),
+    text("Your wallet now watches for incoming QBQ while it is open. Pending entries can disappear. Check History for confirmations before releasing goods."),
+    h("div",{class:"cluster"},button("Payment history",{on:()=>go("history")}),link("Release notes","releases"))),
+    card("Wallet · 1.2.0","bolt",h("h2",null,"Choose how to connect"),
     text("Full DNA checks every block and connects to peers. Light DNA verifies headers and scans filters without downloading the full chain. Keys stay here in both modes."),
     h("div",{class:"cluster"},button("Your DNA",{on:()=>go("dna")}),button("Q-Pay",{on:()=>go("qpay")}))),
     card("Earlier release · 1.1.2","wallet",h("h2",null,"A single public conversation"),
@@ -209,7 +213,7 @@ export function buildStudio(c){
   const developers=view("developers",h("div",{class:"grid-2"},
     card("Wallet handbook","book",text("Back up your phrase offline. Use Receive for a fresh address or look up an active Q-ID. Verify the destination and fee on the signing screen."),link("Browse documentation","docs")),
     card("Node and wallet API","code",text("Inspect local node status, balances and transactions. Use the integration guides for REST, JSON-RPC and WebSocket examples."),h("div",{class:"cluster"},button("Open console",{on:()=>go("console")}),link("Developer Center","developers"))),
-    card("Exchange protocol","swap",text("Participants share keys and public terms directly. Both outpoints need six confirmations. QBQ unlocks for the buyer after 49 days. The seller refund path opens one day later."),button("Review contracts",{on:()=>go("publish")})),
+    card("Exchange protocol","swap",text("Private swap tickets require two test networks. Learn about claim windows, confirmed deposits and possible refund conflicts."),button("Exchange",{on:()=>go("echange")})),
     card("Development and review","security",text("Review the implementation, reproducible tests and security disclosures before working with funds."),h("div",{class:"cluster"},link("Source code","source"),link("Security","security")))));
   const chrome=view("chrome",card("Chrome wallet","box",text("The extension can create a separate QBQ wallet and sign payments locally. For a read-only desktop connection, paste the code below into Link. The paired tab can see balances, labels, addresses, history, swaps and network details for 15 minutes. Pairing never grants signing access."),link("Installation guide","chrome"),
     c.paired?notice("ok","Read-only session","Lock the desktop wallet or switch wallet to end this session."):

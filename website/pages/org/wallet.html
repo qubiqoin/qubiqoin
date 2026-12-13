@@ -406,21 +406,22 @@ sha256sum -c SHA256SUMS
   </section>
   <section class="section" aria-labelledby="android">
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}Wallet 1.2.0</p>
+      <p class="eyebrow">{{ic:wallet}}Wallet 1.2.1</p>
       <h2 class="t-h2" id="android">QBQ payments on Android</h2>
-      <p>The native light wallet can receive and send real mainnet QBQ. Your device verifies headers and matching block data, then signs locally after you review the recipients, fee and total. A public node can see your IP and requests or omit data.</p>
+      <p>The standalone Android wallet handles QBQ only. It starts new wallets on mainnet automatically. For testing, choose Devnet in Settings before creation. Existing wallets keep their network. The app verifies headers and matching block data and signs locally. A public node can see your IP and requests or omit data.</p>
     </div>
     <div class="grid cols-2">
       <article class="glass pad stack">
         <h3 class="t-h3">Request or check a payment</h3>
-        <p>Open <b>Pay</b> on Android or <b>Payments</b> on Windows. Use Q-Pay for an invoice, Q-Verify for a receipt and Q-Split for several recipients. A Q-Alert notification can precede confirmation. Check History before relying on a payment.</p>
+        <p>Open <b>Pay</b> on Android or <b>Payments</b> on Windows. Use Q-Pay for an invoice, Q-Verify for a receipt and Q-Split for several recipients. Both wallets separate pending incoming funds from spendable QBQ. Check confirmations in History.</p>
         <a class="more" href="/docs/wallet-handbook/">Read the wallet handbook{{ic:arrow}}</a>
       </article>
       <article class="glass pad stack">
-        <h3 class="t-h3">What was tested</h3>
-        <p>Mainnet tests checked synchronization. Payment tests used isolated networks. Use disposable devnet wallets for development builds. Android can receive BTC and display a balance but cannot sign Bitcoin payments.</p>
+        <h3 class="t-h3">Review before approving</h3>
+        <p>Enable optional fingerprint or strong biometric access under <b>Settings → Biometric security</b>. New enrollments also enable <b>Approve payments</b>. You can turn this off or enable it for an earlier enrollment. Check each recipient, amount and fee. A fresh prompt authorizes the payment. You can use your wallet password instead.</p>
         <a class="btn" href="/download/#android">Get the Android APK{{ic:arrow}}</a>
-        <a class="more" href="{{repo}}/tree/main/integrations/android">Android source and test instructions{{ic:arrow}}</a>
+        <a class="more" href="/privacy/#android">Android privacy{{ic:arrow}}</a>
+        <a class="more" href="{{repo}}/tree/main/integrations/android">Android source, tests and recovery{{ic:arrow}}</a>
       </article>
     </div>
   </section>

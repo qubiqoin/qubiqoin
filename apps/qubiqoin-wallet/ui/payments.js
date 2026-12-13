@@ -3,9 +3,9 @@
 const tab = (id, label, icon, sub) => ({ id, label, title: label, icon, sub });
 export const paymentTabs = [
   { group: "Payments" },
-  tab("qpay", "Q-Pay", "receive", "Request QBQ with a fresh address and a QR code for each invoice."),
-  tab("qverify", "Q-Verify", "check", "Check a payment against the active wallet’s records."),
-  tab("qalert", "Q-Alert", "alert", "Follow incoming payments and network changes while this wallet is unlocked."),
+  tab("qpay", "Q-Pay", "qpay", "Request QBQ with a fresh address and a QR code for each invoice."),
+  tab("qverify", "Q-Verify", "qverify", "Check a payment against the active wallet’s records."),
+  tab("qalert", "Q-Alert", "qalert", "Follow incoming payments and network changes while this wallet is unlocked."),
 ];
 
 export function invoiceUri(inv) {
@@ -68,13 +68,17 @@ export function paymentIndex(wallet, pool) {
     if (confirmed) {
       if (row?.state !== "confirmed" || row.direction !== "in" || row.kind === "mined" ||
           !Number.isSafeInteger(row.confirmations) || row.confirmations < 1) return;
-    } else if (row) return; // Ignore own broadcasts and races with the next block.
+    } else if (row && !(row.state === "reorged" && row.kind === "received" && row.direction === "in")) {
+      // Ignore own broadcasts and races with the next block. A payment
+      // removed by a reorganization can reappear in the current pool.
+      return;
+    }
     if (!addresses.has(o.address) || !/^[0-9a-f]{64}$/.test(o.id) ||
         !Number.isSafeInteger(o.index) || o.index < 0 || !Number.isSafeInteger(o.value) || o.value <= 0) return;
     const key = o.id + ":" + o.index;
     if (seen.has(key)) return;
     seen.add(key);
-    const output = { ...o, key, confirmations: row?.confirmations || 0, time: row?.time || 0 };
+    const output = { ...o, key, confirmations: confirmed ? row.confirmations : 0, time: confirmed ? row.time || 0 : 0 };
     if (!byAddress.has(o.address)) byAddress.set(o.address, []);
     byAddress.get(o.address).push(output);
     if (!byTx.has(o.id)) byTx.set(o.id, []);
@@ -83,6 +87,43 @@ export function paymentIndex(wallet, pool) {
   for (const output of wallet.payments?.outputs || []) add(output, true);
   for (const output of pool) add(output, false);
   return { history, byAddress, byTx };
+}
+
+// One temporary history row per transaction, even if several outputs paid
+// different addresses of this wallet. Only live matches enter the total.
+export function incomingActivity(index, previous = [], coverage = "complete") {
+  const rows = [], seen = new Set();
+  let total = 0;
+  for (const [id, outputs] of index.byTx) {
+    const amount = outputs.reduce((sum, o) => sum + (o.confirmations ? 0 : o.value), 0);
+    if (!amount) continue;
+    if (!Number.isSafeInteger(amount + total) || amount + total > 2_100_000_000_000_000) {
+      coverage = "partial";
+      continue;
+    }
+    total += amount;
+    seen.add(id);
+    rows.push({ id, amount, observed: true, direction: "in", kind: "received", state: "pending", confirmations: 0,
+      note: "The node reports this payment in its mempool. It can disappear before confirmation." });
+  }
+  const count = rows.length;
+  // Losing sight of a transaction does not confirm it or prove a drop.
+  // Keep a bounded session-only record until verified history takes over.
+  for (const prior of previous) {
+    if (seen.has(prior.id) || index.history.has(prior.id)) continue;
+    const absent = coverage === "complete" || prior.state === "absent";
+    rows.push({ ...prior, state: absent ? "absent" : "unknown",
+      note: absent ? "No longer in the node’s mempool. It may have been dropped, replaced or included in a block awaiting verification."
+        : "Previously seen in the mempool. Its current status is unavailable." });
+    if (rows.length >= count + 50) break;
+  }
+  return { count, total, rows, coverage };
+}
+
+export function paymentHistory(history, incoming) {
+  if (!incoming.length) return history;
+  const ids = new Set(incoming.map(r => r.id));
+  return [...incoming, ...history.filter(r => !ids.has(r.id))];
 }
 
 export function invoiceStatus(inv, index, now) {
@@ -124,6 +165,7 @@ export function buildPayments(c, view, card) {
   const statusLine = () => h("p", { class: "faint", text: poolNote });
   let owner, generation = 0, selected = "", query = "", against = "", previous = null;
   let pool = [], events = [], invoices = [], index, poolNote = "", nextPoll = 0, checking = false;
+  let incoming = [], coverage = "checking", connection = "", lastScan = 0, scanId = 0;
 
   // Q-Pay
   const requested = h("input", { id: "qpayAmount", inputmode: "decimal", maxlength: 24, autocomplete: "off", placeholder: "0.00" });
@@ -150,7 +192,7 @@ export function buildPayments(c, view, card) {
           field("Amount in QBQ", requested), field("Label (optional)", label, "Visible to anyone who scans the code."),
           field("Expires in", lifetime), create,
           text("Each invoice uses a new receiving address. The request is saved in this wallet.")),
-      card("Payment request", "receive", preview, summary)),
+      card("Payment request", "qpay", preview, summary)),
     card("Invoices", "history", invoiceList));
 
   function showRequest() {
@@ -225,7 +267,7 @@ export function buildPayments(c, view, card) {
     put(preview, [inv, open], () => !inv || open ? renderRequest(inv) : [h("h2", { text: heading(inv) })]);
     put(summary, [current, poolNote], () => !inv ? [] : [
       h("div", { class: "card-head" }, pill(r.tone, r.state),
-        button("Q-Verify", { icon: "check", small: true, on: () => switchTo(inv.id) })),
+        button("Q-Verify", { icon: "qverify", small: true, on: () => switchTo(inv.id) })),
       amounts(inv, r), paymentWarning(inv, r), statusLine(),
       h("details", null, h("summary", { text: "Invoice ID and address" }),
         hashbox(inv.id, "Copy ID"), hashbox(inv.address, "Copy address")),
@@ -252,7 +294,7 @@ export function buildPayments(c, view, card) {
   lookup.addEventListener("input", () => { query = ""; showVerification(); });
   compare.addEventListener("change", verify);
   const qverify = view("qverify", h("div", { class: "pay-grid" },
-    card("Look up a payment", "search", field("Q-Pay request, invoice ID or transaction ID", lookup),
+    card("Look up a payment", "qverify", field("Q-Pay request, invoice ID or transaction ID", lookup),
       field("Compare with an invoice", compare, "Choose an invoice alone or add a transaction ID to check a specific payment."),
       button("Verify", { id: "qverifyCheck", icon: "check", kind: "btn-primary", on: verify }),
       text("Only this wallet’s verified history counts toward the confirmed total. A QR code alone cannot prove payment.")),
@@ -279,7 +321,7 @@ export function buildPayments(c, view, card) {
     }
     const inv = invoices.find(x => x.id === (against || id));
     const r = inv && invoiceStatus(inv, index, now());
-    const tx = index.history.get(id), outputs = index.byTx.get(id) || [];
+    const tx = incoming.find(row => row.id === id) || index.history.get(id), outputs = index.byTx.get(id) || [];
     put(results, [id, against, inv, r, tx, outputs, poolNote], () => {
       if (!id) return [text("Select an invoice or enter a full ID to check its status.")];
       if (!/^(?:[a-f0-9]{32}|[a-f0-9]{64})$/.test(id))
@@ -303,9 +345,10 @@ export function buildPayments(c, view, card) {
       const confirmed = tx?.state === "confirmed" && tx.confirmations > 0;
       const title = tx?.kind === "mined" ? "Mining payout" : tx?.direction === "out" ? "Outgoing transaction" : "Incoming transaction";
       return [
-        h("div", { class: "card-head" }, h("b", { text: title }), pill(confirmed ? "ok" : "warn", tx?.state || "Pending")),
+        h("div", { class: "card-head" }, h("b", { text: title }), pill(confirmed ? "ok" : "warn",
+          tx?.state === "absent" ? "No longer seen" : tx?.state === "unknown" ? "Status unavailable" : tx?.state === "pending" ? "Pending" : tx?.state || "Pending")),
         hashbox(id, "Copy txid"), tx ? text(tx.note) : notice("warn", "Pending", "The node reports this transaction. It has no confirmations."),
-        tx && row("Wallet amount", amount(tx.amount)), tx && row("Confirmations", c.int(tx.confirmations)),
+        tx && row(tx.observed ? "Observed amount" : "Wallet amount", amount(tx.amount)), tx && row("Confirmations", c.int(tx.confirmations)),
         outputs.map(o => h("div", { class: "stack-sm" }, row("Output " + o.index, amount(o.value)), hashbox(o.address, "Copy address"))),
         statusLine(),
       ];
@@ -318,7 +361,7 @@ export function buildPayments(c, view, card) {
   const watch = h("select", { id: "qalertAddress" });
   const activity = list("qalertHistory"), monitoring = details("qalertStatus");
   const qalert = view("qalert", h("div", { class: "pay-grid" },
-    card("In-app notifications", "alert",
+    card("In-app notifications", "qalert",
       toggles.map(box => h("label", { class: "pay-check" }, box, box.getAttribute("aria-label"))),
       field("Payments to", watch), text("Notifications run in this window. Locking or switching wallets clears this session.")),
     card("Monitoring", "dna", monitoring)),
@@ -362,7 +405,7 @@ export function buildPayments(c, view, card) {
     }
     if (previous) {
       for (const [key, o] of previous.seen) {
-        if (o.confirmed && !seen.has(key) && toggles[0].checked && (!watch.value || watch.value === o.address))
+        if (o.confirmed && !seen.get(key)?.confirmed && toggles[0].checked && (!watch.value || watch.value === o.address))
           add("Payment lost confirmation", short(o.address), o.id);
       }
       if (toggles[1].checked) {
@@ -381,6 +424,9 @@ export function buildPayments(c, view, card) {
   function render(s) {
     invoices = s.wallet.payments?.invoices || [];
     index = paymentIndex(s.wallet, pool);
+    const snapshot = incomingActivity(index, incoming, coverage);
+    incoming = snapshot.rows;
+    c.onIncoming({ ...snapshot, wallet: owner, open: switchTo });
     observe(s);
     if (!qpay.root.hidden) showInvoices();
     if (!qverify.root.hidden) showVerification();
@@ -389,22 +435,26 @@ export function buildPayments(c, view, card) {
 
   function watching(s) {
     return s?.unlocked && s.active === owner && s.wallet?.id === owner && s.chain.stage === "ready" && !s.sync_error
-      && !c.paired && (toggles[0].checked || !qpay.root.hidden || !qverify.root.hidden);
+      && !c.paired;
   }
   async function poll(current) {
     checking = true;
     try {
       const data = await api("/api/payments/incoming");
-      if (current !== generation || data.wallet !== owner || !watching(c.state())) return;
+      if (current !== scanId || !watching(c.state())) return;
+      if (data.wallet !== owner || !Array.isArray(data.outputs)) throw new Error("Wallet changed");
       pool = data.outputs;
+      lastScan = Date.now();
+      coverage = data.complete ? "complete" : "partial";
       poolNote = data.complete ? "Checking the node’s mempool for early payment signals. Pending payments can disappear."
         : "Only part of the mempool was checked. Confirmed payments still come from the wallet.";
     } catch {
-      if (current !== generation || !watching(c.state())) return;
+      if (current !== scanId || !watching(c.state())) return;
       pool = [];
+      coverage = "unavailable";
       poolNote = "Pending payments are unavailable. Showing the last verified wallet history.";
     } finally {
-      if (current === generation) {
+      if (current === scanId) {
         checking = false;
         const s = c.state();
         if (watching(s)) render(s);
@@ -416,8 +466,11 @@ export function buildPayments(c, view, card) {
     const active = s?.unlocked && s.wallet?.id === s.active ? s.active : null;
     if (active !== owner) {
       generation++;
+      scanId++;
       owner = active;
       previous = index = null;
+      incoming = []; connection = ""; coverage = "checking"; lastScan = 0;
+      c.onIncoming(null);
       pool = []; invoices = []; events = []; checking = false; nextPoll = 0;
       requested.value = label.value = lookup.value = selected = query = against = poolNote = "";
       lifetime.value = "3600";
@@ -426,22 +479,41 @@ export function buildPayments(c, view, card) {
         put(el, null, () => []);
     }
     if (!active) return;
-    if (!watching(s)) {
+    const source = watching(s) ? JSON.stringify([s.app.network, s.chain.mode, s.chain.node_label]) : "";
+    if (connection !== source) {
+      connection = source;
+      scanId++;
+      checking = false;
+      nextPoll = lastScan = 0;
       pool = [];
-      poolNote = c.paired ? "Read-only session. Showing verified wallet history." : s.chain.stage === "ready" && !s.sync_error ?
-        "Pending payment notifications are off." : "Waiting for wallet sync. Showing the last verified wallet history.";
-    } else if (!pool.length && s.chain.mempool_count === 0 && qpay.root.hidden && qverify.root.hidden) {
-      // The regular state poll already reports an empty pool. Avoid waking
-      // a second node endpoint on every idle desktop.
-      poolNote = "The node reports an empty mempool. Pending payments can disappear.";
-    } else if (!checking && Date.now() >= nextPoll) {
-      if (!poolNote) poolNote = "Checking for pending payments…";
-      nextPoll = Date.now() + 1500;
-      poll(generation);
+      coverage = "checking";
+      poolNote = "";
+    }
+    if (!source) {
+      pool = [];
+      coverage = "unavailable";
+      poolNote = c.paired ? "Read-only session. Showing verified wallet history." :
+        "Waiting for wallet sync. Showing the last verified wallet history.";
+    } else {
+      // The chain's last /info count can be stale, including a stale zero.
+      // Alert preferences only silence notifications, never the live balance.
+      if (lastScan && Date.now() - lastScan > 8000) {
+        pool = [];
+        coverage = "unavailable";
+        poolNote = "The last pending scan is out of date. Checking again…";
+      }
+      if (!checking && Date.now() >= nextPoll) {
+        if (!poolNote) poolNote = "Checking for pending payments…";
+        nextPoll = Date.now() + 1250;
+        poll(scanId);
+      }
     }
     render(s);
   }
   for (const v of [qpay, qverify, qalert]) v.shown = update;
   c.onState(update);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && c.state()?.unlocked) { nextPoll = 0; update(c.state()); }
+  });
   return { qpay, qverify, qalert };
 }
