@@ -1,4 +1,4 @@
-// Founder activation is local only. No administrator routes or default password.
+// Founder factors are provisioned locally. No default password.
 import { Store, credential, usernameOf } from './store.mjs';
 
 process.umask(0o077);
@@ -20,17 +20,20 @@ if (action === 'founder-verifier') {
 } else {
   const store = new Store('/var/lib/qubiqoin-talks/talks.sqlite');
   try {
-    if (action === 'activate-founder') {
+    if (action === 'founder-code') {
+      console.log(store.founderCode());
+    } else if (action === 'activate-founder' || action === 'rotate-founder') {
       const value = await input();
       if (!/^[a-f0-9]{32}:[a-f0-9]{64}$/.test(value)) throw new Error('Invalid founder verifier.');
       const [salt, verifier] = value.split(':').map(part => Buffer.from(part, 'hex'));
-      store.activateFounder({ salt, verifier });
+      if (action === 'rotate-founder') store.rotateFounder({salt, verifier});
+      else store.activateFounder({ salt, verifier });
     } else if (action === 'disable') {
       store.disable(usernameOf(arg));
     } else if (action === 'remove' && Number.isSafeInteger(Number(arg)) && Number(arg) > 0) {
       store.removeMessage(Number(arg));
     } else {
-      throw new Error('Use activate-founder, disable USERNAME or remove MESSAGE_ID.');
+      throw new Error('Use founder-code, activate-founder, rotate-founder, disable USERNAME or remove MESSAGE_ID.');
     }
   } finally { store.close(); }
 }

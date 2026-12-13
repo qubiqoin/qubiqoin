@@ -1,4 +1,4 @@
-/* QUBIQOIN fx ("Obsidian" structure): solid layered surfaces, hairlines, a restrained navy
+/* QUBIQOIN fx ("Obsidian" structure): solid layered surfaces, hairlines, a restrained green
    mesh and quiet motion. Shared by the desktop wallet and both websites. Uses only the
    semantic tokens from tokens.css; load tokens.css first.
 
@@ -43,7 +43,7 @@ a:hover { color: var(--link-hover); }
 .figure .unit { font: var(--fw-semibold) max(.42em, 13px)/1.2 var(--font-sans); letter-spacing: 0; color: var(--text-secondary); }
 .figure .frac { color: var(--text-tertiary); }
 
-/* ---- The page behind everything: a navy mesh at the top, a faint grid over it and a
+/* ---- The page behind everything: a green mesh at the top, a faint grid over it and a
    little grain. Fixed, never interactive, drawn by CSS (the grain is one 128 px tile). ---- */
 .fx-bg { position: fixed; inset: 0; height: 100lvh; z-index: -1; pointer-events: none; overflow: hidden; background: var(--bg-app); }
 .fx-bg::before { content: ""; position: absolute; inset: -12% -12% 0; background: var(--mesh); animation: fxMesh 26s ease-in-out infinite; will-change: transform; }
@@ -256,7 +256,7 @@ html[data-fx="low"] .btn { transition: none; }
 /* ---- Tables: a header that stays while the rows scroll ---- */
 .sticky-head thead th { position: sticky; top: var(--sticky-top, 0px); z-index: 2; background: var(--bg-card); box-shadow: inset 0 -1px 0 var(--line); }
 
-/* ---- Charts (SVG, drawn by the page). Blue leads; data-tone picks another series. ---- */
+/* ---- Charts (SVG, drawn by the page). Teal leads. The data-tone attribute picks a series. ---- */
 .gk-chart { position: relative; width: 100%; touch-action: pan-y; }
 .gk-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .gk-grid { stroke: var(--chart-grid); stroke-width: 1; stroke-dasharray: 2 4; }

@@ -161,12 +161,12 @@ fn exercise(regtest_cancel: Option<bool>) {
     let c = Contract::new(&t).unwrap();
     let p = c.preview();
     let id = seller
-        .import_descriptor(&p.qbq_descriptor, "Echange", None)
+        .import_descriptor(&p.qbq_descriptor, "Exchange", None)
         .unwrap();
     assert_eq!(
         id,
         buyer
-            .import_descriptor(&p.qbq_descriptor, "Echange", None)
+            .import_descriptor(&p.qbq_descriptor, "Exchange", None)
             .unwrap()
     );
     let rate = common::RATE;
@@ -179,6 +179,7 @@ fn exercise(regtest_cancel: Option<bool>) {
     );
     let plan = c.plan_qbq_deposit(&mut seller, time, rate).unwrap();
     let funded = common::run(&mut seller, plan, &node);
+    assert!(c.plan_qbq_deposit(&mut seller, time, rate).is_err()); // payment pending
     common::confirm(&node, &mut [&mut seller, &mut buyer]);
     common::advance(&node, 5, &mut [&mut seller, &mut buyer]);
     let coin = seller.contract_outputs(&id)[0];
@@ -203,9 +204,15 @@ fn exercise(regtest_cancel: Option<bool>) {
     assert!(c.bitcoin_deposit(&view, point).is_err());
     view.qdepth = 6;
     c.admit(&view, point).unwrap();
+    assert!(c.bitcoin_deposit(&view, point).is_err()); // no new deposit at T
+    assert!(c.plan_qbq_deposit(&mut seller, time, rate).is_err()); // already funded
     view.now += 1;
     assert!(c.admit(&view, point).is_err()); // no backdating
+    assert!(c.bitcoin_deposit(&view, point).is_err()); // too late for admission
     view.now = t.listed_at - 60;
+    view.btime = view.now - 7201;
+    assert!(c.bitcoin_deposit(&view, point).is_err()); // stale Bitcoin tip
+    view.btime = t.listed_at;
     view.bout = c.bitcoin_deposit(&view, point).unwrap();
     let core = regtest_cancel.map(|_| regtest::Regtest::start(t.listed_at));
     let btc_funding = if let Some(core) = &core {
@@ -232,6 +239,13 @@ fn exercise(regtest_cancel: Option<bool>) {
     let ids = check_deposits(&t, &qhex, point.index, &bhex, vout).unwrap();
     assert_eq!(ids.qbq_point().unwrap(), point);
     assert_eq!(ids.btc_point().unwrap(), view.bpoint);
+    for btc_txid in ["00".repeat(32), "AA".repeat(32), "ff".repeat(31)] {
+        let bad = Deposits {
+            btc_txid,
+            ..ids.clone()
+        };
+        assert!(bad.btc_point().is_err());
+    }
     assert!(check_deposits(&t, &qhex, point.index, &bhex, vout + 1).is_err());
     let mut tampered = t.clone();
     tampered.btc_sats -= 1;
@@ -305,11 +319,31 @@ fn exercise(regtest_cancel: Option<bool>) {
     assert!(c.claim_btc(&view, &ids, &btc_seller, &seller, fee).is_err());
     view.btime = p.btc_refund_at;
     assert!(!c.progress(&view, &ids).unwrap().can_refund_btc);
+    let btc_utxo = view.btc(view.bpoint).unwrap();
+    assert!(c.check_btc_refund(&btc_utxo, view.btime).is_err());
     view.btime += 1;
     assert!(c.progress(&view, &ids).unwrap().can_refund_btc);
+    c.check_btc_refund(&btc_utxo, view.btime).unwrap();
+    assert!(
+        c.check_btc_refund(&Observation::Missing, view.btime)
+            .is_err()
+    );
+    for (value, confirmations) in [(t.btc_sats, 5), (t.btc_sats + 1, 6)] {
+        let mut output = view.bout.clone();
+        output.value = Amount::from_sat(value);
+        let bad = Observation::Unspent {
+            output,
+            confirmations,
+        };
+        assert!(c.check_btc_refund(&bad, view.btime).is_err());
+    }
     assert!(c.claim_btc(&view, &ids, &btc_seller, &seller, fee).is_err());
     assert!(c.plan_qbq_claim(&mut buyer, &view, &ids, rate).is_err());
     view.bspend = Some(back);
+    assert!(
+        c.check_btc_refund(&view.btc(view.bpoint).unwrap(), view.btime)
+            .is_err()
+    );
     let state = c.progress(&view, &ids).unwrap();
     assert_eq!(state.btc, Leg::Refunded);
     assert!(!state.settled && !state.can_refund_qbq && !state.can_claim_btc);
@@ -355,6 +389,14 @@ fn exercise(regtest_cancel: Option<bool>) {
     view.bspend = None;
     view.qtime = p.qbq_refund_at;
     assert!(c.progress(&view, &ids).unwrap().can_refund_qbq);
+    let lost = Deposits {
+        btc_index: vout + 1,
+        ..ids.clone()
+    };
+    assert!(!c.progress(&view, &lost).unwrap().can_refund_qbq);
+    view.bdepth = 5;
+    assert!(!c.progress(&view, &ids).unwrap().can_refund_qbq);
+    view.bdepth = 6;
     view.qspend = Some(refund);
     let state = c.progress(&view, &ids).unwrap();
     assert_eq!(state.qbq, Leg::Refunded);

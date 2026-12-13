@@ -17,12 +17,12 @@
 
 .qbq-loader {
   --qbq-loader-size: 72px;
-  --qbq-loader-color: var(--accent, #006b72);
+  --qbq-loader-color: var(--accent, #006d60);
   --qbq-loader-progress: 0;
   display: grid;
   place-items: center;
   min-width: 0;
-  color: var(--text-secondary, #414d63);
+  color: var(--text-secondary, #354e46);
   font: 600 14px/1.4 var(--font-sans, system-ui, sans-serif);
 }
 .qbq-loader__box { box-sizing: border-box; display: grid; justify-items: center; gap: 14px; width: min(288px, 100%); min-width: 0; padding: 16px; text-align: center; }
@@ -58,12 +58,12 @@
 }
 
 /* Status line: reserved height, so the mark does not jump when text arrives. */
-.qbq-loader__status { margin: 0; min-height: 1.4em; max-width: 100%; overflow-wrap: anywhere; color: var(--text-secondary, #414d63); }
+.qbq-loader__status { margin: 0; min-height: 1.4em; max-width: 100%; overflow-wrap: anywhere; color: var(--text-secondary, #354e46); }
 .qbq-loader__status:empty { display: none; }
 
 /* Determinate progress: data-progress is present, --qbq-loader-progress runs from 0 to 1.
    The ring shows the fraction, the bar repeats it, the tail lands when the work is done. */
-.qbq-loader__bar { width: 100%; max-width: 200px; height: 4px; border-radius: 2px; overflow: hidden; background: var(--line-mid, rgba(11, 18, 34, .2)); }
+.qbq-loader__bar { width: 100%; max-width: 200px; height: 4px; border-radius: 2px; overflow: hidden; background: var(--line-mid, rgba(11, 33, 29, .2)); }
 .qbq-loader__bar[hidden] { display: none; }
 .qbq-loader__bar-fill { height: 100%; background: var(--qbq-loader-color); transform-origin: 0 50%; transform: scaleX(var(--qbq-loader-progress)); transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
 .qbq-loader[data-progress] .qbq-loader__ring {
@@ -77,14 +77,14 @@
 }
 .qbq-loader[data-state="done"] .qbq-loader__ring { animation: none; opacity: 1; stroke-dashoffset: 0; }
 .qbq-loader[data-state="done"] .qbq-loader__tail { animation: none; opacity: 1; transform: none; }
-.qbq-loader[data-state="done"] .qbq-loader__status { color: var(--text-primary, #0b1222); }
+.qbq-loader[data-state="done"] .qbq-loader__status { color: var(--text-primary, #0b211d); }
 
 /* ---- Placements ---- */
 .qbq-loader[data-qbq-loader="overlay"],
 .qbq-loader[data-qbq-loader="splash"] {
   --qbq-loader-size: 88px;
   position: fixed; inset: 0; z-index: 2147483000;
-  background: var(--bg-app, #f7f9fc);
+  background: var(--bg-app, #f8fbfa);
 }
 /* Website overlay: only while the script says the page is loading. */
 .qbq-loader[data-qbq-loader="overlay"] { display: none; }

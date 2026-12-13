@@ -33,7 +33,7 @@ function drawMatrix(ctx, {size, rows}) {
   ctx.beginPath();
   ctx.roundRect(770, 160, 370, 370, 19);
   ctx.fill();
-  ctx.fillStyle = "#061422";
+  ctx.fillStyle = "#0a1816";
   rows.forEach((row, y) => {
     for (let x = 0; x < size; x++) {
       if (row[x] === "1") ctx.fillRect(770 + offset + x * unit, 160 + offset + y * unit, unit, unit);
@@ -49,7 +49,7 @@ export function drawQidCard(canvas, {name = "", address, network, matrix}) {
   canvas.width = 1200;
   canvas.height = 700;
   const ctx = canvas.getContext("2d");
-  const mint = "#65f5e0", white = "#f1fbff", grey = "#b2cadc";
+  const mint = "#65f5e0", white = "#f3fdfa", grey = "#b6d6cb";
   const label = (message, x, y, size, color, max, mono = false) => {
     ctx.fillStyle = color;
     ctx.font = (mono ? "400 " : "700 ") + size + "px " +
@@ -66,9 +66,9 @@ export function drawQidCard(canvas, {name = "", address, network, matrix}) {
     ctx.restore();
   }
   const background = ctx.createLinearGradient(0, 0, 1200, 540);
-  background.addColorStop(0, "#08131f");
-  background.addColorStop(0.64, "#0b2137");
-  background.addColorStop(1, "#05494f");
+  background.addColorStop(0, "#0b1a17");
+  background.addColorStop(0.64, "#113529");
+  background.addColorStop(1, "#005441");
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, 1200, 700);
   ctx.strokeStyle = "#73f6df26";
@@ -90,7 +90,7 @@ export function drawQidCard(canvas, {name = "", address, network, matrix}) {
   label(address.slice(32), 60, 508, 32, white, 665, true);
   if (matrix) drawMatrix(ctx, matrix);
   else mark(777, 174, 5.5, mint);
-  ctx.fillStyle = "#83e3ef66";
+  ctx.fillStyle = "#69eac966";
   ctx.fillRect(60, 578, 1080, 2);
   label(name ? "Names can change. Resolve again before paying." : "Check the network and full address before paying.",
         60, 647, 27, white, 837);

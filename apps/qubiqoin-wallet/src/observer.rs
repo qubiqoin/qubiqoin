@@ -213,7 +213,7 @@ impl BtcTip {
     fn from_info(info: &Value) -> Result<Self> {
         ensure!(
             info["chain"] == "regtest",
-            "Echange only supports Bitcoin Core regtest"
+            "Exchange only supports Bitcoin Core regtest"
         );
         let height = info["blocks"].as_u64().context("Missing Bitcoin height")?;
         ensure!(
@@ -324,12 +324,12 @@ fn snapshot(
 ) -> Result<Snapshot> {
     ensure!(
         app.network == Network::Devnet,
-        "Echange is restricted to devnet"
+        "Exchange is restricted to devnet"
     );
     let source = app.source().map_err(|e| anyhow!(e))?;
     ensure!(
         source.mode() == Mode::LocalFullNode,
-        "Echange needs your local full DNA"
+        "Exchange needs your local full DNA"
     );
     let qt = source.refresh()?.tip;
     let started = Instant::now();
@@ -355,6 +355,22 @@ fn snapshot(
         qbq_spent_at,
         btc,
     })
+}
+
+/// A buyer can recover an unspent Bitcoin deposit even while the QBQ
+/// node is down or a previously recorded QBQ spend needs a fresh lookup.
+/// Polling the BTC tip before and after the UTXO query guards against
+/// combining a mature timestamp with an output from another branch.
+pub(crate) fn check_btc_refund(core: &Core, contract: &Contract, point: BtcPoint) -> Result<()> {
+    let started = Instant::now();
+    let tip = BtcTip::read(core)?;
+    let observed = btc_output(core, &tip, point, None)?;
+    ensure!(
+        tip == BtcTip::read(core)? && started.elapsed() <= Duration::from_secs(60),
+        "Bitcoin chain changed or the observation expired. Retry the refund."
+    );
+    contract.check_btc_refund(&observed, tip.mtp)?;
+    Ok(())
 }
 
 pub(crate) fn before_btc(

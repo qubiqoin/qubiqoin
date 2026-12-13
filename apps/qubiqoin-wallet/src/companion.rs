@@ -3,7 +3,7 @@
 use crate::app::App;
 use crate::server::same;
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
@@ -162,14 +162,24 @@ async fn request(path: &str, body: Option<Value>, token: Option<&str>) -> Result
     let mut response = req.send().await.map_err(|_| fail())?;
     let mut bytes = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|_| fail())? {
-        if bytes.len() + chunk.len() > 256 * 1024 {
+        if bytes.len() + chunk.len() > 384 * 1024 {
             return Err(fail());
         }
         bytes.extend_from_slice(&chunk);
     }
     if !response.status().is_success() {
         return Err(match response.status().as_u16() {
-            400 | 401 | 403 => "Talks refused the request. Check your message or pair again.",
+            400 | 403 => {
+                if let Ok(reply) = serde_json::from_slice::<Value>(&bytes)
+                    && let Some(text) = reply["error"].as_str()
+                    && text.len() <= 180
+                    && !text.chars().any(char::is_control)
+                {
+                    return Err(text.to_string());
+                }
+                "Talks refused the request. Check your message."
+            }
+            401 => "Your Talks session expired. Pair again.",
             429 => "Too many requests. Wait before trying again.",
             _ => return Err(fail()),
         }
@@ -178,14 +188,28 @@ async fn request(path: &str, body: Option<Value>, token: Option<&str>) -> Result
     serde_json::from_slice(&bytes).map_err(|_| fail())
 }
 
-pub async fn read_chat(State(app): State<Arc<App>>) -> Response {
+fn channel_name(value: Option<&str>) -> Option<&str> {
+    let name = value.unwrap_or("general");
+    matches!(
+        name,
+        "general" | "mining" | "developers" | "exchange" | "announcements" | "help"
+    )
+    .then_some(name)
+}
+pub async fn read_chat(
+    State(app): State<Arc<App>>,
+    Query(query): Query<std::collections::HashMap<String, String>>,
+) -> Response {
     if app.active_id().is_none() {
         return error("Unlock your wallet first.");
     }
-    match request("messages", None, None).await {
+    let Some(channel) = channel_name(query.get("channel").map(String::as_str)) else {
+        return error("Unknown channel.");
+    };
+    match request(&format!("messages?channel={channel}"), None, None).await {
         Ok(v) if v["messages"].is_array() => {
             let username = app.companion.lock().chat.as_ref().map(|x| x.1.clone());
-            Json(json!({"messages":v["messages"],"username":username})).into_response()
+            Json(json!({"messages":v["messages"],"username":username,"members":v["members"],"online":v["online"]})).into_response()
         }
         _ => error("Can't reach Talks. The chat needs an internet connection."),
     }
@@ -242,16 +266,32 @@ pub async fn write_chat(State(app): State<Arc<App>>, Json(data): Json<Value>) ->
     };
     let (path, body) = if disconnect {
         ("logout", json!({}))
+    } else if let Some(emoji) = data["emoji"].as_str() {
+        ("react", json!({"emoji":emoji,"id":data["id"]}))
     } else {
         let text = data["text"].as_str().unwrap_or("").trim();
         if text.is_empty() || text.chars().count() > 1000 {
             return error("Write a message of 1 to 1000 characters.");
         }
-        ("messages", json!({"text":text}))
+        let Some(channel) = channel_name(data["channel"].as_str()) else {
+            return error("Unknown channel.");
+        };
+        (
+            "messages",
+            json!({"text":text,"channel":channel,"replyTo":data["replyTo"]}),
+        )
     };
     match request(path, Some(body), Some(&token)).await {
         Ok(_) => Json(json!({"ok":true})).into_response(),
-        Err(e) => error(&e),
+        Err(e) => {
+            if e.starts_with("Your Talks session expired") {
+                let mut session = app.companion.lock();
+                if session.chat.as_ref().is_some_and(|(t, _)| *t == token) {
+                    session.chat = None;
+                }
+            }
+            error(&e)
+        }
     }
 }
 

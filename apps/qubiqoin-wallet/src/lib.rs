@@ -25,6 +25,7 @@
 pub mod amount;
 pub mod app;
 pub mod assets;
+mod bitcoin;
 pub mod chain;
 mod companion;
 pub mod dashboard;

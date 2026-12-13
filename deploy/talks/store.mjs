@@ -6,6 +6,16 @@ import { promisify } from 'node:util';
 export const founder = 'zarazi';
 export const sessionSeconds = 8 * 60 * 60;
 export const codeSeconds = 180;
+const rooms = ['general', 'exchange', 'developers', 'mining', 'help', 'announcements'];
+const reactions = new Set(['👍','❤️','🔥','🎉','👀']);
+function channelOf(ch) {
+  if (!rooms.includes(ch)) throw new ApiError(400, 'Unknown channel.');
+  return ch;
+}
+function idOf(id) {
+  if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(400, 'Invalid message.');
+  return id;
+}
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const token = () => randomBytes(32).toString('base64url');
@@ -56,7 +66,8 @@ function publicUser(name) {
 }
 
 function publicMessage(row) {
-  return { id: row.id, ...publicUser(row.username), text: row.text, createdAt: new Date(row.created).toISOString() };
+  return { id: row.id, ...publicUser(row.username), text: row.text, createdAt: new Date(row.created).toISOString(),
+    channel: row.channel, replyTo: row.reply_to, reactions: {}, pinned: Boolean(row.pinned) };
 }
 
 function messageOf(value) {
@@ -66,11 +77,19 @@ function messageOf(value) {
       || /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(text)) {
     throw new ApiError(400, 'Write 1–1,000 characters without control codes.');
   }
-  if (/(?:https?:|www\.|mailto:|javascript:|bitcoin:|qubiqoin:|\b[A-Za-z0-9_-]+\.[a-z]{2,24}\b)/i.test(text)) {
+  const checked = text.normalize('NFKC').replace(/\p{Cf}/gu,'').replace(/[。｡]/gu,'.');
+  if (!checked.trim() || /(\S)\1{14}|@(?:everyone|here)\b/iu.test(checked)
+      || checked.split('\n').length > 10 || (checked.match(/@\w+/g)||[]).length > 4) {
+    throw new ApiError(400, 'Reduce repeated characters, mentions or line breaks.');
+  }
+  if (/\bQBQ-\d+-[a-f0-9]{32}\b|\b(?:[a-z]+-\d{2}\s+){3}[a-z]+-\d{2}\b|\bFDR-[a-f0-9]{32}\b/i.test(checked)) {
+    throw new ApiError(400, 'Keep passwords, recovery words and codes private.');
+  }
+  if (/(?:https?:|www\.|mailto:|javascript:|bitcoin:|qubiqoin:|\b[A-Za-z0-9_-]+\.[a-z]{2,24}\b)/i.test(checked)) {
     throw new ApiError(400, 'Public chat does not accept links.');
   }
   // Catch an accidentally pasted pairing code in its displayed format.
-  if (/\b[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}\b/i.test(text)) {
+  if (/\b[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}\b/i.test(checked)) {
     throw new ApiError(400, 'Keep wallet linking codes private.');
   }
   return text;
@@ -107,21 +126,76 @@ export class Store {
         created INTEGER NOT NULL, text TEXT NOT NULL
       ) STRICT;
       CREATE INDEX IF NOT EXISTS message_date ON messages(created);
+      CREATE TABLE IF NOT EXISTS founder_codes (
+        slot INTEGER PRIMARY KEY CHECK(slot=1), digest TEXT NOT NULL, expires INTEGER NOT NULL
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS audit (
+        id INTEGER PRIMARY KEY, action TEXT NOT NULL, target TEXT NOT NULL, created INTEGER NOT NULL
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS reactions (
+        message INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+        username TEXT NOT NULL REFERENCES users, emoji TEXT NOT NULL, PRIMARY KEY(message,username,emoji)
+      ) STRICT;
     `);
+    this.#transaction(() => {
+      const add = (table, name, spec) => {
+        if (this.#db.prepare('PRAGMA table_info('+table+')').all().some(r=>r.name===name)) return false;
+        this.#db.exec('ALTER TABLE '+table+' ADD COLUMN '+name+' '+spec);
+        return true;
+      };
+      add('users','muted_until','INTEGER NOT NULL DEFAULT 0');
+      add('messages','channel',"TEXT NOT NULL DEFAULT 'general'");
+      add('messages','reply_to','INTEGER REFERENCES messages(id) ON DELETE SET NULL');
+      add('messages','pinned','INTEGER NOT NULL DEFAULT 0');
+      add('messages','fingerprint','TEXT');
+      if (add('sessions','elevated','INTEGER NOT NULL DEFAULT 0')) {
+        this.#db.prepare('DELETE FROM sessions WHERE username=?').run(founder);
+      }
+      this.#db.exec('CREATE INDEX IF NOT EXISTS msg_room ON messages(channel,id); CREATE INDEX IF NOT EXISTS msg_author ON messages(username,created); CREATE INDEX IF NOT EXISTS msg_thread ON messages(reply_to)');
+    });
     this.prune();
+  }
+
+  #transaction(fn) {
+    this.#db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = fn();
+      this.#db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      this.#db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   close() { this.#db.close(); }
 
   prune() {
     const now = this.#now();
+    this.#db.prepare('DELETE FROM founder_codes WHERE expires<=?').run(now);
+    this.#db.prepare('DELETE FROM audit WHERE created<=?').run(now - 90 * 86400000);
     this.#db.prepare('DELETE FROM sessions WHERE expires<=?').run(now);
     this.#db.prepare('UPDATE sessions SET code=NULL,code_expires=NULL WHERE code_expires<=?').run(now);
     this.#db.prepare('DELETE FROM messages WHERE created<=?').run(now - 30 * 86400000);
     this.#db.exec('DELETE FROM messages WHERE id <= (SELECT max(id)-50000 FROM messages)');
   }
 
-  // Administrative operations are only reachable by the local command-line tool.
+  // Founder factors are provisioned by the host operator, never through HTTP.
+  founderCode() {
+    const code = 'FDR-' + randomBytes(16).toString('hex');
+    this.#db.prepare('INSERT OR REPLACE INTO founder_codes VALUES(1,?,?)').run(hash(code), this.#now()+120000);
+    return code;
+  }
+
+  rotateFounder({ salt, verifier }) {
+    this.#transaction(() => {
+      if (!this.#db.prepare('UPDATE users SET salt=?,verifier=? WHERE username=? AND disabled=0')
+        .run(salt, verifier, founder).changes) throw new Error('Founder disabled.');
+      this.#db.prepare('DELETE FROM sessions WHERE username=?').run(founder);
+      this.#db.exec('DELETE FROM founder_codes');
+    });
+  }
+
   activateFounder({ salt, verifier }) {
     const result = this.#db.prepare('UPDATE users SET salt=?,verifier=? WHERE username=? AND verifier IS NULL')
       .run(salt, verifier, founder);
@@ -148,7 +222,7 @@ export class Store {
     }
   }
 
-  async authenticate(name, value, register) {
+  async authenticate(name, value, register, founderCode = '') {
     let verifier;
     if (register) {
       if (reserved(name)) throw new ApiError(409, 'This username is unavailable.');
@@ -169,10 +243,17 @@ export class Store {
     }
     const sid = token();
     // Recheck the account after the async hash. No plaintext tokens in SQLite.
-    const created = this.#db.prepare(`INSERT INTO sessions(sid,username,expires)
-      SELECT ?,username,? FROM users WHERE username=? AND verifier=? AND disabled=0`)
-      .run(hash(sid), this.#now() + sessionSeconds * 1000, name, verifier);
-    if (!created.changes) throw new ApiError(401, 'Incorrect username or password.');
+    this.#transaction(() => {
+      if (name === founder && (typeof founderCode !== 'string' ||
+          !this.#db.prepare('DELETE FROM founder_codes WHERE digest=? AND expires>?')
+            .run(hash(founderCode.trim()),this.#now()).changes)) {
+        throw new ApiError(401, 'Enter a fresh founder code from the server.');
+      }
+      const created = this.#db.prepare(`INSERT INTO sessions(sid,username,expires,elevated)
+        SELECT ?,username,?,? FROM users WHERE username=? AND verifier=? AND disabled=0`)
+        .run(hash(sid), this.#now() + (name===founder ? 3600 : sessionSeconds)*1000, Number(name===founder), name, verifier);
+      if (!created.changes) throw new ApiError(401, 'Incorrect username or password.');
+    });
     return { sid, user: publicUser(name) };
   }
 
@@ -210,15 +291,102 @@ export class Store {
     return { token: wallet, user: publicUser(row.username), expiresAt: new Date(row.expires).toISOString() };
   }
 
-  post(username, value) {
+  #speaker(username, channel) {
+    channelOf(channel);
+    const row = this.#db.prepare('SELECT muted_until FROM users WHERE username=? AND disabled=0').get(username);
+    if (!row || row.muted_until > this.#now()) throw new ApiError(403, 'This account cannot post right now.');
+    if (channel==='announcements' && username!==founder) throw new ApiError(403,'Only the founder can post announcements.');
+  }
+
+  post(username, value, channel = 'general', replyTo = null) {
+    this.#speaker(username,channel);
     const text = messageOf(value);
-    const row = this.#db.prepare('INSERT INTO messages(username,text,created) VALUES(?,?,?) RETURNING *')
-      .get(username, text, this.#now());
+    const now = this.#now();
+    if (replyTo !== null && !this.#db.prepare('SELECT id FROM messages WHERE id=? AND channel=? AND created>?')
+      .get(idOf(replyTo),channel,now-30*86400000)) throw new ApiError(400,'Reply to an available message in this channel.');
+    const fp = hash(text.normalize('NFKC').toLowerCase().replace(/[\p{Cf}\s]/gu,''));
+    if (this.#db.prepare('SELECT id FROM messages WHERE username=? AND fingerprint=? AND created>?')
+      .get(username,fp,now-60000)) throw new ApiError(429,'Wait a minute before repeating a message.');
+    if (username!==founder && this.#db.prepare('SELECT count(*) AS n FROM messages WHERE username=? AND created>?')
+      .get(username,now-60000).n >= 15) throw new ApiError(429,'Slow down and try again in a minute.');
+    const row = this.#db.prepare('INSERT INTO messages(username,text,created,channel,reply_to,fingerprint) VALUES(?,?,?,?,?,?) RETURNING *')
+      .get(username, text, now, channel, replyTo, fp);
     return publicMessage(row);
   }
 
-  recent() {
-    return this.#db.prepare('SELECT * FROM messages WHERE created>? ORDER BY id DESC LIMIT 50')
-      .all(this.#now() - 30 * 86400000).reverse().map(publicMessage);
+  react(username,id,emoji) {
+    this.#speaker(username,'general');
+    if (!reactions.has(emoji)) throw new ApiError(400,'Unsupported reaction.');
+    if (!this.#db.prepare('SELECT id FROM messages WHERE id=? AND created>?').get(idOf(id),this.#now()-30*86400000)) {
+      throw new ApiError(404,'Message unavailable.');
+    }
+    if(!this.#db.prepare('DELETE FROM reactions WHERE message=? AND username=? AND emoji=?').run(id,username,emoji).changes) {
+      this.#db.prepare('INSERT INTO reactions VALUES(?,?,?)').run(id,username,emoji);
+    }
+  }
+
+  recent(channel='general') {
+    const messages = this.#db.prepare('SELECT * FROM messages WHERE channel=? AND created>? ORDER BY pinned DESC,id DESC LIMIT 50')
+      .all(channelOf(channel),this.#now() - 30 * 86400000).map(publicMessage);
+    const map = new Map(messages.map(m=>[m.id,m]));
+    if (messages.length) {
+      const list = messages.map(()=>'?').join(',');
+      for(const r of this.#db.prepare('SELECT message,emoji,count(*) AS n FROM reactions WHERE message IN ('+list+') GROUP BY message,emoji').all(...map.keys())) {
+        if(reactions.has(r.emoji)) map.get(r.message).reactions[r.emoji]=r.n;
+      }
+    }
+    return messages.sort((a,b)=>a.id-b.id);
+  }
+
+  room(channel) {
+    const messages=this.recent(channel);
+    const members=[...new Set(messages.map(m=>m.username))].map(publicUser);
+    const online=this.#db.prepare('SELECT count(distinct username) AS n FROM messages WHERE created>? AND channel=?')
+      .get(this.#now()-300000,channel).n;
+    return {messages,members,online};
+  }
+
+  #founder(auth) {
+    if (auth.wallet || !auth.sid || !this.#db.prepare('SELECT 1 FROM sessions JOIN users USING(username) WHERE username=? AND sid=? AND elevated=1 AND expires>? AND disabled=0')
+      .get(founder,hash(auth.sid),this.#now())) throw new ApiError(403,'Founder sign-in required.');
+  }
+
+  admin(auth, search='', offset=0) {
+    this.#founder(auth);
+    if (!/^[a-z0-9_]{0,24}$/i.test(search) || !Number.isSafeInteger(offset) || offset<0) throw new ApiError(400,'Invalid member search.');
+    const match = search.toLowerCase();
+    const users = this.#db.prepare('SELECT username,disabled,muted_until,(SELECT count(*) FROM messages WHERE username=users.username) AS posts FROM users WHERE instr(username,?)>0 ORDER BY username LIMIT 50 OFFSET ?')
+      .all(match,offset).map(row=>({...publicUser(row.username),banned:Boolean(row.disabled),posts:row.posts,
+        mutedUntil:row.muted_until>this.#now()?new Date(row.muted_until).toISOString():null}));
+    const total=this.#db.prepare('SELECT count(*) AS n FROM users WHERE instr(username,?)>0').get(match).n;
+    const audit=this.#db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 30').all()
+      .map(row=>({action:row.action,target:row.target,createdAt:new Date(row.created).toISOString()}));
+    return {users,total,audit};
+  }
+
+  moderate(auth, {action,id,username}) {
+    this.#transaction(()=>{
+      this.#founder(auth);
+      let target;
+      if (['ban','unban','mute','unmute'].includes(action)) {
+        target=usernameOf(username);
+        if (target===founder) throw new ApiError(403,'Cannot moderate the founder.');
+        const changed=(action==='ban'||action==='unban')
+          ?this.#db.prepare('UPDATE users SET disabled=? WHERE username=?').run(Number(action==='ban'),target)
+          :this.#db.prepare('UPDATE users SET muted_until=? WHERE username=?').run(action==='mute'?this.#now()+3600000:0,target);
+        if (!changed.changes) throw new ApiError(404,'Member unavailable.');
+        if(action==='ban') this.#db.prepare('DELETE FROM sessions WHERE username=?').run(target);
+      } else if (['remove','pin','unpin'].includes(action)) {
+        target=String(idOf(id));
+        const row=this.#db.prepare('SELECT channel FROM messages WHERE id=?').get(id);
+        if(!row) throw new ApiError(404,'Message unavailable.');
+        if(action==='remove') this.removeMessage(id);
+        else {
+          if(action==='pin') this.#db.prepare('UPDATE messages SET pinned=0 WHERE channel=?').run(row.channel);
+          this.#db.prepare('UPDATE messages SET pinned=? WHERE id=?').run(Number(action==='pin'),id);
+        }
+      } else throw new ApiError(400,'Unknown moderation action.');
+      this.#db.prepare('INSERT INTO audit(action,target,created) VALUES(?,?,?)').run(action,target,this.#now());
+    });
   }
 }

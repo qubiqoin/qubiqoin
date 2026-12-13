@@ -401,26 +401,65 @@ const TABS = [
   { id: "history", label: "History", icon: "history", title: "History", sub: "Every transaction of this wallet and every mining payout." },
   { id: "qid", label: "Q-ID", icon: "qid", title: "Q-ID names", sub: "A readable name such as alice.q that resolves to an address." },
   ...studioTabs.exchange,
+  ...studioTabs.community,
   { group: "Network" },
   ...studioTabs.network,
   { id: "mining", label: "Mining", icon: "mining", title: "Mining", sub: "Earn QBQ with your CPU or graphics card. It never starts by itself." },
   { id: "dna", label: "DNA", icon: "dna", title: "Your DNA", sub: "The node this wallet verifies the chain with." },
   ...studioTabs.tools,
+  { group: "Protection" },
+  { id: "security", label: "Security", icon: "security", title: "Security center", sub: "The real state of what protects this wallet. No scores." },
   { group: "Application" },
   { id: "settings", label: "Settings", icon: "settings", title: "Settings", sub: "Appearance, network, updates and behaviour." },
-  { id: "security", label: "Security", icon: "security", title: "Security center", sub: "The real state of what protects this wallet. No scores." },
   { id: "about", label: "About", icon: "about", title: "About", sub: "Version, origin and licences." },
 ];
 let tab = "overview";
 try { const t = sessionStorage.getItem("qbq-tab"); if (TABS.some((x) => x.id === t)) tab = t; } catch (e) { /* first run */ }
 let views = null;
 
+// Shortcuts focus the section, never a control which could expose a secret.
+const shortcuts = [
+  { after:"receive", tab:"receive", anchor:"recvList", icon:"book", label:"My addresses" },
+  { after:"qid", control:"walletChip", icon:"wallet", label:"Switch wallet" },
+  { after:"dna", control:"dashBtn", icon:"dash", label:"Live dashboard" },
+  { after:"security", tab:"security", anchor:"revealBtn", icon:"key", label:"Recovery backup" },
+  { after:"security", tab:"settings", anchor:"lockSel", icon:"lock", label:"Automatic lock" },
+  { after:"settings", tab:"settings", anchor:"soundSwitch", icon:"theme", label:"Theme & sounds" },
+  { after:"settings", tab:"settings", anchor:"autoUpdNote", icon:"refresh", label:"Updates" },
+];
+function openShortcut(item) {
+  if (paired || !S?.unlocked) return;
+  if (item.control) { $(item.control).click(); return; }
+  go(item.tab);
+  const card = $(item.anchor)?.closest(".card");
+  if (!card) return;
+  card.tabIndex = -1;
+  card.focus({preventScroll:true});
+  card.scrollIntoView({block:"nearest", behavior:"instant"});
+}
 function buildRail() {
   const rail = $("rail");
-  rail.replaceChildren(...TABS.map((t) => t.group
-    ? h("div", { class: "rail-group", text: t.group })
-    : h("button", { class: "rail-btn", type: "button", data: { tab: t.id }, on: { click: () => go(t.id) } }, h("span", { class: "rail-ic" }, icon(t.icon)), h("span", { text: t.label }))),
-    h("div", { class: "rail-foot" }, icon("lock"), h("span", { text: "Keys never leave this computer." })));
+  rail.replaceChildren();
+  let section;
+  function item(label, glyph, data, click) {
+    return h("button", {class:"rail-btn", type:"button", data, on:{click}},
+      h("span", {class:"rail-ic"}, icon(glyph)), h("span", {text:label}));
+  }
+  for (const t of TABS) {
+    if (t.group) {
+      const toggle = h("button", {class:"rail-group", type:"button", "aria-expanded":"true"},
+        h("span", {text:t.group}), icon("chevron"));
+      toggle.onclick = () => toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
+      section = h("div", {class:"rail-section", data:{section:t.group}}, toggle);
+      rail.append(section);
+      continue;
+    }
+    section.append(item(t.label, t.icon, {tab:t.id}, () => go(t.id)));
+    if (!paired) for (const jump of shortcuts.filter(j => j.after === t.id)) {
+      section.append(item(jump.label, jump.icon, {shortcut:jump.anchor || jump.control}, () => openShortcut(jump)));
+    }
+  }
+  rail.append(h("div", {class:"rail-foot"}, icon("lock"), h("span", {text:"Keys never leave this computer."})));
 }
 export function go(id) {
   if (!TABS.some((t) => t.id === id)) return;
@@ -434,7 +473,10 @@ function showTab() {
   const t = TABS.find((x) => x.id === tab);
   setText($("pgTitle"), t.title); setText($("pgSub"), t.sub);
   for (const b of $("rail").querySelectorAll(".rail-btn")) {
-    if (b.dataset.tab === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    if (b.dataset.tab === tab) {
+      b.setAttribute("aria-current", "page");
+      b.parentElement.querySelector(".rail-group").setAttribute("aria-expanded", "true");
+    } else b.removeAttribute("aria-current");
   }
   for (const v of Object.values(views)) v.root.hidden = v.id !== tab;
   wallets.badge($("pgWallet"), S, tab);
@@ -831,6 +873,9 @@ $("syncPill").addEventListener("click", () => { if (S && S.unlocked) go("dna"); 
 
 function commands() {
   const list = TABS.filter((t) => t.id).map((t) => ({ group: "Sections", label: t.label, hint: t.sub, icon: t.icon, run: () => go(t.id) }));
+  if (!paired) for (const j of shortcuts.filter(j => !j.control)) {
+    list.push({group:"Shortcuts", label:j.label, hint:TABS.find(t => t.id === j.tab).title, icon:j.icon, run:() => openShortcut(j)});
+  }
   const m = S.miner.phase;
   list.push(
     { group: "Commands", label: "Lock the wallet", hint: "Keys leave memory; mining continues", icon: "lock", run: lockNow },

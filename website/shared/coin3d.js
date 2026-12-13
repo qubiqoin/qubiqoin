@@ -255,15 +255,16 @@ function mount(slot) {
     "cInk", "cVec", "cMut", "cMark", "cHi", "cShade", "cLift"]) U[name] = ctx.u(name);
 
   const palette = () => {
-    const dark = document.documentElement.getAttribute("data-theme") === "dark";
-    const accent = token("--accent", [0.15, 0.39, 0.92]);
+    const onInk = slot.hasAttribute("data-on-ink");
+    const dark = onInk || document.documentElement.getAttribute("data-theme") === "dark";
+    const accent = onInk ? [0.36, 0.91, 0.84] : token("--accent", [0, 0.43, 0.38]);
     gl.uniform3fv(U.cInk, accent);
-    gl.uniform3fv(U.cVec, token("--text-primary", [0.04, 0.07, 0.13]));
-    gl.uniform3fv(U.cMut, token("--text-tertiary", [0.36, 0.41, 0.49]));
-    gl.uniform3fv(U.cMark, dark ? [0.36, 0.91, 0.84] : [0.0, 0.42, 0.45]);
+    gl.uniform3fv(U.cVec, onInk ? [0.93, 1, 0.98] : token("--text-primary", [0.04, 0.13, 0.11]));
+    gl.uniform3fv(U.cMut, onInk ? [0.61, 0.69, 0.67] : token("--text-tertiary", [0.31, 0.39, 0.37]));
+    gl.uniform3fv(U.cMark, dark ? [0.36, 0.91, 0.84] : [0, 0.43, 0.38]);
     gl.uniform3fv(U.cHi, token("--brand-white", [1, 1, 1]));
-    gl.uniform3fv(U.cShade, dark ? accent : token("--text-primary", [0.04, 0.07, 0.13]));
-    gl.uniform3fv(U.cLift, token("--brand-blue-light", [0.48, 0.65, 1]));
+    gl.uniform3fv(U.cShade, dark ? accent : token("--text-primary", [0.04, 0.13, 0.11]));
+    gl.uniform3fv(U.cLift, token("--brand-blue-light", [0.36, 0.91, 0.84]));
     const s = STRENGTH[dark ? "dark" : "light"];
     gl.uniform4fv(U.uA, s[0]); gl.uniform4fv(U.uB, s[1]); gl.uniform4fv(U.uD, s[2]); gl.uniform4fv(U.uE, s[3]);
   };
@@ -327,7 +328,9 @@ function mount(slot) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!drawn) { drawn = true; slot.classList.add("is-3d"); }
   });
-  new MutationObserver(() => { palette(); run.kick(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  const observer = new MutationObserver(() => { palette(); run.kick(); });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  observer.observe(slot, { attributes: true, attributeFilter: ["data-on-ink"] });
 }
 
 if (typeof document !== "undefined") document.querySelectorAll("[data-coin]").forEach(mount);

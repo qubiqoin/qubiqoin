@@ -1,8 +1,8 @@
 /* QUBIQOIN design tokens. ONE file for the desktop wallet and both websites.
 
    The structure is "Obsidian": solid, readable surfaces divided by hairlines, deliberate
-   spacing, strong type, large tabular figures and very little effect. The palette is blue,
-   white and black with navy-tinted greys. LIGHT is the default theme; dark is opt-in
+   spacing, strong type, large tabular figures and very little effect. The palette is teal,
+   white and black with jade-tinted greys. LIGHT is the default theme; dark is opt-in
    (data-theme="dark" on <html>, set by theme-init.js).
 
    Components use the semantic tokens below, never raw colours. Every foreground and
@@ -33,21 +33,21 @@
 
 :root {
   /* ---- Brand constants (never change with the theme) ---- */
-  --brand-blue: #2563eb;
-  --brand-blue-deep: #1d4ed8;
-  --brand-blue-deeper: #1e40af;
-  --brand-blue-light: #7aa7ff;
-  --brand-ink: #0b1222;
+  --brand-blue: #006d60;
+  --brand-blue-deep: #005c51;
+  --brand-blue-deeper: #00483e;
+  --brand-blue-light: #5ce8d6;
+  --brand-ink: #0b211d;
   --brand-white: #ffffff;
   --brand-black: #000000;
-  --brand-tile: #2563eb;
-  --brand-tile-line: #1d2843;
-  --brand-tile-line-light: #d5dbe6;
-  --brand-gray: #76819a;
+  --brand-tile: #006d60;
+  --brand-tile-line: #273934;
+  --brand-tile-line-light: #dae1df;
+  --brand-gray: #6f837e;
 
-  /* Grey ramp, tinted towards navy. g0 is black, g12 is white. */
-  --g0: #000000; --g1: #060a14; --g2: #0b1222; --g3: #131c31; --g4: #1d2843; --g5: #2f3b55; --g6: #414d63;
-  --g7: #5d687c; --g8: #76819a; --g9: #a9b4c8; --g10: #d5dbe6; --g11: #f7f9fc; --g12: #ffffff;
+  /* Grey ramp, tinted towards jade. g0 is black, g12 is white. */
+  --g0: #000000; --g1: #081410; --g2: #0b211d; --g3: #1b2925; --g4: #273934; --g5: #394b46; --g6: #354e46;
+  --g7: #4e645e; --g8: #6f837e; --g9: #b0c6bf; --g10: #dae1df; --g11: #f8fbfa; --g12: #ffffff;
 
   /* ---- Type ---- */
   --font-cjk: "PingFang SC", "Microsoft YaHei", "Hiragino Sans", "Yu Gothic UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK SC", "Noto Sans CJK JP", "Noto Sans CJK KR";
@@ -125,53 +125,53 @@
 :root, [data-theme="light"] {
   color-scheme: light;
   /* Layers, from the page up: card, then what sits inside a card, then what floats. */
-  --bg-app: #f7f9fc;
+  --bg-app: #f8fbfa;
   --bg-card: #ffffff;
   --bg-card-2: #ffffff;
-  --bg-inset: rgba(11, 18, 34, .035);
-  --bg-raised: rgba(11, 18, 34, .06);
-  --bg-hover: rgba(11, 18, 34, .05);
+  --bg-inset: rgba(11, 33, 29, .035);
+  --bg-raised: rgba(11, 33, 29, .06);
+  --bg-hover: rgba(11, 33, 29, .05);
   --bg-field: #ffffff;
   --bg-float: rgba(255, 255, 255, .88);
   --bg-float-low: #ffffff;
-  --bg-solid: #f7f9fc;
+  --bg-solid: #f8fbfa;
   --bg-pop: #ffffff;
-  --bg-code: #eef2f8;
-  --bg-disabled: #e9edf3;
+  --bg-code: #f1f5f4;
+  --bg-disabled: #ecf0ef;
   /* Lines: a decorative hairline, a middle weight for dialogs and hover, and a strong line
      that is visible enough (3:1) to be the boundary of a control. */
-  --line: rgba(11, 18, 34, .10);
-  --line-mid: rgba(11, 18, 34, .20);
-  --line-strong: #7b869b;
-  --line-solid: #e3e8f0;
-  --line-disabled: #d5dbe6;
+  --line: rgba(11, 33, 29, .10);
+  --line-mid: rgba(11, 33, 29, .20);
+  --line-strong: #70847e;
+  --line-solid: #e7eceb;
+  --line-disabled: #dae1df;
   /* Text. */
-  --text-primary: #0b1222;
-  --text-secondary: #414d63;
-  --text-tertiary: #5d687c;
-  --text-disabled: #76819a;
-  --ink-2: #33415c;
-  /* Primary action: brand blue with white text in both themes. */
-  --btn-primary-bg: #2563eb;
-  --btn-primary-bg-hover: #1d4ed8;
-  --btn-primary-bg-active: #1e40af;
+  --text-primary: #0b211d;
+  --text-secondary: #354e46;
+  --text-tertiary: #4e645e;
+  --text-disabled: #6f837e;
+  --ink-2: #3e514b;
+  /* Primary action: brand teal with white text in both themes. */
+  --btn-primary-bg: #006d60;
+  --btn-primary-bg-hover: #005c51;
+  --btn-primary-bg-active: #00483e;
   --btn-primary-text: #ffffff;
   --btn-primary-line: transparent;
   --btn-primary-fill: var(--btn-primary-bg);
   --btn-fill: #ffffff;
-  --btn-fill-hover: #f1f4f9;
+  --btn-fill-hover: #f3f7f6;
   --danger-bg: #b91c1c;
   --danger-bg-hover: #991b1b;
   --danger-text: #ffffff;
   /* Accent, links, focus. --accent marks things (a selected tab, a checked box, a chart
      line); --accent-text is the accent when it is used for words, also on the accent tint. */
-  --accent: #2563eb;
-  --accent-text: #1d4ed8;
-  --accent-soft: rgba(37, 99, 235, .09);
-  --accent-line: rgba(37, 99, 235, .38);
-  --link: #1d4ed8;
-  --link-hover: #1e40af;
-  --focus-color: #2563eb;
+  --accent: #006d60;
+  --accent-text: #005c51;
+  --accent-soft: rgba(0, 109, 96, .09);
+  --accent-line: rgba(0, 109, 96, .38);
+  --link: #005c51;
+  --link-hover: #00483e;
+  --focus-color: #006d60;
   --focus-gap: #ffffff;
   --focus-ring: 0 0 0 2px var(--focus-gap), 0 0 0 4px var(--focus-color);
   /* Status: semantic green, amber and red. Always paired with a word or an icon. */
@@ -190,38 +190,38 @@
   --state-muted: var(--text-tertiary);
   --state-alert: var(--status-error);
   --state-alert-bg: var(--status-error-bg);
-  /* Charts: blue leads; series 5 is the one warm colour, for a target or a second axis. */
-  --chart-1: #2563eb;
-  --chart-2: #0891b2;
-  --chart-3: #1e3a8a;
-  --chart-4: #64748b;
+  /* Charts: teal leads; series 5 is the one warm colour, for a target or a second axis. */
+  --chart-1: #006d60;
+  --chart-2: #468223;
+  --chart-3: #13493f;
+  --chart-4: #59736b;
   --chart-5: #b45309;
-  --chart-grid: rgba(11, 18, 34, .10);
-  --chart-fill: rgba(37, 99, 235, .16);
+  --chart-grid: rgba(11, 33, 29, .10);
+  --chart-fill: rgba(0, 109, 96, .16);
   /* Surfaces, shadows, overlays. */
   --surface: linear-gradient(180deg, var(--bg-card-2), var(--bg-card));
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, .6), transparent 42%);
   --glass-rim: inset 0 1px 0 rgba(255, 255, 255, .9);
-  --shadow-card: 0 1px 2px rgba(11, 18, 34, .05), 0 14px 30px -22px rgba(11, 18, 34, .22);
-  --shadow-pop: 0 0 0 1px rgba(11, 18, 34, .06), 0 24px 60px -14px rgba(11, 18, 34, .28), 0 8px 20px -8px rgba(11, 18, 34, .14);
-  --scrim: rgba(11, 18, 34, .48);
+  --shadow-card: 0 1px 2px rgba(11, 33, 29, .05), 0 14px 30px -22px rgba(11, 33, 29, .22);
+  --shadow-pop: 0 0 0 1px rgba(11, 33, 29, .06), 0 24px 60px -14px rgba(11, 33, 29, .28), 0 8px 20px -8px rgba(11, 33, 29, .14);
+  --scrim: rgba(11, 33, 29, .48);
   --veil: rgba(255, 255, 255, .2);
-  --pool: rgba(37, 99, 235, .05);
-  --neon: rgba(37, 99, 235, .85);
-  --neon-soft: rgba(37, 99, 235, .14);
+  --pool: rgba(0, 109, 96, .05);
+  --neon: rgba(0, 109, 96, .85);
+  --neon-soft: rgba(0, 109, 96, .14);
   --text-glow: none;
-  --scroll-thumb: rgba(11, 18, 34, .22);
+  --scroll-thumb: rgba(11, 33, 29, .22);
   /* The mesh behind every page, the grid over it and the light that follows the cursor. */
   --mesh:
-    radial-gradient(60% 50% at 50% -8%, rgba(37, 99, 235, .13), transparent 70%),
-    radial-gradient(38% 34% at 12% 4%, rgba(37, 99, 235, .06), transparent 72%),
-    radial-gradient(42% 36% at 90% 0%, rgba(11, 18, 34, .05), transparent 72%);
-  --grid-line: rgba(37, 99, 235, .07);
+    radial-gradient(60% 50% at 50% -8%, rgba(0, 109, 96, .13), transparent 70%),
+    radial-gradient(38% 34% at 12% 4%, rgba(0, 109, 96, .06), transparent 72%),
+    radial-gradient(42% 36% at 90% 0%, rgba(11, 33, 29, .05), transparent 72%);
+  --grid-line: rgba(0, 109, 96, .07);
   --grain-opacity: .03;
-  --spot: rgba(37, 99, 235, .045);
-  --spot-edge: rgba(37, 99, 235, .5);
+  --spot: rgba(0, 109, 96, .045);
+  --spot-edge: rgba(0, 109, 96, .5);
   --ink-gradient: linear-gradient(180deg, var(--text-primary) 30%, var(--ink-2) 120%);
-  --edge-gradient: linear-gradient(180deg, rgba(37, 99, 235, .45), rgba(11, 18, 34, .06) 55%, rgba(11, 18, 34, .14));
+  --edge-gradient: linear-gradient(180deg, rgba(0, 109, 96, .45), rgba(11, 33, 29, .06) 55%, rgba(11, 33, 29, .14));
   --mark-src: url("brand/qubiqoin-mark-blue.svg");
 }
 
@@ -229,46 +229,46 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --bg-app: #000000;
-  --bg-card: #060a14;
-  --bg-card-2: #080d1a;
-  --bg-inset: rgba(120, 160, 255, .045);
-  --bg-raised: rgba(120, 160, 255, .09);
-  --bg-hover: rgba(120, 160, 255, .07);
-  --bg-field: #03060d;
-  --bg-float: rgba(6, 10, 20, .84);
-  --bg-float-low: #080d1a;
-  --bg-solid: #060a14;
-  --bg-pop: #0b1222;
-  --bg-code: #0a1020;
-  --bg-disabled: #0e1526;
-  --line: rgba(120, 160, 255, .10);
-  --line-mid: rgba(120, 160, 255, .20);
-  --line-strong: #5a6a8c;
-  --line-solid: #111a2e;
-  --line-disabled: #1d2843;
+  --bg-card: #081410;
+  --bg-card-2: #0d1a17;
+  --bg-inset: rgba(123, 221, 203, .045);
+  --bg-raised: rgba(123, 221, 203, .09);
+  --bg-hover: rgba(123, 221, 203, .07);
+  --bg-field: #030b09;
+  --bg-float: rgba(8, 20, 16, .84);
+  --bg-float-low: #0d1a17;
+  --bg-solid: #081410;
+  --bg-pop: #0b211d;
+  --bg-code: #061714;
+  --bg-disabled: #151f1c;
+  --line: rgba(123, 221, 203, .10);
+  --line-mid: rgba(123, 221, 203, .20);
+  --line-strong: #5a746d;
+  --line-solid: #192622;
+  --line-disabled: #273934;
   --text-primary: #ffffff;
-  --text-secondary: #a9b4c8;
-  --text-tertiary: #8490a8;
-  --text-disabled: #6b7690;
-  --ink-2: #9fb4dc;
-  --btn-primary-bg: #2563eb;
-  --btn-primary-bg-hover: #1d4ed8;
-  --btn-primary-bg-active: #1e40af;
+  --text-secondary: #b0c6bf;
+  --text-tertiary: #91a9a1;
+  --text-disabled: #697b76;
+  --ink-2: #abd3c5;
+  --btn-primary-bg: #006d60;
+  --btn-primary-bg-hover: #005c51;
+  --btn-primary-bg-active: #00483e;
   --btn-primary-text: #ffffff;
-  --btn-primary-line: #5b8def;
+  --btn-primary-line: #39bba4;
   --btn-primary-fill: var(--btn-primary-bg);
-  --btn-fill: #0b1222;
-  --btn-fill-hover: #131c31;
+  --btn-fill: #0b211d;
+  --btn-fill-hover: #1b2925;
   --danger-bg: #b91c1c;
   --danger-bg-hover: #991b1b;
   --danger-text: #ffffff;
-  --accent: #7aa7ff;
-  --accent-text: #7aa7ff;
-  --accent-soft: rgba(122, 167, 255, .13);
-  --accent-line: rgba(122, 167, 255, .42);
-  --link: #7aa7ff;
-  --link-hover: #a5c3ff;
-  --focus-color: #7aa7ff;
+  --accent: #5ce8d6;
+  --accent-text: #5ce8d6;
+  --accent-soft: rgba(92, 232, 214, .13);
+  --accent-line: rgba(92, 232, 214, .42);
+  --link: #5ce8d6;
+  --link-hover: #b4f0df;
+  --focus-color: #5ce8d6;
   --focus-gap: #000000;
   --focus-ring: 0 0 0 2px var(--focus-gap), 0 0 0 4px var(--focus-color);
   --status-success: #34d399;
@@ -286,35 +286,35 @@
   --state-muted: var(--text-tertiary);
   --state-alert: var(--status-error);
   --state-alert-bg: var(--status-error-bg);
-  --chart-1: #4f8bff;
-  --chart-2: #22d3ee;
-  --chart-3: #b7ccff;
-  --chart-4: #8490a8;
+  --chart-1: #53e7ce;
+  --chart-2: #adcd62;
+  --chart-3: #c0f7ea;
+  --chart-4: #91a9a1;
   --chart-5: #fbbf24;
-  --chart-grid: rgba(120, 160, 255, .12);
-  --chart-fill: rgba(79, 139, 255, .2);
+  --chart-grid: rgba(123, 221, 203, .12);
+  --chart-fill: rgba(83, 231, 206, .2);
   --surface: linear-gradient(180deg, var(--bg-card-2), var(--bg-card));
-  --glass-sheen: linear-gradient(180deg, rgba(120, 160, 255, .04), transparent 42%);
-  --glass-rim: inset 0 1px 0 rgba(120, 160, 255, .07);
+  --glass-sheen: linear-gradient(180deg, rgba(123, 221, 203, .04), transparent 42%);
+  --glass-rim: inset 0 1px 0 rgba(123, 221, 203, .07);
   --shadow-card: 0 1px 0 rgba(0, 0, 0, .5), 0 22px 44px -30px rgba(0, 0, 0, .9);
-  --shadow-pop: 0 0 0 1px rgba(120, 160, 255, .08), 0 24px 70px -12px rgba(0, 0, 0, .85), 0 8px 24px -8px rgba(0, 0, 0, .7);
+  --shadow-pop: 0 0 0 1px rgba(123, 221, 203, .08), 0 24px 70px -12px rgba(0, 0, 0, .85), 0 8px 24px -8px rgba(0, 0, 0, .7);
   --scrim: rgba(0, 0, 0, .68);
   --veil: rgba(0, 0, 0, .3);
-  --pool: rgba(120, 160, 255, .06);
-  --neon: rgba(122, 167, 255, .7);
-  --neon-soft: rgba(122, 167, 255, .16);
+  --pool: rgba(123, 221, 203, .06);
+  --neon: rgba(92, 232, 214, .7);
+  --neon-soft: rgba(92, 232, 214, .16);
   --text-glow: none;
-  --scroll-thumb: rgba(120, 160, 255, .22);
+  --scroll-thumb: rgba(123, 221, 203, .22);
   --mesh:
-    radial-gradient(60% 50% at 50% -8%, rgba(37, 99, 235, .34), transparent 70%),
-    radial-gradient(38% 34% at 12% 4%, rgba(30, 64, 175, .22), transparent 72%),
-    radial-gradient(42% 36% at 90% 0%, rgba(37, 99, 235, .16), transparent 72%);
-  --grid-line: rgba(120, 160, 255, .06);
+    radial-gradient(60% 50% at 50% -8%, rgba(0, 109, 96, .34), transparent 70%),
+    radial-gradient(38% 34% at 12% 4%, rgba(0, 72, 62, .22), transparent 72%),
+    radial-gradient(42% 36% at 90% 0%, rgba(0, 109, 96, .16), transparent 72%);
+  --grid-line: rgba(123, 221, 203, .06);
   --grain-opacity: .035;
-  --spot: rgba(120, 160, 255, .07);
-  --spot-edge: rgba(122, 167, 255, .55);
+  --spot: rgba(123, 221, 203, .07);
+  --spot-edge: rgba(92, 232, 214, .55);
   --ink-gradient: linear-gradient(180deg, var(--text-primary) 30%, var(--ink-2) 120%);
-  --edge-gradient: linear-gradient(180deg, rgba(122, 167, 255, .45), rgba(120, 160, 255, .06) 55%, rgba(120, 160, 255, .14));
+  --edge-gradient: linear-gradient(180deg, rgba(92, 232, 214, .45), rgba(123, 221, 203, .06) 55%, rgba(123, 221, 203, .14));
   --mark-src: url("brand/qubiqoin-mark-blue.svg");
 }
 

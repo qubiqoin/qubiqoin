@@ -118,7 +118,7 @@ h1, h2, h3, h4, p { margin: 0; }
 .grid-side { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: var(--space-4); align-items: start; }
 @media (max-width: 1100px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-side { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: minmax(0, 1fr); } }
-.lift { box-shadow: var(--glass-rim), var(--shadow-card), 0 28px 50px -34px rgba(37, 99, 235, .35); }
+.lift { box-shadow: var(--glass-rim), var(--shadow-card), 0 28px 50px -34px rgba(0, 109, 96, .35); }
 /* Two quiet sheets under a card, as under the layered cards of the websites (site.css, .layered). */
 .layered { position: relative; isolation: isolate; margin-bottom: 14px; min-width: 0; }
 .layered::before, .layered::after { content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 100%; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg-card); z-index: -1; }

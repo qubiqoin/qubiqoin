@@ -18,10 +18,10 @@ export function colors() {
   const cs = getComputedStyle(document.documentElement);
   const v = (name, fallback) => (cs.getPropertyValue(name) || "").trim() || fallback;
   palette = {
-    c1: v("--chart-1", "#2563eb"), c2: v("--chart-2", "#0891b2"), c3: v("--chart-3", "#1e3a8a"), c4: v("--chart-4", "#64748b"), c5: v("--chart-5", "#b45309"),
-    grid: v("--chart-grid", "rgba(11,18,34,.1)"), fill: v("--chart-fill", "rgba(37,99,235,.16)"),
-    text: v("--text-tertiary", "#5d687c"), strong: v("--text-primary", "#0b1222"), card: v("--bg-card", "#fff"),
-    accent: v("--accent", "#2563eb"), ok: v("--status-success", "#047857"), warn: v("--status-warning", "#92400e"), bad: v("--status-error", "#b91c1c"),
+    c1: v("--chart-1", "#006d60"), c2: v("--chart-2", "#468223"), c3: v("--chart-3", "#13493f"), c4: v("--chart-4", "#59736b"), c5: v("--chart-5", "#b45309"),
+    grid: v("--chart-grid", "rgba(11,33,29,.1)"), fill: v("--chart-fill", "rgba(0,109,96,.16)"),
+    text: v("--text-tertiary", "#4e645e"), strong: v("--text-primary", "#0b211d"), card: v("--bg-card", "#fff"),
+    accent: v("--accent", "#006d60"), ok: v("--status-success", "#047857"), warn: v("--status-warning", "#92400e"), bad: v("--status-error", "#b91c1c"),
     font: getComputedStyle(document.body).fontFamily || "system-ui, sans-serif",
     mono: v("--font-mono", "ui-monospace, monospace"),
     dark: document.documentElement.getAttribute("data-theme") === "dark",

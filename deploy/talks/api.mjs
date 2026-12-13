@@ -3,7 +3,7 @@ import { isIP } from 'node:net';
 import { ApiError, Store, sessionSeconds, usernameOf } from './store.mjs';
 
 const routes = new Set(['GET /session', 'GET /messages', 'POST /messages', 'POST /register',
-  'POST /login', 'POST /logout', 'POST /pair', 'POST /code']);
+  'POST /login', 'POST /logout', 'POST /pair', 'POST /code', 'POST /react', 'GET /admin', 'POST /moderate']);
 const prefix = '/api/talks';
 const browserOrigin = 'https://qubiqoin.com';
 export const devOrigin = 'http://127.0.0.1:40921';
@@ -92,8 +92,8 @@ export function talksServer({ database, preview = null, now = Date.now }) {
     db.prune();
   }, 60_000).unref();
   const cookie = preview ? 'qbq-dev-talks' : '__Host-qbq-talks';
-  const setCookie = (res, sid = '') => res.setHeader('Set-Cookie',
-    `${cookie}=${sid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${sid ? sessionSeconds : 0}${preview ? '' : '; Secure'}`);
+  const setCookie = (res, sid = '', seconds = sessionSeconds) => res.setHeader('Set-Cookie',
+    `${cookie}=${sid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${sid ? seconds : 0}${preview ? '' : '; Secure'}`);
 
   async function serve(req, res) {
     const h = req.headers;
@@ -104,7 +104,15 @@ export function talksServer({ database, preview = null, now = Date.now }) {
     if (!isIP(client)) throw new ApiError(403, 'Missing proxy address.');
     budgets.take('global', 6000);
     budgets.take('ip:' + client, 120);
-    const route = `${req.method} ${req.url.slice(prefix.length)}`;
+    const [pathname, query] = req.url.split('?', 2);
+    const args = new URLSearchParams(query);
+    const route = `${req.method} ${pathname.slice(prefix.length)}`;
+    const keys = route === 'GET /admin' ? ['search','offset'] : route === 'GET /messages' ? ['channel'] : [];
+    if (req.url.indexOf('?')!==req.url.lastIndexOf('?') ||
+        [...args.keys()].some(key=>!keys.includes(key) || args.getAll(key).length!==1)) {
+      throw new ApiError(404,'Unknown endpoint.');
+    }
+    if (query && !['GET /admin','GET /messages'].includes(route)) throw new ApiError(400,'Unexpected parameters.');
     if (!req.url.startsWith(prefix + '/') || !routes.has(route)) {
       throw new ApiError(404, 'Unknown endpoint.');
     }
@@ -114,7 +122,7 @@ export function talksServer({ database, preview = null, now = Date.now }) {
       // Only these methods accept a wallet capability. Cookies and browser fetches
       // must never fall through to these routes, including a cross-origin preflight.
       if (h.cookie !== undefined || h.origin !== undefined || h['sec-fetch-site'] !== undefined
-          || !['POST /pair', 'POST /messages', 'POST /logout'].includes(route)) {
+          || !['POST /pair', 'POST /messages', 'POST /react', 'POST /logout'].includes(route)) {
         throw new ApiError(403, 'A wallet cannot use this endpoint.');
       }
       if (route !== 'POST /pair') {
@@ -132,7 +140,11 @@ export function talksServer({ database, preview = null, now = Date.now }) {
       auth.sid = sessionCookie(h.cookie, cookie);
     }
 
-    if (route === 'GET /messages') return send(res, 200, { messages: db.recent() });
+    if (route === 'GET /messages') return send(res, 200, db.room(args.get('channel') ?? 'general'));
+    if (route === 'GET /admin') {
+      budgets.take('admin:' + client, 40);
+      return send(res, 200, db.admin(auth, args.get('search') ?? '', Number(args.get('offset') || 0)));
+    }
     if (route === 'GET /session') return send(res, 200, { user: db.user(auth) });
     const body = await bodyOf(req);
     if (route === 'POST /pair') {
@@ -142,7 +154,8 @@ export function talksServer({ database, preview = null, now = Date.now }) {
     }
     if (route === 'POST /login' || route === 'POST /register') {
       const register = route === 'POST /register';
-      fields(body, 'username', 'password');
+      if (!register && Object.hasOwn(body, 'founderCode')) fields(body, 'username', 'password', 'founderCode');
+      else fields(body, 'username', 'password');
       const name = usernameOf(body.username);
       budgets.take('auth:' + client, 12);
       if (register) budgets.take('signup:' + client, 5, 3600);
@@ -150,9 +163,9 @@ export function talksServer({ database, preview = null, now = Date.now }) {
       if (hashing >= 2) throw new ApiError(503, 'Busy. Try again in a moment.');
       hashing++;
       try {
-        const { sid, user } = await db.authenticate(name, body.password, register);
+        const { sid, user } = await db.authenticate(name, body.password, register, body.founderCode);
         db.logout(auth);
-        setCookie(res, sid);
+        setCookie(res, sid, user.founder ? 3600 : sessionSeconds);
         return send(res, 200, { user });
       } finally { hashing--; }
     }
@@ -169,10 +182,24 @@ export function talksServer({ database, preview = null, now = Date.now }) {
       budgets.take('codes:' + user.username, 5);
       return send(res, 200, db.issueCode(auth.sid));
     }
-    fields(body, 'text');
+    if (route === 'POST /moderate') {
+      fields(body, 'action', Object.hasOwn(body, 'username') ? 'username' : 'id');
+      budgets.take('mod:' + client, 30);
+      db.moderate(auth, body);
+      return send(res, 200, {ok:true});
+    }
+    if (route === 'POST /react') {
+      fields(body,'id','emoji');
+      budgets.take('reaction:' + user.username, 30);
+      budgets.take('reaction-burst:' + user.username, 6, 5);
+      db.react(user.username,body.id,body.emoji);
+      return send(res, 200, {ok:true});
+    }
+    fields(body, 'text', ...['channel','replyTo'].filter(key=>Object.hasOwn(body,key)));
+    budgets.take('posting:' + client, 40);
     budgets.take('chat:' + user.username, 15);
     budgets.take('burst:' + user.username, 3, 5);
-    return send(res, 201, { message: db.post(user.username, body.text) });
+    return send(res, 201, { message: db.post(user.username, body.text,body.channel,body.replyTo) });
   }
 
   const server = createServer({

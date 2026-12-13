@@ -128,8 +128,8 @@ https://www.qubiqoin.org {
 # ------------------------------------------------------------------ API --
 # api.qubiqoin.com: the public API of one node, for the explorer and the
 # sites' live data. Adapted from deploy/caddy/api.Caddyfile.snippet (the
-# block the seed rehearsal validated) for this file: read-only (GET, HEAD,
-# OPTIONS), no transaction submission.
+# block the seed rehearsal validated). Browser pages keep GET, HEAD and
+# OPTIONS. The Chrome wallet has one bounded signed transaction route.
 #
 # The node behind it runs with --public-api (deploy/server/04-node.sh with
 # PUBLIC_API=on): no mining work, no list of peers, no /v1/node/self. It
@@ -193,9 +193,34 @@ https://api.qubiqoin.com {
 	import security_headers
 	import api_cors
 
-	# No request to this API has a body worth more than this.
-	request_body {
+	@non_post not method POST
+	request_body @non_post {
 		max_size 1KiB
+	}
+
+	# Unpacked extensions have a different ID for every installation path.
+	# These checks exclude ordinary web pages and cross-origin forms. They
+	# are not authentication. The public node enforces per-client budgets,
+	# signature validation and mempool policy for every transaction.
+	@wallet_tx {
+		method POST
+		path /v1/tx
+		expression `{uri} == "/v1/tx"`
+		header Content-Type application/json
+		header X-QBQ-Wallet chrome-v1
+		header_regexp wallet_origin Origin ^chrome-extension://[a-p]{32}$
+	}
+	handle @wallet_tx {
+		request_body {
+			max_size 600KiB
+		}
+		# Only after checking the extension origin. Present this request as
+		# an API client to the node, which rejects foreign website origins.
+		request_header -Origin
+		request_header -Cookie
+		request_header -Authorization
+		request_header -X-QBQ-Wallet
+		import api_upstream
 	}
 
 	@not_allowed not method GET HEAD OPTIONS
@@ -203,7 +228,7 @@ https://api.qubiqoin.com {
 		header Allow "GET, HEAD, OPTIONS"
 		header Content-Type "application/json"
 		header Cache-Control "no-store"
-		respond `{"error":{"code":"method_not_allowed","message":"this API is read-only: GET, HEAD and OPTIONS"}}` 405
+		respond `{"error":{"code":"method_not_allowed","message":"this method is not allowed for this request"}}` 405
 	}
 
 	# A preflight from one of the two sites. From anyone else: no CORS header.

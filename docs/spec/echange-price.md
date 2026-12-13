@@ -1,4 +1,4 @@
-# Echange reference price
+# Exchange reference price
 
 The wallet displays a reference in satoshis per QBQ. The reference never
 authorizes a payment, changes a contract or selects an exchange rate for a
@@ -55,7 +55,7 @@ adds 20 points minus its age in twentieths of a week, rounded down. A
 qualifying two-sided book adds 10 points. This score measures coverage.
 Separate addresses can belong to the same operator, and a coordinated
 group can manufacture activity or withhold evidence. The score gives no
-probability of fair value. Echange has no mainnet price feed.
+probability of fair value. Exchange has no mainnet price feed.
 
 Run `node --test apps/qubiqoin-wallet/tests/price.test.mjs` to check the
 calculation and the rejection cases.

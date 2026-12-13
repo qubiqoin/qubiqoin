@@ -1,3 +1,9 @@
+qubiqoin (1.1.1) unstable; urgency=medium
+
+  * Bitcoin accounts, Exchange safeguards, Chrome wallet, Talks channels and member moderation
+
+ -- QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>  Sun, 13 Dec 2026 19:41:09 +0000
+
 qubiqoin (1.1.0) unstable; urgency=medium
 
   * Release the redesigned desktop wallet with Chrome pairing, Q-ID cards, Talks and devnet swap tools.

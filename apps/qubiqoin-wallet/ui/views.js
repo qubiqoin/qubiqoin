@@ -975,7 +975,7 @@ export function buildViews(c) {
       row("Peers added by hand", String(st.manual_peers.length), true)),
       h("div", { class: "cluster" }, button("Open the DNA tab to change these", { on: () => go("dna") }))]);
     put(setNet, [s.app.network, s.app.data_dir], () => [h("div", { class: "rows" }, row("Network", s.app.devnet ? "Devnet (private test chain on this computer)" : s.app.network_name, true), row("Data directory", s.app.data_dir, true)),
-      h("p", { class: "muted", text: s.app.devnet ? "Devnet coins have no value. Use the signed stable wallet for real funds. Echange only runs on Devnet." : "Devnet is a private test chain for trying the wallet. Its coins have no value." }),
+      h("p", { class: "muted", text: s.app.devnet ? "Devnet coins have no value. Use the signed stable wallet for real funds. Exchange only runs on Devnet." : "Devnet is a private test chain for trying the wallet. Its coins have no value." }),
       h("div", { class: "cluster" }, s.app.devnet ? button("Switch to Mainnet", { on: () => c.switchNetwork("mainnet") }) : button("Switch to Devnet", { on: () => c.switchNetwork("devnet") }))]);
   };
 

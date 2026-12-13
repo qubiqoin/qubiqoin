@@ -1,6 +1,6 @@
-# QUBIQOIN Wallet 1.1.0
+# QUBIQOIN Wallet 1.1.1
 
-[Release files](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.1.0) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
+[Release files](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.1.1) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
 
 ## Update an existing wallet
 
@@ -12,20 +12,30 @@ If sources are unavailable, check the connection and system clock, then retry. I
 
 ## Start on Windows
 
-1. Follow the [download verification guide](https://qubiqoin.org/download/). In PowerShell, use `Get-FileHash .\QUBIQOIN-1.1.0-windows-x64-setup.exe -Algorithm SHA256`. Compare all digits. The release manifest authenticates five native packages. Chrome has a separate checksum.
+1. Follow the [download verification guide](https://qubiqoin.org/download/). In PowerShell, use `Get-FileHash .\QUBIQOIN-1.1.1-windows-x64-setup.exe -Algorithm SHA256`. Compare all digits. The release manifest authenticates five native packages. Chrome has a separate checksum.
 2. Run the installer or extract the portable ZIP into a fresh folder. Keep the node, wallet, miner and geo directory together. A fresh installation starts on mainnet. Confirm the network before using an address.
-3. Securely back up your wallet before use. Write your recovery words offline in order, confirm the backup and choose a unique password. Wait for the node to finish verifying. Never enter recovery words on a website or in the companion.
+3. Securely back up your wallet before use. Write your recovery words offline in order, confirm the backup and choose a unique password. Wait for the node to finish verifying. Never enter recovery words on a website or in a pairing prompt.
 4. Use **Receive** to copy an address or save an address card. For a registered name, choose **Q-ID → Q-ID card → Save PNG**. The QR code contains the address. A name can expire or point elsewhere later. Sharing the picture also tells others which address you use.
 5. **Settings** controls desktop sounds. Chrome has its own sound control. The browser may defer audio until the first interaction. Closing a browser tab or killing the application can interrupt an exit tone.
 
-## Echange and Bitcoin
+## Bitcoin on mainnet
 
-Follow the [step-by-step contract lab](https://github.com/qubiqoin/qubiqoin/blob/v1.1.0/docs/spec/echange-protocol.md). It sets up a separate local Bitcoin Core regtest wallet and includes the exact PowerShell commands. The example uses a private QBQ chain and Bitcoin regtest. Bitcoin Core owns the BTC keys. Back up both wallets, the public terms, descriptor, funding output references and spending transaction IDs. Keep secrets and authentication cookies private.
+Choose **Bitcoin → Add Bitcoin** in a backed-up, unlocked desktop wallet. Compare the address before sharing its QR code. The built-in account derives one fixed native SegWit address from your QUBIQOIN recovery words. Generating an address works offline. Saving the address alone cannot restore the key. Use the same QUBIQOIN phrase in the desktop wallet to restore this account. The derivation is specific to QUBIQOIN. Bitcoin uses conventional signatures, separate from the post-quantum QBQ keys.
 
-- **Bitcoin** shows the local Core wallet, creates a receiving address and prepares an unsigned withdrawal PSBT. Check every recipient, change output and fee independently in Bitcoin Core before signing.
+**Refresh balance** asks Blockstream for the unspent outputs and confirmation status. This provider sees your address and IP, can be unavailable and may return incomplete data. Reusing an address links payments. The wallet verifies the amount and script of each selected previous transaction locally. It relies on the provider for chain status.
+
+**Send Bitcoin** accepts a mainnet destination and a fee rate of 1–100 sat/vB. Review the destination, payment, actual fee and total before confirming with the wallet password. The review expires after two minutes. The wallet uses up to eight confirmed inputs and returns change to the same address. It refuses payments below 600 satoshis and fees above 100,000 satoshis or 25% of the payment. A timeout after signing can leave the result unknown. Save the transaction ID and check it before sending again.
+
+**Use Bitcoin Core** opens the separate local RPC wallet. Existing Core funds remain there. Back it up separately. [Bitcoin setup and recovery](https://qubiqoin.org/docs/visual-guides/bitcoin/) covers both modes.
+
+## Exchange on test networks
+
+Follow the [step-by-step contract lab](https://github.com/qubiqoin/qubiqoin/blob/v1.1.1/docs/spec/echange-protocol.md). It sets up a separate local Bitcoin Core regtest wallet and includes the exact PowerShell commands. The example uses a private QBQ chain and Bitcoin regtest. Bitcoin Core owns the BTC keys. Back up both wallets, the public terms, descriptor, funding output references and spending transaction IDs. Keep secrets and authentication cookies private.
+
+- **Bitcoin on devnet** shows the local Core wallet, creates a receiving address and prepares an unsigned withdrawal PSBT. Check every recipient, change output and fee independently in Bitcoin Core before signing.
 - **Publish an offer** builds public terms for an agreed pair of participants. Inspect the terms, import the descriptor, fund the two contracts, and verify both deposits. The local order book requires six confirmations on each chain. Exchange the public ticket with your partner privately. It may reveal the relationship between your addresses.
 - **Quick Swap** lets you select one whole funded offer. Selecting it records a local decision. Both participants still need to coordinate, monitor their own nodes and approve the required transactions. The wallet has no public order relay, escrow service or automatic claim service.
-- **Your swaps** tracks the two spends. Use **Verify spends** with confirmed spending transaction IDs. **Trade history** includes only swaps with two verified claims. A single ask or bid cannot create a reference price. See the [price rules and limitations](https://github.com/qubiqoin/qubiqoin/blob/v1.1.0/docs/spec/echange-price.md).
+- **Your swaps** tracks the two spends. Use **Verify spends** with confirmed spending transaction IDs. **Trade history** includes only swaps with two verified claims. A single ask or bid cannot create a reference price. See the [price rules and limitations](https://github.com/qubiqoin/qubiqoin/blob/v1.1.1/docs/spec/echange-price.md).
 - **Refunds** lists cancelled and expired tickets. Cancelling a listing leaves on-chain deadlines unchanged. Refunds require a valid spend and a fee. Import a lost ticket with **Recover ticket**. Use the separate unfilled QBQ path only if BTC was never received.
 
 | Time measured from the agreed opening | Action |
@@ -39,9 +49,9 @@ Follow the [step-by-step contract lab](https://github.com/qubiqoin/qubiqoin/blob
 
 ## Link a browser or join the community
 
-Open `chrome://extensions` and enable Developer mode. Choose **Load unpacked** and select the extracted extension directory containing `manifest.json`. Use a public address or name to watch a mainnet balance. This sends that lookup to the public API. For a private local view, choose **Chrome → Create pairing code** on the desktop and use **Link** in the companion within 90 seconds. The local tab has read access for 15 minutes. Revoke it on the desktop or lock the wallet. See the [Chrome guide](https://qubiqoin.org/chrome/).
+Open `chrome://extensions` and enable Developer mode. Choose **Load unpacked** and select the extracted extension directory containing `manifest.json`. Create a separate QBQ wallet or restore a supported phrase in the verified extension. Back up the 24 recovery words offline before funding. The extension signs locally and uses the public API. Only the first receiving address is supported. Use the desktop to recover other addresses. You can also watch a public address or name. This sends that lookup to the public API. For a private local view, choose **Chrome → Create pairing code** on the desktop and use **Link** in the extension within 90 seconds. The local tab has read access for 15 minutes. Revoke it on the desktop or lock the wallet. See the [Chrome guide](https://qubiqoin.org/chrome/).
 
-[Talks](https://qubiqoin.com/talks/) is a centrally hosted public chat. Register with a separate, unique password. Generate a one-use linking code on the site and enter it under **Talks** in the desktop wallet within three minutes. The code is separate from Chrome pairing. Use **Disconnect** and sign out on the site. Never share recovery words, private tickets, login codes or wallet credentials in a post.
+[Talks](https://qubiqoin.com/talks/) is a centrally hosted chat with six public channels, replies, reactions and moderation. Register with a separate, unique password. Generate a one-use linking code on the site and enter it under **Talks** in the desktop wallet within three minutes. The code is separate from Chrome pairing. Use **Disconnect** and sign out on the site. Never share recovery words, private tickets, login codes or wallet credentials in a post.
 
 [News](https://qubiqoin.com/news/) and the [Developer Center](https://qubiqoin.org/developers/) are public. The network map groups observed nodes by country. Geolocation is approximate. Empty country data on a private chain is normal.
 
@@ -57,11 +67,11 @@ Use Tab to complete a command, arrows for history and `clear` to clear the sessi
 | `getwalletinfo`, `getbalance`, `getaddress` | Balances and receiving address |
 | `listtransactions 5`, `gettransaction <id>` | Recent activity or one transaction |
 | `listnames`, `resolve aurora.q`, `validateaddress <address>` | Names, resolution and address checks |
-| `getmarketinfo`, `getbtcinfo` | Local tickets and connected Bitcoin Core wallet |
+| `getmarketinfo`, `getbtcinfo` | Local tickets and built-in Bitcoin balance via Blockstream on mainnet or local Core on regtest |
 
 ## Build and test from source
 
-Use the pinned Rust toolchain on Windows, Python 3 and Node.js 24. Run from the repository root. See the [integration test instructions](https://github.com/qubiqoin/qubiqoin/blob/v1.1.0/docs/spec/echange-protocol.md#repeatable-tests) for Bitcoin Core requirements.
+Use the pinned Rust toolchain on Windows, Python 3 and Node.js 24. Run from the repository root. See the [integration test instructions](https://github.com/qubiqoin/qubiqoin/blob/v1.1.1/docs/spec/echange-protocol.md#repeatable-tests) for Bitcoin Core requirements.
 
 ```powershell
 cargo build --release --locked -p qubiqoin-wallet -p qubiqoind -p qubiqoin-miner

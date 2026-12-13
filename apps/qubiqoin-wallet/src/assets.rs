@@ -120,6 +120,14 @@ const FILES: &[(&str, &[u8])] = &[
         "assets/qid-card.js",
         include_bytes!("../../../website/shared/qid-card.js"),
     ),
+    (
+        "assets/talks-room.js",
+        include_bytes!("../../../website/shared/talks-room.js"),
+    ),
+    (
+        "assets/talks-room.css",
+        include_bytes!("../../../website/shared/talks-room.css"),
+    ),
 ];
 
 /// Wallet icon id and the name of the same icon in `website/icons.py`. The
@@ -372,6 +380,8 @@ mod tests {
             "ui/echange.js",
             "ui/price.mjs",
             "assets/qid-card.js",
+            "assets/talks-room.js",
+            "assets/talks-room.css",
             "ui/index.html",
             "ui/app.css",
             "ui/app.js",

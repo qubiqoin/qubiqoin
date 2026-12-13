@@ -1,4 +1,4 @@
-# Echange contracts
+# Exchange contracts
 
 This is an experimental bilateral swap between **QBQ devnet and Bitcoin regtest**.
 It has no public order relay, independent audit or unattended settlement service.
@@ -47,8 +47,7 @@ Let T be the scheduled listing time in Unix seconds. A day is 86,400 seconds.
 | Time | Effect |
 |---|---|
 | T minus 2 hours | Earliest preparation of a funding transaction. The desktop starts new listings 90 minutes in the future. |
-| T | Both deposits must already be confirmed for a normal listing. The BTC claim window opens. |
-| T plus 12 hours | The engine stops constructing new BTC funding outputs. |
+| T | Funding preparation closes. Both deposits must already be confirmed for a normal listing. The BTC claim window opens. |
 | T plus 18 hours | The engine stops signing BTC claims to preserve six hours of margin. |
 | BTC median time past strictly greater than T plus 1 day | The buyer can refund an unclaimed BTC output. |
 | QBQ median time past at least T plus 49 days | The buyer can spend QBQ with the secret and their paired signatures. |
@@ -77,6 +76,12 @@ the recovery option after a missed listing or after a confirmed spend.
 Include the spending transaction IDs for legs already spent. For an unfilled
 QBQ-only deposit the seller can recover the native output when its refund
 branch opens. Never refund a paid sale.
+
+The desktop saves each Bitcoin spend ID before submission. Check the ID
+in Core if submission times out. A buyer with a saved ticket can request a
+Bitcoin refund without a working QBQ node. Core must confirm the exact
+unspent output and deadline. A saved ticket blocks the unfilled QBQ path
+even after cancellation. The seller must check both chains for that ticket.
 
 The desktop observer checks confirmed QBQ transactions and witnesses from
 blocks matching verified headers. It cross-checks spend status with the
@@ -112,6 +117,7 @@ and recovery flows. The Rust tests exercise the later QBQ deadlines.
 
 ```sh
 python apps/qubiqoin-wallet/tests/echange_devnet.py
+python apps/qubiqoin-wallet/tests/echange_devnet.py --refund
 ```
 
 Use `--shots` with Microsoft Edge and the `websocket-client` Python package

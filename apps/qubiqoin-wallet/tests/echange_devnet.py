@@ -1,9 +1,10 @@
-"""Run Echange against two temporary QBQ devnet wallets and Bitcoin regtest.
+"""Run Exchange against two temporary QBQ devnet wallets and Bitcoin regtest.
 
 Set QBQ_REGTEST_BIN to the directory of bitcoind and bitcoin-cli. As for
 e2e_devnet.py, use QUBIQOIN_WALLET_TEST_BIN_DIR to select a build. The
 optional --shots flag uses Microsoft Edge and Python websocket-client to
-capture the running wallet at 1536 by 1080, in dark mode.
+capture the running wallet at 1536 by 1080, in dark mode. Use --refund
+for a cancellation and Bitcoin refund on a disposable regtest clock.
 """
 import argparse
 from contextlib import contextmanager
@@ -79,23 +80,29 @@ def shot(w, name):
                what="connected regtest balance")
         b.click(f'.rail-btn[data-tab="{name}"]')
         b.wait(f"document.querySelector('#view-{name}').offsetParent !== null",
-               what="visible Echange page")
+               what="visible Exchange page")
         if name == "echange":
             b.wait("document.querySelector('#view-echange .offer-line') && !document.querySelector('#view-echange').innerText.includes('Disconnected')",
                    what="funded offer")
+            # A sell offer viewed by its own maker must never suggest paying Bitcoin.
+            assert b.js("document.querySelector('#view-echange .market-side [aria-pressed=true]').innerText.trim() === 'Sell QBQ'")
+            assert b.js("document.querySelector('#view-echange .swap-leg').innerText.includes('QBQ')")
         else:
             b.wait("document.querySelector('#view-swaps').innerText.includes('Selected')",
                    what="selected contract")
+            assert b.js("document.querySelector('#view-swaps').innerText.includes('You sell QBQ')")
+            assert b.js("document.querySelector('#view-swaps').innerText.includes('Claim Bitcoin')")
+            assert b.js("!document.querySelector('#view-swaps').innerText.includes('Check and refund Bitcoin')")
         b.settle(1.2)
         assert b.js("document.getElementById('modal').hidden && document.documentElement.dataset.theme === 'dark'")
         path = ROOT / "docs" / "images" / f"wallet-{name}.png"
         b.shot(str(path))
-        print("[QBQ-ECHANGE-DESKTOP] Captured " + path.name, flush=True)
+        print("[QBQ-EXCHANGE-DESKTOP] Captured " + path.name, flush=True)
     finally:
         b.close()
 
 
-def test_swap(w, rpc, shots):
+def test_swap(w, rpc, shots, refund=False):
     def op(name, **params):
         return w.call("/api/echange/" + name, params)
 
@@ -149,6 +156,8 @@ def test_swap(w, rpc, shots):
         time.sleep(0.3)
     w.call("/api/mining/stop", {})
     index = next(o["index"] for o in qbq_tx(txid)["outputs"] if o["address"] == preview["qbq_address"])
+    wait_synced(w)
+    refused("fund", terms=terms, seller=True, backed_up=True)
     switch(buyer)
     op("import", terms=terms, seller=False)
     wait_synced(w)
@@ -156,6 +165,9 @@ def test_swap(w, rpc, shots):
 
     btc = op("bitcoin", terms=terms, seller=False, backed_up=True, qbq_point=f"{txid}:{index}")
     assert btc["address"] == preview["btc_address"] and btc["sats"] == terms["btc_sats"]
+    refused("bitcoin", terms=terms, seller=False, backed_up=True, qbq_point=f"{txid}:{index}")
+    refused("bitcoin", terms={**terms, "btc_sats": terms["btc_sats"] + 1}, seller=False,
+            backed_up=True, qbq_point=f"{txid}:{index}", replace_psbt=True)
     signed = json.loads(rpc("walletprocesspsbt", btc["psbt"]))
     assert signed["complete"]
     raw = json.loads(rpc("finalizepsbt", signed["psbt"]))["hex"]
@@ -165,11 +177,37 @@ def test_swap(w, rpc, shots):
     vout = next(o["n"] for o in outputs if o["scriptPubKey"].get("address") == preview["btc_address"])
     ticket = dict(terms=terms, deposits=dict(qbq_txid=txid, qbq_index=index, btc_txid=btxid, btc_index=vout), side="sell")
     switch(seller)
+    refused("publish", ticket={**ticket, "terms": {**terms, "btc_sats": terms["btc_sats"] + 1}})
     assert op("publish", ticket=ticket)["ok"]
+    assert w.call("/api/echange")["orders"][0]["role"] == "seller"
     refused("publish", ticket=ticket)
     identifier = dict(id=terms["hashlock"])
     refused("take", **identifier)
     print("Both funding deposits verified, repeated listing refused", flush=True)
+    if refund:
+        assert op("cancel", **identifier)["ok"]
+        refused("claim-btc", **identifier, confirmed=True)
+        refused("refund-qbq", **identifier)
+        switch(buyer)
+        assert op("publish", ticket=ticket)["ok"]
+        assert w.call("/api/echange")["orders"][0]["role"] == "buyer"
+        assert op("cancel", **identifier)["ok"]
+        refused("refund-btc", **identifier, confirmed=True)
+        # Advance only this private Bitcoin regtest instance. QBQ stays on real time.
+        rpc("setmocktime", str(terms["listed_at"] + 86400 + 60))
+        rpc("generatetoaddress", "11", rpc("getnewaddress"))
+        refused("refund-btc", **identifier)
+        pending = op("refund-btc", **identifier, confirmed=True)
+        assert pending["progress"]["btc"] == "spending" and pending["btc_spend"]
+        refused("refund-btc", **identifier, confirmed=True)
+        rpc("generatetoaddress", "6", rpc("getnewaddress"))
+        status = op("refresh", **identifier)
+        assert status["cancelled"] and status["btc_spend"] == pending["btc_spend"]
+        assert status["progress"]["btc"] == "refunded" and status["progress"]["qbq"] == "locked"
+        assert not status["progress"]["can_refund_qbq"] and not status["progress"]["settled"]
+        refused("refund-btc", **identifier, confirmed=True)
+        print("[QBQ-EXCHANGE-DESKTOP] PASS · cancelled ticket, confirmed Bitcoin refund, duplicate refused", flush=True)
+        return
     while time.time() < terms["listed_at"] + 1:
         time.sleep(0.2)
     if shots:
@@ -178,32 +216,37 @@ def test_swap(w, rpc, shots):
     if shots:
         shot(w, "swaps")
     result = op("claim-btc", **identifier, confirmed=True)
+    assert result["progress"]["btc"] == "spending"
     spend = result["btc_spend"]
     rpc("generatetoaddress", "6", rpc("getnewaddress"))
     switch(buyer)
     refused("publish", ticket=ticket, recovery=True, btc_spend=btxid)
     assert op("publish", ticket=ticket, recovery=True, btc_spend=spend)["ok"]
+    assert w.call("/api/echange")["orders"][0]["role"] == "buyer"
     status = op("refresh", **identifier, btc_spend=spend)
     assert status["cancelled"] and status["btc_spend"] == spend
     assert status["progress"]["btc"] == "claimed"
     assert not status["progress"]["settled"] and not status["progress"]["can_claim_qbq"]
     refused("claim-qbq", **identifier)
+    refused("refund-btc", **identifier, confirmed=True)
     op("cancel", **identifier)
     assert w.call("/api/echange")["orders"][0]["cancelled"]
     switch(seller)
     refused("refund-qbq", **identifier)
-    print("[QBQ-ECHANGE-DESKTOP] PASS · confirmed BTC claim, recovered ticket and refused early QBQ spends", flush=True)
+    print("[QBQ-EXCHANGE-DESKTOP] PASS · confirmed BTC claim, recovered ticket and refused early QBQ spends", flush=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--shots", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--shots", action="store_true")
+    mode.add_argument("--refund", action="store_true")
     args = parser.parse_args()
     if any(port_open(p) for p in [18443, API - 1, API] + ([42783] if args.shots else [])):
         raise SystemExit("Test ports 18443, 42746 and 42747 (42783 with --shots) must be free")
     with tempfile.TemporaryDirectory() as home, regtest(home) as rpc:
         w = Wallet(str(Path(home) / "qbq"), network="devnet", dna_api=API, dna_p2p=API-1)
         try:
-            test_swap(w, rpc, args.shots)
+            test_swap(w, rpc, args.shots, args.refund)
         finally:
             w.quit()

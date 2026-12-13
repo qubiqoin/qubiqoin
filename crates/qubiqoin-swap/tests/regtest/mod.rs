@@ -1,6 +1,7 @@
 //! A disposable Bitcoin Core regtest. No access to existing wallets or peers.
 use bitcoin::consensus::{deserialize, encode::serialize_hex};
 use bitcoin::{Address, Network, Transaction};
+use qubiqoin_swap::bitcoin;
 use serde_json::Value;
 use std::net::TcpListener;
 use std::path::PathBuf;
@@ -102,7 +103,7 @@ impl Regtest {
     }
 
     pub fn payout(&self) -> Address {
-        let address = self.run(&["getnewaddress", "echange", "bech32"]);
+        let address = self.run(&["getnewaddress", "Exchange", "bech32"]);
         assert_eq!(self.json(&["getaddressinfo", &address])["ismine"], true);
         address
             .parse::<Address<_>>()
@@ -123,7 +124,7 @@ impl Regtest {
         tx
     }
 
-    fn acceptance(&self, tx: &Transaction) -> Value {
+    pub fn acceptance(&self, tx: &Transaction) -> Value {
         let txs = serde_json::json!([serialize_hex(tx)]).to_string();
         self.json(&["testmempoolaccept", &txs])[0].clone()
     }
@@ -154,6 +155,10 @@ impl Regtest {
         } else {
             claim
         };
+        self.submit_and_mine(tx)
+    }
+
+    pub fn submit_and_mine(&self, tx: &Transaction) -> Transaction {
         let id = self.run(&["sendrawtransaction", &serialize_hex(tx)]);
         self.mine("6");
         let data = self.json(&["getrawtransaction", &id, "1"]);

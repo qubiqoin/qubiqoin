@@ -163,6 +163,8 @@ pub struct App {
     pub token: String,
     pub(crate) companion: Mutex<crate::companion::Session>,
     pub(crate) market_gate: Mutex<()>,
+    pub(crate) bitcoin_review: Mutex<Option<crate::bitcoin::Review>>,
+    pub(crate) bitcoin_gate: Mutex<()>,
     pub origin: Mutex<String>,
     pub settings: Mutex<Settings>,
     pub vault: Mutex<Vault>,
@@ -260,6 +262,8 @@ impl App {
             origin: Mutex::new(String::new()),
             companion: Mutex::default(),
             market_gate: Mutex::new(()),
+            bitcoin_review: Mutex::new(None),
+            bitcoin_gate: Mutex::new(()),
             token,
             dir,
             opts,
@@ -540,6 +544,7 @@ impl App {
         self.signing.reset();
         self.log.line("wallet_parked", &[("wallet", &id)]);
         *self.companion.lock() = Default::default();
+        *self.bitcoin_review.lock() = None;
         Ok(())
     }
 
@@ -680,6 +685,7 @@ impl App {
         drop(session);
         *self.snapshot.lock() = None;
         *self.companion.lock() = Default::default();
+        *self.bitcoin_review.lock() = None;
         *self.plan.lock() = None;
         self.signing.reset();
         self.log
@@ -1254,7 +1260,13 @@ impl App {
         let parked_busy = self.parked_busy();
         let moment = Moment {
             signing: self.signing.is_active(),
-            plan_waiting: self.plan.lock().is_some(),
+            plan_waiting: self.plan.lock().is_some()
+                || self
+                    .bitcoin_review
+                    .lock()
+                    .as_ref()
+                    .is_some_and(|r| r.valid())
+                || self.bitcoin_gate.is_locked(),
             wallet_busy: guard.is_none() || parked_busy,
             quitting: self.quitting.load(Ordering::SeqCst),
             idle: self.idle(),

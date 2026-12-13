@@ -12,7 +12,7 @@
 .nmap-tip { position: absolute; z-index: 2; max-width: 240px; padding: 6px 9px; border-radius: var(--radius-sm); background: var(--bg-pop); border: 1px solid var(--line-mid); box-shadow: var(--shadow-card); font-size: var(--fs-xs); line-height: 1.4; color: var(--text-secondary); pointer-events: none; }
 .map-box.nmap-box { background: radial-gradient(120% 140% at 50% 0%, var(--pool), transparent 70%), var(--bg-inset); }
 .map-lines { font-size: var(--fs-sm); color: var(--text-secondary); }
-[data-theme="dark"] .map-box.nmap-box, [data-theme="dark"] .ov-map-box { background: radial-gradient(120% 140% at 50% 0%, rgba(56, 124, 255, .12), transparent 70%), #050913; border-color: rgba(122, 167, 255, .14); }
+[data-theme="dark"] .map-box.nmap-box, [data-theme="dark"] .ov-map-box { background: radial-gradient(120% 140% at 50% 0%, rgba(43, 212, 164, .12), transparent 70%), #05110e; border-color: rgba(92, 232, 214, .14); }
 
 /* The counted countries, as a list next to every map. */
 .nm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; min-height: 0; overflow-y: auto; }
@@ -126,7 +126,7 @@ html.dash-open #shell { display: none !important; }
 
 .dk-map-panel { gap: 10px; }
 .dk-map { position: relative; flex: 1 1 auto; min-height: 0; border-radius: var(--radius); border: 1px solid var(--line); background: radial-gradient(120% 140% at 50% 0%, var(--pool), transparent 70%), var(--bg-inset); overflow: hidden; }
-[data-theme="dark"] .dk-map { background: radial-gradient(120% 140% at 50% 0%, rgba(56, 124, 255, .14), transparent 70%), #040812; border-color: rgba(122, 167, 255, .14); }
+[data-theme="dark"] .dk-map { background: radial-gradient(120% 140% at 50% 0%, rgba(43, 212, 164, .14), transparent 70%), #04100d; border-color: rgba(92, 232, 214, .14); }
 /* The map takes the whole box: it fits the counted countries to whatever shape it has. */
 .dk-map .nmap { position: absolute; inset: 0; width: auto; aspect-ratio: auto; }
 .dk-map-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end; }
@@ -185,8 +185,8 @@ html.dash-open #shell { display: none !important; }
 }
 
 /* Kiosk: dark, larger, calmer; the controls and the pointer leave until the pointer moves. */
-.dash.kiosk { background: #03060d; }
-.dash.kiosk::before { background: radial-gradient(60% 50% at 75% 0%, rgba(37, 99, 235, .14), transparent 70%); }
+.dash.kiosk { background: #030b09; }
+.dash.kiosk::before { background: radial-gradient(60% 50% at 75% 0%, rgba(0, 109, 96, .14), transparent 70%); }
 .dash.kiosk .dk-tile, .dash.kiosk .dk-panel { background: rgba(255, 255, 255, .025); border-color: rgba(255, 255, 255, .07); box-shadow: none; }
 .dash.kiosk .dk-value { font-size: clamp(28px, 3vw, 60px); }
 .dash.kiosk .dk-src, .dash.kiosk .dk-note { opacity: .7; }

@@ -1,3 +1,4 @@
+import {createRoom} from "/assets/talks-room.js";
 import {drawQidCard} from "/assets/qid-card.js";
 import {neuralMap, countryList, sizeBars} from "/ui/netmap.js";
 import * as live from "/ui/live.js";
@@ -5,20 +6,22 @@ import * as live from "/ui/live.js";
 const tab = (id,label,icon,sub) => ({id,label,icon,title:label,sub});
 export const studioTabs = {
   exchange: [
-    {group:"Echange"},
-    tab("echange","Echange","dash","QBQ / BTC  ·  Bilateral order book and verified settlements"),
+    {group:"Exchange"},
+    tab("echange","Exchange","dash","QBQ / BTC  ·  Bilateral order book and verified settlements"),
     tab("swap","Quick Swap","bolt","Choose a funded offer and review both legs before settlement."),
     tab("publish","Publish an offer","plus","Build a two-chain contract and share the public terms directly."),
     tab("swaps","Your swaps","swap","Track funding, claims and the time left on each chain."),
     tab("trades","Trade history","history","Completed exchanges with a claim on each chain."),
     tab("refunds","Refunds","refund","Cancelled and expired orders keep their original deadlines."),
-    tab("bitcoin","Bitcoin","btc","Your local Bitcoin Core wallet. Keep its backup separately."),
+    tab("bitcoin","Bitcoin","btc","Receive, check your balance and review payments."),
   ],
   network:[tab("map","Network map","globe","Country totals from your DNA. No peer addresses.")],
-  tools:[
+  community:[
     {group:"Community"},
     tab("talks","Talks","chat","Public conversation. Keep wallet information private."),
     tab("news","News","list","Release notes and network updates"),
+  ],
+  tools:[
     {group:"Tools"},
     tab("developers","Developer Center","code","Documentation, network tools and integration guides"),
     tab("console","Console","term","Local, read-only commands. Press Tab to complete a command."),
@@ -45,7 +48,7 @@ export async function showCard(c,name,address) {
 }
 
 function consoleView(c, view) {
-  const {h,api,state,button}=c;
+  const {h,api,state,button,paired}=c;
   const output=h("div",{class:"term-out",role:"log"});
   const input=h("input",{id:"terminal",autocomplete:"off",spellcheck:"false",placeholder:"Type help or select a command","aria-label":"Console command"});
   const hint=h("div",{class:"term-hints cluster"});
@@ -64,8 +67,8 @@ function consoleView(c, view) {
     listnames:["Q-ID names",()=>state().wallet.names],
     resolve:["Look up a Q-ID name",arg=>api("/api/qid/lookup?name="+encodeURIComponent(arg))],
     validateaddress:["Check a QBQ address or Q-ID",arg=>api("/api/send/check",{recipient:arg})],
-    getmarketinfo:["Local Echange book",()=>api("/api/echange")],
-    getbtcinfo:["Read Bitcoin Core balances",()=>api("/api/bitcoin/status",{})],
+    getmarketinfo:["Local Exchange book",()=>api("/api/echange")],
+    getbtcinfo:["Check BTC via Blockstream or local Core on regtest",()=>paired||state().app.devnet?api("/api/bitcoin/status",{}):api("/api/bitcoin/account-status",{wallet:state().active})],
     clear:["Clear output and history",()=>reset()],
   };
   let history=[], pointer=0, generation=0;
@@ -133,47 +136,68 @@ export function buildStudio(c){
     countries.replaceChildren(...(items.length?items:[text("No country data from this observer yet.")]));sizeBars(countries);
   });
   live.onEvent(e=>{if(watching)map.pulse(e);});
-  const feed=h("div",{class:"chat-feed",role:"log"}),status=h("p",{class:"muted"}),code=h("input",{placeholder:"Pairing code",maxlength:20,autocomplete:"off","aria-label":"Talks pairing code"}),msg=h("input",{placeholder:"Write a public message",maxlength:1000,autocomplete:"off","aria-label":"Message"});
-  let fetching=false,next=0,owner="",last=null;
-  const connect=h("div",{class:"field-row"},code,button("Pair",{on:async()=>{await api("/api/talks",{code:code.value});code.value="";await sync();}}));
-  const send=button("Send",{icon:"send",kind:"btn-primary",on:async()=>{
-    const value=msg.value.trim();if(!value)return;
-    await api("/api/talks",{text:value}); if(msg.value.trim()===value)msg.value=""; c.tone("sent");await sync();
+  const status=text("Public channels · Read only");
+  const pairingHelp=text("Register on the website. Generate a temporary code there to post from this wallet.");
+  const code=h("input",{placeholder:"Pairing code",maxlength:20,autocomplete:"off","aria-label":"Talks pairing code"});
+  let next=0,owner=state().active;
+  const connect=h("div",{class:"field-row",hidden:true},code,button("Pair",{on:async()=>{
+    try { await api("/api/talks",{code:code.value}); }
+    finally { code.value=""; await room.refresh(true); }
+  }}));
+  const disconnect=button("Disconnect",{on:async()=>{
+    try { await api("/api/talks",{disconnect:true}); }
+    finally { room.reset(); await room.refresh(true); }
   }});
-  msg.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing)send.click();});
-  const compose=h("div",{class:"field-row",hidden:true},msg,send,button("Disconnect",{on:async()=>{try{await api("/api/talks",{disconnect:true});}finally{await sync();}}}));
-  const talks=view("talks",h("div",{class:"grid-side"},card("Community room","chat",status,feed,compose),card("Talks account","user",
-    h("div",{class:"founder"},h("img",{src:"/assets/zarazi.webp",width:48,height:48,alt:""}),h("div",null,h("b",null,"Zarazi Sokani"),text("@zarazi · Founder"))),
-    text("Register on the website. Generate a temporary code there to post from this wallet. The chat is public."),link("Open Talks","talks"),connect,
+  disconnect.hidden=true;
+  const room=createRoom({
+    portrait:"/assets/zarazi.webp",
+    signIn:c.paired?"Open the desktop wallet to post.":"Pair a Talks account to reply and react.",
+    load:async channel=>{
+      if(document.hidden||talks.root.hidden||!state()?.unlocked)return;
+      next=Date.now()+12000;
+      const r=await api("/api/talks?channel="+channel);
+      const user=!c.paired&&r.username?{username:r.username,founder:r.username==="zarazi"}:null;
+      return {data:r,user};
+    },
+    onSession:user=>{
+      status.textContent=user?"Connected as @"+user.username:"Public channels · Read only";
+      pairingHelp.hidden=!!user||c.paired;
+      disconnect.hidden=!user||c.paired;
+      connect.hidden=!!user||c.paired;
+    },
+    send:async payload=>{
+      if(c.paired||!state()?.unlocked)return;
+      await api("/api/talks",payload);
+      if(payload.text)c.tone("sent");
+    }
+  });
+  const talks=view("talks",h("div",{class:"talks-shell"},room.root,card("Talks account","user",
+    status,disconnect,
+    h("div",{class:"founder"},h("span",{class:"talk-avatar"},h("img",{src:"/assets/zarazi.webp",width:48,height:48,alt:""})),h("div",null,h("b",null,"Zarazi Sokani"),text("@zarazi · Founder"))),
+    pairingHelp,link("Open Talks","talks"),connect,
     notice("warn","Keep secrets offline","Never post a password, seed phrase or pairing code."))));
-  async function sync(){
-    if(fetching||document.hidden||talks.root.hidden||!state()?.unlocked)return;
-    fetching=true;next=Date.now()+9000;const instance=owner;
-    try{
-      const r=await api("/api/talks");
-      if(instance!==owner || !state()?.unlocked)return;
-      status.textContent=r.username?"Connected as @"+r.username:"Public feed · Read only";
-      compose.hidden=!r.username||c.paired;connect.hidden=!!r.username||c.paired;
-      if(last!==JSON.stringify(r.messages)){
-        last=JSON.stringify(r.messages);
-        feed.replaceChildren(...r.messages.map(m=>h("article",null,h("b",null,"@"+m.username+(m.founder?" · Founder":"")),h("time",null,new Date(m.createdAt).toLocaleString()),h("p",{text:m.text}))));
-        if(!r.messages.length)feed.append(text("No public messages yet."));
-        feed.scrollTop=feed.scrollHeight;
-      }
-    }catch(e){status.textContent=e.message;}finally{fetching=false;}
-  }
-  talks.shown=sync;talks.update=()=>{if(Date.now()>=next)sync();};
-  c.onState(s=>{if(owner!==s.active||!s.unlocked){owner=s.active;last=null;code.value="";msg.value="";feed.replaceChildren();compose.hidden=true;connect.hidden=c.paired;status.textContent="";}});
-  const news=view("news",card("Stable · 1.1.0","bolt",h("h2",null,"Echange, Chrome and public Q-ID cards"),
-    text("Test the QBQ and BTC contracts on private chains. Use the Chrome companion to check public addresses or pair with your open wallet."),
-    h("div",{class:"cluster"},button("Open Echange",{on:()=>go("echange")}),link("All news","news"),link("Release notes","releases"))),
+  talks.shown=()=>room.refresh(true);
+  talks.update=()=>{if(Date.now()>=next)room.refresh();};
+  c.onState(s=>{
+    if(owner!==s.active||!s.unlocked){
+      owner=s.active;
+      room.reset();
+      code.value="";
+      connect.hidden=disconnect.hidden=true;
+      status.textContent="";
+      next=0;
+    }
+  });
+  const news=view("news",card("Stable · 1.1.1","bolt",h("h2",null,"Bitcoin, Chrome and Talks"),
+    text("Receive Bitcoin without a separate node, create a QBQ wallet in Chrome and join six public channels. Exchange contracts remain on test networks."),
+    h("div",{class:"cluster"},button("Open Exchange",{on:()=>go("echange")}),link("All news","news"),link("Release notes","releases"))),
     card("Earlier release · 1.0.2","wallet",text("Coin control, fee selection, multiple open wallets and a live mining dashboard.")));
   const developers=view("developers",h("div",{class:"grid-2"},
     card("Wallet handbook","book",text("Back up your phrase offline. Use Receive for a fresh address or look up an active Q-ID. Verify the destination and fee on the signing screen."),link("Browse documentation","docs")),
     card("Node and wallet API","code",text("Inspect local node status, balances and transactions. Use the integration guides for REST, JSON-RPC and WebSocket examples."),h("div",{class:"cluster"},button("Open console",{on:()=>go("console")}),link("Developer Center","developers"))),
-    card("Echange protocol","swap",text("Participants share keys and public terms directly. Both outpoints need six confirmations. QBQ unlocks for the buyer after 49 days. The seller refund path opens one day later."),button("Review contracts",{on:()=>go("publish")})),
+    card("Exchange protocol","swap",text("Participants share keys and public terms directly. Both outpoints need six confirmations. QBQ unlocks for the buyer after 49 days. The seller refund path opens one day later."),button("Review contracts",{on:()=>go("publish")})),
     card("Development and review","security",text("Review the implementation, reproducible tests and security disclosures before working with funds."),h("div",{class:"cluster"},link("Source code","source"),link("Security","security")))));
-  const chrome=view("chrome",card("Chrome companion","box",text("Install the extension from the Chrome ZIP on the release page. Open its Link tab and paste the code below. For 15 minutes this browser can see the active wallet’s balances, labels, addresses, history, swaps and network details. It cannot sign payments."),link("Installation guide","chrome"),
+  const chrome=view("chrome",card("Chrome wallet","box",text("The extension can create a separate QBQ wallet and sign payments locally. For a read-only desktop connection, paste the code below into Link. The paired tab can see balances, labels, addresses, history, swaps and network details for 15 minutes. Pairing never grants signing access."),link("Installation guide","chrome"),
     c.paired?notice("ok","Read-only session","Lock the desktop wallet or switch wallet to end this session."):
     h("div",{class:"cluster"},button("Create pairing code",{kind:"btn-primary",on:async()=>{
       const result=await api("/api/chrome/issue",{});

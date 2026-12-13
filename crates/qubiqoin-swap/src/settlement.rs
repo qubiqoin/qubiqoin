@@ -78,6 +78,9 @@ impl Deposits {
     }
 
     pub fn btc_point(&self) -> Result<BtcPoint> {
+        // A txid's spelling must also be canonical in ticket deduplication.
+        // Bitcoin's parser accepts uppercase and an all-zero hash.
+        nonzero_hex(&self.btc_txid).map_err(|_| Error::Funding("Bitcoin txid"))?;
         Ok(BtcPoint::new(
             self.btc_txid
                 .parse()
@@ -205,6 +208,40 @@ impl Contract {
             && now.max(qtime).max(btime) < before)
     }
 
+    /// The Bitcoin refund path depends solely on its own chain. The caller
+    /// must obtain a fresh UTXO and MTP from the same validated regtest tip.
+    /// A missing or pending output is never evidence that a refund is safe.
+    pub fn check_btc_refund(
+        &self,
+        observation: &Observation<BtcOutput, BtcTx>,
+        btc_mtp: u64,
+    ) -> Result<()> {
+        let Observation::Unspent {
+            output,
+            confirmations,
+        } = observation
+        else {
+            return Err(Error::State("Bitcoin deposit is missing or already spent"));
+        };
+        if *output != self.expected_btc() {
+            return Err(Error::Funding("Bitcoin refund"));
+        }
+        if *confirmations < MIN_BTC_CONFIRMATIONS {
+            return Err(Error::State("wait for six Bitcoin deposit confirmations"));
+        }
+        if !self.btc_refund_open(btc_mtp) {
+            return Err(Error::State(
+                "Bitcoin median time has not passed the refund deadline",
+            ));
+        }
+        Ok(())
+    }
+
+    fn btc_refund_open(&self, mtp: u64) -> bool {
+        // BIP113 checks nLockTime < previous MTP. QScript uses <=.
+        mtp > u64::from(self.btc_lock.to_consensus_u32())
+    }
+
     /// Display and sign from the same locally validated observations. A
     /// cancellation flag is deliberately absent. There is no early unlock.
     pub fn progress(&self, view: &impl ChainView, ids: &Deposits) -> Result<Progress> {
@@ -219,11 +256,9 @@ impl Contract {
                 && btc == Leg::Locked
                 && self.safe_window(view, start, start + DAY - CLAIM_MARGIN)?,
             can_claim_qbq: qbq == Leg::Locked && btc == Leg::Claimed && qbq_mtp >= start + HOLD,
-            // BIP113 checks nLockTime < previous MTP. QScript uses <=.
-            can_refund_btc: btc == Leg::Locked && view.btc_mtp()? > start + DAY,
+            can_refund_btc: btc == Leg::Locked && self.btc_refund_open(view.btc_mtp()?),
             can_refund_qbq: qbq == Leg::Locked
-                && btc != Leg::Claimed
-                && btc != Leg::Spending
+                && matches!(btc, Leg::Locked | Leg::Refunded)
                 && qbq_mtp >= start + HOLD + GRACE,
             settled: qbq == Leg::Claimed && btc == Leg::Claimed,
         })
@@ -252,13 +287,11 @@ impl Contract {
     /// Allow prefunding up to two hours before the scheduled admission.
     /// The seller still cannot reveal until the advertised start time.
     pub fn bitcoin_deposit(&self, view: &impl ChainView, point: OutPoint) -> Result<BtcOutput> {
-        if self.qbq_leg(view, point)? != Leg::Locked
-            || !self.safe_window(
-                view,
-                self.terms.listed_at - 7200,
-                self.terms.listed_at + DAY - 2 * CLAIM_MARGIN,
-            )?
-        {
+        // Once admission closes a fresh payment could only become a
+        // cancelled recovery ticket. Never prepare that second deposit.
+        self.admit(view, point)?;
+        let now = view.now();
+        if now >= self.terms.listed_at || view.btc_mtp()?.abs_diff(now) > 7200 {
             return Err(Error::State(
                 "QBQ funding or remaining BTC time is insufficient",
             ));
@@ -286,15 +319,25 @@ impl Contract {
     pub fn plan_qbq_deposit(&self, wallet: &mut Wallet, now: u64, rate: u64) -> Result<Plan> {
         self.ensure_role(wallet, self.seller_qbq)?;
         let start = self.terms.listed_at;
+        let commitment = self.qbq_policy.commitment();
+        let pending = wallet.pending_in_order().iter().any(|p| {
+            p.tx.outputs
+                .iter()
+                .any(|out| out.commitment() == Some(&commitment))
+        });
         if !wallet.knows_preimage(&self.hashlock)
+            || pending
+            || !wallet.contract_outputs(&commitment).is_empty()
+            || now.abs_diff(wallet.median_time_past()) > 7200
+            || now >= start
             || start < now.max(wallet.median_time_past())
             || start > now.saturating_add(7200)
         {
             return Err(Error::State(
-                "missing seller secret or invalid listing time",
+                "check the seller secret, chain time and existing deposit before funding",
             ));
         }
-        Ok(wallet.fund_contract(&self.qbq_policy.commitment(), self.terms.qbq_qubits, rate)?)
+        Ok(wallet.fund_contract(&commitment, self.terms.qbq_qubits, rate)?)
     }
 
     /// Build a wallet PSQT with a fixed local destination. It can be signed

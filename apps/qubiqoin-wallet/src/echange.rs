@@ -1,6 +1,6 @@
-//! Echange is a bilateral devnet/regtest desk. A transfer of public terms
+//! Exchange is a bilateral devnet/regtest desk. A transfer of public terms
 //! between wallets is not authority to spend. Reconstruct and observe first.
-use crate::{amount, app::App, settings, spend};
+use crate::{amount, app::App, spend};
 use anyhow::{Context, Result, bail, ensure};
 use axum::{
     Json,
@@ -48,9 +48,21 @@ impl Core {
                 "QBQ_BITCOIN_MAIN_COOKIE",
             )
         };
-        let path = std::env::var_os(env).with_context(|| {
-            format!("Set {env} to your local Bitcoin Core cookie and restart the wallet.")
-        })?;
+        let path = std::env::var_os(env).map(std::path::PathBuf::from).or_else(|| {
+            let mut roots = Vec::new();
+            for key in ["LOCALAPPDATA", "APPDATA"] {
+                if let Some(root) = std::env::var_os(key) {
+                    roots.push(std::path::PathBuf::from(root).join("Bitcoin"));
+                }
+            }
+            if let Some(home) = std::env::var_os("HOME") {
+                let home = std::path::PathBuf::from(home);
+                roots.push(home.join(".bitcoin"));
+                roots.push(home.join("Library/Application Support/Bitcoin"));
+            }
+            roots.into_iter().map(|dir| if app.devnet(){dir.join("regtest/.cookie")}else{dir.join(".cookie")})
+                .find(|p| p.is_file())
+        }).context("Local Bitcoin Core is offline or uses a custom data directory. Start Core with RPC enabled, or select the built-in Bitcoin account on mainnet.")?;
         let cookie = Zeroizing::new(
             std::fs::read_to_string(path)
                 .context("Cannot read the configured Bitcoin Core cookie.")?,
@@ -181,7 +193,7 @@ impl Core {
     }
 }
 
-fn parse_btc_input(text: &str) -> Result<u64> {
+pub(crate) fn parse_btc_input(text: &str) -> Result<u64> {
     // QBQ's display parser strips grouping commas. In a payment field
     // "0,1" might instead mean a tenth of a bitcoin. Reject ambiguity.
     ensure!(
@@ -245,6 +257,9 @@ pub async fn bitcoin(
 ) -> Response {
     run(move || {
         ensure!(app.active_id().is_some(), "Unlock your wallet first.");
+        if op.starts_with("account-") {
+            return crate::bitcoin::handle(&app, &op, input);
+        }
         let core = Core::connect(&app)?;
         match op.as_str() {
             "status" => {
@@ -287,6 +302,122 @@ struct Order {
     btc_spend: Option<String>,
     settled_at: Option<u64>,
 }
+
+/// The displayed side describes the maker. The actual signing role belongs
+/// to the local wallet and must never be selected by a ticket's side field.
+fn local_role(wallet: &Wallet, terms: &Terms) -> Option<&'static str> {
+    let owns = |s: &str| -> Option<bool> {
+        let key = crate::chain::parse_hash(s)?;
+        let address = qubiqoin_core::policy::Policy::single(key)
+            .ok()?
+            .commitment();
+        Some(wallet.is_own_key_address(&address))
+    };
+    match (owns(&terms.seller_qbq)?, owns(&terms.buyer_qbq)?) {
+        (true, false) => Some("seller"),
+        (false, true) => Some("buyer"),
+        _ => None,
+    }
+}
+
+fn same_key_or_hash(a: &Terms, b: &Terms) -> bool {
+    a.hashlock == b.hashlock
+        || [&a.seller_qbq, &a.buyer_qbq]
+            .iter()
+            .any(|key| *key == &b.seller_qbq || *key == &b.buyer_qbq)
+        || [&a.seller_btc, &a.buyer_btc]
+            .iter()
+            .any(|key| *key == &b.seller_btc || *key == &b.buyer_btc)
+}
+
+/// The per-wallet funding record binds an approved draft to its full
+/// terms before a funding plan or PSBT is shown. Neither chain's script by
+/// itself commits to the amount and all participant keys on the other chain.
+/// The saved fields are public terms only. A lost draft must not prohibit
+/// recovery of a real output or be treated as proof of a payment.
+#[derive(Serialize, Deserialize)]
+struct Draft {
+    terms: Terms,
+    qbq_point: Option<String>,
+}
+
+fn bind_draft(
+    path: &std::path::Path,
+    terms: &Terms,
+    qbq_point: Option<String>,
+    publish: bool,
+    replace_psbt: bool,
+) -> Result<()> {
+    let mut records: Vec<Draft> = match std::fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(e) => return Err(e.into()),
+    };
+    for r in &records {
+        if same_key_or_hash(&r.terms, terms) {
+            ensure!(
+                r.terms == *terms && (r.qbq_point.is_none() || r.qbq_point == qbq_point),
+                "These keys or this secret were reserved for different terms. Use fresh keys for a new offer."
+            );
+            ensure!(
+                publish || r.qbq_point.is_none() || replace_psbt,
+                "A Bitcoin funding PSBT already exists. Check Bitcoin Core before requesting a replacement."
+            );
+            return Ok(());
+        }
+    }
+    if !publish {
+        records.push(Draft {
+            terms: terms.clone(),
+            qbq_point,
+        });
+        qubiqoin_wallet_core::file::write_atomic(path, &serde_json::to_vec(&records)?)?;
+    }
+    Ok(())
+}
+
+fn ensure_unfilled(orders: &[Order], terms: &Terms, point: qubiqoin_core::OutPoint) -> Result<()> {
+    for order in orders {
+        ensure!(
+            order.ticket.terms.hashlock != terms.hashlock
+                && order.ticket.deposits.qbq_point()? != point,
+            "This deposit has a recorded ticket. Use Refunds and verify both chain spends."
+        );
+    }
+    Ok(())
+}
+
+fn save_book(path: &std::path::Path, orders: &[Order]) -> Result<()> {
+    // Keep the previous book intact on write failure, including Windows
+    // rename failures. The wallet writer also flushes the file before rename.
+    qubiqoin_wallet_core::file::write_atomic(path, &serde_json::to_vec_pretty(orders)?)?;
+    Ok(())
+}
+
+fn submit_bitcoin(
+    path: &std::path::Path,
+    orders: &mut [Order],
+    index: usize,
+    txid: String,
+    submit: impl FnOnce() -> Result<Value>,
+) -> Result<Value> {
+    // An RPC timeout can mean the transaction was accepted. Record its id
+    // before releasing the preimage and never cache a claim as confirmed.
+    // Do not persist the transaction itself or its revealing witness.
+    let order = &mut orders[index];
+    order.btc_spend = Some(txid.clone());
+    order.progress.btc = Leg::Spending;
+    order.progress.can_claim_btc = false;
+    order.progress.can_claim_qbq = false;
+    order.progress.can_refund_btc = false;
+    order.progress.can_refund_qbq = false;
+    order.progress.settled = false;
+    order.settled_at = None;
+    save_book(path, orders)?;
+    let hint = "Bitcoin submission is unconfirmed. Its transaction ID is saved. Check Bitcoin Core and verify spends before retrying.";
+    ensure!(submit().context(hint)? == txid, "{hint}");
+    Ok(json!(orders[index]))
+}
 fn load(path: &std::path::Path) -> Result<Vec<Order>> {
     match std::fs::read(path) {
         Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
@@ -303,7 +434,21 @@ pub async fn book(State(app): State<Arc<App>>) -> Response {
         } else {
             vec![]
         };
-        Ok(json!({"orders":orders,"enabled":app.devnet(),"time":now()}))
+        let guard = app.session.lock();
+        let wallet = &guard
+            .as_ref()
+            .filter(|s| s.id == id)
+            .context("Unlock the same wallet.")?
+            .wallet;
+        let rows: Vec<_> = orders
+            .iter()
+            .map(|o| {
+                let mut row = json!(o);
+                row["role"] = json!(local_role(wallet, &o.ticket.terms));
+                row
+            })
+            .collect();
+        Ok(json!({"orders":rows,"enabled":app.devnet(),"time":now()}))
     })
     .await
 }
@@ -322,6 +467,7 @@ fn contract_key(wallet: &Wallet, key_id: &str) -> Result<ContractKey> {
         "Devnet only."
     );
     let master = wallet.recovery_phrase()?.master_seed("");
+    // Historical key domain. Changing this would strand existing refunds.
     let bytes = master.derive_secret("QBQ/Echange/regtest/P2WPKH/v1", key_id.as_bytes());
     Ok(ContractKey(SecretKey::from_slice(&*bytes)?))
 }
@@ -396,11 +542,12 @@ pub async fn order(
 fn process(app: &App, op: &str, input: Value) -> Result<Value> {
     ensure!(
         app.devnet(),
-        "Echange is limited to QBQ devnet and Bitcoin regtest."
+        "Exchange is limited to QBQ devnet and Bitcoin regtest."
     );
     let id = app.active_id().context("Unlock your wallet first.")?;
     let _lock = app.market_gate.lock();
     let path = app.dir.join(format!("echange-{id}.json"));
+    let drafts = app.dir.join(format!("echange-funding-{id}.json"));
     let mut orders = load(&path)?;
     if op == "keys" {
         let mut guard = app.session.lock();
@@ -433,9 +580,21 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
             .context("Unlock the same wallet.")?;
         let w = &mut session.wallet;
         own(w, &terms, seller)?;
+        if matches!(op, "fund" | "bitcoin") {
+            ensure!(
+                local_role(w, &terms).is_some(),
+                "Use two different wallets for a swap."
+            );
+            ensure!(
+                !orders
+                    .iter()
+                    .any(|o| same_key_or_hash(&o.ticket.terms, &terms)),
+                "A saved ticket already uses these keys or this secret. Check Your swaps before funding."
+            );
+        }
         let commitment = w.import_descriptor(
             &p.qbq_descriptor,
-            "Echange",
+            "Exchange",
             if op == "import" { Some(0) } else { None },
         )?;
         w.save()?;
@@ -455,6 +614,7 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
             );
             let point = crate::chain::parse_outpoint(input["qbq_point"].as_str().unwrap_or(""))
                 .context("Enter the QBQ txid:index.")?;
+            ensure_unfilled(&orders, &terms, point)?;
             let source = app.source().map_err(anyhow::Error::msg)?;
             ensure!(
                 source.mode() == crate::chain::Mode::LocalFullNode,
@@ -471,10 +631,11 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
                 "A full DNA is required."
             );
             let plan = contract.plan_qbq_deposit(w, now(), source.fee_estimate()?.next)?;
+            bind_draft(&drafts, &terms, None, false, false)?;
             return remember(
                 app,
                 plan,
-                "Lock QBQ for Echange · 49 days + 24h refund grace",
+                "Lock QBQ for Exchange · 49 days + 24h refund grace",
             );
         }
         ensure!(!seller, "The buyer funds BTC.");
@@ -484,7 +645,20 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
             .context("Enter the QBQ txid:index.")?;
         let view = crate::observer::before_btc(app, &core, &terms, point)?;
         contract.bitcoin_deposit(&view, point)?;
-        return core.psbt(&p.btc_address, terms.btc_sats);
+        let psbt = core.psbt(&p.btc_address, terms.btc_sats)?;
+        contract.bitcoin_deposit(&view, point)?;
+        ensure!(
+            app.active_id().as_deref() == Some(id.as_str()),
+            "Unlock the same wallet."
+        );
+        bind_draft(
+            &drafts,
+            &terms,
+            Some(format!("{}:{}", hex::encode(point.txid), point.index)),
+            false,
+            input["replace_psbt"] == true,
+        )?;
+        return Ok(psbt);
     }
     let at = now();
     let result = if op == "publish" {
@@ -492,8 +666,8 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
         let t = &ticket.terms;
         let d = &ticket.deposits;
         ensure!(
-            orders.len() < 250 && matches!(ticket.side.as_str(), "buy" | "sell"),
-            "Check the side and order limit."
+            matches!(ticket.side.as_str(), "buy" | "sell"),
+            "Choose buy or sell."
         );
         ensure!(
             validate_id(&d.qbq_txid) && validate_id(&d.btc_txid),
@@ -509,8 +683,31 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
             "Duplicate contract, secret or funding outpoint."
         );
         let contract = Contract::new(t)?;
-        let core = Core::connect(app)?;
         let recovery = input["recovery"] == true;
+        if !recovery {
+            ensure!(
+                !orders.iter().any(|o| same_key_or_hash(t, &o.ticket.terms)),
+                "Generate new contract keys for every offer."
+            );
+            bind_draft(
+                &drafts,
+                t,
+                Some(format!("{}:{}", d.qbq_txid, d.qbq_index)),
+                true,
+                false,
+            )?;
+            ensure!(
+                orders
+                    .iter()
+                    .filter(|o| !o.cancelled
+                        && !o.progress.settled
+                        && o.ticket.terms.listed_at.saturating_add(64_800) > at)
+                    .count()
+                    < 250,
+                "The active offer limit has been reached. You can still recover funded tickets."
+            );
+        }
+        let core = Core::connect(app)?;
         let spend = |key: &str| -> Result<Option<String>> {
             let Some(v) = input[key].as_str().filter(|v| !v.is_empty()) else {
                 return Ok(None);
@@ -525,7 +722,7 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
         let btc_spend = spend("btc_spend")?;
         let view =
             crate::observer::observe(app, &core, t, d, qbq_spend.as_deref(), btc_spend.as_deref())?;
-        let progress = contract.progress(&view, d)?;
+        let mut progress = contract.progress(&view, d)?;
         // A saved ticket may be imported after admission to recover either leg.
         // Only future-dated tickets that pass admission appear in the order book.
         if !recovery {
@@ -538,6 +735,8 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
                 "Check your Bitcoin chain time."
             );
             contract.admit(&view, d.qbq_point()?)?;
+        } else {
+            progress.can_claim_btc = false;
         }
         let guard = app.session.lock();
         let wallet = &guard
@@ -549,6 +748,12 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
             own(wallet, t, true).is_ok() || own(wallet, t, false).is_ok(),
             "Only a named participant may add a bilateral contract."
         );
+        if !recovery {
+            ensure!(
+                local_role(wallet, t).is_some(),
+                "Use two different wallets for a swap."
+            );
+        }
         let settled_at = if progress.settled {
             view.qbq_spent_at
         } else {
@@ -566,14 +771,48 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
         });
         json!({"ok":true})
     } else {
-        let order = orders
-            .iter_mut()
-            .find(|o| input["id"] == o.ticket.terms.hashlock)
+        let index = orders
+            .iter()
+            .position(|o| input["id"] == o.ticket.terms.hashlock)
             .context("Unknown contract.")?;
+        let order = &mut orders[index];
         if op == "cancel" {
             ensure!(!order.progress.settled, "Already settled.");
             order.cancelled = true;
+            order.progress.can_claim_btc = false;
             json!({"ok":true})
+        } else if op == "refund-btc" {
+            ensure!(input["confirmed"] == true, "Confirm Bitcoin settlement.");
+            let t = &order.ticket.terms;
+            let point = order.ticket.deposits.btc_point()?;
+            let c = Contract::new(t)?;
+            let core = Core::connect(app)?;
+            let guard = app.session.lock();
+            let w = &guard
+                .as_ref()
+                .filter(|s| s.id == id)
+                .context("Unlock the same wallet.")?
+                .wallet;
+            own(w, t, false)?;
+            crate::observer::check_btc_refund(&core, &c, point)?;
+            let dest = core.receive("Exchange refund")?;
+            let sk = contract_key(w, &t.buyer_qbq)?;
+            let rate = FeeRate::from_sat_per_vb(2).context("Invalid fee.")?;
+            let tx = c.refund_btc_to(point, &sk.0, rate, &dest)?;
+            drop(sk);
+            crate::observer::check_btc_refund(&core, &c, point)?;
+            return submit_bitcoin(
+                &path,
+                &mut orders,
+                index,
+                tx.compute_txid().to_string(),
+                || {
+                    core.rpc(
+                        "sendrawtransaction",
+                        json!([btc::consensus::encode::serialize_hex(&tx)]),
+                    )
+                },
+            );
         } else {
             let t = &order.ticket.terms;
             let d = &order.ticket.deposits;
@@ -599,7 +838,10 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
                 order.qbq_spend.as_deref(),
                 order.btc_spend.as_deref(),
             )?;
-            let progress = c.progress(&view, d)?;
+            let mut progress = c.progress(&view, d)?;
+            if order.cancelled {
+                progress.can_claim_btc = false;
+            }
             order.progress = progress.clone();
             order.checked = at;
             order.settled_at = if progress.settled {
@@ -613,7 +855,7 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
                     "Offer is unavailable. Refresh both deposits and check the reveal window."
                 );
                 order.selected = true;
-            } else if matches!(op, "claim-qbq" | "refund-qbq" | "claim-btc" | "refund-btc") {
+            } else if matches!(op, "claim-qbq" | "refund-qbq" | "claim-btc") {
                 let mut guard = app.session.lock();
                 let w = &mut guard
                     .as_mut()
@@ -648,41 +890,149 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
                 }
                 ensure!(input["confirmed"] == true, "Confirm Bitcoin settlement.");
                 let rate = FeeRate::from_sat_per_vb(2).context("Invalid fee.")?;
-                let dest = core.receive("Echange settlement")?;
-                let sk = contract_key(w, if seller { &t.seller_qbq } else { &t.buyer_qbq })?;
-                let tx = if seller {
-                    ensure!(
-                        order.selected && !order.cancelled,
-                        "Select the offer before claiming."
-                    );
-                    c.claim_btc_to(&view, d, &sk.0, w, rate, &dest)?
-                } else {
-                    ensure!(progress.can_refund_btc, "Wait for the Bitcoin refund time.");
-                    c.refund_btc_to(d.btc_point()?, &sk.0, rate, &dest)?
-                };
-                drop(sk);
-                let txid = tx.compute_txid().to_string();
                 ensure!(
-                    core.rpc(
-                        "sendrawtransaction",
-                        json!([btc::consensus::encode::serialize_hex(&tx)])
-                    )? == txid,
-                    "Bitcoin Core did not confirm submission."
+                    order.selected && !order.cancelled && progress.can_claim_btc,
+                    "Select an open offer with verified deposits before claiming."
                 );
-                order.btc_spend = Some(txid);
+                let dest = core.receive("Exchange settlement")?;
+                let sk = contract_key(w, &t.seller_qbq)?;
+                // Re-observe after deriving the key and asking Core for a
+                // destination. Both tips and the reveal cutoff still matter.
+                let fresh = crate::observer::observe(app, &core, t, d, None, None)?;
+                let tx = c.claim_btc_to(&fresh, d, &sk.0, w, rate, &dest)?;
+                drop(sk);
+                return submit_bitcoin(
+                    &path,
+                    &mut orders,
+                    index,
+                    tx.compute_txid().to_string(),
+                    || {
+                        core.rpc(
+                            "sendrawtransaction",
+                            json!([btc::consensus::encode::serialize_hex(&tx)]),
+                        )
+                    },
+                );
             } else {
                 ensure!(op == "refresh", "Unknown operation.")
             }
             json!(order)
         }
     };
-    settings::write_atomic(&path, &serde_json::to_vec_pretty(&orders)?)?;
+    save_book(&path, &orders)?;
     Ok(result)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn example() -> Order {
+        let terms = Terms {
+            seller_qbq: "01".repeat(32),
+            buyer_qbq: "02".repeat(32),
+            seller_btc: "03".repeat(33),
+            buyer_btc: "04".repeat(33),
+            hashlock: "05".repeat(32),
+            btc_sats: 100_000,
+            qbq_qubits: 100_000_000,
+            listed_at: 1_800_000_000,
+        };
+        Order {
+            ticket: Ticket {
+                terms,
+                deposits: Deposits {
+                    qbq_txid: "06".repeat(32),
+                    qbq_index: 1,
+                    btc_txid: "07".repeat(32),
+                    btc_index: 0,
+                },
+                side: "sell".to_owned(),
+            },
+            cancelled: false,
+            selected: true,
+            progress: Progress {
+                qbq: Leg::Locked,
+                btc: Leg::Locked,
+                can_claim_btc: true,
+                can_claim_qbq: false,
+                can_refund_btc: false,
+                can_refund_qbq: false,
+                settled: false,
+            },
+            checked: 1_800_000_200,
+            qbq_spend: None,
+            btc_spend: None,
+            settled_at: None,
+        }
+    }
+
+    #[test]
+    fn a_known_ticket_never_qualifies_as_unfilled_even_after_cancellation() {
+        let mut order = example();
+        order.cancelled = true;
+        order.progress.btc = Leg::Claimed;
+        let terms = order.ticket.terms.clone();
+        let point = order.ticket.deposits.qbq_point().unwrap();
+        let mut other = point;
+        other.index += 1;
+        let orders = [order];
+        assert!(ensure_unfilled(&[], &terms, point).is_ok());
+        assert!(ensure_unfilled(&orders, &terms, point).is_err());
+        assert!(ensure_unfilled(&orders, &terms, other).is_err());
+        let mut changed = terms;
+        changed.hashlock = "ab".repeat(32);
+        assert!(ensure_unfilled(&orders, &changed, point).is_err());
+    }
+
+    #[test]
+    fn bind_both_amounts_and_funding_reference_across_restarts() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("drafts.json");
+        let t = example().ticket.terms;
+        let point = Some(format!("{}:1", "06".repeat(32)));
+        bind_draft(&path, &t, point.clone(), false, false).unwrap();
+        assert!(bind_draft(&path, &t, point.clone(), false, false).is_err());
+        bind_draft(&path, &t, point.clone(), false, true).unwrap();
+        bind_draft(&path, &t, point.clone(), true, false).unwrap();
+        let other = Some(format!("{}:0", "06".repeat(32)));
+        assert!(bind_draft(&path, &t, other, true, false).is_err());
+        let mut changed = t.clone();
+        changed.btc_sats += 1;
+        assert!(bind_draft(&path, &changed, point.clone(), true, false).is_err());
+        changed = t.clone();
+        changed.qbq_qubits += 1;
+        assert!(bind_draft(&path, &changed, point.clone(), false, true).is_err());
+        changed.hashlock = "08".repeat(32);
+        assert!(bind_draft(&path, &changed, point, false, true).is_err());
+    }
+
+    #[test]
+    fn broadcast_requires_durable_record_and_timeouts_retain_a_recovery_id() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("orders.json");
+        let mut orders = [example()];
+        let txid = "08".repeat(32);
+        assert!(
+            submit_bitcoin(temp.path(), &mut orders, 0, txid.clone(), || {
+                panic!("never submit after a write failure")
+            })
+            .is_err()
+        );
+        let mut orders = [example()];
+        assert!(
+            submit_bitcoin(&path, &mut orders, 0, txid.clone(), || {
+                assert_eq!(load(&path).unwrap()[0].btc_spend.as_ref(), Some(&txid));
+                bail!("timeout")
+            })
+            .is_err()
+        );
+        let recovered = load(&path).unwrap();
+        assert_eq!(recovered[0].btc_spend.as_ref(), Some(&txid));
+        assert_eq!(recovered[0].progress.btc, Leg::Spending);
+        assert!(!recovered[0].progress.can_claim_btc);
+        assert!(!recovered[0].progress.settled);
+    }
 
     #[test]
     fn bitcoin_payment_input_rejects_ambiguous_separators() {

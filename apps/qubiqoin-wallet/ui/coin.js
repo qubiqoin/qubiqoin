@@ -191,7 +191,7 @@ function picture(size) {
 function paint(svg) {
   const p = parts.get(svg);
   if (!p) return;
-  const dark = document.documentElement.getAttribute("data-theme") === "dark";
+  const dark = !!svg.closest(".hero.card") || document.documentElement.getAttribute("data-theme") === "dark";
   p.mark.setAttribute("href", dark ? "/assets/brand/qubiqoin-mark-on-dark.svg" : MARK);
   const s = STRENGTH[dark ? "dark" : "light"];
   const set = (e, v) => e.style.setProperty("opacity", String(v));
@@ -213,6 +213,11 @@ export function emblem(size) {
 }
 
 export function placeCoin() {
+  // The balance card stays dark in both themes, including reduced-motion mode.
+  for (const svg of document.querySelectorAll(".hero.card .coin-static svg:not([data-on-ink])")) {
+    svg.setAttribute("data-on-ink", "");
+    paint(svg);
+  }
   if (quiet()) {
     // Out of the document, the module's loop stops by itself (its canvas is not on screen).
     if (live && live.isConnected) live.remove();
@@ -231,6 +236,7 @@ export function placeCoin() {
     live = document.createElement("div");
     live.className = "coin-live";
     live.setAttribute("data-coin", "");
+    live.toggleAttribute("data-on-ink", !!home.closest(".hero.card"));
     const canvas = document.createElement("canvas");
     canvas.className = "coin-canvas";
     canvas.hidden = true;
@@ -240,7 +246,10 @@ export function placeCoin() {
     import("/assets/coin3d.js").catch(() => { /* the still picture stays */ });
     return;
   }
-  if (live.parentNode !== home) home.appendChild(live);
+  if (live.parentNode !== home) {
+    live.toggleAttribute("data-on-ink", !!home.closest(".hero.card"));
+    home.appendChild(live);
+  }
 }
 
 // The system setting can change while the wallet is open.
