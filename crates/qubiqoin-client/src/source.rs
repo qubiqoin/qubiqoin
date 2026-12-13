@@ -141,7 +141,9 @@ pub struct SyncStatus {
     /// Whether the verified chain changed in this run.
     pub changed: bool,
     pub nodes: Vec<NodeStatus>,
-    /// Nodes whose tip is the verified tip.
+    /// Nodes whose advertised height and hash both match the verified tip.
+    /// An interrupted download can advance the verified chain without
+    /// establishing agreement with the node that supplied those headers.
     pub agreeing: usize,
     /// Nodes that have not been dropped.
     pub usable: usize,
@@ -497,17 +499,30 @@ impl Engine {
     }
 
     fn status(&self, changed: bool) -> SyncStatus {
+        let tip = self.tip();
         let nodes: Vec<NodeStatus> = self
             .nodes
             .iter()
             .map(|n| NodeStatus {
                 url: n.client.url(),
                 dropped: n.dropped.clone(),
-                last: n.last.clone(),
+                // The light client can adopt a verified prefix when a later
+                // batch times out. Keep the progress for the next refresh,
+                // but never present that prefix as the node's advertised tip.
+                last: match &n.last {
+                    NodeOutcome::Agrees | NodeOutcome::Adopted { .. }
+                        if n.link.last_tip.get() != Some((tip.height, tip.hash)) =>
+                    {
+                        NodeOutcome::Unavailable(
+                            "the node's advertised tip has not been verified".into(),
+                        )
+                    }
+                    last => last.clone(),
+                },
             })
             .collect();
         SyncStatus {
-            tip: self.tip(),
+            tip,
             verified_work: self.light.chain().work(),
             changed,
             agreeing: nodes
@@ -1587,6 +1602,45 @@ mod tests {
         assert_eq!(status.tip, tip);
         assert_eq!(status.usable, 1);
         assert!(matches!(status.nodes[0].last, NodeOutcome::Unavailable(_)));
+    }
+
+    #[test]
+    fn a_partial_header_download_is_progress_without_tip_agreement() {
+        let mut engine = Engine::new(
+            Network::Devnet,
+            Mode::RemoteLight,
+            vec![
+                NodeClient::new("http://127.0.0.1:9").unwrap(),
+                NodeClient::new("http://127.0.0.1:10").unwrap(),
+            ],
+            &NodeSourceOptions::default(),
+        )
+        .unwrap();
+        let tip = engine.tip();
+        let exact = Some((tip.height, tip.hash));
+        engine.nodes[0].last = NodeOutcome::Adopted { headers: 1 };
+        engine.nodes[1].last = NodeOutcome::Agrees;
+        engine.nodes[1].link.last_tip.set(exact);
+        for advertised in [
+            None,
+            Some((tip.height + 1, tip.hash)),
+            Some((tip.height, [7; 32])),
+        ] {
+            engine.nodes[0].link.last_tip.set(advertised);
+            let status = engine.status(true);
+            assert!(status.changed);
+            assert_eq!(status.tip, tip);
+            assert_eq!(status.agreeing, 1);
+            assert_eq!(status.usable, 2);
+            assert!(matches!(status.nodes[0].last, NodeOutcome::Unavailable(_)));
+            assert_eq!(status.nodes[1].last, NodeOutcome::Agrees);
+        }
+        engine.nodes[1].last = NodeOutcome::Unavailable("offline".into());
+        assert_eq!(engine.status(false).agreeing, 0);
+        engine.nodes[0].link.last_tip.set(exact);
+        let complete = engine.status(true);
+        assert_eq!(complete.agreeing, 1);
+        assert_eq!(complete.nodes[0].last, NodeOutcome::Adopted { headers: 1 });
     }
 
     #[test]

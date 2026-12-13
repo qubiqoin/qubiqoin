@@ -162,7 +162,9 @@ pub struct App {
     pub dir: PathBuf,
     pub token: String,
     pub(crate) companion: Mutex<crate::companion::Session>,
+    pub(crate) incoming: Mutex<crate::incoming::Pool>,
     pub(crate) market_gate: Mutex<()>,
+    pub(crate) plan_signature: Mutex<Option<crate::plans::SignatureReview>>,
     pub(crate) bitcoin_review: Mutex<Option<crate::bitcoin::Review>>,
     pub(crate) bitcoin_gate: Mutex<()>,
     pub origin: Mutex<String>,
@@ -222,7 +224,18 @@ impl App {
         let dir = settings::network_dir(&opts.base_dir, network);
         std::fs::create_dir_all(&dir)?;
         let token = hex::encode(rand::random::<[u8; 32]>());
-        let loaded = settings::load(&dir);
+        let mut loaded = settings::load(&dir);
+        // The window opens after serve() asks for DNA. Gate that first start
+        // here so selecting Light never starts a local block download.
+        // Shutdown saves this flag too, even if the picker was dismissed.
+        loaded.dna_setup_pending = network == Network::Mainnet
+            && network.params().is_launched()
+            && (loaded.dna_setup_pending
+                || (!opts.headless
+                    && !opts.fixture
+                    && ["settings.json", "wallets.json", "wallets", "dna"]
+                        .iter()
+                        .all(|name| !dir.join(name).exists())));
         let schedule =
             qubiqoin_update::schedule::Schedule::new(loaded.update_interval(), Instant::now());
         let app = Arc::new(Self {
@@ -261,7 +274,9 @@ impl App {
             resume_done: AtomicBool::new(false),
             origin: Mutex::new(String::new()),
             companion: Mutex::default(),
+            incoming: Mutex::default(),
             market_gate: Mutex::new(()),
+            plan_signature: Mutex::new(None),
             bitcoin_review: Mutex::new(None),
             bitcoin_gate: Mutex::new(()),
             token,
@@ -309,7 +324,13 @@ impl App {
         if !self.launched {
             return;
         }
-        let mode = self.settings.lock().dna_mode;
+        let mode = {
+            let s = self.settings.lock();
+            if s.dna_setup_pending {
+                return;
+            }
+            s.dna_mode
+        };
         match mode {
             DnaMode::Full => {
                 self.dna.start(self.dna_config());
@@ -344,8 +365,11 @@ impl App {
     /// The DNA's settings changed (inbound connections, a peer added by
     /// hand): it is started again with them. Nothing happens in Light DNA.
     pub fn restart_dna(&self) {
-        if !self.launched || self.settings.lock().dna_mode != DnaMode::Full {
-            return;
+        {
+            let s = self.settings.lock();
+            if !self.launched || s.dna_setup_pending || s.dna_mode != DnaMode::Full {
+                return;
+            }
         }
         let cfg = self.dna_config();
         if self.dna.config().as_ref() == Some(&cfg) && self.dna.view().wanted {
@@ -375,6 +399,9 @@ impl App {
         }
         let (mode, light) = {
             let s = self.settings.lock();
+            if s.dna_setup_pending {
+                return Err("Choose Full DNA or Light DNA to connect.".into());
+            }
             (s.dna_mode, s.light_nodes.first().cloned())
         };
         let (key, url) = match mode {
@@ -399,13 +426,18 @@ impl App {
         if let Some((k, s)) = slot.as_ref()
             && *k == key
             // A node that served data failing verification is never asked
-            // again by its source: a new one starts from the genesis block.
+            // again by its source. Reopen only the locally verified headers.
             && !s.dropped()
         {
             return Ok(s.clone());
         }
         let made = match mode {
             DnaMode::Full => NodeSource::local(&url, self.network),
+            DnaMode::Light if self.network == Network::Mainnet => NodeSource::remote_stored(
+                &url,
+                self.network,
+                Some(self.dir.join("light-headers.dat")),
+            ),
             DnaMode::Light => NodeSource::remote(&url, self.network),
         }
         .map_err(|e| e.to_string())?;
@@ -417,6 +449,14 @@ impl App {
     /// from.
     pub fn miner_node_url(&self) -> Result<String, String> {
         let s = self.settings.lock();
+        if s.dna_setup_pending {
+            return Err("Choose Full DNA or Light DNA to connect.".into());
+        }
+        if s.uses_project_node() {
+            return Err(
+                "The project node does not offer mining. Switch to Full DNA to mine.".into(),
+            );
+        }
         match s.dna_mode {
             DnaMode::Full => {
                 drop(s);
@@ -541,6 +581,7 @@ impl App {
         drop(guard);
         // A plan under review belongs to the wallet that made it.
         *self.plan.lock() = None;
+        *self.plan_signature.lock() = None;
         self.signing.reset();
         self.log.line("wallet_parked", &[("wallet", &id)]);
         *self.companion.lock() = Default::default();
@@ -687,6 +728,7 @@ impl App {
         *self.companion.lock() = Default::default();
         *self.bitcoin_review.lock() = None;
         *self.plan.lock() = None;
+        *self.plan_signature.lock() = None;
         self.signing.reset();
         self.log
             .line("wallet_locked", &[("wallet", &id), ("why", &why)]);
@@ -708,7 +750,10 @@ impl App {
         self.remember_mining_address(&mut session);
         // Always one receiving address that nobody has paid yet.
         let has_fresh = session.wallet.addresses().iter().any(|a| {
-            a.path.purpose == qubiqoin_wallet_core::keys::Purpose::Receive && a.issued && !a.used
+            a.path.purpose == qubiqoin_wallet_core::keys::Purpose::Receive
+                && a.issued
+                && !a.used
+                && !crate::incoming::reserved(&session.wallet, &a.address)
         });
         if !has_fresh && session.wallet.new_address(None).is_ok() {
             let _ = session.wallet.save();
@@ -716,6 +761,7 @@ impl App {
         *self.snapshot.lock() = Some(self.snapshot_of(&session));
         *self.session.lock() = Some(session);
         *self.plan.lock() = None;
+        *self.plan_signature.lock() = None;
         self.signing.reset();
         self.touch();
     }
@@ -800,7 +846,7 @@ impl App {
                         view.reachable = false;
                         view.failures = view.failures.saturating_add(1);
                         view.error = Some(clean_text(&e.to_string(), 300));
-                        view.stage = if view.info.is_null() {
+                        view.stage = if full && view.info.is_null() {
                             Stage::CheckingNetwork
                         } else {
                             Stage::Failed
@@ -865,6 +911,7 @@ impl App {
                     a.path.purpose == qubiqoin_wallet_core::keys::Purpose::Receive
                         && a.issued
                         && !a.used
+                        && !crate::incoming::reserved(&session.wallet, &a.address)
                 });
                 if !has_fresh && session.wallet.new_address(None).is_ok() {
                     changed = true;
@@ -1033,10 +1080,14 @@ impl App {
     /// One round of background work. Runs on its own thread every two
     /// seconds.
     pub fn round(&self) {
-        let n = self.rounds.fetch_add(1, Ordering::SeqCst);
         if !self.launched {
             return;
         }
+        if self.settings.lock().dna_setup_pending {
+            self.auto_lock();
+            return;
+        }
+        let n = self.rounds.fetch_add(1, Ordering::SeqCst);
         self.dna.tick(Instant::now());
         self.miner.tick();
         let source = self.source();
@@ -1262,6 +1313,11 @@ impl App {
             signing: self.signing.is_active(),
             plan_waiting: self.plan.lock().is_some()
                 || self
+                    .plan_signature
+                    .lock()
+                    .as_ref()
+                    .is_some_and(|r| r.valid())
+                || self
                     .bitcoin_review
                     .lock()
                     .as_ref()
@@ -1444,7 +1500,7 @@ pub fn spawn_background(app: Arc<App>) -> std::thread::JoinHandle<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::proc::testing::FakeLauncher;
 

@@ -284,6 +284,15 @@ tr.clickable:hover td { background: var(--bg-hover); }
 .choice-btn b { font: var(--fw-semibold) 15px/1.3 var(--font-sans); display: flex; align-items: center; gap: 8px; }
 .choice-btn span { font-size: var(--fs-sm); line-height: 1.5; color: var(--text-secondary); }
 .choice-btn .tag { position: absolute; top: 12px; right: 12px; }
+#dnaSetup .choice-btn .tag { position: static; margin-left: auto; }
+#dnaSetup .choice-btn b { flex-wrap: wrap; }
+#dnaSetup .center-card { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+#dnaSetup .dna-setup-options { display: grid; gap: var(--space-3); border-top: 1px solid var(--line-mid); padding-top: var(--space-4); }
+@media (max-width: 560px) {
+  #dnaSetup .field-row { flex-direction: column; }
+  #dnaSetup .field-row > input { flex: auto; }
+  #dnaSetup .prelaunch-top > div:not(.emblem) { min-width: min(100%, 240px); }
+}
 
 /* ---- QR ---- */
 .qr-box { width: 208px; height: 208px; padding: 12px; border-radius: var(--radius); background: #fff; border: 1px solid var(--line-mid); flex: none; display: grid; place-items: center; }

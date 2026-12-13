@@ -10,7 +10,9 @@
 
 import { estimate } from "/assets/calc.js";
 import { buildStudio, showCard } from "/ui/studio.js";
+import { paymentRequest } from "/ui/payments.js";
 import { buildEchange } from "/ui/echange.js";
+import { buildPlans } from "/ui/plans.js";
 import { neuralMap, linesCaption, countryList, sizeBars, countryName } from "/ui/netmap.js";
 import * as live from "/ui/live.js";
 import { feeControl, coinControl, addressTable, renameDialog, estimateInputs, paymentSize } from "/ui/spend.js";
@@ -43,15 +45,19 @@ export function buildViews(c) {
     function summary() {
       const rows = [];
       if (plan.kind === "payment") {
-        if (d.contract) rows.push(notice("warn", "Devnet contract", "Double-check the amounts, contract, times and your backup. Cancelling an offer cannot unlock a funded contract early."));
-        rows.push(h("div", { class: "resolved" },
+        if (d.contract) rows.push(notice("warn", "Devnet contract", d.contract_note || "Double-check the amounts, contract, times and your backup. Cancelling an offer cannot unlock a funded contract early."));
+        if (d.split) {
+          rows.push(notice("warn","One public transaction","All recipients can see these payments together. Verify every amount and full address."));
+          for (const p of d.split) rows.push(h("div", { class: "resolved" },
+            h("b",{text:(p.name ? p.name+".q · " : "")+qbq(p.amount)+" QBQ"}),h("span",{class:"addr",text:p.address})));
+        } else rows.push(h("div", { class: "resolved" },
           h("span", { class: "t-label" }, icon("user"), d.name ? "Pays " + d.name + ".q, which resolves to this address" : "Pays this address"),
           h("span", { class: "addr", text: d.address }),
           d.name ? h("span", { class: "faint", text: d.verification }) : null));
         rows.push(h("div", { class: "rows" },
           row("Amount", qbq(d.amount) + " QBQ"),
           row("Network fee", qbq(plan.fee) + " QBQ"),
-          row("Total leaving your wallet", qbq(d.total) + " QBQ")));
+          row(d.contract ? "Total including fee" : "Total leaving your wallet", qbq(d.total) + " QBQ")));
       } else {
         rows.push(h("div", { class: "resolved" }, h("span", { class: "t-label" }, icon("qid"), "Name"), h("span", { class: "addr", text: d.name + ".q" }),
           d.address ? h("span", { class: "addr", text: d.address }) : null));
@@ -301,7 +307,8 @@ export function buildViews(c) {
 
   // ================================================================ Send
 
-  const sendTo = h("input", { type: "text", id: "sendTo", autocomplete: "off", spellcheck: "false", autocapitalize: "off", placeholder: "An address, or a Q-ID name such as alice.q" });
+  const sendTo = h("input", { type: "text", id: "sendTo", autocomplete: "off", spellcheck: "false", autocapitalize: "off", placeholder: "Address, Q-ID name or Q-Pay request" });
+  const requestInfo = h("div", { id: "sendInvoice", hidden: true });
   const sendAmt = h("input", { type: "text", id: "sendAmt", inputmode: "decimal", autocomplete: "off", placeholder: "0.00" });
   const sendResolved = h("div", { id: "sendResolved" });
   const sendGuard = h("div", { class: "guard-list", id: "sendGuard" });
@@ -353,10 +360,43 @@ export function buildViews(c) {
       ? "This is the most one transaction can carry (" + m.inputs + " coins; the limit is " + sendOpts.max_inputs + "). Your wallet holds " + m.coins_total + " coins, so the rest stays for a second payment."
       : "Everything this wallet can spend now, less the fee of " + qbq(m.fee) + " QBQ (" + m.inputs + (m.inputs === 1 ? " coin)." : " coins)."));
   }
+  const maxButton = button("Max", { id: "maxBtn", on: async () => {
+    if (sendAmt.readOnly) return;
+    useMax = true; await loadMax(); renderMax(); sizeChanged();
+  } });
+  let requestExpires = 0;
   function liveCheck() {
     clearTimeout(checkTimer);
     const mine = ++checkSeq;
-    const text = sendTo.value.trim();
+    let text = sendTo.value.trim();
+    if (sendAmt.readOnly) {
+      requestExpires = 0;
+      sendAmt.value = "";
+      sendAmt.readOnly = maxButton.disabled = false;
+      requestInfo.hidden = true;
+      requestInfo.replaceChildren();
+      sizeChanged();
+    }
+    if (/^qubiqoin:/i.test(text)) {
+      useMax = false;
+      sendAmt.readOnly = maxButton.disabled = true;
+      sendAmt.value = "";
+      setText(maxNote, "");
+      sendResolved.replaceChildren();
+      try {
+        const request = paymentRequest(text, S().app.address_prefix);
+        text = request.address;
+        requestExpires = request.expires;
+        sendAmt.value = request.amount;
+        requestInfo.replaceChildren(notice("info", "Q-Pay · " + request.id,
+          "Expires " + when(request.expires) + ". Check the address and amount independently." +
+            (request.label ? " The requester added “" + request.label + "”." : "")));
+        requestInfo.hidden = false;
+      } catch (e) {
+        sendGuard.replaceChildren(notice("bad", "Cannot use this request", e.message));
+        return;
+      } finally { sizeChanged(); }
+    }
     if (!text) { sendResolved.replaceChildren(); sendGuard.replaceChildren(h("p", { class: "muted", text: "Enter a recipient: the guard checks it as you type." })); return; }
     checkTimer = setTimeout(async () => {
       try {
@@ -375,15 +415,23 @@ export function buildViews(c) {
     }, 420);
   }
   sendTo.addEventListener("input", liveCheck);
+  let requestWallet = S().active;
+  c.onState(s => {
+    if ((!s.unlocked || s.active !== requestWallet) && sendAmt.readOnly) {
+      sendTo.value = "";
+      liveCheck();
+    }
+    requestWallet = s.active;
+  });
   sendAmt.addEventListener("input", () => { useMax = false; setText(maxNote, ""); sizeChanged(); });
   const send = view("send",
     sendPending,
     h("div", { class: "grid-side" },
       h("div", { class: "card" },
-        h("div", { class: "field" }, h("label", { for: "sendTo", text: "Recipient" }), sendTo, sendResolved),
+        h("div", { class: "field" }, h("label", { for: "sendTo", text: "Recipient" }), sendTo, requestInfo, sendResolved),
         h("div", { class: "field" }, h("label", { for: "sendAmt", text: "Amount" }),
           h("div", { class: "field-row" }, h("div", { class: "input-suffix" }, sendAmt, h("span", { text: "QBQ" })),
-            button("Max", { id: "maxBtn", on: async () => { useMax = true; await loadMax(); renderMax(); sizeChanged(); } })),
+            maxButton),
           h("div", { class: "field-hint", id: "sendAvail" }), amtHint, maxNote),
         h("div", { class: "field" }, fee.root),
         coinCtl.root,
@@ -394,7 +442,9 @@ export function buildViews(c) {
                 button("Save", { on: async () => { const r = await api("/api/send/fee-ceiling", { ceiling: ceilingIn.value }); ceilingIn.value = qbq(r.fee_ceiling); toast("Fee ceiling saved."); await loadOpts(); } })),
               h("div", { class: "field-hint", text: "The wallet refuses to build any transaction whose network fee is above this, whatever fee rate is chosen. It guards against a typing mistake." })))),
         h("div", { class: "cluster" }, button("Review payment", { kind: "btn-primary btn-lg", id: "reviewBtn", on: async () => {
-          const plan = await api("/api/send/plan", { recipient: sendTo.value, amount: sendAmt.value, max: useMax, fee_rate: feeRate(), coins: pickedCoins.size ? [...pickedCoins] : null });
+          const request = paymentRequest(sendTo.value.trim(), S().app.address_prefix);
+          const plan = await api("/api/send/plan", { recipient: request?.address ?? sendTo.value, amount: request?.amount ?? sendAmt.value,
+            invoice_expires: request?.expires, max: !request && useMax, fee_rate: feeRate(), coins: pickedCoins.size ? [...pickedCoins] : null });
           await refreshNow();
           openReview(plan);
         } }), h("span", { class: "faint", text: "Nothing is signed or sent until you confirm the review." }))),
@@ -404,6 +454,8 @@ export function buildViews(c) {
   send.shown = () => { loadOpts(); liveCheck(); };
   send.update = (s) => {
     if (!need(s)) return;
+    if (requestExpires && requestExpires * 1000 <= Date.now()) liveCheck();
+    if (sendAmt.readOnly) maxButton.disabled = true;
     const b = s.wallet.balance;
     setText(send.root.querySelector("#sendAvail"), "Available: " + qbq(b.spendable ?? b.available) + " QBQ" + (b.unconfirmed ? " (" + qbq(b.unconfirmed) + " of it is your own change, confirming; it can be spent now)" : ""));
     // A new block changes the pool and so the expected wait.
@@ -628,16 +680,19 @@ export function buildViews(c) {
     const m = s.miner, ph = m.phase;
     const running = !["stopped", "error"].includes(ph);
     const orb = ph === "mining" ? "on" : ph === "error" ? "err" : running ? "wait" : "";
-    put(mineState, [ph, m.reason, m.next_step, m.problem, m.attempt, m.devices, m.last_event, m.height], () => [h("div", { class: "mine-state" },
+    const project = s.settings.uses_project_node;
+    put(mineState, [ph, m.reason, m.next_step, m.problem, m.attempt, m.devices, m.last_event, m.height, project], () => [h("div", { class: "mine-state" },
       h("span", { class: "mine-orb " + orb }, icon("mining")),
       h("div", { class: "mine-words" }, h("b", { id: "mineWords", text: m.phase_words }),
         h("span", { class: "muted", text: ph === "mining" ? "Searching at height " + int(m.height) + (m.devices.length ? " on " + m.devices.join(", ") : "") + (m.last_event ? ". " + m.last_event + "." : ".")
+          : project && !running ? "The public project node does not offer mining. Use Full DNA or a node that provides mining work."
           : ph === "stopped" ? "Not mining. Press Start to mine to this wallet's mining address."
           : ph === "paused" ? "Paused. The mining data is kept; press Resume to continue."
           : m.reason ? m.reason + (m.attempt ? " (attempt " + m.attempt + ")" : "") : m.phase_words + "." }))),
       m.problem ? notice(m.problem.fatal ? "bad" : "warn", m.problem.fatal ? "The miner stopped" : "The miner reported a problem", m.problem.message, h("p", { text: "Next step: " + m.problem.next_step })) : null,
       !m.problem && m.next_step && running ? notice("info", "What happens next", m.next_step) : null]);
-    put(mineCtl, [running, ph, s.unlocked, s.chain.stage], () => {
+    put(mineCtl, [running, ph, s.unlocked, s.chain.stage, project], () => {
+      if (!running && project) return [button("Open DNA", { icon: "dna", on: () => go("dna") })];
       const out = [];
       if (!running) out.push(button(ph === "error" ? "Start again" : "Start mining", { kind: "btn-primary btn-lg", icon: "play", id: "mineStart", on: async () => {
         await api("/api/mining/start", { backend: deviceSel.value || "cpu", max_cpu: Number(cpuRange.value) || 50, threads: Number(threadsIn.value) || 0 });
@@ -704,12 +759,17 @@ export function buildViews(c) {
 
   const dnaMode = h("div", { class: "choice", id: "dnaMode" });
   const lightIn = h("input", { type: "text", id: "lightIn", autocomplete: "off", spellcheck: "false" });
+  const projectNode = button("Use project node", { small: true, id: "projectNode", on: () => {
+    lightIn.value = S().settings.suggested_light_node;
+    lightIn.focus();
+  } });
   const dnaStatus = h("div", { class: "rows", id: "dnaStatus" });
   const dnaConn = h("div", { id: "dnaConn" });
   const dnaHealth = h("div", { id: "dnaHealth" });
   const dnaMap = h("div", { id: "dnaMap" });
   const dnaPeers = h("div", { id: "dnaPeers" });
   const dnaManual = h("div", { id: "dnaManual" });
+  const dnaSeeds = h("div", { id: "dnaSeeds" });
   const peerIn = h("input", { type: "text", id: "peerIn", autocomplete: "off", spellcheck: "false", placeholder: "host:port" });
   const inboundBox = h("input", { type: "checkbox", id: "inboundBox" });
   const upnpBox = h("input", { type: "checkbox", id: "upnpBox" });
@@ -719,12 +779,12 @@ export function buildViews(c) {
     const s = S();
     if (s.settings.dna_mode === mode) return;
     const light = mode === "light";
-    const node = lightIn.value.trim();
-    if (light && !node && !s.settings.light_nodes.length) { toast("Enter the address of a node for Light DNA first.", true); lightIn.focus(); return; }
+    const node = light ? lightIn.value.trim() : "";
+    if (light && !node) { toast("Enter the address of a node for Light DNA first.", true); lightIn.focus(); return; }
     const okd = await confirmModal({ title: light ? "Switch to Light DNA?" : "Switch to Full DNA?", ok: light ? "Use Light DNA" : "Use Full DNA",
       text: light
-        ? "Your own DNA is stopped; its chain data stays on disk. The wallet then verifies every header and every proof it uses, and trusts the node below for availability only. Your wallet, its history and its balances are not touched."
-        : "The wallet starts its own DNA again and reads from it once it has caught up. It verifies every block itself. Your wallet, its history and its balances are not touched." });
+        ? "Your local node will stop. Downloaded blocks stay on disk. The wallet will verify headers and proofs using " + node + ". The node can see requests and withhold data. The project node does not offer mining."
+        : "The wallet starts its own node and downloads and verifies every block. Your existing wallet and history stay in place." + (s.settings.allow_inbound ? " This node will accept incoming peer connections." : "") + (s.settings.upnp ? " It will ask your router to open the peer port." : "") });
     if (!okd) return;
     await api("/api/dna/mode", { mode, node });
     toast(light ? "Light DNA is on." : "Full DNA is starting.");
@@ -747,7 +807,16 @@ export function buildViews(c) {
   const dna = view("dna",
     h("div", { class: "card lift" }, h("h3", null, icon("dna"), "How this wallet verifies"), dnaMode,
       h("div", { class: "field", id: "lightField" }, h("label", { for: "lightIn", text: "Node for Light DNA" }),
-        h("div", { class: "field-row" }, lightIn, button("Save node", { on: async () => { const s = S(); await api("/api/dna/mode", { mode: s.settings.dna_mode, node: lightIn.value.trim() }); toast("Saved."); await refreshNow(); } })),
+        h("div", { class: "field-row" }, lightIn, button("Save node", { id: "saveLightNode", on: async () => {
+          const node = lightIn.value.trim();
+          if (!node) { lightIn.focus(); throw new Error("Enter a node address first."); }
+          await api("/api/dna/mode", { mode: S().settings.dna_mode, node });
+          details = null;
+          detailsAt = 0;
+          toast("Light DNA node saved.");
+          await refreshNow();
+        } })),
+        h("div", { class: "cluster" }, projectNode),
         h("div", { class: "field-hint", id: "lightHint" })),
       dnaConn),
     h("div", { class: "grid-2" },
@@ -757,11 +826,12 @@ export function buildViews(c) {
     h("div", { class: "grid-2" },
       h("div", { class: "card" }, h("h3", null, icon("dna"), "Connected DNA"), dnaPeers),
       h("div", { class: "card" }, h("h3", null, icon("settings"), "Connections"),
+        dnaSeeds,
         h("label", { class: "switch" }, inboundBox, h("span", null, h("b", { text: "Let other DNAs connect to mine" }), h("small", { id: "inboundNote", text: "" }))),
         h("label", { class: "switch" }, upnpBox, h("span", null, h("b", { text: "Ask my router to open the port (UPnP or NAT-PMP)" }), h("small", { text: "Off until you allow it: until then your router is never asked. Home routers turn incoming connections away; with this, your DNA asks the router to let them through on its one port. Only used together with the switch above." }))),
         h("div", { class: "field" }, h("label", { for: "peerIn", text: "Add a peer by hand" }),
           h("div", { class: "field-row" }, peerIn, button("Add", { on: async () => { await api("/api/dna/peer", { peer: peerIn.value.trim() }); peerIn.value = ""; toast("Added. Your DNA starts again to connect to it."); await refreshNow(); } })),
-          h("div", { class: "field-hint", text: "The address of another DNA, as host:port. Your DNA finds peers by itself; this is for when you know one." })),
+          h("div", { class: "field-hint", text: "Enter a peer address as host:port. Peer settings apply to Full DNA only." })),
         dnaManual)));
   const dEl = (id) => dna.root.querySelector("#" + id);
   dna.shown = () => { detailsAt = 0; };
@@ -773,13 +843,21 @@ export function buildViews(c) {
         h("span", { text: "The wallet runs its own node. It downloads the whole chain and checks every block, transaction and signature itself. Nobody is trusted, and your node helps others stay in sync. Needs disk space for the chain." })),
       h("button", { class: "choice-btn", type: "button", id: "modeLight", "aria-pressed": full ? "false" : "true", on: { click: () => setMode("light").catch(fail) } },
         h("b", null, icon("globe"), "Light DNA"), ch.low_disk ? h("span", { class: "tag accent", text: "Suggested: disk is low" }) : null,
-        h("span", { text: "No node of your own. The wallet checks the proof of work of every header and every proof it uses, and trusts a node you choose for availability only: that node can withhold data, but cannot show you a payment that is not in the chain. Needs almost no disk space." }))]);
-    if (document.activeElement !== lightIn && !lightIn.value && st.light_nodes.length) lightIn.value = st.light_nodes[0];
-    setText(dEl("lightHint"), "The address of a QUBIQOIN node's API you trust to be available, such as " + st.light_node_example + ". Used only in Light DNA mode." + (st.light_nodes.length ? "" : " None is set yet."));
+        h("span", { text: "The wallet checks headers and proofs locally and downloads selected blocks from your chosen node. Uses less storage. The node can see requests and delay or withhold data." }))]);
+    const configuredNode = st.light_nodes[0] || st.suggested_light_node || "";
+    if (document.activeElement !== lightIn && lightIn.dataset.configured !== configuredNode) {
+      lightIn.value = configuredNode;
+      lightIn.dataset.configured = configuredNode;
+    }
+    projectNode.parentNode.hidden = !st.suggested_light_node;
+    setText(dEl("lightHint"), "Use a trusted node API such as " + st.light_node_example + ". " + (full ? "Select Light DNA above to switch modes." : "Save to reconnect to this node."));
+    dnaSeeds.hidden = !st.seed_peers?.length;
+    if (!dnaSeeds.hidden) put(dnaSeeds, [full, st.seed_peers], () => [
+      h("p", { class: "muted", text: full ? "Full DNA automatically finds peers through the network seed. If you have trouble connecting, check that outbound connections to this address are allowed." : "Your Light node handles peer discovery. These settings apply when you use Full DNA." }),
+      st.seed_peers.map(peer => h("div", { class: "cluster" }, h("span", { class: "addr", text: peer }),
+        full ? button("Use seed address", { small: true, on: () => { peerIn.value = peer; peerIn.focus(); } }) : null))
+    ]);
     /* Two different facts, shown apart: what is verified, and how the node is connected. */
-    /* Right after launch only the project's seed node accepts connections and most DNAs are at
-       home behind a router: one connection and nobody connecting in is the normal case. Said
-       calmly, with the opt-in that helps (the router is never asked unless the person allows it). */
     const few = full && s.app.launched && !s.app.devnet && ch.dna.phase === "running" && ch.dna.net_state === "Degraded";
     put(dnaConn, [ch.connection, ch.verification.title, ch.verification.level, few, st.allow_inbound, st.upnp, ch.dna.portmap, ch.dna.listen_port], () => {
       const lv = ch.verification.level, tone = ch.connection.tone;
@@ -794,8 +872,8 @@ export function buildViews(c) {
       return [h("div", { class: "stack-sm" },
         notice(lv === "full" || lv === "light" ? "ok" : lv === "none" ? "warn" : "info", ch.verification.title, ""),
         h("div", { class: "cluster" }, pill(tone, word), h("span", { class: "muted", text: ch.connection.text })),
-        few ? notice("info", "Few connections right after launch are normal",
-          "For now mostly the project's seed node accepts connections; most DNAs run at home behind a router that turns incoming connections away. Your DNA stays in step, and more connections come as more DNAs open their port." + (help ? " " + help : ""),
+        few ? notice("info", "Finding more peers",
+          "Your DNA is still looking for outgoing connections. Check the seed address under Connections or add a known peer." + (help ? " " + help : ""),
           !st.allow_inbound || !st.upnp ? h("div", { class: "cluster" }, showSetting) : null) : null)];
     });
     const d = ch.dna;
@@ -1055,7 +1133,44 @@ export function buildViews(c) {
         h("div", { class: "cluster" }, button("qubiqoin.com", { icon: "external", on: () => openLink("website") }), button("Documentation", { icon: "external", on: () => openLink("docs") }), button("Source code", { icon: "external", on: () => openLink("source") }), button("Security", { icon: "external", on: () => openLink("security") })))]);
   };
 
-  const all = { overview: ov, send, receive, history, qid, mining, dna, settings, security, about, ...buildStudio(c), ...buildEchange(c, openReview) };
+  function splitView() {
+    const fields=h("div",{class:"stack"});
+    const add=button("Add recipient",{icon:"plus",on:()=>append()});
+    const price=h("input",{type:"number",min:1,max:1000000,step:1,id:"splitRate",placeholder:"Use normal rate"});
+    const budget=h("input",{inputmode:"decimal",placeholder:"Total QBQ to divide","aria-label":"Split amount"});
+    let entries=[],owner=null;
+    function append(){
+      if(entries.length>=16)return;
+      const address=h("input",{placeholder:"Address or name.q","aria-label":"Recipient",autocomplete:"off",spellcheck:false});
+      const value=h("input",{placeholder:"Amount in QBQ","aria-label":"Amount",inputmode:"decimal"});
+      const remove=button("Remove",{small:true,on:()=>{entries=entries.filter(x=>x.address!==address);root.remove();redraw();}});
+      const root=h("div",{class:"stack"},address,h("div",{class:"field-row"},value,remove));
+      entries.push({address,value,remove});fields.append(root);redraw();
+    }
+    function redraw(){for(const r of entries)r.remove.disabled=entries.length<=2; add.disabled=entries.length===16;}
+    function reset(){fields.replaceChildren();entries=[];budget.value=price.value="";append();append();}
+    const divide=button("Divide equally",{on:()=>{
+      const value=budget.value.trim();
+      if(!/^[0-9]{1,8}([.][0-9]{1,8})?$/.test(value))throw new Error("Enter a total with up to 8 decimal places.");
+      const qubits=typedQubit(value);
+      if(!Number.isSafeInteger(qubits)||qubits<entries.length)throw new Error("The total is too small or out of range.");
+      entries.forEach((r,i)=>{const n=Math.floor(qubits/entries.length)+(i<qubits%entries.length?1:0);r.value.value=Math.floor(n/1e8)+"."+String(n%1e8).padStart(8,"0");});
+    }});
+    const review=button("Review split",{id:"splitReview",kind:"btn-primary",on:async()=>{
+      const wallet=S().active, recipients=entries.map(r=>({address:r.address.value.trim(),amount:r.value.value.trim()}));
+      const rate=price.value?Number(price.value):(await api("/api/send/options?rate=0")).rates.normal;
+      const plan=await api("/api/send/split",{wallet,recipients,fee_rate:rate});
+      if(S().active!==wallet||!S().unlocked)return;
+      await refreshNow(); openReview(plan);
+    }});
+    const split=view("split",c.paired?notice("info","Read only","Open Q-Split in the desktop wallet."):h("div",{class:"grid-side"},
+      card("Recipients","user",fields,h("div",{class:"cluster"},add,review)),
+      card("Divide a total","send",budget,divide,h("p",{class:"muted",text:"The first recipients receive any leftover qubits, one each. You can edit each amount. The network fee is added separately."}),
+      field("Fee rate in qubits per 1,000 bytes",price))));
+    c.onState(s=>{const current=s.unlocked?s.active:null;if(owner!==current){owner=current;reset();}});
+    reset();return split;
+  }
+  const all = { split:splitView(), overview: ov, send, receive, history, qid, mining, dna, settings, security, about, ...buildStudio(c), ...buildEchange(c, openReview), ...buildPlans(c, openReview) };
   for (const v of Object.values(all)) if (!v.update) v.update = () => {};
   return all;
 }

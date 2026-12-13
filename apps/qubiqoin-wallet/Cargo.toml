@@ -64,4 +64,5 @@ png = "0.17"
 winresource = "0.1"
 
 [dev-dependencies]
+qubiqoin-core = { workspace = true, features = ["testutil"] }
 tempfile.workspace = true

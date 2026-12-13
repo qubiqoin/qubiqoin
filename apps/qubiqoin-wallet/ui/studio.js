@@ -1,10 +1,12 @@
 import {createRoom} from "/assets/talks-room.js";
+import {buildPayments, paymentTabs} from "/ui/payments.js";
 import {drawQidCard} from "/assets/qid-card.js";
 import {neuralMap, countryList, sizeBars} from "/ui/netmap.js";
 import * as live from "/ui/live.js";
 
 const tab = (id,label,icon,sub) => ({id,label,icon,title:label,sub});
 export const studioTabs = {
+  payments:paymentTabs,
   exchange: [
     {group:"Exchange"},
     tab("echange","Exchange","dash","QBQ / BTC  ·  Bilateral order book and verified settlements"),
@@ -197,7 +199,10 @@ export function buildStudio(c){
       next=0;
     }
   });
-  const news=view("news",card("Stable · 1.1.2","bolt",h("h2",null,"A single public conversation"),
+  const news=view("news",card("Wallet · 1.2.0","bolt",h("h2",null,"Choose how to connect"),
+    text("Full DNA checks every block and connects to peers. Light DNA verifies headers and scans filters without downloading the full chain. Keys stay here in both modes."),
+    h("div",{class:"cluster"},button("Your DNA",{on:()=>go("dna")}),button("Q-Pay",{on:()=>go("qpay")}))),
+    card("Earlier release · 1.1.2","wallet",h("h2",null,"A single public conversation"),
     text("Talks now fills the available space. Read earlier messages, reply and react in one shared conversation."),
     h("div",{class:"cluster"},button("Open Talks",{on:()=>go("talks")}),link("All news","news"),link("Release notes","releases"))),
     card("Earlier release · 1.0.2","wallet",text("Coin control, fee selection, multiple open wallets and a live mining dashboard.")));
@@ -213,5 +218,5 @@ export function buildStudio(c){
       let timer=setTimeout(()=>c.closeModal(),90000);
       openModal({title:"Connect on this computer",body:[text("One use within 90 seconds. Paste only in the QUBIQOIN extension."),hashbox(result.code,"Copy code")],actions:[button("Close",{on:()=>c.closeModal()})],onClose:()=>clearTimeout(timer)});
     }}),button("Revoke access",{on:async()=>{await api("/api/chrome/revoke",{});toast("Chrome access revoked.");}}))));
-  return {map:mapView,talks,news,developers,console:consoleView(c,view),chrome};
+  return {map:mapView,talks,news,developers,console:consoleView(c,view),chrome,...buildPayments(c,view,card)};
 }

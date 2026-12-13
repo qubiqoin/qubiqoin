@@ -1,0 +1,37 @@
+/* Local invoices and payment notifications. */
+.pay-grid { display:grid; gap:var(--space-4); grid-template-columns:minmax(270px, .8fr) minmax(0, 1.3fr); align-items:start; }
+.pay-grid .card, .pay-item > *, .pay-details > *, .pay-list { min-width:0; overflow-wrap:anywhere; }
+.pay-grid .card { grid-template-columns:minmax(0, 1fr); }
+.pay-list { max-height:420px; overflow:auto; scrollbar-width:thin; }
+.pay-item { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding-block:13px; border-bottom:1px solid var(--line); }
+.pay-item:last-child { border-bottom:0; }
+.pay-item small { display:block; color:var(--text-tertiary); margin-top:4px; }
+.pay-item b { font-weight:600; }
+.pay-item .cluster { gap:8px; }
+#qpayPreview { container-type:inline-size; }
+.pay-code, .pay-code > .stack { display:grid; justify-items:center; gap:14px; text-align:center; }
+.pay-code .cluster { justify-content:center; }
+.pay-code .stack { grid-template-columns:minmax(0, 1fr); }
+@container (min-width:530px) {
+  .pay-code { grid-template-columns:minmax(0, 278px) minmax(0, 1fr); gap:24px; align-items:center; }
+  .pay-code > .stack { justify-items:start; text-align:left; }
+  .pay-code .cluster { justify-content:start; }
+}
+.pay-code strong { font-size:clamp(20px, 2vw, 29px); letter-spacing:-.025em; font-variant-numeric:tabular-nums; }
+.pay-code .qr-box { width:min(100%, 278px); height:auto; aspect-ratio:1; padding:0; overflow:hidden; }
+.pay-code .qr-box svg { background:white; }
+.pay-code .qr-box p { color:#18221f; }
+.pay-empty { display:grid; justify-items:center; align-content:center; text-align:center; gap:12px; padding:32px 10px; min-height:240px; background:var(--bg-inset); border-radius:var(--radius); }
+.pay-empty .ic { width:38px; height:38px; color:var(--accent-text); }
+.pay-empty p { max-width:34ch; }
+.pay-check { display:flex; align-items:center; gap:10px; cursor:pointer; }
+.pay-check input { accent-color:var(--accent); width:17px; height:17px; }
+.pay-details .hashbox { min-width:0; }
+.pay-details .hash { overflow-wrap:anywhere; }
+.pay-details .btn { white-space:normal; }
+.pay-details .notice p { max-width:68ch; }
+.pay-details > .pill { justify-self:start; }
+@media(max-width:1020px) {
+  .pay-grid { grid-template-columns:minmax(0, 1fr); }
+  .pay-empty { min-height:140px; padding-block:20px; }
+}

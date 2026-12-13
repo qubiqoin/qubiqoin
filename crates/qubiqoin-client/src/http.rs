@@ -800,6 +800,20 @@ fn by_height(height: u64) -> String {
     height.to_string()
 }
 
+fn scan_backoff(path: &str, status: u16, attempts: u8, after: Option<&str>) -> Option<Duration> {
+    if attempts >= 2
+        || !matches!(status, 429 | 503)
+        || !(path.starts_with("v1/filters?") || path.starts_with("v1/headers?"))
+    {
+        return None;
+    }
+    let seconds = match after {
+        Some(value) => value.parse::<u64>().ok()?.max(1),
+        None => 1 << attempts,
+    };
+    (seconds <= 10).then(|| Duration::from_secs(seconds))
+}
+
 impl NodeClient {
     /// A client for the node at `url` (`http://127.0.0.1:40334`,
     /// `https://node.example.org`), with the default options.
@@ -914,16 +928,31 @@ impl NodeClient {
 
     /// `GET path`: the body of a 200 answer, `None` for 404.
     fn get_bytes(&self, path: &str, limit: u64) -> Result<Option<Vec<u8>>> {
-        let resp = self
-            .http
-            .get(self.endpoint(path)?)
-            .send()
-            .map_err(Self::transport)?;
-        let (status, body) = Self::read(resp, limit)?;
-        match status {
-            200 => Ok(Some(body)),
-            404 => Ok(None),
-            _ => Err(Self::status_error(status, &body)),
+        let mut attempts = 0;
+        loop {
+            let resp = self
+                .http
+                .get(self.endpoint(path)?)
+                .send()
+                .map_err(Self::transport)?;
+            let retry_after = resp
+                .headers()
+                .get(reqwest::header::RETRY_AFTER)
+                .and_then(|value| value.to_str().ok())
+                .map(str::to_owned);
+            let (status, body) = Self::read(resp, limit)?;
+            // A first scan can outlast the public node's burst allowance.
+            // Retry only idempotent bulk reads. Never replay a submission.
+            if let Some(wait) = scan_backoff(path, status, attempts, retry_after.as_deref()) {
+                attempts += 1;
+                std::thread::sleep(wait);
+                continue;
+            }
+            return match status {
+                200 => Ok(Some(body)),
+                404 => Ok(None),
+                _ => Err(Self::status_error(status, &body)),
+            };
         }
     }
 
@@ -1287,12 +1316,13 @@ impl NodeClient {
     /// that refused it.
     pub fn submit_tx(&self, raw: &[u8]) -> Result<Hash32> {
         let body = serde_json::json!({ "hex": hex::encode(raw) });
-        let resp = self
-            .http
-            .post(self.endpoint("v1/tx")?)
-            .json(&body)
-            .send()
-            .map_err(Self::transport)?;
+        let mut request = self.http.post(self.endpoint("v1/tx")?).json(&body);
+        // The project gateway distinguishes origin-less native submissions
+        // from extension traffic. This marker is public, never authentication.
+        if self.base.as_str() == "https://api.qubiqoin.com/" {
+            request = request.header("X-QBQ-Wallet", "native-v1");
+        }
+        let resp = request.send().map_err(Self::transport)?;
         let (status, body) = Self::read(resp, LIMIT_SMALL)?;
         match status {
             200 => {
@@ -1588,6 +1618,26 @@ impl NodeClient {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_retry_limited_bulk_reads_with_bounded_delays() {
+        use super::scan_backoff;
+        let page = "v1/filters?from=10&count=500";
+        assert_eq!(
+            scan_backoff(page, 429, 0, Some("10")).unwrap().as_secs(),
+            10
+        );
+        assert_eq!(
+            scan_backoff("v1/headers?from=2", 503, 1, None)
+                .unwrap()
+                .as_secs(),
+            2
+        );
+        assert!(scan_backoff(page, 429, 2, Some("1")).is_none());
+        assert!(scan_backoff(page, 429, 0, Some("600")).is_none());
+        assert!(scan_backoff(page, 400, 0, None).is_none());
+        assert!(scan_backoff("v1/tx", 429, 0, None).is_none());
+    }
+
     use super::*;
 
     #[test]

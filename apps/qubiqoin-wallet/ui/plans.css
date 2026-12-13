@@ -1,0 +1,77 @@
+/* Contract setup and deposit details. All colors follow the active wallet theme. */
+.plan-layout, .plan-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-4);
+}
+.plan-layout { grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr); }
+.plan-intro, .plan-deposit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.plan-tag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+}
+.plan-card, .plan-dialog, .plan-deposit > *, .plan-record, .plan-members > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plan-card, .plan-dialog { grid-template-columns: minmax(0, 1fr); }
+.plan-card .muted, .plan-intro .muted { font-size: 13px; line-height: 1.55; }
+.plan-card input, .plan-dialog input:not([type=checkbox]), .plan-text {
+  min-width: 0;
+  width: 100%;
+}
+.plan-text { resize: vertical; font: 12.5px/1.6 var(--font-mono); }
+.plan-steps { display: grid; gap: 15px; margin: 0; padding: 0; list-style: none; }
+.plan-steps li { display: grid; align-items: start; grid-template-columns: 28px 1fr; gap: 10px; }
+.plan-steps li > span {
+  display: grid;
+  place-content: center;
+  width: 26px;
+  height: 26px;
+  font: 600 12px/1 var(--font-mono);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.plan-steps strong { display: block; margin: 2px 0 4px; font-size: 14px; }
+.plan-record + .plan-record { border-top: 1px solid var(--line-mid); padding-top: var(--space-4); }
+.plan-deposit {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+}
+.plan-deposit small { color: var(--text-tertiary); }
+.plan-deposit strong { font-variant-numeric: tabular-nums; }
+.plan-rule {
+  padding: 12px 14px;
+  color: var(--accent-text);
+  font-weight: 600;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.plan-members { display: grid; gap: 12px; }
+.plan-members > div { display: grid; gap: 6px; }
+.plan-members code, .plan-record code { color: var(--text-secondary); font: 12px/1.5 var(--font-mono); }
+@media (max-width: 1080px) { .plan-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .plan-pair { grid-template-columns: minmax(0, 1fr); }
+  .plan-intro { flex-direction: column; align-items: flex-start; }
+  .plan-dialog .hashbox { flex-direction: column; align-items: stretch; }
+}

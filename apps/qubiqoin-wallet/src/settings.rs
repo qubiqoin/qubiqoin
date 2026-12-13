@@ -13,6 +13,9 @@ use std::path::{Path, PathBuf};
 /// Free disk space below which the wallet suggests Light DNA.
 pub const LOW_DISK_BYTES: u64 = 5 << 30;
 
+/// Offered only on mainnet and only used after Light DNA is chosen.
+pub const MAINNET_LIGHT_NODE: &str = "https://api.qubiqoin.com";
+
 /// "Never" among the auto-lock choices: the wallet stays unlocked until it
 /// is locked by hand or the wallet quits. The page warns before it is chosen.
 pub const AUTO_LOCK_NEVER: u32 = 0;
@@ -133,8 +136,11 @@ pub struct Settings {
     #[serde(default)]
     pub version: u32,
     pub dna_mode: DnaMode,
+    /// A new desktop installation is waiting for its first mode choice.
+    /// Absent in existing installations, which keep starting as before.
+    pub dna_setup_pending: bool,
     /// Nodes the wallet reads from in Light DNA mode (`http://host:port` or
-    /// `https://host`). The first one that answers is used.
+    /// `https://host`). The first entry is used.
     pub light_nodes: Vec<String>,
     /// The first-run screen about the DNA has been answered.
     pub first_run_done: bool,
@@ -169,6 +175,7 @@ impl Default for Settings {
         Self {
             version: SETTINGS_VERSION,
             dna_mode: DnaMode::Full,
+            dna_setup_pending: false,
             light_nodes: Vec::new(),
             first_run_done: false,
             allow_inbound: true,
@@ -185,6 +192,15 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// The public wallet API has no mining work endpoint.
+    pub fn uses_project_node(&self) -> bool {
+        self.dna_mode == DnaMode::Light
+            && self.light_nodes.first().is_some_and(|url| {
+                reqwest::Url::parse(url.trim())
+                    .is_ok_and(|u| u.origin().ascii_serialization() == MAINNET_LIGHT_NODE)
+            })
+    }
+
     /// The time without input after which a wallet locks itself; `None`
     /// when it never does.
     pub fn auto_lock(&self) -> Option<std::time::Duration> {
@@ -240,6 +256,11 @@ pub fn node_url_ok(u: &str) -> bool {
     };
     if rest.is_empty()
         || rest.len() > 200
+        || reqwest::Url::parse(u).is_err()
+        || rest.ends_with(':')
+        || rest
+            .rsplit_once(':')
+            .is_some_and(|(_, port)| port.parse::<u16>() == Ok(0))
         || !rest
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b".-:[]".contains(&b))
@@ -552,6 +573,10 @@ mod tests {
             "http://8.8.8.8:42334",
             "https://user:pw@node.example.org",
             "https://node.example.org/path?x=1",
+            "https://:443",
+            "https://node.example.org:0",
+            "https://node.example.org:65536",
+            "https://node.example.org:",
             "ftp://127.0.0.1",
             "http://127.0.0.1.evil.example:42334",
         ] {

@@ -43,10 +43,10 @@ export function buildEchange(c,openReview){
   const action=(label,on,ic,primary=true)=>button(label,{icon:ic,on,kind:primary?"btn-primary":""});
   const metric=(label,value,desc)=>h("div",{class:"market-metric"},h("small",null,label),h("strong",null,value),h("small",null,desc));
   const empty=(label,desc,ic="swap")=>h("div",{class:"empty market-empty"},icon(ic),h("b",null,label),text(desc));
-  const hold=()=>notice("warn","49-day QBQ lock","Both branches stay locked after cancellation. The buyer can claim on day 49. The seller refund opens on day 50. Stay online during the claim window.");
-  const locked=()=>notice("info","Devnet and regtest only","Mainnet trading is disabled. Use the test networks for bilateral contracts. No public order relay is connected.");
+  const hold=()=>notice("warn","49-day QBQ lock","Cancellation keeps the deposit locked. After paying BTC, the buyer must claim QBQ on day 49. From day 50 a competing seller refund can take the same coins. Missing the deadline can cost the buyer the entire payment.");
+  const locked=()=>notice("info","Mainnet swaps unavailable","The current contract can leave a buyer without either asset after day 50. Only a QBQ devnet wallet and Bitcoin regtest can exchange private test tickets. No public orders are relayed.");
   const preview=()=>h("div",{class:"market-notice"},icon("security"),"Private test networks · No real funds",h("span",{class:"spacer"}),button("How it works",{small:true,on:()=>go("developers")}));
-  const actions=()=>group(paired?null:action("Publish an offer",()=>go("publish"),"plus"),button("Refunds",{icon:"refund",on:()=>go("refunds")}));
+  const actions=()=>group(paired||!state().app.devnet?null:action("Publish an offer",()=>go("publish"),"plus"),button("Refunds",{icon:"refund",on:()=>go("refunds")}));
   let data={orders:[],time:0},side="sell",owner=null,balance=null,busy=false,deadline=0,selected=null;
   const quote=()=>reference(data.orders,data.time);
   const current=()=>data.orders.filter(o=>o.role&&o.checked<=data.time&&data.time-o.checked<=300&&!o.cancelled&&!o.selected&&o.progress.qbq==="locked"&&o.progress.btc==="locked"&&o.ticket.terms.listed_at+64800>data.time);

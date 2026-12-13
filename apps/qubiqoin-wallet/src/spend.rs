@@ -451,6 +451,17 @@ pub fn plan_payment(
         .wallet
         .check_payment(&recipient, 0, 0, source)
         .map_err(|e| wallet_error(&e))?;
+    if session
+        .wallet
+        .contracts()
+        .iter()
+        .any(|r| r.commitment == first.commitment)
+    {
+        return Err(
+            "Use the contract screen to check your descriptor backup before funding this address."
+                .into(),
+        );
+    }
     let change_to = reusable_change(app, session);
     let plan = if req.max {
         let coins = sweep_coins(session, req);
@@ -532,6 +543,120 @@ pub fn plan_payment(
         summary: s,
         paid_name: check.name,
         danger,
+        job: None,
+    })
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SplitRow {
+    address: String,
+    amount: String,
+}
+
+/// One plan and one approval for all recipients. Keep each resolved output
+/// bound to its original amount and run the guard again using the exact fee.
+pub fn plan_split(
+    app: &App,
+    session: &mut Session,
+    source: &NodeSource,
+    rows: &[SplitRow],
+    rate: u64,
+) -> Result<PendingPlan, String> {
+    if !(2..=16).contains(&rows.len()) || !(1..=1_000_000).contains(&rate) {
+        return Err("Use 2 to 16 recipients and a valid fee rate.".into());
+    }
+    prepare(session, source);
+    let w = &mut session.wallet;
+    let mut seen = std::collections::BTreeSet::new();
+    let mut outputs = Vec::new();
+    let mut amounts = Vec::new();
+    let mut sent = 0u64;
+    let floor = w.dust_threshold(rate);
+    for r in rows {
+        if r.amount.contains(',') {
+            return Err("Use a decimal point without separators.".into());
+        }
+        let value = amount::parse(&r.amount).map_err(|e| e.to_string())?;
+        if value < floor || value == 0 {
+            return Err(dust_message(Some(value), floor));
+        }
+        sent = sent
+            .checked_add(value)
+            .filter(|s| *s <= qubiqoin_core::emission::MAX_SUPPLY)
+            .ok_or("Invalid total.")?;
+        let raw = r.address.trim();
+        let address = if raw.to_ascii_lowercase().ends_with(".q") {
+            raw.to_ascii_lowercase()
+        } else {
+            raw.to_owned()
+        };
+        let check = w
+            .check_payment(&address, value, 0, source)
+            .map_err(|e| wallet_error(&e))?;
+        if !seen.insert(check.commitment) {
+            return Err("Two recipients resolve to the same address.".into());
+        }
+        if w.contracts()
+            .iter()
+            .any(|r| r.commitment == check.commitment)
+        {
+            return Err("Use the contract screen to fund a contract.".into());
+        }
+        outputs.push(TxOut::Pay {
+            value,
+            commitment: check.commitment,
+        });
+        amounts.push((address, value, check.commitment));
+    }
+    let plan = w
+        .plan(PlanSpec::pay(outputs, rate))
+        .map_err(|e| wallet_error(&e))?;
+    let mut items = Vec::new();
+    let mut warnings = Vec::new();
+    for (addr, value, key) in amounts {
+        let check = w
+            .check_payment(&addr, value, plan.fee, source)
+            .map_err(|e| wallet_error(&e))?;
+        if check.commitment != key
+            || !plan
+                .psqt
+                .tx
+                .outputs
+                .iter()
+                .any(|o| o.commitment() == Some(&key) && o.value() == value)
+        {
+            return Err("A destination changed during review. Start again.".into());
+        }
+        items.push(json!({"address":check.address,"name":check.name,"amount":value}));
+        warnings.extend(check.warnings);
+    }
+    warnings.extend(qubiqoin_wallet_core::guard::check_amount(
+        sent,
+        plan.fee,
+        w.balance().available,
+        &w.state().settings.guard,
+    ));
+    let total = sent.checked_add(plan.fee).ok_or("Invalid total.")?;
+    let detail = json!({"split":items,"amount":sent,"total":total});
+    let mut s = summary(
+        app,
+        PlanKind::Payment,
+        &plan,
+        format!("Q-Split Â· {} recipients", rows.len()),
+        detail,
+        &warnings,
+    );
+    let id = new_id();
+    s["id"] = json!(id);
+    s["needs_acknowledgement"] = json!(true);
+    Ok(PendingPlan {
+        id,
+        kind: PlanKind::Payment,
+        plan,
+        summary: s,
+        paid_name: None,
+        danger: true,
         job: None,
     })
 }
@@ -812,6 +937,26 @@ pub fn sign_and_send(
     source: &NodeSource,
     mut pending: PendingPlan,
 ) -> (Outcome, Option<PendingPlan>) {
+    if pending.summary["detail"]["contract"] == true
+        && (!app.devnet() || source.mode() != crate::chain::Mode::LocalFullNode)
+    {
+        return (
+            Outcome::Failed(
+                "Use Full DNA on devnet for contract transactions. Nothing was sent.".into(),
+            ),
+            Some(pending),
+        );
+    }
+    if source.mode() == crate::chain::Mode::RemoteLight
+        && let Err(e) = source.refresh_for_spend()
+    {
+        return (
+            Outcome::Failed(format!(
+                "Cannot verify the light node: {e}. Nothing was sent."
+            )),
+            None,
+        );
+    }
     // The salt of a name pre-commitment must be on disk before anything
     // leaves the wallet.
     if let Err(e) = session.wallet.save() {
@@ -878,8 +1023,21 @@ pub fn sign_and_send(
     // them spent an input, the dry run says so and nothing is sent.
     let mut tries = 0;
     let tx = loop {
-        let _ = source.refresh();
-        let _ = session.wallet.sync(source);
+        if let Err(e) = source.refresh_for_spend() {
+            return (
+                Outcome::Failed(format!("Chain verification failed: {e}. Nothing was sent.")),
+                None,
+            );
+        }
+        if let Err(e) = session.wallet.sync(source) {
+            return (
+                Outcome::Failed(format!(
+                    "Wallet sync failed: {} Nothing was sent.",
+                    wallet_error(&e)
+                )),
+                None,
+            );
+        }
         match session
             .wallet
             .finalize_psqt(&mut pending.plan.psqt, source, Some(ceiling))
@@ -908,10 +1066,54 @@ pub fn sign_and_send(
             None,
         );
     }
+    if let Some(name) = &pending.paid_name {
+        let live = session
+            .wallet
+            .check_payment(&format!("{name}.q"), 0, 0, source);
+        if !live.is_ok_and(|r| pending.summary["detail"]["address"] == r.address) {
+            return (
+                Outcome::Failed(
+                    "The Q-ID changed or could not be verified. Nothing was sent.".into(),
+                ),
+                None,
+            );
+        }
+    }
+    if let Some(recipients) = pending.summary["detail"]["split"].as_array() {
+        for entry in recipients {
+            if let Some(name) = entry["name"].as_str() {
+                let live = session
+                    .wallet
+                    .check_payment(&format!("{name}.q"), 0, 0, source);
+                if !live.is_ok_and(|r| entry["address"] == r.address) {
+                    return (
+                        Outcome::Failed(
+                            "A Q-ID changed or could not be verified. Nothing was sent.".into(),
+                        ),
+                        None,
+                    );
+                }
+            }
+        }
+    }
+    if pending.summary["invoice_expires"]
+        .as_u64()
+        .is_some_and(|end| end <= qubiqoin_core::now())
+    {
+        return (
+            Outcome::Failed("The invoice expired during signing. Nothing was sent.".into()),
+            None,
+        );
+    }
     signing.set_phase("broadcasting");
     let (fee, size) = (tx.fee(), tx.size());
     match session.wallet.broadcast(tx, source) {
         Ok(txid) => {
+            if let Some(rows) = pending.summary["detail"]["split"].as_array() {
+                for name in rows.iter().filter_map(|r| r["name"].as_str()) {
+                    session.wallet.note_paid_name(name);
+                }
+            }
             if let Some(name) = &pending.paid_name {
                 session.wallet.note_paid_name(name);
             }
@@ -946,6 +1148,16 @@ pub fn start(app: &Arc<App>, plan_id: &str, acknowledged: bool) -> Result<(), St
             None => return Err("There is nothing to sign. Review the payment again.".into()),
             Some(p) if p.id != plan_id => {
                 return Err("This review is out of date. Review the payment again.".into());
+            }
+            Some(p)
+                if p.summary["invoice_expires"]
+                    .as_u64()
+                    .is_some_and(|v| v <= qubiqoin_core::now()) =>
+            {
+                return Err(
+                    "This invoice has expired. Discard this review and request a new invoice."
+                        .into(),
+                );
             }
             Some(p) if p.danger && !acknowledged => {
                 return Err("Confirm that you have checked the warning before signing.".into());
@@ -1246,7 +1458,7 @@ mod tests {
             "abc-",
             "a--b",
             "has space",
-            "ünï",
+            "Ã¼nÃ¯",
             &"x".repeat(33),
         ] {
             assert!(clean_name(bad).is_err(), "{bad}");

@@ -12,6 +12,7 @@ import time
 
 CADDY = os.environ.get("CADDY", "caddy")
 SOURCE = Path(__file__).with_name("Caddyfile")
+SNIPPET = SOURCE.with_name("api.Caddyfile.snippet")
 
 
 class Node(BaseHTTPRequestHandler):
@@ -58,38 +59,52 @@ def test(port, upstream):
         raise AssertionError("Caddy failed to start on loopback")
     assert result[0] == 200 and result[1]["Access-Control-Allow-Origin"] == "https://qubiqoin.org"
     assert "Access-Control-Allow-Origin" not in request("GET", "/v1/info", {"Origin": "https://example.com"})[1]
-    headers = {"Content-Type": "application/json", "Origin": "chrome-extension://" + "a" * 32,
-               "X-QBQ-Wallet": "chrome-v1", "X-Real-IP": "192.0.2.1"}
-    small = b'{"hex":"00"}'
     assert "POST" not in request("OPTIONS", "/v1/tx", {"Origin": "https://qubiqoin.com"})[1].get(
         "Access-Control-Allow-Methods", "")
+    base = {"Content-Type": "application/json", "X-Real-IP": "192.0.2.1",
+            "Cookie": "test=public", "Authorization": "TEST"}
+    extension = "chrome-extension://" + "a" * 32
+    for headers in (base | {"X-QBQ-Wallet": "chrome-v1", "Origin": extension},
+                    base | {"X-QBQ-Wallet": "native-v1"}):
+        test_relay(request, upstream, headers, extension)
+
+
+def test_relay(request, upstream, headers, extension):
+    small = b'{"hex":"00"}'
     upstream.requests.clear()
-    for path in ("/rpc", "/v1/tx/", "/v1/tx?foo=1", "/v1/mining/template", "/v1/names/market", "/v1/info"):
+    for path in ("/rpc", "/v1/tx/", "/v1/tx?foo=1", "/v1/mining/template", "/v1/names/market", "/v1/info",
+                 "/v1//tx", "/v1/%74x"):
         assert request("POST", path, headers, small)[0] == 405, path
+    for method in ("PUT", "PATCH", "DELETE"):
+        assert request(method, "/v1/tx", headers, small)[0] == 405, method
     for invalid in ({"Content-Type": "text/plain"}, {"X-QBQ-Wallet": "other"}, {"Origin": "https://qubiqoin.com"},
-                    {"Origin": "null"}, {"Origin": "chrome-extension://" + "z" * 32}):
+                    {"Origin": ""}, {"Origin": "null"}, {"Origin": "chrome-extension://" + "z" * 32},
+                    {"Origin": extension, "X-QBQ-Wallet": "native-v1"}):
         assert request("POST", "/v1/tx", headers | invalid, small)[0] == 405, invalid
-    for missing in ("Origin", "X-QBQ-Wallet"):
+    for missing in {"Origin", "Content-Type", "X-QBQ-Wallet"}.intersection(headers):
         assert request("POST", "/v1/tx", {k: v for k, v in headers.items() if k != missing}, small)[0] == 405
     assert not upstream.requests
-    body = json.dumps({"hex": "00" * 298000}).encode()
+    limit = (2052 if headers["X-QBQ-Wallet"] == "native-v1" else 600) * 1024
+    body = b'{"hex":"' + b"00" * ((limit - 10) // 2) + b'"}'
+    assert len(body) == limit
     result = request("POST", "/v1/tx", headers, body)
     assert result[0] == 200 and result[1]["Cache-Control"] == "no-store", result
     assert len(upstream.requests) == 1
     method, path, sent, data = upstream.requests[0]
     assert method == "POST" and path == "/v1/tx" and data == body
-    assert "Origin" not in sent and "X-Qbq-Wallet" not in sent and sent["X-Real-Ip"] == "127.0.0.1", sent
+    assert not {"origin", "x-qbq-wallet", "cookie", "authorization"}.intersection(k.lower() for k in sent), sent
+    assert sent["X-Real-Ip"] == "127.0.0.1", sent
     assert "Access-Control-Allow-Origin" not in result[1]
     try:
-        status = request("POST", "/v1/tx", headers, b"0" * (600 * 1024 + 1))[0]
+        status = request("POST", "/v1/tx", headers, b"0" * (limit + 1))[0]
         assert status >= 400, status
     except (ConnectionResetError, BrokenPipeError):
         pass
-    assert all(len(item[-1]) <= 600 * 1024 for item in upstream.requests)
-    print("Chrome relay routing, request limits, CORS, client address and method checks passed.")
+    assert all(len(item[-1]) <= limit for item in upstream.requests)
+    print(headers["X-QBQ-Wallet"], "routing, request limits, CORS, client address and method checks passed.")
 
 
-def main():
+def check_config(source):
     with ThreadingHTTPServer(("127.0.0.1", 0), Node) as upstream, tempfile.TemporaryDirectory() as tmp:
         upstream.requests = []
         with socket.socket() as reserve:
@@ -97,7 +112,9 @@ def main():
             port = reserve.getsockname()[1]
         text = SOURCE.read_text(encoding="utf-8")
         rules = text[text.index("(security_headers) {"):text.index("(static_site) {")]
-        rules += text[text.index("(api_cors) {"):text.index("# --------------------------------------------------------- update mirror")]
+        text = source.read_text(encoding="utf-8")
+        end = "# --------------------------------------------------------- update mirror" if source == SOURCE else "# Caching."
+        rules += text[text.index("(api_cors) {"):text.index(end)]
         rules = rules.replace("https://api.qubiqoin.com {", f"http://127.0.0.1:{port} {{")
         rules = rules.replace("import cloudflare_tls", "").replace("127.0.0.1:40334", f"127.0.0.1:{upstream.server_port}")
         config = Path(tmp) / "Caddyfile"
@@ -118,4 +135,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    for source in (SOURCE, SNIPPET):
+        print("Checking", source.name)
+        check_config(source)

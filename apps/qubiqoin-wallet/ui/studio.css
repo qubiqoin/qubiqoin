@@ -92,6 +92,7 @@ html[data-theme="dark"] .on-dark { display:block; }
   #quitBtn .lbl,#lockBtn .lbl { display:none; }
 }
 @media(max-width:1050px) {
+  #dashBtn .lbl { display:none }
   .brand-name small { display:none; }
   .brand { min-width:0; }
   .topbar .btn { width:36px; padding:0; }

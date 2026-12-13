@@ -27,14 +27,18 @@ pub mod app;
 pub mod assets;
 mod bitcoin;
 pub mod chain;
+#[cfg(test)]
+mod channel;
 mod companion;
 pub mod dashboard;
 pub mod dna;
 mod echange;
+mod incoming;
 pub mod install;
 pub mod miner;
 mod observer;
 pub mod oplog;
+mod plans;
 pub mod proc;
 pub mod qidjobs;
 pub mod qr;

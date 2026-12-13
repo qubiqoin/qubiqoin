@@ -4,10 +4,10 @@
 # (cloudflare_tls) snippet and its global options. No secrets in this file.
 # Written for Caddy 2.6.2 (Ubuntu 24.04's package).
 #
-# NOT DEPLOYED. Validated together with the live Caddyfile by `caddy
-# validate` on the seed host, and its routes tested in front of a devnet
-# node, on 2026-12-05: docs/evidence/seed-rehearsal.md. Run the checks at
-# the end of this file again before it serves anyone.
+# Rehearsal configuration. The current wallet relay replaces the generic POST
+# rule used in the 2026-12-05 seed rehearsal. Keep it aligned with the actual
+# Caddyfile. Run test_wallet_proxy.py against both configurations locally.
+# This block requires the parent Caddyfile's security_headers snippet.
 #
 # The node behind it:
 #
@@ -82,79 +82,100 @@
 	}
 }
 
+# Called only after matching an extension origin or a native request without
+# an Origin header. No browser credentials or wallet markers reach the node.
+(wallet_relay) {
+	request_header -Origin
+	request_header -Cookie
+	request_header -Authorization
+	request_header -X-QBQ-Wallet
+	import api_upstream
+}
+
 https://api.qubiqoin.com {
-	# The same Cloudflare Origin CA certificate (it covers *.qubiqoin.com) and
-	# the same Authenticated Origin Pulls client check as the two sites.
-	# Defined in deploy/caddy/Caddyfile. The origin does not listen on port
-	# 80: plain HTTP is redirected at Cloudflare's edge ("Always Use HTTPS"),
-	# the same rule as the two sites (audit finding QBQ-S-1).
 	import cloudflare_tls
-
-	# JSON compresses well. Compression never changes a body's content.
-	encode zstd gzip
-
-	header {
-		# Not covered by the sites' own header (no includeSubDomains there).
-		Strict-Transport-Security "max-age=31536000"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "no-referrer"
-		-Server
-	}
+	import security_headers
 	import api_cors
 
-	# A preflight from one of the two sites (the sites' own requests are
-	# simple GETs and make none; a page that submits a transaction does).
+	@non_post not method POST
+	request_body @non_post {
+		max_size 1KiB
+	}
+
+	# Unpacked extensions have a different ID for every installation path.
+	# These checks exclude ordinary web pages and cross-origin forms. They
+	# are not authentication. The public node enforces per-client budgets,
+	# signature validation and mempool policy for every transaction.
+	@wallet_tx {
+		method POST
+		path /v1/tx
+		expression `{uri} == "/v1/tx"`
+		header Content-Type application/json
+		header X-QBQ-Wallet chrome-v1
+		header_regexp wallet_origin Origin ^chrome-extension://[a-p]{32}$
+	}
+	handle @wallet_tx {
+		request_body {
+			max_size 600KiB
+		}
+		import wallet_relay
+	}
+
+	# Native clients send JSON without a browser Origin. The marker is
+	# public and carries no authority over the transaction or its signer.
+	@native_tx {
+		method POST
+		path /v1/tx
+		expression `{uri} == "/v1/tx"`
+		header Content-Type application/json
+		header X-QBQ-Wallet native-v1
+		header !Origin
+	}
+	handle @native_tx {
+		# Match the node's MAX_BODY_BYTES for a 1 MiB transaction in hex.
+		request_body {
+			max_size 2052KiB
+		}
+		import wallet_relay
+	}
+
+	@not_allowed not method GET HEAD OPTIONS
+	handle @not_allowed {
+		header Allow "GET, HEAD, OPTIONS"
+		header Content-Type "application/json"
+		header Cache-Control "no-store"
+		respond `{"error":{"code":"method_not_allowed","message":"this method is not allowed for this request"}}` 405
+	}
+
+	# A preflight from one of the two sites. From anyone else: no CORS header.
 	@preflight {
 		method OPTIONS
 		header Origin https://qubiqoin.com
 		header Origin https://qubiqoin.org
 	}
 	handle @preflight {
-		header Access-Control-Allow-Methods "GET, POST"
+		header Access-Control-Allow-Methods "GET, HEAD, OPTIONS"
 		header Access-Control-Allow-Headers "Content-Type"
 		header Access-Control-Max-Age "600"
 		respond 204
 	}
-
-	# The event stream. Caddy passes the WebSocket upgrade through as it is;
-	# the node allows 4 subscriptions per client and 256 in all, and drops a
-	# subscriber that stops reading.
-	@events {
-		method GET
-		path /v1/ws
+	@options method OPTIONS
+	handle @options {
+		header Allow "GET, HEAD, OPTIONS"
+		respond 204
 	}
+
+	# The event stream: Caddy passes the WebSocket upgrade through. Not
+	# compressed (the upgrade must reach the node as it is).
+	@events path /v1/ws
 	handle @events {
 		import api_upstream
 	}
 
-	# Reading: everything under /v1/. No request has a body.
-	@read {
-		method GET HEAD
-		path /v1/*
-	}
+	# Reading: everything under /v1/. JSON compresses well.
+	@read path /v1/*
 	handle @read {
-		request_body {
-			max_size 1KiB
-		}
-		import api_upstream
-	}
-
-	# Writing: one route. A signed transaction is at most 1 MiB, twice that
-	# in hex, inside a small JSON object; the node's own bound is 2,052 KiB.
-	# The node validates the transaction in full and takes 30 a minute from
-	# one client.
-	#
-	# Deliberately not passed on: POST /rpc (JSON-RPC is for integrators with
-	# their own node), POST /v1/names/market, POST /v1/mining/* (turned off
-	# in the node as well). Add a route here only together with a reason.
-	@submit {
-		method POST
-		path /v1/tx
-	}
-	handle @submit {
-		request_body {
-			max_size 2052KiB
-		}
+		encode zstd gzip
 		import api_upstream
 	}
 
@@ -163,6 +184,30 @@ https://api.qubiqoin.com {
 		header Content-Type "application/json"
 		header Cache-Control "no-store"
 		respond `{"error":{"code":"not_found","message":"no such endpoint"}}` 404
+	}
+
+	# The node is not running or not reachable. A 503 of this origin, with a
+	# body, rather than Caddy's empty 502 (which Cloudflare replaces with its
+	# own error page).
+	handle_errors {
+		import security_headers
+		# (api_cors) again; its matcher name is taken in this site.
+		header Vary "Origin"
+		@error_site_origin {
+			header Origin https://qubiqoin.com
+			header Origin https://qubiqoin.org
+		}
+		header @error_site_origin Access-Control-Allow-Origin "{http.request.header.Origin}"
+		header Content-Type "application/json"
+		header Cache-Control "no-store"
+		@unavailable expression `{err.status_code} == 502 || {err.status_code} == 503 || {err.status_code} == 504`
+		handle @unavailable {
+			header Retry-After "30"
+			respond `{"error":{"code":"unavailable","message":"the node behind this API is not reachable"}}` 503
+		}
+		handle {
+			respond `{"error":{"code":"error","message":"{err.status_text}"}}` {err.status_code}
+		}
 	}
 }
 
@@ -199,6 +244,6 @@ https://api.qubiqoin.com {
 #                         -> no Access-Control-Allow-Origin at all
 #   curl -s  -H "X-Real-IP: 127.0.0.1" https://api.qubiqoin.com/v1/node/self
 #                         -> 403 disabled_in_public_mode (the header was replaced)
-#   curl -s  -X POST https://api.qubiqoin.com/rpc -d "{}"    -> 404
-#   curl -s  -X POST https://api.qubiqoin.com/v1/mining/template -d "{}" -> 404
+#   curl -s  -X POST https://api.qubiqoin.com/rpc -d "{}"    -> 405
+#   curl -s  -X POST https://api.qubiqoin.com/v1/mining/template -d "{}" -> 405
 #   a WebSocket client on wss://api.qubiqoin.com/v1/ws       -> an "info" event

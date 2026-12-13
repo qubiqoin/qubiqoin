@@ -216,12 +216,29 @@ impl NodeSource {
 
     /// Someone else's node at `url`, trusted for availability only.
     pub fn remote(url: &str, network: Network) -> SourceResult<Self> {
+        Self::remote_stored(url, network, None)
+    }
+
+    pub fn remote_stored(
+        url: &str,
+        network: Network,
+        header_file: Option<std::path::PathBuf>,
+    ) -> SourceResult<Self> {
+        let options = qubiqoin_client::NodeSourceOptions {
+            header_file,
+            ..Default::default()
+        };
         Ok(Self {
             api: Arc::new(HttpNode::new(url)?),
             network,
             verified: Arc::new(
-                qubiqoin_client::NodeSource::remote(network, &[url.to_string()])
-                    .map_err(SourceError::from)?,
+                qubiqoin_client::NodeSource::new(
+                    network,
+                    &[url.to_string()],
+                    Mode::RemoteLight,
+                    options,
+                )
+                .map_err(SourceError::from)?,
             ),
         })
     }
@@ -256,7 +273,17 @@ impl NodeSource {
     /// fail verification (it is then not asked again by this source; the
     /// caller makes a new one).
     pub fn refresh(&self) -> SourceResult<Refreshed> {
-        let status = self.verified.refresh().map_err(SourceError::from)?;
+        let mut status = self.verified.refresh().map_err(SourceError::from)?;
+        for _ in 0..2 {
+            if self.mode() != Mode::RemoteLight
+                || status.agreeing > 0
+                || !status.changed
+                || status.usable == 0
+            {
+                break;
+            }
+            status = self.verified.refresh().map_err(SourceError::from)?;
+        }
         if let Some(node) = status.nodes.first() {
             if let Some(why) = &node.dropped {
                 return Err(SourceError::Unavailable(format!(
@@ -268,10 +295,38 @@ impl NodeSource {
                 return Err(SourceError::Unavailable(clean_text(why, 300)));
             }
         }
+        if self.mode() == Mode::RemoteLight && status.agreeing == 0 {
+            return Err(SourceError::Unavailable(
+                "the light node does not agree with the verified chain tip".into(),
+            ));
+        }
         Ok(Refreshed {
             tip: status.tip,
             changed: status.changed,
         })
+    }
+
+    /// A locally valid but stale prefix cannot authorize a mainnet light payment.
+    pub fn refresh_for_spend(&self) -> SourceResult<()> {
+        let refreshed = self.refresh()?;
+        if self.mode() == Mode::RemoteLight && self.network == Network::Mainnet {
+            let info = self.verified.node_info().map_err(SourceError::from)?;
+            if !info.synced || info.tip != refreshed.tip.hash || info.height != refreshed.tip.height
+            {
+                return Err(SourceError::Unavailable(
+                    "mainnet is still syncing or a new block arrived. Refresh and review the payment again".into(),
+                ));
+            }
+            let header = self
+                .header(refreshed.tip.height)?
+                .ok_or_else(|| SourceError::Unavailable("missing verified header".into()))?;
+            if refreshed.tip.height == 0 || !recent_block(header.timestamp, qubiqoin_core::now()) {
+                return Err(SourceError::Unavailable(
+                    "the verified mainnet tip is stale or the device clock is incorrect".into(),
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// Whether the node served data that failed verification. Such a source
@@ -287,6 +342,11 @@ impl NodeSource {
     pub fn verified_height(&self) -> Option<u64> {
         self.verified.verified_tip().ok().map(|t| t.height)
     }
+}
+
+fn recent_block(timestamp: u64, now: u64) -> bool {
+    now.saturating_sub(timestamp) <= 30 * qubiqoin_core::difficulty::TARGET_SPACING
+        && timestamp <= now.saturating_add(qubiqoin_core::params::MAX_FUTURE_DRIFT)
 }
 
 impl ChainSource for NodeSource {
@@ -373,6 +433,21 @@ pub mod testing {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn light_payments_require_a_recent_header() {
+        let now = 1_800_000_000;
+        assert!(super::recent_block(now, now));
+        assert!(!super::recent_block(0, now));
+        assert!(!super::recent_block(
+            now + qubiqoin_core::params::MAX_FUTURE_DRIFT + 1,
+            now
+        ));
+        assert!(!super::recent_block(
+            now - 30 * qubiqoin_core::difficulty::TARGET_SPACING - 1,
+            now
+        ));
+    }
+
     use super::testing::FakeNode;
     use super::*;
     use serde_json::json;

@@ -314,7 +314,10 @@ mod net_state_tests {
 
 fn chain_json(app: &App) -> Value {
     let c = app.chain.lock().clone();
-    let mode = app.settings.lock().dna_mode;
+    let (mode, pending) = {
+        let s = app.settings.lock();
+        (s.dna_mode, s.dna_setup_pending)
+    };
     let full = mode == DnaMode::Full;
     let dna = app.dna.view();
     let info = &c.info;
@@ -336,6 +339,7 @@ fn chain_json(app: &App) -> Value {
     };
     let stage_text = match (c.stage, full) {
         (Stage::Off, _) if !app.launched => "The QUBIQOIN Network has not launched yet".to_string(),
+        (Stage::Off, _) if pending => "Choose how to connect".to_string(),
         (Stage::Off, _) => "Light DNA has no node to read from".to_string(),
         (Stage::StartingDna, _) => "Starting the DNA".to_string(),
         (Stage::CheckingNetwork, _) => "Checking the network".to_string(),
@@ -472,6 +476,10 @@ fn settings_json(app: &App) -> Value {
     let s = app.settings.lock().clone();
     json!({
         "dna_mode": s.dna_mode.as_str(),
+        "dna_setup_pending": s.dna_setup_pending,
+        "suggested_light_node": (app.network == qubiqoin_core::Network::Mainnet).then_some(settings::MAINNET_LIGHT_NODE),
+        "uses_project_node": s.uses_project_node(),
+        "seed_peers": app.network.params().seeds,
         "light_nodes": s.light_nodes,
         "first_run_done": s.first_run_done,
         "allow_inbound": s.allow_inbound,
@@ -1407,7 +1415,7 @@ type WalletResult = Result<Value, (StatusCode, String)>;
 
 /// Runs `f` with the open wallet and the node, off the async runtime. The
 /// page's copy of the wallet is refreshed afterwards.
-async fn with_wallet(
+pub(crate) async fn with_wallet(
     app: &Arc<App>,
     need_node: bool,
     f: impl FnOnce(
@@ -1562,6 +1570,8 @@ async fn send_options(State(app): S, Query(q): Query<RateQ>) -> Response {
 
 #[derive(Deserialize)]
 struct PlanReq {
+    #[serde(default)]
+    invoice_expires: Option<u64>,
     recipient: String,
     #[serde(default)]
     amount: String,
@@ -1570,6 +1580,37 @@ struct PlanReq {
     fee_rate: u64,
     #[serde(default)]
     coins: Option<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SplitReq {
+    wallet: String,
+    recipients: Vec<spend::SplitRow>,
+    fee_rate: u64,
+}
+
+async fn split_plan(State(app): S, Json(r): Json<SplitReq>) -> Response {
+    with_wallet(&app, true, move |a, session, source| {
+        if a.signing.is_active() || session.id != r.wallet || a.plan.lock().is_some() {
+            return Err(b400(
+                "Finish the current review and check the active wallet.",
+            ));
+        }
+        let pending = spend::plan_split(
+            a,
+            session,
+            source.ok_or_else(|| b400("No node"))?,
+            &r.recipients,
+            r.fee_rate,
+        )
+        .map_err(b400)?;
+        let summary = pending.summary.clone();
+        *a.plan.lock() = Some(pending);
+        a.signing.reset();
+        Ok(summary)
+    })
+    .await
 }
 
 async fn send_plan(State(app): S, Json(r): Json<PlanReq>) -> Response {
@@ -1596,7 +1637,15 @@ async fn send_plan(State(app): S, Json(r): Json<PlanReq>) -> Response {
             fee_rate: r.fee_rate,
             coins,
         };
-        let pending = spend::plan_payment(a, session, source, &req).map_err(b400)?;
+        if r.invoice_expires
+            .is_some_and(|end| end <= qubiqoin_core::now())
+        {
+            return Err(b400("This invoice has expired."));
+        }
+        let mut pending = spend::plan_payment(a, session, source, &req).map_err(b400)?;
+        if let Some(end) = r.invoice_expires {
+            pending.summary["invoice_expires"] = json!(end);
+        }
         let summary = pending.summary.clone();
         *a.plan.lock() = Some(pending);
         a.signing.reset();
@@ -2201,6 +2250,8 @@ struct ModeReq {
     mode: String,
     #[serde(default)]
     node: String,
+    #[serde(default)]
+    full_settings: Option<FirstRunReq>,
 }
 
 /// The single switch between Full DNA and Light DNA. Wallet files, the
@@ -2226,9 +2277,10 @@ async fn dna_mode(State(app): S, Json(r): Json<ModeReq>) -> Response {
             return Err("The wallet is signing. Wait for it to finish.".into());
         }
         {
-            let mut s = a.settings.lock();
+            let mut current = a.settings.lock();
+            let mut s = current.clone();
             if !node.is_empty() {
-                s.light_nodes = vec![node.clone()];
+                s.light_nodes = vec![node];
             }
             if mode == DnaMode::Light && s.light_nodes.is_empty() {
                 return Err(
@@ -2236,7 +2288,19 @@ async fn dna_mode(State(app): S, Json(r): Json<ModeReq>) -> Response {
                 );
             }
             s.dna_mode = mode;
+            if mode == DnaMode::Full
+                && let Some(full) = r.full_settings
+            {
+                s.allow_inbound = full.allow_inbound;
+                s.upnp = full.allow_inbound && full.upnp;
+                s.first_run_done = true;
+            }
+            if s.dna_setup_pending {
+                s.dna_setup_pending = false;
+                s.first_run_done = true;
+            }
             settings::save(&a.dir, &s).map_err(|e| e.to_string())?;
+            *current = s;
         }
         // A miner that is running keeps mining, on the node of the new mode.
         let mining = a.miner.is_running().then(|| a.miner.view());
@@ -2501,6 +2565,13 @@ async fn window_show(State(app): S) -> Response {
     ok(json!({"ok": true, "native": native}))
 }
 
+async fn invoice_new(State(app): S, Json(r): Json<crate::incoming::Request>) -> Response {
+    with_wallet(&app, false, move |_, session, _| {
+        crate::incoming::issue(session, r).map_err(b400)
+    })
+    .await
+}
+
 pub fn router(app: Arc<App>) -> Router {
     Router::new()
         .route("/", get(index))
@@ -2516,6 +2587,13 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/bitcoin/{op}", post(crate::echange::bitcoin))
         .route("/api/echange/{op}", post(crate::echange::order))
         .route("/api/echange", get(crate::echange::book))
+        .route("/api/plans", get(crate::plans::list))
+        .route(
+            "/api/plans/{op}",
+            post(crate::plans::handle).layer(DefaultBodyLimit::max(768 * 1024)),
+        )
+        .route("/api/payments/invoice", post(invoice_new))
+        .route("/api/payments/incoming", get(crate::incoming::pending))
         .route("/api/state", get(state))
         .route("/api/activity", post(activity))
         .route("/api/quit", post(quit))
@@ -2539,6 +2617,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/send/options", get(send_options))
         .route("/api/send/check", post(send_check))
         .route("/api/send/plan", post(send_plan))
+        .route("/api/send/split", post(split_plan))
         .route("/api/send/execute", post(send_execute))
         .route("/api/send/cancel", post(send_cancel))
         .route("/api/send/discard", post(send_discard))
@@ -2577,6 +2656,129 @@ pub fn same_origin(app: &App, url: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::tests::options;
+    use crate::proc::testing::FakeLauncher;
+    use qubiqoin_core::Network;
+
+    #[tokio::test]
+    async fn desktop_setup_waits_before_download_and_preserves_light_on_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let launcher = FakeLauncher::obedient();
+        let open = || {
+            let mut opts = options(dir.path(), Network::Mainnet);
+            opts.headless = false;
+            let app = App::new(opts, launcher.clone()).unwrap();
+            app.apply_dna_mode();
+            app
+        };
+        let app = open();
+        assert_eq!(settings_json(&app)["dna_mode"], "full");
+        assert_eq!(settings_json(&app)["dna_setup_pending"], true);
+        assert_eq!(
+            settings_json(&app)["suggested_light_node"],
+            settings::MAINNET_LIGHT_NODE
+        );
+        assert_eq!(
+            settings_json(&app)["seed_peers"],
+            json!(Network::Mainnet.params().seeds)
+        );
+        app.restart_dna();
+        app.round();
+        assert!(app.source().is_err());
+        assert!(app.miner_node_url().is_err());
+        assert!(!app.dir.join("dna").exists());
+        app.shutdown();
+        drop(app);
+        let app = open();
+        assert!(app.settings.lock().dna_setup_pending);
+        for node in [
+            "",
+            "http://node.example.org",
+            "https://node.example.org:bad",
+        ] {
+            let r = ModeReq {
+                mode: "light".into(),
+                node: node.into(),
+                full_settings: None,
+            };
+            assert_eq!(
+                dna_mode(State(app.clone()), Json(r)).await.status(),
+                StatusCode::BAD_REQUEST
+            );
+            assert!(app.settings.lock().dna_setup_pending);
+        }
+        let r = ModeReq {
+            mode: "light".into(),
+            node: "http://127.0.0.1:42861/".into(),
+            full_settings: None,
+        };
+        assert_eq!(
+            dna_mode(State(app.clone()), Json(r)).await.status(),
+            StatusCode::OK
+        );
+        app.shutdown();
+        drop(app);
+        let app = open();
+        let s = app.settings.lock();
+        assert!(s.first_run_done && !s.dna_setup_pending);
+        assert_eq!(s.dna_mode, DnaMode::Light);
+        assert_eq!(s.light_nodes, ["http://127.0.0.1:42861"]);
+        assert!(!app.dir.join("dna").exists());
+        assert_eq!(launcher.count(), 0);
+    }
+
+    #[tokio::test]
+    async fn desktop_setup_full_starts_with_seeds_and_selected_inbound_options() {
+        let dir = tempfile::tempdir().unwrap();
+        let launcher = FakeLauncher::obedient();
+        let mut opts = options(dir.path(), Network::Mainnet);
+        opts.headless = false;
+        let app = App::new(opts, launcher.clone()).unwrap();
+        let r = ModeReq {
+            mode: "full".into(),
+            node: String::new(),
+            full_settings: Some(FirstRunReq {
+                allow_inbound: false,
+                upnp: true,
+            }),
+        };
+        assert_eq!(
+            dna_mode(State(app.clone()), Json(r)).await.status(),
+            StatusCode::OK
+        );
+        let s = settings::load(&app.dir);
+        assert!(s.first_run_done && !s.dna_setup_pending);
+        assert!(!s.allow_inbound && !s.upnp);
+        assert!(s.light_nodes.is_empty());
+        assert_eq!(launcher.count(), 1);
+        assert!(
+            !launcher.launched.lock()[0]
+                .args
+                .iter()
+                .any(|a| a == "--no-seeds")
+        );
+        app.shutdown();
+    }
+
+    #[test]
+    fn desktop_setup_preserves_older_settings_and_headless_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let launcher = FakeLauncher::obedient();
+        let app = App::new(options(dir.path(), Network::Mainnet), launcher.clone()).unwrap();
+        assert!(!app.settings.lock().dna_setup_pending);
+        let file = app.dir.join("settings.json");
+        drop(app);
+        std::fs::write(file, br#"{"dna_mode":"light","light_nodes":["https://node.example.org"],"allow_inbound":false}"#).unwrap();
+        let mut opts = options(dir.path(), Network::Mainnet);
+        opts.headless = false;
+        let app = App::new(opts, launcher.clone()).unwrap();
+        app.apply_dna_mode();
+        let s = app.settings.lock();
+        assert!(!s.dna_setup_pending && !s.allow_inbound);
+        assert_eq!(s.dna_mode, DnaMode::Light);
+        assert_eq!(s.light_nodes, ["https://node.example.org"]);
+        assert_eq!(launcher.count(), 0);
+    }
 
     #[test]
     fn the_map_carries_country_counts_and_their_credit_never_a_place_of_a_node() {

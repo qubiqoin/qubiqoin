@@ -421,7 +421,12 @@ pub fn snapshot(w: &Wallet, reorged: &BTreeMap<String, ReorgNote>) -> Value {
     };
     let current = addresses
         .iter()
-        .filter(|a| a.path.purpose == Purpose::Receive && a.issued && !a.used)
+        .filter(|a| {
+            a.path.purpose == Purpose::Receive
+                && a.issued
+                && !a.used
+                && !crate::incoming::reserved(w, &a.address)
+        })
         .max_by_key(|a| a.path.index)
         .map(|a| a.address.clone());
     let mining_address = addresses
@@ -555,6 +560,7 @@ pub fn snapshot(w: &Wallet, reorged: &BTreeMap<String, ReorgNote>) -> Value {
         "birthday": state.birthday,
         "balance": balance_json(&w.balance()),
         "history": rows,
+        "payments": crate::incoming::snapshot(w),
         "receive": {"current": current, "addresses": receive},
         "mining": {
             "address": mining_address,

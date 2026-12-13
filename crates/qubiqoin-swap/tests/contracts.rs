@@ -379,6 +379,22 @@ fn exercise(regtest_cancel: Option<bool>) {
     assert!(validate(&mut refund, p.qbq_refund_at - 1).is_none());
     let claim = validate(&mut receive, p.qbq_claim_at).unwrap();
     let refund = validate(&mut refund, p.qbq_refund_at).unwrap();
+    // Release gate: both conflicting spends are valid against the same
+    // unspent output on day 50, even after BTC paid the seller. A local
+    // refusal to plan the refund cannot bind a different client.
+    view.qtime = p.qbq_refund_at;
+    let paid = c.progress(&view, &ids).unwrap();
+    assert_eq!(paid.btc, Leg::Claimed);
+    assert!(paid.can_claim_qbq && !paid.can_refund_qbq);
+    let late = TxContext::new(&chain.params, chain.height() + 1, p.qbq_refund_at);
+    assert_eq!(claim.inputs, refund.inputs);
+    check_tx_full(&late, &chain, &TxOverlay::new(), &claim).unwrap();
+    check_tx_full(&late, &chain, &TxOverlay::new(), &refund).unwrap();
+    view.qspend = Some(refund.clone());
+    let missed = c.progress(&view, &ids).unwrap();
+    assert_eq!((missed.btc, missed.qbq), (Leg::Claimed, Leg::Refunded));
+    assert!(!missed.settled && !missed.can_claim_qbq);
+    view.qspend = None;
     view.qtime = p.qbq_claim_at;
     assert!(c.progress(&view, &ids).unwrap().can_claim_qbq);
     view.qspend = Some(claim);

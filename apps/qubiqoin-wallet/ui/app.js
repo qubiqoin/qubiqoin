@@ -369,8 +369,8 @@ function renderSplash() {
   $("splashHint").hidden = Date.now() - splashSince < 12000;
   if (!S) { loader.set({ status: offline ? "Waiting for the wallet's server" : "Starting the wallet", progress: null }); return; }
   const c = S.chain;
-  // Mainnet before launch and Light DNA without a node have nothing to wait for.
-  const nothingToWait = !S.app.launched || c.stage === "off";
+  // A remote node can be slow or offline. Keep the connection picker accessible.
+  const nothingToWait = !S.app.launched || S.settings.dna_setup_pending || c.stage === "off" || (c.mode === "light" && c.stage === "checking");
   const order = STAGES.map((s) => s[0]);
   const at = c.stage === "failed" ? -1 : order.indexOf(c.stage);
   const list = $("splashStages");
@@ -400,6 +400,12 @@ const TABS = [
   { id: "receive", label: "Receive", icon: "receive", title: "Receive", sub: "A fresh address for every payment, with its QR code." },
   { id: "history", label: "History", icon: "history", title: "History", sub: "Every transaction of this wallet and every mining payout." },
   { id: "qid", label: "Q-ID", icon: "qid", title: "Q-ID names", sub: "A readable name such as alice.q that resolves to an address." },
+  ...studioTabs.payments,
+  { id: "split", label: "Q-Split", icon: "send", title: "Q-Split", sub: "Pay several recipients in one transaction." },
+  { group: "Contracts" },
+  { id: "vault", label: "Q-Vault", icon: "lock", title: "Q-Vault", sub: "Set a threshold for multiple signers and review spending conditions." },
+  { id: "inheritance", label: "Q-Inheritance", icon: "history", title: "Q-Inheritance", sub: "Plan access for a beneficiary after a deadline." },
+  { id: "escrow", label: "Q-Escrow", icon: "security", title: "Q-Escrow", sub: "Agree on buyer, seller and arbitrator keys." },
   ...studioTabs.exchange,
   ...studioTabs.community,
   { group: "Network" },
@@ -501,7 +507,7 @@ function renderTop() {
   $("lockBtn").hidden = paired || !S.unlocked;
   $("cmdBtn").hidden = !S.unlocked;
   const pillEl = $("syncPill"), c = S.chain;
-  pillEl.hidden = !a.launched;
+  pillEl.hidden = !a.launched || S.settings.dna_setup_pending;
   const tone = c.stage === "ready" ? "ok" : c.stage === "failed" ? "bad" : "warn";
   pillEl.className = "pill sync-pill " + tone;
   setText($("syncText"), c.stage === "ready" ? (c.mode === "full" ? "Full DNA" : "Light DNA") + " verified to block " + int(c.height) : c.stage_text);
@@ -513,6 +519,12 @@ function renderBanners() {
   if (offline) list.push({ tone: "bad", icon: "alert", text: "The wallet's own server does not answer. What you see is from " + Math.round((Date.now() - lastGood) / 1000) + " s ago." });
   const scr = S.update.screen;
   if (scr.banner) list.push({ tone: scr.tone === "bad" ? "bad" : "warn", icon: "alert", text: scr.banner, action: scr.install || !scr.release_page ? ["Open Settings", () => go("settings")] : ["Open the release page", () => openLink("release")] });
+  if (!paired && !S.app.devnet && S.app.launched && !S.unlocked && !S.settings.dna_setup_pending && !changeDna) {
+    const c = S.chain;
+    if (c.stage === "failed" || c.stage === "off") {
+      list.push({ tone: "warn", icon: "alert", text: c.stage_text + ". " + (c.error || "Check your connection."), action: ["Change connection", openDnaSetup] });
+    }
+  }
   if (S.app.launched && S.unlocked) {
     const c = S.chain;
     if (c.stage === "failed") list.push({ tone: "bad", icon: "alert", text: (c.mode === "full" ? "Your DNA is not running. " : "The Light DNA node does not answer. ") + (c.error || "") + " Balances are from the last verified block.", action: ["Open the DNA tab", () => go("dna")] });
@@ -540,6 +552,7 @@ export async function openLink(target, id) {
 // ------------------------------------------------------------------ stage: which screen
 
 let adding = false;      // the owner asked to add another wallet
+let changeDna = false;
 let backupTokens = null; // the words of a wallet that was just created (kept in memory only)
 let backupStep = "words";
 
@@ -552,12 +565,14 @@ function render() {
   const has = S.wallets.length > 0;
   let screen;
   if (!launched) screen = "prelaunch";
+  else if (S.settings.dna_setup_pending || changeDna) screen = "dnaSetup";
   else if (backupTokens) screen = "backup";
   else if (!has || adding) screen = "onboard";
   else if (!S.unlocked) screen = "unlock";
   else screen = "app";
-  for (const id of ["prelaunch", "onboard", "backup", "unlock", "app"]) $(id).hidden = id !== screen;
+  for (const id of ["prelaunch", "dnaSetup", "onboard", "backup", "unlock", "app"]) $(id).hidden = id !== screen;
   if (screen === "prelaunch") renderPrelaunch();
+  else if (screen === "dnaSetup") renderDnaSetup();
   else if (screen === "onboard") renderOnboard();
   else if (screen === "backup") renderBackup();
   else if (screen === "unlock") renderUnlock();
@@ -641,6 +656,80 @@ function strengthMeter(input) {
   return [meter, hint];
 }
 
+function openDnaSetup() {
+  changeDna = true;
+  $("dnaSetup")._memo = null;
+  render();
+}
+
+function renderDnaSetup() {
+  const st = S.settings;
+  // Polls must leave the selection, custom address and focus intact.
+  put($("dnaSetup"), [st.dna_setup_pending, st.dna_mode, st.light_nodes, st.allow_inbound, st.upnp], () => {
+    let mode = st.dna_mode;
+    const full = h("button", { class: "choice-btn", id: "setupFull", type: "button", on: { click: () => select("full") } },
+      h("b", null, icon("dna"), "Full DNA", h("span", { class: "tag", text: "Default" })),
+      h("span", { text: "Run a node on this computer. Download the whole chain and verify every block, transaction and signature. Storage grows over time." }));
+    const light = h("button", { class: "choice-btn", id: "setupLight", type: "button", on: { click: () => select("light") } },
+      h("b", null, icon("globe"), "Light DNA"),
+      h("span", { text: "Use less disk space and bandwidth. The wallet checks headers and proofs locally and requests the blocks it needs from a node you choose." }));
+    const inbound = h("input", { type: "checkbox", id: "setupInbound", checked: st.allow_inbound });
+    const upnp = h("input", { type: "checkbox", id: "setupUpnp", checked: st.allow_inbound && st.upnp, disabled: !st.allow_inbound });
+    inbound.addEventListener("change", () => {
+      upnp.disabled = !inbound.checked;
+      if (upnp.disabled) upnp.checked = false;
+    });
+    const fullOptions = h("div", { class: "dna-setup-options" },
+      h("p", { class: "muted", text: "Your node finds peers automatically. It can download blocks with both options off." }),
+      h("label", { class: "switch" }, inbound, h("span", null,
+        h("b", { text: "Let other nodes connect to mine" }),
+        h("small", { text: "Help peers sync by sharing public blocks and transactions." }))),
+      h("label", { class: "switch" }, upnp, h("span", null,
+        h("b", { text: "Ask my router to open the peer port" }),
+        h("small", { text: "Uses UPnP or NAT-PMP. Only enable this on a network you manage." }))));
+    const node = h("input", { id: "setupNode", type: "url", spellcheck: "false", autocomplete: "off",
+      value: st.light_nodes[0] || st.suggested_light_node || "", maxlength: "208" });
+    const lightOptions = h("div", { class: "dna-setup-options" },
+      h("div", { class: "field" },
+        h("label", { for: "setupNode", text: "Mainnet node API" }),
+        h("div", { class: "field-row" }, node, st.suggested_light_node ? button("Use project node", { id: "setupPreset", on: () => {
+          node.value = st.suggested_light_node;
+          node.focus();
+        } }) : null),
+        h("div", { class: "field-hint", text: "Use the project node or enter a trusted HTTPS address. Local and private network nodes also support HTTP." })),
+      h("p", { class: "muted", text: "The node can see your IP and requests, withhold data or delay payments. Your keys and signing stay on this computer." }));
+    const submit = button("", { id: "setupConnect", kind: "btn-primary", on: async () => {
+      const body = { mode };
+      if (mode === "light") {
+        body.node = node.value.trim();
+        if (!body.node) { node.focus(); throw new Error("Enter the address of a Light DNA node."); }
+      } else {
+        body.full_settings = { allow_inbound: inbound.checked, upnp: inbound.checked && upnp.checked };
+      }
+      await api("/api/dna/mode", body);
+      changeDna = false;
+      await refreshNow();
+    } });
+    function select(next) {
+      mode = next;
+      full.setAttribute("aria-pressed", String(mode === "full"));
+      light.setAttribute("aria-pressed", String(mode === "light"));
+      fullOptions.hidden = mode !== "full";
+      lightOptions.hidden = mode !== "light";
+      setText(submit.querySelector("span"), mode === "full" ? "Start Full DNA" : "Use Light DNA");
+    }
+    select(mode);
+    return h("div", { class: "card center-card wide lift" },
+      h("div", { class: "prelaunch-top" }, emblem(""), h("div", null,
+        h("span", { class: "t-label", text: S.app.network_name }),
+        h("h1", { id: "dnaSetupTitle", class: "t-h2", text: "Choose how to verify payments" }),
+        h("p", { class: "muted", text: st.dna_setup_pending ? "Downloads start after you choose. You can switch later on the DNA tab." : "Switch modes without deleting wallet files or previously downloaded blocks." }))),
+      h("div", { class: "choice", role: "group", "aria-label": "Verification mode" }, full, light),
+      fullOptions, lightOptions,
+      h("div", { class: "cluster" }, submit, changeDna ? button("Cancel", { on: () => { changeDna = false; render(); } }) : null));
+  });
+}
+
 function renderOnboard() {
   const root = $("onboard");
   const has = S.wallets.length > 0;
@@ -712,7 +801,8 @@ function renderOnboard() {
           h("b", null, icon("plus"), "Create a new wallet"), h("span", { text: "Makes a new recovery phrase of 24 words. You write it down, then confirm a few of the words." })),
         h("button", { class: "choice-btn", type: "button", id: "chooseRestore", on: { click: () => { onboardMode = "restore"; render(); } } },
           h("b", null, icon("key"), "Restore a wallet"), h("span", { text: "You have a QUBIQOIN recovery phrase already and want this computer to hold that wallet." }))),
-      has ? h("div", { class: "cluster" }, button("Cancel", { on: () => { adding = false; render(); } })) : null)];
+      has ? h("div", { class: "cluster" }, button("Cancel", { on: () => { adding = false; render(); } }))
+        : !S.app.devnet && !paired ? h("div", { class: "cluster" }, button("Change connection", { id: "changeDna", icon: "dna", on: openDnaSetup })) : null)];
   });
 }
 
@@ -835,7 +925,7 @@ document.addEventListener("pointerdown", (e) => { const box = $("switcher"); if 
 
 let firstRunShown = false;
 function maybeFirstRun() {
-  if (paired) return;
+  if (paired || S.settings.dna_mode === "light") return;
   if (firstRunShown || S.settings.first_run_done || !$("modal").hidden || backupTokens) return;
   firstRunShown = true;
   const inbound = h("input", { type: "checkbox", checked: true });

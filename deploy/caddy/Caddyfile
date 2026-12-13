@@ -129,7 +129,7 @@ https://www.qubiqoin.org {
 # api.qubiqoin.com: the public API of one node, for the explorer and the
 # sites' live data. Adapted from deploy/caddy/api.Caddyfile.snippet (the
 # block the seed rehearsal validated). Browser pages keep GET, HEAD and
-# OPTIONS. The Chrome wallet has one bounded signed transaction route.
+# OPTIONS. Chrome and native wallets share one bounded signed transaction route.
 #
 # The node behind it runs with --public-api (deploy/server/04-node.sh with
 # PUBLIC_API=on): no mining work, no list of peers, no /v1/node/self. It
@@ -188,6 +188,16 @@ https://www.qubiqoin.org {
 	}
 }
 
+# Called only after matching an extension origin or a native request without
+# an Origin header. No browser credentials or wallet markers reach the node.
+(wallet_relay) {
+	request_header -Origin
+	request_header -Cookie
+	request_header -Authorization
+	request_header -X-QBQ-Wallet
+	import api_upstream
+}
+
 https://api.qubiqoin.com {
 	import cloudflare_tls
 	import security_headers
@@ -214,13 +224,25 @@ https://api.qubiqoin.com {
 		request_body {
 			max_size 600KiB
 		}
-		# Only after checking the extension origin. Present this request as
-		# an API client to the node, which rejects foreign website origins.
-		request_header -Origin
-		request_header -Cookie
-		request_header -Authorization
-		request_header -X-QBQ-Wallet
-		import api_upstream
+		import wallet_relay
+	}
+
+	# Native clients send JSON without a browser Origin. The marker is
+	# public and carries no authority over the transaction or its signer.
+	@native_tx {
+		method POST
+		path /v1/tx
+		expression `{uri} == "/v1/tx"`
+		header Content-Type application/json
+		header X-QBQ-Wallet native-v1
+		header !Origin
+	}
+	handle @native_tx {
+		# Match the node's MAX_BODY_BYTES for a 1 MiB transaction in hex.
+		request_body {
+			max_size 2052KiB
+		}
+		import wallet_relay
 	}
 
 	@not_allowed not method GET HEAD OPTIONS
