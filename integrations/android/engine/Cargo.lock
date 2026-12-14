@@ -975,7 +975,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-client"
-version = "1.2.9"
+version = "1.2.10"
 dependencies = [
  "hex",
  "qubiqoin-core",
@@ -990,7 +990,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-core"
-version = "1.2.9"
+version = "1.2.10"
 dependencies = [
  "hex",
  "qubiqoin-crypto",
@@ -1002,7 +1002,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-crypto"
-version = "1.2.9"
+version = "1.2.10"
 dependencies = [
  "argon2",
  "blake3",
@@ -1022,7 +1022,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-light"
-version = "1.2.9"
+version = "1.2.10"
 dependencies = [
  "hex",
  "qubiqoin-core",
@@ -1035,14 +1035,14 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-owner-only"
-version = "1.2.9"
+version = "1.2.10"
 dependencies = [
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "qubiqoin-pow"
-version = "1.2.9"
+version = "1.2.10"
 dependencies = [
  "num_cpus",
  "parking_lot",
@@ -1054,7 +1054,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-wallet-core"
-version = "1.2.9"
+version = "1.2.10"
 dependencies = [
  "bip39",
  "hex",

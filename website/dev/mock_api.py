@@ -933,6 +933,10 @@ def route(path, query, scenario, market_state):
         return 200, api.stats(query.get("range", ["24h"])[0])
     if p == ["health"]:
         return 200, api.health()
+    if p == ["market"]:
+        # Empty request relay feed (qubiqoin-market Book::index), independent of the fixture chain.
+        return 200, {"version": 1, "network": "mainnet", "pair": "QBQ/BTC", "time": int(time.time()), "settlement": False,
+                     "price": None, "orders": [], "trades": [], "requests": [], "activity": []}
     if p == ["btc-price"]:
         if market_state in ("nofx", "unavailable", "noboard"):
             return 503, err("unavailable", "no BTC/USD rate (fixture)")

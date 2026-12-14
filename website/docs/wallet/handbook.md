@@ -1,6 +1,6 @@
 # Windows and Android wallet handbook
 
-Windows and Android sign QBQ payments on your device. Read the [1.2.9 release notes]({{repo}}/blob/main/docs/releases/1.2.9.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
+Windows and Android sign QBQ payments on your device. Read the [Windows 1.2.10 release notes]({{repo}}/blob/v1.2.10/docs/releases/1.2.10.md) or the [Android and Chrome 1.2.9 release notes]({{repo}}/blob/v1.2.9/docs/releases/1.2.9.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
 
 ## Install and back up
 
@@ -67,7 +67,7 @@ Read every warning in the transaction review. Confirm only if you recognise the 
 
 ## Choose a network fee
 
-In Windows 1.2.9, **Send** and **Q-Split** start at the lowest available rate. On Android and Chrome, choose a rate and check the total. An older node may offer only the original rate, shown as **Minimum** on Windows. If a lower rate becomes unavailable, review the new cost before choosing another.
+In Windows 1.2.10, **Send** and **Q-Split** start at the lowest available rate. On Android and Chrome, choose a rate and check the total. An older node may offer only the original rate, shown as **Minimum** on Windows. If a lower rate becomes unavailable, review the new cost before choosing another.
 
 Suppose you send 5 QBQ from one confirmed 10 QBQ output. One ordinary input, a payment and a change output take 37,244 signed bytes. Multiply the size by the rate, divide by 1,000 and round up to a whole qubit. There are 100,000,000 qubits in one QBQ.
 
@@ -149,7 +149,9 @@ Keep a separate backup for the Bitcoin Core regtest wallet. The [reference price
 
 Open **Talks** in the desktop wallet or visit [Talks]({{com}}/talks/) to read the same full-screen public chat. To post, reply or react, register on the website with a unique password. Choose **Link wallet** and enter the single-use code in the wallet’s **Talks** view within three minutes. Signing out on the website ends that session and its linked wallet access. Never post a recovery phrase or linking code.
 
-Read [News]({{com}}/news/) for release announcements. Check the signed manifest before installing stable software. See the [Talks guide]({{doc:visual-talks}}) for replies, moderation and account security.
+On the website or in Windows 1.2.10, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
+
+Read the [Talks announcement]({{com}}/news/#release-1210) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 

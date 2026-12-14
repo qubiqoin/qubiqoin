@@ -2,7 +2,9 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-In [version 1.2.9]({{repo}}/blob/main/docs/releases/1.2.9.md), Windows, Android and [Chrome]({{org}}/chrome/) offer **Economy**, **Standard** and **Compatible** for ordinary QBQ payments. A payment with one input and change costs 38, 373 or 37,244 qubits respectively. The two lower rates need upgraded relays and miners. [Compare fees]({{doc:visual-send}}).
+[Windows 1.2.10]({{repo}}/blob/main/docs/releases/1.2.10.md) and the [Talks website]({{com}}/talks/) share a compact reaction menu, @mentions and replies. [See how to use Talks]({{doc:visual-talks}}).
+
+Starting with [version 1.2.9]({{repo}}/blob/main/docs/releases/1.2.9.md), Windows, Android and [Chrome]({{org}}/chrome/) offer **Economy**, **Standard** and **Compatible** for ordinary QBQ payments. A payment with one input and change costs 38, 373 or 37,244 qubits respectively. The two lower rates need upgraded relays and miners. [Compare fees]({{doc:visual-send}}).
 
 The [Windows wallet]({{org}}/wallet/) uses Full DNA by default and offers Light DNA. Windows offers **Priority** only when a full queue and reliable data indicate a higher fee could improve the estimated block position. Choose **Exchange → Add Bitcoin** to display your Bitcoin address and QR code. The built-in account offers manual checks or optional [live balance updates]({{doc:visual-bitcoin}}) through Blockstream.
 

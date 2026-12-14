@@ -25,7 +25,21 @@ Scroll to the top and choose **Load earlier messages** when more history is avai
 
 Choose **Find** to look for text or an **@username** in the messages already loaded. For a longer search, load more history first. Choose **Clear** to remove the filter and **Back to latest** to return to the newest posts.
 
-Choose **Reply** on a post to quote it. A reply is visible to everyone. Select a reaction again to remove it. Avoid repeated messages and rapid posts. Rate limits, duplicate checks and secret filters reduce abuse, but a scammer can still post. No member needs to see your backup or sign-in codes.
+## React, reply or mention someone
+
+[View the conversation]({{org}}/s/img/site-talks-1210.png) · [Open the reaction picker on a phone]({{org}}/s/img/site-talks-mobile-1210.png) · [See a mention in a reply]({{org}}/s/img/site-talks-mention-1210.png)
+
+Sign in on the website or [pair your desktop wallet](#pair-the-desktop-wallet). These controls are shared by the website and Windows 1.2.10.
+
+- **Add reaction** opens the emoji choices. Only reactions in use appear under the message. Select a count to add or remove your reaction.
+- **Reply** quotes the original message. **Cancel** removes the quote and keeps your draft. Select a quote in the conversation to jump to the original post when it is loaded.
+- **Mention @username** inserts the author’s name. You can also select the name or type a prefix such as `@al`. Suggestions include active members and authors in the loaded conversation. Load earlier messages to include more authors.
+
+Use the up and down arrows to move through suggestions. **Enter** or **Tab** inserts the selected name. **Esc** closes the list. With the list closed, **Enter** posts the message.
+
+You can include up to four mentions in a message, including a reply. Talks highlights mentions in the text. Everyone can read the post, and a mention does not guarantee a notification. [See the 1.2.10 announcement]({{com}}/news/#release-1210).
+
+Avoid repeated messages and rapid posts. Rate limits, duplicate checks and secret filters reduce abuse, but a scammer can still post. No member needs to see your backup or sign-in codes.
 
 ## Moderation
 

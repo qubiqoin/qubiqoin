@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="docs/releases/1.2.9.md"><img alt="Android 1.2.9" src="https://img.shields.io/badge/Android-1.2.9-077e78?style=flat-square"></a>
-  <a href="docs/releases/1.2.9.md"><img alt="Wallet 1.2.9" src="https://img.shields.io/badge/wallet-1.2.9-077e78?style=flat-square"></a>
+  <a href="docs/releases/1.2.10.md"><img alt="Wallet 1.2.10" src="https://img.shields.io/badge/wallet-1.2.10-077e78?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-096c75?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-0b1222?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -59,9 +59,13 @@ Open **My addresses** to label a receiving address or check where your QBQ is av
   <img src="integrations/android/screenshots/android-source.png" width="24%" alt="Choose a single payment source or use Auto">
 </p>
 
-## Wallet 1.2.9
+## Wallet 1.2.10
 
-**Lower fees on Windows, Android and Chrome** · Choose Economy, Standard or Compatible for ordinary QBQ transfers. Check the exact amount, fee and total before approving. Windows offers Priority only when it can improve the estimated block position. [Release notes](docs/releases/1.2.9.md) · [How the queue estimate works](docs/q-express.md)
+**Talks on Windows and the web** · Quote a message, mention someone or open the emoji choices on that message. Only reactions people have used appear with counts. The stable release also includes Windows and Linux nodes and HiveOS binaries. Network rules are unchanged. Android and Chrome remain at 1.2.9.
+
+[Release notes](docs/releases/1.2.10.md) · [Read the announcement](https://qubiqoin.com/news/#release-1210) · [Open Talks](https://qubiqoin.com/talks/) · [See mention suggestions](docs/images/site-talks-mention.png)
+
+**QBQ payment fees** · Choose Economy, Standard or Compatible for ordinary transfers. Check the exact amount, fee and total before approving. Windows offers Priority only when it can improve the estimated block position. [How the queue estimate works](docs/q-express.md)
 
 [![The Windows wallet shows the estimated fee, total, change and local queue before review](docs/images/wallet-send.png)](docs/q-express.md)
 
@@ -91,7 +95,7 @@ The two lower rates require upgraded nodes and miners. Availability depends on t
 
 **Graphite dark mode** uses neutral surfaces across the websites, desktop, Android and Chrome. Mint highlights mark actions and status. The light palette is unchanged.
 
-[Open Exchange](https://qubiqoin.com/exchange/) · [Public feed](https://api.qubiqoin.com/v1/market) · [Verification guide](docs/public-market.md) · [Release notes](docs/releases/1.2.9.md)
+[Open Exchange](https://qubiqoin.com/exchange/) · [Public feed](https://api.qubiqoin.com/v1/market) · [Verification guide](docs/public-market.md)
 
 **Quick Swap** shows what is available for the amount you enter. Choose **Buy QBQ** or **Sell QBQ** and type a quantity in QBQ or BTC. Windows also accepts a USD budget. It compares up to three whole requests, gives priority to the largest fill, chooses the best price on ties and shows the remainder. Windows and Chrome sign each match locally. The public page requires no account.
 
@@ -105,7 +109,7 @@ The two lower rates require upgraded nodes and miners. Availability depends on t
 
 **Q-Split** can pay up to 1,000 distinct recipients with a single transaction and fee. All recipients and amounts are public together. [Review the fee and change examples](docs/q-express.md).
 
-One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.2.9.md) before moving funds.
+One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.2.10.md#release-scope) before moving funds.
 
 [Windows guide](docs/wallet-guide.md) · [Full or Light DNA](docs/light-wallet.md) · [Payment tools](docs/payment-tools.md) · [Release verification](https://qubiqoin.org/docs/releases/verify-a-download/)
 
@@ -141,6 +145,8 @@ Open **Exchange → Add Bitcoin** or **Bitcoin → Add Bitcoin** to display the 
 ### Talks and founder moderation
 
 Open [Talks](https://qubiqoin.com/talks/) for one full-screen conversation shared by the website and desktop wallet. Anyone can read earlier messages and search loaded posts with **Find**. Register on the website to post, reply and react. To write from the desktop, choose **Link wallet** on the website and enter the one-time code in **Talks** within three minutes.
+
+Choose **Add reaction** for emoji or **Reply** to quote a post. **Cancel** removes the quote and keeps your draft. Select an author’s name or type `@` followed by a few letters to mention someone. Mentions and replies are public. A mention does not guarantee a notification. [Talks guide](https://qubiqoin.org/docs/visual-guides/talks/)
 
 The [moderation dashboard](https://qubiqoin.com/talks/#moderation) requires the reserved founder account, its password and a single-use code valid for two minutes. The authorized browser session lasts one hour. A linked wallet cannot moderate. See the [operator guide](deploy/talks/README.md#founder-and-moderation) for setup, sign-in and recovery.
 
@@ -193,7 +199,8 @@ The seller may collect BTC on the first day. The buyer cannot claim QBQ until **
 ## Contents
 
 - [Android 1.2.9](#android-129)
-- [Wallet 1.2.9](#wallet-129)
+- [Wallet 1.2.10](#wallet-1210)
+- [Talks and founder moderation](#talks-and-founder-moderation)
 - [Illustrated guides](#illustrated-guides)
 
 - [What is in this repository](#what-is-in-this-repository)
@@ -510,7 +517,7 @@ object format; a recent Git is required to clone it.
 - [Swap contracts, verification and refunds](docs/spec/echange-protocol.md) · [Reference price specification](docs/spec/echange-price.md)
 - [Talks installation and moderation](deploy/talks/README.md) · [Chrome build and privacy](integrations/chrome/README.md)
 
-The [Chrome 1.2.9 source](https://github.com/qubiqoin/qubiqoin/tree/v1.2.9/integrations/chrome) is included in the desktop release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
+The [Chrome 1.2.9 source](https://github.com/qubiqoin/qubiqoin/tree/v1.2.9/integrations/chrome) remains at the v1.2.9 tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
 
 | Topic | Document |
 |---|---|

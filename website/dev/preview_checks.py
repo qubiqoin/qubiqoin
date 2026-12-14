@@ -10,7 +10,7 @@ import secrets
 import subprocess
 import threading
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 import mock_api
 import serve
@@ -23,6 +23,88 @@ API = 48727
 
 def origin(site):
     return f"http://127.0.0.1:{PORTS[site]}"
+
+
+def check_talks_actions(tab, username):
+    """Use the in-memory server so replies and reaction counts survive a refresh."""
+    viewport = tab.viewport_size
+    tab.set_viewport_size({"width": 390, "height": 844})
+    rows = tab.locator("#messages .talk-row")
+    original = rows.first
+    message = tab.locator("#message")
+    picker = original.locator(".talk-reaction-picker")
+    add = original.get_by_role("button", name="Add reaction", exact=True)
+    thumb = picker.get_by_role("button", name="👍", exact=True)
+    count = original.get_by_role("button", name="👍 1", exact=True)
+    expect(picker).to_have_count(0)
+    expect(original.get_by_role("button", name="👍", exact=True)).to_have_count(0)
+    add.click()
+    expect(thumb).to_be_visible()
+    expect(add).to_have_attribute("aria-expanded", "true")
+    assert picker.evaluate("""el => {
+        const box = el.getBoundingClientRect();
+        return box.left >= -1 && box.right <= innerWidth + 1 && box.top >= -1 &&
+            box.bottom <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth;
+    }""")
+    tab.keyboard.press("Escape")
+    expect(picker).to_have_count(0)
+    expect(add).to_have_attribute("aria-expanded", "false")
+    expect(add).to_be_focused()
+    add.click()
+    message.click()
+    expect(picker).to_have_count(0)
+    add.click()
+    thumb.click()
+    expect(count).to_be_visible()
+    expect(picker).to_have_count(0)
+    count.click()
+    expect(count).to_have_count(0)
+    add.click()
+    thumb.click()
+    expect(count).to_be_visible()
+
+    handle = "@" + username
+    message.fill("Hello ")
+    original.locator(".post-author").get_by_text(handle, exact=True).click()
+    expect(message).to_have_value("Hello " + handle + " ")
+    expect(message).to_be_focused()
+    options = tab.locator("#talkMentions [role=option]")
+    message.fill("Ask @brow")
+    expect(options).to_have_count(1)
+    expect(options.first).to_contain_text(handle)
+    message.press("Escape")
+    expect(options.first).to_be_hidden()
+    expect(message).to_have_value("Ask @brow")
+    message.fill("Ask @browser_")
+    expect(options.first).to_be_visible()
+    message.press("Enter")
+    expect(message).to_have_value("Ask " + handle + " ")
+    expect(rows).to_have_count(1)
+
+    # Mentioning does not set replyTo, and replying does not replace a draft.
+    expect(tab.locator("#composer .talk-quote")).to_be_hidden()
+    message.fill("Thanks ")
+    original.get_by_role("button", name="Reply", exact=True).click()
+    expect(message).to_have_value("Thanks ")
+    expect(tab.locator("#composer .talk-quote")).to_contain_text("<b>only</b>")
+    original.get_by_role("button", name="Mention " + handle, exact=True).click()
+    expect(message).to_have_value("Thanks " + handle + " ")
+    tab.keyboard.insert_text("<i>again</i>")
+    reply = "Thanks " + handle + " <i>again</i>"
+    original_id = int(original.get_attribute("data-id"))
+    with tab.expect_response(lambda r: r.url == origin("com") + "/api/talks/messages"
+                             and r.request.method == "POST") as sent:
+        tab.click("#post")
+    assert sent.value.ok and sent.value.request.post_data_json == {"text": reply, "replyTo": original_id}
+    expect(rows).to_have_count(2)
+    expect(rows.last.locator(".talk-excerpt")).to_contain_text("<b>only</b>")
+    body = rows.last.locator("p")
+    expect(body).to_have_text(reply)
+    expect(body.locator(".talk-mention-self")).to_have_text(handle)
+    expect(body.locator("i")).to_have_count(0)
+    expect(message).to_have_value("")
+    expect(tab.locator("#composer .talk-quote")).to_be_hidden()
+    tab.set_viewport_size(viewport)
 
 
 def check(browser, gallery):
@@ -126,13 +208,7 @@ def check(browser, gallery):
     assert tab.is_visible("#messages .talk-row")
     tab.get_by_role("button", name="Clear", exact=True).click()
     tab.press("#talkSearch", "Escape")
-    tab.locator("#messages .talk-row").last.locator("[title^='Toggle']").first.click()
-    tab.wait_for_selector(".talk-reacted")
-    tab.locator("#messages .talk-row").last.get_by_role("button", name="Reply").click()
-    tab.fill("#message", "Reply in Talks")
-    tab.click("#post")
-    tab.wait_for_selector("#messages .talk-excerpt")
-    assert "<b>only</b>" in tab.inner_text("#messages .talk-excerpt")
+    check_talks_actions(tab, username)
     tab.click(".talk-members summary")
     assert username in tab.inner_text(".talk-members")
     assert tab.is_hidden("#moderation")
@@ -148,7 +224,12 @@ def check(browser, gallery):
     tab.click("#logout")
     tab.wait_for_selector("#authAction:enabled")
     assert tab.is_hidden("#linkCode")
-    print("Talks registration, pairing, message search, literal text, replies, reactions and sign-out OK", flush=True)
+    tab.click("#closeAccount")
+    expect(tab.locator("#composer")).to_be_hidden()
+    expect(tab.locator("#messages .talk-row").first.get_by_text("👍 1", exact=True)).to_be_visible()
+    expect(tab.locator("#messages").get_by_role("button", name="Add reaction")).to_have_count(0)
+    expect(tab.locator("#messages .talk-mention-self")).to_have_count(0)
+    print("Talks registration, pairing, search, literal text, mentions, replies, reactions and sign-out OK", flush=True)
 
     visit("/q-id/?name=alex.q", selector="[data-card-actions] button")
     photo("site-q-id", "#look-h")
@@ -160,6 +241,8 @@ def check(browser, gallery):
     assert (int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")) == (1200, 700)
     visit("/echange/")
     photo("site-echange")
+    if not tab.is_visible("#listedAt"):
+        tab.click("#recovery > summary")
     tab.fill("#listedAt", "2026-12-13T12:00")
     assert tab.get_attribute('[data-duration="1176"]', "datetime") == "2027-01-31T12:00:00.000Z"
     assert tab.get_attribute('[data-duration="1200"]', "datetime") == "2027-02-01T12:00:00.000Z"

@@ -94,7 +94,7 @@ PAGES = [
       "0.1", "weekly", "WebPage", "Exchange", "echange", ["echange.js"], hidden=True),
     P("com", "news", "/news/", "com/news.html",
       "QUBIQOIN News | Releases and Network Updates",
-      "Read about lower QBQ fees in version 1.2.9 for Windows, Android and Chrome, network milestones and tools for developers.",
+      "Read about Talks mentions and replies in Windows 1.2.10, payment fees, network milestones and tools for developers.",
       "0.7", "weekly", "CollectionPage", "News", "news"),
     P("com", "talks", "/talks/", "com/talks.html",
       "QUBIQOIN Talks | Public Community Chat",

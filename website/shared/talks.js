@@ -203,6 +203,19 @@ const room = createRoom({
 });
 byId("roomHost").append(room.root);
 
+// Keep the newest message in view when a quote or the phone keyboard
+// takes space from the conversation. Leave readers of older posts alone.
+const stream = byId("messages");
+let previousHeight = stream.clientHeight;
+new ResizeObserver(() => {
+  const height = stream.clientHeight;
+  if (height < previousHeight && document.activeElement === byId("message") &&
+      stream.scrollHeight - stream.scrollTop - previousHeight <= 2) {
+    stream.scrollTop = stream.scrollHeight;
+  }
+  previousHeight = height;
+}).observe(stream);
+
 async function act(route, body) {
   if (pending) return;
   pending = true;
