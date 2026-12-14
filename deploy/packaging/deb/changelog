@@ -1,3 +1,9 @@
+qubiqoin (1.2.10) unstable; urgency=medium
+
+  * Simplify Talks reactions and add member mentions and linked replies.
+
+ -- QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>  Mon, 14 Dec 2026 17:26:46 +0000
+
 qubiqoin (1.2.9) unstable; urgency=medium
 
   * Adaptive transaction relay, low-cost wallet payments and compatibility controls.
