@@ -53,18 +53,18 @@ pub const MIRROR_LIGHT: [[u8; 3]; 15] = [
 /// Mirror of the dark theme values in `design/assets/tokens.css`
 /// (block `[data-theme="dark"]`). Same order as [`TOKENS`].
 pub const MIRROR_DARK: [[u8; 3]; 15] = [
-    [0x00, 0x00, 0x00], // --bg-app: #000000
-    [0x08, 0x14, 0x10], // --bg-card: #081410
-    [0x03, 0x0b, 0x09], // --bg-field: #030b09
-    [0x15, 0x1f, 0x1c], // --bg-disabled: #151f1c
-    [0x19, 0x26, 0x22], // --line-solid: #192622
-    [0x5a, 0x74, 0x6d], // --line-strong: #5a746d
-    [0xff, 0xff, 0xff], // --text-primary: #ffffff
-    [0xb0, 0xc6, 0xbf], // --text-secondary: #b0c6bf
-    [0x91, 0xa9, 0xa1], // --text-tertiary: #91a9a1
-    [0x00, 0x6d, 0x60], // --btn-primary-bg: #006d60
-    [0x00, 0x5c, 0x51], // --btn-primary-bg-hover: #005c51
-    [0xff, 0xff, 0xff], // --btn-primary-text: #ffffff
+    [0x11, 0x12, 0x15], // --bg-app: #111215
+    [0x1b, 0x1c, 0x20], // --bg-card: #1b1c20
+    [0x15, 0x16, 0x19], // --bg-field: #151619
+    [0x23, 0x24, 0x29], // --bg-disabled: #232429
+    [0x36, 0x38, 0x3e], // --line-solid: #36383e
+    [0x78, 0x7c, 0x86], // --line-strong: #787c86
+    [0xf3, 0xf4, 0xf6], // --text-primary: #f3f4f6
+    [0xc8, 0xca, 0xd1], // --text-secondary: #c8cad1
+    [0xa6, 0xa9, 0xb1], // --text-tertiary: #a6a9b1
+    [0x5c, 0xe8, 0xd6], // --btn-primary-bg: #5ce8d6
+    [0x8f, 0xf5, 0xe6], // --btn-primary-bg-hover: #8ff5e6
+    [0x10, 0x23, 0x21], // --btn-primary-text: #102321
     [0x5c, 0xe8, 0xd6], // --accent: #5ce8d6
     [0x34, 0xd3, 0x99], // --status-success: #34d399
     [0xf8, 0x71, 0x71], // --status-error: #f87171

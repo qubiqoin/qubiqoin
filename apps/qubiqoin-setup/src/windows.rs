@@ -588,6 +588,12 @@ mod tests {
             );
             let output =
                 std::process::Command::new(system_tool(r"WindowsPowerShell\v1.0\powershell.exe"))
+                    // PowerShell 7 can otherwise pass its incompatible security
+                    // module to Windows PowerShell 5.1. Load the OS copy only.
+                    .env(
+                        "PSModulePath",
+                        system_dir().join(r"WindowsPowerShell\v1.0\Modules"),
+                    )
                     .args(["-NoProfile", "-NonInteractive", "-Command", &script])
                     .output()
                     .unwrap();

@@ -126,6 +126,9 @@ Step 'cargo build (installer with the payload)' {
 # The release files exist: launch.ps1 goes on with them while the checks below run.
 Write-Output 'BUILD OK'
 if (-not $NoTests) {
+    Step 'cargo test qubiqoin-setup (installer logic and design token parity)' {
+        Invoke-Checked cargo test --release --locked -p qubiqoin-setup --bin qubiqoin-setup
+    }
     Step 'cargo test qubiqoin-setup --test loader (DLLs from System32 only, no C runtime DLL)' {
         Invoke-Checked cargo test --release --locked -p qubiqoin-setup --test loader
     }
