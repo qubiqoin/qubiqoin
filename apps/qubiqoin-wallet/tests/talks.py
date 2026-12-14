@@ -15,6 +15,94 @@ from playwright.sync_api import expect, sync_playwright
 from walletctl import PASSWORD_A, ROOT, WORK, Wallet
 
 
+def check_actions(page, room, writes):
+    """Exercise compact controls at the smallest supported test viewport."""
+    stream = room.locator("#messages")
+    mira = stream.locator(".talk-row[data-id='6']")
+    original = stream.locator(".talk-row[data-id='4']")
+    message = room.locator("#message")
+    add = mira.get_by_role("button", name="Add reaction", exact=True)
+    picker = mira.locator(".talk-reaction-picker")
+    thumb = picker.get_by_role("button", name="👍", exact=True)
+    count = mira.get_by_role("button", name="👍 1", exact=True)
+    expect(stream.get_by_role("button", name="👍 2", exact=True)).to_have_count(1)
+    expect(stream.locator(".talk-reaction-picker")).to_have_count(0)
+    expect(mira.get_by_role("button", name="👍", exact=True)).to_have_count(0)
+    add.click()
+    expect(thumb).to_be_visible()
+    expect(thumb).to_be_focused()
+    page.keyboard.press("ArrowRight")
+    expect(picker.get_by_role("button").nth(1)).to_be_focused()
+    assert picker.evaluate("""p => {
+        const r = p.getBoundingClientRect();
+        return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 &&
+            r.bottom <= innerHeight + 1 && p.scrollWidth <= p.clientWidth + 1;
+    }""")
+    add.click()
+    expect(picker).to_have_count(0)
+    add.click()
+    page.keyboard.press("Escape")
+    expect(picker).to_have_count(0)
+    add.click()
+    message.click()
+    expect(picker).to_have_count(0)
+    assert not writes
+    add.click()
+    thumb.click()
+    expect(count).to_be_visible()
+    expect(picker).to_have_count(0)
+    count.click()
+    expect(count).to_have_count(0)
+    assert writes == [{"id": 6, "emoji": "👍"}] * 2
+
+    message.fill("Ask @mi")
+    options = room.locator("#talkMentions [role=option]")
+    selected = room.locator('#talkMentions [role=option][aria-selected="true"]')
+    expect(options).to_have_count(2)
+    expect(selected).to_have_count(1)
+    first = selected.get_attribute("id")
+    expect(message).to_have_attribute("aria-activedescendant", first)
+    message.press("ArrowDown")
+    expect(selected).not_to_have_attribute("id", first)
+    expect(message).to_have_attribute("aria-activedescendant", selected.get_attribute("id"))
+    handle = next(name for name in ("@mira", "@miles") if name in selected.inner_text())
+    message.press("Enter")
+    expect(message).to_have_value("Ask " + handle + " ")
+    expect(options.first).to_be_hidden()
+    message.fill("Ask @mi")
+    options.filter(has_text="@mira").click()
+    expect(message).to_have_value("Ask @mira ")
+    expect(message).to_be_focused()
+    assert len(writes) == 2
+
+    message.fill("Thank you ")
+    original.get_by_role("button", name="Reply", exact=True).click()
+    quote = room.locator("#composer .talk-quote")
+    expect(quote).to_contain_text("@noah")
+    mira.get_by_role("button", name="Mention @mira", exact=True).click()
+    expect(message).to_have_value("Thank you @mira ")
+    expect(quote).to_contain_text("@noah")
+    page.keyboard.insert_text("and @demo_member <b>for this</b>")
+    text = "Thank you @mira and @demo_member <b>for this</b>"
+    room.locator("#post").click()
+    reply = stream.locator(".talk-row[data-id='7']")
+    expect(reply.locator("p")).to_have_text(text)
+    expect(reply.locator("p b")).to_have_count(0)
+    expect(reply.locator("p .talk-mention").filter(has_text="@mira")).to_have_count(1)
+    expect(reply.locator("p .talk-mention-self")).to_have_text("@demo_member")
+    expect(quote).to_be_hidden()
+    expect(message).to_have_value("")
+    assert writes[2:] == [{"text": text, "replyTo": 4}]
+
+    # Make the source leave the viewport before following the quote.
+    stream.evaluate("el => el.scrollTop = el.scrollHeight")
+    author = original.locator(".post-author")
+    expect(author).not_to_be_in_viewport()
+    reply.locator(".talk-excerpt").click()
+    expect(author).to_be_in_viewport()
+    assert len(writes) == 3
+
+
 def check(page, wallet):
     viewer = "demo_member"
     posts = [
@@ -31,12 +119,28 @@ def check(page, wallet):
              reactions={"👍": 2} if i == 1 else {})
         for i, (user, text) in enumerate(posts, 1)
     ]
-    errors = []
+    errors, writes = [], []
     page.on("pageerror", lambda err: errors.append(str(err)))
 
     def feed(route):
         request = route.request
         assert request.url.startswith(wallet.origin + "/api/talks")
+        if request.method == "POST":
+            # Only the mock owns these writes. Do not allow an unexpected
+            # chat operation to reach the desktop wallet or the internet.
+            assert request.url == wallet.origin + "/api/talks" and viewer == "demo_member"
+            data = request.post_data_json
+            if "emoji" in data:
+                assert data == {"id": 6, "emoji": "👍"}
+                item = messages[5]
+                item["reactions"] = {} if item["reactions"] else {"👍": 1}
+            else:
+                assert set(data) == {"replyTo", "text"} and data["replyTo"] == 4
+                messages.append(dict(id=7, username=viewer, founder=False, pinned=False,
+                                     reactions={}, createdAt="2026-12-13T15:17:00Z", **data))
+            writes.append(data)
+            route.fulfill(json={"ok": True})
+            return
         assert request.method == "GET"
         query = parse_qs(urlsplit(request.url).query)
         assert not query.keys() - {"before"}
@@ -44,6 +148,7 @@ def check(page, wallet):
         if earlier:
             assert query["before"] == ["3"]
         people = [dict(username=user, founder=user == "zarazi") for user in dict.fromkeys(u for u, _ in posts)]
+        people.append(dict(username="miles", founder=False))
         route.fulfill(json=dict(messages=messages[:2] if earlier else messages[2:],
                                 username=viewer, members=people, online=len(people), pinned=None,
                                 nextBefore=None if earlier else 3))
@@ -82,6 +187,7 @@ def check(page, wallet):
         }"""), f"Chat does not fill the available space at {width}"
         if width == 1500 and "--shots" in sys.argv:
             page.screenshot(path=Path(ROOT) / "docs/images/wallet-talks.png", animations="disabled")
+    check_actions(page, room, writes)
     page.click("#talkAccount")
     dialog = room.locator("dialog")
     expect(dialog).to_be_visible()
@@ -97,7 +203,7 @@ def check(page, wallet):
     opened = response.value.json()
     assert opened["url"] == "https://qubiqoin.com/talks/#moderation" and not opened["opened"]
     assert not errors, errors
-    print("Verified one full-size chat, history, search and the founder shortcut.")
+    print("Verified responsive chat, history, search, reactions, mentions, replies and the founder shortcut.")
 
 
 if __name__ == "__main__":

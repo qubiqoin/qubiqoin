@@ -20,7 +20,7 @@ function named(tag, id, style) {
   el.id = id;
   return el;
 }
-function author(user, portrait) {
+function author(user, portrait, mention) {
   const el = entry("div", "", "talk-name");
   const mark = entry("span", user.username.slice(0, 2).toUpperCase(), "talk-avatar");
   mark.setAttribute("aria-hidden", "true");
@@ -30,15 +30,59 @@ function author(user, portrait) {
     image.alt = "";
     mark.replaceChildren(image);
   }
-  el.append(mark, entry("b", "@" + user.username));
+  const name = entry("b", "@" + user.username);
+  if (mention) {
+    const link = action("", () => mention(user.username), "talk-author-link");
+    link.title = "Mention @" + user.username;
+    link.append(mark, name);
+    el.append(link);
+  } else el.append(mark, name);
   if (founder(user)) el.append(entry("span", "Founder", "talk-badge"));
   return el;
 }
 const excerpt = m => "@" + m.username + "  " + m.text.slice(0, 90).replace(/\s+/g, " ");
 
+// Static line icons keep the conversation neutral until someone reacts.
+function tool(label, path, click, text = "") {
+  const button = action(text, click, "talk-button talk-tool");
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  const shape = document.createElementNS(icon.namespaceURI, "path");
+  shape.setAttribute("d", path);
+  icon.append(shape);
+  button.prepend(icon);
+  return button;
+}
+
+function messageBody(message, viewer) {
+  const body = entry("p");
+  body.dir = "auto";
+  const text = Array.from(message.text).slice(0, 1000).join("");
+  // Plain text on the wire. Do not interpret HTML, email addresses or parts
+  // of longer names as mentions, and never turn a user's text into a URL.
+  const handles = /(^|[^\p{L}\p{N}_@])@([A-Za-z0-9_]{3,24})(?![\p{L}\p{N}_])/gu;
+  let start = 0;
+  for (const match of text.matchAll(handles)) {
+    const handle = match[2].toLowerCase();
+    if (handle === "everyone" || handle === "here") continue;
+    body.append(text.slice(start, match.index + match[1].length));
+    const tag = entry("bdi", "@" + match[2], "talk-mention");
+    tag.classList.toggle("talk-mention-self", handle === viewer?.username);
+    body.append(tag);
+    start = match.index + match[0].length;
+  }
+  body.append(text.slice(start));
+  return body;
+}
+
 export function createRoom({portrait, load, send, moderate, signIn, onSession, openAccount, accountLabel}) {
   let viewer = null, last = "", replyTo = null, nextBefore = null;
   let revision = 0, pending = false, loading = false;
+  let handles = [], activeOption = 0, picker = null, suggestionToken = null;
+  let missingReply = false;
   const history = new Map();
   const limit = 300;
   let latestCursor = null, browsing = false;
@@ -81,6 +125,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
   query.maxLength = 120;
   const matches = entry("span", "", "talk-caption");
   const find = action("Find", () => {
+    closePicker();
     findBar.hidden = !findBar.hidden;
     find.setAttribute("aria-expanded", String(!findBar.hidden));
     query.value = "";
@@ -88,7 +133,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     (findBar.hidden ? find : query).focus();
   });
   find.setAttribute("aria-expanded", "false");
-  query.oninput = () => filter();
+  query.oninput = () => { closePicker(); filter(); };
   query.onkeydown = e => { if (e.key === "Escape") find.click(); };
   findBar.append(query, matches, action("Clear", () => { query.value = ""; filter(); query.focus(); }));
   head.append(about, reload, find, members, admin, account);
@@ -114,7 +159,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
   input.autocomplete = "off";
   input.spellcheck = false;
   input.rows = 1;
-  input.placeholder = "Write a public message…";
+  input.placeholder = "Write a message or @mention…";
   input.setAttribute("aria-label", "Public message");
   const quote = entry("div", "", "talk-quote");
   const hint = entry("div", "", "talk-read");
@@ -123,17 +168,162 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
   const post = named("button", "post", "btn btn-primary");
   post.textContent = "Post";
   post.type = "submit";
-  footer.append(input, post);
+  const suggestions = named("div", "talkMentions", "talk-mentions");
+  suggestions.hidden = true;
+  suggestions.setAttribute("role", "listbox");
+  suggestions.setAttribute("aria-label", "Mention a member");
+  input.setAttribute("aria-controls", suggestions.id);
+  input.setAttribute("aria-autocomplete", "list");
+  footer.append(input, post, suggestions);
   composer.append(quote, footer, entry("div", "Public · 1,000 characters · No links or private information", "talk-caption"));
   main.append(head, findBar, pin, feed, latest, hint, composer, error);
   root.append(main);
+
+  function closePicker(focus = false) {
+    if (!picker) return;
+    const {panel, trigger, events} = picker;
+    picker = null;
+    events.abort();
+    panel.remove();
+    trigger.setAttribute("aria-expanded", "false");
+    if (focus) trigger.focus({preventScroll:true});
+  }
+
+  function togglePicker(id, trigger, restore = null) {
+    const again = picker?.trigger === trigger;
+    closePicker();
+    if (again || pending || !viewer) return;
+    const panel = entry("div", "", "talk-reaction-picker");
+    panel.setAttribute("role", "group");
+    panel.setAttribute("aria-label", "Choose a reaction");
+    const events = new AbortController();
+    picker = {id, panel, trigger, events};
+    for (const symbol of emoji) {
+      const choice = action(symbol, () => {
+        closePicker(true);
+        submit({id, emoji:symbol});
+      });
+      panel.append(choice);
+    }
+    const header = trigger.closest(".post-author");
+    header.append(panel);
+    const area = feed.getBoundingClientRect();
+    const box = header.getBoundingClientRect();
+    if (area.bottom - box.bottom < panel.offsetHeight + 8 && box.top - area.top > area.bottom - box.bottom) {
+      panel.classList.add("talk-picker-above");
+    }
+    trigger.setAttribute("aria-expanded", "true");
+    const dismiss = e => {
+      if (!panel.contains(e.target) && !trigger.contains(e.target)) closePicker();
+    };
+    const opts = {signal:events.signal, capture:true};
+    document.addEventListener("pointerdown", dismiss, opts);
+    document.addEventListener("focusin", dismiss, opts);
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") { e.preventDefault(); closePicker(true); }
+    }, opts);
+    panel.addEventListener("keydown", e => {
+      if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+      e.preventDefault();
+      const index = Array.from(panel.children).indexOf(e.target);
+      panel.children[(index + (e.key === "ArrowLeft" ? -1 : 1) + emoji.length) % emoji.length].focus();
+    });
+    const choice = panel.children[restore] || panel.firstChild;
+    choice.focus({preventScroll:true});
+    if (restore === null) {
+      const row = trigger.closest(".talk-row");
+      if (row.offsetHeight <= feed.clientHeight) row.scrollIntoView({block:"nearest"});
+      panel.scrollIntoView({block:"nearest"});
+    }
+  }
+
+  function hideSuggestions() {
+    suggestionToken = null;
+    suggestions.hidden = true;
+    suggestions.replaceChildren();
+    input.removeAttribute("aria-activedescendant");
+  }
+
+  function currentHandle() {
+    const pos = input.selectionStart;
+    if (input.selectionEnd !== pos) return null;
+    const match = input.value.slice(0, pos).match(/(?:^|[^\p{L}\p{N}_@])@([a-zA-Z0-9_]{0,24})$/u);
+    if (!match) return null;
+    const suffix = input.value.slice(pos).match(/^[a-zA-Z0-9_]*/)[0];
+    return {start:pos - match[1].length - 1, end:pos + suffix.length, prefix:match[1].toLowerCase()};
+  }
+
+  function mention(name) {
+    if (!viewer || pending) return;
+    members.open = false;
+    hideSuggestions();
+    const token = currentHandle();
+    const start = token?.start ?? input.selectionEnd;
+    const end = token?.end ?? start;
+    const left = input.value.slice(0, start), right = input.value.slice(end);
+    const insert = (/[\p{L}\p{N}_@]$/u.test(left) ? " " : "") + "@" + name + (/^\s/.test(right) ? "" : " ");
+    input.focus();
+    if ((left + right).match(/@\w+/g)?.length >= 4) {
+      error.textContent = "Use up to four mentions per message.";
+      return;
+    }
+    if (left.length + insert.length + right.length > input.maxLength) {
+      error.textContent = "Shorten your message to add this mention.";
+      return;
+    }
+    input.setRangeText(insert, start, end, "end");
+    if (/^\s/.test(right)) input.setSelectionRange(start + insert.length + 1, start + insert.length + 1);
+    error.textContent = "";
+  }
+
+  function selectOption(index) {
+    const choices = suggestions.children;
+    activeOption = (index + choices.length) % choices.length;
+    for (let i = 0; i < choices.length; i++) choices[i].setAttribute("aria-selected", String(i === activeOption));
+    input.setAttribute("aria-activedescendant", choices[activeOption].id);
+    choices[activeOption].scrollIntoView({block:"nearest"});
+  }
+
+  function validSuggestion() {
+    const token = currentHandle();
+    return token && suggestionToken && token.start === suggestionToken.start &&
+      token.end === suggestionToken.end && token.prefix === suggestionToken.prefix;
+  }
+
+  function suggest(preferred = null) {
+    hideSuggestions();
+    const token = currentHandle();
+    if (!token || !viewer || pending) return;
+    const names = handles.filter(name => name.startsWith(token.prefix)).slice(0, 6);
+    if (!names.length) return;
+    suggestionToken = token;
+    names.forEach((name, index) => {
+      const option = action("@" + name, () => {
+        if (validSuggestion()) mention(name);
+        else hideSuggestions();
+      }, "talk-option");
+      option.setAttribute("role", "option");
+      option.id = "talk-option-" + index;
+      option.tabIndex = -1;
+      option.onmousedown = e => e.preventDefault();
+      suggestions.append(option);
+    });
+    suggestions.hidden = false;
+    selectOption(Math.max(0, names.indexOf(preferred)));
+  }
+  input.addEventListener("input", e => e.isComposing ? hideSuggestions() : suggest());
+  input.addEventListener("click", () => suggest());
+  input.addEventListener("blur", hideSuggestions);
+  input.addEventListener("keyup", e => {
+    if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) suggest();
+  });
 
   function filter() {
     const key = query.value.trim().toLowerCase();
     let n = 0;
     for (const row of feed.querySelectorAll(".talk-row")) {
       const msg = history.get(Number(row.dataset.id));
-      row.hidden = !!key && !("@" + msg.username + " " + msg.text).toLowerCase().includes(key);
+      row.hidden = !!key && !!msg && !("@" + msg.username + " " + msg.text).toLowerCase().includes(key);
       if (!row.hidden) n++;
     }
     matches.textContent = key ? n + " found" : "";
@@ -142,7 +332,8 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
   function access() {
     composer.hidden = !viewer;
     hint.hidden = !!viewer;
-    post.disabled = input.disabled = pending;
+    post.disabled = pending || missingReply;
+    input.disabled = pending;
     reload.disabled = older.disabled = pending || loading;
     admin.hidden = !moderate || !founder(viewer);
     account.textContent = viewer ? "@" + viewer.username : accountLabel;
@@ -151,14 +342,22 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
 
   function reply(message) {
     replyTo = message;
+    missingReply = false;
+    post.disabled = pending;
     quote.hidden = !message;
     quote.replaceChildren();
-    if (message) quote.append(entry("span", "Replying to " + excerpt(message)), action("Cancel", () => reply(null)));
+    if (message) quote.append(entry("span", "Replying to " + excerpt(message)), action("Cancel", () => {
+      reply(null);
+      input.focus();
+    }));
   }
 
   function identify(user) {
     const next = validUser(user) ? user : null;
     if (viewer?.username !== next?.username || founder(viewer) !== founder(next)) {
+      closePicker();
+      hideSuggestions();
+      handles = [];
       viewer = next;
       history.clear();
       nextBefore = null;
@@ -178,6 +377,8 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
 
   async function submit(payload, moderation = false) {
     if (pending || !viewer) return;
+    closePicker();
+    hideSuggestions();
     const current = ++revision;
     pending = true;
     loading = false;
@@ -193,7 +394,11 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
         browsing = false;
         history.clear();
         last = "";
-        if (!findBar.hidden) find.click();
+        if (!findBar.hidden) {
+          query.value = "";
+          findBar.hidden = true;
+          find.setAttribute("aria-expanded", "false");
+        }
         input.value = "";
         reply(null);
       }
@@ -212,10 +417,38 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
   composer.addEventListener("submit", e => {
     e.preventDefault();
     const text = input.value.trim();
-    if (text && !composer.hidden) submit(replyTo ? {text, replyTo:replyTo.id} : {text});
+    if (text && !composer.hidden && !missingReply) submit(replyTo ? {text, replyTo:replyTo.id} : {text});
   });
   input.addEventListener("keydown", e => {
-    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    if (e.isComposing) return;
+    // Holding Enter to accept an autocomplete suggestion must not send a post.
+    if (e.key === "Enter" && e.repeat && !e.shiftKey) {
+      e.preventDefault();
+      return;
+    }
+    if (!suggestions.hidden && !e.shiftKey) {
+      if (!validSuggestion()) {
+        hideSuggestions();
+        if (e.key === "Enter") e.preventDefault();
+        return;
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        selectOption(activeOption + (e.key === "ArrowDown" ? 1 : -1));
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        suggestions.children[activeOption].click();
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        hideSuggestions();
+        return;
+      }
+    }
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       post.click();
     }
@@ -225,7 +458,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     const row = entry("li", "", "talk-row");
     row.dataset.id = message.id;
     row.classList.toggle("talk-mine", message.username === viewer?.username);
-    const header = author(message, portrait);
+    const header = author(message, portrait, viewer && mention);
     header.classList.add("post-author");
     const date = new Date(message.createdAt);
     const stamp = entry("time", date.toLocaleString(undefined, {dateStyle:"medium", timeStyle:"short"}), "talk-caption");
@@ -235,30 +468,53 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     row.append(header);
     if (message.replyTo) {
       const original = history.get(message.replyTo);
-      row.append(entry("div", original ? excerpt(original) : "Earlier message unavailable", "talk-excerpt"));
+      if (original) {
+        const jump = action(excerpt(original), () => {
+          if (!findBar.hidden && query.value) {
+            query.value = "";
+            filter();
+          }
+          const target = feed.querySelector('.talk-row[data-id="' + original.id + '"]');
+          if (!target) return;
+          target.tabIndex = -1;
+          target.focus({preventScroll:true});
+          target.scrollIntoView({block:"center"});
+        }, "talk-excerpt");
+        jump.title = "Go to original message";
+        row.append(jump);
+      } else row.append(entry("div", "Earlier message unavailable", "talk-excerpt"));
     }
-    const body = entry("p", message.text.slice(0, 1000));
-    body.dir = "auto";
-    row.append(body);
+    row.append(messageBody(message, viewer));
     const tools = entry("div", "", "talk-actions");
     if (Number.isSafeInteger(message.id)) {
       const id = message.id;
-      if (!composer.hidden) {
-        tools.append(action("Reply", () => {
+      if (viewer) {
+        const react = tool("Add reaction",
+          "M21 12a9 9 0 1 1-9-9m4 2h6m-3-3v6M9 10h.1M15 10h.1M8.5 14a4 4 0 0 0 7 0",
+          () => togglePicker(id, react));
+        react.setAttribute("aria-expanded", "false");
+        react.classList.add("talk-add-reaction");
+        const tag = tool("Mention @" + message.username,
+          "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm0-4v6a2.5 2.5 0 0 0 5 0v-2a9 9 0 1 0-5 8",
+          () => mention(message.username));
+        tools.append(react, tag, tool("Reply", "M10 5 3 11l7 6v-4c6 0 9 2 11 6-1-8-4-10-11-10Z", () => {
+          if (pending) return;
           reply(message);
           input.focus();
-        }));
+        }, "Reply"));
       }
+      const counts = entry("div", "", "talk-reactions");
       for (const symbol of emoji) {
         const n = message.reactions?.[symbol];
-        const display = Number.isSafeInteger(n) && n > 0 ? " " + n : "";
+        if (!Number.isSafeInteger(n) || n <= 0) continue;
+        const display = symbol + " " + n;
         if (viewer) {
-          const b = action(symbol + display, () => submit({id, emoji:symbol}));
+          const b = action(display, () => submit({id, emoji:symbol}), "talk-button talk-reacted");
           b.title = "Toggle " + symbol + " reaction";
-          if (display) b.classList.add("talk-reacted");
-          tools.append(b);
-        } else if (display) tools.append(entry("span", symbol + display, "talk-caption"));
+          counts.append(b);
+        } else counts.append(entry("span", display, "talk-caption"));
       }
+      if (counts.childElementCount) row.append(counts);
       if (founder(viewer) && moderate) {
         for (const op of [message.pinned ? "Unpin" : "Pin", "Remove"]) {
           tools.append(action(op, () => {
@@ -269,7 +525,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
         }
       }
     }
-    if (tools.childElementCount) row.append(tools);
+    if (tools.childElementCount) header.append(tools);
     return row;
   }
 
@@ -286,6 +542,14 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     // the older pages the reader has explicitly loaded.
     const cursor = Number.isSafeInteger(data.nextBefore) && data.nextBefore > 0 ? data.nextBefore : null;
     const firstPage = !last;
+    // A page boundary alone is not evidence of deletion. Block a stale
+    // reply only when the refreshed page actually covers its target.
+    if (replyTo && !before && (!cursor || replyTo.id >= cursor) &&
+        !page.some(post => post.id === replyTo.id) && pinned?.id !== replyTo.id) {
+      missingReply = true;
+      post.disabled = true;
+      quote.firstChild.textContent = "Original no longer available. Cancel the reply or choose another post.";
+    }
     if (!before) latestCursor = cursor;
     if (!before && !browsing) {
       for (const [id, msg] of history) {
@@ -312,6 +576,14 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     const oldTop = feed.scrollTop, oldHeight = feed.scrollHeight;
     pin.hidden = !pinned;
     pin.textContent = pinned ? "Pinned · " + excerpt(pinned) : "";
+    const openId = picker?.id;
+    const focused = document.activeElement;
+    const focusRow = feed.contains(focused) && focused.closest(".talk-row");
+    const focusIndex = picker ? Array.from(picker.panel.children).indexOf(focused) : -1;
+    const preferred = suggestions.children[activeOption]?.textContent.slice(1);
+    closePicker();
+    handles = Array.from(new Set([...people, ...batch.slice().reverse()].map(user => user.username)))
+      .filter(name => name !== "everyone" && name !== "here");
     const rows = batch.map(renderRow);
     if (!rows.length) {
       const empty = entry("li", "", "talk-empty");
@@ -327,8 +599,18 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     feed.replaceChildren(...rows);
     filter();
     feed.scrollTop = before ? oldTop + feed.scrollHeight - oldHeight : nearEnd ? feed.scrollHeight : oldTop;
+    if (openId && root.getClientRects().length) {
+      const trigger = feed.querySelector('.talk-row:not([hidden])[data-id="' + openId + '"] .talk-add-reaction');
+      if (trigger) togglePicker(openId, trigger, focusIndex);
+    } else if (focusRow && focused.matches("button")) {
+      const controls = feed.querySelectorAll('.talk-row:not([hidden])[data-id="' + focusRow.dataset.id + '"] button');
+      const same = Array.from(controls).find(b => b.className === focused.className &&
+        b.getAttribute("aria-label") === focused.getAttribute("aria-label") && b.textContent === focused.textContent);
+      same?.focus({preventScroll:true});
+    }
+    if (preferred && document.activeElement === input) suggest(preferred);
     count.textContent = "Members · " + people.length;
-    list.replaceChildren(...people.map(p => author(p, portrait)));
+    list.replaceChildren(...people.map(p => author(p, portrait, viewer && mention)));
     if (!people.length) list.append(entry("div", "No recent members", "talk-caption"));
     last = signature;
   }

@@ -1,6 +1,8 @@
-# QUBIQOIN Wallet 1.2.9
+# QUBIQOIN Wallet 1.2.10
 
-[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.9) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
+[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.10) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
+
+The Windows wallet and [Talks on the web](https://qubiqoin.com/talks/) now share compact reactions, quoted replies and username suggestions. Android and Chrome remain at 1.2.9. Read the [announcement](https://qubiqoin.com/news/#release-1210) or [see the changes](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/releases/1.2.10.md).
 
 ## Update an existing wallet
 
@@ -38,7 +40,7 @@ On Windows and Android, **Available to spend** includes change the wallet can sa
 
 ## Choose a QBQ network fee
 
-On Windows, Android and Chrome 1.2.9, choose a rate for an ordinary QBQ payment and check the final fee, total and change before signing. The Windows **Advanced fee limit** of 1 QBQ is a ceiling. The fee below it depends on signed size and your rate.
+Windows 1.2.10, Android 1.2.9 and Chrome 1.2.9 offer three rates for ordinary QBQ payments. Check the final fee, total and change before signing. The Windows **Advanced fee limit** of 1 QBQ is a ceiling. The fee below it depends on signed size and your rate.
 
 | Wallet choice | Qubits per 1,000 bytes | Fee for one 37,244-byte payment | When available |
 | --- | ---: | ---: | --- |
@@ -50,11 +52,11 @@ For example, sending 0.0004 QBQ with one input and change at Economy costs 38 qu
 
 Economy and Standard require upgraded relays and miners with space. A node may accept a payment that another node declines. If your choice becomes unavailable, wait or review a different rate. Windows calls the legacy minimum **Minimum** on older nodes. **Priority** on Windows requires a better estimated block position. Check the extra charge. No fee can guarantee a confirmation time.
 
-Use **Q-Split** on Windows or Android for up to 1,000 distinct recipients in one public transaction. Read the [fee guide](https://github.com/qubiqoin/qubiqoin/blob/v1.2.9/docs/q-express.md) for examples and batch savings.
+Use **Q-Split** on Windows or Android for up to 1,000 distinct recipients in one public transaction. Read the [fee guide](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/q-express.md) for examples and batch savings.
 
 ## Checking a receipt
 
-The experimental [pre-signed channels](https://github.com/qubiqoin/qubiqoin/blob/v1.2.9/docs/spec/fast-vouchers.md) require deposits confirmed in advance. They are available only in private tests. An incoming Mainnet payment remains pending until a block includes it.
+The experimental [pre-signed channels](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/spec/fast-vouchers.md) require deposits confirmed in advance. They are available only in private tests. An incoming Mainnet payment remains pending until a block includes it.
 
 On Windows, **Pending incoming** appears only for live matches and clears automatically. **Receive** shows whether the node is delivering live events or the wallet is checking periodically. A transfer can confirm before your node ever reports it as pending. An empty pending list alone tells you nothing about previous receipts. Check the transaction ID, destination, amount and confirmations in **History**. On mainnet, copy the explorer link or open the transaction in your browser. Only opening the link contacts the explorer. Your browser may record the visit and other apps may read the clipboard. The theme switch is at the top right.
 
@@ -92,7 +94,7 @@ The QR contains a Bitcoin payment URI for the displayed address. Check the decod
 - Open **Activity → Mine** to copy a public link or withdraw your interest. Either participant can cancel a match before expiry. If a response is lost, retry the same event while it is valid or check Activity before starting again.
 - Anyone can save public terms, IDs and signatures and link requests by the same ID. The relay retains records for 24 hours after expiry. Never include recovery words or passwords in a message.
 
-A request cannot lock or transfer money. **Do not pay a matching party.** No Mainnet settlement or refund is created by matching. Neither an advertised price nor a match counts as a completed trade. [Verification, privacy and risks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.9/docs/public-market.md).
+A request cannot lock or transfer money. **Do not pay a matching party.** No Mainnet settlement or refund is created by matching. Neither an advertised price nor a match counts as a completed trade. [Verification, privacy and risks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/public-market.md).
 
 ## Windows Exchange on test networks
 
@@ -118,6 +120,10 @@ Follow the [step-by-step contract lab](spec/echange-protocol.md). It sets up a s
 Use the [Chrome wallet page](https://qubiqoin.org/chrome/) and verify the separate ZIP checksum. Open `chrome://extensions` and enable Developer mode. Choose **Load unpacked** and select the extracted extension directory containing `manifest.json`. Create a separate QBQ wallet or restore a supported phrase in the verified extension. Back up all 24 word-number pairs offline before funding. The extension signs locally and uses the public API. Only the first receiving address is supported. Use the desktop to recover other addresses. You can also watch a public address or name. This sends that lookup to the public API. For a private local view, choose **Chrome → Create pairing code** on the desktop and use **Link** in the extension within 90 seconds. The local tab has read access for 15 minutes. Revoke it on the desktop or lock the wallet. See the [Chrome guide](https://qubiqoin.org/chrome/).
 
 [Talks](https://qubiqoin.com/talks/) opens one full-screen public conversation. Anyone can read it. Sign in to post, reply or react. Register with a separate, unique password. Generate a one-use linking code on the site and enter it under **Talks** in the desktop wallet within three minutes. The code is separate from Chrome pairing. Use **Disconnect** and sign out on the site. Never share recovery words, private tickets, login codes or wallet credentials in a post.
+
+On the website or in Windows 1.2.10, choose **Add reaction** on a message to see the emoji. Only reactions in use appear with counts. Select yours again to remove it.
+
+Choose **Reply** to quote a post or **Cancel** to remove the quote. To include someone, select **Mention @username**, select the author's name or type a prefix such as `@al` and choose from authors in the loaded conversation. A quoted reply can include a mention. Talks highlights names in public messages. A mention does not guarantee a notification. See the [Talks guide](https://qubiqoin.org/docs/visual-guides/talks/).
 
 Authorized operators can open [Talks moderation](https://qubiqoin.com/talks/#moderation) with their moderator account and second factor. The page address alone grants no access.
 
