@@ -125,6 +125,9 @@ pub struct Args {
     /// lowest fee rate is dropped first
     #[arg(long, default_value_t = (crate::mempool::MAX_POOL_BYTES >> 20) as u64, env = "QUBIQOIN_MAX_MEMPOOL")]
     pub max_mempool: u64,
+    /// Disable adaptive relay pricing and require the legacy minimum for all payments
+    #[arg(long)]
+    pub legacy_fees: bool,
     #[command(subcommand)]
     pub command: Option<Command>,
 }
@@ -192,6 +195,8 @@ pub fn config(a: &Args) -> Result<NodeConfig, ArgError> {
     }
     let mut cfg = NodeConfig::new(network);
     cfg.options.policy.max_pool_bytes = (a.max_mempool << 20) as usize;
+    cfg.options.policy.adaptive =
+        !a.legacy_fees && matches!(network, Network::Mainnet | Network::Devnet);
     cfg.data_dir = Some(
         a.data_dir
             .clone()
@@ -464,6 +469,20 @@ mod tests {
                 config(&a),
                 Err(ArgError::Refused(StartError::NotLaunched(_)))
             ));
+        }
+    }
+
+    #[test]
+    fn adaptive_fees_are_a_cli_default_with_a_legacy_opt_out() {
+        for network in ["mainnet", "devnet"] {
+            let normal = config(&args(&["--network", network])).unwrap();
+            let legacy = config(&args(&["--network", network, "--legacy-fees"])).unwrap();
+            assert!(normal.options.policy.adaptive);
+            assert!(!legacy.options.policy.adaptive);
+            for cfg in [normal, legacy] {
+                assert_eq!(cfg.options.policy.min_relay_fee_per_kb, 1_000);
+                assert_eq!(cfg.options.policy.dust_threshold, 37_156);
+            }
         }
     }
 

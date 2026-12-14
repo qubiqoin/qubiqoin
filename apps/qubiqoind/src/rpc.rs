@@ -322,7 +322,7 @@ pub const METHODS: &[(&str, &str)] = &[
     ),
     (
         "getmempoolinfo",
-        "getmempoolinfo\nloaded, size, bytes, usage, total_fee, maxmempool, mempoolminfee, minrelaytxfee.",
+        "getmempoolinfo\nloaded, size, bytes, usage, total_fee, maxmempool, mempoolminfee, minrelaytxfee. When enabled, adaptive contains PAY rates in integer qubits per 1000 bytes and queue capacity in bytes.",
     ),
     (
         "getrawmempool",
@@ -723,12 +723,9 @@ async fn call(n: &Arc<Node>, method: &str, params: &[Value]) -> Rr {
         }
         "getmempoolinfo" => {
             let mp = n.mempool.lock();
-            let total_fee = mp
-                .by_rate()
-                .iter()
-                .fold(0u64, |a, e| a.saturating_add(e.fee));
+            let total_fee = mp.total_fee();
             let min = mp.policy().min_relay_fee_per_kb;
-            obj! {
+            let mut info = obj! {
                 "loaded" => true,
                 "size" => mp.len(),
                 "bytes" => mp.bytes(),
@@ -740,7 +737,14 @@ async fn call(n: &Arc<Node>, method: &str, params: &[Value]) -> Rr {
                 "incrementalrelayfee" => Rv::Amount(min),
                 "unbroadcastcount" => 0u64,
                 "fullrbf" => true,
+            };
+            if mp.adaptive().is_some()
+                && let Rv::Obj(fields) = &mut info
+            {
+                let quote = crate::rest::fee_quote(&mp);
+                fields.push(("adaptive".into(), Rv::from_value(&quote["adaptive"])));
             }
+            info
         }
         "getrawmempool" => {
             let verbose = p.verbosity(0, 0)? != 0;

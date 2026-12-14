@@ -72,10 +72,23 @@ fn the_binary_refuses_private_peers_outside_devnet() {
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
 }
 
-#[test]
-fn stop_on_stdin_shuts_the_node_down_cleanly() {
+#[tokio::test]
+async fn stop_on_stdin_shuts_the_node_down_cleanly() {
+    check_running_node(false).await;
+}
+
+#[tokio::test]
+async fn legacy_fees_preserve_the_old_cli_quote() {
+    check_running_node(true).await;
+}
+
+async fn check_running_node(legacy: bool) {
     let dir = tempfile::tempdir().unwrap();
-    let mut child = bin()
+    let mut command = bin();
+    if legacy {
+        command.arg("--legacy-fees");
+    }
+    let mut child = command
         .args([
             "--network",
             "devnet",
@@ -106,6 +119,26 @@ fn stop_on_stdin_shuts_the_node_down_cleanly() {
         "{ready}"
     );
     assert!(ready.contains(" p2p=127.0.0.1:"), "{ready}");
+
+    // The binary opts in by default. A user can still run the original
+    // policy, with no adaptive object in an otherwise identical response.
+    let api = ready
+        .split_whitespace()
+        .find_map(|x| x.strip_prefix("api="))
+        .unwrap()
+        .parse()
+        .unwrap();
+    let r = crate::common::http(api, "GET", "/v1/fee", None, &[]).await;
+    assert_eq!(r.status, 200);
+    let quote = r.json();
+    assert_eq!(quote["min_relay"], 1_000);
+    assert_eq!(quote["dust_threshold"], 37_156);
+    if legacy {
+        assert!(quote.get("adaptive").is_none());
+    } else {
+        assert_eq!(quote["adaptive"]["min_relay"], 1);
+        assert_eq!(quote["adaptive"]["tier"], "economy");
+    }
 
     // Other lines are not commands.
     stdin.write_all(b"status\nSTOP\n\n").unwrap();

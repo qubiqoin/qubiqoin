@@ -4,6 +4,7 @@
 //! One test binary, so the signed transaction fixtures (about two seconds
 //! per signature pair) are made once.
 
+mod adaptive;
 mod api;
 mod cli;
 mod common;

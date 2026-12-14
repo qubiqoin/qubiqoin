@@ -14,7 +14,9 @@
 use crate::api::{ApiError, R};
 use crate::cache::Cache;
 use crate::chain::{ArchiveResult, BlockInfo, ChainStore, StoreMode, TxLocation};
-use crate::mempool::TxReject;
+use crate::mempool::{
+    ECONOMY_RATE, FRAME_BYTES, MIN_RELAY_FEE_PER_KB, Mempool, STANDARD_RATE, TxReject,
+};
 use crate::mining::MiningError;
 use crate::node::{Node, TxOrigin, USER_AGENT};
 use axum::Json;
@@ -1009,21 +1011,58 @@ pub async fn mempool(State(n): S) -> Json<Value> {
     Json(json!({"count": mp.len(), "bytes": mp.bytes(), "txs": txs}))
 }
 
-/// Fee suggestions in qubit per 1,000 bytes: mined within about 1, 6 and
-/// 1,440 blocks given the current backlog. Fees are a market; these are
-/// only estimates.
-pub async fn fee(State(n): S) -> Json<Value> {
-    let room = Node::template_tx_room();
-    let mp = n.mempool.lock();
-    Json(json!({
+/// Legacy callers and non-PAY transactions always need a compatible quote.
+/// Adaptive clients opt into the separate, size-dependent quote. Reading
+/// both under the same lock gives a single consistent snapshot.
+pub(crate) fn fee_quote(mp: &Mempool) -> Value {
+    let [next, six, day] = mp.legacy_estimates([1, 6, 1440], Node::template_tx_room());
+    let mut quote = json!({
         "min_relay": mp.policy().min_relay_fee_per_kb,
-        "estimates": {
-            "next": mp.fee_per_kb_within(1, room),
-            "six": mp.fee_per_kb_within(6, room),
-            "day": mp.fee_per_kb_within(1440, room),
-        },
+        "estimates": {"next": next, "six": six, "day": day},
         "dust_threshold": mp.policy().dust_threshold,
-    }))
+    });
+    if let Some(window) = mp.adaptive() {
+        let min = window.min_relay();
+        let tier = match min {
+            ECONOMY_RATE => "economy",
+            STANDARD_RATE => "standard",
+            _ => "legacy",
+        };
+        // A discount implies the whole queue plus an ordinary payment
+        // fits in the next template. Under pressure keep the legacy curve.
+        let estimates = if min < MIN_RELAY_FEE_PER_KB {
+            json!({"next": min, "six": min, "day": min})
+        } else {
+            quote["estimates"].clone()
+        };
+        quote["adaptive"] = json!({
+            "version": 1,
+            "tier": tier,
+            "min_relay": min,
+            "estimates": estimates,
+            "economy": ECONOMY_RATE,
+            "standard": STANDARD_RATE,
+            "legacy": MIN_RELAY_FEE_PER_KB,
+            "incremental": MIN_RELAY_FEE_PER_KB,
+            "used_bytes": window.used_bytes,
+            "economy_limit_bytes": window.economy_limit_bytes(),
+            "standard_limit_bytes": window.standard_limit_bytes,
+            "frame_bytes": FRAME_BYTES,
+        });
+    }
+    quote
+}
+
+/// Rates in qubits per 1,000 bytes. A new admission can change a tier
+/// immediately, so an adaptive quote must never be cached by a proxy.
+pub async fn fee(State(n): S) -> (Extension<Cache>, Json<Value>) {
+    let quote = fee_quote(&n.mempool.lock());
+    let cache = if quote.get("adaptive").is_some() {
+        Cache::NoStore
+    } else {
+        Cache::of_path("/v1/fee")
+    };
+    (Extension(cache), Json(quote))
 }
 
 fn filter_json(n: &Node, hash: &Hash32) -> R<Option<Value>> {

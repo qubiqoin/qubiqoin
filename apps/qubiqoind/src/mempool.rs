@@ -18,14 +18,22 @@ use qubiqoin_core::{CoreError, Hash32, OutPoint, Transaction};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-/// Minimum relay fee: qubit per 1,000 bytes of transaction.
+/// Legacy minimum and replacement increment in qubits per 1,000 bytes.
 pub const MIN_RELAY_FEE_PER_KB: u64 = 1_000;
+pub const ECONOMY_RATE: u64 = 1;
+pub const STANDARD_RATE: u64 = 10;
+/// Q-Split can pay 1,000 destinations and return change.
+const MAX_ADAPTIVE_OUTPUTS: usize = 1_001;
+/// Block encoding prefixes each transaction with a u32 length.
+pub(crate) const FRAME_BYTES: usize = 4;
 /// Bytes one single-signer input adds to a transaction: the outpoint (36),
 /// the witness header (2 + 37-byte policy + branch + preimage flag + count)
 /// and one authorization (37,078).
 pub const SINGLE_SIGNER_INPUT_BYTES: u64 = 36 + 2 + 37 + 3 + 37_078;
-/// A PAY output below this value is dust: less than what spending it costs
-/// at the minimum relay fee.
+/// Version, two counts, one single-owner input and one PAY output.
+const MIN_PAY_BYTES: usize = 6 + SINGLE_SIGNER_INPUT_BYTES as usize + 41;
+/// Dust stays at the legacy cost of spending a single-owner PAY output,
+/// even while the queue is empty.
 pub const DUST_THRESHOLD: u64 = SINGLE_SIGNER_INPUT_BYTES * MIN_RELAY_FEE_PER_KB / 1_000;
 /// Bytes of transactions the pool holds at most, unless `--max-mempool`
 /// says otherwise: about 28,000 ordinary transactions, four hours of full
@@ -43,6 +51,8 @@ pub const MAX_REPLACED: usize = 100;
 /// The policy numbers, so tests can run with small ones.
 #[derive(Clone, Debug)]
 pub struct Policy {
+    /// The CLI enables this on mainnet and devnet. Embedded nodes opt in.
+    pub adaptive: bool,
     pub min_relay_fee_per_kb: u64,
     pub dust_threshold: u64,
     pub max_pool_bytes: usize,
@@ -54,6 +64,7 @@ pub struct Policy {
 impl Default for Policy {
     fn default() -> Self {
         Self {
+            adaptive: false,
             min_relay_fee_per_kb: MIN_RELAY_FEE_PER_KB,
             dust_threshold: DUST_THRESHOLD,
             max_pool_bytes: MAX_POOL_BYTES,
@@ -65,11 +76,69 @@ impl Default for Policy {
 }
 
 impl Policy {
-    /// The least fee a transaction of `size` bytes must pay to be relayed.
+    /// The legacy relay fee and minimum replacement increment. The live pool
+    /// can quote a lower floor for new payments while there is room.
     pub fn min_fee(&self, size: usize) -> u64 {
-        let v = (size as u128 * self.min_relay_fee_per_kb as u128).div_ceil(1_000);
-        u64::try_from(v).unwrap_or(u64::MAX)
+        fee_at(size, self.min_relay_fee_per_kb)
     }
+}
+
+fn fee_at(size: usize, rate: u64) -> u64 {
+    let v = (size as u128 * rate as u128).div_ceil(1_000);
+    u64::try_from(v).unwrap_or(u64::MAX)
+}
+
+/// All queued transactions count, including the ones paying legacy rates.
+/// Reserve the same space for shares and transaction framing as the miner.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Adaptive {
+    pub used_bytes: usize,
+    pub standard_limit_bytes: usize,
+}
+
+impl Adaptive {
+    pub fn economy_limit_bytes(self) -> usize {
+        self.standard_limit_bytes / 2
+    }
+
+    pub fn rate_for(self, size: usize) -> u64 {
+        let projected = self
+            .used_bytes
+            .saturating_add(size)
+            .saturating_add(FRAME_BYTES);
+        if projected <= self.economy_limit_bytes() {
+            ECONOMY_RATE
+        } else if projected <= self.standard_limit_bytes {
+            STANDARD_RATE
+        } else {
+            MIN_RELAY_FEE_PER_KB
+        }
+    }
+
+    /// The advertised floor is for the smallest ordinary payment. Clients
+    /// with a larger transaction must check the projected size themselves.
+    pub fn min_relay(self) -> u64 {
+        self.rate_for(MIN_PAY_BYTES)
+    }
+}
+
+/// Only called after consensus has checked the canonical policy, branch,
+/// key indices and commitments for every input. A PAY destination is opaque
+/// until spent. Name operations, DATA, nonstandard signatures and complex
+/// input policies continue to pay the legacy fee.
+fn ordinary_payment(tx: &Transaction, fx: &TxEffects) -> bool {
+    use qubiqoin_core::policy::Policy as SpendPolicy;
+    use qubiqoin_core::sighash::SighashFlag;
+    tx.outputs.len() <= MAX_ADAPTIVE_OUTPUTS
+        && tx.outputs.iter().all(|o| matches!(o, TxOut::Pay { .. }))
+        && fx
+            .spent
+            .iter()
+            .all(|(_, u)| matches!(u.output, TxOut::Pay { .. }))
+        && tx.witnesses.iter().all(|w| {
+            matches!(w.auths.as_slice(), [a] if a.flag() == Some(SighashFlag::All)
+                && SpendPolicy::single(a.key_id()).is_ok_and(|p| p.encode() == w.policy))
+        })
 }
 
 /// Why a transaction was not added to the pool.
@@ -211,6 +280,24 @@ impl Mempool {
     pub fn bytes(&self) -> usize {
         self.bytes
     }
+    pub(crate) fn total_fee(&self) -> u64 {
+        self.txs.values().fold(0u64, |a, e| a.saturating_add(e.fee))
+    }
+    fn framed_bytes(&self) -> usize {
+        self.bytes
+            .saturating_add(self.len().saturating_mul(FRAME_BYTES))
+    }
+    pub(crate) fn adaptive(&self) -> Option<Adaptive> {
+        // Custom library policies keep their own relay and dust rules.
+        (self.policy.adaptive
+            && self.policy.min_relay_fee_per_kb == MIN_RELAY_FEE_PER_KB
+            && self.policy.dust_threshold == DUST_THRESHOLD)
+            .then(|| Adaptive {
+                used_bytes: self.framed_bytes(),
+                standard_limit_bytes: crate::node::Node::template_tx_room()
+                    .min(self.policy.max_pool_bytes),
+            })
+    }
     /// The pool transaction that spends `outpoint`.
     pub fn spender(&self, outpoint: &OutPoint) -> Option<Hash32> {
         self.spent.get(outpoint).copied()
@@ -283,6 +370,15 @@ impl Mempool {
     /// conflicts and replacement, and validity for the next block on top of
     /// its unconfirmed ancestors. The pool is not changed.
     pub fn check(&self, chain: &dyn ChainStore, tx: &Transaction) -> Result<Admission, TxReject> {
+        self.check_with_capacity(chain, tx, self.adaptive())
+    }
+
+    fn check_with_capacity(
+        &self,
+        chain: &dyn ChainStore,
+        tx: &Transaction,
+        capacity: Option<Adaptive>,
+    ) -> Result<Admission, TxReject> {
         let ids = tx.ids();
         if self.txs.contains_key(&ids.txid) {
             return Err(TxReject::rule(
@@ -374,8 +470,26 @@ impl Mempool {
             Err(CoreError::Storage(e)) => return Err(TxReject::Internal(e)),
             Err(e) => return Err(TxReject::rule("consensus", e.to_string())),
         };
-        let fx = pending.effects_unverified().clone();
-        let min = self.policy.min_fee(fx.size);
+        let fx = pending.effects_unverified();
+        let increment = self.policy.min_fee(fx.size);
+        let mut min = increment;
+        if fx.fee < increment
+            && let Some(window) = capacity
+        {
+            if !ordinary_payment(tx, fx) {
+                return Err(TxReject::rule(
+                    "fee_too_low",
+                    format!(
+                        "this transaction needs the legacy fee of {increment} qubit. Lower rates require single-owner PAY inputs signed ALL and at most {MAX_ADAPTIVE_OUTPUTS} PAY outputs"
+                    ),
+                ));
+            }
+            // Even a previously admitted discounted entry cannot evict
+            // another transaction to get back in after a reorganization.
+            if self.bytes.saturating_add(fx.size) <= self.policy.max_pool_bytes {
+                min = fee_at(fx.size, window.rate_for(fx.size));
+            }
+        }
         if fx.fee < min {
             return Err(TxReject::rule(
                 "fee_too_low",
@@ -437,12 +551,14 @@ impl Mempool {
                 .iter()
                 .filter_map(|r| self.txs.get(r))
                 .fold(0u64, |a, e| a.saturating_add(e.fee));
-            if fx.fee < replaced_fees.saturating_add(min) {
+            // A cheap initial admission never discounts a conflict. Even
+            // the first replacement must pay the full legacy increment.
+            if fx.fee < replaced_fees.saturating_add(increment) {
                 return Err(TxReject::rule(
                     "replacement_fee",
                     format!(
-                        "a replacement must pay at least {} qubit: the {replaced_fees} qubit of what it replaces plus the minimum relay fee for its own size",
-                        replaced_fees.saturating_add(min)
+                        "a replacement must pay at least {} qubit: the {replaced_fees} qubit of what it replaces plus the incremental relay fee for its own size",
+                        replaced_fees.saturating_add(increment)
                     ),
                 ));
             }
@@ -452,7 +568,7 @@ impl Mempool {
             wtxid: fx.wtxid,
             size: fx.size,
             fee: fx.fee,
-            effects: fx,
+            effects: fx.clone(),
             pending,
             replaces,
             parents,
@@ -587,19 +703,47 @@ impl Mempool {
         returned: Vec<Transaction>,
         now: u64,
     ) -> (usize, usize) {
+        // Reserve the previous pool's space before considering disconnected
+        // transactions. Otherwise a reorg could displace admitted payments
+        // or add a fresh block of cheap transactions on each rebuild.
+        let reserved = self.framed_bytes();
         let mut old: Vec<Entry> = std::mem::take(&mut self.txs).into_values().collect();
         old.sort_by_key(|e| e.seq);
-        self.spent.clear();
+        let reserved_inputs = if !returned.is_empty() && self.adaptive().is_some() {
+            std::mem::take(&mut self.spent)
+        } else {
+            self.spent.clear();
+            HashMap::new()
+        };
         self.names.clear();
         self.bytes = 0;
         self.revision += 1;
         let mut dropped = 0;
         let candidates = returned
             .into_iter()
-            .map(|t| (Arc::new(t), now))
-            .chain(old.into_iter().map(|e| (e.tx, e.added)));
-        for (tx, added) in candidates {
-            let ok = match self.check(chain, &tx) {
+            .map(|t| (Arc::new(t), now, false))
+            .chain(old.into_iter().map(|e| (e.tx, e.added, true)));
+        for (tx, added, retained) in candidates {
+            let capacity = self.adaptive().map(|mut window| {
+                // An exact entry from our own verified pool keeps its
+                // admission price. All non-price checks still run again.
+                window.used_bytes = if retained {
+                    0
+                } else {
+                    window.used_bytes.saturating_add(reserved)
+                };
+                window
+            });
+            let ok = match self.check_with_capacity(chain, &tx, capacity) {
+                // Replaying a disconnected low-fee double spend first
+                // would let it bypass the usual replacement increment.
+                Ok(adm)
+                    if !retained
+                        && adm.fee < self.policy.min_fee(adm.size)
+                        && tx.inputs.iter().any(|i| reserved_inputs.contains_key(i)) =>
+                {
+                    false
+                }
                 Ok(adm) => self.insert(chain, tx, adm, added).is_ok(),
                 Err(_) => false,
             };
@@ -627,7 +771,7 @@ impl Mempool {
                 .filter(|a| !taken.contains(&a.txid))
                 .collect();
             group.push(e);
-            let need: usize = group.iter().map(|g| g.size + 4).sum();
+            let need: usize = group.iter().map(|g| g.size + FRAME_BYTES).sum();
             if used + need > max_bytes {
                 continue;
             }
@@ -644,18 +788,32 @@ impl Mempool {
     /// `blocks` blocks: the floor while the pool fits, otherwise just above
     /// the rate at that depth of the backlog.
     pub fn fee_per_kb_within(&self, blocks: usize, block_bytes: usize) -> u64 {
-        let room = blocks.saturating_mul(block_bytes);
-        let mut used = 0usize;
-        for e in self.by_rate() {
-            used = used.saturating_add(e.size + 4);
-            if used > room {
-                return e
-                    .fee_per_kb()
-                    .saturating_add(1)
-                    .max(self.policy.min_relay_fee_per_kb);
+        self.legacy_estimates([blocks], block_bytes)[0]
+    }
+
+    /// Reuse the sort for all targets. No sort is needed when the whole
+    /// queue fits, including every case eligible for the adaptive discount.
+    pub(crate) fn legacy_estimates<const N: usize>(
+        &self,
+        targets: [usize; N],
+        block_bytes: usize,
+    ) -> [u64; N] {
+        let mut ordered = None;
+        let min = self.policy.min_relay_fee_per_kb;
+        targets.map(|blocks| {
+            let room = blocks.saturating_mul(block_bytes);
+            if self.framed_bytes() <= room {
+                return min;
             }
-        }
-        self.policy.min_relay_fee_per_kb
+            let mut used = 0usize;
+            for e in ordered.get_or_insert_with(|| self.by_rate()).iter() {
+                used = used.saturating_add(e.size + FRAME_BYTES);
+                if used > room {
+                    return e.fee_per_kb().saturating_add(1).max(min);
+                }
+            }
+            min
+        })
     }
 
     /// Unconfirmed value arriving at and leaving `commitment`.
@@ -677,6 +835,9 @@ impl Mempool {
         (incoming, outgoing)
     }
 }
+
+#[cfg(test)]
+mod adaptive_tests;
 
 #[cfg(test)]
 mod tests {
