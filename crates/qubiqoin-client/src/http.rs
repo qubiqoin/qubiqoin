@@ -1376,6 +1376,12 @@ impl NodeClient {
         })
     }
 
+    /// The size-dependent payment policy from this exact node. Verify
+    /// its capability fields locally before using any discounted rate.
+    pub fn payment_policy(&self) -> Result<serde_json::Value> {
+        Self::need(self.get_json("v1/fee", LIMIT_SMALL)?, "payment policy")
+    }
+
     /// `GET /v1/mempool`: the node's unconfirmed transactions by fee rate.
     pub fn mempool(&self) -> Result<MempoolSummary> {
         let r: RawMempool = Self::need(self.get_json("v1/mempool", LIMIT_PAGE)?, "mempool")?;

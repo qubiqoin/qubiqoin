@@ -8,7 +8,12 @@
   border: 1px solid var(--line-mid); background: color-mix(in srgb, var(--text-primary) 2%, transparent);
 }
 .feectl .fee-choice { margin: 4px 0; }
-.feectl .cluster { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.feectl .cluster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(119px, 100%), 1fr)); gap: 7px; }
+.feectl .cluster button { height: auto; display: grid; place-content: center; gap: 3px; padding: 10px 6px; }
+.feectl .cluster button[hidden] { display:none; }
+.feectl .cluster button small { font: 500 11px/1.4 var(--font-mono); color: var(--text-secondary); }
+.feectl .cluster button[aria-pressed=true] small { color:inherit; }
+.feectl-coverage { padding: 8px 0 2px; color: var(--text-secondary); }
 .feectl .field-hint { margin: 0; }
 .feectl .feectl-range { min-width: 0; flex: 1; }
 .feectl .feectl-row[hidden], .feectl :empty:is(div:not(.cluster)) { display:none; }

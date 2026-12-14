@@ -27,8 +27,9 @@ use qubiqoin_core::address::Address;
 use qubiqoin_core::params::{MAX_BLOCK_BYTES, MAX_SHARES_PER_BLOCK, MAX_TX_BYTES};
 use qubiqoin_core::tx::{OutPoint, TxOut};
 use qubiqoin_wallet_core::guard::Severity;
+use qubiqoin_wallet_core::relay::AdaptiveRelay;
 use qubiqoin_wallet_core::send::{
-    CoinStrategy, PAY_OUTPUT_BYTES, SINGLE_OWNER_INPUT_BYTES, fee_for,
+    CoinStrategy, PAY_OUTPUT_BYTES, RELAY_DUST_THRESHOLD, SINGLE_OWNER_INPUT_BYTES, fee_for,
 };
 use qubiqoin_wallet_core::{ChainSource, Plan, PlanSpec, SignOptions, WalletError};
 use serde_json::{Value, json};
@@ -457,31 +458,23 @@ fn recheck_payment(
                 "The fee now exceeds your fee ceiling. Nothing was sent.".into(),
             ));
         }
-        if let Some(rate) = pending.summary["fee_rate"].as_u64() {
-            let reviewed = &pending.summary["fee_estimate"];
-            if rate != RELAY_RATE
-                || reviewed["min_relay"] != rate
-                || pending.summary["express"] == true
-            {
-                let updated = payment_quote(
-                    &pending.plan,
-                    source,
-                    rate,
-                    pending.summary["express"] == true,
-                )
-                .map_err(|e| Outcome::Failed(format!("{e} Nothing was sent.")))?;
-                if !same_priority(reviewed, &updated) {
-                    return Err(Outcome::Failed(
-                        "The estimated block priority changed. Review the fee again. Nothing was sent.".into(),
-                    ));
-                }
-            }
-        }
         refresh_change(session, source);
-        session
-            .wallet
-            .check_change_inputs(&pending.plan.psqt.tx.inputs)
-            .map_err(|e| Outcome::Failed(format!("{} Nothing was sent.", wallet_error(&e))))?;
+        let rate = pending.summary["fee_rate"].as_u64().ok_or_else(|| {
+            Outcome::Failed("Review the payment fee again. Nothing was sent.".into())
+        })?;
+        let updated = payment_quote(
+            &pending.plan,
+            session,
+            source,
+            rate,
+            pending.summary["express"] == true,
+        )
+        .map_err(|e| Outcome::Failed(format!("{e} Nothing was sent.")))?;
+        if !same_priority(&pending.summary["fee_estimate"], &updated) {
+            return Err(Outcome::Failed(
+                "The fee policy or estimated block priority changed. Review the fee again. Nothing was sent.".into(),
+            ));
+        }
     }
     Ok(())
 }
@@ -1342,16 +1335,19 @@ pub fn start(app: &Arc<App>, plan_id: &str, acknowledged: bool) -> Result<(), St
 
 // The standard queue policy of qubiqoind. In particular, the default
 // absolute fee ceiling of 1 QBQ is never a suggested transaction fee.
-const RELAY_RATE: u64 = 1_000;
-const RATE_LIMIT: u64 = qubiqoin_client::express::MAX_RATE;
+pub(crate) const RELAY_RATE: u64 = 1_000;
+const ECONOMY_RATE: u64 = 1;
+const STANDARD_RATE: u64 = 10;
+const MAX_POOL_BYTES: u64 = 16_384 * 1024 * 1024;
 const TYPICAL_SIZE: usize = 6 + SINGLE_OWNER_INPUT_BYTES + 2 * PAY_OUTPUT_BYTES;
+const REFERENCE_SIZE: usize = TYPICAL_SIZE - PAY_OUTPUT_BYTES;
 const MAX_LISTED: usize = 500;
 
 fn validate_payment_rate(rate: u64) -> Result<(), String> {
-    if !(RELAY_RATE..=RATE_LIMIT).contains(&rate) {
-        return Err(
-            "Use a quoted payment rate between 1,000 and 10,000 qubits per 1,000 bytes.".into(),
-        );
+    if !(ECONOMY_RATE..=2 * STANDARD_RATE).contains(&rate)
+        && !(RELAY_RATE..=2 * RELAY_RATE).contains(&rate)
+    {
+        return Err("Use a quoted payment rate for this transaction size.".into());
     }
     Ok(())
 }
@@ -1360,6 +1356,64 @@ fn validate_payment_rate(rate: u64) -> Result<(), String> {
 // slot. Each transaction then occupies its serialized length plus a u32.
 fn template_room() -> usize {
     MAX_BLOCK_BYTES - qubiqoin_core::types::block_len(MAX_SHARES_PER_BLOCK, std::iter::empty())
+}
+
+// The opt-in extension only changes ordinary payment quotes. Old clients,
+// name operations and contracts continue using the legacy top-level rates.
+#[derive(Clone, Copy, Debug)]
+struct RelayPolicy {
+    adaptive: Option<AdaptiveRelay>,
+    dust: u64,
+}
+
+fn tier(rate: u64) -> &'static str {
+    match rate {
+        ECONOMY_RATE => "economy",
+        STANDARD_RATE => "standard",
+        RELAY_RATE => "legacy",
+        _ => "priority",
+    }
+}
+
+impl RelayPolicy {
+    fn parse(raw: &Value) -> Option<Self> {
+        let adaptive = AdaptiveRelay::from_response(raw).ok()?;
+        if raw["min_relay"] != RELAY_RATE {
+            return None;
+        }
+        let dust = match raw.get("dust_threshold") {
+            Some(v) => v.as_u64()?,
+            None => RELAY_DUST_THRESHOLD,
+        };
+        matches!(dust, RELAY_DUST_THRESHOLD | 111_468).then_some(Self { adaptive, dust })
+    }
+
+    // The two GETs can straddle a queue change. Do not price from
+    // conflicting pressure tiers or infer an earlier block from stale rows.
+    fn check_queue(self, queue: &Queue, size: usize) -> Result<(u64, bool), String> {
+        let Some(policy) = self.adaptive else {
+            return Ok((RELAY_RATE, true));
+        };
+        let floor = policy.floor(size)?;
+        let observed = match queue {
+            Queue::Complete { rows, bytes } => *bytes + rows.len() as u64 * 4,
+            Queue::Partial { count, bytes } => *bytes + *count * 4,
+            Queue::Unavailable | Queue::Unreliable => {
+                if floor > ECONOMY_RATE {
+                    return Err("Cannot verify the higher relay minimum. Refresh the queue.".into());
+                }
+                return Ok((floor, false));
+            }
+        };
+        let from_queue = AdaptiveRelay {
+            used_bytes: observed,
+            ..policy
+        };
+        if from_queue.floor(size)? != floor {
+            return Err("The relay minimum changed. Refresh the fee and review again.".into());
+        }
+        Ok((floor, policy.used_bytes == observed))
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -1407,7 +1461,7 @@ impl Queue {
         let count = v["count"].as_u64()?;
         let bytes = v["bytes"].as_u64()?;
         let txs = v["txs"].as_array()?;
-        if txs.len() > MAX_LISTED || count < txs.len() as u64 || bytes > 16_384 * 1024 * 1024 {
+        if txs.len() > MAX_LISTED || count < txs.len() as u64 || bytes > MAX_POOL_BYTES {
             return None;
         }
         let mut ids = std::collections::BTreeSet::new();
@@ -1459,6 +1513,19 @@ impl Queue {
             Self::Partial { count, bytes } => json!({"count":count,"bytes":bytes}),
             _ => Value::Null,
         }
+    }
+
+    // The wallet already verifies each ancestor individually via /v1/tx.
+    // A complete listing must not contradict that fresh per-outpoint check.
+    fn check_parents(&self, parents: &[OutPoint]) -> Result<(), String> {
+        if let Self::Complete { rows, .. } = self
+            && parents
+                .iter()
+                .any(|parent| !rows.iter().any(|r| r.id == parent.txid))
+        {
+            return Err("A parent payment left the queue. Refresh and review again.".into());
+        }
+        Ok(())
     }
 
     fn evidence(&self, size: usize, inputs: &[OutPoint]) -> (&'static str, Option<&[Queued]>) {
@@ -1542,6 +1609,7 @@ impl FeeStep {
         let blocks = self.position.map(|p| p.blocks);
         json!({
             "rate":self.rate, "fee":self.fee, "blocks":blocks,
+            "tier":tier(self.rate),
             "secs":null,
             "bytes_ahead":self.position.map(|p|p.bytes_ahead),
             "upper_bound":false, "mark":mark,
@@ -1549,16 +1617,20 @@ impl FeeStep {
     }
 }
 
-// Only rates that can change the estimated block belong on the slider.
-// Start at the fastest candidate and keep the cheapest rate for each block.
+// Always retain the named relay choices. Additional priority steps must
+// be the cheapest rate for an earlier block and at most twice their base.
 fn fee_steps(rows: Option<&[Queued]>, size: usize, minimum: u64, ceiling: u64) -> Vec<FeeStep> {
     let mut rates = vec![minimum];
+    if minimum < RELAY_RATE {
+        rates.extend([STANDARD_RATE, RELAY_RATE]);
+    }
+    let base = minimum.max(STANDARD_RATE);
     if let Some(queue) = rows {
         rates.extend(
             queue
                 .iter()
                 .map(|r| r.overtake_rate(size))
-                .filter(|r| *r > minimum && *r <= RATE_LIMIT.min(2 * minimum)),
+                .filter(|r| *r > base && *r <= 2 * base),
         );
     }
     rates.sort_unstable();
@@ -1571,10 +1643,9 @@ fn fee_steps(rows: Option<&[Queued]>, size: usize, minimum: u64, ceiling: u64) -
             continue;
         }
         let position = rows.map(|queue| packed.position(queue, size, fee));
-        if steps
-            .last()
-            .is_some_and(|s| s.position.map(|p| p.blocks) == position.map(|p| p.blocks))
-        {
+        if steps.last().is_some_and(|s| {
+            tier(s.rate) == "priority" && s.position.map(|p| p.blocks) == position.map(|p| p.blocks)
+        }) {
             steps.pop();
         }
         steps.push(FeeStep {
@@ -1590,6 +1661,7 @@ fn fee_steps(rows: Option<&[Queued]>, size: usize, minimum: u64, ceiling: u64) -
 struct FeeMenu {
     size: usize,
     minimum: u64,
+    policy: RelayPolicy,
     pool_state: &'static str,
     pool: Value,
     steps: Vec<FeeStep>,
@@ -1602,34 +1674,50 @@ impl FeeMenu {
         size: usize,
         ceiling: u64,
         inputs: &[OutPoint],
+        parents: &[OutPoint],
     ) -> Result<Self, String> {
-        let estimate = source.fee_estimate().map_err(|e| e.to_string())?;
-        let minimum = estimate.min_relay.max(RELAY_RATE);
-        validate_payment_rate(minimum)?;
-        let queue = Queue::from_node(source, minimum);
-        Self::new(&queue, minimum, size, ceiling, inputs)
+        let raw = source.get_json("/v1/fee").map_err(|e| e.to_string())?;
+        let policy = RelayPolicy::parse(&raw)
+            .ok_or("Invalid relay policy. Refresh the node and review the payment again.")?;
+        // Earlier admissions can remain in the pool after the floor rises.
+        let queue = Queue::from_node(
+            source,
+            if policy.adaptive.is_some() {
+                ECONOMY_RATE
+            } else {
+                RELAY_RATE
+            },
+        );
+        queue.check_parents(parents)?;
+        Self::new(&queue, policy, size, ceiling, inputs)
     }
 
     fn new(
         queue: &Queue,
-        minimum: u64,
+        policy: RelayPolicy,
         size: usize,
         ceiling: u64,
         inputs: &[OutPoint],
     ) -> Result<Self, String> {
-        if !(SINGLE_OWNER_INPUT_BYTES..=MAX_TX_BYTES).contains(&size) {
+        if !(REFERENCE_SIZE..=MAX_TX_BYTES).contains(&size) {
             return Err("Check the payment size and number of inputs.".into());
         }
-        let (pool_state, rows) = queue.evidence(size, inputs);
+        let (minimum, consistent) = policy.check_queue(queue, size)?;
+        let (pool_state, rows) = if consistent {
+            queue.evidence(size, inputs)
+        } else {
+            ("unreliable", None)
+        };
         let steps = fee_steps(rows, size, minimum, ceiling);
         let express = steps
             .iter()
             .rev()
-            .find(|s| s.rate > minimum && s.rate <= 2 * minimum)
+            .find(|s| tier(s.rate) == "priority")
             .map(|s| s.rate);
         Ok(Self {
             size,
             minimum,
+            policy,
             pool_state,
             pool: queue.summary(),
             steps,
@@ -1640,7 +1728,7 @@ impl FeeMenu {
     fn mark(&self, rate: u64) -> Option<&'static str> {
         if rate == self.minimum {
             Some("normal")
-        } else if self.steps.last().is_some_and(|s| s.rate == rate) {
+        } else if self.express == Some(rate) {
             Some("high")
         } else {
             None
@@ -1661,17 +1749,19 @@ impl FeeMenu {
         let extra = fee
             .checked_sub(step.fee)
             .ok_or("The fee is below the quoted rate.")?;
-        let dust = qubiqoin_wallet_core::send::dust_threshold(rate).max(111_468);
+        let dust = qubiqoin_wallet_core::send::dust_threshold(rate).max(self.policy.dust);
         let threshold = fee_for(self.size + PAY_OUTPUT_BYTES, rate) - step.fee + dust;
         if extra > 0 && (change || rate > self.minimum || extra >= threshold) {
             return Err(
-                "The fee includes unexpected excess change. Use Minimum or choose different coins."
+                "The fee includes unexpected excess change. Use the minimum or choose different coins."
                     .into(),
             );
         }
         let mut estimate = step.json(self.mark(rate));
         estimate["size"] = json!(self.size);
         estimate["min_relay"] = json!(self.minimum);
+        estimate["adaptive"] = json!(self.policy.adaptive.is_some());
+        estimate["dust_floor"] = json!(self.policy.dust);
         estimate["pool_state"] = json!(self.pool_state);
         estimate["fee"] = json!(fee);
         estimate["extra_fee"] = json!(extra);
@@ -1685,8 +1775,37 @@ impl FeeMenu {
     }
 }
 
+// The opt-in policy applies only to the exact ordinary single-owner PAY
+// template. In particular, a released NAME output can be spendable but
+// still require the legacy fee. Never reprice such a plan automatically.
+fn ordinary_payment(plan: &Plan) -> bool {
+    use qubiqoin_core::{policy::Policy, sighash::SighashFlag};
+    let tx = &plan.psqt.tx;
+    !tx.inputs.is_empty()
+        && plan.psqt.inputs.len() == tx.inputs.len()
+        && (1..=qubiqoin_client::express::MAX_RECIPIENTS + 1).contains(&tx.outputs.len())
+        && tx.outputs.iter().all(|o| matches!(o, TxOut::Pay { .. }))
+        && plan.psqt.inputs.iter().all(|i| {
+            let TxOut::Pay { commitment, .. } = &i.spent else {
+                return false;
+            };
+            let Ok(policy) = Policy::decode(&i.policy) else {
+                return false;
+            };
+            let Some(owner) = policy.branch(0).and_then(|b| b.keys.first()) else {
+                return false;
+            };
+            i.branch == 0
+                && i.preimage.is_none()
+                && i.sighash == SighashFlag::All.to_u8()
+                && Policy::single(*owner)
+                    .is_ok_and(|p| p == policy && p.commitment() == *commitment)
+        })
+}
+
 fn payment_quote(
     plan: &Plan,
+    session: &Session,
     source: &NodeSource,
     rate: u64,
     express: bool,
@@ -1694,7 +1813,27 @@ fn payment_quote(
     if plan.fee > plan.fee_ceiling {
         return Err("The payment fee exceeds your fee ceiling.".into());
     }
-    FeeMenu::load(source, plan.size, plan.fee_ceiling, &plan.psqt.tx.inputs)?.review(
+    if rate < RELAY_RATE && !ordinary_payment(plan) {
+        return Err(
+            "This input or output requires the compatible fee. Choose it and review again.".into(),
+        );
+    }
+    let inputs = &plan.psqt.tx.inputs;
+    session
+        .wallet
+        .check_change_inputs(inputs)
+        .map_err(|e| wallet_error(&e))?;
+    let parents: Vec<_> = inputs
+        .iter()
+        .copied()
+        .filter(|p| {
+            session
+                .wallet
+                .unconfirmed_change_allowlist()
+                .is_some_and(|set| set.contains(p))
+        })
+        .collect();
+    FeeMenu::load(source, plan.size, plan.fee_ceiling, inputs, &parents)?.review(
         rate,
         express,
         plan.fee,
@@ -1703,20 +1842,30 @@ fn payment_quote(
 }
 
 fn same_priority(reviewed: &Value, current: &Value) -> bool {
-    ["rate", "fee", "size", "min_relay", "blocks"]
-        .iter()
-        .all(|key| reviewed[*key] == current[*key])
+    [
+        "rate",
+        "fee",
+        "size",
+        "min_relay",
+        "blocks",
+        "adaptive",
+        "tier",
+        "dust_floor",
+    ]
+    .iter()
+    .all(|key| reviewed[*key] == current[*key])
 }
 
 /// Check the exact plan before showing it. Neither review nor signing may
 /// silently substitute the current suggested rate for an earlier selection.
 pub fn review_fee(
     pending: &mut PendingPlan,
+    session: &Session,
     source: &NodeSource,
     rate: u64,
     express: bool,
 ) -> Result<(), String> {
-    let estimate = payment_quote(&pending.plan, source, rate, express)?;
+    let estimate = payment_quote(&pending.plan, session, source, rate, express)?;
     pending.summary["fee_estimate"] = estimate;
     pending.summary["express"] = json!(express);
     pending.summary["fee_rate"] = json!(rate);
@@ -1728,14 +1877,20 @@ pub fn options(session: &mut Session, source: &NodeSource, size: usize) -> Resul
     prepare(session, source);
     let ceiling = session.wallet.settings().fee_ceiling;
     let size = if size == 0 { TYPICAL_SIZE } else { size };
-    let menu = FeeMenu::load(source, size, ceiling, &[])?;
+    let menu = FeeMenu::load(source, size, ceiling, &[], &[])?;
     let normal = menu.steps.first().map(|s| s.rate);
-    let high = menu.steps.last().map(|s| s.rate);
+    let high = menu.express.or(normal);
+    let supported = |rate| menu.steps.iter().find(|s| s.rate == rate).map(|s| s.rate);
     let typical = |rate| fee_for(TYPICAL_SIZE, rate);
     let balance = session.wallet.balance();
     Ok(json!({
         "min_relay": menu.minimum,
-        "rates": {"low":normal, "normal":normal, "high":high, "express":menu.express},
+        "adaptive": menu.policy.adaptive.is_some(),
+        "rates": {
+            "low":normal, "normal":normal, "high":high, "express":menu.express,
+            "economy":supported(ECONOMY_RATE), "standard":supported(STANDARD_RATE),
+            "compatible":supported(RELAY_RATE), "priority":menu.express,
+        },
         "estimate_size":size,
         "typical_size":TYPICAL_SIZE,
         "typical_fee": {"low":normal.map(typical),"normal":normal.map(typical),"high":high.map(typical)},
@@ -1749,7 +1904,7 @@ pub fn options(session: &mut Session, source: &NodeSource, size: usize) -> Resul
         "output_bytes": PAY_OUTPUT_BYTES,
         "max_bytes": MAX_TX_BYTES,
         "max_inputs": qubiqoin_wallet_core::send::max_sweep_inputs(),
-        "dust_floor": session.wallet.dust_threshold(1),
+        "dust_floor": menu.policy.dust,
         "available": balance.available,
         "unconfirmed": balance.unconfirmed,
         "spendable": session.wallet.spendable_balance(),
@@ -1887,6 +2042,10 @@ mod tests {
 
     const NOW: u64 = 1_800_000_000;
     const CEILING: u64 = qubiqoin_core::emission::COIN;
+    const LEGACY: RelayPolicy = RelayPolicy {
+        adaptive: None,
+        dust: RELAY_DUST_THRESHOLD,
+    };
 
     fn row(i: usize, size: usize, rate: u64) -> Value {
         let fee = fee_for(size, rate);
@@ -1915,7 +2074,160 @@ mod tests {
     }
 
     fn menu(q: &Queue) -> FeeMenu {
-        FeeMenu::new(q, RELAY_RATE, TYPICAL_SIZE, CEILING, &[]).unwrap()
+        FeeMenu::new(q, LEGACY, TYPICAL_SIZE, CEILING, &[]).unwrap()
+    }
+
+    fn adaptive_reply(used: u64) -> Value {
+        let limit = template_room() as u64;
+        let relay = AdaptiveRelay {
+            used_bytes: used,
+            standard_limit_bytes: limit,
+        };
+        let rate = relay.floor(REFERENCE_SIZE).unwrap();
+        json!({
+            "min_relay": 1000, "dust_threshold": 37156,
+            "estimates":{"next":999999,"six":999999,"day":999999},
+            "adaptive":{
+                "version":1, "tier":tier(rate),"min_relay":rate,
+                "economy":1,"standard":10,"legacy":1000,"incremental":1000,
+                "frame_bytes":4,"used_bytes":used,
+                "economy_limit_bytes":limit/2,"standard_limit_bytes":limit
+            }
+        })
+    }
+
+    fn adaptive_menu(q: &Queue, used: u64, size: usize) -> Result<FeeMenu, String> {
+        let relay = RelayPolicy::parse(&adaptive_reply(used)).unwrap();
+        FeeMenu::new(q, relay, size, CEILING, &[])
+    }
+
+    #[test]
+    fn capabilities_never_invent_an_upgrade_or_a_paid_priority() {
+        let empty = parsed(&[]);
+        let menu = adaptive_menu(&empty, 0, TYPICAL_SIZE).unwrap();
+        let prices = menu
+            .steps
+            .iter()
+            .map(|s| (s.rate, s.fee))
+            .collect::<Vec<_>>();
+        assert_eq!(prices, [(1, 38), (10, 373), (1000, 37244)]);
+        assert_eq!(menu.express, None);
+        for (rate, fee, label) in [
+            (1, 38, "economy"),
+            (10, 373, "standard"),
+            (1000, 37244, "legacy"),
+        ] {
+            let quote = menu.review(rate, false, fee, true).unwrap();
+            assert_eq!(quote["tier"], label);
+            assert_eq!(quote["adaptive"], true);
+            assert_eq!(quote["dust_floor"], 37156);
+            assert_eq!(quote["blocks"], 1);
+            assert!(menu.review(rate, true, fee, true).is_err());
+        }
+        for unsupported in [0, 2, 9, 11, 20, 21, 999, 1001, u64::MAX] {
+            assert!(
+                menu.review(unsupported, false, fee_for(TYPICAL_SIZE, unsupported), true)
+                    .is_err()
+            );
+        }
+        assert!(menu.review(1, false, 37, true).is_err());
+        assert!(menu.review(1, false, 39, true).is_err());
+        assert!(menu.review(1, false, 38 + 37156, false).is_err());
+        assert_eq!(menu.review(1, false, 39, false).unwrap()["extra_fee"], 1);
+        let limited = FeeMenu::new(&empty, menu.policy, TYPICAL_SIZE, 38, &[]).unwrap();
+        assert_eq!(limited.steps.len(), 1);
+        assert!(limited.review(10, false, 373, true).is_err());
+        let closed = FeeMenu::new(&empty, menu.policy, TYPICAL_SIZE, 37, &[]).unwrap();
+        assert!(closed.steps.is_empty());
+    }
+
+    #[test]
+    fn legacy_and_malformed_capabilities_cannot_promote_a_rate() {
+        let mut raw = adaptive_reply(0);
+        raw.as_object_mut().unwrap().remove("adaptive");
+        let policy = RelayPolicy::parse(&raw).unwrap();
+        assert!(policy.adaptive.is_none());
+        let old = FeeMenu::new(&parsed(&[]), policy, TYPICAL_SIZE, CEILING, &[]).unwrap();
+        assert_eq!(old.minimum, 1000);
+        assert!(old.review(1, false, 38, true).is_err());
+        assert!(old.review(10, false, 373, true).is_err());
+        let old_quote = old.review(1000, false, 37244, true).unwrap();
+        let new_quote = adaptive_menu(&parsed(&[]), 0, TYPICAL_SIZE)
+            .unwrap()
+            .review(1000, false, 37244, true)
+            .unwrap();
+        assert!(!same_priority(&old_quote, &new_quote));
+        for key in ["min_relay", "dust_threshold"] {
+            for n in [0, 1, 10, 1001, u64::MAX] {
+                let mut bad = adaptive_reply(0);
+                bad[key] = json!(n);
+                assert!(RelayPolicy::parse(&bad).is_none());
+                bad.as_object_mut().unwrap().remove("adaptive");
+                assert!(RelayPolicy::parse(&bad).is_none());
+            }
+        }
+        for key in [
+            "economy",
+            "standard",
+            "version",
+            "min_relay",
+            "frame_bytes",
+            "tier",
+            "used_bytes",
+            "incremental",
+        ] {
+            let mut bad = adaptive_reply(0);
+            bad["adaptive"][key] = json!(u64::MAX);
+            assert!(RelayPolicy::parse(&bad).is_none());
+        }
+    }
+
+    #[test]
+    fn adaptive_minimum_includes_actual_size_and_matches_queue_pressure() {
+        for (limit, before, after) in [(template_room() / 2, 1, 10), (template_room(), 10, 1000)] {
+            let used = limit - TYPICAL_SIZE - 4;
+            let q = Queue::Partial {
+                bytes: used as u64 - 4 * 40,
+                count: 40,
+            };
+            let at = adaptive_menu(&q, used as u64, TYPICAL_SIZE).unwrap();
+            assert_eq!(at.minimum, before);
+            let over = adaptive_menu(&q, used as u64, TYPICAL_SIZE + 1).unwrap();
+            assert_eq!(over.minimum, after);
+            assert!(
+                over.review(before, false, fee_for(TYPICAL_SIZE + 1, before), true)
+                    .is_err()
+            );
+            assert!(over.express.is_none());
+            assert!(adaptive_menu(&parsed(&[]), used as u64, TYPICAL_SIZE + 1).is_err());
+            assert!(adaptive_menu(&Queue::Unavailable, used as u64, TYPICAL_SIZE + 1).is_err());
+            assert!(adaptive_menu(&q, 0, TYPICAL_SIZE + 1).is_err());
+        }
+        let absent = adaptive_menu(&Queue::Unavailable, 0, TYPICAL_SIZE).unwrap();
+        assert!(absent.express.is_none());
+        assert!(absent.review(1, false, 38, true).unwrap()["blocks"].is_null());
+    }
+
+    #[test]
+    fn pressure_does_not_reprice_existing_parents_or_create_a_fake_premium() {
+        let rows = (0..4).map(|i| row(i, 1_028_000, 1)).collect::<Vec<_>>();
+        let used = 4 * (1_028_000 + 4);
+        let q = Queue::parse(&pool(&rows), 1, NOW).unwrap();
+        let menu = adaptive_menu(&q, used, TYPICAL_SIZE).unwrap();
+        assert_eq!(menu.minimum, 1000);
+        assert!(menu.express.is_none());
+        assert!(menu.review(1000, false, 37244, true).is_ok());
+        let parent = OutPoint {
+            txid: [0; 32],
+            index: 1,
+        };
+        assert!(q.check_parents(&[parent]).is_ok());
+        assert!(parsed(&[]).check_parents(&[parent]).is_err());
+        let busy = adaptive_menu(&congested(&[1000]), used, TYPICAL_SIZE).unwrap();
+        assert_eq!(busy.express, Some(1001));
+        assert_eq!(busy.review(1001, true, 37282, true).unwrap()["blocks"], 1);
+        let capped = adaptive_menu(&congested(&[2000]), used, TYPICAL_SIZE).unwrap();
+        assert!(capped.express.is_none());
     }
 
     #[test]
@@ -1965,7 +2277,7 @@ mod tests {
             fits.steps[0].position.unwrap().bytes_ahead,
             (room - TYPICAL_SIZE - 4) as u64
         );
-        let bigger = FeeMenu::new(&q, 1000, TYPICAL_SIZE + 1, CEILING, &[]).unwrap();
+        let bigger = FeeMenu::new(&q, LEGACY, TYPICAL_SIZE + 1, CEILING, &[]).unwrap();
         assert_eq!(bigger.steps.len(), 2);
         assert_eq!(bigger.steps[0].position.unwrap().blocks, 2);
         assert_eq!(bigger.express, Some(1001));
@@ -2031,15 +2343,15 @@ mod tests {
     fn ceiling_is_checked_for_the_whole_estimated_payment() {
         let q = congested(&[3000, 1500, 1000]);
         let size = 2 * TYPICAL_SIZE;
-        let m = FeeMenu::new(&q, 1000, size, fee_for(size, 1501) - 1, &[]).unwrap();
+        let m = FeeMenu::new(&q, LEGACY, size, fee_for(size, 1501) - 1, &[]).unwrap();
         assert_eq!(m.express, Some(1001));
         assert_eq!(m.steps.len(), 2);
         assert!(m.steps.iter().all(|s| s.fee < fee_for(size, 1501)));
-        let low = FeeMenu::new(&q, 1000, size, size as u64 - 1, &[]).unwrap();
+        let low = FeeMenu::new(&q, LEGACY, size, size as u64 - 1, &[]).unwrap();
         assert!(low.steps.is_empty());
         assert!(low.express.is_none());
         for invalid in [1, MAX_TX_BYTES + 1, usize::MAX] {
-            assert!(FeeMenu::new(&q, 1000, invalid, CEILING, &[]).is_err());
+            assert!(FeeMenu::new(&q, LEGACY, invalid, CEILING, &[]).is_err());
         }
     }
 
@@ -2072,7 +2384,14 @@ mod tests {
             txid: [0; 32],
             index: 0,
         };
-        let m = FeeMenu::new(&congested(&[1000]), 1000, TYPICAL_SIZE, CEILING, &[parent]).unwrap();
+        let m = FeeMenu::new(
+            &congested(&[1000]),
+            LEGACY,
+            TYPICAL_SIZE,
+            CEILING,
+            &[parent],
+        )
+        .unwrap();
         assert_eq!(m.pool_state, "unreliable");
         assert!(m.express.is_none());
     }

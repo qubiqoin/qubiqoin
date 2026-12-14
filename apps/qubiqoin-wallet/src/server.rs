@@ -1634,23 +1634,35 @@ fn observed_interval_scales_with_block_position_without_inventing_missing_data()
     assert_eq!(review["secs"], 130);
 }
 
+// Zero explicitly asks for the cheapest available option. A requested
+// nonzero rate that disappeared must never silently switch to another fee.
+fn selected_rate(menu: &Value, requested: u64) -> Option<u64> {
+    let steps = menu["steps"].as_array()?;
+    steps
+        .iter()
+        .filter_map(|step| step["rate"].as_u64())
+        .find(|rate| requested == 0 || requested == *rate)
+}
+
+#[test]
+fn stale_user_rate_never_switches_to_a_different_quote() {
+    let menu = json!({"steps":[{"rate":10},{"rate":1000}], "min_relay":10});
+    assert_eq!(selected_rate(&menu, 0), Some(10));
+    assert_eq!(selected_rate(&menu, 10), Some(10));
+    assert_eq!(selected_rate(&menu, 1000), Some(1000));
+    for rate in [1, 11, 1001, u64::MAX] {
+        assert_eq!(selected_rate(&menu, rate), None);
+    }
+    assert_eq!(selected_rate(&json!({"steps":[],"min_relay":1}), 0), None);
+}
+
 async fn send_options(State(app): S, Query(q): Query<RateQ>) -> Response {
     with_wallet(&app, true, move |a, session, source| {
         let source = source.ok_or_else(|| b400("no node"))?;
         let mut v = spend::options(session, source, q.size).map_err(b400)?;
-        // A stale or fabricated query cannot inflate the displayed cost of Max.
-        let rate = v["steps"]
-            .as_array()
-            .and_then(|steps| {
-                steps
-                    .iter()
-                    .find(|step| step["rate"].as_u64() == Some(q.rate))
-            })
-            .and_then(|step| step["rate"].as_u64())
-            .or_else(|| v["rates"]["normal"].as_u64())
-            .or_else(|| v["min_relay"].as_u64())
-            .ok_or_else(|| b400("No valid relay rate is available."))?;
-        v["max"] = spend::max_amount(session, rate);
+        let rate = selected_rate(&v, q.rate);
+        v["stale_rate"] = json!(q.rate != 0 && rate.is_none());
+        v["max"] = rate.map_or(Value::Null, |r| spend::max_amount(session, r));
         v["rate"] = json!(rate);
         v["wallet"] = json!(session.id);
         fee_timing(a, &mut v);
@@ -1697,7 +1709,7 @@ async fn split_plan(State(app): S, Json(r): Json<SplitReq>) -> Response {
         let source = source.ok_or_else(|| b400("No node"))?;
         let mut pending =
             spend::plan_split(a, session, source, &r.recipients, r.fee_rate).map_err(b400)?;
-        spend::review_fee(&mut pending, source, r.fee_rate, r.express).map_err(b400)?;
+        spend::review_fee(&mut pending, session, source, r.fee_rate, r.express).map_err(b400)?;
         fee_timing(a, &mut pending.summary["fee_estimate"]);
         let summary = pending.summary.clone();
         *a.plan.lock() = Some(pending);
@@ -1740,7 +1752,7 @@ async fn send_plan(State(app): S, Json(r): Json<PlanReq>) -> Response {
             return Err(b400("This invoice has expired."));
         }
         let mut pending = spend::plan_payment(a, session, source, &req).map_err(b400)?;
-        spend::review_fee(&mut pending, source, r.fee_rate, r.express).map_err(b400)?;
+        spend::review_fee(&mut pending, session, source, r.fee_rate, r.express).map_err(b400)?;
         fee_timing(a, &mut pending.summary["fee_estimate"]);
         if let Some(end) = r.invoice_expires {
             pending.summary["invoice_expires"] = json!(end);
@@ -2038,6 +2050,9 @@ async fn qid_plan(State(app): S, Json(r): Json<NamePlanReq>) -> Response {
                 .map(|f| f.six.max(f.min_relay))
                 .map_err(b400)?
         };
+        if rate < spend::RELAY_RATE {
+            return Err(b400("Q-ID operations require the compatible fee rate."));
+        }
         let pending = spend::plan_name(a, session, source, &req, rate).map_err(b400)?;
         // The salt of a new commitment is in the wallet now: keep it.
         session.wallet.save().map_err(b400)?;

@@ -2,14 +2,16 @@
 
 Set QBQ_STUDIO_DATA to the funded Studio test fixture's parent (contains
 devnet/) and QUBIQOIN_WALLET_TEST_BIN_DIR to the QA binaries. Run with
-python -B fee_ui.py and Playwright Chromium. Only a temporary copy is used.
-The loopback Light proxy controls the mempool view, never wallet responses.
+python -B fee_ui.py [full|light] and Playwright Chromium. Only temporary
+copies are used. Full uses real node data. The Light proxy can vary the
+node's public fee and mempool replies, never wallet responses.
 Browser reviews are discarded. The separate API check submits stale reviews
 for rejection before signing. This proxy blocks all transaction broadcasts.
 """
 from contextlib import ExitStack
 import os
 import re
+import sys
 import tempfile
 import time
 from urllib.parse import urlsplit
@@ -23,11 +25,27 @@ def qbq(amount):
     return f"{amount // 100_000_000}.{amount % 100_000_000:08d}"
 
 
-def pool_report(scene):
+def pool_report(scene, path, raw):
     """Only the public node response changes. No transactions enter the node."""
+    if scene == "economy":
+        # Exercise the real node's idle defaults as well as synthetic loads.
+        return raw
+    count = {"empty": 0, "quiet": 1, "busy": 120, "unreliable": 120, "partial": 501,
+             "unavailable": 0, "standard": 62, "compatible": 120, "inconsistent": 0}[scene]
+    if path == "/v1/fee":
+        if scene not in ("standard", "compatible", "inconsistent"):
+            # A legacy node omits this object. Old clients still consume
+            # the exact same top-level rates on upgraded nodes.
+            raw.pop("adaptive", None)
+            return raw
+        policy = raw["adaptive"]
+        rate = 10 if scene == "standard" else 1000
+        policy.update(used_bytes=(count or 120) * 41004, min_relay=rate,
+                      tier="standard" if rate == 10 else "legacy",
+                      estimates=dict(next=rate, six=rate, day=rate))
+        return raw
     if scene == "unavailable":
         return None
-    count = {"empty": 0, "quiet": 1, "busy": 120, "unreliable": 120, "partial": 501}[scene]
     stamp = int(time.time())
     rows = [dict(txid=f"{i + 1:064x}", fee=41000, size=41000, fee_per_kb=1000, depth=1, added=stamp)
             for i in range(min(count, 500))]
@@ -57,33 +75,44 @@ def rejected_rates(wallet, wid, set_scene):
             except ApiError as exc:
                 assert exc.status == 400 and "rate" in str(exc).lower()
             assert unchanged(wallet.state()) == baseline
-        set_scene("busy")
-        plan = wallet.call(url, dict(fields, fee_rate=1001, express=True))
-        assert plan["express"] and plan["fee_estimate"]["blocks"] == 1
-        set_scene("empty")
-        wallet.call("/api/send/execute", {"id": plan["id"], "acknowledged": True})
-        state, _ = wallet.wait("stale priority", lambda s: s["signing"]["outcome"], 15)
-        signing = state["signing"]
-        assert signing["done"] == 0 and signing["outcome"]["result"] == "failed"
-        assert "priority" in signing["outcome"]["message"].lower()
-        wallet.call("/api/send/discard", {})
-        assert unchanged(wallet.state()) == baseline
+        for before, after, rate in (("busy", "empty", 1001), ("economy", "standard", 1),
+                                    ("standard", "compatible", 10)):
+            set_scene(before)
+            plan = wallet.call(url, dict(fields, fee_rate=rate, express=rate > 1000))
+            assert plan["fee_rate"] == rate and plan["fee_estimate"]["blocks"] == 1
+            set_scene(after)
+            wallet.call("/api/send/execute", {"id": plan["id"], "acknowledged": True})
+            state, _ = wallet.wait("stale quote", lambda s: s["signing"]["outcome"], 15)
+            signing = state["signing"]
+            assert signing["done"] == 0 and signing["outcome"]["result"] == "failed"
+            assert re.search("priority|rate|fee|queue", signing["outcome"]["message"], re.I)
+            wallet.call("/api/send/discard", {})
+            assert unchanged(wallet.state()) == baseline
+    set_scene("inconsistent")
+    try:
+        wallet.call("/api/send/options")
+        raise AssertionError("Contradictory queue data allowed a raised floor")
+    except ApiError as exc:
+        assert exc.status == 400
+    set_scene("economy")
     print("Send and Split rejected unquoted rates and stale execution before signing.", flush=True)
 
 
-def run():
+def run(mode):
     with tempfile.TemporaryDirectory(prefix="qbq-fees-") as root, sync_playwright() as pw, ExitStack() as stack:
-        scene = "empty"
+        scene = "economy"
         port = int(os.environ.get("QBQ_FEES_PORT", 42954))
-        wallet, wid, initial = studio_wallet(root, stack, "light", port, set(), lambda: pool_report(scene))
+        wallet, wid, initial = studio_wallet(root, stack, mode, port, set(),
+                                             lambda path, raw: pool_report(scene, path, raw))
         baseline = unchanged(initial)
-        assert initial["app"]["devnet"] and initial["chain"]["mode"] == "light"
+        assert initial["app"]["devnet"] and initial["chain"]["mode"] == mode
 
         def set_scene(case):
             nonlocal scene
             scene = case
 
-        rejected_rates(wallet, wid, set_scene)
+        if mode == "light":
+            rejected_rates(wallet, wid, set_scene)
         browser = pw.chromium.launch()
         stack.callback(browser.close)
         page = browser.new_page(viewport={"width": 1400, "height": 960}, reduced_motion="reduce")
@@ -117,6 +146,9 @@ def run():
         def open_form(case, limited=False):
             nonlocal scene
             scene = case
+            adaptive = case in ("economy", "standard", "compatible")
+            minimum = {"economy": 1, "standard": 10}.get(case, 1000)
+            fee = (minimum * size + 999) // 1000
             # A fresh page prevents transient choices in one case from
             # becoming the defaults of the next one.
             if page.url == "about:blank":
@@ -125,10 +157,10 @@ def run():
                 page.reload()
             page.locator(f'[data-tab="{tab}"]').click()
             expect(page.locator("#view-" + tab)).to_be_visible()
-            if case == "empty":
-                expect(out).to_contain_text(qbq(size) + " QBQ")
+            if case in ("empty", "economy"):
+                expect(out).to_contain_text(qbq(fee) + " QBQ")
                 expect(totals).to_be_empty()
-                expect(priority).to_be_disabled()
+                assert not priority.is_visible() or priority.is_disabled()
             if tab == "send":
                 page.fill("#sendTo", target(2))
                 page.fill("#sendAmt", "0.01")
@@ -137,7 +169,8 @@ def run():
                     form.get_by_label("Recipient", exact=True).nth(i).fill(target(i + 2))
                     form.get_by_label("Amount", exact=True).nth(i).fill("0.01")
             data = options()
-            assert data["estimate_size"] == size and data["min_relay"] == 1000
+            assert data["adaptive"] == adaptive and data["estimate_size"] == size
+            assert data["min_relay"] == minimum
             if limited:
                 assert data["ceiling_limited"] and not data["steps"]
                 expect(page.locator("#" + prefix + "Note")).to_contain_text(re.compile("limit|ceiling", re.I))
@@ -146,11 +179,12 @@ def run():
                 expect(page.locator("#toast")).to_contain_text(re.compile("limit|ceiling", re.I))
                 assert len(attempts) == before and unchanged(wallet.state()) == baseline
                 return data
-            expect(out).to_contain_text(qbq(size) + " QBQ")
-            assert not data["ceiling_limited"] and data["rates"]["normal"] == 1000
-            assert data["steps"][0]["fee"] == size
-            expect(standard).to_contain_text("Minimum")
-            expect(standard).to_have_attribute("aria-pressed", "true")
+            expect(out).to_contain_text(qbq(fee) + " QBQ")
+            assert not data["ceiling_limited"] and data["rates"]["normal"] == minimum
+            assert data["steps"][0]["fee"] == fee
+            choice = {"economy": economy, "compatible": compatible}.get(case, standard)
+            expect(choice).to_contain_text(case.capitalize() if adaptive else "Minimum")
+            expect(choice).to_have_attribute("aria-pressed", "true")
             assert not re.search(r"about 1 min\b|1 coin,|ceiling.{0,32}\b1\.00 QBQ|Q-Express",
                                  form.inner_text(), re.I), case
             assert unchanged(wallet.state()) == baseline
@@ -158,7 +192,7 @@ def run():
 
         def no_priority(data):
             assert data["rates"]["express"] is None
-            expect(priority).to_be_disabled()
+            assert not priority.is_visible() or priority.is_disabled()
             assert not slider.is_visible() or slider.is_disabled()
 
         def review(rate, blocks):
@@ -199,6 +233,61 @@ def run():
             out, eta, standard, priority, slider = (
                 page.locator("#" + prefix + suffix) for suffix in ("Out", "EtaHead", "Standard", "Express", "Range")
             )
+            economy = page.locator("#" + prefix + "Economy")
+            compatible = page.locator("#" + prefix + "Compatible")
+            data = open_form("economy")
+            no_priority(data)
+            assert [s["rate"] for s in data["steps"]] == [1, 10, 1000]
+            assert [s["fee"] for s in data["steps"]] == [38, 373, size]
+            assert [s["tier"] for s in data["steps"]] == ["economy", "standard", "legacy"]
+            expect(eta).to_contain_text("Next block possible")
+            if tab == "send":
+                page.fill("#sendAmt", "0.0004")
+                expect(out).to_contain_text("0.00000038 QBQ")
+                expect(totals).to_contain_text("0.00040038 QBQ")
+                page.fill("#sendAmt", "0.01")
+            review(1, 1)
+            standard.click()
+            expect(out).to_contain_text("0.00000373 QBQ")
+            review(10, 1)
+            compatible.click()
+            expect(out).to_contain_text(qbq(size) + " QBQ")
+            review(1000, 1)
+            print(mode, tab, "Economy 38, Standard 373 and Compatible", size, "qubits", flush=True)
+            if mode == "full":
+                continue
+
+            # Force an immediate quote refresh by requiring a second input
+            # while the floor rises. A previously selected Economy payment
+            # must not turn into a Standard payment without another click.
+            open_form("economy")
+            set_scene("standard")
+            field = (page.locator("#sendAmt") if tab == "send" else
+                     form.get_by_label("Amount", exact=True).first)
+            field.fill("4.00")
+            expect(extra).to_contain_text("previous rate is unavailable")
+            expect(out).to_have_text("—")
+            expect(standard).to_have_attribute("aria-pressed", "false")
+            before = len(attempts)
+            page.click(review_id)
+            expect(page.locator("#toast")).to_contain_text("Choose a new fee")
+            assert len(attempts) == before and unchanged(wallet.state()) == baseline
+            standard.click()
+            expect(standard).to_have_attribute("aria-pressed", "true")
+            expect(out).to_contain_text(qbq((size + data["input_bytes"] + 99) // 100) + " QBQ")
+
+            # Opening a fresh form uses the cheapest available tier.
+            data = open_form("standard")
+            no_priority(data)
+            assert data["rates"]["economy"] is None and data["rates"]["standard"] == 10
+            assert not economy.is_visible() or economy.is_disabled()
+            stale = wallet.call(f"/api/send/options?rate=1&size={size}")
+            assert stale["stale_rate"] and stale["rate"] is None and stale["max"] is None
+            data = open_form("compatible")
+            assert data["rates"]["economy"] is None and data["rates"]["standard"] is None
+            assert data["rates"]["compatible"] == 1000 and data["rates"]["priority"] == 1001
+            expect(priority).to_be_enabled()
+            expect(eta).to_contain_text("2 blocks")
             data = open_form("empty")
             assert data["pool_state"] == "complete" and data["pool"]["count"] == 0
             no_priority(data)
@@ -265,11 +354,9 @@ def run():
             expect(out).to_contain_text(qbq(size) + " QBQ")
             # An amount the fixture cannot fund must drop an existing
             # premium. Returning to a valid amount must not reselect it.
-            field = (page.locator("#sendAmt") if tab == "send" else
-                     form.get_by_label("Amount", exact=True).first)
             priority.click()
             field.fill(qbq(baseline[0]["spendable"] + 1))
-            expect(priority).to_be_disabled()
+            assert not priority.is_visible() or priority.is_disabled()
             expect(standard).to_have_attribute("aria-pressed", "true")
             expect(totals).to_be_empty()
             field.fill("0.01")
@@ -292,9 +379,11 @@ def run():
             print(tab, "ceiling respected, congestion improves 2 blocks to 1, stale premium rejected", flush=True)
 
         assert not errors, errors
-        assert len(attempts) == 6 and unchanged(wallet.state()) == baseline
+        assert len(attempts) == (6 if mode == "full" else 12) and unchanged(wallet.state()) == baseline
         print("Fee checks passed without signing, broadcasting or changing wallet funds.")
 
 
 if __name__ == "__main__":
-    run()
+    for name in sys.argv[1:] or ["full", "light"]:
+        assert name in ("full", "light")
+        run(name)

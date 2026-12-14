@@ -15,7 +15,7 @@ import { buildEchange } from "/ui/echange.js";
 import { buildPlans } from "/ui/plans.js";
 import { neuralMap, linesCaption, countryList, sizeBars, countryName } from "/ui/netmap.js";
 import * as live from "/ui/live.js";
-import { feeControl, feeFor, waitWords, coinControl, addressTable, renameDialog, estimateInputs, paymentSize, parseSplitList, splitAmounts } from "/ui/spend.js";
+import { feeControl, feeFor, waitWords, tierName, relativeFee, coinControl, addressTable, renameDialog, estimateInputs, paymentSize, parseSplitList, splitAmounts } from "/ui/spend.js";
 
 export function buildViews(c) {
   const { h, icon, svgEl, put, setText, api, toast, fail, openModal, closeModal, confirmModal, button, field, notice, pill, hashbox, qbq, int, hashrate, bytes, duration, when, go, refreshNow, openLink } = c;
@@ -77,7 +77,7 @@ export function buildViews(c) {
           d.name ? h("span", { class: "faint", text: d.verification }) : null));
         rows.push(h("div", { class: "rows" },
           row("Amount", qbq(d.amount) + " QBQ"),
-          plan.fee_rate ? row(plan.express ? "Priority rate" : "Fee rate", int(plan.fee_rate) + " qubits/kB") : null,
+          plan.fee_rate ? row(plan.fee_estimate ? tierName(plan.fee_estimate) + " rate" : "Fee rate", int(plan.fee_rate) + " qubits/kB") : null,
           row("Network fee", qbq(plan.fee) + " QBQ"),
           row(d.contract ? "Total including fee" : "Total leaving your wallet", qbq(d.total) + " QBQ")));
       } else {
@@ -100,6 +100,10 @@ export function buildViews(c) {
       if (plan.fee_estimate) {
         const e = plan.fee_estimate;
         const w = waitWords(e, e, int, bytes, S()?.chain);
+        if (e.adaptive && e.rate < 1000) {
+          rows.push(notice("info", tierName(e) + " · " + relativeFee(plan.fee, d.amount) + " of the payment",
+            "Only upgraded nodes and miners can include this low-fee payment. Confirmation may take longer. Check History before sending again."));
+        }
         rows.push(e.extra_fee
           ? notice("warn", "Small remainder included", qbq(e.extra_fee) + " QBQ was too small to return as change and is included in the fee.")
           : notice("info", w.head, [w.text, w.pace, "Confirmation times vary."].filter(Boolean).join(" ")));

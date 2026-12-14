@@ -159,9 +159,24 @@ export function relativeFee(fee, amount) {
   return Number(percent.toFixed(5)) + "%";
 }
 
+/* Do not silently replace a selected rate with a more expensive one.
+   On a capacity change the user must explicitly choose a new tier. */
+export function retainRate(rates, selected) {
+  if (!rates.length) return { rate: selected, confirm: false };
+  if (!selected || rates.includes(selected)) return { rate: selected || rates[0], confirm: false };
+  return { rate: rates[0], confirm: rates[0] > selected };
+}
+
+export function tierName(e) {
+  if (e?.rate === 1) return "Economy";
+  if (e?.rate === 10) return "Standard";
+  if (e?.tier === "priority") return "Priority";
+  return e?.adaptive ? "Compatible" : "Minimum";
+}
+
 export function feeControl(c, prefix, model, onEstimate = () => {}) {
   const { h, int, bytes, qbq, setText, api, state } = c;
-  let opts, selected = 0, generation = 0, requested = 0, timer, loading = false, stamp = 0, key, choices = [];
+  let opts, selected = 0, pendingChoice = false, generation = 0, requested = 0, timer, loading = false, stamp = 0, key, choices = [];
   const id = name => prefix + name;
   const money = n => qbq(n) + " QBQ";
   const out = h("strong", { class: "feectl-fee", id: id("Out"), text: "—" });
@@ -173,13 +188,16 @@ export function feeControl(c, prefix, model, onEstimate = () => {}) {
   const detail = h("div", { id: id("RateText"), class: "field-hint" });
   const rateField = h("input", { type: "hidden", readOnly: true, id: id("Rate") });
   const charge = h("div", { class: "feectl-extra" });
+  const coverage = h("div", { class: "field-hint feectl-coverage" });
   const label = h("span", { class: "t-label", text: "Estimated network fee" });
   const select = rate => {
-    if (choices.some(x => x.rate === rate)) { selected = rate; recompute(); }
+    if (choices.some(x => x.rate === rate)) { pendingChoice = false; selected = rate; recompute(); }
   };
   const mode = (suffix, text, onClick) => h("button", { type: "button", class: "btn btn-sm", id: id(suffix),
-    text, disabled: true, on: { click: onClick } });
-  const minimum = mode("Standard", "Minimum", () => select(opts.min_relay));
+    disabled: true, on: { click: onClick } }, h("span", { text }), h("small"));
+  const economy = mode("Economy", "Economy", () => select(opts.rates.economy));
+  const standard = mode("Standard", "Standard", () => select(opts.adaptive ? opts.rates.standard : opts.min_relay));
+  const compatible = mode("Compatible", "Compatible", () => select(opts.rates.compatible));
   const priority = mode("Express", "Priority", () => select(opts.rates.express));
   const range = h("input", { type: "range", class: "feectl-range", min: 0, max: 0, step: 1,
     id: id("Range"), disabled: true, "aria-label": "Fee by estimated block position",
@@ -190,17 +208,16 @@ export function feeControl(c, prefix, model, onEstimate = () => {}) {
   const row = h("div", { class: "feectl-row", hidden: true }, down, range, up);
   const root = h("div", { class: "feectl" },
     h("div", { class: "feectl-head", "aria-live": "polite" }, label, out), total, share,
-    h("div", { class: "fee-choice" }, h("div", { class: "cluster" }, minimum, priority), row),
-    charge, h("div", { class: "feectl-eta" }, eta), note, pace,
+    h("div", { class: "fee-choice" }, h("div", { class: "cluster" }, economy, standard, compatible, priority), row),
+    charge, h("div", { class: "feectl-eta" }, eta), note, pace, coverage,
     h("details", { class: "feectl-details" }, h("summary", { text: "How this fee is calculated" }), detail, rateField));
   const chainKey = () => [state()?.chain?.height, state()?.chain?.mempool_count].join("/");
   function clear(message) {
     choices = [];
     opts = null;
-    selected = 0;
-    minimum.disabled = priority.disabled = range.disabled = row.hidden = true;
+    economy.disabled = standard.disabled = compatible.disabled = priority.disabled = range.disabled = row.hidden = true;
     rateField.value = "";
-    for (const x of [detail, pace, eta, total, share, charge]) setText(x, "");
+    for (const x of [detail, pace, eta, total, share, charge, coverage]) setText(x, "");
     setText(out, "—");
     setText(note, message);
   }
@@ -208,65 +225,97 @@ export function feeControl(c, prefix, model, onEstimate = () => {}) {
     clearTimeout(timer);
     generation++;
     loading = false;
-    stamp = requested = 0;
+    stamp = requested = selected = 0;
+    pendingChoice = false;
     clear("Checking the network fee…");
   }
   function recompute() {
     if (!opts || opts.wallet !== state()?.active) return;
     const o = opts;
     const base = model(o, o.min_relay);
-    const validSize = o.estimate_size === base.size;
-    const limited = base.fee > o.fee_ceiling || (validSize && o.ceiling_limited);
+    const current = model(o, selected || o.min_relay);
+    const size = current.size;
+    const validSize = o.estimate_size === size;
+    const limited = validSize && o.ceiling_limited;
+    const discount = o.adaptive && o.min_relay < 1000;
     choices = limited || !validSize ? [] : o.steps.filter(step => {
-      if (step.rate === o.min_relay) return true;
-      if (!base.enough || base.extra || o.pool_state !== "complete" || step.rate > o.min_relay * 2 ||
-          state()?.chain?.synced === false || state()?.chain?.reachable === false) return false;
       const quote = model(o, step.rate);
-      return quote.enough && !quote.extra && quote.size === base.size && quote.fee === step.fee;
+      if (quote.fee > o.fee_ceiling) return false;
+      if (step.rate === o.min_relay) return true;
+      if (o.adaptive && (step.rate === 10 || step.rate === 1000)) {
+        return (!base.enough || quote.enough) && !quote.extra;
+      }
+      return base.enough && !base.extra && o.pool_state === "complete" &&
+        step.rate <= o.min_relay * 2 && state()?.chain?.synced && state()?.chain?.reachable !== false &&
+        quote.enough && !quote.extra && quote.size === size && quote.fee === step.fee;
     });
-    if (!choices.some(x => x.rate === selected)) selected = o.min_relay;
-    const est = model(o, selected);
-    onEstimate(o, est, selected);
-    const i = Math.max(0, choices.findIndex(x => x.rate === selected));
+    const pick = retainRate(choices.map(x => x.rate), selected);
+    if (pick.confirm) pendingChoice = true;
+    selected = pick.rate || selected;
+    const rate = selected || o.min_relay;
+    const est = model(o, rate);
+    const i = Math.max(0, choices.findIndex(x => x.rate === rate));
     const fast = choices.find(x => x.rate === o.rates.express);
     const words = waitWords(o, est.extra ? null : choices[i], int, bytes, state()?.chain);
-    minimum.disabled = limited || !validSize;
-    priority.disabled = !fast;
+    const capped = limited || est.fee > o.fee_ceiling;
+    const canEstimate = validSize && est.size === size && choices.length && !pendingChoice;
+    onEstimate(o, est, rate);
+    function showMode(btn, label, value, visible) {
+      const available = choices.some(x => x.rate === value);
+      btn.hidden = !visible;
+      btn.disabled = !available;
+      btn.setAttribute("aria-pressed", String(available && !pendingChoice && value === rate));
+      setText(btn.firstElementChild, label);
+      const quote = available ? model(o, value) : null;
+      setText(btn.lastElementChild, quote ? int(quote.fee) + (quote.fee === 1 ? " qubit" : " qubits") : "Unavailable");
+    }
+    showMode(economy, "Economy", o.rates.economy, o.adaptive);
+    showMode(standard, o.adaptive ? "Standard" : "Minimum", o.adaptive ? o.rates.standard : o.min_relay, true);
+    showMode(compatible, "Compatible", o.rates.compatible, o.adaptive);
+    showMode(priority, "Priority", fast?.rate, !o.adaptive || !!fast);
     priority.title = fast ? "+" + money(fast.fee - base.fee) + " for an earlier estimated block" : "No better block position available";
-    minimum.setAttribute("aria-pressed", String(selected === o.min_relay));
-    priority.setAttribute("aria-pressed", String(fast?.rate === selected));
     range.max = String(Math.max(0, choices.length - 1));
     range.value = String(i);
     range.setAttribute("aria-valuetext", money(est.fee) + " · " + words.head);
     range.style.setProperty("--pct", (i * 100 / Math.max(1, choices.length - 1)) + "%");
     down.disabled = !i;
     up.disabled = i >= choices.length - 1;
-    range.disabled = row.hidden = choices.length <= 1;
-    rateField.value = selected;
-    setText(label, est.enough ? "Estimated network fee" : "Example network fee");
-    setText(out, money(est.fee));
-    setText(total, est.enough ? "Total including fee  " + money(est.amount + est.fee) +
+    range.disabled = row.hidden = !fast || discount || choices.length <= 1;
+    rateField.value = canEstimate ? rate : "";
+    setText(label, pendingChoice ? "Choose a new fee" : est.enough ? "Estimated network fee" : "Example network fee");
+    setText(out, pendingChoice ? "—" : money(est.fee));
+    setText(total, est.enough && !pendingChoice ? "Total including fee  " + money(est.amount + est.fee) +
       (est.changeValue ? "   ·   Change to you  " + money(est.changeValue) : "") : "");
     const count = est.recipients || 1;
     const high = est.enough && est.fee * 100 >= est.amount;
     share.classList.toggle("high", high);
-    setText(share, !est.enough ? "" : "Fee ≈ " + relativeFee(est.fee, est.amount) +
+    setText(share, !est.enough || pendingChoice ? "" : "Fee ≈ " + relativeFee(est.fee, est.amount) +
       (count > 1 ? " of the batch · one fee for " + int(count) + " recipients" :
-        " of the payment" + (high ? " · For multiple recipients, save with Q-Split." : "")));
-    setText(charge, est.extra ? "Includes " + money(est.extra) + " too small to return as change." :
-      i ? "+" + money(est.fee - base.fee) + " over minimum · " + choices[0].blocks + " → " + choices[i].blocks + " blocks" :
-      fast ? "Priority would add " + money(fast.fee - base.fee) + "." : "");
-    setText(eta, limited ? "Fee above your limit" : !validSize ? "Checking queue…" : words.head);
-    setText(note, limited ? "Your fee limit blocks this payment." : !validSize ? "" :
-      est.extra ? "The remainder changes the effective rate. Check the exact fee in review." : words.text);
-    setText(pace, !limited && validSize && words.pace ? words.pace + " Timing varies." : "");
-    setText(detail, int(est.size) + " bytes × " + int(selected) + " qubits per 1,000 bytes, rounded up. " +
-      "Funding inputs: " + int(est.inputs) + ". The review shows the exact charge. Queue checked at " + new Date(stamp).toLocaleTimeString("en-US") + ".");
-    if (validSize && !loading) { clearTimeout(timer); requested = base.size; }
-    if (!validSize && requested !== base.size && !loading) {
+        " of the payment" + (high ? " · Check the total before signing." : "")));
+    const forecast = choices[i];
+    const premium = forecast?.tier === "priority";
+    const added = (i && est.fee > base.fee) ? "+" + money(est.fee - base.fee) + " over minimum" : "";
+    setText(charge, pendingChoice ? "Your previous rate is unavailable. Select a fee to continue." :
+      est.extra ? "Includes " + money(est.extra) + " too small to return as change." :
+      premium && choices[0]?.blocks && forecast.blocks ? added + " · " + choices[0].blocks + " → " + forecast.blocks + " blocks" :
+      added || (fast ? "Priority would add " + money(fast.fee - base.fee) + "." : ""));
+    setText(eta, capped ? "Fee above your limit" : !validSize ? "Checking queue…" : canEstimate ? words.head : "");
+    const pressure = o.adaptive && o.min_relay > 1 ? (o.min_relay === 10 ?
+      "The queue is full for Economy. " : "The queue is full for low fees. ") : "";
+    setText(note, capped ? "Your fee limit blocks this payment." : !validSize ? "" :
+      pressure + (est.extra ? "The remainder changes the effective rate. Check the exact fee in review." : pendingChoice ? "" : words.text));
+    setText(coverage, !o.adaptive ? "" : rate < 1000 ?
+      "Low fees need upgraded nodes and miners. Confirmation may take longer during rollout." :
+      "Compatible uses the original relay rate accepted by older nodes.");
+    setText(pace, canEstimate && words.pace ? words.pace + " Timing varies." : "");
+    setText(detail, int(est.size) + " bytes × " + int(rate) + (rate === 1 ? " qubit" : " qubits") +
+      " per 1,000 bytes, rounded up. Funding inputs: " + int(est.inputs) +
+      ". The review shows the exact charge. Queue checked at " + new Date(stamp).toLocaleTimeString("en-US") + ".");
+    if (o.estimate_size === est.size && !loading) { clearTimeout(timer); requested = est.size; }
+    if (o.estimate_size !== est.size && requested !== est.size && !loading) {
       clearTimeout(timer);
-      requested = base.size;
-      timer = setTimeout(() => load(base.size), 180);
+      requested = est.size;
+      timer = setTimeout(() => load(est.size), 180);
     }
   }
   async function load(size) {
@@ -275,7 +324,7 @@ export function feeControl(c, prefix, model, onEstimate = () => {}) {
     if (!owner || !state()?.unlocked) return;
     const mine = ++generation;
     key = chainKey();
-    requested = size ?? (opts ? model(opts, opts.min_relay).size : prefix === "split" ? 37285 : 0);
+    requested = size ?? (opts ? model(opts, selected || opts.min_relay).size : prefix === "split" ? 37285 : 0);
     loading = true;
     try {
       const data = await api("/api/send/options?rate=" + selected + "&size=" + requested);
@@ -297,7 +346,9 @@ export function feeControl(c, prefix, model, onEstimate = () => {}) {
   }
   function quote() {
     recompute();
-    if (!opts || !choices.length || opts.wallet !== state()?.active || Date.now() - stamp > 30000) {
+    if (pendingChoice) throw new Error("Choose a new fee before reviewing.");
+    if (!opts || !choices.some(x => x.rate === selected) || opts.wallet !== state()?.active ||
+        model(opts, selected).size !== opts.estimate_size || Date.now() - stamp > 30000) {
       load();
       throw new Error("Check the current network fee and your fee limit before reviewing.");
     }

@@ -42,6 +42,17 @@ def relay(port, stack, missing, pool=None):
             self.upstream.close()
             super().finish()
 
+        def handle_one_request(self):
+            self.raw_requestline = None
+            try:
+                super().handle_one_request()
+            except ConnectionResetError:
+                # Windows may reset an idle keep-alive connection instead
+                # of returning EOF. Do not hide failures during forwarding.
+                if self.raw_requestline is not None:
+                    raise
+                self.close_connection = True
+
         def log_message(self, *args):
             pass
 
@@ -51,20 +62,6 @@ def relay(port, stack, missing, pool=None):
                 # end-to-end transfer below runs without a queue override.
                 self.send_error(403)
                 return
-            if pool is not None and self.path == "/v1/mempool":
-                # Fee UI tests control the remote view only. The full node,
-                # wallet, broadcaster and chain data remain unchanged.
-                report = pool()
-                if report is None:
-                    self.send_error(502)
-                    return
-                body = json.dumps(report).encode()
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-                return
             if self.path in missing:
                 self.send_error(404)
                 return
@@ -72,6 +69,14 @@ def relay(port, stack, missing, pool=None):
             self.upstream.request(self.command, self.path, body, {"Content-Type": "application/json"})
             response = self.upstream.getresponse()
             data = response.read()
+            if pool is not None and self.path in ("/v1/fee", "/v1/mempool") and response.status == 200:
+                # The Light fee tests vary only the two public queue
+                # responses. Never patch the authenticated wallet API.
+                report = pool(self.path, json.loads(data))
+                if report is None:
+                    self.send_error(502)
+                    return
+                data = json.dumps(report).encode()
             self.send_response(response.status)
             self.send_header("Content-Type", response.getheader("Content-Type", "application/json"))
             self.send_header("Content-Length", str(len(data)))
@@ -136,11 +141,12 @@ def run(mode):
         # This private chain is idle. Neither the batch nor its follow-up
         # payment gains a block by paying above minimum. See fee_ui.py for
         # a congested node view and priority review without broadcasting.
-        assert options["rates"]["normal"] == minimum > 0
+        assert options["adaptive"] and options["rates"]["economy"] == minimum == 1
+        assert options["rates"]["normal"] == minimum and options["rates"]["standard"] == 10
         assert options["rates"]["express"] is None
         # Spend both fixture coins. Only the pending change remains.
         recipients = [{"address": target(i), "amount": "0.004"} for i in range(1000)]
-        for rows, rate in ((recipients + recipients[:1], minimum), (recipients[:2], minimum + 1)):
+        for rows, rate in ((recipients + recipients[:1], minimum), (recipients[:2], 1001)):
             try:
                 wallet.call("/api/send/split", {"wallet": wid, "recipients": rows, "fee_rate": rate, "express": len(rows) == 2})
                 raise AssertionError("Invalid split accepted")
@@ -159,7 +165,9 @@ def run(mode):
         page.locator('[data-tab="split"]').click()
         page.click("#splitPaste")
         page.fill("#splitBulk", "\n".join(r["address"] + ", " + r["amount"] for r in recipients))
-        expect(page.locator("#splitExpress")).to_be_disabled()
+        expect(page.locator("#splitOut")).to_contain_text("0.00000116 QBQ")
+        expect(page.locator("#splitEconomy")).to_be_enabled()
+        expect(page.locator("#splitEconomy")).to_have_attribute("aria-pressed", "true")
         with page.expect_response(lambda r: r.url.endswith("/api/send/split"), timeout=100000) as response:
             page.click("#splitReview")
         assert response.value.ok, response.value.text()[:300]
@@ -172,7 +180,7 @@ def run(mode):
         assert len(plan["detail"]["split"]) == 1000 and len(plan["outputs"]) == 1001 and plan["inputs"] == 2
         assert time.time() < plan["review_expires"] <= time.time() + 1200
         assert not plan["express"] and plan["fee_rate"] == minimum
-        assert plan["fee"] == (plan["size"] * minimum + 999) // 1000
+        assert plan["fee"] == (plan["size"] * minimum + 999) // 1000 == 116
         assert plan["fee"] <= plan["fee_ceiling"] and plan["detail"]["amount"] == 400000000
         print(mode, "signing 1,000-output split", plan["size"], "bytes", flush=True)
         parent_id = sign(wallet, plan)
@@ -186,13 +194,16 @@ def run(mode):
         expect(page.locator("#sendAvail")).to_contain_text("pending change is available")
         page.fill("#sendTo", target(1001))
         page.fill("#sendAmt", "0.01")
-        expect(page.locator("#feeExpress")).to_be_disabled()
+        expect(page.locator("#feeOut")).to_contain_text("0.00000038 QBQ")
+        expect(page.locator("#feeEconomy")).to_have_attribute("aria-pressed", "true")
+        page.click("#feeStandard")
+        expect(page.locator("#feeOut")).to_contain_text("0.00000373 QBQ")
         page.click("#reviewBtn")
         expect(page.locator("#signBtn")).to_be_visible()
         child = wallet.state()["plan"]
         assert child["inputs"] == 1 and child["input_list"][0]["outpoint"] == change["outpoint"]
-        assert not child["express"] and child["fee_rate"] == minimum
-        assert child["fee"] == (child["size"] * minimum + 999) // 1000
+        assert not child["express"] and child["fee_rate"] == 10
+        assert child["fee"] == (child["size"] * 10 + 999) // 1000 == 373
         print(mode, "signing second payment using only the unconfirmed change", flush=True)
         child_id = sign(wallet, child)
         state = wallet.state()

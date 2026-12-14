@@ -62,6 +62,7 @@ pub mod message;
 pub mod password;
 pub mod psqt;
 pub mod qid;
+pub mod relay;
 #[cfg(test)]
 mod scale;
 pub mod scan;

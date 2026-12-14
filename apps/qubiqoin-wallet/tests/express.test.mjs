@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { estimateInputs, feeFor, MAX_RECIPIENTS, parseSplitList, relativeFee, splitAmounts, waitWords } from "../ui/spend.js";
+import { estimateInputs, feeFor, MAX_RECIPIENTS, parseSplitList, relativeFee, retainRate, tierName, splitAmounts, waitWords } from "../ui/spend.js";
 
 test("bulk amounts stay exact and support comma, tab and whitespace delimiters", () => {
   const rows = parseSplitList("  first.q, 0.12500001 \r\nsecond.q\t0.00000001\n\nthird.q 2\n");
@@ -102,4 +102,24 @@ test("fee share depends on the payment amount, with one fee per batch", () => {
   const split = estimateInputs(opts, [{ spendable: true, confirmed: true, value: 200000000 }], 100000000, 1000, null, 10);
   assert.equal(split.fee, 37613);
   assert.equal(split.recipients, 10);
+});
+
+test("0.0004 QBQ to one recipient, with a standard change output", () => {
+  assert.equal(feeFor(37244, 1), 38);
+  assert.equal(feeFor(37244, 10), 373);
+  assert.equal(relativeFee(38, 40000), "0.095%");
+  assert.equal(relativeFee(373, 40000), "0.9325%");
+  assert.equal(relativeFee(37244, 40000), "93.11%");
+  assert.equal(tierName({ rate: 1 }), "Economy");
+  assert.equal(tierName({ rate: 10 }), "Standard");
+  assert.equal(tierName({ rate: 1000, adaptive: true }), "Compatible");
+});
+
+test("an expired discount always needs a new user choice before charging more", () => {
+  assert.deepEqual(retainRate([1, 10, 1000], 0), { rate: 1, confirm: false });
+  assert.deepEqual(retainRate([10, 1000], 1), { rate: 10, confirm: true });
+  assert.deepEqual(retainRate([1000], 10), { rate: 1000, confirm: true });
+  assert.deepEqual(retainRate([1, 10, 1000], 10), { rate: 10, confirm: false });
+  assert.deepEqual(retainRate([1000], 1001), { rate: 1000, confirm: false });
+  assert.deepEqual(retainRate([], 1), { rate: 1, confirm: false });
 });

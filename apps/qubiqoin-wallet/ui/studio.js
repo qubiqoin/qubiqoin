@@ -259,7 +259,7 @@ function developerCenter(c,view) {
     h("h3",null,icon("bolt"),"Payment speed"),
     h("div",{class:"dev-stages"},[
       ["Standard QBQ","A pending payment can appear within seconds. The first confirmation comes when a block includes it. Check History for confirmation depth before accepting payment."],
-      ["On-chain priority","Send and Q-Split start at the minimum. Priority appears when the node’s queue supports an earlier estimated block. Check the fee in QBQ, change and total in review. No rate can schedule the next block."],
+      ["On-chain priority","Economy costs 1 qubit per 1,000 bytes and Standard costs 10. When the queue fills, upgraded nodes close these tiers. Compatible uses the original minimum of 1,000. Priority requires an earlier estimated block. Review the exact fee and change before signing."],
       ["Pre-signed vouchers · Test only","With a confirmed one-way escrow, one merchant can verify a payer’s pre-signed voucher immediately. The voucher cannot be transferred. On-chain settlement still needs a confirmation before the refund deadline."],
     ].map(([title,text])=>h("section",null,h("h4",{text:title}),h("p",{text})))));
   function entry(group,[glyph,title,example,description]) {
