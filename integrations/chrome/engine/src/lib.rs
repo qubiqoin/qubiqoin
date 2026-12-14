@@ -22,6 +22,7 @@ use qubiqoin_crypto::{
 use qubiqoin_wallet_core::{
     KeyPath, RecoveryPhrase,
     keys::Purpose,
+    market::{self, Action, Signed},
     password::strength,
     send::{PAY_OUTPUT_BYTES, RELAY_DUST_THRESHOLD, SINGLE_OWNER_INPUT_BYTES, fee_for},
 };
@@ -98,7 +99,10 @@ pub fn protect(words: &str, password: &str) -> Result<String, String> {
         argon2id(password.as_bytes(), &salt, KDF).map_err(|_| "Could not protect this wallet.")?;
     let cipher = aead::seal(&key, &nonce, AAD, phrase.entropy());
     let vault = hex::encode([salt.as_slice(), &nonce, &cipher].concat());
-    Ok(json!({"v":1,"address":address(&phrase)?,"vault":vault}).to_string())
+    Ok(
+        json!({"v":1,"address":address(&phrase)?,"vault":vault,"market":market::identity(&phrase)})
+            .to_string(),
+    )
 }
 
 #[wasm_bindgen]
@@ -355,4 +359,123 @@ pub fn sign(request: &str, expected: &str, vault: &str, password: &str) -> Resul
     let payment = prepare(request)?;
     let secret = keys(&decrypt(vault, password)?);
     Ok(authorize(payment, &secret, expected)?.to_string())
+}
+
+// Market signatures use their own key and a closed, typed message domain.
+// No generic signing primitive or spend key is exported to the page.
+fn market_phrase(vault: &str, password: &str, owner: &str) -> Checked<RecoveryPhrase> {
+    let phrase = decrypt(vault, password)?;
+    if address(&phrase)? != owner {
+        return Err("The selected wallet changed. Open it again.");
+    }
+    Ok(phrase)
+}
+
+#[wasm_bindgen]
+pub fn market_identity(vault: &str, password: &str, owner: &str) -> Result<String, String> {
+    Ok(market::identity(&market_phrase(vault, password, owner)?))
+}
+
+#[derive(Deserialize)]
+struct Proof {
+    publish: Signed,
+    matching: Option<Signed>,
+    cancel: Option<Signed>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Intent {
+    action: Action,
+    maker: String,
+    taker: Option<String>,
+    issued: u64,
+    proof: Option<Proof>,
+}
+
+const CHANGED: &str = "The request or its signatures changed. Check the live market again.";
+
+impl Intent {
+    fn check(&self, owner: &str, now: u64) -> Checked<()> {
+        self.action.fresh(now)?;
+        if self.action.kind == "publish" {
+            return if self.proof.is_none()
+                && self.maker == owner
+                && self.taker.is_none()
+                && self.issued == 0
+            {
+                Ok(())
+            } else {
+                Err(CHANGED)
+            };
+        }
+        let proof = self.proof.as_ref().ok_or(CHANGED)?;
+        let original = &proof.publish;
+        if proof.cancel.is_some()
+            || !self.action.follows(original)
+            || original.action.created != self.issued
+            || self.issued > now + market::SKEW
+            || original.verify()? != self.maker
+        {
+            return Err(CHANGED);
+        }
+        let matched = if let Some(m) = &proof.matching {
+            if m.action.kind != "match"
+                || !m.action.follows(original)
+                || m.action.created > now + market::SKEW
+            {
+                return Err(CHANGED);
+            }
+            Some(m.verify()?)
+        } else {
+            None
+        };
+        if self.taker != matched || matched.as_ref() == Some(&self.maker) {
+            return Err(CHANGED);
+        }
+        match self.action.kind.as_str() {
+            "match" if owner != self.maker && matched.is_none() => Ok(()),
+            "cancel" if owner == self.maker || matched.as_deref() == Some(owner) => Ok(()),
+            _ => Err(CHANGED),
+        }
+    }
+}
+
+fn checked_envelope(signed: &Signed, owner: &str) -> Checked<String> {
+    if signed.verify()? != owner {
+        return Err(CHANGED);
+    }
+    Ok(json!({"id":signed.id(),"signed":signed}).to_string())
+}
+
+#[wasm_bindgen]
+pub fn market_sign(
+    request: &str,
+    now: u32,
+    vault: &str,
+    password: &str,
+    owner: &str,
+    identity: &str,
+) -> Result<String, String> {
+    if request.len() > 350_000 {
+        return Err(CHANGED.into());
+    }
+    let intent: Intent = serde_json::from_str(request).map_err(|_| CHANGED)?;
+    intent.check(identity, u64::from(now))?;
+    let phrase = market_phrase(vault, password, owner)?;
+    if market::identity(&phrase) != identity {
+        return Err(CHANGED.into());
+    }
+    let signed = market::sign(&phrase, intent.action)?;
+    Ok(checked_envelope(&signed, identity)?)
+}
+
+/// An explicit retry can reuse only the original signed public message.
+#[wasm_bindgen]
+pub fn market_verify(request: &str, identity: &str) -> Result<String, String> {
+    if request.len() > 100_000 {
+        return Err(CHANGED.into());
+    }
+    let signed: Signed = serde_json::from_str(request).map_err(|_| CHANGED)?;
+    Ok(checked_envelope(&signed, identity)?)
 }

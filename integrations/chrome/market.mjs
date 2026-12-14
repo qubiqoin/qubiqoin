@@ -1,0 +1,153 @@
+// Market data is public, untrusted input. Orders, announcements and
+// settled trades are separate collections; only the reported verified
+// price can populate the price strip.
+const MAX = 2_100_000_000_000_000;
+const SCALE = 100_000_000;
+const STATES = ["open", "matched", "expired", "cancelled"];
+export const idOK = id => typeof id === "string" && /^[0-9a-f]{64}$/.test(id);
+export const link = id => "https://qubiqoin.com/echange/#" + id;
+export const now = () => Math.floor(Date.now() / 1000);
+const units = (n, min) => Number.isSafeInteger(n) && n >= min && n <= MAX;
+const amounts = row => units(row?.qbq_qubits, 100000) && units(row?.btc_sats, 2000);
+const time = n => Number.isSafeInteger(n) && n >= 500000000 && n <= 4102444800;
+export const decimal = n => Math.floor(n / SCALE) + "." + String(n % SCALE).padStart(8, "0");
+export const fresh = (snapshot, at = now()) => !!snapshot && Math.abs(at - snapshot.time) <= 90;
+export const open = (row, at = now()) => row?.state === "open" && row.expires > at;
+export const mine = (row, owner) => !!owner && (row.maker === owner || row.taker === owner);
+
+export function lookupId(text) {
+  const id = text.trim().replace(/^https:\/\/qubiqoin\.com\/echange\/#/, "").toLowerCase();
+  return idOK(id) ? id : null;
+}
+
+export function parseUnits(text, min) {
+  const match = /^(0|[1-9][0-9]{0,7})(?:\.([0-9]{1,8}))?$/.exec(text.trim());
+  if (!match) return null;
+  const value = Number(match[1]) * SCALE + Number((match[2] || "").padEnd(8, "0"));
+  return units(value, min) ? value : null;
+}
+
+export function rate(row) {
+  const n = row.btc_sats * SCALE / row.qbq_qubits;
+  return n < 0.00000001 ? "<0.00000001" : n.toLocaleString("en-US", { maximumFractionDigits:8 });
+}
+
+export function sameRow(a, b) {
+  return !!a && !!b && ["id", "maker", "taker", "side", "qbq_qubits", "btc_sats", "created", "expires", "state", "updated"]
+    .every(key => a[key] === b[key]);
+}
+
+function validRow(row) {
+  return amounts(row) && idOK(row.id) && idOK(row.maker) && ["buy", "sell"].includes(row.side) &&
+    time(row.created) && time(row.expires) && row.expires > row.created && time(row.updated) &&
+    STATES.includes(row.state) && (row.taker === null || (idOK(row.taker) && row.taker !== row.maker)) &&
+    (row.state !== "open" || row.taker === null) && (row.state !== "matched" || idOK(row.taker));
+}
+
+export function marketSnapshot(data) {
+  const deny = () => { throw new Error("Invalid market response"); };
+  if (data?.version !== 1 || data.network !== "mainnet" || data.pair !== "QBQ/BTC" ||
+      data.settlement !== false || !time(data.time)) deny();
+  const p = data.price;
+  if (p !== null && !(Number.isFinite(p?.satsPerQbq) && p.satsPerQbq > 0 && p.satsPerQbq <= MAX * SCALE &&
+      Number.isFinite(p.confidence) && p.confidence >= 0 && p.confidence <= 100)) deny();
+  for (const key of ["requests", "orders", "activity", "trades"]) {
+    const rows = data[key];
+    if (!Array.isArray(rows) || rows.length > 3000 || new Set(rows.map(r => r?.id)).size !== rows.length) deny();
+    for (const row of rows) {
+      if (key === "trades") {
+        if (!amounts(row) || !idOK(row.id) || !idOK(row.maker) || !idOK(row.taker) || !time(row.at)) deny();
+      } else if (!validRow(row)) deny();
+    }
+  }
+  const all = new Map();
+  for (const row of [...data.requests, ...data.activity]) {
+    if (all.has(row.id) && !sameRow(all.get(row.id), row)) deny();
+    all.set(row.id, row);
+  }
+  return { ...data, all };
+}
+
+// User side is the opposite of the maker's side. Compare the exact integer
+// ratios before rounding them for display.
+export function book(rows, side, at = now()) {
+  return rows.filter(r => open(r, at) && r.side !== side).sort((a, b) => {
+    const diff = BigInt(a.btc_sats) * BigInt(b.qbq_qubits) - BigInt(b.btc_sats) * BigInt(a.qbq_qubits);
+    return diff === 0n ? a.created - b.created : (diff < 0n ? -1 : 1) * (side === "buy" ? 1 : -1);
+  });
+}
+
+export function allowed(kind, row, owner, at = now()) {
+  if (!idOK(owner) || !amounts(row) || row.expires <= at) return false;
+  if (kind === "publish") return row.maker === owner && row.expires - at >= 600;
+  if (kind === "match") return open(row, at) && !mine(row, owner);
+  return kind === "cancel" && ["open", "matched"].includes(row.state) && mine(row, owner);
+}
+
+export function action(kind, row) {
+  return {
+    kind, id:kind === "publish" ? "" : row.id, side:row.side,
+    qbq_qubits:row.qbq_qubits, btc_sats:row.btc_sats, created:now(), expires:row.expires,
+    nonce:Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join(""),
+  };
+}
+
+// Native and Chrome share the same request planner. Select up to three whole
+// requests without rounding or splitting a signed quantity. Prefer a single
+// exact match, then the closest total within budget, then the best total price.
+// A suggestion is never a reservation or a funded trade.
+export function suggest(rows, owner, side, unit, target, at = now()) {
+  if (!["buy","sell"].includes(side) || !["QBQ","BTC"].includes(unit) ||
+      (target !== null && !units(target,1))) throw new Error("Check the amount and direction.");
+  const eligible = book(rows, side, at).filter(r => !mine(r,owner));
+  const qty = unit === "QBQ" ? "qbq_qubits" : "btc_sats";
+  const counter = unit === "QBQ" ? "btc_sats" : "qbq_qubits";
+  const paying = (unit === "BTC") === (side === "buy");
+  let available = 0, closest = null;
+  for (const r of eligible) {
+    available += r[qty];
+    if (target !== null && r[qty] > target && (!closest || r[qty] < closest[qty])) closest = r;
+  }
+  if (!Number.isSafeInteger(available)) available=null;
+  function result(items) {
+    const total=items.reduce((sum,r)=>sum+r[qty],0);
+    const other=items.reduce((sum,r)=>sum+r[counter],0);
+    return {items,closest,exact:target===total,total,other,available};
+  }
+  if (target === null) return result(eligible.slice(0,3));
+  const single = eligible.find(r => r[qty]===target);
+  if (single) return result([single]);
+
+  // Stable amount sort preserves the best prices first for repeated sizes.
+  // Two moving indices for each fixed first item keep this quadratic.
+  const list=eligible.filter(r=>r[qty]<=target).sort((x,y)=>x[qty]-y[qty]);
+  const size=list.length, first=new Array(size);
+  for(let i=0;i<size;i++)first[i]=i&&list[i-1][qty]===list[i][qty]?first[i-1]:i;
+  let chosen=[], best=0, price=0;
+  function consider(total, other, a,b,c) {
+    if (total < best) return;
+    if (total === best) {
+      if (other===price && chosen.length <= (c?3:b?2:1)) return;
+      if (paying ? other<price : other>price) return;
+    }
+    best=total;price=other;
+    chosen=c?[a,b,c]:b?[a,b]:[a];
+  }
+  for(let i=0;i<size;i++) {
+    const a=list[i];
+    consider(a[qty],a[counter],a);
+    for(let j=i+1,k=size-1;j<size;j++) {
+      const b=list[j],pair=a[qty]+b[qty];
+      if(pair>target)break;
+      const cost=a[counter]+b[counter];
+      consider(pair,cost,a,b);
+      while(k>j && pair+list[k][qty]>target)k--;
+      if(k>j){
+        const c=list[Math.max(first[k],j+1)];
+        consider(pair+c[qty],cost+c[counter],a,b,c);
+      }
+    }
+  }
+  const selected=new Set(chosen);
+  return result(eligible.filter(r=>selected.has(r)));
+}

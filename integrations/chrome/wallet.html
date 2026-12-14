@@ -6,6 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <title>QUBIQOIN Wallet</title>
   <link rel="stylesheet" href="wallet.css">
+  <link rel="stylesheet" href="exchange.css">
   <link rel="icon" href="favicon-32.png">
   <script type="module" src="wallet.js"></script>
 </head>
@@ -181,18 +182,85 @@
         </div>
       </section>
       <section hidden id="exchange">
-        <div class="row"><h1>Exchange</h1><span class="badge">Test networks</span></div>
-        <div class="hero pair">
-          <p class="eyebrow">Atomic swaps</p>
-          <div class="row left"><img src="qubiqoin-mark-on-dark.svg" alt="" width="24" height="24"><h2>QBQ</h2>
-            <span data-icon="swap"></span><span class="btc">₿</span><h2>Bitcoin</h2></div>
-          <p>QBQ devnet · Bitcoin regtest</p>
+        <div class="row">
+          <h1>Exchange</h1>
+          <div class="row"><span id="marketStatus" role="status">Checking…</span>
+            <button id="marketRefresh" type="button" data-icon="refresh" aria-label="Refresh market"></button></div>
         </div>
-        <div class="panel"><div class="row"><b>Mainnet market</b><span>Unavailable</span></div>
-          <p>Desktop Exchange checks swap contracts on test networks only. Listed QBQ stays locked for at least seven weeks, even after cancellation.</p>
-          <p>Chrome signs ordinary QBQ payments. Use the desktop for Bitcoin and the swap lab.</p></div>
-        <button class="primary" data-page="link" data-icon="link">Link desktop wallet</button>
-        <a href="https://qubiqoin.com/echange/" target="_blank" rel="noreferrer">Swap and refund guide ↗</a>
+        <div class="mx-strip">
+          <div class="row left"><img src="qubiqoin-mark-on-dark.svg" alt="" width="23" height="23"><span class="btc">₿</span>
+            <b>QBQ / BTC</b></div>
+          <div><strong id="marketPrice">—</strong><small id="marketConfidence">Verified price</small></div>
+        </div>
+        <p class="mx-boundary">Public requests only. No settlement, payment or deposit.</p>
+        <div id="marketNotice" role="status" hidden></div>
+        <div id="marketPending" hidden></div>
+        <div class="mx-tabs" role="group" aria-label="Exchange views">
+          <button data-market="book" aria-pressed="true">Market</button>
+          <button data-market="publish">Publish</button>
+          <button data-market="mine">My activity</button>
+          <button data-market="history">History</button>
+        </div>
+        <div id="marketReview" hidden></div>
+        <div id="marketBody">
+          <div>
+            <div id="marketBook">
+              <div class="mx-side" role="group" aria-label="Your side">
+                <button data-side="buy" aria-pressed="true">Buy QBQ</button>
+                <button data-side="sell">Sell QBQ</button>
+              </div>
+              <div id="marketRequests"></div>
+              <div id="marketOrders"></div>
+              <p class="mx-note">The public feed refreshes every 15 seconds while open. Requests do not determine the verified price.</p>
+            </div>
+            <form id="marketPublish" class="mx-box" hidden autocomplete="off">
+              <h2>Publish a request</h2>
+              <p>Share an exact amount and price for up to 24 hours. This request has no proof of funds.</p>
+              <div class="mx-side" role="group" aria-label="Request side">
+                <button type="button" data-offer="buy">Buy QBQ</button>
+                <button type="button" data-offer="sell" aria-pressed="true">Sell QBQ</button>
+              </div>
+              <label>QBQ amount<input required id="marketQbq" inputmode="decimal" maxlength="17" placeholder="Minimum 0.001"></label>
+              <label>Total BTC<input required id="marketBtc" inputmode="decimal" maxlength="17" placeholder="Minimum 0.00002000"></label>
+              <p id="marketRate" class="mx-note">Enter both amounts to see the rate.</p>
+              <button class="primary">Review request</button>
+            </form>
+            <div id="marketMine" hidden></div>
+            <div id="marketHistory" hidden></div>
+            <form id="marketLookup" class="mx-box" autocomplete="off">
+              <label>Find a request<input required id="marketId" maxlength="110" spellcheck="false" placeholder="Request ID or public link"></label>
+              <button class="secondary">Look up ID</button>
+            </form>
+          </div>
+          <div class="mx-aside">
+            <div id="marketQuick" class="mx-box">
+              <div class="row">
+                <h2>Quick Swap</h2>
+                <div class="mx-units" role="group" aria-label="Amount currency">
+                  <button data-unit="QBQ" aria-pressed="true">QBQ</button>
+                  <button data-unit="BTC" aria-pressed="false">BTC</button>
+                </div>
+              </div>
+              <div class="mx-directions">
+                <label for="quickAmount" id="quickFrom">You receive</label>
+                <div class="mx-amount">
+                  <input id="quickAmount" inputmode="decimal" autocomplete="off" maxlength="17" aria-label="QBQ to buy"
+                    placeholder="0.00" aria-describedby="quickSummary">
+                  <span id="quickUnit">QBQ</span>
+                </div>
+                <span id="quickTo">You pay</span>
+                <output id="quickOther" for="quickAmount" aria-labelledby="quickTo">— BTC</output>
+              </div>
+              <div class="mx-totals">
+                <div><span>Funded orders</span><b id="quickFunded">—</b></div>
+                <div><span>Open requests</span><b id="quickAvailable">—</b></div>
+              </div>
+              <div id="quickSummary" aria-live="polite"></div>
+              <div id="quickResults"></div>
+            </div>
+            <div id="marketIdentity"></div>
+          </div>
+        </div>
       </section>
       <section hidden id="network">
         <div class="row"><h1>Network</h1><button data-icon="refresh" class="refresh" aria-label="Refresh network"></button></div>

@@ -1,4 +1,5 @@
 import {referencePrice} from "/ui/price.mjs";
+import { marketPanel } from "/ui/market.mjs";
 import { bitcoinAccount } from "/ui/bitcoin.mjs";
 
 const stamp = t => new Date(t*1000).toLocaleString();
@@ -55,6 +56,7 @@ export function buildEchange(c,openReview){
   // including when this wallet posted the offer in the first place.
   const direction=o=>o.role==="seller"?"buy":"sell";
   const orders=(dir,personal=false)=>current().filter(o=>(personal?direction(o):o.ticket.side)===dir).sort((a,b)=>(rate(a.ticket.terms)-rate(b.ticket.terms))*(dir==="sell"?1:-1));
+  let market=null;
   let external=false, account=null, network=null;
   const coreMode=()=>external||!!state()?.app.devnet||paired;
   const balanceText=()=>balance?sats(balance.sats)+" BTC":"Check balance";
@@ -63,6 +65,8 @@ export function buildEchange(c,openReview){
     balance?.pending ? sats(balance.pending)+" BTC "+(coreMode()?"untrusted pending":"pending") : ""].filter(Boolean).join(" · ");
   const book=h("div",{class:"stack"}), quick=h("div",{class:"stack"}), header=h("div",{class:"stack"});
   const echange=view("echange",header,h("div",{class:"desk-layout"},book,quick));
+  const quickswap=view("quickswap");
+  quickswap.shown=()=>{market?.tick();market?.focus();};
   const standalone=h("div",{class:"stack"}),swap=view("swap",standalone);
   const trades=view("trades"),swaps=view("swaps"),refunds=view("refunds");
   const btcPanel=h("div",{class:"stack"}),btcView=view("bitcoin",btcPanel);
@@ -104,14 +108,15 @@ export function buildEchange(c,openReview){
       document.getElementById("ovPrice").textContent="QBQ and Bitcoin accounts";
       header.replaceChildren(
         h("div",{class:"grid-2"},
-          panel("QUBIQOIN","wallet",metric("Available",qbq(b.available)+" QBQ","Mainnet"),
-            group(button("Receive QBQ",{icon:"receive",on:()=>go("receive")}),
+          panel("QUBIQOIN","wallet",
+            h("div",{class:"public-asset"},metric("Available to spend",qbq(b.spendable??b.available)+" QBQ","Mainnet · "+(state().chain.mode==="full"?"Full DNA":"Light DNA")),c.emblem("sm")),
+            h("div",{class:"btc-totals"},metric("Change confirming",qbq((b.unconfirmed||0)+(b.unconfirmed_untrusted||0))+" QBQ",""),
+              metric("Immature rewards",qbq(b.immature)+" QBQ","")),
+            text("Only eligible change can be spent while a payment is pending. Public market requests never reduce your balance."),
+            group(button("Receive QBQ",{kind:"btn-primary",icon:"receive",on:()=>go("receive")}),
               paired?null:button("Send QBQ",{icon:"send",on:()=>go("send")}))),
           panel("Bitcoin","btc",account?.exchange || locked())),
-        panel("Cross-chain swaps","security",
-          text("QBQ and Bitcoin transfers are available separately. Trading is disabled on Mainnet because the current swap can leave the buyer without either asset."),
-          h("details",null,h("summary",null,"Why swaps are restricted"),hold(),
-            text("This timing applies only to swap tickets. Ordinary transfers and QBQ contracts have their own spending conditions."))));
+        market.root);
       book.replaceChildren();quick.replaceChildren();
       return;
     }
@@ -245,7 +250,7 @@ export function buildEchange(c,openReview){
       showBitcoinReview,psbt
     });
   }
-  btcView.shown=echange.shown=()=>account?.tick();
+  btcView.shown=echange.shown=()=>{account?.tick();market?.tick();};
   const pub=view("publish");
   function publishing(){
     if(!state().app.devnet||paired){pub.root.replaceChildren(paired?text("Create contracts in the desktop window."):locked());return;}
@@ -309,17 +314,25 @@ export function buildEchange(c,openReview){
   let previous=null;
   c.onState(s=>{
     if(!s.unlocked||s.active!==owner||network!==s.app.network){
+      market?.dispose();market=null;
       account?.dispose();account=null;network=s.app.network;
       owner=s.unlocked?s.active:null;deadline=0;data={orders:[],time:0};balance=null;external=false;selected=null;
       pub.root.replaceChildren();btcPanel.replaceChildren();previous=null;
-      if(owner){publishing();renderBitcoin();}
+      if(owner){
+        if(!s.app.devnet){
+          market=marketPanel(c,owner,()=>!echange.root.hidden||!quickswap.root.hidden);
+          quickswap.root.replaceChildren(market.full);
+        }
+        publishing();renderBitcoin();
+      }
     }
     if(owner&&!document.hidden){
       if(s.app.devnet && Date.now()>deadline){deadline=Date.now()+15000;load().catch(c.fail);}
-      if(previous!==s.wallet.balance.available){previous=s.wallet.balance.available;render();}
-      account?.tick();
+      const display=JSON.stringify(s.wallet.balance);
+      if(previous!==display){previous=display;render();}
+      account?.tick();market?.tick();
     }
   });
-  document.addEventListener("visibilitychange",()=>account?.tick());
-  return {echange,swap,publish:pub,swaps,trades,refunds,bitcoin:btcView};
+  document.addEventListener("visibilitychange",()=>{account?.tick();market?.tick();});
+  return {echange,quickswap,swap,publish:pub,swaps,trades,refunds,bitcoin:btcView};
 }

@@ -1,6 +1,8 @@
 //! Short-lived observations from our two local nodes. An order book gives
 //! us outpoints and optional spending txids. It never supplies transactions,
 //! confirmations, clock values, spent flags or trusted state.
+pub(crate) mod v3;
+
 use crate::app::App;
 use crate::chain::{Mode, NodeSource, parse_hash};
 use crate::echange::Core;
@@ -173,7 +175,7 @@ fn qbq_output(
 }
 
 /// Recompute MTP from the verified header cache including the tip itself.
-fn qbq_time(source: &NodeSource, tip: ChainTip) -> Result<u64> {
+fn qbq_time(source: &impl ChainSource, tip: ChainTip) -> Result<u64> {
     let count = (tip.height.saturating_add(1)).min(MEDIAN_TIME_WINDOW as u64);
     let headers = source.headers(tip.height - (count - 1), count as u32)?;
     ensure!(

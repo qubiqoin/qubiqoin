@@ -26,6 +26,13 @@ fn command(name: &str) -> Command {
 }
 
 impl Regtest {
+    /// For the desktop observer test. This always refers to the current
+    /// disposable process, never a user's configured Bitcoin Core.
+    #[allow(dead_code)]
+    pub fn test_endpoint(&self) -> (u16, PathBuf) {
+        (self.port, self.dir.path().join("regtest/.cookie"))
+    }
+
     pub fn start(time: u64) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let port = TcpListener::bind(("127.0.0.1", 0))

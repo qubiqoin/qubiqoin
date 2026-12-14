@@ -1,0 +1,305 @@
+"""Local two-profile integration test. Never sign or broadcast against a public server."""
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import socket
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import time
+from zipfile import ZipFile
+
+from playwright.sync_api import sync_playwright, expect
+
+from build import build, OUT, ROOT
+
+
+class Relay:
+    def __init__(self, work):
+        binary = ROOT / "target/release" / ("qubiqoin-market.exe" if os.name == "nt" else "qubiqoin-market")
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            self.port = sock.getsockname()[1]
+        env = dict(os.environ, QBQ_MARKET_DATA=str(work / "book"), QBQ_MARKET_PORT=str(self.port))
+        self.process = subprocess.Popen([os.environ.get("QBQ_MARKET_BIN", binary)], env=env,
+                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.posts, self.errors = [], []
+        self.lose, self.corrupt, self.stale = True, False, False
+
+    def api(self, path="market", payload=None):
+        assert re.fullmatch(r"market(?:/[0-9a-f]{64})?", path)
+        assert self.process.poll() is None
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            conn.request("POST" if payload else "GET", "/v1/" + path, payload,
+                         {"Content-Type": "application/json", "X-QBQ-Wallet": "chrome-v1"})
+            res = conn.getresponse()
+            data = json.loads(res.read())
+            assert res.status == 200, (res.status, data.get("error"))
+            return data
+        finally:
+            conn.close()
+
+    def route(self, route):
+        req = route.request
+        api = "https://api.qubiqoin.com/v1/"
+        assert req.url.startswith(api)
+        path = req.url.removeprefix(api)
+        if req.method == "POST":
+            assert path == "market"
+            headers = req.all_headers()
+            assert headers["origin"].startswith("chrome-extension://")
+            assert headers["content-type"] == "application/json" and headers["x-qbq-wallet"] == "chrome-v1"
+            assert not any(k in headers for k in ("cookie", "authorization", "referer"))
+            assert set(req.post_data_json) == {"action", "key", "ml", "slh"}
+            self.posts.append(req.post_data)
+            result = self.api(path, req.post_data)
+            if self.lose:
+                self.lose = False
+                return route.abort()
+            return route.fulfill(json=result)
+        assert req.method == "GET"
+        if path.startswith("market"):
+            obj = self.api(path)
+            if self.corrupt and path.startswith("market/"):
+                ml = obj["publish"]["ml"]
+                obj["publish"]["ml"] = ("a" if ml[0] != "a" else "b") + ml[1:]
+            if self.stale and path == "market":
+                obj["time"] -= 150
+            return route.fulfill(json=obj)
+        if path == "info":
+            return route.fulfill(json={"network": "mainnet", "chain_id": "qubiqoin-mainnet-1", "height": 1})
+        if path.startswith("address/"):
+            return route.fulfill(json={"address": path.split("/")[1], "balance": {"confirmed": 0}, "txs": []})
+        return route.abort()
+
+
+def onboard(browser, work, relay, suffix, wide=False):
+    extension = work / "extension"
+    ctx = browser.launch_persistent_context(
+        user_data_dir=str(work / suffix), headless=True, channel="chromium",
+        executable_path=browser.executable_path,
+        viewport=dict(width=1320, height=900) if wide else dict(width=396, height=590),
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    )
+    ctx.route("https://**/*", relay.route)
+    worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+    p = ctx.new_page()
+    p.on("pageerror", lambda error: relay.errors.append(str(error)))
+    p.goto(worker.url.rsplit("/", 1)[0] + "/wallet.html")
+    p.click("#onboard [data-page=create]")
+    p.click("#newWords")
+    expect(p.locator("#newPhrase span")).to_have_count(24)
+    words = p.locator("#newPhrase span").all_text_contents()
+    p.click("#quiz")
+    for challenge in p.locator("#challenge input").all():
+        challenge.fill(words[int(challenge.get_attribute("data-index"))])
+    password = secrets.token_urlsafe(24)
+    p.fill("#password", password)
+    p.fill("#repeat", password)
+    p.click("#protect")
+    expect(p.locator("#pay")).to_be_visible(timeout=30000)
+    p.click("[data-tab=exchange]")
+    expect(p.locator("#marketStatus")).to_contain_text("Live")
+    expect(p.locator("#marketIdentity code")).to_be_visible()
+    if wide:
+        assert p.locator(".shell").bounding_box()["width"] > 750
+    assert fits(p)
+    return p, password
+
+
+def fits(p):
+    return p.evaluate("Array.from(document.querySelectorAll('main,#exchange')).every(e=>e.scrollWidth<=e.clientWidth)")
+
+
+def sign(page, password):
+    page.check("#marketAgree")
+    page.fill("#marketPassword", password)
+    page.click("#marketApprove")
+    expect(page.locator("#marketPassword")).not_to_have_value(password)
+    expect(page.locator("#marketNotice")).not_to_contain_text("Verifying", timeout=35000)
+
+
+def exercise(browser, work, relay):
+    a, first = onboard(browser, work, relay, "popup")
+    expect(a.locator("#marketQuick")).to_be_visible()
+    expect(a.locator("#quickFunded")).to_have_text("0 QBQ")
+    a.click("[data-side=sell]")
+    a.fill("#quickAmount", "1.00000001")
+    a.click("#quickResults .primary")
+    expect(a.locator("#marketQbq")).to_have_value("1.00000001")
+    expect(a.locator("[data-offer=sell]")).to_have_attribute("aria-pressed", "true")
+    a.fill("#marketBtc", "0.0001")
+    a.click("#marketPublish .primary")
+    expect(a.locator("#marketReview")).to_contain_text("1.00000001 QBQ")
+    assert fits(a)
+    sign(a, first + "wrong")
+    assert not relay.posts
+    sign(a, first)
+    expect(a.locator("#marketPending")).to_contain_text("Unconfirmed")
+    a.reload()
+    a.click("[data-tab=exchange]")
+    a.get_by_text("Retry identical message", exact=True).click()
+    expect(a.locator("#marketNotice")).to_contain_text("Request published", timeout=25000)
+    assert len(relay.posts) == 2 and relay.posts[0] == relay.posts[1]
+    row = relay.api()["requests"][0]
+    assert row["qbq_qubits"] == 100000001 and row["btc_sats"] == 10000
+    a.click("#marketMine .mx-item")
+    expect(a.locator("#marketReview a")).to_have_attribute("href", "https://qubiqoin.com/echange/#" + row["id"])
+    expect(a.locator("#marketProceed")).to_have_text("Review cancellation")
+    a.click("[data-market=book]")
+    expect(a.locator("#quickAvailable")).to_have_text("0 QBQ")
+    expect(a.locator("#quickResults .mx-match")).to_have_count(0)
+    b, second = onboard(browser, work, relay, "tab", wide=True)
+    b.click("[data-side=sell]")
+    expect(b.locator("#marketQuick")).to_contain_text("No open requests from other buyers")
+    b.click("[data-side=buy]")
+    expect(b.locator("#quickAvailable")).to_have_text("1.00000001 QBQ")
+    expect(b.locator("#quickFunded")).to_have_text("0 QBQ")
+    b.fill("#quickAmount", "1.000000001")
+    expect(b.locator("#quickAmount")).to_have_attribute("aria-invalid", "true")
+    expect(b.locator("#quickResults")).to_be_empty()
+    b.fill("#quickAmount", "1")
+    expect(b.locator("#quickResults")).to_contain_text("above your amount")
+    b.fill("#quickAmount", "1.00000001")
+    expect(b.locator("#quickSummary")).to_contain_text("Exact match")
+    expect(b.locator("#quickFrom")).to_have_text("You receive")
+    expect(b.locator("#quickOther")).to_have_text("0.0001 BTC")
+    b.click("[data-unit=BTC]")
+    expect(b.locator("#quickAmount")).to_have_value("")
+    expect(b.locator("#quickAvailable")).to_have_text("0.0001 BTC")
+    b.fill("#quickAmount", ".0001")
+    expect(b.locator("#quickSummary")).to_contain_text("Exact match")
+    expect(b.locator("#quickFrom")).to_have_text("You pay")
+    expect(b.locator("#quickOther")).to_have_text("1.00000001 QBQ")
+    assert len(relay.posts) == 2 and fits(b)
+    b.get_by_text("Review match", exact=True).click()
+    expect(b.locator("#marketReview")).to_contain_text(row["maker"])
+    relay.corrupt = True
+    sign(b, second)
+    assert len(relay.posts) == 2
+    relay.corrupt = False
+    sign(b, second)
+    expect(b.locator("#marketNotice")).to_contain_text("Interest matched")
+    expect(b.locator("#marketMine")).to_contain_text("matched")
+    assert len(relay.posts) == 3
+    b.click("#marketMine .mx-item")
+    b.click("#marketProceed")
+    sign(b, second)
+    expect(b.locator("#marketNotice")).to_contain_text("Request cancelled")
+    assert len(relay.posts) == 4
+    assert not any(secret in body for body in relay.posts for secret in (first, second))
+    # Updating an older encrypted profile derives only the missing public ID.
+    original = a.evaluate("chrome.storage.local.get('vault')")
+    a.evaluate("""async () => {const { vault } = await chrome.storage.local.get("vault");
+        delete vault.market; await chrome.storage.local.set({vault});}""")
+    a.click("[data-market=book]")
+    a.click("#marketIdentity button")
+    a.fill("#marketPassword", first)
+    a.click("#marketApprove")
+    expect(a.locator("#marketIdentity code")).to_have_text(original["vault"]["market"], timeout=30000)
+    assert a.evaluate("chrome.storage.local.get('vault')") == original and len(relay.posts) == 4
+    a.click("[data-market=history]")
+    a.click("#marketRefresh")
+    expect(a.locator("#marketHistory")).to_contain_text("cancelled")
+    expect(a.locator("#marketHistory")).to_contain_text("nothing to refund")
+    a.fill("#marketId", row["id"])
+    a.click("#marketLookup button")
+    expect(a.locator("#marketReview")).to_contain_text("cancelled")
+    expect(a.locator("#marketProceed")).to_have_count(0)
+    # Two separate signed buy requests produce an exact suggestion on the sell side.
+    for quantity in ("1", "2"):
+        b.click("[data-market=publish]")
+        b.click("[data-offer=buy]")
+        b.fill("#marketQbq", quantity)
+        b.fill("#marketBtc", "0.0001")
+        b.click("#marketPublish .primary")
+        sign(b, second)
+        expect(b.locator("#marketNotice")).to_contain_text("Request published")
+    assert len(relay.posts) == 6
+    a.click("[data-market=book]")
+    a.click("[data-side=sell]")
+    a.click("#marketRefresh")
+    a.fill("#quickAmount", "3")
+    expect(a.locator("#quickSummary")).to_contain_text("Exact amount across 2 requests")
+    expect(a.locator("#quickOther")).to_have_text("0.0002 BTC")
+    expect(a.locator("#quickResults .mx-match")).to_have_count(2)
+    expect(a.locator("#quickFunded")).to_have_text("0 QBQ")
+    expect(a.locator("#quickAvailable")).to_have_text("3 QBQ")
+    assert fits(a)
+    a.locator("#quickResults .mx-match button").first.click()
+    expect(a.locator("#marketReview")).to_contain_text("1.00000000 QBQ")
+    assert len(relay.posts) == 6
+    relay.stale = True
+    a.click("[data-market=publish]")
+    a.click("#marketRefresh")
+    expect(a.locator("#marketStatus")).to_contain_text("Stale")
+    expect(a.locator("#marketPublish .primary")).to_be_disabled()
+    a.click("[data-market=book]")
+    expect(a.locator("#quickFunded")).to_have_text("—")
+    expect(a.locator("#quickAvailable")).to_have_text("—")
+    expect(a.locator("#quickResults")).to_be_empty()
+    assert fits(a) and fits(b)
+    assert not relay.errors, relay.errors
+    b.context.close()
+    a.context.close()
+
+
+def capture(browser, work):
+    """Optional public gallery. Only anonymous GET requests in an empty profile."""
+    extension = work / "extension"
+    ctx = browser.launch_persistent_context(
+        user_data_dir=str(work / "gallery"), headless=True, channel="chromium",
+        executable_path=browser.executable_path, viewport=dict(width=396, height=590),
+        device_scale_factor=2, reduced_motion="reduce",
+        args=[f"--disable-extensions-except={extension}", f"--load-extension={extension}"],
+    )
+
+    def public_get(route):
+        allow = ("https://api.qubiqoin.com/v1/market", "https://api.qubiqoin.com/v1/info")
+        if route.request.method == "GET" and route.request.url in allow:
+            return route.continue_()
+        return route.abort()
+
+    ctx.route("https://**/*", public_get)
+    worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+    p = ctx.new_page()
+    p.goto(worker.url.rsplit("/", 1)[0] + "/wallet.html#exchange")
+    expect(p.locator("#marketStatus")).to_contain_text("Live", timeout=12000)
+    expect(p.locator("#marketRequests")).to_contain_text("No open requests")
+    expect(p.locator("#marketOrders")).to_contain_text("No funded orders")
+    expect(p.locator("#quickFunded")).to_have_text("0 QBQ")
+    expect(p.locator("#quickAvailable")).to_have_text("0 QBQ")
+    expect(p.locator(".net")).to_have_class(re.compile("live"))
+    p.evaluate("document.fonts.ready")
+    for key, width, height in [("popup", 396, 590), ("tab", 1240, 940)]:
+        p.set_viewport_size(dict(width=width, height=height))
+        assert fits(p)
+        p.screenshot(path=OUT / ("chrome-exchange-" + key + ".png"))
+    ctx.close()
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory(prefix="qbq-local-market-") as tmp, sync_playwright() as pw:
+        root = Path(tmp)
+        with ZipFile(build()) as archive:
+            archive.extractall(root / "extension")
+        if sys.argv[1:] == ["--capture"]:
+            capture(pw.chromium, root)
+            sys.exit(0)
+        server = Relay(root)
+        try:
+            for _ in range(40):
+                try:
+                    assert not server.api()["requests"]
+                    break
+                except ConnectionRefusedError:
+                    time.sleep(.1)
+            exercise(pw.chromium, root, server)
+            print("Chrome local market checks passed.")
+        finally:
+            server.process.terminate()
+            server.process.wait(timeout=5)

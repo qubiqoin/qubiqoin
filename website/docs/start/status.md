@@ -2,13 +2,13 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-The [Windows wallet]({{org}}/wallet/) uses Full DNA by default and offers Light DNA. In [version 1.2.4]({{repo}}/blob/main/docs/releases/1.2.4.md), choose **Exchange → Add Bitcoin** to display your Bitcoin address and QR code. The built-in account offers manual checks or optional [live balance updates]({{doc:visual-bitcoin}}) through Blockstream.
+The [Windows wallet]({{org}}/wallet/) uses Full DNA by default and offers Light DNA. In [version 1.2.5]({{repo}}/blob/main/docs/releases/1.2.5.md), choose **Exchange → Add Bitcoin** to display your Bitcoin address and QR code. The built-in account offers manual checks or optional [live balance updates]({{doc:visual-bitcoin}}) through Blockstream.
 
 [Android 1.2.3]({{org}}/download/#android) (`versionCode` 4) is a separate QBQ-only release. It adds a wallet selector, a searchable address book and the option to pay from one address. Only the selected wallet syncs. The app signs on the phone. See the [Android release notes]({{repo}}/blob/main/docs/releases/android-1.2.3.md) and [source at the release tag]({{repo}}/tree/android-v1.2.3/integrations/android).
 
 Both wallets support Q-Split batches of up to 1,000 QBQ recipients and optional [Q-Express fees]({{repo}}/blob/main/docs/q-express.md). Eligible change from your own pending QBQ payments can fund another send. Incoming transfers remain separate from your last confirmed receipt and available balance. See the [wallet handbook]({{doc:wallet-handbook}}) for the checks and limits.
 
-Desktop [Exchange]({{com}}/echange/) keeps QBQ and Bitcoin payments separate on mainnet. Swaps are restricted to QBQ devnet and Bitcoin regtest. The [Chrome wallet]({{org}}/chrome/) is unchanged. The project has no independent audit.
+The public [QBQ/BTC market]({{com}}/echange/) shows signed requests separately from funded orders and settled fills. Use the desktop or [Chrome wallet]({{org}}/chrome/) for requests. A match moves no funds. Swap settlement is restricted to QBQ devnet and Bitcoin regtest. The project has no independent audit.
 
 ## Recorded development checks
 

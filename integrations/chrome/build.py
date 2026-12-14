@@ -44,7 +44,7 @@ def build():
     assets = [
         *engine(),
         *(SOURCE / f for f in ("manifest.json", "worker.js", "wallet.html", "wallet.css", "wallet.js",
-                               "signer.js", "payments.js")),
+                               "signer.js", "payments.js", "market.mjs", "exchange.js", "exchange.css")),
         *(SHARED / f for f in ("qid-card.js", "qrcode.js", "qrcode-license.txt", "worldmap.js",
                                "flags.woff2", "flags-license.txt")),
         *(FONTS / f for f in ("inter-400.woff2", "inter-600.woff2", "Inter-OFL.txt",

@@ -53,6 +53,7 @@ struct Relay {
     book: Mutex<Book>,
     limits: Mutex<Limits>,
     verify: Arc<Semaphore>,
+    reads: Arc<Semaphore>,
 }
 type Shared = Arc<Relay>;
 fn now() -> u64 {
@@ -85,24 +86,37 @@ async fn feed(State(s): State<Shared>, h: HeaderMap) -> Response {
     if !allow(&s, &h, 1) {
         return denied();
     }
-    let Ok(b) = s.book.lock() else {
+    read(s, |b| ok(b.index(now()))).await
+}
+// Disk synchronization holds the write lock. A burst of readers must not
+// occupy the two network workers or queue unlimited copies of a large feed.
+async fn read(s: Shared, job: impl FnOnce(&Book) -> Response + Send + 'static) -> Response {
+    let Ok(permit) = s.reads.clone().try_acquire_owned() else {
         return denied();
     };
-    ok(b.index(now()))
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        let Ok(b) = s.book.lock() else {
+            return denied();
+        };
+        job(&b)
+    })
+    .await
+    .unwrap_or_else(|_| denied())
 }
 async fn proof(State(s): State<Shared>, Path(id): Path<String>, h: HeaderMap) -> Response {
     if !allow(&s, &h, 3) {
         return denied();
     }
-    let Ok(b) = s.book.lock() else {
-        return denied();
-    };
-    if is_hex(&id, 64)
-        && let Some(p) = b.proof(&id, now())
-    {
-        return Json(p).into_response();
-    }
-    fail(StatusCode::NOT_FOUND, "Unknown request.")
+    read(s, move |b| {
+        if is_hex(&id, 64)
+            && let Some(p) = b.proof(&id, now())
+        {
+            return Json(p).into_response();
+        }
+        fail(StatusCode::NOT_FOUND, "Unknown request.")
+    })
+    .await
 }
 async fn submit(State(s): State<Shared>, h: HeaderMap, body: axum::body::Bytes) -> Response {
     if !matches!(
@@ -164,6 +178,7 @@ async fn main() -> std::io::Result<()> {
             book: Mutex::new(Book::load(&root, now())?),
             limits: Mutex::new(Limits::new()),
             verify: Arc::new(Semaphore::new(4)),
+            reads: Arc::new(Semaphore::new(8)),
         }));
     axum::serve(listener, app).await
 }

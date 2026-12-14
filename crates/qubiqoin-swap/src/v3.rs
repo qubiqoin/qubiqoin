@@ -1,6 +1,7 @@
-//! V3, for isolated QBQ devnet and Bitcoin regtest only. A listing has no
+//! V3. Funding and signing require devnet and regtest. A listing has no
 //! buyer and no BTC address. An agreement names the buyer *after* the hold.
-//! All observations must come from the caller's own validated chains.
+//! Mainnet supports offline reconstruction and verification only. All
+//! observations must come from the caller's own validated chains.
 //! See docs/swap-v3.md for the remaining races and integration requirements.
 
 use crate::{
@@ -26,6 +27,9 @@ use qubiqoin_crypto::hash::tagged_parts;
 use qubiqoin_wallet_core::{Plan, Wallet, descriptor::Descriptor};
 use serde::{Deserialize, Serialize};
 
+mod claim;
+pub use claim::BuyerClaim;
+
 const HOUR: u64 = 3600;
 const SKEW: u64 = 2 * HOUR;
 const VERSION: u8 = 3;
@@ -36,6 +40,11 @@ const VERSION: u8 = 3;
 pub trait View: ChainView {
     fn qbq_genesis(&self) -> Result<Hash32>;
     fn btc_genesis(&self) -> Result<BlockHash>;
+    /// Required only for watcher finalization. Older adapters cannot
+    /// implicitly assert a current height.
+    fn qbq_height(&self) -> Result<u64> {
+        Err(Error::State("missing verified QBQ tip height"))
+    }
     /// MTP at the block giving this outpoint its sixth confirmation, including
     /// the block itself. Error if the output or block is missing.
     fn prelock_sixth_mtp(&self, point: OutPoint) -> Result<u64>;
@@ -45,26 +54,59 @@ pub trait View: ChainView {
     fn bitcoin_deposits(&self, expected: &BitcoinOutput) -> Result<Vec<BitcoinPoint>>;
 }
 
-fn qbq_id() -> Hash32 {
-    Network::Devnet.params().genesis_hash()
+/// No mixed or inferred pairs. The caller selects this independently
+/// of the untrusted agreement. Never infer a network from counterparty data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NetworkPair {
+    DevnetRegtest,
+    MainnetBitcoin,
 }
 
-fn btc_id() -> BlockHash {
-    genesis_block(Bitcoin::Regtest).block_hash()
-}
-
-fn local_qbq(view: &impl View) -> Result<u64> {
-    if view.qbq_genesis()? != qbq_id() {
-        return Err(Error::State("expected QBQ devnet"));
+impl NetworkPair {
+    pub fn qbq(self) -> Network {
+        match self {
+            Self::DevnetRegtest => Network::Devnet,
+            Self::MainnetBitcoin => Network::Mainnet,
+        }
     }
-    view.qbq_mtp()
-}
 
-fn local_btc(view: &impl View) -> Result<u64> {
-    if view.btc_genesis()? != btc_id() {
-        return Err(Error::State("expected Bitcoin regtest"));
+    pub fn bitcoin(self) -> Bitcoin {
+        match self {
+            Self::DevnetRegtest => Bitcoin::Regtest,
+            Self::MainnetBitcoin => Bitcoin::Bitcoin,
+        }
     }
-    view.btc_mtp()
+
+    pub fn qbq_genesis(self) -> Hash32 {
+        self.qbq().params().genesis_hash()
+    }
+
+    pub fn btc_genesis(self) -> BlockHash {
+        genesis_block(self.bitcoin()).block_hash()
+    }
+
+    fn require_lab(self) -> Result<()> {
+        match self {
+            Self::DevnetRegtest => Ok(()),
+            Self::MainnetBitcoin => Err(Error::State("V3 mainnet is offline verification only")),
+        }
+    }
+
+    fn local_qbq(self, view: &impl View) -> Result<u64> {
+        self.require_lab()?;
+        if view.qbq_genesis()? != self.qbq_genesis() {
+            return Err(Error::State("wrong QBQ network"));
+        }
+        view.qbq_mtp()
+    }
+
+    fn local_btc(self, view: &impl View) -> Result<u64> {
+        self.require_lab()?;
+        if view.btc_genesis()? != self.btc_genesis() {
+            return Err(Error::State("wrong Bitcoin network"));
+        }
+        view.btc_mtp()
+    }
 }
 
 /// Public, never contains a preimage. All IDs use canonical display hex.
@@ -81,10 +123,14 @@ pub struct Listing {
 
 impl Listing {
     pub fn devnet(seller_key: Hash32, start: u64, gross_qubits: u64) -> Self {
+        Self::for_pair(NetworkPair::DevnetRegtest, seller_key, start, gross_qubits)
+    }
+
+    pub fn for_pair(pair: NetworkPair, seller_key: Hash32, start: u64, gross_qubits: u64) -> Self {
         Self {
             version: VERSION,
-            qbq_genesis: hex::encode(qbq_id()),
-            btc_genesis: btc_id().to_string(),
+            qbq_genesis: hex::encode(pair.qbq_genesis()),
+            btc_genesis: pair.btc_genesis().to_string(),
             seller_key: hex::encode(seller_key),
             start,
             gross_qubits,
@@ -95,6 +141,7 @@ impl Listing {
 /// A single signer, single absolute time branch. There is no early
 /// cancellation, counterparty, hashlock or automatic sale.
 pub struct Prelock {
+    pair: NetworkPair,
     listing: Listing,
     key: Hash32,
     policy: Policy,
@@ -102,18 +149,23 @@ pub struct Prelock {
 
 impl Prelock {
     pub fn new(listing: &Listing) -> Result<Self> {
+        Self::for_pair(NetworkPair::DevnetRegtest, listing)
+    }
+
+    pub fn for_pair(pair: NetworkPair, listing: &Listing) -> Result<Self> {
         if listing.version != VERSION
-            || listing.qbq_genesis != hex::encode(qbq_id())
-            || listing.btc_genesis != btc_id().to_string()
+            || listing.qbq_genesis != hex::encode(pair.qbq_genesis())
+            || listing.btc_genesis != pair.btc_genesis().to_string()
             || !(500_000_000..=u64::from(u32::MAX) - HOLD - 3 * DAY).contains(&listing.start)
             || !(100_001..=MAX_SUPPLY).contains(&listing.gross_qubits)
         {
-            return Err(Error::Terms("invalid V3 test listing"));
+            return Err(Error::Terms("invalid V3 listing or network pair"));
         }
         let key = nonzero_hex(&listing.seller_key)?;
         let policy = Policy::timelock_time(1, &[key], listing.start + HOLD)
             .map_err(|_| Error::Terms("invalid seller time lock"))?;
         Ok(Self {
+            pair,
             listing: listing.clone(),
             key,
             policy,
@@ -125,7 +177,7 @@ impl Prelock {
     }
 
     pub fn descriptor(&self) -> String {
-        Descriptor::from_policy(&self.policy).encode(Network::Devnet)
+        Descriptor::from_policy(&self.policy).encode(self.pair.qbq())
     }
 
     fn output(&self) -> TxOut {
@@ -136,6 +188,7 @@ impl Prelock {
     }
 
     fn owner(&self, wallet: &Wallet) -> Result<()> {
+        self.pair.require_lab()?;
         if wallet.network() != Network::Devnet
             || wallet.is_locked()
             || wallet.is_watch_only()
@@ -229,11 +282,20 @@ pub struct Trade {
     point: OutPoint,
     contract: Contract,
     schedule: Schedule,
+    legacy_devnet: bool,
 }
 
 impl Trade {
+    /// Original V3 devnet tickets. New workflows should call for_pair
+    /// explicitly and require a pre-signed claim before either BTC action.
     pub fn new(agreement: &Agreement) -> Result<Self> {
-        let hold = Prelock::new(&agreement.listing)?;
+        let mut old = Self::for_pair(NetworkPair::DevnetRegtest, agreement)?;
+        old.legacy_devnet = true;
+        Ok(old)
+    }
+
+    pub fn for_pair(pair: NetworkPair, agreement: &Agreement) -> Result<Self> {
+        let hold = Prelock::for_pair(pair, &agreement.listing)?;
         let point = OutPoint {
             txid: nonzero_hex(&agreement.prelock_txid)?,
             index: agreement.prelock_index,
@@ -277,6 +339,7 @@ impl Trade {
             point,
             contract,
             schedule,
+            legacy_devnet: false,
         })
     }
 
@@ -284,20 +347,45 @@ impl Trade {
         self.schedule
     }
 
+    /// The rollover has exactly one possible txid. Its signatures affect
+    /// the witness id only. This is a search key, never an inclusion proof.
+    pub fn expected_rollover(&self) -> OutPoint {
+        let tx = qubiqoin_core::Transaction {
+            version: qubiqoin_core::tx::TX_VERSION,
+            inputs: vec![self.point],
+            outputs: vec![self.contract.expected_qbq()],
+            witnesses: vec![],
+        };
+        OutPoint {
+            txid: tx.txid(),
+            index: 0,
+        }
+    }
+
+    /// Local regtest history lookup only. Use protected_bitcoin_deposit
+    /// for authorization after checking both chains and the buyer packet.
+    pub fn observation_output(&self, point: OutPoint) -> Result<BitcoinOutput> {
+        self.hold.pair.require_lab()?;
+        if point != self.expected_rollover() {
+            return Err(Error::Funding("unexpected V3 rollover"));
+        }
+        Ok(self.bitcoin(point)?.expected_btc())
+    }
+
     pub fn descriptor(&self) -> String {
-        Descriptor::from_policy(&self.contract.qbq_policy).encode(Network::Devnet)
+        Descriptor::from_policy(&self.contract.qbq_policy).encode(self.hold.pair.qbq())
     }
 
     fn window(&self, view: &impl View, before: u64) -> Result<()> {
         let now = view.now();
-        let q = local_qbq(view)?;
-        let b = local_btc(view)?;
+        let q = self.hold.pair.local_qbq(view)?;
+        let b = self.hold.pair.local_btc(view)?;
         if q.min(now) < self.schedule.opens
             || b <= self.schedule.opens
             || now.max(q).max(b) >= before
             || now.abs_diff(q) > SKEW
             || now.abs_diff(b) > SKEW
-            || !(Network::Devnet.params().genesis_time..=self.hold.listing.start)
+            || !(self.hold.pair.qbq().params().genesis_time..=self.hold.listing.start)
                 .contains(&view.prelock_sixth_mtp(self.point)?)
         {
             return Err(Error::State(
@@ -366,8 +454,8 @@ impl Trade {
     /// Current status in (QBQ, Bitcoin) order. Both must be Claimed for
     /// settlement. These observations are never authority to sign or relay.
     pub fn legs(&self, view: &impl View, ids: &Deposits) -> Result<(Leg, Leg)> {
-        local_qbq(view)?;
-        local_btc(view)?;
+        self.hold.pair.local_qbq(view)?;
+        self.hold.pair.local_btc(view)?;
         let point = ids.qbq_point()?;
         Ok((
             self.qbq_leg(view, point)?,
@@ -386,8 +474,8 @@ impl Trade {
         let tag = tagged_parts(
             "Qubiqoin/swap/v3",
             &[
-                &qbq_id(),
-                &btc_id().to_byte_array(),
+                &self.hold.pair.qbq_genesis(),
+                &self.hold.pair.btc_genesis().to_byte_array(),
                 &self.point.to_bytes(),
                 &self.hold.policy.commitment(),
                 &self.hold.listing.gross_qubits.to_le_bytes(),
@@ -423,6 +511,22 @@ impl Trade {
         point: OutPoint,
         refund_key: &SecretKey,
     ) -> Result<BitcoinOutput> {
+        self.hold.pair.require_lab()?;
+        if !self.legacy_devnet {
+            return Err(Error::State(
+                "a verified buyer claim is required before BTC funding",
+            ));
+        }
+        self.deposit_output(buyer, view, point, refund_key)
+    }
+
+    fn deposit_output(
+        &self,
+        buyer: &Wallet,
+        view: &impl View,
+        point: OutPoint,
+        refund_key: &SecretKey,
+    ) -> Result<BitcoinOutput> {
         self.window(view, self.schedule.fund_btc_before)?;
         self.check_rollover(view, point)?;
         self.contract.ensure_role(buyer, self.contract.buyer_qbq)?;
@@ -446,6 +550,23 @@ impl Trade {
     /// Signing discloses the preimage. The caller must keep it private
     /// until relay and monitor the resulting spend and both refunds.
     pub fn claim_btc(
+        &self,
+        seller: &Wallet,
+        view: &impl View,
+        ids: &Deposits,
+        key: &SecretKey,
+        rate: FeeRate,
+    ) -> Result<BitcoinTx> {
+        self.hold.pair.require_lab()?;
+        if !self.legacy_devnet {
+            return Err(Error::State(
+                "a verified buyer claim is required before disclosure",
+            ));
+        }
+        self.reveal(seller, view, ids, key, rate)
+    }
+
+    fn reveal(
         &self,
         seller: &Wallet,
         view: &impl View,
@@ -486,8 +607,8 @@ impl Trade {
         ids: &Deposits,
         rate: u64,
     ) -> Result<Plan> {
-        local_qbq(view)?;
-        local_btc(view)?;
+        self.hold.pair.local_qbq(view)?;
+        self.hold.pair.local_btc(view)?;
         self.check_rollover(view, ids.qbq_point()?)?;
         self.bitcoin(ids.qbq_point()?)?
             .plan_qbq_claim(buyer, view, ids, rate)
@@ -501,9 +622,10 @@ impl Trade {
         key: &SecretKey,
         rate: FeeRate,
     ) -> Result<BitcoinTx> {
+        let mtp = self.hold.pair.local_btc(view)?;
         let c = self.bitcoin(ids.qbq_point()?)?;
         let point: BitcoinPoint = ids.btc_point()?;
-        c.check_btc_refund(&view.btc(point)?, local_btc(view)?)?;
+        c.check_btc_refund(&view.btc(point)?, mtp)?;
         c.refund_btc(point, key, rate)
     }
 
@@ -516,8 +638,8 @@ impl Trade {
         point: OutPoint,
         rate: u64,
     ) -> Result<Plan> {
-        local_btc(view)?;
-        if local_qbq(view)? < self.schedule.qbq_refund {
+        self.hold.pair.local_btc(view)?;
+        if self.hold.pair.local_qbq(view)? < self.schedule.qbq_refund {
             return Err(Error::State("wait for the BTC refund and the QBQ deadline"));
         }
         self.check_rollover(view, point)?;

@@ -1,10 +1,10 @@
 // A new module worker handles a single operation, then discards the entire Wasm heap.
-import init, { generate, protect, backup, review, sign } from "./engine.js";
+import init, { generate, protect, backup, review, sign, market_identity, market_sign, market_verify } from "./engine.js";
 
 self.onmessage = async ({ data }) => {
   try {
     await init();
-    const operation = { generate, protect, backup, review, sign }[data.action];
+    const operation = { generate, protect, backup, review, sign, market_identity, market_sign, market_verify }[data.action];
     const value = operation(...data.args);
     self.postMessage({ value });
   } catch (e) {

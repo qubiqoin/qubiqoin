@@ -1,0 +1,136 @@
+"""Sign in a disposable desktop profile and publish to a loopback relay.
+
+Requires built qubiqoin-market and qubiqoin-wallet. Set QBQ_MARKET_TEST_BIN
+if the two binaries are in different folders. No public requests or money.
+"""
+from contextlib import ExitStack
+from pathlib import Path
+import json
+import os
+import socket
+import subprocess
+import tempfile
+import time
+from urllib.request import Request, build_opener, ProxyHandler
+
+from playwright.sync_api import expect, sync_playwright
+from walletctl import Wallet, PASSWORD_A, NO_WINDOW, exe
+
+
+def run():
+    with tempfile.TemporaryDirectory(prefix="qbq-market-test-") as d, ExitStack() as stack:
+        root = Path(d)
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        api = f"http://127.0.0.1:{port}/v1/market"
+        relay = subprocess.Popen([os.getenv("QBQ_MARKET_TEST_BIN") or exe("qubiqoin-market")],
+                                 env=dict(os.environ, QBQ_MARKET_PORT=str(port), QBQ_MARKET_DATA=str(root / "book")),
+                                 creationflags=NO_WINDOW)
+        stack.callback(relay.wait, 8)
+        stack.callback(relay.terminate)
+        http = build_opener(ProxyHandler({}))
+
+        def get():
+            with http.open(api, timeout=5) as result:
+                return json.load(result)
+
+        for _ in range(60):
+            try:
+                assert get()["requests"] == []
+                break
+            except OSError:
+                time.sleep(0.1)
+        else:
+            raise RuntimeError("Loopback relay failed to start")
+        profile = root / "profile"
+        main = profile / "mainnet"
+        main.mkdir(parents=True)
+        (main / "settings.json").write_text(json.dumps(dict(
+            allow_inbound=False, upnp=False, first_run_done=True, auto_update=False,
+            update_check_minutes=0, dna_mode="light", light_nodes=["http://127.0.0.1:44859"]
+        )), encoding="utf-8")
+        wallet = Wallet(str(profile), network="mainnet", dna_p2p=44857, dna_api=44858)
+        stack.callback(wallet.quit)
+        new = wallet.call("/api/wallets/create", dict(name="Local market test", password=PASSWORD_A))
+        quiz = wallet.call("/api/wallets/backup-quiz", {})
+        assert wallet.call("/api/wallets/confirm-backup", {
+            "answers": [dict(position=p, token=new["tokens"][p-1]) for p in quiz["positions"]]
+        })["ok"]
+        pw = stack.enter_context(sync_playwright())
+        browser = pw.chromium.launch()
+        stack.callback(browser.close)
+        page = browser.new_page(viewport=dict(width=1280, height=900), service_workers="block")
+        errors = []
+        sent = []
+        page.on("pageerror", lambda error: errors.append(type(error).__name__))
+
+        def intercept(route):
+            op = route.request.url.split("/")[-1]
+            data = route.request.post_data_json
+            if op == "feed":
+                route.fulfill(json=get())
+            elif op == "post":
+                # Never call the production submission path, even on retry.
+                assert set(data) == {"event", "wallet"}
+                msg = json.dumps(data["event"], separators=(",", ":")).encode()
+                req = Request(api, data=msg, headers={"Content-Type": "application/json",
+                                                     "X-QBQ-Wallet": "native-v1"})
+                with http.open(req, timeout=15) as result:
+                    receipt = json.load(result)
+                sent.append(receipt["id"])
+                if len(sent) == 1:
+                    route.fulfill(status=503, json={"error": "Lost receipt"})
+                else:
+                    route.fulfill(json=receipt)
+            elif op in ("identity", "discard", "sign") or (op == "review" and data["action"]["kind"] == "publish"):
+                route.continue_()
+            else:
+                errors.append("unexpected operation")
+                route.abort()
+        page.route("**/api/market/*", intercept)
+        page.goto(wallet.page_url)
+        page.locator('[data-tab="echange"]').click(timeout=30000)
+        board = page.locator("#view-echange")
+        expect(board).to_contain_text("No requests to sell QBQ", timeout=20000)
+        board.get_by_role("button", name="Publish request").click()
+        board.get_by_label("Total QBQ").fill("12.25")
+        board.get_by_label("Total BTC").fill("0.00012345")
+        board.get_by_role("button", name="Review request").click()
+        expect(page.locator("#modalBody")).to_contain_text("12.25000000 QBQ for 0.00012345 BTC")
+        page.locator("#modalActs").get_by_role("button", name="Back").click()
+        assert not get()["requests"]
+        board.get_by_role("button", name="Review request").click()
+        page.locator("#modalBody input").fill(PASSWORD_A)
+        page.locator("#modalActs").get_by_role("button", name="Sign and submit").click()
+        expect(board).to_contain_text("Receipt not confirmed", timeout=60000)
+        board.get_by_role("button", name="Retry", exact=True).click()
+        expect(board).to_contain_text("Request recorded", timeout=20000)
+        expect(board).to_contain_text("Yours", timeout=10000)
+        assert len(sent) == 2 and sent[0] == sent[1]
+        data = get()
+        assert len(data["requests"]) == 1 and data["price"] is None and not data["trades"]
+        row = data["requests"][0]
+        assert row["qbq_qubits"] == 1225000000 and row["btc_sats"] == 12345
+        page.locator('[data-tab="quickswap"]').click()
+        swap = page.locator("#view-quickswap")
+        swap.get_by_label("Quick Swap amount").fill("12.25")
+        expect(swap).to_contain_text("Unmatched · 12.25 QBQ")
+        expect(swap).to_contain_text("Funded · 0 QBQ")
+        swap.get_by_label("Quick Swap currency").select_option("BTC")
+        swap.get_by_label("Quick Swap amount").fill("0.00012345")
+        expect(swap).to_contain_text("Unmatched · 0.00012345 BTC")
+        swap.get_by_role("button", name="Sell QBQ").click()
+        swap.get_by_role("button", name="Request 0.00012345 BTC").click()
+        expect(board.get_by_label("Total BTC")).to_have_value("0.00012345")
+        board.get_by_role("button", name="Requests", exact=True).click()
+        board.get_by_label("Request ID or public link").fill("https://qubiqoin.com/echange/#" + row["id"])
+        board.get_by_role("button", name="Find", exact=True).click()
+        expect(page.locator("#modalActs")).to_contain_text("Cancel request")
+        expect(page.locator("#modalActs")).not_to_contain_text("Match request")
+        assert not errors, errors
+        print("Desktop local signature, cancelled review, receipt retry, owner filtering and lookup passed.")
+
+
+if __name__ == "__main__":
+    run()

@@ -1,0 +1,90 @@
+#exchange {overflow-wrap:anywhere}
+#exchange * {min-width:0}
+#exchange .row {gap:6px}
+#marketStatus,.mx-note,.mx-boundary,.mx-strip small,.mx-item small {display:block;color:var(--muted);font:400 12px/1.5 Inter,sans-serif}
+#marketStatus.live,#marketNotice {color:var(--mint)}
+#marketStatus.live {padding:4px 9px;border-radius:16px;background:#5ce8d60e}
+#marketStatus.live::before {content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin:0 6px 2px 0}
+#exchange b {font:600 13px/1.4 Inter,sans-serif}
+#exchange .mx-strip b {font:700 18px "Space Grotesk",sans-serif;letter-spacing:-.035em}
+#exchange .mx-strip {position:relative;isolation:isolate;overflow:hidden}
+#exchange .mx-strip::before {content:"";position:absolute;inset:0 18% 0 32%;z-index:-1;background:repeating-radial-gradient(ellipse at 50% -185%,transparent 0 9px,#5ce8d623 10px 11px,transparent 12px 16px);mask-image:linear-gradient(to right,transparent,#000 42%,#000 57%,transparent);transform:skewX(-31deg)}
+#marketNotice,#marketPending {background:#102b24;border-radius:12px;padding:11px;font-size:13px;margin-block:8px}
+#marketNotice.problem,#marketPending {background:#302617;color:#ffd791}
+#exchange .mx-strip {display:flex;align-items:center;justify-content:space-between;gap:10px;background:radial-gradient(ellipse at 6% 0%,#0a5043,transparent 66%),#0c261f;border:1px solid #2b594b;padding:14px;margin:10px 0 8px;border-radius:18px}
+.mx-strip .btc {display:grid;place-items:center;font:600 15px/1 Inter,sans-serif;border-radius:50%;background:#ffad46;color:#2d1804;width:22px;height:22px;margin-left:-10px;box-shadow:0 0 0 2px #104438}
+.mx-strip .row {flex-shrink:0}
+.mx-strip>div:last-child,.mx-item>div:last-child {text-align:right}
+#exchange strong {font-size:16px;letter-spacing:0}
+.mx-boundary {color:#efd5ab;text-align:center}
+.mx-tabs,.mx-side {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:4px;background:#0e211d;border-radius:13px;gap:3px}
+.mx-tabs {margin:12px 0}
+.mx-tabs button,.mx-side button {height:34px;font-size:12px;border-radius:10px;padding:0}
+.mx-tabs button[aria-pressed=true] {background:#21493f;color:var(--ice)}
+.mx-side button[aria-pressed=true] {background:#124739;color:#72fcd7}
+.mx-side :is([data-side=sell],[data-offer=sell])[aria-pressed=true] {background:#492f28;color:#ffb598}
+.mx-tabs button:hover,.mx-side button:hover,.mx-back:hover {color:white}
+#marketBody,#marketBody>div,#marketBook,#marketHistory,#marketReview,#marketPending,#exchange .mx-box {display:grid;gap:12px;align-content:start}
+#exchange .mx-box {border-radius:17px;padding:14px;border:1px solid var(--line);background:#0a1d18;margin:0;gap:9px}
+#exchange #marketQuick {background:linear-gradient(125deg,#113a30,#0b241d);border-color:#226655}
+.mx-units {display:flex;background:#071b19;padding:3px;border-radius:11px}
+.mx-units button {height:27px;padding:0 12px;font-size:12px;border-radius:9px}
+.mx-units button[aria-pressed=true] {color:var(--ice);background:#235648}
+.mx-directions {display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 11px;align-items:center}
+#quickFrom,#quickTo {font:600 12px Inter,sans-serif}
+.mx-amount {position:relative}
+#quickAmount {font-size:13px;padding:0 47px 0 10px;height:40px}
+#quickUnit {position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--mint);pointer-events:none}
+#quickOther {font:13px/1.45 "JetBrains Mono",monospace;text-align:right;padding-right:10px}
+.mx-totals {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mx-totals span,.mx-totals b {display:block;font-variant-numeric:tabular-nums}
+.mx-totals span {font-size:12px;color:var(--muted)}
+#quickAvailable {color:var(--mint)}
+#quickResults,#quickSummary {display:grid;gap:5px}
+#quickResults:empty {display:none}
+#quickSummary .mx-note,#quickResults .mx-note {font-size:12px}
+#quickSummary.problem .mx-note {color:#ffd791}
+.mx-match {display:grid;gap:5px;border-top:1px solid #ffffff1f;padding:10px 0 3px}
+#marketQuick .mx-match b {font-size:13px}
+#marketQuick .mx-match button {height:34px}
+#marketQuick .mx-over {color:#ffd791}
+#exchange code {display:block;color:#b3ddd0;font-size:12px}
+#exchange a {margin:0;text-align:left}
+#exchange label {margin:0}
+#exchange label input:not([type=checkbox]) {margin-top:6px}
+#exchange .mx-item {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px;width:100%;align-items:start;text-align:left;background:#102d25;border-radius:10px;color:var(--ice);font-size:13px}
+#exchange button.mx-item:hover {background:#204a3e}
+#exchange .mx-check {display:flex;align-items:start;gap:10px;font-weight:400;cursor:pointer}
+#exchange .mx-check input {width:18px;height:18px;accent-color:var(--mint);margin:1px 0;flex-shrink:0}
+#exchange .mx-back {justify-self:start;padding:6px 0;color:var(--mint)}
+#exchange button:disabled {cursor:not-allowed}
+#marketReview {max-width:570px;margin-inline:auto}
+#exchange.mx-reviewing .mx-strip,#exchange.mx-reviewing>.mx-boundary {display:none}
+#marketLookup {grid-template-columns:1fr auto;align-items:end}
+#marketLookup button {height:45px;padding-inline:10px}
+@media(min-width:760px) {
+  .shell.market-wide {width:min(1010px,calc(100vw - 36px));height:min(880px,calc(100dvh - 32px))}
+  .market-wide main {padding-inline:30px}
+  .market-wide header,.market-wide nav {padding-inline:30px}
+  #exchange .mx-strip {padding:24px}
+  #exchange .mx-strip b {font-size:27px}
+  #exchange .mx-strip img,.mx-strip .btc {width:32px;height:32px}
+  .mx-strip .btc {font-size:22px;margin-right:6px}
+  #exchange b {font-size:16px}
+  #exchange .mx-note,#exchange .mx-boundary {font-size:14px}
+  #exchange .mx-item b {font-size:14px}
+  #exchange strong {font-size:20px}
+  #exchange .mx-box {padding:18px;gap:12px}
+  #marketBody {grid-template-columns:minmax(0,1.55fr) minmax(302px,1fr);gap:20px}
+  .mx-tabs {margin:18px 0}
+  .mx-tabs button,.mx-side button {font-size:14px;height:39px}
+  #exchange .mx-item {font-size:15px;padding:14px}
+}
+@media(max-width:759px) {
+  .mx-needs-wallet #marketIdentity {grid-row:1}
+  #exchange .mx-box {padding:12px;gap:6px}
+  #marketBody>div,#marketBook {display:contents}
+  #marketQuick {grid-row:2}
+  #quickAmount {height:37px}
+  #exchange #marketQuick {gap:8px}
+}

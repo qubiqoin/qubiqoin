@@ -74,7 +74,7 @@ unreachable node can delay or miss a pending alert.
 
 After a send the wallet verifies the change against its own signed transactions and the current node. Verified, unreserved change can fund another payment. Neither a payment from another wallet nor a missing parent qualifies. A chain can contain up to eight unconfirmed transactions. If the previous submission is uncertain, check the transaction ID in History before sending again.
 
-Choose **Q-Express** for a higher fee quote on ordinary sends or splits. Compare the fee and total before signing. A changed quote needs another review. The higher rate can improve priority, but only a mined block confirms a payment. See [rates, examples and safety checks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.4/docs/q-express.md).
+Choose **Q-Express** for a higher fee quote on ordinary sends or splits. Compare the fee and total before signing. A changed quote needs another review. The higher rate can improve priority, but only a mined block confirms a payment. See [rates, examples and safety checks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.5/docs/q-express.md).
 
 ## Q-Split
 

@@ -48,7 +48,10 @@ impl Session {
                 ),
                 Method::POST => matches!(
                     path,
-                    "/api/send/check" | "/api/bitcoin/status" | "/api/echange/preview"
+                    "/api/send/check"
+                        | "/api/bitcoin/status"
+                        | "/api/echange/preview"
+                        | "/api/market/feed"
                 ),
                 _ => false,
             }

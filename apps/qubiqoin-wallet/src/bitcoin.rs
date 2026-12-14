@@ -473,7 +473,7 @@ pub(crate) fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
 #[cfg(test)]
 #[allow(dead_code)]
 #[path = "../../../crates/qubiqoin-swap/tests/regtest/mod.rs"]
-mod regtest;
+pub(crate) mod regtest;
 
 #[cfg(test)]
 mod tests {

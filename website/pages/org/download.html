@@ -22,10 +22,12 @@
   </section>
 
   <section class="glass pad stack" aria-labelledby="chrome-h">
-    <p class="eyebrow">Chrome · Local signing</p>
+    <p class="eyebrow">Chrome 1.2.5 · Local signing</p>
     <h2 id="chrome-h" class="t-h3">Create a QBQ wallet in Chrome</h2>
-    <p>The Chrome extension comes separately from the signed desktop and mining packages. Follow the installation guide to find the ZIP, check its checksum and load it manually. Sign payments locally from the first receiving address, or use separate read-only desktop pairing.</p>
-    <div class="btn-row"><a class="btn" href="/chrome/">Install the extension{{ic:arrow}}</a><a class="more" href="{{repo}}/releases/tag/v1.1.1">GitHub release{{ic:external}}</a></div>
+    <p>Sign payments locally from the first receiving address or browse public QBQ/BTC requests in Exchange. The extension installs manually and updates separately from desktop packages.</p>
+    <div class="btn-row"><a class="btn" href="{{repo}}/releases/download/v1.2.5/qubiqoin-chrome-1.2.5.zip">{{ic:download}}Download Chrome ZIP</a><a class="more" href="/chrome/">Installation guide{{ic:arrow}}</a><a class="more" href="{{repo}}/releases/tag/v1.2.5">GitHub release{{ic:external}}</a></div>
+    <p class="t-caption">Chrome ZIP · SHA-256</p>
+    <pre class="code-block wrap"><code>eafbde587f9872f00a93a79cf401c0a97bba25af1f2ff578c69ad3fdfec5896e</code></pre>
   </section>
 
   <section class="section tight prose" aria-labelledby="verify-h">
@@ -46,6 +48,7 @@ Linux:                  sha256sum the-file-you-downloaded</code></pre>
       <li><b>Windows:</b> the desktop wallet with its own DNA software, the miner, the command-line wallet and the wallet daemon, as an installer or a portable archive. DNA is what QUBIQOIN Network calls a node.</li>
       <li><b>Linux:</b> the DNA software and the miner, as a package for Debian and Ubuntu or an archive for other systems, with systemd services and signed automatic updates. The desktop wallet is not part of the Linux files.</li>
       <li><b>Hive OS:</b> a miner package for rigs.</li>
+      <li><b>Chrome</b> uses a separate <a href="/chrome/">extension ZIP</a>. Check the Chrome SHA-256 above before extracting it. The desktop manifest does not authenticate this ZIP.</li>
       <li><b>Android</b> has separate <a href="{{repo}}/tree/android-v1.2.3/integrations/android">build and testing instructions</a>. The desktop manifest does not authenticate an Android APK.</li>
       <li><b>macOS</b> and a Linux desktop wallet: planned, with no date. <b>iOS:</b> coming soon. No file exists for any of them yet.</li>
     </ul>

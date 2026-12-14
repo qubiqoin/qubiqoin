@@ -11,9 +11,9 @@ GROUPS = [
             "prelaunch": "Not yet. The QUBIQOIN Network has not launched: no QBQ exists, and nothing can be mined, bought or sold. "
                          "Until a DNA answers, every live figure on these sites reads &ldquo;Network data unavailable&rdquo; instead of a number.",
             "launched": "Yes. Live figures are on the <a href=\"{{com}}/network/\">network page</a> and in the <a href=\"{{com}}/explorer/\">explorer</a>."}),
-        ("Is QBQ listed on an exchange?",
-         "This project operates no live mainnet market. <a href=\"{{com}}/echange/\">Exchange</a> uses QBQ devnet and Bitcoin regtest. "
-         "Use test coins only."),
+        ("Can I trade QBQ for Bitcoin here?",
+         "The public <a href=\"{{com}}/echange/\">Exchange</a> shows signed buy and sell requests. A match records mutual interest. "
+         "No funds move or become locked. Mainnet settlement is disabled. Never pay someone to unlock a request."),
         ("Has QUBIQOIN been audited?",
          "No independent audit has been done. The status is: internally reviewed, not independently audited. "
          "Read the <a href=\"{{org}}/security/\">security page</a> before you trust the software with value."),
@@ -54,9 +54,8 @@ GROUPS = [
          "about 2 seconds; verifying one takes about 2.3 to 4 milliseconds. These are measurements on two machines, "
          "described in <a href=\"{{org}}/docs/post-quantum-security/\">the security model</a>."),
         ("Would the signatures protect bitcoin in an atomic swap?",
-         "No. The protocol has a hash time-locked contract that could take part in an atomic swap with bitcoin, but no released program "
-         "carries out a swap. In any such swap the bitcoin would be protected by Bitcoin's own rules and signatures; PQ-DUAL-v1 protects "
-         "the QBQ side only."),
+         "No. Bitcoin uses its own rules and signatures. PQ-DUAL-v1 protects the QBQ side only. "
+         "Swap contracts are restricted to QBQ devnet and Bitcoin regtest."),
         ("Does mining depend on these signatures?",
          "No. Mining is proof of work with KryptoHash. There is no coinbase transaction and no miner signature; rewards are outputs "
          "created by consensus, and spending them later needs both signatures like any other spend."),

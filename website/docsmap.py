@@ -267,7 +267,7 @@ COLLECTIONS = [
            "Every command on this page was run; the outputs are what the program printed."),
          D("wallet-handbook", "/docs/wallet-handbook/", "wallet/handbook.md", "Wallet handbook", "Wallet handbook",
            "QUBIQOIN Wallet Handbook",
-           "Back up the wallet, check balances, receive, send and mine QBQ. Learn to use Q-ID, Talks, the console, Chrome and Exchange on test networks."),
+           "Back up the wallet, check balances, receive, send and mine QBQ. Learn about Q-ID, Talks, Chrome and public QBQ/BTC requests."),
          D("echange-price", "/docs/wallets/echange-price/", "@repo:docs/spec/echange-price.md", "Exchange reference price", "Exchange reference price",
            "QBQ and Bitcoin Reference Price",
            "How the experimental QBQ and Bitcoin price estimator checks settlement evidence, limits quote influence and reports insufficient data."),

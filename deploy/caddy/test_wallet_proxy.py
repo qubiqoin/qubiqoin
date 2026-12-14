@@ -67,6 +67,19 @@ def test(port, upstream):
     for headers in (base | {"X-QBQ-Wallet": "chrome-v1", "Origin": extension},
                     base | {"X-QBQ-Wallet": "native-v1"}):
         test_relay(request, upstream, headers, extension)
+        market = "/v1/market"
+        for path in (market, market + "/" + "a" * 64):
+            res = request("GET", path, {"Origin": "https://qubiqoin.com"})
+            assert res[0] == 200 and res[1]["Access-Control-Allow-Origin"] == "https://qubiqoin.com"
+        for path in (market + "/", market + "?a", market + "/x"):
+            assert request("POST", path, headers, b"{}")[0] == 405
+        for invalid in ({"Origin": "https://qubiqoin.com"}, {"Content-Type": "text/plain"}, {"X-QBQ-Wallet": "other"}):
+            assert request("POST", market, headers | invalid, b"{}")[0] == 405
+        assert request("POST", market, headers, b"{}")[0] == 200
+        sent = {k.lower(): v for k, v in upstream.requests[-1][2].items()}
+        assert sent["x-qbq-wallet"] == headers["X-QBQ-Wallet"]
+        assert sent["x-real-ip"] == "127.0.0.1" and not set(sent).intersection(("origin", "authorization", "cookie"))
+        assert request("POST", market, headers, b"0" * 81921)[0] >= 400
 
 
 def test_relay(request, upstream, headers, extension):
@@ -117,6 +130,7 @@ def check_config(source):
         rules += text[text.index("(api_cors) {"):text.index(end)]
         rules = rules.replace("https://api.qubiqoin.com {", f"http://127.0.0.1:{port} {{\n\tbind 127.0.0.1")
         rules = rules.replace("import cloudflare_tls", "").replace("127.0.0.1:40334", f"127.0.0.1:{upstream.server_port}")
+        rules = rules.replace("127.0.0.1:40923", f"127.0.0.1:{upstream.server_port}")
         config = Path(tmp) / "Caddyfile"
         config.write_text("{\n admin off\n auto_https off\n}\n" + rules, encoding="utf-8")
         args = ["--config", str(config), "--adapter", "caddyfile"]

@@ -6,7 +6,7 @@ Choose the software for the job. The Windows desktop wallet includes a Full DNA 
 
 Start at [Downloads]({{org}}/download/). Match the version and filename with the signed release manifest. Follow [Verify a download]({{doc:rel-verify}}) to check the signature and compare the file’s SHA-256. If a check fails, stop before running or extracting the file.
 
-The [Chrome wallet]({{org}}/chrome/) is available separately as an unpacked extension. Check its checksum on the GitHub release page. The desktop release manifest excludes the Chrome ZIP.
+The [Chrome wallet]({{org}}/chrome/) is available separately as an unpacked extension. Check the SHA-256 of `qubiqoin-chrome-1.2.5.zip` against the digest on the Chrome download page. The desktop release manifest excludes the Chrome ZIP.
 
 ## Windows desktop
 

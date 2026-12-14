@@ -165,6 +165,7 @@ pub struct App {
     pub(crate) incoming: Mutex<crate::incoming::Pool>,
     pub(crate) market_gate: Mutex<()>,
     pub(crate) plan_signature: Mutex<Option<crate::plans::SignatureReview>>,
+    pub(crate) market_session: Mutex<crate::market::MarketSession>,
     pub(crate) bitcoin_review: Mutex<Option<crate::bitcoin::Review>>,
     pub(crate) bitcoin_gate: Mutex<()>,
     pub origin: Mutex<String>,
@@ -277,6 +278,7 @@ impl App {
             incoming: Mutex::default(),
             market_gate: Mutex::new(()),
             plan_signature: Mutex::new(None),
+            market_session: Mutex::default(),
             bitcoin_review: Mutex::new(None),
             bitcoin_gate: Mutex::new(()),
             token,
@@ -565,6 +567,7 @@ impl App {
         let Some(session) = guard.take() else {
             return Ok(());
         };
+        self.market_session.lock().reset();
         let snapshot = self
             .snapshot
             .lock()
@@ -718,6 +721,7 @@ impl App {
         let Some(session) = guard.take() else {
             return false;
         };
+        self.market_session.lock().reset();
         drop(guard);
         if let Err(e) = session.wallet.save() {
             self.log.line("wallet_save_failed", &[("why", &e)]);
@@ -762,7 +766,11 @@ impl App {
             let _ = session.wallet.save();
         }
         *self.snapshot.lock() = Some(self.snapshot_of(&session));
-        *self.session.lock() = Some(session);
+        {
+            let mut guard = self.session.lock();
+            self.market_session.lock().reset();
+            *guard = Some(session);
+        }
         *self.plan.lock() = None;
         *self.plan_signature.lock() = None;
         self.signing.reset();
@@ -1326,7 +1334,9 @@ impl App {
                     .lock()
                     .as_ref()
                     .is_some_and(|r| r.valid())
-                || self.bitcoin_gate.is_locked(),
+                || self.bitcoin_gate.is_locked()
+                || self.market_session.lock().review_pending()
+                || self.market_gate.is_locked(),
             wallet_busy: guard.is_none() || parked_busy,
             quitting: self.quitting.load(Ordering::SeqCst),
             idle: self.idle(),

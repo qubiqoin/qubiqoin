@@ -1,6 +1,6 @@
-# QUBIQOIN Wallet 1.2.4
+# QUBIQOIN Wallet 1.2.5
 
-[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.4) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
+[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.5) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
 
 ## Update an existing wallet
 
@@ -36,7 +36,7 @@ Mainnet synchronization was tested with read-only requests. Payment tests used i
 
 **Available to spend** includes change the wallet can safely identify from its own payments. If a single 10 QBQ coin funds a 5 QBQ payment, the change equals 5 QBQ less the fee. After the node accepts the payment and the wallet checks its signed parents, you can spend the change without waiting for a block. Allow room for each fee. Up to eight unconfirmed transactions can depend on one another. If the node drops a parent or the check fails, wait for a refresh or confirmation.
 
-**Standard** is the default. Choose **Q-Express** to quote a higher fee for priority and review the total. A miner decides when to include the transaction. [Fee examples and relay limits](https://github.com/qubiqoin/qubiqoin/blob/v1.2.4/docs/q-express.md) cover both modes. Use **Q-Split** for up to 1,000 distinct destinations in one public transaction.
+**Standard** is the default. Choose **Q-Express** to quote a higher fee for priority and review the total. A miner decides when to include the transaction. [Fee examples and relay limits](https://github.com/qubiqoin/qubiqoin/blob/v1.2.5/docs/q-express.md) cover both modes. Use **Q-Split** for up to 1,000 distinct destinations in one public transaction.
 
 **Last received** on Windows shows the latest confirmed receipt separately. A transfer can confirm before your node ever reports it as pending. An empty pending list alone tells you nothing about previous receipts. Check the transaction ID, destination, amount and confirmations in **History**. On mainnet, copy the explorer link or open the transaction in your browser. Only opening the link contacts the explorer. Your browser may record the visit and other apps may read the clipboard. The theme switch is at the top right.
 
@@ -63,6 +63,16 @@ The QR contains a Bitcoin payment URI for the displayed address. Check the decod
 **Send Bitcoin** accepts a mainnet destination and a fee rate of 1–100 sat/vB. Review the destination, payment, actual fee and total before confirming with the wallet password. The review expires after two minutes. The wallet uses up to eight confirmed inputs and returns change to the same address. It refuses payments below 600 satoshis and fees above 100,000 satoshis or 25% of the payment. A timeout after signing can leave the result unknown. Save the transaction ID and check it before sending again.
 
 **Use Bitcoin Core** opens the separate local RPC wallet. Existing Core funds remain there. Back it up separately. [Bitcoin setup and recovery](https://qubiqoin.org/docs/visual-guides/bitcoin/) covers both modes.
+
+## Public Exchange on Mainnet
+
+- Open **Exchange → Requests**. The public feed on [qubiqoin.com](https://qubiqoin.com/echange/) and the Chrome wallet use the same book. Opening the board contacts the QUBIQOIN relay and reveals your IP to the service. The read request does not include your wallet ID or balances.
+- Select **Publish request**. Choose a direction and enter the total QBQ and BTC amounts. Review the totals, rate, expiry and public market ID. Confirm with the wallet password. A dedicated signing key is derived locally from the wallet recovery phrase.
+- Select **Quick Swap**. Choose Buy QBQ or Sell QBQ and enter either a QBQ quantity or a Bitcoin amount. The wallet looks for an exact whole request first, then up to three whole requests that come closest without exceeding the amount. Check the remaining amount and each price. The wallet checks the maker's signatures again before asking you to sign. The first accepted match closes the request to other matches.
+- Open **Activity → Mine** to copy a public link or withdraw your interest. Either participant can cancel a match before expiry. If a response is lost, retry the same event while it is valid or check Activity before starting again.
+- Anyone can save public terms, IDs and signatures and link requests by the same ID. The relay retains records for 24 hours after expiry. Never include recovery words or passwords in a message.
+
+A request cannot lock or transfer money. **Do not pay a matching party.** No Mainnet settlement or refund is created by matching. Neither an advertised price nor a match counts as a completed trade. [Verification, privacy and risks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.5/docs/public-market.md).
 
 ## Windows Exchange on test networks
 

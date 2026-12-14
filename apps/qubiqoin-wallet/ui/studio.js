@@ -10,7 +10,8 @@ export const studioTabs = {
   payments:paymentTabs,
   exchange: [
     {group:"Exchange"},
-    tab("echange","Exchange","dash","QBQ and Bitcoin accounts · Check available balances and settlement support."),
+    tab("echange","Exchange","dash","Compare public requests and manage your QBQ and Bitcoin accounts."),
+    {...tab("quickswap","Quick Swap","bolt","Enter a QBQ or BTC amount to find up to three matching public requests."),publicMarket:true},
     testSwap("swap","Quick Swap","bolt","Choose a funded offer and review both legs before settlement."),
     testSwap("publish","Publish an offer","plus","Build a two-chain contract and share the public terms directly."),
     testSwap("swaps","Your swaps","swap","Track funding, claims and the time left on each chain."),
@@ -70,7 +71,8 @@ function consoleView(c, view) {
     listnames:["Q-ID names",()=>state().wallet.names],
     resolve:["Look up a Q-ID name",arg=>api("/api/qid/lookup?name="+encodeURIComponent(arg))],
     validateaddress:["Check a QBQ address or Q-ID",arg=>api("/api/send/check",{recipient:arg})],
-    getmarketinfo:["Local Exchange book",()=>api("/api/echange")],
+    getmarketinfo:["Read public Mainnet requests or the local test book",()=>state().app.devnet?api("/api/echange"):api("/api/market/feed",{wallet:state().active})],
+    verifyrequest:["Check signatures for a public request ID",id=>api("/api/market/verify",{wallet:state().active,id})],
     getbtcinfo:["Check BTC via Blockstream or local Core on regtest",()=>paired||state().app.devnet?api("/api/bitcoin/status",{}):api("/api/bitcoin/account-status",{wallet:state().active})],
     clear:["Clear output and history",()=>reset()],
   };
@@ -200,7 +202,10 @@ export function buildStudio(c){
       next=0;
     }
   });
-  const news=view("news",card("Wallet · 1.2.4 · 14 December 2026","btc",h("h2",null,"Receive Bitcoin from Exchange"),
+  const news=view("news",card("Wallet · 1.2.5 · 14 December 2026","swap",h("h2",null,"Public QBQ / BTC requests"),
+    text("Enter a QBQ or BTC amount in Quick Swap, match a whole request or withdraw your interest. The wallet checks signatures before a match. No funds move and Mainnet settlement is unavailable."),
+    h("div",{class:"cluster"},button("Exchange",{on:()=>go("echange")}))),
+    card("Wallet · 1.2.4 · 14 December 2026","btc",h("h2",null,"Receive Bitcoin from Exchange"),
     text("Choose Add Bitcoin to display your receiving QR. Enable live balance for this wallet to check pending and confirmed BTC while the screen is open. The built-in account shares its public address and your IP with Blockstream for balance checks."),
     h("div",{class:"cluster"},button("Bitcoin wallet",{on:()=>go("bitcoin")}),link("Release notes","releases"))),
     card("Wallet · 1.2.2 · 14 December 2026","qsplit",h("h2",null,"Send again with verified change"),

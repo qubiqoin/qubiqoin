@@ -1,5 +1,5 @@
-// Only encrypted key material, public addresses and the last unsettled txid
-// survive a page close. One Web Lock coordinates all popup and tab instances.
+// Private keys only persist encrypted. The independent public market ID
+// lives inside the same wallet record, never in a watch-only entry.
 export function payments({ $, el, api, target, validName, mainnet, amount, format, notice, go, tone, updateWatch, watch }) {
   const storage = chrome.storage.local;
   const lockName = "qbq-wallet";
@@ -123,6 +123,42 @@ export function payments({ $, el, api, target, validName, mainnet, amount, forma
     await storage.set({ watch: next });
     updateWatch(next);
     go("home");
+  }
+
+  function marketAccount() {
+    return active() ? { address:wallet.address, id:validId(wallet.market) ? wallet.market : null } : null;
+  }
+  function cancelMarket() {
+    if (view === "exchange") { epoch++; cancel?.(); }
+  }
+  async function marketWork(op, owner, value, password) {
+    const ticket = epoch;
+    const validate = async () => {
+      const saved = await storage.get(["vault", "watch"]);
+      current(ticket);
+      require(view === "exchange" && active() && owner?.address === wallet.address &&
+        saved.watch?.address === owner.address && saved.vault?.vault === wallet.vault &&
+        saved.vault?.address === owner.address && marketAccount().id === owner.id,
+      "Wallet changed. Review the request again.");
+    };
+    return navigator.locks.request(lockName, { ifAvailable:true }, async lock => {
+      require(lock, "The wallet is busy in another window.");
+      await validate();
+      const credentials = [wallet.vault, password, owner.address];
+      if (op === "identity") {
+        const id = await work("market_identity", credentials, ticket);
+        await validate();
+        require(validId(id), "Cannot derive the market ID.");
+        await storage.set({ vault:{ ...wallet, market:id } });
+        return id;
+      }
+      require(owner.id && ["sign", "verify"].includes(op), "Open the local market identity first.");
+      const data = op === "sign"
+        ? await work("market_sign", [JSON.stringify(value), Math.floor(Date.now()/1000), ...credentials, owner.id], ticket)
+        : await work("market_verify", [value, owner.id], ticket);
+      await validate();
+      return JSON.parse(data);
+    });
   }
   action("returnWallet", open);
   action("myWallet", open);
@@ -317,5 +353,6 @@ export function payments({ $, el, api, target, validName, mainnet, amount, forma
       go("home");
     });
   });
-  return { hydrate, changed, navigate, render, open, reconcile, hasWallet: () => !!wallet };
+  const marketError = error => error instanceof Alert ? error.message : "";
+  return { hydrate, changed, navigate, render, open, reconcile, marketAccount, marketWork, marketError, cancelMarket, hasWallet: () => !!wallet };
 }

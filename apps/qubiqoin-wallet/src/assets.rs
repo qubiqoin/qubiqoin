@@ -103,6 +103,11 @@ const FILES: &[(&str, &[u8])] = &[
     ui!("payments.css"),
     ui!("price.mjs"),
     ui!("bitcoin.mjs"),
+    ui!("market.mjs"),
+    (
+        "ui/market-model.mjs",
+        include_bytes!("../../../integrations/chrome/market.mjs").as_slice(),
+    ),
     ui!("echange.js"),
     ui!("audio.js"),
     (
@@ -388,6 +393,8 @@ mod tests {
             "ui/audio.js",
             "ui/echange.js",
             "ui/bitcoin.mjs",
+            "ui/market.mjs",
+            "ui/market-model.mjs",
             "ui/price.mjs",
             "assets/qid-card.js",
             "assets/talks-room.js",
@@ -414,10 +421,13 @@ mod tests {
             for (i, _) in t.match_indices("http") {
                 let rest = &t[i..(i + 60).min(t.len())];
                 if rest.starts_with("http://") || rest.starts_with("https://") {
-                    // The only absolute address in the page is the XML
-                    // namespace of SVG, which is a name and is never fetched.
+                    // Allow the SVG namespace and the exact public link
+                    // formatter. Both are strings, never remote resources.
+                    let clipboard = file == "ui/market-model.mjs"
+                        && t[..i].ends_with("export const link = id => \"")
+                        && rest.starts_with("https://qubiqoin.com/echange/#\" + id;");
                     assert!(
-                        rest.starts_with("http://www.w3.org/"),
+                        clipboard || rest.starts_with("http://www.w3.org/"),
                         "{file} mentions {rest:?}"
                     );
                 }
@@ -456,6 +466,27 @@ mod tests {
     }
 
     #[test]
+    fn market_modules_have_no_independent_network_access() {
+        for file in ["ui/market.mjs", "ui/market-model.mjs"] {
+            for forbidden in [
+                "fetch(",
+                "XMLHttpRequest",
+                "WebSocket",
+                "sendBeacon",
+                "location.",
+                ".href",
+                "window.open",
+                "import(",
+            ] {
+                assert!(
+                    !text(file).contains(forbidden),
+                    "{file} contains {forbidden}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn the_page_never_writes_network_text_as_markup() {
         // The page has one way to put text into the document: text nodes.
         // `innerHTML`, `outerHTML`, `insertAdjacentHTML` and `document.write`
@@ -464,6 +495,8 @@ mod tests {
             "ui/app.js",
             "ui/views.js",
             "ui/wallets.js",
+            "ui/market.mjs",
+            "ui/market-model.mjs",
             "ui/qr.js",
             "ui/coin.js",
             "ui/charts.js",

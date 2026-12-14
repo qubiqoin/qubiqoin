@@ -9,7 +9,7 @@
         <p class="t-small muted">DNA is what QUBIQOIN Network calls a node. Windows runs a Full DNA by default and includes a CPU and GPU miner. The <a href="#android">Android wallet</a> uses light verification.</p>
         <div class="btn-row wl-cta">{{wallet_cta}}</div>
         <p class="wl-release">{{wallet_release}}</p>
-        <div class="btn-row"><a class="more" href="/docs/wallet-handbook/">Wallet handbook{{ic:arrow}}</a><a class="more" href="/docs/visual-guides/">Illustrated guides{{ic:arrow}}</a><a class="more" href="/chrome/">Chrome wallet{{ic:arrow}}</a><a class="more" href="{{com}}/echange/">Exchange and test swaps{{ic:arrow}}</a></div>
+        <div class="btn-row"><a class="more" href="/docs/wallet-handbook/">Wallet handbook{{ic:arrow}}</a><a class="more" href="/docs/visual-guides/">Illustrated guides{{ic:arrow}}</a><a class="more" href="/chrome/">Chrome wallet{{ic:arrow}}</a><a class="more" href="{{com}}/echange/">Public QBQ/BTC market{{ic:arrow}}</a></div>
         <ul class="wl-trust" aria-label="In short">
           <li>{{ic:shield}}Two signatures on every QBQ spend</li>
           <li>{{ic:check}}Files listed from a signed manifest</li>
@@ -56,19 +56,19 @@
     <div class="section-head">
       <p class="eyebrow">{{ic:image}}A look inside</p>
       <h2 class="t-h2" id="screens">The wallet, screen by screen</h2>
-      <p>The gallery below uses a private development network and test coins with no value. The separate Bitcoin walkthrough uses an empty example account. Backup screens use sample words such as <code>example-00</code>. The Chrome network view shows a mainnet snapshot.</p>
+      <p>Quick Swap shows an empty Mainnet book. The console and payment card use a private development network and test coins with no value. The separate Bitcoin walkthrough uses an empty example account. Backup screens use sample words such as <code>example-00</code>. The Chrome network view shows a mainnet snapshot.</p>
     </div>
     <div class="wl-tour">
       <figure class="shot">
-        <a href="/s/img/wallet-echange-124.png"><img src="/s/img/wallet-echange-124.png" width="1536" height="1080" loading="lazy" decoding="async" alt="Enlarge the Exchange order book with a funded test offer."></a>
-        <figcaption class="t-caption"><b>Exchange.</b> Review the funded QBQ devnet and Bitcoin regtest contracts before choosing an offer. <a href="/docs/visual-guides/swap-refunds/">See the refund deadlines</a> before locking any test coins.</figcaption>
+        <a href="/s/img/quick-swap-125.png"><img src="/s/img/quick-swap-125.png" width="1500" height="1080" loading="lazy" decoding="async" alt="Quick Swap with a target of five QBQ and no matching requests."></a>
+        <figcaption class="t-caption"><b>Quick Swap.</b> Enter a QBQ or BTC amount to compare up to three whole requests. Check the <a href="{{com}}/echange/#quick">public calculator</a>. No funds move on a match.</figcaption>
       </figure>
       <figure class="shot">
-        <a href="/s/img/wallet-console-124.png"><img src="/s/img/wallet-console-124.png" width="1500" height="1080" loading="lazy" decoding="async" alt="Enlarge the local wallet console showing read-only command output."></a>
+        <a href="/s/img/wallet-console-125.png"><img src="/s/img/wallet-console-125.png" width="1500" height="1080" loading="lazy" decoding="async" alt="Enlarge the local wallet console showing read-only command output."></a>
         <figcaption class="t-caption"><b>Console.</b> Check the network, block height and transaction history with read-only commands. <a href="/docs/visual-guides/console/">Follow a payment from the console</a>.</figcaption>
       </figure>
       <figure class="shot">
-        <a href="/s/img/wallet-card-124.png"><img src="/s/img/wallet-card-124.png" width="1500" height="1080" loading="lazy" decoding="async" alt="Enlarge the wallet’s payment card with a public test address and QR code."></a>
+        <a href="/s/img/wallet-card-125.png"><img src="/s/img/wallet-card-125.png" width="1500" height="1080" loading="lazy" decoding="async" alt="Enlarge the wallet’s payment card with a public test address and QR code."></a>
         <figcaption class="t-caption"><b>Payment card.</b> Download a card with your public address and QR code. Cards for registered Q-IDs also show the name. <a href="/docs/visual-guides/qid/">Check the current record</a> before sending.</figcaption>
       </figure>
       <figure class="shot companion-shot">
@@ -78,6 +78,7 @@
           <b>Sign QBQ payments in your browser</b>
           <span>Create or restore a wallet, receive QBQ and sign from your first address. Pair with the desktop wallet for temporary read-only access.</span>
           <a class="more" href="/chrome/">Install the extension{{ic:arrow}}</a>
+          <a class="more" href="/chrome/#exchange">See Exchange in Chrome{{ic:arrow}}</a>
         </figcaption>
       </figure>
       <figure class="shot">
@@ -406,7 +407,7 @@ sha256sum -c SHA256SUMS
   </section>
   <section class="section" aria-labelledby="payments">
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}Windows 1.2.4 and Android 1.2.3</p>
+      <p class="eyebrow">{{ic:wallet}}Windows 1.2.5 and Android 1.2.3</p>
       <h2 class="t-h2" id="payments">Send again or pay several people at once</h2>
       <p>After a payment, the wallet can reuse eligible change once it checks the previous transaction with your node. Incoming transfers from other people still need confirmation. The wallet shows pending receipts separately from the last confirmed payment you received.</p>
     </div>
@@ -426,7 +427,7 @@ sha256sum -c SHA256SUMS
   </section>
   <section class="section" aria-labelledby="bitcoin">
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}Windows 1.2.4</p>
+      <p class="eyebrow">{{ic:wallet}}Windows 1.2.5</p>
       <h2 class="t-h2" id="bitcoin">Receive Bitcoin from Exchange</h2>
       <p>Choose <b>Exchange → Add Bitcoin</b> for your Bitcoin mainnet address and QR code. Check the wallet name, network and full address. <b>Never send funds to an address or QR code in a screenshot.</b> QBQ and BTC transfers stay separate. Mainnet swaps are disabled.</p>
       <p>The built-in account displays one fixed address offline. Reusing it links payments. <b>Refresh balance</b> checks once. <b>Enable live balance</b> checks about every 15 seconds while Exchange or Bitcoin is visible, including the deposit window. Both options share your IP and Bitcoin address with Blockstream.</p>
@@ -434,15 +435,15 @@ sha256sum -c SHA256SUMS
     </div>
     <div class="wl-tour btc-tour">
       <figure class="shot">
-        <a href="/s/img/btc-exchange-124.png"><img src="/s/img/btc-exchange-124.png" width="1500" height="1080" loading="lazy" decoding="async" alt="QUBIQOIN on Windows · Open Exchange"></a>
+        <a href="/s/img/btc-exchange-125.png"><img src="/s/img/btc-exchange-125.png" width="1500" height="1080" loading="lazy" decoding="async" alt="QUBIQOIN on Windows · Open Exchange"></a>
         <figcaption class="t-caption"><b>Open Exchange.</b> Choose Add Bitcoin beside the separate QBQ and Bitcoin balances.</figcaption>
       </figure>
       <figure class="shot">
-        <a href="/s/img/btc-deposit-124.png"><img src="/s/img/btc-deposit-124.png" width="1500" height="1080" loading="lazy" decoding="async" alt="QUBIQOIN on Windows · Check your deposit QR"></a>
+        <a href="/s/img/btc-deposit-125.png"><img src="/s/img/btc-deposit-125.png" width="1500" height="1080" loading="lazy" decoding="async" alt="QUBIQOIN on Windows · Check your deposit QR"></a>
         <figcaption class="t-caption"><b>Check your deposit QR.</b> Example only. Never send Bitcoin to this QR code or address.</figcaption>
       </figure>
       <figure class="shot">
-        <a href="/s/img/btc-wallet-124.png"><img src="/s/img/btc-wallet-124.png" width="1500" height="1080" loading="lazy" decoding="async" alt="QUBIQOIN on Windows · Watch for arrivals"></a>
+        <a href="/s/img/btc-wallet-125.png"><img src="/s/img/btc-wallet-125.png" width="1500" height="1080" loading="lazy" decoding="async" alt="QUBIQOIN on Windows · Watch for arrivals"></a>
         <figcaption class="t-caption"><b>Watch for arrivals.</b> Review confirmed and pending balances separately. Check the time of the last successful refresh.</figcaption>
       </figure>
     </div>

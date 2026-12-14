@@ -446,6 +446,7 @@ function openShortcut(item) {
 // A saved tab or a palette shortcut must not reopen test-only swaps
 // when this is a mainnet wallet. The API independently enforces the gate.
 function availableTab(t) {
+  if (t.publicMarket) return S?.app?.devnet === false;
   return !t.testSwap || S?.app?.devnet === true;
 }
 function buildRail() {

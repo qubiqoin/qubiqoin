@@ -1,47 +1,150 @@
 <div class="wrap">
-  <header class="page-head">
-    <p class="eyebrow">{{ic:swap}}Exchange <span class="pill warn">Mainnet swaps disabled</span></p>
-    <h1 class="t-h1">QBQ <span class="accent">and</span> Bitcoin</h1>
-    <p class="t-lead">On Windows, Exchange shows separate QBQ and Bitcoin accounts. Choose <b>Add Bitcoin</b> to see your receiving address and QR code, or <b>Bitcoin wallet</b> to review a payment. This website accepts no deposits or orders.</p>
-    <p>The built-in account can display its fixed address offline. Check the full address and network before sending. <b>Refresh balance</b> checks once. Optional live checks run about every 15 seconds while Exchange or Bitcoin is visible. Both share your IP and Bitcoin address with Blockstream. <a href="{{org}}/docs/visual-guides/bitcoin/">Read about privacy, fees and payment limits</a>.</p>
-    <p><b>Test swaps only.</b> The order book and timeline below describe experiments with QBQ devnet and Bitcoin regtest. Use test coins only. Ordinary payments have no swap lock.</p>
-    <div class="btn-row">
-      <a class="btn btn-primary" href="{{org}}/download/">{{ic:wallet}}Get the Windows wallet</a>
-      <a class="btn" href="{{org}}/wallet/#bitcoin">{{ic:book}}Bitcoin walkthrough</a>
+  <section class="market" aria-labelledby="market-name">
+    <header class="market-title">
+      <div>
+        <p class="eyebrow">{{ic:swap}}Public market · Mainnet</p>
+        <h1 class="t-h1" id="market-name">QBQ <span>/</span> BTC</h1>
+      </div>
+      <div class="market-source">
+        <div>
+          <strong id="market-signal" role="status">Checking the feed</strong>
+          <small id="market-time">Automatic refresh every 15 seconds</small>
+        </div>
+        <button class="btn" type="button" id="market-refresh" disabled>Refresh</button>
+      </div>
+    </header>
+
+    <noscript>Enable JavaScript to load the public market feed. This site cannot sign a request or move funds.</noscript>
+    <div id="market-warning" class="market-alert" role="status" hidden></div>
+    <dl class="market-stats glass">
+      <div><dt><a href="#pricing">Verified price</a></dt><dd id="m-price">—</dd><dd id="m-confidence">sat / QBQ</dd></div>
+      <div><dt>Best bid</dt><dd id="m-bid">—</dd><dd>sat / QBQ</dd></div>
+      <div><dt>Best ask</dt><dd id="m-ask">—</dd><dd>sat / QBQ</dd></div>
+      <div><dt>Spread</dt><dd id="m-spread">—</dd><dd>sat / QBQ</dd></div>
+      <div><dt>24h volume · BTC</dt><dd id="m-volume">—</dd><dd id="m-quantity">Settled fills</dd></div>
+      <div><dt>24h fills</dt><dd id="m-fills">—</dd><dd>Reported by feed</dd></div>
+    </dl>
+    <div class="market-rule">
+      <div>{{ic:shield}}<p><b>Mainnet settlement disabled.</b> Signed requests express interest. They reserve no funds and never set the price.</p></div>
+      <a class="more" href="#wallet-actions">Use a wallet{{ic:arrow}}</a>
     </div>
-  </header>
-  <div class="grid cols-2 section tight btc-tour" aria-label="Windows Bitcoin wallet">
-      <figure class="shot">
-        <a href="/s/img/btc-exchange-124.png"><img src="/s/img/btc-exchange-124.png" width="1500" height="1080" loading="lazy" decoding="async" alt="QUBIQOIN on Windows · Open Exchange"></a>
-        <figcaption class="t-caption"><b>Open Exchange.</b> Choose Add Bitcoin beside the separate QBQ and Bitcoin balances.</figcaption>
-      </figure>
-      <figure class="shot">
-        <a href="/s/img/btc-wallet-124.png"><img src="/s/img/btc-wallet-124.png" width="1500" height="1080" loading="lazy" decoding="async" alt="QUBIQOIN on Windows · Watch for arrivals"></a>
-        <figcaption class="t-caption"><b>Watch for arrivals.</b> Review confirmed and pending balances separately. Check the time of the last successful refresh.</figcaption>
-      </figure>
-  </div>
-  <div class="workspace section tight">
-    <section class="glass pad stack" aria-labelledby="book-h">
-      <div class="card-head">
-        <h2 id="book-h" class="t-h3">Order book</h2>
-        <span class="pill">No live trading</span>
+
+    <section class="glass quick-swap" aria-labelledby="quick">
+      <div class="quick-controls">
+        <header><h2 id="quick">Quick Swap</h2><span>Read only</span></header>
+        <div class="market-tabs" role="group" aria-label="Your side">
+          <button type="button" data-direction="buy" aria-pressed="true">Buy QBQ</button>
+          <button type="button" data-direction="sell" aria-pressed="false">Sell QBQ</button>
+        </div>
+        <label id="quick-label" for="quick-amount">Amount to receive</label>
+        <div class="quick-entry">
+          <input id="quick-amount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0.00" aria-describedby="quick-hint quick-error">
+          <div class="market-tabs" role="group" aria-label="Amount currency">
+            <button type="button" data-unit="amount" aria-pressed="true">QBQ</button>
+            <button type="button" data-unit="sats" aria-pressed="false">BTC</button>
+          </div>
+        </div>
+        <p id="quick-error" role="alert" hidden></p>
+        <div class="quick-interest">
+          <span id="quick-available">Open interest · —</span>
+          <button type="button" id="quick-max" aria-label="Use total open interest" disabled>Max</button>
+        </div>
+        <p id="quick-hint">Your amount stays in this browser. No funds move.</p>
       </div>
-      <dl class="market-ticker">
-        <div><dt>Reference price</dt><dd>Unavailable</dd></div>
-        <div><dt>Best bid</dt><dd>—</dd></div>
-        <div><dt>Best ask</dt><dd>—</dd></div>
-      </dl>
-      <div class="empty-book">
-        {{ic:chart}}
-        <h3 class="t-h3">No verified mainnet feed</h3>
-        <p>The order book is limited to private test networks. An offer alone cannot set the QBQ price.</p>
-        <a class="more" href="#pricing">How pricing works{{ic:arrow}}</a>
-      </div>
-      <div class="btn-row">
-        <a class="btn btn-primary" href="{{org}}/docs/visual-guides/swap-funding/">{{ic:book}}Test swap guide</a>
-        <a class="btn" href="{{repo}}/blob/main/docs/swap-v2.md">{{ic:code}}Timing experiment</a>
+      <div class="quick-preview">
+        <header><h3>Signed interest</h3><span id="quick-count">Up to 3 whole requests</span></header>
+        <dl class="quick-totals">
+          <div><dt>You pay {{ic:arrow}}</dt><dd id="quick-pay">—</dd></div>
+          <div><dt>You receive</dt><dd id="quick-receive">—</dd></div>
+        </dl>
+        <p id="quick-summary" role="status">Enter an amount to compare whole requests.</p>
+        <div id="quick-matches"></div>
+        <div class="quick-funded"><span id="quick-funded-label">Funded asks available</span><b id="quick-funded">—</b></div>
       </div>
     </section>
+
+    <div class="market-grid">
+      <section class="glass market-panel" aria-labelledby="requests-title">
+        <header>
+          <h2 id="requests-title">Signed requests <span id="requests-count"></span></h2>
+          <div class="market-tabs" role="group" aria-label="Filter requests by maker side">
+            <button type="button" data-side="all" aria-pressed="true">All</button>
+            <button type="button" data-side="buy" aria-pressed="false">Buy</button>
+            <button type="button" data-side="sell" aria-pressed="false">Sell</button>
+          </div>
+        </header>
+        <p>Open requests, newest first. Buy and sell describe the maker.</p>
+        <div class="market-list" id="requests">Checking signed requests…</div>
+      </section>
+      <section class="glass market-panel" aria-labelledby="book-title">
+        <header>
+          <h2 id="book-title">Funded order book <span id="book-count"></span></h2>
+          <div class="market-tabs" role="group" aria-label="Filter funded orders by maker side">
+            <button type="button" data-side="all" aria-pressed="true">All</button>
+            <button type="button" data-side="buy" aria-pressed="false">Bids</button>
+            <button type="button" data-side="sell" aria-pressed="false">Asks</button>
+          </div>
+        </header>
+        <p>Contract-backed offers only. Best price first on each side.</p>
+        <div class="market-list" id="book">Checking funded orders…</div>
+      </section>
+      <section class="glass market-panel" aria-labelledby="fills-title">
+        <header><h2 id="fills-title">Recent fills</h2><span class="market-hint">Settled trades</span></header>
+        <div class="market-list" id="fills">Checking for settlements…</div>
+      </section>
+      <section class="glass market-panel" aria-labelledby="activity-title">
+        <header>
+          <h2 id="activity-title">Request activity</h2>
+          <select id="activity-filter" aria-label="Filter request activity">
+            <option value="all">All states</option>
+            <option value="open">Open</option>
+            <option value="matched">Matched</option>
+            <option value="cancelled">Cancelled</option>
+            <option value="expired">Expired</option>
+          </select>
+        </header>
+        <div class="market-list" id="activity">Checking recent activity…</div>
+        <p>A match records interest only. Cancelling a request cannot refund a separate contract.</p>
+      </section>
+    </div>
+    <section class="market-wallet glass" aria-labelledby="wallet-actions">
+      <div>
+        <h2 id="wallet-actions">Continue in your wallet</h2>
+        <p>Open a row and copy its ID. In <b>Exchange</b> on desktop or Chrome, check the full ID, side, amounts and expiry before signing a request, matching or cancelling. Public IDs can link your activity.</p>
+        <p>This site cannot sign, accept deposits or issue refunds. Never share recovery words or pay someone to unlock a request.</p>
+      </div>
+      <a class="btn btn-primary" href="{{org}}/download/">{{ic:wallet}}Desktop wallet</a>
+      <a class="btn" href="{{org}}/chrome/">Chrome wallet{{ic:arrow}}</a>
+    </section>
+    <p class="market-links">Prices use satoshis per QBQ. Volumes cover settled fills returned by the public feed in the last 24 hours. <a href="#pricing">Price rules</a> · <a href="#recovery">Test ticket recovery</a> · <a href="{{org}}/docs/visual-guides/bitcoin/">Bitcoin guide</a></p>
+  </section>
+
+  <dialog id="market-details" aria-labelledby="detail-title">
+    <header><h2 id="detail-title">Market details</h2><button type="button" class="btn" id="detail-close" aria-label="Close details" autofocus>{{ic:close}}</button></header>
+    <p id="detail-state" role="status"></p>
+    <div id="detail-content"></div>
+    <div class="btn-row">
+      <button type="button" id="copy-market-id" class="btn btn-primary">{{ic:copy}}Copy ID</button>
+      <button type="button" id="market-link" class="btn">Copy link</button>
+    </div>
+    <p id="copy-result" role="status"></p>
+    <p id="proof-row" hidden><a id="request-proof" target="_blank" referrerpolicy="no-referrer" rel="noopener noreferrer">View signatures{{ic:external}}</a> opens public JSON and sends this request ID to the API.</p>
+    <p>Use the full ID to find the entry in your wallet. Recheck its status there before taking any action. No wallet approval takes place here.</p>
+  </dialog>
+
+  <section class="market-help" aria-labelledby="pricing">
+    <h2 id="pricing">How the market figures work</h2>
+    <div class="grid cols-2">
+      <p><b>Verified price.</b> The board displays the feed’s estimate only when one is available. A missing price is unknown. A request, a match or a refund cannot establish a trade price. <a href="{{org}}/docs/wallets/echange-price/">Read the pricing rules</a>.</p>
+      <p><b>Market data.</b> The public feed refreshes every 15 seconds while visible. It can be delayed or incomplete. The site never queries your balance. Choose a row for exact amounts and UTC dates. The ≈ symbol marks an approximate price.</p>
+      <p><b>Quick Swap.</b> An exact single request comes first. Otherwise, the preview combines up to three whole requests to leave the smallest remainder. Ties favor the lowest price to buy or the highest price to sell. Any larger alternative appears separately. Your own public requests can appear here.</p>
+      <p><b>Funded availability.</b> This total covers all open funded orders on the opposite side. The spread is the lowest funded ask minus the highest funded bid. Both prices must exist. Signed interest contributes to neither figure. Mainnet settlement is disabled.</p>
+    </div>
+    <details id="recovery">
+      <summary>Test ticket deadlines and recovery</summary>
+      <p>These examples apply to legacy swap tests on QBQ devnet and Bitcoin regtest. They do not apply to signed requests or ordinary transfers. In the desktop wallet, check <b>Refunds</b> and verify both deposits and any spends before acting. Removing a listing leaves its locks in force.</p>
+      <p>On a V1 ticket the seller can receive BTC before the buyer can claim QBQ. From day 50 a seller refund can compete for the same QBQ. A Bitcoin claim that never confirms can still reveal the secret. <a href="{{org}}/docs/visual-guides/swap-claims/">Check a claim</a> or <a href="{{org}}/docs/visual-guides/swap-refunds/">review refund steps</a>.</p>
+      <div class="grid cols-2">
     <section class="glass pad stack" aria-labelledby="clock-h">
       <h2 class="t-h3" id="clock-h">V1 test ticket timeline</h2>
       <label class="field" for="listedAt">Example listing time in UTC
@@ -56,32 +159,6 @@
       <p class="t-caption">These dates are estimates. Bitcoin’s median time must pass hour 24 for a refund. The wallet stops preparing deposits at the start and stops signing Bitcoin claims at hour 18. The Bitcoin claim script itself has no expiry.</p>
       <a class="more" href="{{org}}/docs/visual-guides/swap-refunds/">Compare both refund clocks{{ic:arrow}}</a>
     </section>
-  </div>
-  <section class="section" aria-labelledby="quick">
-    <div class="section-head"><p class="eyebrow">{{ic:swap}}Quick Swap</p>
-      <h2 class="t-h2" id="quick">Choose a specific offer</h2></div>
-    <div class="grid cols-3">
-      <article class="glass feature">
-        <span class="tile">{{ic:list}}</span>
-        <h3 class="t-h3">Review terms</h3>
-        <p>Compare the QBQ amount, total satoshis, fees and deadlines. Check both participants’ keys, the secret hash and the exact outputs on both test chains.</p>
-        <a class="more" href="{{org}}/docs/visual-guides/bitcoin/">Connect Bitcoin Core{{ic:arrow}}</a>
-      </article>
-      <article class="glass feature">
-        <span class="tile">{{ic:lock}}</span>
-        <h3 class="t-h3">Check both deposits</h3>
-        <p>The seller locks QBQ first. After six confirmations the buyer funds Bitcoin. Both deposits need six confirmations before the offer opens. Quick Swap shows what your wallet pays and receives.</p>
-        <a class="more" href="{{org}}/docs/visual-guides/swap-funding/">Trace the funding steps{{ic:arrow}}</a>
-      </article>
-      <article class="glass feature">
-        <span class="tile">{{ic:clock}}</span>
-        <h3 class="t-h3">Claim or refund</h3>
-        <p>Claiming BTC reveals the secret. The buyer can claim QBQ only after seven weeks and should act before day 50. Cancelling removes the listing while the lock stays in force.</p>
-        <a class="more" href="{{org}}/docs/visual-guides/swap-claims/">Follow a claim{{ic:arrow}}</a>
-      </article>
-    </div>
-    <p class="t-small market-note"><b>Why mainnet swaps are disabled.</b> The seller can receive BTC on day one, but the buyer can only claim QBQ from day 49. On day 50 the seller can compete for the same unspent QBQ even after receiving BTC. An unconfirmed Bitcoin claim can also leak the secret and later disappear, letting a buyer claim QBQ and refund BTC.</p>
-  </section>
   <section class="section glass pad stack swap-experiment" aria-labelledby="early-lock">
     <div class="card-head">
       <h2 id="early-lock" class="t-h3">What changes if the seller locks QBQ first?</h2>
@@ -97,21 +174,21 @@
     <p>The buyer waits for six confirmations of a fresh QBQ contract before funding BTC. The buyer can then claim QBQ with the seller’s secret and the buyer’s signature. Each chain uses its own median time. A delayed claim can still lose a race to a refund. These tests do not change existing wallet tickets.</p>
     <a class="more" href="{{repo}}/blob/main/docs/swap-v3.md">Contract rules and recovery tests{{ic:arrow}}</a>
   </section>
-  <section class="section" aria-labelledby="pricing">
-    <div class="section-head"><p class="eyebrow">{{ic:chart}}Pricing policy</p>
-      <h2 class="t-h2" id="pricing">What counts towards a price?</h2></div>
-    <div class="grid cols-2">
-      <article class="glass pad stack">
-        <h3 class="t-h3">Completed swaps anchor the price</h3>
-        <p>In a seven-day window the estimator looks for at least five eligible settlements of 100,000 satoshis or more, five different makers and three distinct six-hour intervals. It filters outliers and takes a volume-weighted median with a cap on weight.</p>
-        <p>With too little evidence the reference price stays unavailable. A single listing for 10 QBQ cannot set it.</p>
-        <a class="more" href="{{org}}/docs/wallets/echange-price/">Read the pricing algorithm{{ic:arrow}}</a>
-      </article>
-      <article class="glass pad stack">
-        <h3 class="t-h3">Offers have limited influence</h3>
-        <p>Funded offers on both sides can adjust the reference by at most 1%. Unfunded quotes add no evidence. This estimate cannot rule out collusion, wash trades or one person controlling multiple makers.</p>
-        <a class="more" href="{{org}}/docs/visual-guides/swap-price/">Work through a price example{{ic:arrow}}</a>
-      </article>
-    </div>
+      </div>
+    </details>
+    <details>
+      <summary>Receive Bitcoin separately in the Windows wallet</summary>
+      <p>Choose <b>Exchange → Add Bitcoin</b> in your Windows wallet. Check the full address and network. <b>Never send funds to a screenshot.</b> Your built-in Bitcoin account displays a fixed address offline. Manual checks and optional live updates share your address and IP with Blockstream. <a href="{{org}}/wallet/#bitcoin">Bitcoin walkthrough</a>.</p>
+  <div class="grid cols-2 section tight btc-tour" aria-label="Windows Bitcoin wallet">
+      <figure class="shot">
+        <a href="/s/img/btc-exchange-125.png"><img src="/s/img/btc-exchange-125.png" width="1500" height="1080" loading="lazy" decoding="async" alt="QUBIQOIN on Windows · Open Exchange"></a>
+        <figcaption class="t-caption"><b>Open Exchange.</b> Choose Add Bitcoin beside the separate QBQ and Bitcoin balances.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="/s/img/btc-wallet-125.png"><img src="/s/img/btc-wallet-125.png" width="1500" height="1080" loading="lazy" decoding="async" alt="QUBIQOIN on Windows · Watch for arrivals"></a>
+        <figcaption class="t-caption"><b>Watch for arrivals.</b> Review confirmed and pending balances separately. Check the time of the last successful refresh.</figcaption>
+      </figure>
+  </div>
+    </details>
   </section>
 </div>

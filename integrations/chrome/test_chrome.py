@@ -1,5 +1,6 @@
 """Run against a fresh Chrome for Testing profile. No wallet or private data needed."""
 import argparse
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -275,6 +276,9 @@ def run(live, desktop):
             def fixture(route):
                 name = route.request.url.removeprefix(API)
                 requests.append(name)
+                if name == "market":
+                    return route.fulfill(json=dict(version=1, network="mainnet", pair="QBQ/BTC", time=int(time.time()),
+                                                   settlement=False, price=None, orders=[], trades=[], requests=[], activity=[]))
                 if name == "tx":
                     assert route.request.method == "POST"
                     headers = route.request.all_headers()
@@ -322,7 +326,8 @@ def run(live, desktop):
             assert image.startswith(b"\x89PNG") and int.from_bytes(image[16:20], "big") == 1200
             assert int.from_bytes(image[20:24], "big") == 700
             page.locator('[data-tab="exchange"]').click()
-            expect(page.locator("#exchange")).to_contain_text("Test networks")
+            expect(page.locator("#exchange")).to_contain_text("Public requests only")
+            expect(page.locator("#marketStatus")).to_contain_text("Live")
             page.screenshot(path=OUT / "chrome-exchange.png")
             page.locator('[data-tab="network"]').click()
             expect(page.locator(".country").first).to_be_visible(timeout=15000)

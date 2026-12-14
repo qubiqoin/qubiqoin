@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "QUBIQOIN",
-  "version": "1.1.1",
-  "version_name": "1.1.1",
-  "description": "Create a local QBQ wallet, receive and sign payments, back up your recovery words and explore the QUBIQOIN network.",
+  "version": "1.2.5",
+  "version_name": "1.2.5",
+  "description": "Keep a local QBQ wallet, sign payments and discover public QBQ/BTC requests in Exchange.",
   "minimum_chrome_version": "110",
   "permissions": ["storage"],
   "host_permissions": ["https://api.qubiqoin.com/*"],

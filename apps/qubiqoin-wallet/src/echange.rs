@@ -20,6 +20,8 @@ use serde_json::{Value, json};
 use std::{io::Read, sync::Arc, time::Duration};
 use zeroize::Zeroizing;
 
+mod v3;
+
 // No RPC endpoint, credentials or method names are ever supplied by JavaScript.
 pub(crate) struct Core {
     client: reqwest::blocking::Client,
@@ -235,7 +237,7 @@ fn btc_sats(v: &Value) -> Result<u64> {
     );
     Ok(u64::try_from(sats)?)
 }
-async fn run(f: impl FnOnce() -> Result<Value> + Send + 'static) -> Response {
+pub(crate) async fn run(f: impl FnOnce() -> Result<Value> + Send + 'static) -> Response {
     match tokio::task::spawn_blocking(f).await {
         Ok(Ok(value)) => Json(value).into_response(),
         Ok(Err(e)) => (
@@ -544,6 +546,14 @@ fn process(app: &App, op: &str, input: Value) -> Result<Value> {
         app.devnet(),
         "Exchange is limited to QBQ devnet and Bitcoin regtest."
     );
+    if op == "v3-observe" {
+        // A watcher never needs access to a signing wallet.
+        let _lock = app
+            .market_gate
+            .try_lock()
+            .context("Exchange is busy. Try again.")?;
+        return v3::observe(app, input);
+    }
     let id = app.active_id().context("Unlock your wallet first.")?;
     let _lock = app.market_gate.lock();
     let path = app.dir.join(format!("echange-{id}.json"));

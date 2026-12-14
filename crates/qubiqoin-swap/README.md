@@ -1,7 +1,14 @@
 # Exchange contracts
 
-This is an experimental bilateral swap between **QBQ devnet and Bitcoin regtest**.
-It has no public order relay, independent audit or unattended settlement service.
+These experimental swaps use **QBQ devnet and Bitcoin regtest**.
+For new tests see [V3](../../docs/swap-v3.md). A seller-only hold matures
+before BTC funding. A watcher can finish the buyer's fixed, pre-signed QBQ
+claim without the buyer wallet after the confirmed BTC disclosure. The
+desktop diagnostic only observes and exports the transaction. V3 supports
+offline reconstruction of mainnet terms but blocks mainnet operations.
+There is no independent audit or unattended settlement service.
+
+The remaining instructions cover **legacy V1 tickets**.
 Both participants and the full amounts must be agreed before funding. A ticket
 is public and links activity on the two ledgers. Share it with the intended
 counterparty only. The desktop wallet rejects mainnet trading.

@@ -3,6 +3,7 @@ import { qrMatrix } from "./qrcode.js";
 import { MAP, landDots, project } from "./worldmap.js";
 import { sounds, tone } from "./audio.js";
 import { payments } from "./payments.js";
+import { exchange } from "./exchange.js";
 
 const $ = id => document.getElementById(id);
 function el(tag, text, cls) {
@@ -72,10 +73,18 @@ function notice(text, error = false) {
 }
 async function api(path, hex) {
   if (hex !== undefined && (path !== "tx" || hex.length > 600000 || !/^[a-f0-9]+$/.test(hex))) throw new Error();
+  return walletRequest(path, hex === undefined ? undefined : JSON.stringify({ hex }));
+}
+async function announce(signed) {
+  const body = JSON.stringify(signed);
+  if (!signed?.action || !signed.key || !signed.ml || !signed.slh || body.length > 100000) throw new Error();
+  return walletRequest("market", body);
+}
+async function walletRequest(path, body) {
   const res = await fetch("https://api.qubiqoin.com/v1/" + path, {
-    ...hex === undefined ? { method: "GET" } : {
+    ...body === undefined ? { method: "GET" } : {
       method: "POST", headers: { "Content-Type": "application/json", "X-QBQ-Wallet": "chrome-v1" },
-      body: JSON.stringify({ hex }),
+      body,
     },
     credentials: "omit", redirect: "error", cache: "no-store",
     referrerPolicy: "no-referrer", signal: AbortSignal.timeout(9000),
@@ -216,6 +225,8 @@ function go(page) {
     else button.removeAttribute("aria-current");
   }
   document.querySelector("main").scrollTop = 0;
+  document.querySelector(".shell").classList.toggle("market-wide", page === "exchange");
+  market.navigate(page === "exchange");
   if (page === "home") showBalance();
   if (page === "card") showCard(true);
   refresh();
@@ -228,6 +239,7 @@ function updateWatch(value) {
   $("art").width = 1;
   for (const id of ["address", "balance", "alias", "history"]) $(id).replaceChildren();
   if (selected === "home" || selected === "card") go(selected);
+  else if (selected === "exchange") market.changed();
 }
 for (const btn of document.querySelectorAll("[data-tab], [data-page]")) btn.onclick = () => go(btn.dataset.tab || btn.dataset.page);
 for (const btn of document.querySelectorAll(".refresh")) btn.onclick = refresh;
@@ -264,7 +276,7 @@ $("save").onclick = () => {
   link.href = $("art").toDataURL("image/png");
   link.click();
 };
-$("expand").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("wallet.html") });
+$("expand").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("wallet.html" + (selected === "exchange" ? "#exchange" : "")) });
 $("explore").onclick = () => chrome.tabs.create({ url: "https://qubiqoin.com/explorer/#/address/" + watch.address });
 $("linkForm").onsubmit = async event => {
   event.preventDefault();
@@ -288,6 +300,7 @@ function setSound(on) {
 }
 $("sound").onclick = () => { setSound(!audio); chrome.storage.local.set({ audio }); };
 const local = payments({ $, el, api, target, validName, mainnet, amount, format, notice, go, tone, updateWatch, watch: () => watch });
+const market = exchange({ $, el, api, announce, local, go });
 await Promise.all([document.fonts.load('700 24px "Space Grotesk"'), document.fonts.load('400 13px "JetBrains Mono"')]);
 await chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 const saved = await chrome.storage.local.get(["watch", "audio", "vault", "pending"]);
@@ -296,10 +309,13 @@ setSound(saved.audio);
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.vault || changes.pending) local.changed(changes);
+  if (changes.vault) market.changed();
+  if (changes.marketPending) market.pending(changes.marketPending.newValue);
   if (changes.watch) updateWatch(changes.watch.newValue);
   if (changes.audio && changes.audio.newValue !== audio) setSound(changes.audio.newValue);
 });
 if (mainnet(saved.watch?.address)) updateWatch(saved.watch);
 else go("home");
+if (location.hash === "#exchange") go("exchange");
 document.querySelector(".shell").inert = false;
 setInterval(() => { if (!document.hidden) refresh(); }, 60000);

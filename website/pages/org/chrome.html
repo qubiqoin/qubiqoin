@@ -2,10 +2,10 @@
   <header class="page-head">
     <p class="eyebrow">{{ic:globe}}Chrome wallet <span class="pill">Mainnet · QBQ</span></p>
     <h1 class="t-h1">Send and receive QBQ in Chrome</h1>
-    <p class="t-lead">Create an independent wallet in Chrome. Check the recipient, fee and change, then sign locally with both post-quantum signatures. The desktop app can stay closed.</p>
+    <p class="t-lead">Create an independent wallet in Chrome. Review and sign QBQ payments locally, or open Exchange to find public QBQ/BTC requests. The desktop app can stay closed.</p>
     <div class="btn-row">
-      <a class="btn btn-primary" href="{{repo}}/releases/download/v1.1.1/qubiqoin-chrome-1.1.1.zip">{{ic:download}}Download Chrome ZIP</a>
-      <a class="btn" href="{{repo}}/releases/tag/v1.1.1">{{ic:external}}Release 1.1.1 on GitHub</a>
+      <a class="btn btn-primary" href="{{repo}}/releases/download/v1.2.5/qubiqoin-chrome-1.2.5.zip">{{ic:download}}Download Chrome 1.2.5 ZIP</a>
+      <a class="btn" href="{{repo}}/releases/tag/v1.2.5">{{ic:external}}Release 1.2.5 on GitHub</a>
       <a class="btn" href="/docs/visual-guides/chrome/">{{ic:book}}Wallet guide</a>
     </div>
   </header>
@@ -13,15 +13,26 @@
     <article class="glass pad stack">
       <h2 class="t-h3">Install the Chrome wallet</h2>
       <p>This release installs manually. The ZIP is separate from the signed desktop installer. It has no Chrome Web Store listing or automatic updates.</p>
-      <p class="t-label">Chrome 1.1.1 ZIP · SHA-256</p>
-      <pre class="code-block wrap"><code>65987591162ae317e2340b0182e59c65b34e915adea0b2d25cf2731afaf86c7f</code></pre>
+      <p class="t-label">Chrome 1.2.5 ZIP · SHA-256</p>
+      <pre class="code-block wrap"><code>eafbde587f9872f00a93a79cf401c0a97bba25af1f2ff578c69ad3fdfec5896e</code></pre>
       <ol class="install-steps">
-        <li>Download <code>qubiqoin-chrome-1.1.1.zip</code>. Follow the <a href="/download/#verify-h">checksum instructions</a> and stop if any character differs. Extract the verified archive into a permanent folder.</li>
+        <li>Download <code>qubiqoin-chrome-1.2.5.zip</code>. Follow the <a href="/download/#verify-h">checksum instructions</a> and stop if any character differs. Extract the verified archive into a permanent folder.</li>
         <li>Open <code>chrome://extensions</code>, enable <b>Developer mode</b> and select <b>Load unpacked</b>.</li>
         <li>Select the folder containing <code>manifest.json</code>. Review the local storage and public API permissions. Pin QUBIQOIN in the Extensions menu.</li>
         <li>Choose <b>Create wallet</b>. Write down all 24 word-number pairs in order, complete the backup check and choose a unique password. Keep the paper offline. Anyone with a copy can spend the QBQ.</li>
       </ol>
     </article>
+  </section>
+  <section class="section tight stack" aria-labelledby="exchange">
+    <h2 class="t-h2" id="exchange">Find a QBQ/BTC request</h2>
+    <p>Open <b>Exchange</b> in the popup or expand it into a tab. Choose <b>Buy QBQ</b> to see sellers or <b>Sell QBQ</b> to see buyers. Paste a request ID or link from the <a href="{{com}}/echange/">public market</a> to review a specific request.</p>
+    <figure class="shot">
+      <a href="/s/img/chrome-exchange-tab.png"><img src="/s/img/chrome-exchange-tab.png" width="2480" height="1880" loading="lazy" decoding="async" alt="Open the Chrome Exchange tab at full size, showing Quick Swap with separate totals for funded orders and open requests."></a>
+      <figcaption class="t-caption">Mainnet snapshot from Chrome 1.2.5. The book was empty and no verified price was available. <a href="/s/img/chrome-exchange-popup.png">View the popup</a>.</figcaption>
+    </figure>
+    <p>In <b>Quick Swap</b>, choose QBQ or BTC and enter how much you want to pay or receive. See funded orders separately from open requests. The planner suggests whole requests as you type, including combinations of up to three. It flags a larger request when none fits exactly.</p>
+    <p>Choose <b>Review match</b> for each request separately. Verify the amounts, public maker ID and expiry before signing. The public record can link your activity. A match records interest only. It cannot prove funds, lock coins or settle a trade. Never pay someone directly because of a match.</p>
+    <p>Open <b>My activity</b> to share or cancel a request. See <b>History</b> for recent matches and closed requests. No deposit means there is nothing to refund.</p>
   </section>
   <article class="prose">
     <h2>Which wallet are you using?</h2>
@@ -30,7 +41,7 @@
     <p><b>Link</b> opens a separate read-only tab for the desktop wallet. Generate the code in the desktop Chrome screen and use it within 90 seconds. Lock the desktop wallet or revoke access to end the 15-minute session early.</p>
     <h2>Before you send</h2>
     <p>The extension checks each signature locally and sends the signed transaction to the public QBQ node. That node sees your IP address, address lookups, Q-ID requests and submitted transactions. It supplies balances and confirmations. Chrome does not verify the full chain. If a relay reply is missing, check the transaction ID before trying again.</p>
-    <p>Chrome supports ordinary QBQ payments. Use the desktop app for Bitcoin. <a href="{{com}}/echange/">Exchange</a> contracts currently use QBQ devnet and Bitcoin regtest. Never send real funds to a test contract.</p>
+    <p>Chrome supports ordinary QBQ payments. Use the desktop app for Bitcoin. Swap settlement remains restricted to QBQ devnet and Bitcoin regtest. Never send real funds to a test contract.</p>
     <h2>Restore, update or remove</h2>
     <p>Use <b>Restore</b> in the verified extension for a Chrome backup. Chrome uses account 0, receive address 0, with no extra passphrase. Restore a desktop wallet in the desktop app to see every account, change address and passphrase-protected balance.</p>
     <p>Check your offline backup before updating. Extract the next verified ZIP into the same folder and use <b>Reload</b> in Chrome’s extension list. Removing the extension or clearing the profile can erase its only local key copy. Never send your recovery words to a website or support contact.</p>

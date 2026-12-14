@@ -6,13 +6,13 @@ The extension can sign ordinary QBQ mainnet payments with a local key. It can al
 
 ## Install and verify
 
-1. Open the [Chrome download page]({{org}}/chrome/) and download `qubiqoin-chrome-1.1.1.zip`. Compare its SHA-256 with the published digest. Stop if any character differs.
+1. Open the [Chrome download page]({{org}}/chrome/) and download `qubiqoin-chrome-1.2.5.zip`. Compare its SHA-256 with the published digest. Stop if any character differs.
 2. Extract the verified ZIP into a permanent folder. Open `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the folder containing `manifest.json`.
 3. Review the permissions for local storage and `api.qubiqoin.com`. Pin QUBIQOIN in the Extensions menu. Use the expand button to open the wallet in a full tab.
 
 The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-Chrome 1.1.1 is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the [v1.1.1 source tag]({{repo}}/tree/v1.1.1/integrations/chrome). The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
+Chrome 1.2.5 is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the [v1.2.5 source tag]({{repo}}/tree/v1.2.5/integrations/chrome). The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
 
 ## Create a local wallet
 
@@ -49,6 +49,17 @@ Use **Review an unconfirmed payment** only after independently checking what hap
 In a fresh profile, install the verified extension and choose **Restore**. Enter the 24 pairs in order and choose a new password. Compare the full receiving address against your offline record before sending funds.
 
 Chrome uses only the first receive address of account 0, without an additional passphrase. It reuses this address for change. **Use the desktop app for a desktop backup.** Other accounts, change paths and additional passphrases can control funds the extension cannot see. Removing the extension or deleting its Chrome profile can erase the encrypted copy.
+
+## Use Exchange
+
+Open **Exchange** in the popup or [expand it into a tab]({{org}}/chrome/#exchange). You can browse without loading a wallet. The [public market]({{com}}/echange/) refreshes every 15 seconds while Exchange is visible. A failed refresh or data older than 90 seconds blocks signing.
+
+1. Choose **Buy QBQ** to see sellers or **Sell QBQ** to see buyers. In **Quick Swap**, select QBQ or BTC and enter the amount under **You pay** or **You receive**. Check funded orders and open requests separately. An exact whole request comes first. Otherwise, the planner suggests up to three whole requests that come closest without exceeding your amount. A larger request appears separately when available. Use **Review match** for each request, or paste an ID or link under **Find a request**.
+2. To make a request, select **Publish**. Choose your side, enter the QBQ amount and total BTC, then check the rate and 24-hour expiry. Publishing makes the terms and your separate market ID public. An older wallet may first ask for its password to derive that ID locally.
+3. Review the terms, public IDs and expiry. Chrome checks the original signature before matching. Publishing, matching and cancellation each require the wallet password. A match cannot prove funds or move coins. Never send a payment based on a match.
+4. Check **My activity** for recent requests. Select one to copy a public link or cancel. Either participant can cancel a match. If the reply was lost, check the ID first. An explicit retry resends the same signed message.
+
+**History** separates closed requests from settled trades. Requests require no deposit, so there is nothing to refund. Manage any test swap and refund in the original desktop wallet.
 
 ## Watch a public address
 

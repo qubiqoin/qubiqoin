@@ -186,7 +186,13 @@ async fn guard(State(app): S, req: Request, next: Next) -> Response {
             // A request the page sends because a person did something.
             // Bitcoin balance polling must never postpone idle lock.
             if same(given, app.token.as_bytes())
-                && !matches!(path, "/api/bitcoin/status" | "/api/bitcoin/account-poll")
+                && !matches!(
+                    path,
+                    "/api/bitcoin/status"
+                        | "/api/bitcoin/account-poll"
+                        | "/api/market/feed"
+                        | "/api/market/identity"
+                )
                 && (path != "/api/activity" || headers.contains_key("x-qbq-input"))
             {
                 app.touch();
@@ -2621,6 +2627,10 @@ pub fn router(app: Arc<App>) -> Router {
             get(crate::companion::read_chat).post(crate::companion::write_chat),
         )
         .route("/api/bitcoin/{op}", post(crate::echange::bitcoin))
+        .route(
+            "/api/market/{op}",
+            post(crate::market::route).layer(DefaultBodyLimit::max(80 * 1024)),
+        )
         .route("/api/echange/{op}", post(crate::echange::order))
         .route("/api/echange", get(crate::echange::book))
         .route("/api/plans", get(crate::plans::list))

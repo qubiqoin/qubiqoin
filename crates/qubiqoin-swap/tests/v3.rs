@@ -22,10 +22,10 @@ use qubiqoin_core::{
 };
 use qubiqoin_swap::{
     ChainView, DAY, Deposits, Error, HOLD, Leg, Observation, Result, Terms,
-    v3::{Agreement, Listing, Prelock, Trade, View},
+    v3::{Agreement, BuyerClaim, Listing, NetworkPair, Prelock, Trade, View},
 };
 use qubiqoin_wallet_core::{
-    ChainSource, ChainTip, Plan, SignOptions, Wallet,
+    ChainSource, ChainTip, Plan, Psqt, SignOptions, Wallet,
     chain::{FeeEstimate, NameInfo, SourceError, SourceResult},
 };
 
@@ -135,6 +135,7 @@ type B = Observation<BOutput, BTx>;
 
 #[derive(Clone)]
 struct Snapshot {
+    height: u64,
     now: u64,
     q: u64,
     b: u64,
@@ -176,6 +177,9 @@ impl ChainView for Snapshot {
     }
 }
 impl View for Snapshot {
+    fn qbq_height(&self) -> Result<u64> {
+        Ok(self.height)
+    }
     fn qbq_genesis(&self) -> Result<Hash32> {
         Ok(self.genesis)
     }
@@ -224,7 +228,7 @@ fn canonical_version_and_chain_ids() {
 }
 
 #[test]
-fn v3_devnet_settlement() {
+fn v3_devnet_stranger_completes_presigned_claim_after_buyer_shutdown() {
     exercise(None);
 }
 
@@ -339,6 +343,24 @@ fn exercise(cancel: Option<bool>) {
     }
     let trade =
         Trade::new(&serde_json::from_slice(&serde_json::to_vec(&offer).unwrap()).unwrap()).unwrap();
+    let active = Trade::for_pair(NetworkPair::DevnetRegtest, &offer).unwrap();
+    assert_eq!(trade.descriptor(), active.descriptor());
+    assert!(Trade::for_pair(NetworkPair::MainnetBitcoin, &offer).is_err());
+    let mut mainnet = offer.clone();
+    mainnet.listing = Listing::for_pair(
+        NetworkPair::MainnetBitcoin,
+        hex::decode(&offer.listing.seller_key)
+            .unwrap()
+            .try_into()
+            .unwrap(),
+        offer.listing.start,
+        offer.listing.gross_qubits,
+    );
+    assert!(Trade::new(&mainnet).is_err());
+    let offline = Trade::for_pair(NetworkPair::MainnetBitcoin, &mainnet).unwrap();
+    let offline_hold = Prelock::for_pair(NetworkPair::MainnetBitcoin, &mainnet.listing).unwrap();
+    assert_ne!(offline.descriptor(), active.descriptor());
+    assert_ne!(lock.descriptor(), offline_hold.descriptor());
     let times = trade.schedule();
     assert_eq!(times.qbq_refund - times.btc_refund, 2 * DAY);
     let id = seller
@@ -351,6 +373,7 @@ fn exercise(cancel: Option<bool>) {
         id
     );
     let mut v = Snapshot {
+        height: node.chain.height(),
         genesis: node.chain.params.genesis_hash(),
         bitcoin: genesis_block(Bitcoin::Regtest).block_hash(),
         now: times.opens + 60,
@@ -370,6 +393,9 @@ fn exercise(cancel: Option<bool>) {
     };
     assert!(trade.rollover(&mut seller, &v, rate).is_err());
     seller.confirm_descriptor_backup(&id).unwrap();
+    assert!(offline_hold.fund(&mut seller, now, rate).is_err());
+    assert!(offline_hold.recover(&mut seller, pre, rate).is_err());
+    assert!(offline.rollover(&mut seller, &v, rate).is_err());
     for bad in [
         Snapshot {
             q: times.opens - 1,
@@ -429,6 +455,7 @@ fn exercise(cancel: Option<bool>) {
     seller.sync(&node).unwrap();
     buyer.sync(&node).unwrap();
     v.q = node.chain.mtp();
+    v.height = node.chain.height();
     v.now = v.q;
     v.b = v.now;
     v.hold.1 = Observation::Spent {
@@ -444,6 +471,7 @@ fn exercise(cancel: Option<bool>) {
         },
     ));
     assert!(trade.bitcoin_deposit(&buyer, &v, qpoint, &buy_key).is_err());
+    assert!(active.presign_claim(&mut buyer, &v, qpoint, rate).is_err());
     buyer.confirm_descriptor_backup(&id).unwrap();
     assert!(
         trade
@@ -509,6 +537,87 @@ fn exercise(cancel: Option<bool>) {
         );
     }
     let output = trade.bitcoin_deposit(&buyer, &v, qpoint, &buy_key).unwrap();
+    assert_eq!(active.expected_rollover(), qpoint);
+    assert_eq!(active.observation_output(qpoint).unwrap(), output);
+    assert!(active.observation_output(pre).is_err());
+    assert!(
+        offline
+            .observation_output(offline.expected_rollover())
+            .is_err()
+    );
+    assert!(
+        active
+            .bitcoin_deposit(&buyer, &v, qpoint, &buy_key)
+            .is_err()
+    );
+    assert!(active.presign_claim(&mut seller, &v, qpoint, rate).is_err());
+    assert!(active.presign_claim(&mut buyer, &v, qpoint, 0).is_err());
+    assert!(
+        active
+            .presign_claim(&mut buyer, &v, qpoint, u64::MAX)
+            .is_err()
+    );
+    assert!(offline.presign_claim(&mut buyer, &v, qpoint, rate).is_err());
+    let mut stranger = common::wallet(2);
+    stranger
+        .import_descriptor(&trade.descriptor(), "not a participant", None)
+        .unwrap();
+    stranger.sync(&node).unwrap();
+    assert!(
+        active
+            .presign_claim(&mut stranger, &v, qpoint, rate)
+            .is_err()
+    );
+
+    let proof = active.presign_claim(&mut buyer, &v, qpoint, rate).unwrap();
+    active.verify_claim(qpoint, &proof).unwrap();
+    let offline_plan = offline.claim_plan(qpoint, rate).unwrap();
+    assert_eq!(offline_plan.network(), Some(Network::Mainnet));
+    assert_eq!(
+        active.claim_plan(qpoint, rate).unwrap().network(),
+        Some(Network::Devnet)
+    );
+    assert!(offline.verify_claim(qpoint, &proof).is_err());
+    assert!(
+        offline
+            .protected_bitcoin_deposit(&buyer, &v, qpoint, &buy_key, &proof)
+            .is_err()
+    );
+    assert_eq!(
+        active
+            .protected_bitcoin_deposit(&buyer, &v, qpoint, &buy_key, &proof)
+            .unwrap(),
+        output
+    );
+    let other = Trade::for_pair(
+        NetworkPair::DevnetRegtest,
+        &Agreement {
+            swap: Terms {
+                buyer_qbq: hex::encode(stranger.new_contract_key().unwrap().key_id),
+                ..terms.clone()
+            },
+            ..offer.clone()
+        },
+    )
+    .unwrap();
+    assert!(other.verify_claim(qpoint, &proof).is_err());
+    assert!(
+        active
+            .verify_claim(
+                OutPoint {
+                    txid: [0x77; 32],
+                    index: 0
+                },
+                &proof
+            )
+            .is_err()
+    );
+    let forged = reject_forged(&active, qpoint, &proof);
+    assert!(
+        active
+            .protected_bitcoin_deposit(&buyer, &v, qpoint, &buy_key, &forged)
+            .is_err()
+    );
     // A different BTC quote still describes the same native output but
     // necessarily commits to a different Bitcoin script.
     let changed = Trade::new(&Agreement {
@@ -526,6 +635,28 @@ fn exercise(cancel: Option<bool>) {
             .script_pubkey,
         output.script_pubkey
     );
+    assert!(changed.verify_claim(qpoint, &proof).is_err());
+    let duplicate = Snapshot {
+        history: Some(vec![BPoint::new(Txid::from_byte_array([11; 32]), 0)]),
+        ..v.clone()
+    };
+    assert!(
+        trade
+            .bitcoin_deposit(&buyer, &duplicate, qpoint, &buy_key)
+            .is_err()
+    );
+    assert!(
+        active
+            .protected_bitcoin_deposit(&buyer, &duplicate, qpoint, &buy_key, &proof)
+            .is_err()
+    );
+    // Shut down the buyer before funding in every history. Only public
+    // information is available to the watcher when the seller signs.
+    let persisted = serde_json::to_vec(&(&offer, &proof)).unwrap();
+    drop((buyer, proof));
+    let (saved, proof): (Agreement, BuyerClaim) = serde_json::from_slice(&persisted).unwrap();
+    let watcher = Trade::for_pair(NetworkPair::DevnetRegtest, &saved).unwrap();
+    watcher.verify_claim(qpoint, &proof).unwrap();
     let dest = Address::from_script(&output.script_pubkey, Bitcoin::Regtest).unwrap();
     assert_eq!(output.value, Amount::from_sat(terms.btc_sats));
     assert_ne!(
@@ -558,7 +689,6 @@ fn exercise(cancel: Option<bool>) {
     };
     let fee = FeeRate::from_sat_per_vb(2).unwrap();
     v.history = Some(vec![bp]);
-    assert!(trade.bitcoin_deposit(&buyer, &v, qpoint, &buy_key).is_err());
     assert!(trade.claim_btc(&seller, &v, &ids, &sell_key, fee).is_err());
     for (sats, confirmations) in [(terms.btc_sats - 1, 6), (terms.btc_sats, 5)] {
         v.btc = Some((
@@ -603,7 +733,25 @@ fn exercise(cancel: Option<bool>) {
         );
     }
     assert!(trade.claim_btc(&seller, &v, &ids, &buy_key, fee).is_err());
-    let claim = trade.claim_btc(&seller, &v, &ids, &sell_key, fee).unwrap();
+    assert!(active.claim_btc(&seller, &v, &ids, &sell_key, fee).is_err());
+    assert!(
+        active
+            .protected_claim_btc(&seller, &v, &ids, &sell_key, fee, &forged)
+            .is_err()
+    );
+    assert!(
+        offline
+            .protected_claim_btc(&seller, &v, &ids, &sell_key, fee, &proof)
+            .is_err()
+    );
+    let claim = active
+        .protected_claim_btc(&seller, &v, &ids, &sell_key, fee, &proof)
+        .unwrap();
+    assert_eq!(
+        claim,
+        trade.claim_btc(&seller, &v, &ids, &sell_key, fee).unwrap()
+    );
+    assert!(watcher.complete_claim(&v, &ids, &proof).is_err());
     assert_eq!(trade.legs(&v, &ids).unwrap(), (Leg::Locked, Leg::Locked));
     assert!(
         changed
@@ -645,7 +793,7 @@ fn exercise(cancel: Option<bool>) {
             confirmations: 1,
         },
     ));
-    assert!(trade.claim_qbq(&mut buyer, &v, &ids, rate).is_err());
+    assert!(watcher.complete_claim(&v, &ids, &proof).is_err());
     assert!(trade.refund_qbq(&mut seller, &v, qpoint, rate).is_err());
     v.btc = Some((
         bp,
@@ -656,7 +804,7 @@ fn exercise(cancel: Option<bool>) {
         },
     ));
     let (native_spend, outcome) = if cancel == Some(true) {
-        assert!(trade.claim_qbq(&mut buyer, &v, &ids, rate).is_err());
+        assert!(watcher.complete_claim(&v, &ids, &proof).is_err());
         node.advance_to(times.qbq_refund);
         seller.sync(&node).unwrap();
         v.q = node.chain.mtp();
@@ -665,14 +813,68 @@ fn exercise(cancel: Option<bool>) {
         let refund = node.signed(&mut seller, plan);
         (refund, Leg::Refunded)
     } else {
-        let plan = trade.claim_qbq(&mut buyer, &v, &ids, rate).unwrap();
-        let paid = node.signed(&mut buyer, plan);
+        assert!(watcher.complete_claim(&v, &ids, &forged).is_err());
+        assert!(offline.complete_claim(&v, &ids, &proof).is_err());
+        assert!(other.complete_claim(&v, &ids, &proof).is_err());
+        for bad in [
+            Snapshot {
+                genesis: NetworkPair::MainnetBitcoin.qbq_genesis(),
+                ..v.clone()
+            },
+            Snapshot {
+                bitcoin: NetworkPair::MainnetBitcoin.btc_genesis(),
+                ..v.clone()
+            },
+            Snapshot {
+                btc: None,
+                ..v.clone()
+            },
+            Snapshot {
+                swap: None,
+                ..v.clone()
+            },
+            Snapshot {
+                height: 0,
+                ..v.clone()
+            },
+        ] {
+            assert!(watcher.complete_claim(&bad, &ids, &proof).is_err());
+        }
+        // A real preimage in a fake seller spend is insufficient.
+        let mut fake = v.clone();
+        if let Some((_, Observation::Spent { spend, .. })) = &mut fake.btc {
+            spend.output[0].value = Amount::ONE_SAT;
+        }
+        assert!(watcher.complete_claim(&fake, &ids, &proof).is_err());
+        let paid = watcher.complete_claim(&v, &ids, &proof).unwrap();
+        assert_eq!(paid.txid(), active.claim_plan(qpoint, rate).unwrap().txid());
+        let buyer_key = hex::decode(&terms.buyer_qbq).unwrap().try_into().unwrap();
+        let payout = qubiqoin_core::policy::Policy::single(buyer_key)
+            .unwrap()
+            .commitment();
+        assert_eq!(paid.outputs[0].commitment(), Some(&payout));
+        assert!(matches!(&paid.outputs[1],TxOut::Data{payload} if payload.len()==32));
+        assert_eq!(paid.outputs.len(), 2);
+        if cancel == Some(false) {
+            // Older V3 tickets lacking a signed packet retain manual
+            // recovery after restoring the wallet and its descriptor.
+            let mut restored = common::wallet(1);
+            restored.mining_address().unwrap();
+            assert_eq!(restored.new_contract_key().unwrap().key_id, buyer_key);
+            restored
+                .import_descriptor(&trade.descriptor(), "legacy recovery", Some(0))
+                .unwrap();
+            restored.sync(&node).unwrap();
+            let plan = trade.claim_qbq(&mut restored, &v, &ids, rate).unwrap();
+            node.signed(&mut restored, plan);
+        }
         // The buyer need not wait another 49 days or for a refund window.
         assert!(node.chain.mtp() < times.btc_refund);
         let late = Snapshot {
             q: times.qbq_refund,
             ..v.clone()
         };
+        assert_eq!(watcher.complete_claim(&late, &ids, &proof).unwrap(), paid);
         assert!(trade.refund_qbq(&mut seller, &late, qpoint, rate).is_err());
         // An unfilled trade can be recovered if the local BTC history is
         // complete. A malicious seller can also build this transaction
@@ -706,6 +908,16 @@ fn exercise(cancel: Option<bool>) {
     };
     node.mine_six(&native_spend);
     assert!(!node.chain.utxos.contains_key(&qpoint));
+    if outcome == Leg::Claimed {
+        let mut restored = common::wallet(1);
+        restored.sync(&node).unwrap();
+        assert!(restored.spendable_coins().iter().any(|o| o.outpoint
+            == OutPoint {
+                txid: native_spend.txid(),
+                index: 0
+            }
+            && o.output == native_spend.outputs[0]));
+    }
     v.swap = Some((
         qpoint,
         Observation::Spent {
@@ -715,6 +927,49 @@ fn exercise(cancel: Option<bool>) {
         },
     ));
     assert_eq!(trade.legs(&v, &ids).unwrap(), (outcome, outcome));
+    assert!(watcher.complete_claim(&v, &ids, &proof).is_err());
     v.btc = None;
     assert_eq!(trade.legs(&v, &ids).unwrap(), (outcome, Leg::Missing));
+}
+
+fn reject_forged(trade: &Trade, point: OutPoint, proof: &BuyerClaim) -> BuyerClaim {
+    let encoded = serde_json::to_value(proof).unwrap();
+    let mut missing = encoded.clone();
+    missing.as_object_mut().unwrap().remove("psqt");
+    assert!(serde_json::from_value::<BuyerClaim>(missing).is_err());
+    let mut rewrapped = encoded.clone();
+    rewrapped["fee_rate"] = (encoded["fee_rate"].as_u64().unwrap() + 1).into();
+    assert!(
+        trade
+            .verify_claim(point, &serde_json::from_value(rewrapped).unwrap())
+            .is_err()
+    );
+    let mut large = encoded.clone();
+    large["psqt"] = "a".repeat(80_000).into();
+    assert!(serde_json::from_value::<BuyerClaim>(large).is_err());
+    let signed = Psqt::from_base64(encoded["psqt"].as_str().unwrap()).unwrap();
+    assert!(signed.inputs[0].preimage.is_none() && signed.inputs[0].hints.is_empty());
+    assert!(signed.outputs.iter().all(|o| o.hint.is_none()));
+    let check = |edit: fn(&mut Psqt)| {
+        let mut candidate = signed.clone();
+        edit(&mut candidate);
+        let mut json = encoded.clone();
+        json["psqt"] = candidate.to_base64().into();
+        let bad: BuyerClaim = serde_json::from_value(json).unwrap();
+        assert!(trade.verify_claim(point, &bad).is_err());
+        bad
+    };
+    check(|p| p.inputs[0].auths.clear());
+    check(|p| p.inputs[0].auths[0].ml_sig = None);
+    check(|p| p.inputs[0].auths[0].slh_sig = None);
+    check(|p| p.inputs[0].auths[0].sighash_flag = 0x81);
+    check(|p| p.inputs[0].spent_height = 7);
+    check(|p| {
+        p.tx.outputs[0] = TxOut::Pay {
+            value: p.tx.outputs[0].value(),
+            commitment: [0xa5; 32],
+        }
+    });
+    check(|p| p.tx.outputs.truncate(1));
+    check(|p| p.inputs[0].auths[0].slh_sig.as_mut().unwrap()[0] ^= 1)
 }

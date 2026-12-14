@@ -11,9 +11,12 @@ DNA is what QUBIQOIN Network calls a node. A Full DNA on your computer checks th
 | Action | Who can learn what |
 |---|---|
 | Look up a transaction in the public explorer | The API host receives the transaction ID, your IP address and the request time. A server can keep access logs. |
+| Read the public QBQ/BTC market | The API host receives your IP when the board refreshes. Opening an entry uses the loaded feed. Choosing **View signatures** sends the request ID to the API. |
+| Publish, match or cancel a request | Public keys, request IDs, amounts, times and signatures can link activity. Anyone may keep a copy after cancellation or expiry. |
 | Check the built-in Bitcoin balance | Blockstream receives your fixed Bitcoin address and IP. Checks start in manual mode. Optional live checks run about every 15 seconds while Exchange or Bitcoin is visible, including the deposit window. Use **Stop live balance** to return to manual checks. |
 | Review or send built-in Bitcoin | Blockstream sees your Bitcoin address, IP, requested transaction IDs and any signed payment you broadcast. It reports confirmation status. |
 | Sign in Chrome | The encrypted QBQ wallet stays in your browser profile. The public node sees the addresses queried and signed transactions submitted. |
+| Use Exchange in Chrome | The public feed refreshes every 15 seconds while visible. When you match or cancel, Chrome requests the public signatures by ID. Chrome stores the public market ID and any unresolved signed announcement in your profile. |
 | Watch a balance in Chrome | The public API receives the address, recent activity requests and any name you ask it to resolve. Chrome stores the watched address, optional name and sound preference in your browser profile. |
 | Check History through your local Full DNA | Local wallet queries stay on your computer. Direct network peers can still see the node’s IP address and connection times. |
 | Switch wallets on Android | Wallet names can appear while locked. Only the selected wallet syncs. A node can associate separate sessions with the same IP address. |

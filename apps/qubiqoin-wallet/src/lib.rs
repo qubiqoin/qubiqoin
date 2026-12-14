@@ -35,6 +35,7 @@ pub mod dna;
 mod echange;
 mod incoming;
 pub mod install;
+mod market;
 pub mod miner;
 mod observer;
 pub mod oplog;
