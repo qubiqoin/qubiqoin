@@ -1,0 +1,34 @@
+[Unit]
+Description=QUBIQOIN public market request relay
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/qubiqoin-market
+DynamicUser=yes
+StateDirectory=qubiqoin-market
+Environment=QBQ_MARKET_DATA=/var/lib/qubiqoin-market
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+LimitNOFILE=1024
+MemoryMax=640M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

@@ -56,6 +56,8 @@ pub mod error;
 pub mod file;
 pub mod guard;
 pub mod keys;
+#[cfg(not(target_os = "android"))]
+pub mod market;
 pub mod message;
 pub mod password;
 pub mod psqt;

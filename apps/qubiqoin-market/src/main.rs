@@ -1,0 +1,182 @@
+//! Loopback-only public request relay. No money, credentials, addresses or
+//! contact fields are accepted. Only the wallet's dedicated signing key can
+//! mutate a request. See deploy/market.
+mod book;
+use axum::{
+    Json, Router,
+    extract::{DefaultBodyLimit, Path, State},
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::get,
+};
+use book::Book;
+use qubiqoin_wallet_core::market::{Signed, is_hex};
+use serde_json::{Value, json};
+use std::{
+    collections::HashMap,
+    net::{IpAddr, Ipv6Addr},
+    sync::{Arc, Mutex},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+use tokio::sync::Semaphore;
+struct Limits {
+    since: Instant,
+    total: usize,
+    ips: HashMap<IpAddr, usize>,
+}
+impl Limits {
+    fn new() -> Self {
+        Self {
+            since: Instant::now(),
+            total: 0,
+            ips: HashMap::new(),
+        }
+    }
+    fn charge(&mut self, ip: IpAddr, weight: usize) -> bool {
+        if self.since.elapsed() >= Duration::from_secs(60) {
+            *self = Self::new()
+        }
+        let bucket = match ip {
+            IpAddr::V6(v) => IpAddr::V6(Ipv6Addr::from(u128::from(v) & (u128::MAX << 64))),
+            other => other,
+        };
+        if self.total + weight > 16000 || self.ips.get(&bucket).copied().unwrap_or(0) + weight > 360
+        {
+            return false;
+        }
+        self.total += weight;
+        *self.ips.entry(bucket).or_default() += weight;
+        true
+    }
+}
+struct Relay {
+    book: Mutex<Book>,
+    limits: Mutex<Limits>,
+    verify: Arc<Semaphore>,
+}
+type Shared = Arc<Relay>;
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+fn fail(code: StatusCode, reason: &str) -> Response {
+    (code, Json(json!({"error":{"message":reason}}))).into_response()
+}
+fn denied() -> Response {
+    fail(
+        StatusCode::TOO_MANY_REQUESTS,
+        "Market busy. Retry after one minute.",
+    )
+}
+fn ok(v: Value) -> Response {
+    Json(v).into_response()
+}
+fn allow(s: &Relay, h: &HeaderMap, n: usize) -> bool {
+    let ip = h
+        .get("x-real-ip")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<IpAddr>().ok())
+        .unwrap_or(IpAddr::from([127, 0, 0, 1]));
+    s.limits.lock().is_ok_and(|mut l| l.charge(ip, n))
+}
+async fn feed(State(s): State<Shared>, h: HeaderMap) -> Response {
+    if !allow(&s, &h, 1) {
+        return denied();
+    }
+    let Ok(b) = s.book.lock() else {
+        return denied();
+    };
+    ok(b.index(now()))
+}
+async fn proof(State(s): State<Shared>, Path(id): Path<String>, h: HeaderMap) -> Response {
+    if !allow(&s, &h, 3) {
+        return denied();
+    }
+    let Ok(b) = s.book.lock() else {
+        return denied();
+    };
+    if is_hex(&id, 64)
+        && let Some(p) = b.proof(&id, now())
+    {
+        return Json(p).into_response();
+    }
+    fail(StatusCode::NOT_FOUND, "Unknown request.")
+}
+async fn submit(State(s): State<Shared>, h: HeaderMap, body: axum::body::Bytes) -> Response {
+    if !matches!(
+        h.get("x-qbq-wallet").and_then(|v| v.to_str().ok()),
+        Some("native-v1" | "chrome-v1")
+    ) || h.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()) != Some("application/json")
+    {
+        return fail(StatusCode::BAD_REQUEST, "Signed wallet requests only.");
+    }
+    if !allow(&s, &h, 15) {
+        return denied();
+    }
+    let Ok(permit) = s.verify.clone().try_acquire_owned() else {
+        return denied();
+    };
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        let Ok(event) = serde_json::from_slice::<Signed>(&body) else {
+            return fail(StatusCode::BAD_REQUEST, "Malformed signed request.");
+        };
+        let Ok(owner) = event.verify() else {
+            return fail(StatusCode::BAD_REQUEST, "Signature or terms rejected.");
+        };
+        let Ok(mut b) = s.book.lock() else {
+            return denied();
+        };
+        match b.accept(event, owner, now()) {
+            Ok(v) => ok(v),
+            Err(msg) => fail(StatusCode::CONFLICT, msg),
+        }
+    })
+    .await
+    .unwrap_or_else(|_| denied())
+}
+#[tokio::main(worker_threads = 2)]
+async fn main() -> std::io::Result<()> {
+    let root = std::env::var_os("QBQ_MARKET_DATA")
+        .map(std::path::PathBuf::from)
+        .ok_or_else(|| std::io::Error::other("Set QBQ_MARKET_DATA"))?;
+    let port: u16 = std::env::var("QBQ_MARKET_PORT")
+        .unwrap_or_else(|_| "40923".to_string())
+        .parse()
+        .map_err(std::io::Error::other)?;
+    let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
+    let app = Router::new()
+        .route("/v1/market", get(feed).post(submit))
+        .route("/v1/market/{id}", get(proof))
+        .layer(DefaultBodyLimit::max(80 * 1024))
+        .layer(axum::middleware::map_response(
+            |mut response: Response| async move {
+                response.headers_mut().insert(
+                    header::CACHE_CONTROL,
+                    axum::http::HeaderValue::from_static("no-store"),
+                );
+                response
+            },
+        ))
+        .with_state(Arc::new(Relay {
+            book: Mutex::new(Book::load(&root, now())?),
+            limits: Mutex::new(Limits::new()),
+            verify: Arc::new(Semaphore::new(4)),
+        }));
+    axum::serve(listener, app).await
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn throttles_ipv6_prefixes_before_signature_verification() {
+        let mut l = Limits::new();
+        for _ in 0..24 {
+            assert!(l.charge("2001:db8::1".parse().unwrap(), 15))
+        }
+        assert!(!l.charge("2001:db8::2".parse().unwrap(), 1));
+        assert!(l.charge("2001:db8:0:1::1".parse().unwrap(), 1));
+    }
+}
