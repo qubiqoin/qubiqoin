@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="docs/releases/android-1.2.3.md"><img alt="Android 1.2.3" src="https://img.shields.io/badge/Android-1.2.3-077e78?style=flat-square"></a>
-  <a href="docs/releases/1.2.2.md"><img alt="Wallet 1.2.2" src="https://img.shields.io/badge/wallet-1.2.2-077e78?style=flat-square"></a>
+  <a href="docs/releases/1.2.4.md"><img alt="Wallet 1.2.4" src="https://img.shields.io/badge/wallet-1.2.4-077e78?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-096c75?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-0b1222?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -59,13 +59,15 @@ Open **My addresses** to label a receiving address or check where your QBQ is av
   <img src="integrations/android/screenshots/android-source.png" width="24%" alt="Choose a single payment source or use Auto">
 </p>
 
-## Wallet 1.2.2
+## Wallet 1.2.4
+
+**Receive Bitcoin from Exchange.** Choose **Add Bitcoin** to open your wallet’s QR code. Turn on **Enable live balance** to see confirmed and pending amounts as the provider reports them. This setting applies to the selected wallet. [See the changes and privacy controls](docs/releases/1.2.4.md).
 
 **Sending again before the first block.** Spend verified change from your own payments on Windows and Android. A standard 5 QBQ payment from one 10 QBQ coin leaves 4.99962756 QBQ at an example fee of 0.00037244 QBQ. The wallet checks that the original payment is still in the node’s pool before allowing another spend.
 
 [Q-Express](docs/q-express.md) offers an optional higher fee for priority. **Q-Split** can pay up to 1,000 distinct recipients with a single transaction and fee. Both use ordinary QBQ signatures and consensus. Confirmation time depends on miners. Check the exact fee and recipients before signing.
 
-One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.2.2.md) before moving funds.
+One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.2.4.md) before moving funds.
 
 [Windows guide](docs/wallet-guide.md) · [Full or Light DNA](docs/light-wallet.md) · [Payment tools](docs/payment-tools.md) · [Release verification](https://qubiqoin.org/docs/releases/verify-a-download/)
 
@@ -92,7 +94,11 @@ Use **Q-Pay** for an invoice, **Q-Verify** to match incoming payments, **Q-Split
 
 ### Bitcoin on desktop
 
-Open **Bitcoin → Add Bitcoin** to display the address and QR code after confirming your wallet backup. No node is required for the built-in account. The desktop derives one native SegWit address per QBQ wallet, reviews payments and signs locally. Blockstream provides balance information and broadcast. It sees your address and IP. Using one address links transactions. **Use Bitcoin Core** selects a separate wallet with a separate backup. [Receiving, signing and recovery](https://qubiqoin.org/docs/visual-guides/bitcoin/).
+Open **Exchange → Add Bitcoin** or **Bitcoin → Add Bitcoin** to display the address and QR code after confirming your wallet backup. No node is required for the built-in account. The desktop derives one native SegWit address per QBQ wallet, reviews payments and signs locally. Blockstream provides balance information and broadcast. It sees your address and IP. Using one address links transactions. **Use Bitcoin Core** selects a separate wallet with a separate backup. [Receiving, signing and recovery](https://qubiqoin.org/docs/visual-guides/bitcoin/).
+
+**Refresh balance** checks once. With live balance enabled, the built-in account checks about every 15 seconds while Exchange, Bitcoin or the deposit window is visible. Choose **Stop live balance** to stop automatic requests. **Last known** marks an older result when a check fails. A pending balance can change or disappear. Verify the individual deposit before accepting payment.
+
+![Bitcoin wallet and its balance controls](docs/images/btc-wallet.png)
 
 ### Talks and founder moderation
 
@@ -106,10 +112,10 @@ The [moderation dashboard](https://qubiqoin.com/talks/#moderation) requires the 
 
 ### Exchange
 
-![Exchange showing a funded, private devnet offer with Bitcoin Core regtest](docs/images/wallet-echange.png)
+![Mainnet Exchange showing separate Bitcoin and QBQ accounts](docs/images/btc-exchange.png)
 
 > [!WARNING]
-> **Use test coins only in Exchange.** The stable wallet starts on QBQ mainnet. Bilateral swaps require QBQ devnet and a separate Bitcoin Core regtest wallet. Mainnet swaps are disabled. The protocol has no public order relay, automatic settlement service or independent audit.
+> **Use test coins only for cross-chain swaps.** The stable wallet starts on QBQ mainnet. Bilateral swaps require QBQ devnet and a separate Bitcoin Core regtest wallet. Mainnet swaps are disabled. The protocol has no public order relay, automatic settlement service or independent audit. The [V3 contract tests](docs/swap-v3.md) move the seller’s seven-week lock before buyer funding.
 
 | Open | What you can do |
 |---|---|
@@ -144,7 +150,7 @@ The seller may collect BTC on the first day. The buyer cannot claim QBQ until **
 ## Contents
 
 - [Android 1.2.3](#android-123)
-- [Wallet 1.2.2](#wallet-122)
+- [Wallet 1.2.4](#wallet-124)
 - [Illustrated guides](#illustrated-guides)
 
 - [What is in this repository](#what-is-in-this-repository)

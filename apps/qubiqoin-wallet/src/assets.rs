@@ -102,6 +102,7 @@ const FILES: &[(&str, &[u8])] = &[
     ui!("payments.js"),
     ui!("payments.css"),
     ui!("price.mjs"),
+    ui!("bitcoin.mjs"),
     ui!("echange.js"),
     ui!("audio.js"),
     (
@@ -386,6 +387,7 @@ mod tests {
             "ui/payments.css",
             "ui/audio.js",
             "ui/echange.js",
+            "ui/bitcoin.mjs",
             "ui/price.mjs",
             "assets/qid-card.js",
             "assets/talks-room.js",

@@ -2,16 +2,26 @@
 
 {{visual:bitcoin}}
 
-The Windows desktop wallet has two ways to hold BTC. **Built-in** is the default on mainnet. **Bitcoin Core** connects to a separate local wallet and is required for the Exchange lab. Check the account heading every time you switch. Switching does not transfer any coins.
+The Windows desktop wallet has two ways to hold BTC. **Built-in** is the default on mainnet. **Bitcoin Core** connects to a separate local wallet and is required for test swaps. Check the account heading every time you switch. Switching does not transfer any coins. Mainnet swaps are disabled.
 
 ## Receive without a node
 
-1. Unlock your mainnet wallet. Confirm the recovery backup and keep all 24 word and number pairs offline.
-2. Choose **Bitcoin → Add Bitcoin**. A native SegWit address and QR code appear without contacting a server. The address starts with `bc1q`. Compare the entire address with the one shown by the sender before approving any payment.
-3. Send only BTC on Bitcoin mainnet. Do not send QBQ, wrapped Bitcoin or a Lightning payment to this address.
-4. Choose **Refresh balance**. Wait for at least one confirmation before spending. A balance of zero and an unavailable provider are different states. If a payment is missing, check the transaction ID, network and receiving address with the sender.
+1. Unlock your mainnet wallet. Confirm the recovery backup in **Security** and keep all 24 word and number pairs offline.
+2. Choose **Add Bitcoin** directly on **Exchange** or **Bitcoin**. The wallet generates a native SegWit address and QR code locally, even offline. The address starts with `bc1q`.
+3. Check the wallet name and network. Scan the QR code with the sending wallet or choose **Copy address**. Compare the entire address on both devices before sending. **Never send funds to an address or QR code in a screenshot.**
+4. Send only BTC on Bitcoin mainnet. Do not send QBQ, wrapped Bitcoin or a Lightning payment to this address.
 
 The built-in account has a single address per wallet. Repeated use and change can link your payments. Restoring the original QUBIQOIN words in the desktop wallet restores this address. The key derivation is specific to QUBIQOIN. A generic Bitcoin wallet will normally derive different keys. The built-in account has no access to BTC held in a previous Bitcoin Core wallet.
+
+## Check a deposit
+
+Balance checks share your public Bitcoin address and IP with Blockstream. The built-in account starts in manual mode. The same controls appear on **Exchange**, **Bitcoin** and in the deposit window.
+
+- **Refresh balance** requests an update once.
+- **Enable live balance** saves your choice for this wallet. It checks about every 15 seconds while **Exchange** or **Bitcoin** is visible, including when the QR code is open.
+- **Stop live balance** returns to manual checks. You can still refresh when needed.
+
+Check the time beside the balance. If a request fails, **Last known balance** shows the previous result and automatic retries slow down. **Balance unavailable** means the wallet has no result to display. The totals cover the whole account. Check the transaction ID, amount and confirmations for the specific deposit. Pending BTC can disappear and cannot fund a built-in payment.
 
 ## Review and sign
 
@@ -29,7 +39,7 @@ Bitcoin uses conventional signatures. The post-quantum protections for QBQ do no
 
 ## Optional local Bitcoin Core
 
-Choose **Use Bitcoin Core** to work with an existing Core account. Core holds its own keys. Keep a separate backup. Choose **Use built-in Bitcoin** to return to the mainnet account. On QBQ devnet, the only Bitcoin option is Core regtest. Exchange contracts use test networks only.
+On **Bitcoin**, choose **Use Bitcoin Core** to work with an existing Core account. Core holds its own keys. Keep a separate backup. Choose **Use built-in Bitcoin** to return to the mainnet account. On QBQ devnet, the only Bitcoin option is Core regtest.
 
 ## Choose the matching network
 
@@ -54,7 +64,7 @@ $env:QBQ_BITCOIN_WALLET = 'qubiqoin'
 
 Choose **Add Bitcoin** on the desktop. Core generates a fresh address and QUBIQOIN verifies that the connected wallet owns it. Compare the full address with the one in Core and check the network before sharing the QR code. Regtest receiving addresses generated here start with `bcrt1`.
 
-A newly received payment may appear as pending. Choose **Refresh balance** after confirmation. If you switch between two QBQ wallets in one desktop installation, check which Core wallet is connected. A different QBQ wallet does not automatically select a different Bitcoin wallet.
+The desktop checks local Core about every 10 seconds while its Bitcoin balance is visible. **Trusted** can include your own change. **Untrusted pending** is shown separately. If you switch between two QBQ wallets in one desktop installation, check which Core wallet is connected. A different QBQ wallet does not automatically select a different Bitcoin wallet.
 
 ## Review an unsigned payment
 
@@ -69,4 +79,4 @@ For a payment of **100,000 satoshis** with an illustrative fee of **300 satoshis
 
 Check that Core is running, the wallet is loaded, the network matches and the cookie path is readable. Restart QUBIQOIN if you changed its environment. The desktop connects to `127.0.0.1` and does not accept a custom remote RPC address.
 
-To fund an Exchange order, use [the contract funding screen]({{doc:visual-swap-funding}}). **Prepare BTC PSBT** there first verifies the seller's locked QBQ deposit. An ordinary **Send Bitcoin** payment skips that contract check.
+To fund a test swap on QBQ devnet and Bitcoin regtest, use [the contract funding screen]({{doc:visual-swap-funding}}). **Prepare BTC PSBT** there first verifies the seller's locked QBQ deposit. An ordinary **Send Bitcoin** payment skips that contract check.

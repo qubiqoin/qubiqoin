@@ -877,6 +877,12 @@ html[data-fx="low"] .wl-os:hover { transform: none; }
 .wl h3 > .ic { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; color: var(--accent-text); }
 .wl-tour { display: grid; gap: var(--space-8) var(--space-6); }
 @media (min-width: 860px) { .wl-tour { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.btc-tour .shot { align-content: start; }
+.swap-experiment .card-head { flex-wrap: wrap; gap: var(--space-3); }
+.btc-tour a { display: block; border-radius: var(--radius-lg); }
+.btc-tour a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.btc-tour .shot img { aspect-ratio: 25/18; }
+@media (min-width: 1020px) { .wl-tour.btc-tour { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* Numbered steps, each a card; a step with a picture puts it beside the text on wide screens. */
 .wl-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); counter-reset: wl-step; }

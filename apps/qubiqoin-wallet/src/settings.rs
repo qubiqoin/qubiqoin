@@ -158,6 +158,10 @@ pub struct Settings {
     /// without a release key.
     pub auto_update: bool,
     pub sounds: bool,
+    /// Wallet IDs with explicit consent for automatic Bitcoin provider
+    /// queries. Never store addresses, API responses or balances here.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub bitcoin_live: std::collections::BTreeSet<String>,
     /// Minutes between two looks for an update (one of
     /// [`UPDATE_CHECK_CHOICES`]; 0: no automatic looks).
     pub update_check_minutes: u32,
@@ -184,6 +188,7 @@ impl Default for Settings {
             mining: MiningSettings::default(),
             auto_update: true,
             sounds: true,
+            bitcoin_live: Default::default(),
             update_check_minutes: 15,
             auto_lock_minutes: AUTO_LOCK_DEFAULT,
             measured_sign_secs: 0.0,
@@ -516,6 +521,22 @@ mod tests {
             Settings::default().auto_lock(),
             Some(std::time::Duration::from_secs(15 * 60))
         );
+    }
+
+    #[test]
+    fn automatic_bitcoin_queries_are_opt_in_and_specific_to_a_wallet() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("settings.json"), b"{}").unwrap();
+        let mut settings = load(dir.path());
+        assert!(settings.bitcoin_live.is_empty());
+        settings.bitcoin_live.insert("one".into());
+        save(dir.path(), &settings).unwrap();
+        let mut restored = load(dir.path());
+        assert!(restored.bitcoin_live.contains("one"));
+        assert!(!restored.bitcoin_live.contains("two"));
+        restored.bitcoin_live.remove("one");
+        save(dir.path(), &restored).unwrap();
+        assert!(load(dir.path()).bitcoin_live.is_empty());
     }
 
     #[test]

@@ -11,7 +11,8 @@ DNA is what QUBIQOIN Network calls a node. A Full DNA on your computer checks th
 | Action | Who can learn what |
 |---|---|
 | Look up a transaction in the public explorer | The API host receives the transaction ID, your IP address and the request time. A server can keep access logs. |
-| Refresh or spend built-in Bitcoin | Blockstream receives your fixed Bitcoin address, IP, requested transaction IDs and any signed transaction you broadcast. It reports confirmation status. |
+| Check the built-in Bitcoin balance | Blockstream receives your fixed Bitcoin address and IP. Checks start in manual mode. Optional live checks run about every 15 seconds while Exchange or Bitcoin is visible, including the deposit window. Use **Stop live balance** to return to manual checks. |
+| Review or send built-in Bitcoin | Blockstream sees your Bitcoin address, IP, requested transaction IDs and any signed payment you broadcast. It reports confirmation status. |
 | Sign in Chrome | The encrypted QBQ wallet stays in your browser profile. The public node sees the addresses queried and signed transactions submitted. |
 | Watch a balance in Chrome | The public API receives the address, recent activity requests and any name you ask it to resolve. Chrome stores the watched address, optional name and sound preference in your browser profile. |
 | Check History through your local Full DNA | Local wallet queries stay on your computer. Direct network peers can still see the node’s IP address and connection times. |

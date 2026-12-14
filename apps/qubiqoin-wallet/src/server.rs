@@ -184,7 +184,9 @@ async fn guard(State(app): S, req: Request, next: Next) -> Response {
                 ));
             }
             // A request the page sends because a person did something.
+            // Bitcoin balance polling must never postpone idle lock.
             if same(given, app.token.as_bytes())
+                && !matches!(path, "/api/bitcoin/status" | "/api/bitcoin/account-poll")
                 && (path != "/api/activity" || headers.contains_key("x-qbq-input"))
             {
                 app.touch();
@@ -571,6 +573,14 @@ fn wallets_json(app: &App) -> (Vec<Value>, Option<String>, Value) {
 pub fn state_json(app: &App) -> Value {
     let (wallets, active, totals) = wallets_json(app);
     let mut snapshot = app.snapshot.lock().clone();
+    if let Some(w) = &mut snapshot {
+        let enabled = app.network == qubiqoin_core::Network::Mainnet
+            && !app.opts.fixture
+            && w["id"]
+                .as_str()
+                .is_some_and(|id| app.settings.lock().bitcoin_live.contains(id));
+        w["bitcoin_live"] = json!(enabled);
+    }
     let chain = chain_json(app);
     let sync_error = app.sync_error.lock().clone();
     // A previous observation of a parent expires when the source goes

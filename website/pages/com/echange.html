@@ -1,9 +1,25 @@
 <div class="wrap">
   <header class="page-head">
-    <p class="eyebrow">{{ic:swap}}Exchange <span class="pill warn">Test networks only</span></p>
-    <h1 class="t-h1">QBQ <span class="accent">↔</span> Bitcoin</h1>
-    <p class="t-lead">Test two-chain contracts in the desktop wallet using QBQ devnet and Bitcoin regtest. Use test coins only. This website accepts no deposits or orders.</p>
+    <p class="eyebrow">{{ic:swap}}Exchange <span class="pill warn">Mainnet swaps disabled</span></p>
+    <h1 class="t-h1">QBQ <span class="accent">and</span> Bitcoin</h1>
+    <p class="t-lead">On Windows, Exchange shows separate QBQ and Bitcoin accounts. Choose <b>Add Bitcoin</b> to see your receiving address and QR code, or <b>Bitcoin wallet</b> to review a payment. This website accepts no deposits or orders.</p>
+    <p>The built-in account can display its fixed address offline. Check the full address and network before sending. <b>Refresh balance</b> checks once. Optional live checks run about every 15 seconds while Exchange or Bitcoin is visible. Both share your IP and Bitcoin address with Blockstream. <a href="{{org}}/docs/visual-guides/bitcoin/">Read about privacy, fees and payment limits</a>.</p>
+    <p><b>Test swaps only.</b> The order book and timeline below describe experiments with QBQ devnet and Bitcoin regtest. Use test coins only. Ordinary payments have no swap lock.</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="{{org}}/download/">{{ic:wallet}}Get the Windows wallet</a>
+      <a class="btn" href="{{org}}/wallet/#bitcoin">{{ic:book}}Bitcoin walkthrough</a>
+    </div>
   </header>
+  <div class="grid cols-2 section tight btc-tour" aria-label="Windows Bitcoin wallet">
+      <figure class="shot">
+        <a href="/s/img/btc-exchange-124.png"><img src="/s/img/btc-exchange-124.png" width="1500" height="1080" loading="lazy" decoding="async" alt="QUBIQOIN on Windows · Open Exchange"></a>
+        <figcaption class="t-caption"><b>Open Exchange.</b> Choose Add Bitcoin beside the separate QBQ and Bitcoin balances.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="/s/img/btc-wallet-124.png"><img src="/s/img/btc-wallet-124.png" width="1500" height="1080" loading="lazy" decoding="async" alt="QUBIQOIN on Windows · Watch for arrivals"></a>
+        <figcaption class="t-caption"><b>Watch for arrivals.</b> Review confirmed and pending balances separately. Check the time of the last successful refresh.</figcaption>
+      </figure>
+  </div>
   <div class="workspace section tight">
     <section class="glass pad stack" aria-labelledby="book-h">
       <div class="card-head">
@@ -18,16 +34,16 @@
       <div class="empty-book">
         {{ic:chart}}
         <h3 class="t-h3">No verified mainnet feed</h3>
-        <p>Exchange uses test coins. An offer alone cannot set the QBQ price.</p>
+        <p>The order book is limited to private test networks. An offer alone cannot set the QBQ price.</p>
         <a class="more" href="#pricing">How pricing works{{ic:arrow}}</a>
       </div>
       <div class="btn-row">
-        <a class="btn btn-primary" href="{{org}}/docs/visual-guides/swap-funding/">{{ic:book}}Wallet guide</a>
+        <a class="btn btn-primary" href="{{org}}/docs/visual-guides/swap-funding/">{{ic:book}}Test swap guide</a>
         <a class="btn" href="{{repo}}/blob/main/docs/swap-v2.md">{{ic:code}}Timing experiment</a>
       </div>
     </section>
     <section class="glass pad stack" aria-labelledby="clock-h">
-      <h2 class="t-h3" id="clock-h">Swap timeline</h2>
+      <h2 class="t-h3" id="clock-h">V1 test ticket timeline</h2>
       <label class="field" for="listedAt">Example listing time in UTC
         <input id="listedAt" type="datetime-local" min="2009-01-01T00:00" max="2099-12-31T23:59" required>
       </label>
@@ -64,7 +80,22 @@
         <a class="more" href="{{org}}/docs/visual-guides/swap-claims/">Follow a claim{{ic:arrow}}</a>
       </article>
     </div>
-    <p class="t-small market-note"><b>Why mainnet is disabled.</b> The seller can receive BTC on day one, but the buyer can only claim QBQ from day 49. On day 50 the seller can compete for the same unspent QBQ even after receiving BTC. An unconfirmed Bitcoin claim can also leak the secret and later disappear, letting a buyer claim QBQ and refund BTC.</p>
+    <p class="t-small market-note"><b>Why mainnet swaps are disabled.</b> The seller can receive BTC on day one, but the buyer can only claim QBQ from day 49. On day 50 the seller can compete for the same unspent QBQ even after receiving BTC. An unconfirmed Bitcoin claim can also leak the secret and later disappear, letting a buyer claim QBQ and refund BTC.</p>
+  </section>
+  <section class="section glass pad stack swap-experiment" aria-labelledby="early-lock">
+    <div class="card-head">
+      <h2 id="early-lock" class="t-h3">What changes if the seller locks QBQ first?</h2>
+      <span class="pill">V3 contract tests</span>
+    </div>
+    <p>Only the seller locks funds during the seven weeks. In this example the sale opens as soon as the hold ends. Change the listing time above to compare the two schedules.</p>
+    <ol class="timeline" aria-live="polite">
+      <li><b>Seller’s QBQ hold ends and sale opens</b><time data-duration="1176" data-phase="Sale opens">Day 49</time></li>
+      <li><b>BTC funding window closes</b><time data-duration="1182" data-phase="Sale + 6h">6 hours after opening</time></li>
+      <li><b>Buyer’s BTC refund threshold</b><time data-duration="1200" data-phase="Sale + 24h">24 hours after opening</time></li>
+      <li><b>Seller’s QBQ refund threshold</b><time data-duration="1248" data-phase="Sale + 72h">72 hours after opening</time></li>
+    </ol>
+    <p>The buyer waits for six confirmations of a fresh QBQ contract before funding BTC. The buyer can then claim QBQ with the seller’s secret and the buyer’s signature. Each chain uses its own median time. A delayed claim can still lose a race to a refund. These tests do not change existing wallet tickets.</p>
+    <a class="more" href="{{repo}}/blob/main/docs/swap-v3.md">Contract rules and recovery tests{{ic:arrow}}</a>
   </section>
   <section class="section" aria-labelledby="pricing">
     <div class="section-head"><p class="eyebrow">{{ic:chart}}Pricing policy</p>

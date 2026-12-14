@@ -200,7 +200,10 @@ export function buildStudio(c){
       next=0;
     }
   });
-  const news=view("news",card("Wallet · 1.2.2 · 14 December 2026","qsplit",h("h2",null,"Send again with verified change"),
+  const news=view("news",card("Wallet · 1.2.4 · 14 December 2026","btc",h("h2",null,"Receive Bitcoin from Exchange"),
+    text("Choose Add Bitcoin to display your receiving QR. Enable live balance for this wallet to check pending and confirmed BTC while the screen is open. The built-in account shares its public address and your IP with Blockstream for balance checks."),
+    h("div",{class:"cluster"},button("Bitcoin wallet",{on:()=>go("bitcoin")}),link("Release notes","releases"))),
+    card("Wallet · 1.2.2 · 14 December 2026","qsplit",h("h2",null,"Send again with verified change"),
     text("Use eligible change for another payment while the first is pending. Q-Split accepts lists of up to 1,000 recipients within transaction limits. Q-Express offers a higher fee for priority without guaranteeing a confirmation time."),
     h("div",{class:"cluster"},button("Send QBQ",{on:()=>go("send")}),button("Q-Split",{on:()=>go("split")}))),
     card("Wallet · 1.2.1","receive",h("h2",null,"Follow incoming payments"),

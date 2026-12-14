@@ -254,8 +254,28 @@ html[data-theme="dark"] .on-dark { display:block; }
 .market-metric small,.offer-head{color:var(--text-tertiary);font-size:12px}
 .btc-coin{display:grid;place-items:center;background:#ff9d26;color:#17221f;width:40px;height:40px;border-radius:50%;transform:rotate(12deg);flex:none}
 .btc-coin .ic{width:24px;height:24px;stroke-width:2.35}
-.btc-qr{max-width:235px;margin:auto;background:#fff;padding:10px;border-radius:12px}
-.btc-qr svg{max-width:100%;height:auto}
+.btc-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.btc-summary{display:grid;gap:10px;min-width:0}
+.btc-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.btc-totals .market-metric{padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg-inset)}
+.btc-totals strong{font-variant-numeric:tabular-nums}
+.btc-summary small,.btc-fresh,.btc-error{font-size:13px;line-height:1.5;margin:0;overflow-wrap:anywhere}
+.btc-fresh{color:var(--text-secondary)}
+.btc-fresh::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:currentColor}
+.btc-summary[data-state="live"] .btc-fresh::before{background:var(--accent)}
+.btc-summary[data-state="stale"] .btc-fresh::before{background:#e99221}
+.btc-summary[data-state="stale"] .btc-totals strong{color:var(--text-secondary)}
+.btc-deposit{display:grid;min-width:0;align-items:center;gap:18px}
+.btc-deposit .stack-sm{min-width:0;overflow-wrap:anywhere}
+.btc-deposit .hashbox{flex-direction:column;align-items:stretch}
+.btc-deposit .hashbox .btn{align-self:flex-start}
+.btc-qr{display:grid;align-content:center;justify-items:center;width:min(100%,282px);aspect-ratio:1;margin:auto;background:#fff;border-radius:14px;overflow:hidden}
+.btc-qr svg{width:100%;height:100%;display:block;background:#fff;shape-rendering:crispEdges}
+.btc-qr rect{fill:#000}
+.btc-qr p{color:#18221f;padding:12px;text-align:center}
+@media (min-width:640px){
+  .btc-deposit{grid-template-columns:minmax(0,282px) minmax(0,1fr)}
+}
 .desk-layout{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(266px,1fr);align-items:start;gap:18px}
 .desk-layout h2{font-size:19px;letter-spacing:-.025em}
 .desk-layout .grid-2 .card{padding:16px}

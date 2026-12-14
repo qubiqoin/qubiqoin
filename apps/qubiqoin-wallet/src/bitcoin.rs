@@ -308,10 +308,6 @@ pub(crate) fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
         app.network == qubiqoin_core::Network::Mainnet && !app.opts.fixture,
         "The built-in Bitcoin account requires QBQ mainnet."
     );
-    let _gate = app
-        .bitcoin_gate
-        .try_lock()
-        .context("A Bitcoin request is already in progress.")?;
     ensure!(
         !app.updating.load(Ordering::SeqCst) && !app.quitting.load(Ordering::SeqCst),
         "Wallet is closing."
@@ -321,6 +317,35 @@ pub(crate) fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
         input["wallet"].as_str() == Some(&id),
         "Wallet changed. Open Bitcoin again."
     );
+    // Local controls remain available even while a provider query is in
+    // flight. Neither operation alters a reviewed transaction.
+    if op == "account-receive" {
+        let address = active(app, &id)?.to_string();
+        return Ok(json!({"network":"bitcoin", "address":address}));
+    }
+    if op == "account-live" {
+        let enabled = input["enabled"]
+            .as_bool()
+            .context("Choose whether to enable live balance.")?;
+        if enabled {
+            active(app, &id)?;
+        }
+        let mut settings = app.settings.lock();
+        let mut next = settings.clone();
+        if enabled {
+            next.bitcoin_live.insert(id.clone());
+        } else {
+            next.bitcoin_live.remove(&id);
+        }
+        crate::settings::save(&app.dir, &next)
+            .context("Could not save the Bitcoin balance preference.")?;
+        *settings = next;
+        return Ok(json!({"wallet":id, "enabled":enabled}));
+    }
+    let _gate = app
+        .bitcoin_gate
+        .try_lock()
+        .context("A Bitcoin request is already in progress.")?;
     if op == "account-discard" {
         let mut slot = app.bitcoin_review.lock();
         if slot
@@ -334,8 +359,13 @@ pub(crate) fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
     let source = active(app, &id)?;
     let address = source.to_string();
     match op {
-        "account-receive" => Ok(json!({"network":"bitcoin","address":address})),
-        "account-status" => {
+        "account-status" | "account-poll" => {
+            if op == "account-poll" {
+                ensure!(
+                    app.settings.lock().bitcoin_live.contains(&id),
+                    "Enable live balance for this wallet before polling."
+                );
+            }
             let coins = Light::new()?.coins(&source)?;
             let (sats, pending) = totals(&coins)?;
             ensure!(app.active_id().as_ref() == Some(&id), "Wallet changed.");

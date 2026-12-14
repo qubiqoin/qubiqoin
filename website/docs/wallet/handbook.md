@@ -1,6 +1,6 @@
 # Windows and Android wallet handbook
 
-Windows and Android sign QBQ payments on your device. Read the release notes for [Windows 1.2.2]({{repo}}/blob/main/docs/releases/1.2.2.md) or [Android 1.2.3]({{repo}}/blob/main/docs/releases/android-1.2.3.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
+Windows and Android sign QBQ payments on your device. Read the release notes for [Windows 1.2.4]({{repo}}/blob/main/docs/releases/1.2.4.md) or [Android 1.2.3]({{repo}}/blob/main/docs/releases/android-1.2.3.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
 
 ## Install and back up
 
@@ -101,13 +101,17 @@ The [network map]({{com}}/network/) shows country totals when an observer provid
 
 ## Bitcoin
 
-**Recovering a Bitcoin address from Android 1.2.0?** The Bitcoin screen was removed in 1.2.1. The recovery phrase and funds are unchanged. Restore your original 24 QUBIQOIN tokens in a verified Windows mainnet wallet. Open **Bitcoin → Add Bitcoin** and compare the full address with the old receiving address. Stop if they differ. No transfer from the phone is needed. Never enter recovery words on a website.
+In your Windows mainnet wallet, confirm your backup in **Security**. Choose **Add Bitcoin** directly on **Exchange** or **Bitcoin**. Check the wallet name, network and full address before sharing the QR code. The built-in account displays one fixed address offline. Reuse can link your payments. Never send funds to an address in a screenshot.
 
-Choose **Bitcoin → Add Bitcoin** in a backed-up mainnet wallet. Compare the entire address before using the QR code. The built-in account reuses one address. Balance checks and payments share this address and your IP with Blockstream. Review the exact amount, address and fee before approving. The separate Bitcoin Core option requires its own backup. See [Bitcoin and recovery]({{doc:visual-bitcoin}}).
+**Refresh balance** checks once. **Enable live balance** saves your choice for this wallet. While **Exchange** or **Bitcoin** is visible, including the deposit window, the wallet checks about every 15 seconds. **Stop live balance** returns to manual checks. Both types of check share your IP and Bitcoin address with Blockstream. A pending amount can disappear. Verify the transaction and its confirmations separately.
+
+Choose **Bitcoin wallet** to review a payment. The built-in account uses up to eight confirmed inputs. Check the full recipient address, amount, fee, change and total before entering your password. The separate Bitcoin Core option requires its own backup. See [Bitcoin fees, privacy and recovery]({{doc:visual-bitcoin}}).
+
+**Recovering a Bitcoin address from Android 1.2.0?** The Bitcoin screen was removed in 1.2.1. The recovery phrase and funds are unchanged. Restore your original 24 QUBIQOIN tokens in a verified Windows mainnet wallet. Open **Bitcoin → Add Bitcoin** and compare the full address with the old receiving address. Stop if they differ. No transfer from the phone is needed. Never enter recovery words on a website.
 
 ## Exchange
 
-**Test networks only.** Exchange uses QBQ devnet and Bitcoin regtest. It does not provide real-money trading. Check the [swap timeline]({{com}}/echange/) before evaluating an offer.
+On mainnet, **Exchange** shows separate QBQ and Bitcoin accounts. **Mainnet swaps are disabled.** The following instructions apply only to test coins on QBQ devnet and Bitcoin regtest. Check the [swap timeline]({{com}}/echange/) before evaluating an offer.
 
 - Review the exact offer, counterparty keys, amounts on both chains, secret hash and deadlines. A listing alone cannot prove that either chain has a funded contract.
 - Verify the funding outputs against the reconstructed contracts and check that both remain unspent and sufficiently confirmed. A secret revealed on Bitcoin is public.

@@ -61,7 +61,8 @@
 
     <h2 id="wallets">Desktop and Chrome wallets</h2>
     <p>Desktop payments use the selected DNA to check fees, pending change and submission status. A remote node can associate these requests with your IP address. In History, copying a transaction ID or a mainnet link uses the clipboard. The public explorer opens only when you ask to look up the transaction or payout block.</p>
-    <p>The built-in Bitcoin account uses a fixed address. A balance check or payment contacts Blockstream, which sees the address, client IP and requested transaction IDs. The desktop signs locally and sends the signed transaction for broadcast. Address generation works offline. Using a separate Bitcoin Core wallet keeps its RPC requests on your device.</p>
+    <p>The built-in Bitcoin account displays its fixed address and QR code offline. Reusing one address links payments. Balance checks share this address and your IP with Blockstream. <b>Refresh balance</b> checks once. If you choose <b>Enable live balance</b>, the desktop saves that choice for the wallet and checks about every 15 seconds while Exchange or Bitcoin is visible, including the deposit window. Choose <b>Stop live balance</b> to return to manual checks.</p>
+    <p>Payment reviews also send transaction ID requests to Blockstream. The desktop signs locally and sends the signed transaction to Blockstream for broadcast. Using a separate Bitcoin Core wallet keeps its RPC requests on your device.</p>
     <p>The Chrome wallet stores an encrypted copy in the browser profile. The public node sees address lookups and signed payments. Desktop pairing gives temporary read access to the wallet, including labels and balances. Read the <a href="/docs/visual-guides/privacy/">data sharing guide</a> for details.</p>
     <h2 id="chain">The blockchain: public and permanent</h2>
     <p>QUBIQOIN is a transparent chain. This is a property of the protocol, not a setting.</p>

@@ -1,6 +1,6 @@
-# QUBIQOIN Wallet 1.2.2
+# QUBIQOIN Wallet 1.2.4
 
-[Release notes](releases/1.2.2.md) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
+[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.4) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
 
 ## Update an existing wallet
 
@@ -36,7 +36,7 @@ Mainnet synchronization was tested with read-only requests. Payment tests used i
 
 **Available to spend** includes change the wallet can safely identify from its own payments. If a single 10 QBQ coin funds a 5 QBQ payment, the change equals 5 QBQ less the fee. After the node accepts the payment and the wallet checks its signed parents, you can spend the change without waiting for a block. Allow room for each fee. Up to eight unconfirmed transactions can depend on one another. If the node drops a parent or the check fails, wait for a refresh or confirmation.
 
-**Standard** is the default. Choose **Q-Express** to quote a higher fee for priority and review the total. A miner decides when to include the transaction. [Fee examples and relay limits](https://github.com/qubiqoin/qubiqoin/blob/v1.2.2/docs/q-express.md) cover both modes. Use **Q-Split** for up to 1,000 distinct destinations in one public transaction.
+**Standard** is the default. Choose **Q-Express** to quote a higher fee for priority and review the total. A miner decides when to include the transaction. [Fee examples and relay limits](https://github.com/qubiqoin/qubiqoin/blob/v1.2.4/docs/q-express.md) cover both modes. Use **Q-Split** for up to 1,000 distinct destinations in one public transaction.
 
 **Last received** on Windows shows the latest confirmed receipt separately. A transfer can confirm before your node ever reports it as pending. An empty pending list alone tells you nothing about previous receipts. Check the transaction ID, destination, amount and confirmations in **History**. On mainnet, copy the explorer link or open the transaction in your browser. Only opening the link contacts the explorer. Your browser may record the visit and other apps may read the clipboard. The theme switch is at the top right.
 
@@ -52,7 +52,11 @@ The [desktop payment guide](payment-tools.md) explains partial payments, expiry 
 
 **Recover a Bitcoin address from Android 1.2.0.** The Bitcoin account screen was removed in Android 1.2.1. The upgrade does not change your recovery phrase or move any funds. Keep the original 24 recovery tokens offline. Restore the same phrase in a verified Windows mainnet wallet, choose **Bitcoin → Add Bitcoin** and compare the full address with your old receiving address. Stop if it differs. You do not need to send BTC from the phone. Never enter recovery words on a website.
 
-Choose **Bitcoin → Add Bitcoin** in a backed-up, unlocked desktop wallet. Compare the address before sharing its QR code. The built-in account derives one fixed native SegWit address from your QUBIQOIN recovery words. Generating an address works offline. Saving the address alone cannot restore the key. Use the same QUBIQOIN phrase in the desktop wallet to restore this account. The derivation is specific to QUBIQOIN. Bitcoin uses conventional signatures, separate from the post-quantum QBQ keys.
+Choose **Exchange → Add Bitcoin** or **Bitcoin → Add Bitcoin** in a backed-up, unlocked desktop wallet. Compare the address before sharing its QR code. The built-in account derives one fixed native SegWit address from your QUBIQOIN recovery words. Generating an address works offline. Saving the address alone cannot restore the key. Use the same QUBIQOIN phrase in the desktop wallet to restore this account. The derivation is specific to QUBIQOIN. Bitcoin uses conventional signatures, separate from the post-quantum QBQ keys.
+
+The QR contains a Bitcoin payment URI for the displayed address. Check the decoded address on the sending device. Only use your own wallet’s QR. An address in a screenshot belongs to someone else.
+
+**Enable live balance** saves your permission for the selected built-in account. Exchange, Bitcoin and the deposit display refresh about every 15 seconds while visible and unlocked. **Stop live balance** turns off automatic checks. After an error the wallet slows its retries and marks older data as **Last known**. A pending amount can disappear. Check the transaction and its confirmations before treating a payment as final.
 
 **Refresh balance** asks Blockstream for the unspent outputs and confirmation status. This provider sees your address and IP, can be unavailable and may return incomplete data. Reusing an address links payments. The wallet verifies the amount and script of each selected previous transaction locally. It relies on the provider for chain status.
 

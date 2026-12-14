@@ -153,7 +153,7 @@ impl Contract {
         )
     }
 
-    fn btc_leg(
+    pub(super) fn btc_leg(
         &self,
         view: &impl ChainView,
         point: BtcPoint,
@@ -299,7 +299,7 @@ impl Contract {
         Ok(self.expected_btc())
     }
 
-    fn ensure_role(&self, wallet: &Wallet, expected: Hash32) -> Result<()> {
+    pub(super) fn ensure_role(&self, wallet: &Wallet, expected: Hash32) -> Result<()> {
         if wallet.network() != Network::Devnet || wallet.is_watch_only() || wallet.is_locked() {
             return Err(Error::State("an unlocked devnet wallet is required"));
         }
@@ -425,7 +425,14 @@ impl Contract {
         let secret = wallet
             .preimage(&self.hashlock)
             .ok_or(Error::State("seller secret unavailable"))?;
-        self.sign_btc(ids.btc_point()?, key, Some(&secret), rate, destination)
+        self.sign_btc(
+            ids.btc_point()?,
+            key,
+            Some(&secret),
+            rate,
+            destination,
+            LockTime::ZERO,
+        )
     }
 
     /// Independent of the other chain. Can be signed in advance. The
@@ -444,16 +451,17 @@ impl Contract {
         rate: FeeRate,
         destination: &bitcoin::Address,
     ) -> Result<BtcTx> {
-        self.sign_btc(point, key, None, rate, destination)
+        self.sign_btc(point, key, None, rate, destination, LockTime::ZERO)
     }
 
-    fn sign_btc(
+    pub(super) fn sign_btc(
         &self,
         point: BtcPoint,
         key: &SecretKey,
         secret: Option<&Hash32>,
         rate: FeeRate,
         destination: &bitcoin::Address,
+        claim_lock: LockTime,
     ) -> Result<BtcTx> {
         let secp = Secp256k1::signing_only();
         let pk = if secret.is_some() {
@@ -491,7 +499,7 @@ impl Contract {
         let mut tx = BtcTx {
             version: bitcoin::transaction::Version::TWO,
             lock_time: if secret.is_some() {
-                LockTime::ZERO
+                claim_lock
             } else {
                 self.btc_lock
             },

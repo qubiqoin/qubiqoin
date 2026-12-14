@@ -1,4 +1,5 @@
 import {referencePrice} from "/ui/price.mjs";
+import { bitcoinAccount } from "/ui/bitcoin.mjs";
 
 const stamp = t => new Date(t*1000).toLocaleString();
 const sats = n => (n/100000000).toFixed(8);
@@ -32,7 +33,7 @@ function reference(orders,time){
 }
 
 export function buildEchange(c,openReview){
-  const {h,api,button,icon,notice,field,hashbox,go,openModal,confirmModal,toast,state,qbq,drawQr,paired}=c;
+  const {h,api,button,icon,notice,field,hashbox,go,openModal,confirmModal,toast,state,qbq,paired}=c;
   const desk=(op,data={})=>api("/api/echange/"+op,data);
   const bitcoin=(op,data={})=>api("/api/bitcoin/"+op,data);
   const view=(id,...kids)=>({id,root:h("section",{id:"view-"+id,class:"view",hidden:true},kids),update:()=>{}});
@@ -54,9 +55,12 @@ export function buildEchange(c,openReview){
   // including when this wallet posted the offer in the first place.
   const direction=o=>o.role==="seller"?"buy":"sell";
   const orders=(dir,personal=false)=>current().filter(o=>(personal?direction(o):o.ticket.side)===dir).sort((a,b)=>(rate(a.ticket.terms)-rate(b.ticket.terms))*(dir==="sell"?1:-1));
-  let external=false;
+  let external=false, account=null, network=null;
   const coreMode=()=>external||!!state()?.app.devnet||paired;
-  const balanceText=()=>balance?sats(balance.sats):"Check balance";
+  const balanceText=()=>balance?sats(balance.sats)+" BTC":"Check balance";
+  const balanceNote=()=>[state().app.devnet?"Regtest":coreMode()?"Bitcoin Core":"Built-in wallet",
+    balance ? (balance.stale?"Last known · ":"Checked ")+new Date(balance.checked).toLocaleTimeString() : "",
+    balance?.pending ? sats(balance.pending)+" BTC "+(coreMode()?"untrusted pending":"pending") : ""].filter(Boolean).join(" · ");
   const book=h("div",{class:"stack"}), quick=h("div",{class:"stack"}), header=h("div",{class:"stack"});
   const echange=view("echange",header,h("div",{class:"desk-layout"},book,quick));
   const standalone=h("div",{class:"stack"}),swap=view("swap",standalone);
@@ -103,8 +107,7 @@ export function buildEchange(c,openReview){
           panel("QUBIQOIN","wallet",metric("Available",qbq(b.available)+" QBQ","Mainnet"),
             group(button("Receive QBQ",{icon:"receive",on:()=>go("receive")}),
               paired?null:button("Send QBQ",{icon:"send",on:()=>go("send")}))),
-          panel("Bitcoin","btc",metric("Bitcoin balance",balanceText(),coreMode()?"Bitcoin Core":"Built-in wallet"),
-            button("Bitcoin wallet",{icon:"btc",on:()=>go("bitcoin")}))),
+          panel("Bitcoin","btc",account?.exchange || locked())),
         panel("Cross-chain swaps","security",
           text("QBQ and Bitcoin transfers are available separately. Trading is disabled on Mainnet because the current swap can leave the buyer without either asset."),
           h("details",null,h("summary",null,"Why swaps are restricted"),hold(),
@@ -119,7 +122,7 @@ export function buildEchange(c,openReview){
     header.replaceChildren(warn(),
       h("div",{class:"card assets-strip"},
         h("div",{class:"asset-unit"},h("img",{src:"/assets/brand/qubiqoin-tile-dark.svg",alt:"",width:40,height:40}),metric("Available QBQ",qbq(b.available),"QUBIQOIN")),
-        h("div",{class:"asset-unit"},h("span",{class:"btc-coin"},icon("btc")),metric("Bitcoin balance",balanceText(),state().app.devnet?"BTC · Regtest":coreMode()?"BTC · Bitcoin Core":"BTC · Built-in")),
+        h("div",{class:"asset-unit"},h("span",{class:"btc-coin"},icon("btc")),metric("Bitcoin balance",balanceText(),balanceNote())),
         button("Bitcoin wallet",{icon:"btc",on:()=>go("bitcoin")})),
       h("div",{class:"card ticker"},
         metric("QBQ price",display,price.count+" eligible settlements"),
@@ -196,6 +199,7 @@ export function buildEchange(c,openReview){
     openModal({title:"Unsigned Bitcoin payment",body:[text(sats(r.sats)+" BTC · fee "+r.fee+" sat"),hashbox(r.address,"Address"),text("Verify outputs and fees independently, then sign and broadcast in Bitcoin Core. This unsigned file can reveal account information."),hashbox(r.psbt,"Copy PSBT")],actions:[button("Done",{on:c.closeModal})]});
   }
   function showBitcoinReview(plan,wallet){
+    const source=account;
     const pass=input("Wallet password",{type:"password",maxlength:1024});
     let submitted=false;
     const request={wallet,review:plan.review};
@@ -208,7 +212,7 @@ export function buildEchange(c,openReview){
       field("Wallet password",pass)
     ],actions:[button("Cancel",{on:c.closeModal}),action("Sign and send Bitcoin",async()=>{
       if(!pass.value)throw new Error("Enter your wallet password.");
-      if(submitted||wallet!==owner)throw new Error("Review the payment again.");
+      if(submitted||!source.current())throw new Error("Review the payment again.");
       submitted=true;
       const job=bitcoin("account-send",{...request,confirmed:true,password:pass.value});
       pass.value="";
@@ -216,16 +220,15 @@ export function buildEchange(c,openReview){
       let result;
       try{result=await job;}
       catch(e){
-        if(e.status===400){if(wallet===owner)c.closeModal();throw e;}
+        if(e.status===400){if(source.current())c.closeModal();throw e;}
       }
-      if(wallet!==owner)return;
-      balance=null;
-      renderBitcoin();render();
+      if(!source.current())return;
+      source.afterSend();
       const accepted=result?.accepted===true&&result.txid===plan.txid;
       if(accepted)c.tone("sent");
       openModal({title:accepted?"Broadcast accepted":"Broadcast unconfirmed",body:[
         notice(accepted?"ok":"warn",accepted?"Waiting for confirmations":"Check this transaction before sending again",
-          accepted?"The provider accepted your signed transaction. Refresh your balance to check for change.":"The network may have received your payment. Save this ID and verify its status independently before retrying."),
+          accepted?"The provider accepted your signed transaction. Check the balance for change after confirmation.":"The network may have received your payment. Save this ID and verify its status independently before retrying."),
         hashbox(plan.txid,"Copy ID")
       ],actions:[button("Done",{on:c.closeModal})]});
     },"send")],onClose:()=>{
@@ -234,47 +237,15 @@ export function buildEchange(c,openReview){
     }});
   }
   function renderBitcoin(){
-    const core=coreMode(),wallet=owner;
-    const current=()=>owner===wallet&&coreMode()===core;
-    const call=op=>core?bitcoin(op):bitcoin("account-"+op,{wallet});
-    const to=input("Bitcoin address"),amount=input("0.00000000",{inputmode:"decimal"});
-    const fee=input("2",{type:"number",min:1,max:100,step:1,inputmode:"numeric"});
-    fee.value="2";
-    const toggle=()=>{external=!external;balance=null;renderBitcoin();render();};
-    const add=async()=>{
-      const r=await call("receive"),matrix=await api("/api/qr?d="+encodeURIComponent(r.address));
-      if(!current())return;
-      openModal({title:core?"Receive BTC · Bitcoin Core · "+r.network:"Receive Bitcoin · Mainnet",body:[
-        core?notice("warn","Separate backup","Funds go to your Bitcoin Core wallet. Keep its own backup."):
-          notice("warn","Bitcoin mainnet only","Send BTC over the Bitcoin network. This fixed address belongs to the selected wallet. Its QUBIQOIN recovery phrase restores this account. Reuse links your payments."),
-        h("div",{class:"btc-qr"},drawQr(matrix)),hashbox(r.address,"Copy address"),
-        core?null:text("This address works offline. Refresh the balance after a confirmation.")
-      ],actions:[button("Close",{on:c.closeModal})]});
-    };
-    const update=async()=>{
-      const result=await call("status");
-      if(!current())return;
-      balance=result;renderBitcoin();render();
-    };
-    const review=async()=>{
-      const rate=Number(fee.value);
-      if(!Number.isInteger(rate)||rate<1||rate>100)throw new Error("Use a whole fee rate from 1 to 100 sat/vB.");
-      const result=await bitcoin("account-review",{wallet,address:to.value.trim(),amount:amount.value.trim(),rate});
-      if(current())showBitcoinReview(result,wallet);
-    };
-    btcPanel.replaceChildren(panel(core?"Bitcoin Core":"Bitcoin · Built-in account","btc",
-      metric(state().app.devnet?"Regtest":"Mainnet",balanceText(),balance?"BTC · "+sats(balance.pending)+" pending":core?"Local node":"BTC · Local keys"),
-      core?null:text("Your receiving address is available offline. Refreshing or sending shares your Bitcoin address and IP with Blockstream. It reports confirmations and relays signed transactions."),
-      group(paired?null:action("Add Bitcoin",add,"plus"),action("Refresh balance",update,"refresh",paired))),
-      paired?text("Use the desktop window for addresses and payments."):panel("Send Bitcoin","send",
-        field("Recipient",to),field("BTC amount",amount),
-        core?text("Prepare an unsigned PSBT at 2 sat/vB. Review and sign separately in Bitcoin Core."):field("Fee rate · sat/vB",fee,"1–100 sat/vB. Only confirmed funds are available."),
-        core?action("Prepare PSBT",async()=>psbt(await bitcoin("psbt",{address:to.value.trim(),amount:amount.value.trim()})),"send"):action("Review payment",review,"send")),
-      panel(core?"Local connection":"Account and backup","node",
-        text(core?"Connect a synchronized local Bitcoin Core wallet named qubiqoin. Keep its backup separately. The built-in account has a different address and balance.":"One native SegWit address per wallet. Keep your recovery words safe. If you previously used Bitcoin Core, your funds remain in that separate wallet."),
-        paired||state().app.devnet?null:button(core?"Use built-in Bitcoin":"Use Bitcoin Core",{on:toggle})));
+    account?.dispose();
+    account=bitcoinAccount(c,btcPanel,{
+      core:coreMode(),wallet:owner,network,
+      onBalance(result){balance=result;if(state().app.devnet)render();},
+      toggle(){external=!external;balance=null;renderBitcoin();render();account.tick();},
+      showBitcoinReview,psbt
+    });
   }
-  btcView.shown=renderBitcoin;
+  btcView.shown=echange.shown=()=>account?.tick();
   const pub=view("publish");
   function publishing(){
     if(!state().app.devnet||paired){pub.root.replaceChildren(paired?text("Create contracts in the desktop window."):locked());return;}
@@ -337,7 +308,8 @@ export function buildEchange(c,openReview){
   }
   let previous=null;
   c.onState(s=>{
-    if(!s.unlocked||s.active!==owner){
+    if(!s.unlocked||s.active!==owner||network!==s.app.network){
+      account?.dispose();account=null;network=s.app.network;
       owner=s.unlocked?s.active:null;deadline=0;data={orders:[],time:0};balance=null;external=false;selected=null;
       pub.root.replaceChildren();btcPanel.replaceChildren();previous=null;
       if(owner){publishing();renderBitcoin();}
@@ -345,7 +317,9 @@ export function buildEchange(c,openReview){
     if(owner&&!document.hidden){
       if(s.app.devnet && Date.now()>deadline){deadline=Date.now()+15000;load().catch(c.fail);}
       if(previous!==s.wallet.balance.available){previous=s.wallet.balance.available;render();}
+      account?.tick();
     }
   });
+  document.addEventListener("visibilitychange",()=>account?.tick());
   return {echange,swap,publish:pub,swaps,trades,refunds,bitcoin:btcView};
 }

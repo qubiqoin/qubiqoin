@@ -5,6 +5,8 @@
 //! spend the QBQ after the 49-day lock. No branch can spend QBQ sooner.
 //! Cancellation only removes a listing. It has no consensus effect.
 //! See the crate README for the timing, chain trust boundary and recovery.
+//! The separate [`v3`] API holds only the seller's QBQ for 49 days and
+//! negotiates a new swap after that deposit matures.
 #![forbid(unsafe_code)]
 
 use bitcoin::absolute::LockTime;
@@ -24,6 +26,7 @@ use serde::{Deserialize, Serialize};
 pub use bitcoin;
 
 mod settlement;
+pub mod v3;
 pub use settlement::{ChainView, Leg, Observation, Progress};
 
 pub const DAY: u64 = 86_400;
