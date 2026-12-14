@@ -204,7 +204,7 @@ The seller may collect BTC on the first day. The buyer cannot claim QBQ until **
 - [Illustrated guides](#illustrated-guides)
 
 - [What is in this repository](#what-is-in-this-repository)
-- [Gallery](#gallery)
+- [Gallery](#gallery) · [Explorer screenshots](#explorer)
 - [Specifications](#specifications)
 - [Why two signatures, and what they cost](#why-two-signatures-and-what-they-cost)
 - [Architecture](#architecture)
@@ -231,7 +231,7 @@ The seller may collect BTC on the first day. The buyer cannot claim QBQ until **
 
 ## Gallery
 
-All images were captured from the new interfaces. The desktop uses disposable private wallets. The web captures use deterministic example data for repeatability. Numbers in screenshots are illustrative. Click a capture for full resolution.
+Open any screenshot at full size. The Explorer shows public Mainnet data at the time of capture. Wallet, Q-ID and Talks examples use test accounts or sample data.
 
 ### Wallet and Chrome
 
@@ -261,55 +261,64 @@ All images were captured from the new interfaces. The desktop uses disposable pr
 ### Websites and guides
 
 <p align="center">
-  <a href="docs/images/site-home-mobile.png"><img width="21%" src="docs/images/site-home-mobile.png" alt="Mobile homepage and explorer search"></a>
-  <a href="docs/images/site-docs-illustrated.png"><img width="76%" src="docs/images/site-docs-illustrated.png" alt="Illustrated documentation in the new network colors"></a>
+  <a href="docs/images/mainnet/site-home-mobile.png"><img width="21%" src="docs/images/mainnet/site-home-mobile.png" alt="Mobile homepage and explorer search"></a>
+  <a href="docs/images/mainnet/site-docs-illustrated.png"><img width="76%" src="docs/images/mainnet/site-docs-illustrated.png" alt="Illustrated guide to reviewing a QBQ payment and its fee"></a>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><a href="docs/images/site-home-dark.png"><img src="docs/images/site-home-dark.png" alt="Network home"></a><br><sub><b>Network home</b> · Search, network activity and navigation.</sub></td>
-    <td width="50%"><a href="docs/images/site-home-light.png"><img src="docs/images/site-home-light.png" alt="Light theme"></a><br><sub><b>Light theme</b> · The same tools in daylight.</sub></td>
+    <td width="50%"><a href="docs/images/mainnet/site-home-dark.png"><img src="docs/images/mainnet/site-home-dark.png" alt="Network home"></a><br><sub><b>Network home</b> · Search, network activity and navigation.</sub></td>
+    <td width="50%"><a href="docs/images/mainnet/site-home-light.png"><img src="docs/images/mainnet/site-home-light.png" alt="Light theme"></a><br><sub><b>Light theme</b> · The same tools in daylight.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/site-echange.png"><img src="docs/images/site-echange.png" alt="Exchange"></a><br><sub><b>Exchange</b> · Compare requests, plan an amount and view public activity.</sub></td>
-    <td width="50%"><a href="docs/images/site-chrome.png"><img src="docs/images/site-chrome.png" alt="Install Chrome"></a><br><sub><b>Install Chrome</b> · Set up a wallet, verify the ZIP and back up your words.</sub></td>
+    <td width="50%"><a href="docs/images/mainnet/site-exchange.png"><img src="docs/images/mainnet/site-exchange.png" alt="Exchange"></a><br><sub><b>Exchange</b> · Compare requests, plan an amount and view public activity.</sub></td>
+    <td width="50%"><a href="docs/images/mainnet/site-chrome.png"><img src="docs/images/mainnet/site-chrome.png" alt="Install Chrome"></a><br><sub><b>Install Chrome</b> · Set up a wallet, verify the ZIP and back up your words.</sub></td>
   </tr>
   <tr>
     <td width="50%"><a href="docs/images/site-talks.png"><img src="docs/images/site-talks.png" alt="Talks"></a><br><sub><b>Talks</b> · One full-screen chat with replies and reactions.</sub></td>
-    <td width="50%"><a href="docs/images/site-news.png"><img src="docs/images/site-news.png" alt="News"></a><br><sub><b>News</b> · Announcements and release notes.</sub></td>
+    <td width="50%"><a href="docs/images/mainnet/site-news.png"><img src="docs/images/mainnet/site-news.png" alt="News"></a><br><sub><b>News</b> · Announcements and release notes.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/site-developers.png"><img src="docs/images/site-developers.png" alt="Developer Center"></a><br><sub><b>Developer Center</b> · Choose an integration path and explore the API.</sub></td>
-    <td width="50%"><a href="docs/images/site-docs-light.png"><img src="docs/images/site-docs-light.png" alt="Documentation"></a><br><sub><b>Documentation</b> · Search the guides and protocol references.</sub></td>
+    <td width="50%"><a href="docs/images/mainnet/site-developers.png"><img src="docs/images/mainnet/site-developers.png" alt="Developer Center"></a><br><sub><b>Developer Center</b> · Choose an integration path and explore the API.</sub></td>
+    <td width="50%"><a href="docs/images/mainnet/site-docs-light.png"><img src="docs/images/mainnet/site-docs-light.png" alt="Documentation"></a><br><sub><b>Documentation</b> · Search the guides and protocol references.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/site-dna-map.png"><img src="docs/images/site-dna-map.png" alt="DNA Map"></a><br><sub><b>DNA Map</b> · Country totals from a single observer.</sub></td>
-    <td width="50%"><a href="docs/images/site-network.png"><img src="docs/images/site-network.png" alt="Network status"></a><br><sub><b>Network status</b> · Network health and thresholds.</sub></td>
+    <td width="50%"><a href="docs/images/mainnet/site-dna-map.png"><img src="docs/images/mainnet/site-dna-map.png" alt="DNA Map"></a><br><sub><b>DNA Map</b> · Country totals from a single observer.</sub></td>
+    <td width="50%"><a href="docs/images/mainnet/site-network.png"><img src="docs/images/mainnet/site-network.png" alt="Network status"></a><br><sub><b>Network status</b> · Network health and thresholds.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/site-q-id.png"><img src="docs/images/site-q-id.png" alt="Q-ID lookup"></a><br><sub><b>Q-ID lookup</b> · Check a name’s owner, destination and expiry.</sub></td>
-    <td width="50%"><a href="docs/images/site-mining-calculator.png"><img src="docs/images/site-mining-calculator.png" alt="Mining calculator"></a><br><sub><b>Mining calculator</b> · Estimate payouts under different assumptions.</sub></td>
+    <td width="50%"><a href="docs/images/site-q-id.png"><img src="docs/images/site-q-id.png" alt="Example Q-ID card on Devnet"></a><br><sub><b>Q-ID lookup</b> · Check a sample name’s owner, destination and expiry on Devnet.</sub></td>
+    <td width="50%"><a href="docs/images/mainnet/site-mining-calculator.png"><img src="docs/images/mainnet/site-mining-calculator.png" alt="Mining calculator"></a><br><sub><b>Mining calculator</b> · Estimate payouts under different assumptions.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/site-home-live.png"><img src="docs/images/site-home-live.png" alt="Latest activity"></a><br><sub><b>Latest activity</b> · Recent blocks and transactions.</sub></td>
-    <td width="50%"><a href="docs/images/site-home-emission.png"><img src="docs/images/site-home-emission.png" alt="Issuance"></a><br><sub><b>Issuance</b> · Explore the halving schedule.</sub></td>
+    <td width="50%"><a href="docs/images/mainnet/site-home-live.png"><img src="docs/images/mainnet/site-home-live.png" alt="Latest activity"></a><br><sub><b>Latest activity</b> · Recent blocks and transactions.</sub></td>
+    <td width="50%"><a href="docs/images/mainnet/site-home-emission.png"><img src="docs/images/mainnet/site-home-emission.png" alt="Issuance"></a><br><sub><b>Issuance</b> · Explore the halving schedule.</sub></td>
   </tr>
 </table>
 
 ### Explorer
 
+[Open the live Explorer](https://qubiqoin.com/explorer/) to search by height, hash, address or Q-ID. These desktop and mobile screenshots show Mainnet on 15 December 2026.
+
+<p align="center">
+  <a href="docs/images/mainnet/explorer-home.png"><img width="71%" src="docs/images/mainnet/explorer-home.png" alt="Desktop Explorer with the latest blocks, network hashrate and mempool count"></a>
+  <a href="docs/images/mainnet/explorer-mobile.png"><img width="25%" src="docs/images/mainnet/explorer-mobile.png" alt="Mobile Explorer with search, block height, difficulty and issued QBQ"></a>
+</p>
+
+Follow one payment from [block 12,793](https://qubiqoin.com/explorer/#/block/12793) to its [transaction](https://qubiqoin.com/explorer/#/tx/234529ee9cb402f6c313f0e5f71e7e0adf8a3245a88d082ecc4d0d1c2e62ba12) and [receiving address](https://qubiqoin.com/explorer/#/address/qbq1qqgymwwr7gvautzg966r2qtvs9f3drju6h7c8zenjzpnpwf0wdcns7ddcy4).
+
 <table>
   <tr>
-    <td width="50%"><a href="docs/images/explorer-home.png"><img src="docs/images/explorer-home.png" alt="Explorer"></a><br><sub><b>Explorer</b> · Blocks, transactions and the memory pool.</sub></td>
-    <td width="50%"><a href="docs/images/explorer-block.png"><img src="docs/images/explorer-block.png" alt="Block details"></a><br><sub><b>Block details</b> · Work, reward pool and payouts.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/mainnet/explorer-block.png"><img src="docs/images/mainnet/explorer-block.png" alt="Block 12,793 with its header hash and previous block"></a><br><sub><b>Block header</b> · Check the hash, confirmations and cumulative work.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/mainnet/explorer-transaction.png"><img src="docs/images/mainnet/explorer-transaction.png" alt="Confirmed payment in block 12,793 with its fee and signature sizes"></a><br><sub><b>Transaction</b> · Compare the input and output totals, fee and signature sizes.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/explorer-transaction.png"><img src="docs/images/explorer-transaction.png" alt="Transaction details"></a><br><sub><b>Transaction details</b> · Inspect inputs and signature sizes.</sub></td>
-    <td width="50%"><a href="docs/images/explorer-security.png"><img src="docs/images/explorer-security.png" alt="Network security"></a><br><sub><b>Network security</b> · Review the published thresholds.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/mainnet/explorer-address.png"><img src="docs/images/mainnet/explorer-address.png" alt="Receiving address showing the payment in its history and unspent outputs"></a><br><sub><b>Address history</b> · Match the output to the payment received.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/mainnet/explorer-mining.png"><img src="docs/images/mainnet/explorer-mining.png" alt="Four charts for hashrate, difficulty, block time and mining credits"></a><br><sub><a href="https://qubiqoin.com/explorer/#/mining"><b>Mining statistics</b></a> · Compare hashrate, difficulty and block times over 24 hours.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/explorer-address-dark.png"><img src="docs/images/explorer-address-dark.png" alt="Address history"></a><br><sub><b>Address history</b> · Follow public address activity.</sub></td>
-    <td width="50%"><a href="docs/images/explorer-distribution.png"><img src="docs/images/explorer-distribution.png" alt="Distribution"></a><br><sub><b>Distribution</b> · Explore balances by address group.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/mainnet/explorer-distribution.png"><img src="docs/images/mainnet/explorer-distribution.png" alt="Supply totals, address balance bands and the emission schedule"></a><br><sub><a href="https://qubiqoin.com/explorer/#/distribution"><b>Distribution</b></a> · See how issued QBQ divides between the reward pool, unpaid credits and unspent outputs.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/mainnet/explorer-security.png"><img src="docs/images/mainnet/explorer-security.png" alt="Network indicators alongside published thresholds and observed node versions"></a><br><sub><a href="https://qubiqoin.com/explorer/#/security"><b>Network security</b></a> · Compare one node’s observations with the published thresholds.</sub></td>
   </tr>
 </table>
 

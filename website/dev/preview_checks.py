@@ -1,7 +1,8 @@
 """Exercise both sites offline in Chrome. Requires Python Playwright, Node with
 node:sqlite, Chrome and the release verifier. Run from any directory:
     python website/dev/preview_checks.py
-    python website/dev/preview_checks.py --gallery docs/images
+    python website/dev/preview_checks.py --gallery .local/preview-gallery
+The gallery uses test fixtures. Keep it separate from the published screenshots.
 Only loopback URLs are allowed. The chat process uses an in-memory test database.
 """
 import argparse
@@ -376,6 +377,8 @@ def main():
     parser.add_argument("--no-build", action="store_true")
     args = parser.parse_args()
     if args.gallery:
+        if args.gallery.resolve().is_relative_to((ROOT / "docs/images").resolve()):
+            parser.error("This gallery uses test data. Use --gallery .local/preview-gallery and review the captures there.")
         args.gallery.mkdir(parents=True, exist_ok=True)
     if not args.no_build:
         serve.build_preview(out=OUT, ports=PORTS, api=f"http://127.0.0.1:{API}", extra=["--launched"])
