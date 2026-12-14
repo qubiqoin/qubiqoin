@@ -43,6 +43,7 @@ mod plans;
 pub mod proc;
 pub mod qidjobs;
 pub mod qr;
+mod receipt_events;
 pub mod server;
 pub mod settings;
 pub mod spend;

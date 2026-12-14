@@ -1,9 +1,9 @@
 /* QUBIQOIN design tokens. ONE file for the desktop wallet and both websites.
 
    The structure is "Obsidian": solid, readable surfaces divided by hairlines, deliberate
-   spacing, strong type, large tabular figures and very little effect. The palette is teal,
-   white and black with jade-tinted greys. LIGHT is the default theme; dark is opt-in
-   (data-theme="dark" on <html>, set by theme-init.js).
+   spacing, strong type, large tabular figures and very little effect. Light uses jade-tinted
+   greys. Dark pairs neutral charcoal surfaces with mint accents. Light is the default.
+   theme-init.js applies data-theme="dark" on <html> when selected.
 
    Components use the semantic tokens below, never raw colours. Every foreground and
    background pairing that carries meaning is measured by tools/design/contrast_check.py;
@@ -151,7 +151,7 @@
   --text-tertiary: #4e645e;
   --text-disabled: #6f837e;
   --ink-2: #3e514b;
-  /* Primary action: brand teal with white text in both themes. */
+  /* Primary action in the light theme. */
   --btn-primary-bg: #006d60;
   --btn-primary-bg-hover: #005c51;
   --btn-primary-bg-active: #00483e;
@@ -228,48 +228,48 @@
 /* ================================= DARK ================================= */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-app: #000000;
-  --bg-card: #081410;
-  --bg-card-2: #0d1a17;
-  --bg-inset: rgba(123, 221, 203, .045);
-  --bg-raised: rgba(123, 221, 203, .09);
-  --bg-hover: rgba(123, 221, 203, .07);
-  --bg-field: #030b09;
-  --bg-float: rgba(8, 20, 16, .84);
-  --bg-float-low: #0d1a17;
-  --bg-solid: #081410;
-  --bg-pop: #0b211d;
-  --bg-code: #061714;
-  --bg-disabled: #151f1c;
-  --line: rgba(123, 221, 203, .10);
-  --line-mid: rgba(123, 221, 203, .20);
-  --line-strong: #5a746d;
-  --line-solid: #192622;
-  --line-disabled: #273934;
-  --text-primary: #ffffff;
-  --text-secondary: #b0c6bf;
-  --text-tertiary: #91a9a1;
-  --text-disabled: #697b76;
-  --ink-2: #abd3c5;
-  --btn-primary-bg: #006d60;
-  --btn-primary-bg-hover: #005c51;
-  --btn-primary-bg-active: #00483e;
-  --btn-primary-text: #ffffff;
-  --btn-primary-line: #39bba4;
+  --bg-app: #111215;
+  --bg-card: #1b1c20;
+  --bg-card-2: #232429;
+  --bg-inset: #17181c;
+  --bg-raised: #2b2c32;
+  --bg-hover: #2a2b31;
+  --bg-field: #151619;
+  --bg-float: rgba(27, 28, 32, .92);
+  --bg-float-low: #1b1c20;
+  --bg-solid: #1b1c20;
+  --bg-pop: #232429;
+  --bg-code: #141518;
+  --bg-disabled: #232429;
+  --line: #36383e;
+  --line-mid: #4a4c54;
+  --line-strong: #787c86;
+  --line-solid: #36383e;
+  --line-disabled: #41434a;
+  --text-primary: #f3f4f6;
+  --text-secondary: #c8cad1;
+  --text-tertiary: #a6a9b1;
+  --text-disabled: #838690;
+  --ink-2: #c2c5cd;
+  --btn-primary-bg: #5ce8d6;
+  --btn-primary-bg-hover: #8ff5e6;
+  --btn-primary-bg-active: #43d3c0;
+  --btn-primary-text: #102321;
+  --btn-primary-line: transparent;
   --btn-primary-fill: var(--btn-primary-bg);
-  --btn-fill: #0b211d;
-  --btn-fill-hover: #1b2925;
+  --btn-fill: #232429;
+  --btn-fill-hover: #303137;
   --danger-bg: #b91c1c;
   --danger-bg-hover: #991b1b;
   --danger-text: #ffffff;
   --accent: #5ce8d6;
   --accent-text: #5ce8d6;
-  --accent-soft: rgba(92, 232, 214, .13);
-  --accent-line: rgba(92, 232, 214, .42);
+  --accent-soft: rgba(92, 232, 214, .08);
+  --accent-line: rgba(92, 232, 214, .34);
   --link: #5ce8d6;
   --link-hover: #b4f0df;
   --focus-color: #5ce8d6;
-  --focus-gap: #000000;
+  --focus-gap: #111215;
   --focus-ring: 0 0 0 2px var(--focus-gap), 0 0 0 4px var(--focus-color);
   --status-success: #34d399;
   --status-success-bg: rgba(52, 211, 153, .12);
@@ -287,35 +287,34 @@
   --state-alert: var(--status-error);
   --state-alert-bg: var(--status-error-bg);
   --chart-1: #53e7ce;
-  --chart-2: #adcd62;
-  --chart-3: #c0f7ea;
-  --chart-4: #91a9a1;
+  --chart-2: #94baff;
+  --chart-3: #d0c3fc;
+  --chart-4: #a6a9b1;
   --chart-5: #fbbf24;
-  --chart-grid: rgba(123, 221, 203, .12);
-  --chart-fill: rgba(83, 231, 206, .2);
-  --surface: linear-gradient(180deg, var(--bg-card-2), var(--bg-card));
-  --glass-sheen: linear-gradient(180deg, rgba(123, 221, 203, .04), transparent 42%);
-  --glass-rim: inset 0 1px 0 rgba(123, 221, 203, .07);
+  --chart-grid: rgba(231, 233, 240, .12);
+  --chart-fill: rgba(83, 231, 206, .13);
+  --surface: linear-gradient(145deg, #202126, var(--bg-card) 72%);
+  --glass-sheen: linear-gradient(180deg, rgba(231, 233, 240, .04), transparent 42%);
+  --glass-rim: inset 0 1px 0 rgba(231, 233, 240, .07);
   --shadow-card: 0 1px 0 rgba(0, 0, 0, .5), 0 22px 44px -30px rgba(0, 0, 0, .9);
-  --shadow-pop: 0 0 0 1px rgba(123, 221, 203, .08), 0 24px 70px -12px rgba(0, 0, 0, .85), 0 8px 24px -8px rgba(0, 0, 0, .7);
+  --shadow-pop: 0 0 0 1px rgba(231, 233, 240, .08), 0 24px 70px -12px rgba(0, 0, 0, .85), 0 8px 24px -8px rgba(0, 0, 0, .7);
   --scrim: rgba(0, 0, 0, .68);
   --veil: rgba(0, 0, 0, .3);
-  --pool: rgba(123, 221, 203, .06);
+  --pool: rgba(231, 233, 240, .06);
   --neon: rgba(92, 232, 214, .7);
-  --neon-soft: rgba(92, 232, 214, .16);
+  --neon-soft: rgba(92, 232, 214, .1);
   --text-glow: none;
-  --scroll-thumb: rgba(123, 221, 203, .22);
+  --scroll-thumb: rgba(231, 233, 240, .22);
   --mesh:
-    radial-gradient(60% 50% at 50% -8%, rgba(0, 109, 96, .34), transparent 70%),
-    radial-gradient(38% 34% at 12% 4%, rgba(0, 72, 62, .22), transparent 72%),
-    radial-gradient(42% 36% at 90% 0%, rgba(0, 109, 96, .16), transparent 72%);
-  --grid-line: rgba(123, 221, 203, .06);
-  --grain-opacity: .035;
-  --spot: rgba(123, 221, 203, .07);
-  --spot-edge: rgba(92, 232, 214, .55);
+    radial-gradient(62% 52% at 73% -6%, rgba(206, 210, 225, .08), transparent 72%),
+    radial-gradient(42% 42% at 8% 0%, rgba(222, 223, 228, .04), transparent 74%);
+  --grid-line: rgba(231, 233, 240, .04);
+  --grain-opacity: .022;
+  --spot: rgba(231, 233, 240, .045);
+  --spot-edge: rgba(231, 233, 240, .23);
   --ink-gradient: linear-gradient(180deg, var(--text-primary) 30%, var(--ink-2) 120%);
-  --edge-gradient: linear-gradient(180deg, rgba(92, 232, 214, .45), rgba(123, 221, 203, .06) 55%, rgba(123, 221, 203, .14));
-  --mark-src: url("brand/qubiqoin-mark-blue.svg");
+  --edge-gradient: linear-gradient(180deg, rgba(231, 233, 240, .24), rgba(231, 233, 240, .06) 55%, rgba(231, 233, 240, .14));
+  --mark-src: url("brand/qubiqoin-mark-on-dark.svg");
 }
 
 /* ---- Numerals ---- */

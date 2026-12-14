@@ -1,5 +1,7 @@
 # Q-Express v1
 
+**Q-Express changes fee priority.** With either fee option, the recipient can see a pending payment before a block arrives. [Live detection](payment-tools.md#live-detection-on-windows) is automatic. A one-second confirmation is never promised.
+
 Q-Express is an optional wallet protocol for prioritizing ordinary QBQ
 payments. Select it in **Send** or **Q-Split**, then review the actual fee,
 the destinations and the total before signing. A higher fee rate can improve

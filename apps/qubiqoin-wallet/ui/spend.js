@@ -120,7 +120,7 @@ export function feeModes(c, prefix, onSelect) {
     fast.setAttribute("aria-pressed", String(express && !fast.disabled));
     setText(note, !rates ? "Waiting for fee estimates." : fast.disabled
       ? "Q-Express is unavailable within the current fee limits."
-      : "Q-Express · " + int(rates.express) + " qubits/kB. A higher fee can improve priority. Relay is pending until mined. Confirmation time is never guaranteed.");
+      : "Q-Express · " + int(rates.express) + " qubits/kB. A higher fee may improve block priority. Both modes support live detection. Neither guarantees a confirmation time.");
   }
   return { root, update };
 }

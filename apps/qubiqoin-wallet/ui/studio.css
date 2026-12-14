@@ -1,16 +1,9 @@
 /* Desktop palette and shared chrome. Only the menu and heading flow change at small widths. */
 @font-face{font-family:"QBQ Flags";src:url("/assets/flags.woff2") format("woff2");font-display:swap}
 html[data-theme="dark"] {
-  --bg-app:#070f0e; --bg-card:#101e1c; --bg-card-2:#112320; --bg-field:#0d1815;
-  --bg-solid:#101a17; --bg-inset:#0f1916; --bg-pop:#192723; --bg-float:#111b18;
-  --bg-hover:#21332e; --bg-raised:#22332e; --line:#273732; --line-mid:#3d514b; --line-strong:#5e786e;
-  --text-primary:#edfff9; --text-secondary:#c1d1cc; --text-tertiary:#9db1ab;
-  --accent:#5ce8d6; --accent-text:#75eedc; --accent-line:#2c716d; --accent-soft:#123735;
-  --btn-primary-bg:#5ce8d6; --btn-primary-bg-hover:#87f3e2; --btn-primary-bg-active:#39cbb9;
-  --btn-primary-text:#052723; --btn-primary-line:transparent; --btn-fill:#1d2b27; --btn-fill-hover:#2c3e39;
-  --link:#75eedc; --link-hover:#bcfff6; --shadow-card:0 5px 16px #00000012;
-  --panel:#0a1614; --wash:#25413945; --jade:#62ddad; --lime:#d1de8b; --amber:#fbc47a;
-  --surface:linear-gradient(135deg,#172320,#131e1b); --glass-rim:inset 0 1px #ffffff03;
+  /* The desktop rail and toolbar sit between the page and card layers. */
+  --panel:#17181c; --wash:#e7e9f008; --jade:#75dfd0; --lime:#c7c9dc; --amber:#fbc47a;
+  --shadow-card:0 5px 16px #0000001f;
 }
 html[data-theme="light"] {
   --bg-app:#f3f9f7; --bg-card:#fff; --bg-field:#fafdfc; --bg-inset:#f4f8f7; --bg-hover:#f1f6f5;
@@ -168,6 +161,21 @@ html[data-theme="dark"] .on-dark { display:block; }
 .hero .emblem.lg { --size:clamp(145px,22cqw,207px); --accent:#5ce8d6; --text-primary:#edfff9; --text-tertiary:#9db1ab; }
 .hero .emblem::before { content:""; position:absolute; inset:0; border-radius:50%; background:radial-gradient(#5ce8d63a,#a8ffe008); box-shadow:0 0 0 1px #c7fffb40,0 0 0 12px #abfbe812,0 0 0 13px #c7fffb22,0 0 40px #74ffcc3d; }
 .hero .coin-static { background:#152a24; box-shadow:0 2px 20px #071d1754; }
+/* The light theme keeps its original green balance card. */
+[data-theme="dark"] .hero.card {
+  --text-primary:inherit; --text-secondary:inherit; --text-tertiary:inherit;
+  background:radial-gradient(ellipse at 88% 12%,#474a54a1,transparent 52%),
+    linear-gradient(118deg,#202125 8%,#27282e 72%,#2d2f36);
+  border-color:#404249; box-shadow:0 16px 30px -23px #0009;
+}
+[data-theme="dark"] .hero.card::before { background-image:radial-gradient(#ffffff32 .7px,transparent 1px); }
+[data-theme="dark"] .hero.card::after { background-image:repeating-radial-gradient(ellipse 62% 152% at 100% 134%,transparent 0 14px,#f4f6ff21 15px,transparent 16px 27px); }
+[data-theme="dark"] .hero .t-label,[data-theme="dark"] .hero .figure .unit { color:var(--text-secondary); }
+[data-theme="dark"] .hero-acts .btn:not(.btn-primary) { background:#ffffff0a; color:var(--text-primary); border-color:#ffffff33; }
+[data-theme="dark"] .hero-acts .btn:not(.btn-primary):hover { background:#ffffff1a; }
+[data-theme="dark"] .hero .emblem.lg { --text-primary:inherit; --text-tertiary:inherit; }
+[data-theme="dark"] .hero .emblem::before { background:radial-gradient(#ffffff16,transparent); box-shadow:0 0 0 1px #fff3,0 0 0 12px #ffffff08,0 0 0 13px #ffffff1a; }
+[data-theme="dark"] .hero .coin-static { background:var(--bg-card-2); box-shadow:var(--shadow-card); }
 .card.kpi { padding:18px 20px; gap:9px; }
 .kpi .k-label { font-size:13px; font-weight:550; letter-spacing:-.01em; }
 #view-overview .kpi { --tint:var(--jade); }
@@ -234,6 +242,9 @@ html[data-theme="dark"] .on-dark { display:block; }
 .term-title,.term-entry b{color:#61e5d0}.term-error{color:#ffae92}
 .term-entry{display:flex;align-items:center;gap:12px;border-top:1px solid #2b3b36;padding-top:13px}
 .term-entry input{flex:1;min-width:0;color:#f8fefc;font:14px var(--font-mono);background:#172320;border-color:#344641}
+[data-theme="dark"] .terminal { background:var(--bg-code); color:var(--text-secondary); border-color:var(--line); }
+[data-theme="dark"] .term-entry { border-color:var(--line); }
+[data-theme="dark"] .term-entry input { color:var(--text-primary); background:var(--bg-card-2); border-color:var(--line-mid); }
 .term-hints .btn{font:12px var(--font-mono)}
 .market-notice,.assets-strip,.asset-unit,.ticker,.swap-leg,.offer-head,.offer-line{display:flex;align-items:center;gap:12px;min-width:0}
 .assets-strip,.ticker{padding:20px;justify-content:space-between;flex-wrap:wrap}

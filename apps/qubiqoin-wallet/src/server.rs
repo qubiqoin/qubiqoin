@@ -2640,6 +2640,7 @@ pub fn router(app: Arc<App>) -> Router {
         )
         .route("/api/payments/invoice", post(invoice_new))
         .route("/api/payments/incoming", get(crate::incoming::pending))
+        .route("/api/payments/events", get(crate::receipt_events::wait))
         .route("/api/state", get(state))
         .route("/api/activity", post(activity))
         .route("/api/quit", post(quit))

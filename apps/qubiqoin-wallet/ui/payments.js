@@ -165,6 +165,7 @@ export function buildPayments(c, view, card) {
   const statusLine = () => h("p", { class: "faint", text: poolNote });
   let owner, generation = 0, selected = "", query = "", against = "", previous = null;
   let pool = [], events = [], invoices = [], index, poolNote = "", nextPoll = 0, checking = false;
+  let live = false, wakeTimer = 0, nextWake = 0;
   let incoming = [], coverage = "checking", connection = "", lastScan = 0, scanId = 0;
 
   // Q-Pay
@@ -426,7 +427,7 @@ export function buildPayments(c, view, card) {
     index = paymentIndex(s.wallet, pool);
     const snapshot = incomingActivity(index, incoming, coverage);
     incoming = snapshot.rows;
-    c.onIncoming({ ...snapshot, wallet: owner, open: switchTo });
+    c.onIncoming({ ...snapshot, live, wallet: owner, open: switchTo });
     observe(s);
     if (!qpay.root.hidden) showInvoices();
     if (!qverify.root.hidden) showVerification();
@@ -437,7 +438,40 @@ export function buildPayments(c, view, card) {
     return s?.unlocked && s.active === owner && s.wallet?.id === owner && s.chain.stage === "ready" && !s.sync_error
       && !c.paired;
   }
+  // An event never credits a payment. Coalesce bursts and perform a new
+  // local scan even when the node's last /info count was zero.
+  function wake(current) {
+    if (current !== scanId || wakeTimer || !watching(c.state())) return;
+    wakeTimer = setTimeout(() => {
+      wakeTimer = 0;
+      if (current !== scanId || !watching(c.state())) return;
+      if (checking) { nextWake = Date.now() + 100; wake(current); return; }
+      poll(current);
+    }, Math.max(0, nextWake - Date.now()));
+  }
+  async function follow(current) {
+    let since = 0;
+    while (current === scanId && watching(c.state())) {
+      try {
+        const signal = await api("/api/payments/events?since=" + since);
+        if (current !== scanId || !watching(c.state())) return;
+        if (!Number.isSafeInteger(signal.seq) || signal.seq < 0) throw new Error("Invalid event");
+        const changed = live !== signal.live || since !== signal.seq;
+        since = signal.seq;
+        live = signal.live === true;
+        if (changed) wake(current);
+        await new Promise(resolve => setTimeout(resolve, 100));
+      } catch {
+        if (current !== scanId) return;
+        live = false;
+        nextPoll = 0;
+        await new Promise(resolve => setTimeout(resolve, 5000));
+      }
+    }
+  }
   async function poll(current) {
+    nextWake = Date.now() + (c.state().chain.mode === "full" ? 350 : 750);
+    nextPoll = Date.now() + (live ? 3500 : 1250);
     checking = true;
     try {
       const data = await api("/api/payments/incoming");
@@ -467,6 +501,7 @@ export function buildPayments(c, view, card) {
     if (active !== owner) {
       generation++;
       scanId++;
+      clearTimeout(wakeTimer); wakeTimer = nextWake = 0; live = false;
       owner = active;
       previous = index = null;
       incoming = []; connection = ""; coverage = "checking"; lastScan = 0;
@@ -483,11 +518,13 @@ export function buildPayments(c, view, card) {
     if (connection !== source) {
       connection = source;
       scanId++;
+      clearTimeout(wakeTimer); wakeTimer = nextWake = 0; live = false;
       checking = false;
       nextPoll = lastScan = 0;
       pool = [];
       coverage = "checking";
       poolNote = "";
+      if (source) follow(scanId);
     }
     if (!source) {
       pool = [];
@@ -504,7 +541,6 @@ export function buildPayments(c, view, card) {
       }
       if (!checking && Date.now() >= nextPoll) {
         if (!poolNote) poolNote = "Checking for pending payments…";
-        nextPoll = Date.now() + 1250;
         poll(scanId);
       }
     }

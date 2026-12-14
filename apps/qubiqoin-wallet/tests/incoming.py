@@ -57,7 +57,18 @@ def run():
                 page.locator('[data-tab="qalert"]').click()
                 page.uncheck("#qalert0")
                 page.locator('[data-tab="overview"]').click()
-            expect(page.locator("#ovPending .pending-line").first).to_contain_text("None seen", timeout=20000)
+            expect(page.locator("#ovPending")).to_be_hidden()
+            page.locator('[data-tab="receive"]').click()
+            expect(page.locator("#recvWatch")).to_contain_text("Live detection on", timeout=20000)
+            expect(page.locator("#recvPending")).to_be_hidden()
+            page.locator('[data-tab="overview"]').click()
+            page.evaluate("""() => {
+                const banner = document.getElementById("ovPending");
+                new MutationObserver(() => {
+                    if (!banner.hidden && banner.textContent.includes("0.03000001 QBQ") && !window.receiptAt)
+                        window.receiptAt = Date.now();
+                }).observe(banner, {childList:true,attributes:true,subtree:true});
+            }""")
             icons = ("qpay", "qverify", "qalert", "split", "vault", "inheritance", "escrow")
             for tab in icons:
                 icon = page.locator(f'#rail [data-tab="{tab}"] svg')
@@ -78,7 +89,7 @@ def run():
         missed.route("**/api/payments/incoming", lambda route: route.fulfill(
             json={"wallet": active, "outputs": [], "complete": True}))
         missed.goto(light.page_url)
-        expect(missed.locator("#ovPending .pending-line").first).to_contain_text("None seen")
+        expect(missed.locator("#ovPending")).to_be_hidden()
         receive = full.state()["wallet"]["receive"]
         address = receive["current"]
         second = next(a["address"] for a in receive["addresses"] if a["address"] != address)
@@ -92,12 +103,36 @@ def run():
             "fee_rate": payer.call("/api/send/options")["rates"]["normal"],
         })
         print("Signing private Devnet payment", flush=True)
+        # Optional independent timestamp at the node. This observer only
+        # listens and never supplies data to either wallet.
+        observed = {}
+        if os.environ.get("QBQ_RECEIPT_TIMING"):
+            import threading
+            import websocket
+            ws = websocket.create_connection(f"ws://127.0.0.1:{port}/v1/ws", timeout=60, suppress_origin=True)
+            stack.callback(ws.close)
+            assert json.loads(ws.recv())["type"] == "info"
+
+            def record():
+                while True:
+                    event = json.loads(ws.recv())
+                    if event.get("type") == "tx":
+                        observed[event["txid"]] = time.time_ns() // 1_000_000
+                        return
+
+            observer = threading.Thread(target=record, daemon=True)
+            observer.start()
+        started_ms = time.time_ns() // 1_000_000
         payer.call("/api/send/execute", {"id": plan["id"], "acknowledged": True})
         signed, _ = payer.wait("signing", lambda s: s["signing"]["outcome"], 600, every=0.15)
-        sent = time.monotonic()
+        sent_ms = time.time_ns() // 1_000_000
         outcome = signed["signing"]["outcome"]
         assert outcome["result"] == "sent", outcome.get("message")
         txid = outcome["txid"]
+        if os.environ.get("QBQ_RECEIPT_TIMING"):
+            observer.join(5)
+            assert txid in observed
+            print(f"Node event from signing request: {observed[txid]-started_ms} ms", flush=True)
         selector = f'tr[data-txid="{txid}"]'
         assert not any(o["id"] == txid for o in payer.call("/api/payments/incoming")["outputs"])
         for wallet, page, available in receivers:
@@ -105,7 +140,12 @@ def run():
             expect(page.locator("#ovPending")).to_contain_text("Not spendable")
             expect(page.locator("#ovAvail")).to_have_text(available)
             expect(page.locator("#ovRecent " + selector)).to_have_attribute("data-state", "pending")
-        print(f"Full and Light detected exactly one incoming payment in {time.monotonic()-sent:.2f}s", flush=True)
+            ms = int(page.evaluate("window.receiptAt")) - started_ms
+            print(f"{'Full' if wallet is full else 'Light'} pending from signing request: {ms} ms", flush=True)
+            if txid in observed:
+                print(f"From node event to visible pending payment: {started_ms+ms-observed[txid]} ms", flush=True)
+            assert 0 <= ms < 600_000
+        print(f"Sender first reported broadcast at {sent_ms-started_ms} ms (150 ms polling)", flush=True)
         for wallet, page, available in receivers:
             page.set_viewport_size({"width": 390, "height": 850})
             assert page.locator("#ovPending").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
@@ -119,26 +159,34 @@ def run():
             expect(page.locator("#qverifyResult")).to_contain_text("0.03000001 QBQ")
             page.locator('[data-tab="overview"]').click()
         receivers[1][1].locator('[data-tab="history"]').click()
-        expect(missed.locator("#ovPending .pending-line").first).to_contain_text("None seen")
+        expect(missed.locator("#ovPending")).to_be_hidden()
         expect(missed.locator("#ovRecent " + selector)).to_have_count(0)
         full.call("/api/mining/start", {"backend": "cpu", "max_cpu": 50, "threads": 2})
         full.wait("confirmation", lambda s: any(r["id"] == txid and r["state"] == "confirmed"
                                                   for r in s["wallet"]["history"]), 180)
         full.call("/api/mining/stop", {})
-        expect(missed.locator("#ovPending .last-receipt")).to_contain_text("+0.03000001 QBQ", timeout=25000)
-        expect(missed.locator("#ovRecent " + selector)).to_have_attribute("data-state", "confirmed")
+        expect(missed.locator("#ovRecent " + selector)).to_have_attribute("data-state", "confirmed", timeout=25000)
+        expect(missed.locator("#ovPending")).to_be_hidden()
+        expect(missed.locator("#ovRecent " + selector)).to_contain_text("0.03000001")
         for wallet, page, available in receivers:
             root_id = "#ovRecent" if wallet is full else "#histBody"
             expect(page.locator(root_id + " " + selector)).to_have_attribute("data-state", "confirmed", timeout=25000)
             page.locator('[data-tab="overview"]').click()
-            expect(page.locator("#ovPending .pending-line").first).to_contain_text("None seen")
-            expect(page.locator("#ovPending .last-receipt")).to_contain_text("+0.03000001 QBQ")
-            expect(page.locator("#ovPending .last-receipt")).to_contain_text("Confirmed")
+            expect(page.locator("#ovPending")).to_be_hidden()
+            expect(page.locator("#ovPending")).to_be_empty()
+            expect(page.locator("#ovRecent " + selector)).to_have_attribute("data-state", "confirmed")
             expect(page.locator("#ovAvail")).not_to_have_text(available)
             page.locator('[data-tab="history"]').click()
             expect(page.locator("#histBody " + selector)).to_have_count(1)
             expect(page.locator("#histBody " + selector)).to_have_attribute("data-state", "confirmed")
             expect(page.locator("#histBody " + selector)).to_contain_text("0.03000001")
+            expect(page.locator("#histPending")).to_be_hidden()
+            expect(page.locator("#histPending")).to_be_empty()
+            page.reload()
+            page.locator('[data-tab="overview"]').click()
+            expect(page.locator("#ovRecent " + selector)).to_have_attribute("data-state", "confirmed")
+            expect(page.locator("#ovPending")).to_be_hidden()
+            page.locator('[data-tab="history"]').click()
         expect(page.locator('#histBody [aria-label="Open in explorer"]')).to_have_count(0)
         expect(page.locator('#histBody [aria-label="Copy explorer link"]')).to_have_count(0)
         # Exercise public link controls with local test data. No browser
@@ -155,8 +203,13 @@ def run():
             data["app"].update(devnet=False, has_public_explorer=True)
             route.fulfill(response=response, json=data)
 
+        # A node with no event stream must still use periodic scans.
+        links.route("**/api/payments/events?*", lambda route: route.fulfill(json={"seq": 0, "live": False}))
         links.route("**/api/state", public_view)
         links.goto(light.page_url)
+        links.locator('[data-tab="receive"]').click()
+        expect(links.locator("#recvWatch")).to_contain_text("Automatic checks on", timeout=12000)
+        expect(links.locator("#recvPending")).to_be_hidden()
         links.locator('[data-tab="history"]').click()
         row = links.locator("#histBody " + selector)
         expect(row.locator('[aria-label="Open in explorer"]')).to_be_visible()

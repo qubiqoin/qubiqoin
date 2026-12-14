@@ -192,29 +192,24 @@ export function buildViews(c) {
     incoming = next;
     const s = S();
     if (!next) {
-      for (const el of [ovEl("ovPending"), ovEl("ovRecent"), histPending, histBody]) put(el, null, () => []);
+      for (const el of [ovEl("ovPending"), histPending, recvPending]) el.hidden = true;
+      for (const el of [ovEl("ovPending"), ovEl("ovRecent"), histPending, histBody, recvPending, recvWatch]) put(el, null, () => []);
       return;
     }
     if (!ov.root.hidden) overviewActivity(s);
     if (!history.root.hidden) history.update(s);
+    if (!receive.root.hidden) receive.update(s);
   }
   function pendingSummary(el, s) {
-    const { count, total, coverage } = incoming?.wallet === s.wallet.id ? incoming : { coverage: "checking" };
-    const latest = s.wallet.history.find(r => r.kind === "received" && r.direction === "in" && r.state === "confirmed" && r.confirmations > 0);
-    put(el, [count, total, coverage, latest], () => {
-      const value = count ? qbq(total) + " QBQ" : coverage === "complete" ? "None seen"
-        : coverage === "checking" ? "Checking…" : "Unavailable";
-      const note = coverage === "checking" ? "Checking the node’s mempool."
-        : coverage === "unavailable" ? "Waiting for a current mempool scan."
-        : coverage === "partial" ? "Partial scan. Some payments may be missing."
-        : count ? (count === 1 ? "1 payment" : count + " payments") + " awaiting confirmation."
-        : "This node may miss a payment before its first confirmation.";
-      return [h("div", { class: "pending-line" }, icon("receive"), h("span", { text: "Pending incoming" }),
-        h("strong", { text: value })), h("small", { text: note + (count ? " Not spendable." : "") }),
-        ...(latest ? [h("div", { class: "pending-line last-receipt" }, h("span", { text: "Last received" }),
-          h("strong", { text: "+" + qbq(latest.amount) + " QBQ" }),
-          h("small", { text: "Confirmed · " + int(latest.confirmations) + (latest.confirmations === 1 ? " block" : " blocks") + " · height " + int(latest.height) }))] : [])];
-    });
+    const { count, total, coverage } = incoming?.wallet === s.wallet.id ? incoming : {};
+    el.hidden = !(count > 0 && total > 0 && (coverage === "complete" || coverage === "partial"));
+    if (el.hidden) { put(el, null, () => []); return; }
+    put(el, [count, total, coverage], () => [
+      h("div", { class: "pending-line" }, icon("receive"), h("span", { text: "Pending incoming" }),
+        h("strong", { text: "+" + qbq(total) + " QBQ" })),
+      h("small", { text: (count === 1 ? "1 payment" : count + " payments") +
+        " awaiting confirmation. Not spendable." + (coverage === "partial" ? " Partial scan." : "") }),
+    ]);
   }
   function changeNote(b) {
     const ready = b.eligible_change || 0;
@@ -236,7 +231,7 @@ export function buildViews(c) {
         h("span", { class: "t-label", text: "Available to spend" }),
         h("p", { class: "figure lg" }, h("span", { id: "ovAvail", text: "0.00" }), h("span", { class: "unit", text: "QBQ" })),
         h("p", { class: "faint", id: "ovConfirming", hidden: true }),
-        h("div", { class: "pending-incoming", id: "ovPending", role: "status" }),
+        h("div", { class: "pending-incoming", hidden: true, id: "ovPending", role: "status" }),
         h("div", { class: "hero-sub" }, h("button", {type:"button", class:"linkbtn", id:"ovPrice", text:"QBQ / BTC   ·   No verified price", on:{click:()=>go("echange")}})),
         h("div", { class: "hero-acts" }, button("Send", { kind: "btn-primary", icon: "send", on: () => go("send") }), button("Receive", { icon: "receive", on: () => go("receive") }), button("History", { icon: "history", on: () => go("history") }))),
       c.emblem("lg"))),
@@ -563,12 +558,14 @@ export function buildViews(c) {
   const recvList = h("div", { id: "recvList" });
   const recvMining = h("div", { id: "recvMining" });
   let qrFor = "";
+  const recvPending = h("div", { class: "pending-incoming", hidden: true, id: "recvPending", role: "status" });
+  const recvWatch = h("small", { id: "recvWatch", class: "muted" });
   const receive = view("receive",
     h("div", { class: "card" },
-      h("div", { class: "recv" }, qrBox,
+      recvPending, h("div", { class: "recv" }, qrBox,
         h("div", { class: "stack" },
           h("div", { class: "field" }, h("span", { class: "field-label", text: "Your receiving address" }), recvAddr,
-            h("div", { class: "field-hint", text: "This address has not received anything yet. When it does, the wallet shows a new one: one address per payment keeps your payments apart on the public ledger." })),
+            h("div", { class: "field-hint", text: "The wallet shows a fresh address after each payment. Older addresses still work." }), recvWatch),
           h("div", { class: "field" }, h("label", { for: "recvLabel", text: "Label (kept in this wallet only)" }),
             h("div", { class: "field-row" }, recvLabel, button("Save label", { on: async () => { const a = S().wallet.receive.current; if (!a) return; await api("/api/receive/label", { address: a, label: recvLabel.value }); recvLabel.value = ""; toast("Label saved."); await refreshNow(); } }))),
           h("div", { class: "cluster" }, button("New address", { icon: "plus", id: "newAddrBtn", on: async () => { await api("/api/receive/new", { label: recvLabel.value }); recvLabel.value = ""; await refreshNow(); toast("A new address is ready."); } }))))),
@@ -576,6 +573,10 @@ export function buildViews(c) {
     h("div", { class: "card" }, h("h3", null, icon("mining"), "Mining address"), recvMining));
   receive.update = (s) => {
     if (!need(s)) return;
+    pendingSummary(recvPending, s);
+    const ready = incoming?.wallet === s.wallet.id && ["complete", "partial"].includes(incoming.coverage);
+    put(recvWatch, [ready, incoming?.live], () => [!ready ? "Waiting for a current payment scan." :
+      (incoming.live ? "Live detection on" : "Automatic checks on") + " · All addresses in this wallet. Wait for confirmation before accepting a payment."]);
     const r = s.wallet.receive;
     put(recvAddr, r.current, (a) => (a ? [hashbox(a, "Copy address"), button("Share address card", {icon:"download", on:()=>showCard(c,"",a)})] : [h("p", { class: "muted", text: "The wallet is preparing an address." })]));
     if (r.current && qrFor !== r.current) {
@@ -611,7 +612,7 @@ export function buildViews(c) {
   let histFilter = "all";
   const histSeg = h("div", { class: "seg", role: "group", "aria-label": "Filter" });
   const histBody = h("div", { id: "histBody" });
-  const histPending = h("div", { class: "pending-incoming", id: "histPending", role: "status" });
+  const histPending = h("div", { class: "pending-incoming", hidden: true, id: "histPending", role: "status" });
   const history = view("history", h("div", { class: "card" }, histPending, h("div", { class: "card-head" }, histSeg, h("span", { class: "faint", id: "histCount" })), histBody));
   const FILTERS = [["all", "All", () => true], ["pending", "Not confirmed", (r) => r.observed || ["pending", "replaced", "conflicted", "reorged"].includes(r.state)], ["in", "Received", (r) => r.direction === "in" && r.kind !== "mined"], ["out", "Sent", (r) => r.direction === "out" && r.kind !== "name"], ["mined", "Mining", (r) => r.kind === "mined"], ["name", "Names", (r) => r.kind === "name"]];
   function renderHistSeg() { histSeg.replaceChildren(...FILTERS.map(([k, label]) => h("button", { type: "button", "aria-pressed": histFilter === k ? "true" : "false", text: label, on: { click: () => { histFilter = k; renderHistSeg(); histBody._memo = null; history.update(S()); } } }))); }

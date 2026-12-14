@@ -12,9 +12,9 @@ While the desktop wallet is unlocked, **Overview** and **History** show
 Light DNA check automatically, even when Q-Alert notifications are off.
 One transaction paying several receiving addresses appears once, with
 the amounts added together. Pending incoming payments cannot be spent.
-**Last received** shows the newest confirmed receipt even when the node
-missed it before the first confirmation. Check the amount, height and
-transaction ID in **History**. Use the adjacent controls to copy the
+The panel disappears as soon as there are no current incoming matches.
+A payment missed by the node can still appear in verified history. Check
+the amount, height and transaction ID in **History**. Use the adjacent controls to copy the
 transaction ID, copy its mainnet explorer link or open the explorer.
 
 Open an incoming row to see the transaction ID and outputs in Q-Verify.
@@ -24,6 +24,21 @@ block containing it. The transaction could have been dropped or replaced.
 **Unavailable** and **Partial scan** mean the wallet cannot establish a
 complete pending total. The wallet clears temporary observations on lock
 or wallet switch.
+
+### Live detection on Windows
+
+Open **Receive** to see the connection status. **Live detection on** means
+the wallet listens for public transaction, block and reorganization
+events from the selected node. An event triggers a fresh scan. The wallet
+checks the transaction ID and matches receiving addresses locally. It
+sends no address list to the event stream. **Automatic checks on** means
+the wallet is checking periodically. A slow or offline node can delay
+or miss an early notice in either mode.
+
+Both Standard and Q-Express payments use the same detection path. The
+sender needs time to sign and broadcast. Seeing a pending row early
+does not make it final. Wait for verified confirmations before releasing
+goods, especially if the payment is large or the node is unfamiliar.
 
 ## Q-Pay
 
@@ -74,7 +89,7 @@ unreachable node can delay or miss a pending alert.
 
 After a send the wallet verifies the change against its own signed transactions and the current node. Verified, unreserved change can fund another payment. Neither a payment from another wallet nor a missing parent qualifies. A chain can contain up to eight unconfirmed transactions. If the previous submission is uncertain, check the transaction ID in History before sending again.
 
-Choose **Q-Express** for a higher fee quote on ordinary sends or splits. Compare the fee and total before signing. A changed quote needs another review. The higher rate can improve priority, but only a mined block confirms a payment. See [rates, examples and safety checks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.5/docs/q-express.md).
+Choose **Q-Express** for a higher fee quote on ordinary sends or splits. Compare the fee and total before signing. A changed quote needs another review. The higher rate can improve priority, but only a mined block confirms a payment. See [rates, examples and safety checks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.6/docs/q-express.md).
 
 ## Q-Split
 

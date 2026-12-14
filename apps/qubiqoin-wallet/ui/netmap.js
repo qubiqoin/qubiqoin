@@ -118,7 +118,7 @@ export function neuralMap(opts = {}) {
     // A soft glow behind the centre of the network: the hub, else the middle.
     const focus = hubs[0] ? hubs[0].p : [geo.w / 2, geo.h / 2];
     const glow = g.createRadialGradient(focus[0], focus[1], 0, focus[0], focus[1], geo.w * 0.55);
-    glow.addColorStop(0, C.dark ? "rgba(43,212,164,.16)" : "rgba(0,109,96,.07)"); glow.addColorStop(1, "rgba(0,0,0,0)");
+    glow.addColorStop(0, C.dark ? "rgba(215,218,229,.06)" : "rgba(0,109,96,.07)"); glow.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = glow; g.fillRect(0, 0, geo.w, geo.h);
     g.fillStyle = C.text; g.globalAlpha = C.dark ? 0.42 : 0.36;
     const dot = Math.max(0.78, Math.min(2.4, geo.k * 0.78));
@@ -147,7 +147,7 @@ export function neuralMap(opts = {}) {
       g.fillStyle = grad; g.fill();
       g.lineWidth = 1.2; g.strokeStyle = C.card; g.stroke();
       if (n.r >= 7 || opts.big) {
-        g.fillStyle = C.dark ? "#062922" : "#ffffff"; g.font = "700 " + Math.max(8, Math.round(n.r * 0.95)) + "px " + C.font;
+        g.fillStyle = C.dark ? "#111215" : "#ffffff"; g.font = "700 " + Math.max(8, Math.round(n.r * 0.95)) + "px " + C.font;
         g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(n.k.nodes), n.p[0], n.p[1] + 0.5);
       }
     }

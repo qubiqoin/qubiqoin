@@ -425,7 +425,7 @@ mod tests {
                     // formatter. Both are strings, never remote resources.
                     let clipboard = file == "ui/market-model.mjs"
                         && t[..i].ends_with("export const link = id => \"")
-                        && rest.starts_with("https://qubiqoin.com/echange/#\" + id;");
+                        && rest.starts_with("https://qubiqoin.com/exchange/#\" + id;");
                     assert!(
                         clipboard || rest.starts_with("http://www.w3.org/"),
                         "{file} mentions {rest:?}"
