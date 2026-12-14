@@ -33,7 +33,7 @@ DNA is what QUBIQOIN Network calls a node. A Full DNA on your computer checks th
 
 In Windows and Android History, copying a transaction ID or mainnet explorer link puts it on your clipboard. The explorer opens only on request. Opening it sends a separate transaction or block lookup to the public service. Other apps may have clipboard access. A watched address in the Chrome extension can also trigger a public lookup, even when the desktop wallet is running a local node.
 
-Both Standard and Q-Express payments can involve checks of earlier pending transactions. A remote node can associate those transaction IDs with your connection. Q-Split places all recipients and amounts in the same public transaction. The eye button changes what appears on screen. It has no effect on the public ledger or API requests.
+Windows estimates block position locally from the queue reported by your node. At any fee rate, reusing change can involve checks of earlier pending transactions. A remote node can associate those transaction IDs with your connection. Q-Split places all recipients and amounts in the same public transaction. The eye button changes what appears on screen. It has no effect on the public ledger or API requests.
 
 ## Share a useful support report
 

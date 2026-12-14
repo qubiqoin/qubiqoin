@@ -82,13 +82,14 @@
         </figcaption>
       </figure>
       <figure class="shot">
-        <img src="/s/img/wallet-send-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Send form with recipient checks, payment details, fee options and coin selection.">
+        <img class="only-dark" src="/s/img/wallet-send-128.png" width="1500" height="1080" loading="lazy" decoding="async" alt="Send showing a fee, its share of a payment, change and queue status.">
+        <img class="only-light" src="/s/img/wallet-send-light-128.png" width="1500" height="1080" loading="lazy" decoding="async" alt="Send form with recipient checks, payment details, fee options and coin selection.">
         <figcaption class="t-caption"><b>Send.</b> Pay an address or a Q-ID name. Before you sign, the Transaction Guard checks for the mistakes and tricks that lose coins: a wrong network, an address you never paid, a look-alike of one you know, your whole balance, an unusual fee, and a name that changed hands, is about to expire or is easily confused.</figcaption>
       </figure>
       <figure class="shot">
-        <img class="only-light" src="/s/img/wallet-review-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Review of the recipient, amount, fee, total and signing details before sending.">
-        <img class="only-dark" src="/s/img/wallet-review-dark.webp" width="960" height="645" loading="lazy" decoding="async" alt="Payment details and fee review in the dark theme.">
-        <figcaption class="t-caption"><b>Review before sending.</b> Amount, fee and total; the size in bytes, the coins spent, the signatures to make (two per coin) and the signing time measured on this computer; the fee ceiling and the verdict of the Transaction Guard. Nothing is signed before you press Sign and send.</figcaption>
+        <img class="only-light" src="/s/img/wallet-send-review-light-128.png" width="1500" height="1080" loading="lazy" decoding="async" alt="Review of the recipient, amount, fee, total and signing details before sending.">
+        <img class="only-dark" src="/s/img/wallet-send-review-128.png" width="1500" height="1080" loading="lazy" decoding="async" alt="Payment details and fee review in the dark theme.">
+        <figcaption class="t-caption"><b>Review before sending.</b> Check the recipient, amount, network fee, change and total. The fee limit blocks payments that cost too much. Read the Transaction Guard warnings before you select <b>Sign and send</b>.</figcaption>
       </figure>
       <figure class="shot">
         <img src="/s/img/wallet-signing-light.webp" width="960" height="645" loading="lazy" decoding="async" alt="Signing progress by input and the option to stop signing.">
@@ -407,7 +408,7 @@ sha256sum -c SHA256SUMS
   </section>
   <section class="section" aria-labelledby="payments">
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}Windows 1.2.7 and Android 1.2.6</p>
+      <p class="eyebrow">{{ic:wallet}}Windows 1.2.8 and Android 1.2.6</p>
       <h2 class="t-h2" id="payments">Send again or pay several people at once</h2>
       <p>After a payment, the wallet can reuse eligible change once it checks the previous transaction with your node. Incoming transfers from other people still need confirmation. The incoming panel clears once payments confirm. Open History to check a receipt. On Windows, Receive shows whether the wallet is listening for node events or checking periodically.</p>
     </div>
@@ -415,11 +416,14 @@ sha256sum -c SHA256SUMS
       <article class="glass pad stack">
         <h3 class="t-h3">One list, one fee with Q-Split</h3>
         <p>Enter 2–16 recipients individually or paste a list of up to 1,000 addresses and amounts. Verify every row before signing. The whole batch shares one transaction ID, one fee and one confirmation status. The outputs are public together.</p>
+        <a href="/s/img/wallet-split-128.png"><img src="/s/img/wallet-split-128.png" width="1500" height="1080" loading="lazy" decoding="async" alt="Q-Split showing one fee for two recipients on a private test network."></a>
         <a class="more" href="/docs/wallet-handbook/">Check a batch in the wallet{{ic:arrow}}</a>
       </article>
       <article class="glass pad stack">
-        <h3 class="t-h3">Choose Standard or Q-Express</h3>
-        <p>Q-Express offers a higher fee rate for a chance of earlier inclusion. Compare the exact fee and the amount returned as change. QBQ targets 60 seconds between blocks. No fee guarantees a confirmation time. Standard payments can use eligible change too.</p>
+        <h3 class="t-h3">Check what Priority would cost</h3>
+        <p>Windows starts at <b>Minimum</b>. A 37,244-byte payment at 1,000 qubits per 1,000 bytes costs 0.00037244 QBQ. <b>Priority</b> is available only if the queue suggests an earlier block is possible at up to twice the minimum rate. Compare the extra fee with the estimated improvement.</p>
+        <p>Check the fee as a percentage of the payment. For one input and change at Minimum, sending 5 QBQ costs about 0.00745% of that amount. Sending 0.0004 QBQ at the same rate and size costs 93.11% of the amount. Review the total before signing.</p>
+        <p>Android 1.2.6 offers Standard and Q-Express. No fee guarantees a confirmation time.</p>
         <a class="more" href="{{repo}}/blob/main/docs/q-express.md">Compare fees and change{{ic:arrow}}</a>
       </article>
     </div>
@@ -442,7 +446,7 @@ sha256sum -c SHA256SUMS
   </section>
   <section class="section" aria-labelledby="bitcoin">
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}Windows 1.2.7</p>
+      <p class="eyebrow">{{ic:wallet}}Windows 1.2.8</p>
       <h2 class="t-h2" id="bitcoin">Receive Bitcoin from Exchange</h2>
       <p>Choose <b>Exchange → Add Bitcoin</b> for your Bitcoin mainnet address and QR code. Check the wallet name, network and full address. <b>Never send funds to an address or QR code in a screenshot.</b> QBQ and BTC transfers stay separate. Mainnet swaps are disabled.</p>
       <p>The built-in account displays one fixed address offline. Reusing it links payments. <b>Refresh balance</b> checks once. <b>Enable live balance</b> checks about every 15 seconds while Exchange, Quick Swap or Bitcoin is visible, including the deposit window. Both options share your IP and Bitcoin address with Blockstream.</p>
@@ -694,7 +698,7 @@ sha256sum -c SHA256SUMS
       <details class="glass qa"><summary>The window stays empty, or the wallet opened in my browser</summary><div class="qa-a"><p>The wallet's window needs Microsoft WebView2. Where it is missing, the wallet opens its interface in your default browser instead, on an address of this computer only. It works the same there.</p></div></details>
       <details class="glass qa"><summary>"QUBIQOIN Wallet is already running"</summary><div class="qa-a"><p>Only one wallet may use a data folder at a time, so that two copies never overwrite each other's files. Starting it again brings the running window forward. If the running copy does not answer, wait a moment and try again.</p></div></details>
       <details class="glass qa"><summary>I am mining but my balance stays at 0.00</summary><div class="qa-a"><p>Shares are not coins yet. On mainnet a payout becomes eligible {{spec:payout_interval}} blocks after the first credit of a round, is paid from a queue, and can be spent {{spec:maturity}} blocks after the block that paid it. At the {{spec:target_spacing}}-second target that is about six hours to the first payout and then about an hour and forty minutes until it can be spent. The Mining screen shows each stage with its real figure, and the immature balance on the Overview.</p></div></details>
-      <details class="glass qa"><summary>Sending takes long, or the fee is higher than I expected</summary><div class="qa-a"><p>Every coin spent needs its own two signatures and adds about 37 kB. A wallet that collected many small mining payouts pays for each of them when it spends them. The review shows the size, the number of signatures and the expected signing time before you sign, and Stop always means that nothing is sent.</p></div></details>
+      <details class="glass qa"><summary>Why does my fee or wait time vary?</summary><div class="qa-a"><p>Open <b>How this fee is calculated</b> in Send or Q-Split. Each ordinary input adds about 37 kB and requires two signatures. Combining many mining payouts increases the fee and signing time. Review the exact fee before you sign.</p><p>Windows estimates block position from the transactions waiting at your node. If the next block already has room or the queue data is incomplete, keep <b>Minimum</b>. Any time shown uses recent block intervals. <a href="/docs/visual-guides/send/">See a worked payment</a>.</p></div></details>
       <details class="glass qa"><summary>I forgot my password</summary><div class="qa-a"><p>It cannot be reset, by you or by anyone. Restore the wallet from your recovery phrase and choose a new password.</p></div></details>
       <details class="glass qa"><summary>Linux: the DNA or the miner service stays stopped</summary><div class="qa-a"><p>Read <code>journalctl -u qubiqoind</code> or <code>journalctl -u qubiqoin-miner</code>. Exit status 2 means a refused configuration, and the service is then not restarted in a loop. The miner service exits with status 2 while <code>QUBIQOIN_MINER_ADDRESS</code> in <code>/etc/qubiqoin/miner.env</code> is empty.</p></div></details>
     </div>

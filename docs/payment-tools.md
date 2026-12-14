@@ -35,7 +35,7 @@ sends no address list to the event stream. **Automatic checks on** means
 the wallet is checking periodically. A slow or offline node can delay
 or miss an early notice in either mode.
 
-Both Standard and Q-Express payments use the same detection path. The
+All QBQ fee choices use the same detection path. The
 sender needs time to sign and broadcast. Seeing a pending row early
 does not make it final. Wait for verified confirmations before releasing
 goods, especially if the payment is large or the node is unfamiliar.
@@ -85,11 +85,11 @@ It checks up to 500 listed transactions, fetching at most eight new bodies
 per pass and skipping transactions with more than 512 inputs or outputs. A busy or
 unreachable node can delay or miss a pending alert.
 
-## Reusing change and Q-Express
+## Reusing change and choosing a fee
 
 After a send the wallet verifies the change against its own signed transactions and the current node. Verified, unreserved change can fund another payment. Neither a payment from another wallet nor a missing parent qualifies. A chain can contain up to eight unconfirmed transactions. If the previous submission is uncertain, check the transaction ID in History before sending again.
 
-Choose **Q-Express** for a higher fee quote on ordinary sends or splits. Compare the fee and total before signing. A changed quote needs another review. The higher rate can improve priority, but only a mined block confirms a payment. See [rates, examples and safety checks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.6/docs/q-express.md).
+On Windows 1.2.8, **Minimum** is the default. **Priority** requires a better estimated block position and a fresh check before signing. The estimate in seconds depends on recent blocks. A higher rate cannot guarantee confirmation time. Android 1.2.6 retains its Standard and Q-Express options. Compare [fees and batch savings](https://github.com/qubiqoin/qubiqoin/blob/v1.2.8/docs/q-express.md).
 
 ## Q-Split
 

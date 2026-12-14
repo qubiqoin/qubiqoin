@@ -1,6 +1,6 @@
 # Windows and Android wallet handbook
 
-Windows and Android sign QBQ payments on your device. Read the release notes for [Windows 1.2.7]({{repo}}/blob/main/docs/releases/1.2.7.md) or [Android 1.2.6]({{repo}}/blob/main/docs/releases/1.2.6.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
+Windows and Android sign QBQ payments on your device. Read the release notes for [Windows 1.2.8]({{repo}}/blob/main/docs/releases/1.2.8.md) or [Android 1.2.6]({{repo}}/blob/main/docs/releases/1.2.6.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
 
 ## Install and back up
 
@@ -47,7 +47,7 @@ Check **Paying from** during review, then compare every recipient, amount, fee a
 
 Check which wallet and network are selected. Switch wallets before copying an address or preparing a payment. Wait for the wallet to finish syncing. DNA is what QUBIQOIN Network calls a node. Full mode checks the chain locally. A remote data source gives you a different level of verification.
 
-The selected Android wallet updates automatically while open and unlocked. The incoming panel appears only for pending payments. When the panel disappears, open **History** to check the transaction status. On Windows, **Receive** shows the current detection mode. A live event prompts a local scan. Periodic checks continue if the node has no event stream. Both modes work with Standard and Q-Express payments. QBQ targets 60 seconds between blocks. The actual time to confirmation varies and can span multiple blocks. An incoming payment becomes available after confirmation. A node may miss a transfer, and a pending payment can be replaced or dropped. Mining rewards must mature.
+The selected Android wallet updates automatically while open and unlocked. The incoming panel appears only for pending payments. When the panel disappears, open **History** to check the transaction status. On Windows, **Receive** shows the current detection mode. A live event prompts a local scan. Periodic checks continue if the node has no event stream. Detection works at any fee rate. QBQ targets 60 seconds between blocks. The actual time to confirmation varies and can span multiple blocks. An incoming payment becomes available after confirmation. A node may miss a transfer, and a pending payment can be replaced or dropped. Mining rewards must mature.
 
 Open **History** to check the amount, ID and confirmations. **Copy ID** copies the identifier. On mainnet you can also copy the explorer link. Neither action opens a website. Choose **Explorer** to open [qubiqoin.com]({{com}}/explorer/) in a browser. The site’s API receives the selected transaction ID or the block height for a mining payout. A pending payment may take time to appear.
 
@@ -65,24 +65,30 @@ Paste an address or enter a Q-ID. Check the network and the full resolved addres
 
 Read every warning in the transaction review. Confirm only if you recognise the destination and amount. If broadcasting appears to fail, check History and your node before retrying to avoid paying twice.
 
-## Standard and Q-Express fees
+## Windows payment fees
 
-Standard uses the normal fee estimate. **Q-Express** offers a rate 25–100% higher, capped at 10,000 qubits per 1,000 bytes. If the minimum premium would exceed the cap, Express is unavailable. A higher rate may improve priority. It cannot guarantee a confirmation time.
+**Send** and **Q-Split** start at **Minimum**, the node’s minimum relay rate with a floor of 1,000 qubits per 1,000 bytes. Multiply the signed size in bytes by the rate, divide by 1,000 and round up to a whole qubit. The wallet includes any remainder too small to return as change in the fee. The default 1 QBQ ceiling blocks payments above that fee. Review shows the exact charge.
 
-Suppose you send 5 QBQ from one confirmed 10 QBQ coin. With one payment and one change output, the transaction is 37,244 bytes. These examples assume a standard rate of 1,000 qubits per 1,000 bytes and the minimum Express premium.
+Suppose you send 5 QBQ from one confirmed 10 QBQ coin. One ordinary input, a payment and a change output take 37,244 bytes. Imagine 120 independent 41,000-byte transactions already waiting, all at 1,000 qubits per 1,000 bytes. At that rate the payment would queue behind them. A rate of 1,001 moves it ahead for 38 extra qubits.
 
-| Mode | Fee | Change returned to you |
-| --- | ---: | ---: |
-| Standard | 0.00037244 QBQ | 4.99962756 QBQ |
-| Q-Express | 0.00046555 QBQ | 4.99953445 QBQ |
+| Choice | Qubits per 1,000 bytes | Fee | Change returned to you | Estimated block |
+| --- | ---: | ---: | ---: | --- |
+| Minimum | 1,000 | 0.00037244 QBQ | 4.99962756 QBQ | Second |
+| Priority | 1,001 | 0.00037282 QBQ | 4.99962718 QBQ | Next |
 
-Both modes can reuse your own pending change after the wallet checks the earlier payments with your node. The next payment also needs a fee. A chain can contain up to eight unconfirmed transactions including the new payment. If a parent is missing or the limit is reached, wait for confirmation or use independent confirmed coins. See [Q-Express v1]({{repo}}/blob/main/docs/q-express.md) for the rate calculation and test results.
+Each higher step must improve the estimated block position. **Priority** chooses the lowest rate that reaches the earliest estimated block available within the limits. The rate can reach twice the minimum, capped at 10,000 qubits per 1,000 bytes. The wallet also checks your balance, transaction size and fee ceiling.
+
+If the payment already fits in the next block, keep **Minimum**. A reliable estimate needs a complete queue of at most 500 transactions. Missing entries or uncertain dependencies can disable Priority. Windows estimates seconds from recent block intervals when available. Nodes can see different queues and miners can choose other payments. No fee guarantees a confirmation time.
+
+**Android 1.2.6** retains **Standard** and **Q-Express**. The optional Q-Express rate is 25–100% above the base rate, capped at 10,000 qubits per 1,000 bytes. If the minimum increase exceeds the cap, Q-Express is unavailable. See [fee rules and examples]({{repo}}/blob/main/docs/q-express.md).
+
+Both wallets can reuse eligible change after checking earlier payments with your node. The next payment also needs a fee. A chain can contain up to eight unconfirmed transactions including the new payment. If a parent is missing or the limit is reached, wait for confirmation or use independent confirmed coins.
 
 ## Pay several recipients with Q-Split
 
 1. Open **Q-Split**. Enter 2–16 recipients individually or paste a bulk list of up to 1,000 distinct destinations. Use one `address, amount` pair per line. Android allows up to 32 Q-ID names per batch.
 2. Enter each amount or use **Divide equally** for a shared total in the individual form. Check every resolved address and amount. The network fee is added separately.
-3. Choose Standard or Q-Express and review the final total. One input, 1,000 recipients and change cost 0.00078203 QBQ at the example standard rate. More inputs increase the fee and may require a smaller batch.
+3. Review the fee and final total. One ordinary input, 1,000 recipients and change take 78,203 bytes and cost 0.00078203 QBQ at 1,000 qubits per 1,000 bytes. More inputs increase the fee and may require a smaller batch.
 4. Approve the batch once. Look for one transaction ID in History. Every recipient has a separate output. Anyone can see all outputs together and they confirm in the same block.
 
 ## Request and verify payments

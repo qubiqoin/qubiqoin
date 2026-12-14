@@ -6,7 +6,7 @@ Suppose someone sends you a transaction ID and your balance appears unchanged. O
 
 ## Find a command
 
-Windows 1.2.7 lists 44 commands in the desktop wallet. Search for a word like `pending` or select **Payments** in the category menu. Select a command to fill the input, review it and press Enter. The Developer Center also offers nine examples with **Prepare in Console**. Preparing a command sends no request.
+Windows 1.2.8 lists 44 commands in the desktop wallet. Search for a word like `pending` or select **Payments** in the category menu. Select a command to fill the input, review it and press Enter. The Developer Center also offers nine examples with **Prepare in Console**. Preparing a command sends no request.
 
 | Question | Command |
 | --- | --- |

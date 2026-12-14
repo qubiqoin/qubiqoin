@@ -1,6 +1,6 @@
-# QUBIQOIN Wallet 1.2.7
+# QUBIQOIN Wallet 1.2.8
 
-[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.7) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
+[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.8) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
 
 ## Update an existing wallet
 
@@ -36,9 +36,11 @@ Mainnet synchronization was tested with read-only requests. Payment tests used i
 
 **Available to spend** includes change the wallet can safely identify from its own payments. If a single 10 QBQ coin funds a 5 QBQ payment, the change equals 5 QBQ less the fee. After the node accepts the payment and the wallet checks its signed parents, you can spend the change without waiting for a block. Allow room for each fee. Up to eight unconfirmed transactions can depend on one another. If the node drops a parent or the check fails, wait for a refresh or confirmation.
 
-**Standard** is the default. Choose **Q-Express** to quote a higher fee for priority and review the total. A miner decides when to include the transaction. [Fee examples and relay limits](https://github.com/qubiqoin/qubiqoin/blob/v1.2.7/docs/q-express.md) cover both modes. Use **Q-Split** for up to 1,000 distinct destinations in one public transaction.
+On Windows, **Send** and **Q-Split** start at **Minimum**. A 37,244-byte payment at 1,000 qubits per 1,000 bytes costs **0.00037244 QBQ**. Its cost depends on the transaction size. The wallet shows the fee as a percentage of the payment. For example, sending 0.0004 QBQ with one standard input and change would cost 93.11% of that amount. Review the exact fee and total before signing.
 
-A higher fee cannot guarantee a one-second confirmation. The experimental [pre-signed channel](https://github.com/qubiqoin/qubiqoin/blob/v1.2.7/docs/spec/fast-vouchers.md) requires a deposit confirmed in advance and works with a single merchant. The public wallet does not make a pending receipt spendable.
+If **Priority** is available, check the extra charge and estimated block position. When the queue is empty, keep Minimum. Time estimates use recent block intervals where available. Android 1.2.6 retains Standard and Q-Express. Read the [fee guide](https://github.com/qubiqoin/qubiqoin/blob/v1.2.8/docs/q-express.md) for examples and batch savings. Use **Q-Split** for up to 1,000 distinct destinations in one public transaction.
+
+The experimental [pre-signed channels](https://github.com/qubiqoin/qubiqoin/blob/v1.2.8/docs/spec/fast-vouchers.md) require deposits confirmed in advance. They are available only in private tests. An incoming Mainnet payment remains pending until a block includes it.
 
 On Windows, **Pending incoming** appears only for live matches and clears automatically. **Receive** shows whether the node is delivering live events or the wallet is checking periodically. A transfer can confirm before your node ever reports it as pending. An empty pending list alone tells you nothing about previous receipts. Check the transaction ID, destination, amount and confirmations in **History**. On mainnet, copy the explorer link or open the transaction in your browser. Only opening the link contacts the explorer. Your browser may record the visit and other apps may read the clipboard. The theme switch is at the top right.
 
@@ -76,7 +78,7 @@ The QR contains a Bitcoin payment URI for the displayed address. Check the decod
 - Open **Activity → Mine** to copy a public link or withdraw your interest. Either participant can cancel a match before expiry. If a response is lost, retry the same event while it is valid or check Activity before starting again.
 - Anyone can save public terms, IDs and signatures and link requests by the same ID. The relay retains records for 24 hours after expiry. Never include recovery words or passwords in a message.
 
-A request cannot lock or transfer money. **Do not pay a matching party.** No Mainnet settlement or refund is created by matching. Neither an advertised price nor a match counts as a completed trade. [Verification, privacy and risks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.7/docs/public-market.md).
+A request cannot lock or transfer money. **Do not pay a matching party.** No Mainnet settlement or refund is created by matching. Neither an advertised price nor a match counts as a completed trade. [Verification, privacy and risks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.8/docs/public-market.md).
 
 ## Windows Exchange on test networks
 
