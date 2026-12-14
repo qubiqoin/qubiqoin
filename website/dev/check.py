@@ -46,6 +46,7 @@ Verifies, for both sites:
 import argparse
 import datetime
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -642,8 +643,13 @@ class Checker:
             if "{{recorded:" not in text:
                 self.err(where, "shows no recorded run")
         # the recorded --help texts are what the built programs print today (only where the programs are present)
-        bin_dir = WEBSITE.parent / ".local" / "wt-target" / "release"
+        binaries = os.environ.get("QBQ_DOC_BIN_DIR")
+        bin_dir = pathlib.Path(binaries) if binaries else WEBSITE.parent / ".local" / "wt-target" / "release"
+        if binaries and not bin_dir.is_dir():
+            self.err("QBQ_DOC_BIN_DIR", "directory of release programs does not exist")
         exe = ".exe" if sys.platform.startswith("win") else ""
+        if binaries and any(not (bin_dir / (p + exe)).is_file() for p in self.PROGRAMS):
+            self.err("QBQ_DOC_BIN_DIR", "missing one or more programs for --help verification")
         if all((bin_dir / (p + exe)).is_file() for p in self.PROGRAMS):
             for f in sorted(help_dir.glob("*.txt")):
                 if f.name == "versions.txt":
@@ -657,6 +663,7 @@ class Checker:
                 now = (r.stdout + r.stderr).replace("\r\n", "\n")
                 for p in self.PROGRAMS:
                     now = now.replace(p + ".exe", p)
+                now = re.sub(r"[ \t]+$", "", now, flags=re.M)
                 if now.strip("\n") != f.read_text(encoding="utf-8").strip("\n"):
                     self.err(f"website/data/help/{f.name}", "differs from what the program prints today. Record it again: python website/dev/record.py help")
                 self.counts["help"] = self.counts.get("help", 0) + 1

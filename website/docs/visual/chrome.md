@@ -6,13 +6,15 @@ The extension can sign ordinary QBQ mainnet payments with a local key. It can al
 
 ## Install and verify
 
-1. Open the [Chrome download page]({{org}}/chrome/) and download `qubiqoin-chrome-1.2.6.zip`. Compare its SHA-256 with the published digest. Stop if any character differs.
+1. Open the [Chrome download page]({{org}}/chrome/) and download `qubiqoin-chrome-1.2.9.zip`. Compare its SHA-256 with the published digest. Stop if any character differs.
 2. Extract the verified ZIP into a permanent folder. Open `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the folder containing `manifest.json`.
 3. Review the permissions for local storage and `api.qubiqoin.com`. Pin QUBIQOIN in the Extensions menu. Use the expand button to open the wallet in a full tab.
 
 The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-Chrome 1.2.6 is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the [v1.2.6 source tag]({{repo}}/tree/v1.2.6/integrations/chrome). The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
+The SHA-256 digest for `qubiqoin-chrome-1.2.9.zip` is `784b125ea0adab8efc3f90ac2d1ec0713c05ca3a1b7242658d7607512357fef9`.
+
+Chrome 1.2.9 is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the [v1.2.9 source tag]({{repo}}/tree/v1.2.9/integrations/chrome). The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
 
 ## Create a local wallet
 
@@ -31,10 +33,11 @@ The wallet shows the confirmed balance and up to five recent entries. Rewards ne
 ## Review a payment
 
 1. Select **Send** and enter a verified mainnet address or active Q-ID. Enter the amount in QBQ with a decimal point and up to eight fractional digits.
-2. Choose **Review payment**. Compare the complete address with your recipient over a trusted channel. A Q-ID can move. Chrome checks the destination again before signing.
-3. Check the amount, network fee, total debit and change. For example, sending 1.2 QBQ with a fee of 0.00037244 QBQ debits 1.20037244 QBQ. Change returns to your original address.
-4. Enter the wallet password and select **Sign and send QBQ**. Keep the popup or tab open. Each approval lasts two minutes. A changed quote requires a new review.
-5. Save the transaction ID. **Payment submitted** means the relay accepted the signed transaction. Wait for a block confirmation before sending again.
+2. Choose **Economy**, **Standard** or **Compatible**. The first two rates need space in the queue and upgraded relays and miners. Compatible uses the original rate accepted by older nodes.
+3. Select **Review payment**. Compare the complete address with your recipient over a trusted channel. A Q-ID can move. Chrome checks the destination again before signing.
+4. Check the amount, fee, total debit and change. Sending 1.2 QBQ with one ordinary input and change costs 38 qubits at Economy, 373 at Standard or 37,244 at Compatible. At Economy the total debit is 1.20000038 QBQ. Change returns to your original address.
+5. Enter the wallet password and select **Sign and send QBQ**. Keep the popup or tab open. Each approval lasts two minutes. A changed quote requires a new review.
+6. Save the transaction ID. **Payment submitted** means the relay accepted the signed transaction. Wait for a block confirmation before sending again.
 
 The extension signs both post-quantum signatures locally. The public node supplies spendable outputs, fees, Q-ID targets and confirmations. Chrome checks the transaction against that data without validating the full blockchain. It considers up to eight mature inputs from the first 100 outputs returned by the node. Its maximum fee is 0.01 QBQ. Some fragmented balances need a desktop wallet.
 

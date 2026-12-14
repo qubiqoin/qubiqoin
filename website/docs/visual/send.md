@@ -23,15 +23,21 @@ Read every Transaction Guard message. The guard can flag unusual details, includ
 
 Each input spends a previous output. The wallet must supply the required signatures for every input. Spending several small outputs can take more bytes and more signing work than spending one large output.
 
-Start with automatic selection. Use coin control if you need particular outputs. Open **How this fee is calculated** to check the inputs, size, rate and when the wallet checked the queue. At 1,000 qubits per 1,000 bytes a 37,244-byte payment costs **0.00037244 QBQ**. The default 1 QBQ ceiling is a safety limit. If you see **Fee above your limit**, inspect the selected outputs, size and rate before changing that limit.
+Start with automatic selection. Use coin control if you need particular outputs. Open **How this fee is calculated** on Windows to check the inputs, size, rate and when the wallet checked the queue. The default 1 QBQ ceiling is a safety limit. If you see **Fee above your limit**, inspect the selected outputs, size and rate before changing that limit.
 
-The percentage compares the fee with the amount going to the recipient. Sending 0.0004 QBQ with one standard input and change at this rate costs 0.00037244 QBQ, or **93.11%** of the payment. The total leaving the wallet is 0.00077244 QBQ. For very small payments, review that cost closely.
+The percentage compares the fee with the amount going to the recipient. Suppose you send **0.0004 QBQ** with one ordinary input and change. At 37,244 bytes the fee drops from **93.11%** of the payment with Compatible to **0.095%** with Economy.
 
-1. Start at **Minimum**. **Next block possible** means your payment could already fit at this rate. **Timing unavailable** means the wallet lacks a reliable queue estimate.
-2. If **Priority** is available, compare the extra fee with the estimated change in block position. Use the slider to compare available steps. Windows offers a higher rate only for an earlier estimated block, up to twice the minimum rate.
+| Rate | Fee | Total leaving your wallet |
+| --- | ---: | ---: |
+| Economy | 0.00000038 QBQ | 0.00040038 QBQ |
+| Standard | 0.00000373 QBQ | 0.00040373 QBQ |
+| Compatible | 0.00037244 QBQ | 0.00077244 QBQ |
+
+1. Windows starts at the lowest available rate. On Android, choose the rate under **Network fee**. Economy and Standard need upgraded relays and miners. Compatible uses the original rate. **Next block possible** means your payment could already fit. **Timing unavailable** means Windows lacks a reliable estimate.
+2. If the queue and your payment exceed a block’s transaction space, Windows may offer **Priority**. Compare the extra fee with the estimated improvement in block position. The slider only offers steps that could move your payment into an earlier block.
 3. Check the exact fee and your change in review. A small remainder that cannot be returned as change increases the fee. If the estimate changes and the wallet asks for a new review, check the figures again.
 
-Any estimate in seconds uses recent block intervals. New transactions can arrive and miners decide which payments to include. See [fee limits and examples]({{repo}}/blob/main/docs/q-express.md). For several recipients, **Q-Split** combines up to 1,000 payments in one public transaction. Compare every output and the total fee before signing.
+Any estimate in seconds uses recent block intervals. New transactions can arrive and miners decide which payments to include. See [fee limits and examples]({{doc:wallet-handbook}}). For several recipients, **Q-Split** combines up to 1,000 payments in one public transaction. Compare every output and the total fee before signing.
 
 ## Reconcile a worked payment
 

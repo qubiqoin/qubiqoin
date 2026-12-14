@@ -5,13 +5,13 @@ Usage: qubiqoin-miner [OPTIONS]
 Options:
       --node <NODE>
           Node API URL
-          
+
           [env: QUBIQOIN_NODE=]
           [default: http://127.0.0.1:40334]
 
       --address <ADDRESS>
           Payout address: a QUBIQOIN address (qbq1... on mainnet, tqbq1... on testnet, dqbq1... on devnet). Not a Q-ID name
-          
+
           [env: QUBIQOIN_MINER_ADDRESS=]
 
       --address-file <ADDRESS_FILE>
@@ -25,7 +25,7 @@ Options:
           - cpu:    Mine on the CPU only
           - cuda:   Mine on NVIDIA GPUs through CUDA only; never fall back to the CPU
           - opencl: Mine on GPUs through OpenCL only; never fall back to the CPU
-          
+
           [default: auto]
 
       --threads <THREADS>
@@ -33,7 +33,7 @@ Options:
 
       --max-cpu <MAX_CPU>
           Upper bound on CPU usage in percent when mining on the CPU
-          
+
           [default: 100]
 
       --devices <DEVICES>
@@ -53,8 +53,11 @@ Options:
 
       --report-interval <SECONDS>
           Seconds between hashrate reports
-          
+
           [default: 10]
+
+      --no-gpu-telemetry
+          Do not read the temperature, power, fan and clocks of NVIDIA cards. They are read through the driver's NVML, read-only, every report interval, and reported in `telemetry` events; nothing is ever set
 
   -h, --help
           Print help (see a summary with '-h')

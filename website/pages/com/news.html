@@ -9,6 +9,18 @@
     </div>
   </header>
   <section class="section tight journal" aria-label="Project updates">
+    <article class="glass pad stack" id="release-129">
+      <div class="card-head"><time class="t-label" datetime="2026-12-14">14 December 2026</time><span class="pill ok">Windows · Android · Chrome 1.2.9</span></div>
+      <h2 class="t-h2">Lower fees when the queue has room</h2>
+      <p>For a 0.0004 QBQ payment with one ordinary input and change, <b>Economy</b> costs 38 qubits (0.00000038 QBQ). At the original rate, the same 37,244 bytes cost 37,244 qubits. The fee drops from <b>93.11% to 0.095%</b> of this payment.</p>
+      <p>Upgraded nodes offer Economy at 1 qubit per 1,000 bytes while the queue and your payment fit in half a block’s transaction space. Standard costs 10 and stays available up to a full block. Both need upgraded relays and miners. Compatible costs 1,000 and works with older nodes.</p>
+      <p>Choose a rate in Android or Chrome. Windows starts with the lowest available rate and offers Priority only when a full queue points to an earlier estimated block. Check the exact cost before signing. Miners decide when to include a payment.</p>
+      <div class="btn-row">
+        <a class="more" href="{{org}}/download/">Get version 1.2.9{{ic:arrow}}</a>
+        <a class="more" href="{{org}}/docs/wallet-handbook/">Compare the fees{{ic:arrow}}</a>
+        <a class="more" href="{{repo}}/blob/main/docs/releases/1.2.9.md">Release notes{{ic:arrow}}</a>
+      </div>
+    </article>
     <article class="glass pad stack" id="release-128">
       <div class="card-head"><time class="t-label" datetime="2026-12-14">14 December 2026</time><span class="pill ok">Windows 1.2.8</span></div>
       <h2 class="t-h2">See when a higher fee could help</h2>

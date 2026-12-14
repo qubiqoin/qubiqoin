@@ -3,18 +3,20 @@ Buy a name from a sale offer
 Usage: qubiqoin-wallet-cli name accept [OPTIONS] --max-price <MAX_PRICE> <FILE>
 
 Arguments:
-  <FILE>  
+  <FILE>
 
 Options:
-      --max-price <MAX_PRICE>  The most to pay, in QBQ
-      --network <NETWORK>      mainnet, testnet or devnet [env: QUBIQOIN_NETWORK=] [default: mainnet]
-      --target <TARGET>        
-      --wallet <WALLET>        The wallet file (default: wallet.qbq in the user's QUBIQOIN directory for the network) [env: QUBIQOIN_WALLET=]
-      --fee-rate <FEE_RATE>    Fee rate in QBQ per 1000 bytes (default: the node's estimate)
-      --node <NODES>           Node API URL, repeatable (default: the network's API port on this computer)
-      --light                  Verify the node as a light client does even if it is one node on this computer. Several nodes, or a node elsewhere, are always verified so
-      --max-fee <MAX_FEE>      The most the transaction may pay in fees, in QBQ (default: the wallet's ceiling of 1 QBQ)
-      --offline                Do not contact a node (for a signing computer that is never online)
-      --yes                    Do not ask for confirmation
-      --json                   Print the result as JSON
-  -h, --help                   Print help
+      --max-price <MAX_PRICE>        The most to pay, in QBQ
+      --network <NETWORK>            mainnet, testnet or devnet [env: QUBIQOIN_NETWORK=] [default: mainnet]
+      --target <TARGET>
+      --wallet <WALLET>              The wallet file (default: wallet.qbq in the user's QUBIQOIN directory for the network) [env: QUBIQOIN_WALLET=]
+      --fee-rate <FEE_RATE>          Fee rate in QBQ per 1000 bytes (default: the node's estimate)
+      --node <NODES>                 Node API URL, repeatable (default: the network's API port on this computer)
+      --light                        Verify the node as a light client does even if it is one node on this computer. Several nodes, or a node elsewhere, are always verified so
+      --max-fee <MAX_FEE>            The most the transaction may pay in fees, in QBQ (default: the wallet's ceiling of 1 QBQ)
+      --max-fee-rate <MAX_FEE_RATE>  The highest fee rate taken from a node's estimate, in QBQ per 1000 bytes (default 0.00010000, ten times the default relay minimum). An estimate above it stops the command; --fee-rate is your own word and is not bounded by it
+      --offline                      Do not contact a node (for a signing computer that is never online)
+      --json                         Print the result as JSON
+      --yes                          Do not ask for confirmation
+      --overwrite                    Let --out replace a file that exists. Without it a command never writes over a file; the wallet file and its header cache are never written over, with or without it
+  -h, --help                         Print help

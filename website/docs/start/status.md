@@ -2,13 +2,13 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-The [Windows wallet]({{org}}/wallet/) uses Full DNA by default and offers Light DNA. In [version 1.2.8]({{repo}}/blob/main/docs/releases/1.2.8.md), choose **Exchange → Add Bitcoin** to display your Bitcoin address and QR code. The built-in account offers manual checks or optional [live balance updates]({{doc:visual-bitcoin}}) through Blockstream.
+In [version 1.2.9]({{repo}}/blob/main/docs/releases/1.2.9.md), Windows, Android and [Chrome]({{org}}/chrome/) offer **Economy**, **Standard** and **Compatible** for ordinary QBQ payments. A payment with one input and change costs 38, 373 or 37,244 qubits respectively. The two lower rates need upgraded relays and miners. [Compare fees]({{doc:visual-send}}).
 
-[Android 1.2.6]({{org}}/download/#android) (`versionCode` 5) is a standalone QBQ-only app. It includes a wallet selector, a searchable address book and the option to pay from one address. Only the selected wallet syncs. The app signs on the phone. See the [Android release notes]({{repo}}/blob/main/docs/releases/1.2.6.md) and [source at the release tag]({{repo}}/tree/v1.2.6/integrations/android).
+The [Windows wallet]({{org}}/wallet/) uses Full DNA by default and offers Light DNA. Windows offers **Priority** only when a full queue and reliable data indicate a higher fee could improve the estimated block position. Choose **Exchange → Add Bitcoin** to display your Bitcoin address and QR code. The built-in account offers manual checks or optional [live balance updates]({{doc:visual-bitcoin}}) through Blockstream.
 
-Both wallets support Q-Split batches of up to 1,000 QBQ recipients. Windows starts at **Minimum** and offers **Priority** only when a higher fee could improve the estimated block position. Android retains Standard and Q-Express. [Compare payment fees]({{repo}}/blob/main/docs/q-express.md).
+[Android 1.2.9]({{org}}/download/#android) (`versionCode` 6) is a standalone QBQ-only app. It includes a wallet selector, a searchable address book and the option to pay from one address. Only the selected wallet syncs. The app signs on the phone. See the [Android source at the release tag]({{repo}}/tree/v1.2.9/integrations/android).
 
-Eligible change from your own pending QBQ payments can fund another send. Incoming transfers stay separate from the available balance until confirmation. See the [wallet handbook]({{doc:wallet-handbook}}) for the checks and limits.
+Windows and Android support Q-Split batches of up to 1,000 recipients. Eligible change from your own pending QBQ payments can fund another send. Incoming transfers stay separate from the available balance until confirmation. See the [wallet handbook]({{doc:wallet-handbook}}) for the checks and limits.
 
 The public [QBQ/BTC market]({{com}}/exchange/) shows signed requests separately from funded orders and settled fills. Use the desktop or [Chrome wallet]({{org}}/chrome/) for requests. A match moves no funds. Swap settlement is restricted to QBQ devnet and Bitcoin regtest. The project has no independent audit.
 

@@ -12,7 +12,8 @@ uses with the recorded --help text.
     python website/dev/record.py walletd         the wallet daemon: unlock, deposit, confirmations, withdrawal, a mining payout
     python website/dev/record.py all
 
-Binaries: .local/wt-target/release (the committed programs). Network: devnet on loopback, ports
+Set QBQ_DOC_BIN_DIR to record and check a specific release. The default is .local/wt-target/release.
+Network: devnet on loopback, ports
 42700 to 42719. Wallets made here are throwaway test wallets with a fixed test password; a
 recovery phrase is written by the wallet to a file only its owner can read (the only way the
 program offers without a terminal), and that file is deleted before anything else happens. No
@@ -43,7 +44,7 @@ sys.path.insert(0, str(DEV))
 
 import livenet          # noqa: E402
 
-BIN = livenet.BIN
+BIN = pathlib.Path(os.environ.get("QBQ_DOC_BIN_DIR") or livenet.BIN).resolve()
 WORK = livenet.WORK
 EXE = livenet.EXE
 HELP = WEBSITE / "data" / "help"
@@ -149,7 +150,8 @@ def record_help():
         code, text = run(args)
         if code != 0:
             raise SystemExit(f"record: {name} --help ended with status {code}")
-        save(name.replace(" ", "_"), text, HELP)
+        # Strip only the padding left by the CLI formatter at line ends.
+        save(name.replace(" ", "_"), re.sub(r"[ \t]+$", "", text, flags=re.M), HELP)
     code, text = run([program("qubiqoind"), "--version"])
     save("versions", "\n".join(run([program(p), "--version"])[1].strip() for p in ("qubiqoind", "qubiqoin-miner", "qubiqoin-walletd", "qubiqoin-wallet-cli")), HELP)
 

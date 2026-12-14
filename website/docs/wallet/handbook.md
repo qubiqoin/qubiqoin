@@ -1,6 +1,6 @@
 # Windows and Android wallet handbook
 
-Windows and Android sign QBQ payments on your device. Read the release notes for [Windows 1.2.8]({{repo}}/blob/main/docs/releases/1.2.8.md) or [Android 1.2.6]({{repo}}/blob/main/docs/releases/1.2.6.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
+Windows and Android sign QBQ payments on your device. Read the [1.2.9 release notes]({{repo}}/blob/main/docs/releases/1.2.9.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
 
 ## Install and back up
 
@@ -65,22 +65,33 @@ Paste an address or enter a Q-ID. Check the network and the full resolved addres
 
 Read every warning in the transaction review. Confirm only if you recognise the destination and amount. If broadcasting appears to fail, check History and your node before retrying to avoid paying twice.
 
-## Windows payment fees
+## Choose a network fee
 
-**Send** and **Q-Split** start at **Minimum**, the node’s minimum relay rate with a floor of 1,000 qubits per 1,000 bytes. Multiply the signed size in bytes by the rate, divide by 1,000 and round up to a whole qubit. The wallet includes any remainder too small to return as change in the fee. The default 1 QBQ ceiling blocks payments above that fee. Review shows the exact charge.
+In Windows 1.2.9, **Send** and **Q-Split** start at the lowest available rate. On Android and Chrome, choose a rate and check the total. An older node may offer only the original rate, shown as **Minimum** on Windows. If a lower rate becomes unavailable, review the new cost before choosing another.
 
-Suppose you send 5 QBQ from one confirmed 10 QBQ coin. One ordinary input, a payment and a change output take 37,244 bytes. Imagine 120 independent 41,000-byte transactions already waiting, all at 1,000 qubits per 1,000 bytes. At that rate the payment would queue behind them. A rate of 1,001 moves it ahead for 38 extra qubits.
+Suppose you send 5 QBQ from one confirmed 10 QBQ output. One ordinary input, a payment and a change output take 37,244 signed bytes. Multiply the size by the rate, divide by 1,000 and round up to a whole qubit. There are 100,000,000 qubits in one QBQ.
 
-| Choice | Qubits per 1,000 bytes | Fee | Change returned to you | Estimated block |
-| --- | ---: | ---: | ---: | --- |
-| Minimum | 1,000 | 0.00037244 QBQ | 4.99962756 QBQ | Second |
-| Priority | 1,001 | 0.00037282 QBQ | 4.99962718 QBQ | Next |
+| Choice | Qubits per 1,000 bytes | Fee in qubits | Fee in QBQ | Change in QBQ |
+| --- | ---: | ---: | ---: | ---: |
+| Economy | 1 | 38 | 0.00000038 | 4.99999962 |
+| Standard | 10 | 373 | 0.00000373 | 4.99999627 |
+| Compatible | 1,000 | 37,244 | 0.00037244 | 4.99962756 |
 
-Each higher step must improve the estimated block position. **Priority** chooses the lowest rate that reaches the earliest estimated block available within the limits. The rate can reach twice the minimum, capped at 10,000 qubits per 1,000 bytes. The wallet also checks your balance, transaction size and fee ceiling.
+For a smaller payment with the same two outputs, the byte cost is the same. If the recipient gets 0.0004 QBQ, the fee drops from **93.11%** with Compatible to **0.095%** with Economy. More inputs increase the size. A remainder too small to return as change can increase the final fee. Check the exact figures in review. Windows blocks a payment if the fee exceeds your safety limit, initially 1 QBQ.
 
-If the payment already fits in the next block, keep **Minimum**. A reliable estimate needs a complete queue of at most 500 transactions. Missing entries or uncertain dependencies can disable Priority. Windows estimates seconds from recent block intervals when available. Nodes can see different queues and miners can choose other payments. No fee guarantees a confirmation time.
+### When the lower rates are available
 
-**Android 1.2.6** retains **Standard** and **Q-Express**. The optional Q-Express rate is 25–100% above the base rate, capped at 10,000 qubits per 1,000 bytes. If the minimum increase exceeds the cap, Q-Express is unavailable. See [fee rules and examples]({{repo}}/blob/main/docs/q-express.md).
+An upgraded node adds your payment to the size of its queue. It counts four extra bytes per transaction, including yours, when checking available block space. Those four bytes do not increase the fee. Economy is available up to half the block space reserved for transactions. Standard remains available up to the full amount. Beyond that, the minimum is the Compatible rate.
+
+**Economy and Standard require upgraded relays and miners.** Older nodes may decline to forward these payments. Compatible uses the original rate and can reach older nodes. Check History before retrying a payment. If the node accepted it, a slow confirmation can still mean the payment is pending.
+
+### When Priority can help on Windows
+
+Once the queue and payment exceed a block’s transaction space, **Priority** is available only if a higher rate could move the payment into an earlier estimated block. For example, behind 120 independent transactions of 41,000 bytes each paying the Compatible rate, the 37,244-byte payment above could move from the second block to the next at 1,001 qubits per 1,000 bytes. The extra cost is 38 qubits.
+
+Windows needs a complete queue of at most 500 transactions for this estimate. Uncertain dependencies can disable Priority. Any time estimate uses recent block intervals. Nodes can see different queues, and miners choose what to include. No rate guarantees a confirmation time.
+
+## Spend eligible change
 
 Both wallets can reuse eligible change after checking earlier payments with your node. The next payment also needs a fee. A chain can contain up to eight unconfirmed transactions including the new payment. If a parent is missing or the limit is reached, wait for confirmation or use independent confirmed coins.
 
@@ -88,7 +99,7 @@ Both wallets can reuse eligible change after checking earlier payments with your
 
 1. Open **Q-Split**. Enter 2–16 recipients individually or paste a bulk list of up to 1,000 distinct destinations. Use one `address, amount` pair per line. Android allows up to 32 Q-ID names per batch.
 2. Enter each amount or use **Divide equally** for a shared total in the individual form. Check every resolved address and amount. The network fee is added separately.
-3. Review the fee and final total. One ordinary input, 1,000 recipients and change take 78,203 bytes and cost 0.00078203 QBQ at 1,000 qubits per 1,000 bytes. More inputs increase the fee and may require a smaller batch.
+3. Review the fee and final total. One ordinary input, 1,000 recipients and change take 78,203 bytes. The batch costs 79 qubits at Economy, 783 at Standard or 78,203 at Compatible. More inputs increase the fee and may require a smaller batch.
 4. Approve the batch once. Look for one transaction ID in History. Every recipient has a separate output. Anyone can see all outputs together and they confirm in the same block.
 
 ## Request and verify payments

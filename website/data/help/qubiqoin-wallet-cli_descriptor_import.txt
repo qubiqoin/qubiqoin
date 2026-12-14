@@ -3,7 +3,7 @@ Add a contract to the wallet
 Usage: qubiqoin-wallet-cli descriptor import [OPTIONS] <DESCRIPTOR>
 
 Arguments:
-  <DESCRIPTOR>  
+  <DESCRIPTOR>
 
 Options:
       --label <LABEL>          [default: ""]
@@ -15,4 +15,5 @@ Options:
       --light                  Verify the node as a light client does even if it is one node on this computer. Several nodes, or a node elsewhere, are always verified so
       --offline                Do not contact a node (for a signing computer that is never online)
       --json                   Print the result as JSON
+      --overwrite              Let --out replace a file that exists. Without it a command never writes over a file; the wallet file and its header cache are never written over, with or without it
   -h, --help                   Print help

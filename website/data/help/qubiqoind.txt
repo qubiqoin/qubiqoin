@@ -1,17 +1,21 @@
 QUBIQOIN full node (DNA): validates and stores the chain, relays blocks, transactions and shares, and serves the REST and JSON-RPC API.
 
-Usage: qubiqoind [OPTIONS]
+Usage: qubiqoind [OPTIONS] [COMMAND]
+
+Commands:
+  self-update  Check for a release signed by the project's release key and install it: replace this program (and qubiqoin-miner next to it), restart the services and check that the node answers, or put the previous programs back. What qubiqoin-update.timer runs
+  help         Print this message or the help of the given subcommand(s)
 
 Options:
       --network <NETWORK>
           mainnet, testnet or devnet
-          
+
           [env: QUBIQOIN_NETWORK=]
           [default: mainnet]
 
       --data-dir <DATA_DIR>
           Data directory (default: the user's QUBIQOIN directory, per network)
-          
+
           [env: QUBIQOIN_DATA_DIR=]
 
       --listen <LISTEN>
@@ -28,12 +32,12 @@ Options:
 
       --mode <MODE>
           What to keep: full (every block), archive (every block and the address indexes), pruned (recent blocks only)
-          
+
           [default: full]
 
       --prune-keep <PRUNE_KEEP>
           Blocks a pruned node keeps
-          
+
           [default: 10080]
 
       --relay
@@ -50,7 +54,7 @@ Options:
 
       --log-level <LOG_LEVEL>
           error, warn, info, debug or trace
-          
+
           [env: QUBIQOIN_LOG_LEVEL=]
           [default: info]
 
@@ -59,13 +63,62 @@ Options:
 
       --api-host <API_HOSTS>
           Host names the API also answers to when a reverse proxy on this computer passes no X-Real-IP (better: let the proxy set X-Real-IP to the client's address)
-          
+
           [env: QUBIQOIN_API_HOSTS=]
 
       --api-origin <API_ORIGINS>
           Web origins whose pages may send POST requests to the API, such as https://explorer.example.org. None by default
-          
+
           [env: QUBIQOIN_API_ORIGINS=]
+
+      --public-api
+          Serve the public API only, for a node behind a public reverse proxy: no mining template and no work submission, no list of peers (counts only), nothing about this computer. Turns routes off; opens and binds nothing
+
+      --trusted-proxy <TRUSTED_PROXIES>
+          Address of a reverse proxy on another machine whose X-Real-IP header names the client, repeatable. A proxy on this computer is always trusted; from anyone else the header is ignored
+
+          [env: QUBIQOIN_TRUSTED_PROXIES=]
+
+      --geo-db <GEO_DB>
+          A file of address ranges by country (first,last,country per line) for the network map. With it the map shows the country of a node and the centre of that country, never anything finer. Without it the map has no geography
+
+          [env: QUBIQOIN_GEO_DB=]
+
+      --geo-attribution <GEO_ATTRIBUTION>
+          The credit the source of the --geo-db file asks for; shown with the network map
+
+          [env: QUBIQOIN_GEO_ATTRIBUTION=]
+
+      --auto-update <AUTO_UPDATE>
+          Automatic update: install (check, download, verify, install and restart), notify (check and log only) or off. Only releases signed by the project's release key are accepted. A node that cannot write its own program's folder (a Linux package) leaves installing to qubiqoin-update.timer
+
+          Possible values:
+          - install: Check, download, verify, install and restart. The default
+          - notify:  Check and say so in the log; install nothing
+          - off:     Do not check
+
+          [env: QUBIQOIN_AUTO_UPDATE=]
+          [default: install]
+
+      --update-interval <UPDATE_INTERVAL>
+          Minutes between checks for an update, at least 15 (plus up to 5 at random), or off
+
+          [env: QUBIQOIN_UPDATE_INTERVAL=]
+          [default: 15]
+
+      --update-first
+          Take every staged rollout at its first step, before most other nodes: for the project's own nodes. A halted release stays halted
+
+          [env: QUBIQOIN_UPDATE_FIRST=]
+
+      --max-mempool <MAX_MEMPOOL>
+          MiB of unconfirmed transactions the node keeps (64 to 16384); when it is full the lowest fee rate is dropped first
+
+          [env: QUBIQOIN_MAX_MEMPOOL=]
+          [default: 1024]
+
+      --legacy-fees
+          Disable adaptive relay pricing and require the legacy minimum for all payments
 
   -h, --help
           Print help (see a summary with '-h')

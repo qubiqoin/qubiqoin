@@ -16,7 +16,7 @@
   <article class="prose">
     <section aria-labelledby="android">
       <h2 id="android" tabindex="-1">Android wallet privacy policy</h2>
-      <p>Updated 14 December 2026 for QUBIQOIN Mobile 1.2.6, package <code>org.qubiqoin.mobile</code>. The QUBIQOIN project provides this standalone, non-custodial QBQ wallet. You control the keys. The app requires no online account and includes no chat, trading or merchant service.</p>
+      <p>Updated 14 December 2026 for QUBIQOIN Mobile 1.2.9, package <code>org.qubiqoin.mobile</code>. The QUBIQOIN project provides this standalone, non-custodial QBQ wallet. You control the keys. The app requires no online account and includes no chat, trading or merchant service.</p>
 
       <h3>What stays on the phone</h3>
       <p>The device creates your keys and signs payments locally. The app keeps each encrypted wallet, verified headers, history, settings and saved requests in private app storage. Android app backup is disabled. The app does not send recovery words, wallet passwords or private keys to a node.</p>
@@ -27,7 +27,7 @@
       <h3>What a node can see</h3>
       <p>The default mainnet node is <code>api.qubiqoin.com</code>. You can choose another node in Settings. The release app uses HTTPS for node connections. There is no advertising SDK or third-party analytics service in the app. To update the wallet, verify payments and estimate fees, the app requests headers, filters, selected blocks and transaction data. It matches receiving addresses locally. A node can associate your IP address and request times with requested blocks, transaction IDs, outputs and Q-ID lookups.</p>
       <p>When you approve a payment the app sends the signed transaction to your node for relay. It reveals the inputs, recipients, amounts and any change output. <b>Auto</b> can link several of your addresses in one public payment. Choosing a single funding address limits the inputs to that address. Neither option makes a payment private. Network participants can retain a broadcast transaction even if it never confirms. Confirmed payments form a <a href="#chain">permanent public record</a>.</p>
-      <p>Before offering change from your own pending payments, the wallet may request the earlier transactions and their spending records from the node. This can link several transaction IDs to your connection. Standard and Q-Express payments use the same checks. All recipients of a Q-Split batch appear in one public transaction.</p>
+      <p>Before offering change from your own pending payments, the wallet may request the earlier transactions and their spending records from the node. This can link several transaction IDs to your connection. Economy, Standard and Compatible payments use the same checks. All recipients of a Q-Split batch appear in one public transaction.</p>
       <p>The Network globe requests DNA statistics from the project API, even if you use a different wallet node. Its country estimates describe observed nodes. The app does not request your device location. The API sees the connecting IP, which can suggest an approximate location.</p>
 
       <h3>Camera, sharing and alerts</h3>

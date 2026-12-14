@@ -4,8 +4,8 @@
     <h1 class="t-h1">Send and receive QBQ in Chrome</h1>
     <p class="t-lead">Create an independent wallet in Chrome. Review and sign QBQ payments locally, or open Exchange to find public QBQ/BTC requests. The desktop app can stay closed.</p>
     <div class="btn-row">
-      <a class="btn btn-primary" href="{{repo}}/releases/download/v1.2.6/qubiqoin-chrome-1.2.6.zip">{{ic:download}}Download Chrome 1.2.6 ZIP</a>
-      <a class="btn" href="{{repo}}/releases/tag/v1.2.6">{{ic:external}}Release 1.2.6 on GitHub</a>
+      <a class="btn btn-primary" href="{{repo}}/releases/download/v1.2.9/qubiqoin-chrome-1.2.9.zip">{{ic:download}}Download Chrome 1.2.9 ZIP</a>
+      <a class="btn" href="{{repo}}/releases/tag/v1.2.9">{{ic:external}}Release 1.2.9 on GitHub</a>
       <a class="btn" href="/docs/visual-guides/chrome/">{{ic:book}}Wallet guide</a>
     </div>
   </header>
@@ -13,10 +13,10 @@
     <article class="glass pad stack">
       <h2 class="t-h3">Install the Chrome wallet</h2>
       <p>This release installs manually. The ZIP is separate from the signed desktop installer. It has no Chrome Web Store listing or automatic updates.</p>
-      <p class="t-label">Chrome 1.2.6 ZIP · SHA-256</p>
-      <pre class="code-block wrap"><code>07824e23ec5af079be610a27a5386f176d3471d1041c6bdf478c9055f143e78e</code></pre>
+      <p class="t-label">Chrome 1.2.9 ZIP · SHA-256</p>
+      <pre class="code-block wrap"><code>784b125ea0adab8efc3f90ac2d1ec0713c05ca3a1b7242658d7607512357fef9</code></pre>
       <ol class="install-steps">
-        <li>Download <code>qubiqoin-chrome-1.2.6.zip</code>. Follow the <a href="/download/#verify-h">checksum instructions</a> and stop if any character differs. Extract the verified archive into a permanent folder.</li>
+        <li>Download <code>qubiqoin-chrome-1.2.9.zip</code>. Follow the <a href="/download/#verify-h">checksum instructions</a> and stop if any character differs. Extract the verified archive into a permanent folder.</li>
         <li>Open <code>chrome://extensions</code>, enable <b>Developer mode</b> and select <b>Load unpacked</b>.</li>
         <li>Select the folder containing <code>manifest.json</code>. Review the local storage and public API permissions. Pin QUBIQOIN in the Extensions menu.</li>
         <li>Choose <b>Create wallet</b>. Write down all 24 word-number pairs in order, complete the backup check and choose a unique password. Keep the paper offline. Anyone with a copy can spend the QBQ.</li>
@@ -28,7 +28,7 @@
     <p>Open <b>Exchange</b> in the popup or expand it into a tab. Choose <b>Buy QBQ</b> to see sellers or <b>Sell QBQ</b> to see buyers. Paste a request ID or link from the <a href="{{com}}/exchange/">public market</a> to review a specific request.</p>
     <figure class="shot">
       <a href="/s/img/chrome-exchange-tab.png"><img src="/s/img/chrome-exchange-tab.png" width="2480" height="1880" loading="lazy" decoding="async" alt="Open the Chrome Exchange tab at full size, showing Quick Swap with separate totals for funded orders and open requests."></a>
-      <figcaption class="t-caption">Mainnet snapshot from Chrome 1.2.6. The Buy QBQ view shows requests to sell. Prices and availability can change. <a href="/s/img/chrome-exchange-popup.png">View the popup</a>.</figcaption>
+      <figcaption class="t-caption">Mainnet snapshot in Chrome. The Buy QBQ view shows requests to sell. Prices and availability can change. <a href="/s/img/chrome-exchange-popup.png">View the popup</a>.</figcaption>
     </figure>
     <p>In <b>Quick Swap</b>, choose QBQ or BTC and enter how much you want to pay or receive. See funded orders separately from open requests. The planner suggests whole requests as you type, including combinations of up to three. It flags a larger request when none fits exactly.</p>
     <p>Choose <b>Review match</b> for each request separately. Verify the amounts, public maker ID and expiry before signing. The public record can link your activity. A match records interest only. It cannot prove funds, lock coins or settle a trade. Never pay someone directly because of a match.</p>
@@ -40,6 +40,8 @@
     <p><b>Watch only</b> lets you check a public address or Q-ID without storing keys. If the destination changes, the original address stays pinned. Choose <b>Open my wallet</b> to return to your local funds.</p>
     <p><b>Link</b> opens a separate read-only tab for the desktop wallet. Generate the code in the desktop Chrome screen and use it within 90 seconds. Lock the desktop wallet or revoke access to end the 15-minute session early.</p>
     <h2>Before you send</h2>
+    <p>Choose a fee for your payment. For 37,244 signed bytes, <b>Economy</b> costs 38 qubits and <b>Standard</b> costs 373. Both require space in the queue and upgraded relays and miners. <b>Compatible</b> costs 37,244 qubits for the same payment and works with older nodes. Review the total before signing. <a href="/docs/wallet-handbook/">Compare rates and limits</a>.</p>
+    <p><a href="/s/img/chrome-fees.png">See the rate selector</a> · <a href="/s/img/chrome-economy.png">Check the example payment</a>. These test screens use an example address. Always confirm the full address with your recipient.</p>
     <p>The extension checks each signature locally and sends the signed transaction to the public QBQ node. That node sees your IP address, address lookups, Q-ID requests and submitted transactions. It supplies balances and confirmations. Chrome does not verify the full chain. If a relay reply is missing, check the transaction ID before trying again.</p>
     <p>Chrome supports ordinary QBQ payments. Use the desktop app for Bitcoin. Swap settlement remains restricted to QBQ devnet and Bitcoin regtest. Never send real funds to a test contract.</p>
     <h2>Restore, update or remove</h2>

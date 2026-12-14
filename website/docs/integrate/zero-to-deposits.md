@@ -105,7 +105,7 @@ What follows for an integration:
 - **Do not time out a send after a few seconds.** Plan for seconds per input on one core; the daemon signs the inputs of one transaction in parallel.
 - **A send does not block reads.** Balance and list queries are answered while a send is being signed.
 - **Coins are reserved while a send is signed**, so a second send picks other coins. If a send fails, its coins are free again and nothing was sent.
-- **Fees are per input.** About 0.00037 QBQ per single-signer input at the minimum relay rate. Many outputs in one transaction (`sendmany`) cost almost nothing extra; many small inputs cost a lot. Consolidate when fees are low.
+- **Fees depend on signed size.** Each ordinary input adds about 37 kB and each PAY output adds 41 bytes. The original rate of 1,000 qubits per 1,000 bytes remains available. Upgraded relays and miners can accept lower rates for eligible payments. Check the rate used by your integration and the final fee before signing a batch. See [mempool and relay policy]({{doc:spec-mempool}}).
 - **Track a withdrawal with `gettransaction`** until it has your confirmation count. A withdrawal is as reversible as a deposit until then.
 - **A Q-ID name is accepted wherever an address is.** The answer then carries the address the name resolved to at that moment. Show it to the customer. A name that is not registered, has expired or is in its grace period is refused.
 

@@ -15,4 +15,5 @@ Options:
       --ttl <TTL>              Seconds the signature stays valid [default: 600]
       --json                   Print the result as JSON
       --out <OUT>              Write the signed message (about 50,000 characters) to this file instead of printing it
+      --overwrite              Let --out replace a file that exists. Without it a command never writes over a file; the wallet file and its header cache are never written over, with or without it
   -h, --help                   Print help

@@ -30,7 +30,7 @@ There is one path. If the owner's keys are lost, nothing else can spend the outp
 | A payment with one input and two outputs | 37,244 |
 | Each additional input | 37,156 |
 
-Fees follow bytes, and the bytes are in the inputs. At the default minimum relay fee of 1,000 qubit per 1,000 bytes, an ordinary payment needs about 37,000 qubit, which is 0.00037 QBQ, before any competition for block space.
+The inputs account for most of the signed bytes. For the 37,244-byte payment above, Economy costs 38 qubits, Standard costs 373 and Compatible costs 37,244. Each fee rounds up to a whole qubit. The two lower rates require upgraded relays and miners with room in the queue. See [how to compare payment fees]({{doc:wallet-handbook}}).
 
 Signing takes about two seconds per input on a desktop processor.
 

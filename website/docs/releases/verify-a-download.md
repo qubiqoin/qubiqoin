@@ -2,7 +2,7 @@
 
 For Windows, Linux and Hive OS packages you download yourself, check the release key, the manifest and the file in that order. The Windows updater performs these checks automatically.
 
-For the [standalone Android APK]({{org}}/download/#android), follow the [Android verification guide]({{repo}}/tree/v1.2.6/integrations/android#verify-and-upgrade). Compare the APK’s SHA-256 checksum and verify the signing certificate before installing. The desktop manifest cannot authenticate the APK.
+For the [standalone Android APK]({{org}}/download/#android), follow the [Android verification guide]({{repo}}/tree/v1.2.9/integrations/android#verify-and-upgrade). Compare the APK’s SHA-256 checksum and verify the signing certificate before installing. The desktop manifest cannot authenticate the APK.
 
 ## Before anything else
 

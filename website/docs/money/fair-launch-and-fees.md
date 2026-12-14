@@ -41,7 +41,11 @@ In Bitcoin the miner of a block writes itself a transaction that pays subsidy an
 
 ## Fees and the minimum
 
-Consensus requires only that a transaction does not create value. How large a fee must be for a DNA to relay a transaction is policy, not consensus: the minimum relay fee and the dust threshold are in the [mempool and relay policy]({{doc:spec-mempool}}). DNA is what QUBIQOIN Network calls a node.
+Each node (DNA) applies its own relay policy before forwarding a transaction. A node can decline to forward a low-fee payment and still accept a valid block that includes it.
+
+Starting in 1.2.9, the node program normally offers two lower rates for ordinary single-owner PAY transactions with up to 1,001 outputs including change. It counts the waiting transactions and the new payment, adding four framing bytes to each. Up to half the available transaction space in a block, the lowest rate is 1 qubit per 1,000 signed bytes. Above half and up to one full block, it is 10. Above one full block, it is 1,000. These rates leave the dust threshold and the rules for replacing a payment in force.
+
+The `--legacy-fees` option retains the original 1,000 rate. Older clients can still read the original rates at the top level of `/v1/fee`. Upgraded clients can also inspect `adaptive` for the current rates and capacity. See the [mempool and relay policy]({{doc:spec-mempool}}) for eligibility and limits.
 
 ## Related
 
