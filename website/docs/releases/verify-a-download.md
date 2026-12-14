@@ -1,12 +1,14 @@
 # Verifying a download by hand
 
-The updater verifies updates. The first copy of the wallet, and any file you fetch yourself, has to be checked by you. There are three checks, in this order: the key, the manifest, the file.
+For Windows, Linux and Hive OS packages you download yourself, check the release key, the manifest and the file in that order. The Windows updater performs these checks automatically.
+
+For the [standalone Android APK]({{org}}/download/#android), follow the [Android verification guide]({{repo}}/tree/android-v1.2.3/integrations/android#verify-and-upgrade). Compare the APK’s SHA-256 checksum and verify the signing certificate before installing. The desktop manifest cannot authenticate the APK.
 
 ## Before anything else
 
 {{#prelaunch}}**No release has been published, and the production release key does not exist yet.** There is nothing to download and nothing to verify today. If someone offers you a "QUBIQOIN wallet" now, it is not from this project. This page describes the procedure so that it is known before the first release.{{/prelaunch}}{{#launched}}The current release is listed on the download page.{{/launched}}
 
-Download only from the [download page]({{org}}/download/) of qubiqoin.org, which lists files only when a signed manifest exists.
+Use the [download page]({{org}}/download/) on qubiqoin.org. Its Windows, Linux and Hive OS packages come from the signed release manifest.
 
 ## Check 1: the key
 

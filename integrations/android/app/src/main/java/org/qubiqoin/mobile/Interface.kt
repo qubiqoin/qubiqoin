@@ -81,9 +81,9 @@ val round=RoundedCornerShape(20.dp)
                     Text("QUBIQOIN",fontSize=18.sp,fontWeight=FontWeight.Black,letterSpacing=(-0.6).sp,color=On)
                 }
                 Spacer(Modifier.weight(1f))
-                if(a.wallet.optBoolean("unlocked")){
-                    if(!a.mainnet)Tag("TEST")
-                    TextButton(onClick={a.lock()}){ Text("Lock") }
+                if(a.wallet.optBoolean("unlocked") || a.unlockedIds.isNotEmpty()){
+                    if(a.network=="devnet")Tag("TEST")
+                    TextButton(onClick={a.lock()}){ Text(if(a.unlockedIds.size>1 || (!a.ready && a.unlockedIds.isNotEmpty()))"Lock all" else "Lock") }
                 }
                 ThemeSwitch(a)
             }
@@ -97,10 +97,17 @@ val round=RoundedCornerShape(20.dp)
             }
             Box(Modifier.weight(1f).widthIn(max=680.dp).align(Alignment.CenterHorizontally).fillMaxWidth()){
                 key(page,a.ready,a.wallet.optBoolean("unlocked"),a.sessionId){
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp,10.dp,18.dp,30.dp),
+                    val scroll=rememberScrollState()
+                    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp,10.dp,18.dp,30.dp),
                         verticalArrangement=Arrangement.spacedBy(14.dp)) {
                         when {
+                            a.profileError->Panel{
+                                Head("Wallet storage unavailable")
+                                Hint("Keep your wallet files and backups. Check available storage and try again.")
+                                Action("Retry"){a.reloadProfiles()}
+                            }
                             !a.wallet.has("exists")->Hint("Opening your local wallet…")
+                            page=="Wallets"->Wallets(a)
                             !a.wallet.optBoolean("unlocked")->Welcome(a)
                             !a.ready->Backup(a)
                             else->{
@@ -110,6 +117,7 @@ val round=RoundedCornerShape(20.dp)
                                     "Pay"->PayHub(a)
                                     "More"->More(a)
                                     "Settings"->Settings(a)
+                                    "Addresses"->Addresses(a,scroll)
                                     "History"->History(a)
                                     "Receive","Q-ID"->Receive(a,page)
                                     "Q-Pay","Q-Verify"->Invoices(a)
@@ -220,4 +228,4 @@ val round=RoundedCornerShape(20.dp)
         }
     }
 }
-fun MainActivity.theme(){dark=!dark;prefs.edit().putBoolean("dark",dark).apply()}
+fun MainActivity.theme(){dark=!dark;devicePrefs.edit().putBoolean("dark",dark).apply()}

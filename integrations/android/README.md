@@ -1,39 +1,80 @@
-# QUBIQOIN Mobile 1.2.2 for Android
+# QUBIQOIN Mobile 1.2.3 for Android
 
-This standalone QBQ light wallet signs on your phone. It opens on mainnet and requires no online account. The four tabs are **Wallet**, **Pay**, **Network** and **More**. The app has no Bitcoin, markets or chat. See [Android privacy](https://qubiqoin.org/privacy/#android) for permissions, network requests and storage.
+This QBQ light wallet signs payments on your phone. It opens on mainnet and requires no online account. You can keep several wallets on one device, choose a receiving address for each and decide which address funds a payment and its fee. The four tabs are **Wallet**, **Pay**, **Network** and **More**. See [Android privacy](https://qubiqoin.org/privacy/#android) for permissions, network requests and storage.
+
+[Download the Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/android-v1.2.3/QUBIQOIN-1.2.3-android.apk) · [Verify and upgrade](#verify-and-upgrade) · [Release notes](../../docs/releases/android-1.2.3.md)
 
 The app runs on Android 9 or newer (API 28+) on `arm64-v8a` and `x86_64`. Kotlin and Jetpack Compose call the [native Rust engine](engine/src/lib.rs) through [NativeWallet.kt](app/src/main/java/org/qubiqoin/mobile/NativeWallet.kt). The software has no independent audit. Never use a real recovery phrase in an emulator or test harness.
+
+| Wallet | My addresses | Wallets | Send from |
+| --- | --- | --- | --- |
+| ![Wallet balance and the active wallet](screenshots/android-home.png) | ![Receiving, invoice and change address filters](screenshots/android-addresses.png) | ![Choose or add a wallet](screenshots/android-wallets.png) | ![Choose the address that will fund a payment](screenshots/android-source.png) |
+
+## Add and switch wallets
+
+1. Tap **Switch** beside the wallet name, or open **More → Wallets**. Choose a wallet to use it. **Active** identifies the wallet whose balance and history you are viewing.
+2. To add another, enter a unique local name and tap **Add wallet**. Choose **Create wallet** for new keys or **Restore wallet** for an existing backup. Check the network before restoring. Use **Rename current wallet** to change only the display name.
+3. Back up each new wallet's 24 recovery tokens separately, in order, including the two-digit suffixes. Keep each phrase offline and record which wallet and network it belongs to. On this phone, the app checks for an existing copy of a wallet before restoring it on the same network. Use **Switch** to open an existing wallet. Finish any incomplete backup from an earlier release first. Copies on other devices still share the same keys and may generate the same invoice addresses. A new receiving address within a wallet uses that wallet's existing backup.
+
+By default, switching locks the wallet you leave. Turn on **Keep wallets unlocked** in **Wallets** to move between up to four unlocked wallets during the current foreground session. Each wallet must first be unlocked individually. **Only the active wallet syncs and checks incoming payments.** Switch back and let it sync before relying on a balance. Each payment still needs its own approval.
+
+Use **Lock all** in the top bar or **Lock all wallets** on the wallet list before handing over the phone. Moving the app into the background locks every wallet and clears the option. Switching discards the previous payment review and cached pending-payment checks. It cannot cancel a transaction already sent to a node.
+
+## My addresses
+
+Open **Wallet → My addresses** or **More → My addresses**. Search by address or label. **Funded** shows addresses with funds available to spend. **Receive**, **Change** and **Invoices** separate the roles of addresses within this wallet.
+
+- **Generate an address.** Tap **New address** here or on **Receive**. The new address becomes the default for receiving. Previous addresses still belong to the wallet.
+- **Choose an existing address.** Open a receiving address and tap **Use for receiving**. Tap **Show receiving QR** on the current default. Check the active wallet, network and full address before sharing a QR code or copying the address.
+- **Label an address.** Open its details, enter an **Address label** and tap **Save label**. Save a blank label to remove it. Labels stay on this phone. Keep secrets out of names and labels.
+
+**Q-Pay** creates a dedicated address for each invoice. The wallet also uses separate **Change** addresses for funds returned after a payment. Neither kind can become the default for ordinary deposits. Both can fund payments once their funds are available. An amount shown as available already includes the eligible portion of pending change.
+
+## Choose which address pays
+
+In **Send** or **Q-Split**, check the active wallet under **Send from**. You can also open a funded entry in **My addresses** and tap **Pay from here**.
+
+| Source | How the wallet funds a payment |
+| --- | --- |
+| **Auto** | Selects spendable coins from the active wallet. One transaction can combine several addresses, publicly linking them. |
+| **Choose address** | Uses only coins at that address for every recipient **and the entire fee**. If the address falls short, reduce the payment, wait for funds or use **Change source** to choose another address or Auto. |
+
+For example, an address holding exactly 1 QBQ cannot fund a 1 QBQ payment plus a fee. Funds at a second address stay untouched when the first address is selected. On the review screen, **Paying from** shows the addresses of the actual inputs. Check those addresses as well as the recipients. The engine checks the exact inputs again before signing and submission. It selects coins locally without sending an address list to the node. A broadcast transaction makes the inputs and outputs public.
 
 ## Payments and History
 
 Choose **Standard** or **Q-Express** and check the exact fee and total. The wallet can reuse its own verified pending change up to the eight-transaction chain limit. If a parent is missing or a quote changes, check the payment before trying again. The recipient must still wait for confirmation. [Q-Express examples and limits](../../docs/q-express.md).
 
-Paste up to 1,000 distinct recipients in **Q-Split**, one `address, amount` per line. Use at most 32 Q-ID names. Review each page before approving the single public transaction. Never paste a recovery phrase. In **History**, copy an ID or a mainnet link, or open the explorer in your browser. Copying uses the device clipboard. Opening the explorer sends the lookup to qubiqoin.com.
+Use **Q-Split** to enter up to 16 recipients individually or turn on **Paste a batch** for up to 1,000 distinct recipients, one `address, amount` per line. Use at most 32 Q-ID names. Review each page before approving the single public transaction. Never paste a recovery phrase. In **History**, copy an ID or a mainnet link, or open the explorer in your browser. Copying uses the device clipboard. Opening the explorer sends the lookup to qubiqoin.com.
 
 The theme control is in the top right. Open **Network** to view the globe and select a country. Counts reflect the reporting node’s observations.
 
-## Verify the Android release
+## Verify and upgrade
 
-[Standalone Android 1.2.2 APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.2/QUBIQOIN-1.2.2-android.apk). The desktop update signature covers separate files. There is no Google Play listing for this release.
+The stable [Android-only release](https://github.com/qubiqoin/qubiqoin/releases/tag/android-v1.2.3) provides the [APK](https://github.com/qubiqoin/qubiqoin/releases/download/android-v1.2.3/QUBIQOIN-1.2.3-android.apk) and [Android-SHA256SUMS](https://github.com/qubiqoin/qubiqoin/releases/download/android-v1.2.3/Android-SHA256SUMS). The desktop update signature covers separate files.
 
 | Identifier | Expected value |
 | --- | --- |
 | Package | `org.qubiqoin.mobile` |
-| APK SHA-256 | `fb97a00266834e43078d4147deea4cd895f424b3681cae2245bf523321e82b77` |
+| Version | `1.2.3` (version code `4`) |
+| APK SHA-256 | `bfbdc2c3fae25ea4beddcd031400cf95ef77fac9fcc9e83bff933b4866bc70a9` |
 | Signing certificate SHA-256 | `0e86279ac55c8b7806df83460cddf1bbc52c9827d6c7888ffeaaa1cc1ce96029` |
 
-Before installing, compare the complete APK digest and verify the signing certificate using the Android SDK build tools. This is the same signing identity as 1.2.0. Stop if either value is missing, incomplete or different. Keep an offline recovery backup before updating.
+Before installing, compare the complete APK digest with the checksum file and the table above. Verify the signing certificate with the Android SDK build tools. Stop if verification fails or either value is missing, incomplete or different.
 
 ```powershell
-Get-FileHash .\QUBIQOIN-1.2.2-android.apk -Algorithm SHA256
-& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs .\QUBIQOIN-1.2.2-android.apk
+Get-FileHash .\QUBIQOIN-1.2.3-android.apk -Algorithm SHA256
+Get-Content .\Android-SHA256SUMS
+& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs .\QUBIQOIN-1.2.3-android.apk
 ```
+
+**Updating an existing phone.** Check your offline backup first. Install the verified APK over the previous standalone release and choose **Update**. Keep the app installed and its storage intact. The existing wallet appears as **Main wallet** with its original network, settings and biometric enrollment. Unlock and sync it before paying. If Android refuses the update or the app reports a missing file, preserve the existing installation and check the package and signing identity before proceeding.
 
 ## What works
 
 | Feature | Behavior and limits |
 | --- | --- |
-| Local wallet | Create one wallet per installation or restore the original 24-token QUBIQOIN phrase. Recovery uses account 0 with no additional seed passphrase. Existing wallets keep their saved network. |
+| Local wallets | Create or restore separate wallets with their own password, settings and biometric enrollment. Recovery uses account 0 with no additional seed passphrase. Each wallet keeps its original network. |
 | QBQ | Generate addresses, receive QBQ, review activity and sign ordinary or multi-recipient Q-Split payments locally. Pending incoming transfers appear separately from spendable funds. |
 | Q-Pay and Q-Verify | Generate a QR payment request with an amount, expiry and optional label. Check a saved request or transaction ID against confirmed outputs retained by this wallet. Scan a QR or paste a request. |
 | Q-ID | Resolve a name against a verified chain, review the destination address and share an address card. PNG export needs Android 10 or newer. Registration and name transfers are outside this build. |
@@ -97,13 +138,13 @@ Use a disposable Android emulator with a supported ABI. From `integrations/andro
 
 ## Storage and transaction checks
 
-The encrypted `mobile.wallet` lives under Android’s private `noBackupFilesDir`. Wallet files use Argon2id with 64 MiB, three passes and parallelism four, followed by XChaCha20-Poly1305. The app disables Android backup and requests secure display protection. Optional biometrics use an Android Keystore key to protect a wrapped copy of the wallet password. Each use requires a fresh biometric check.
+Each encrypted `mobile.wallet` lives under Android’s private `noBackupFilesDir`. The original file remains in place. Additional wallets use separate `wallets/<id>/` directories. The local index holds identifiers, wallet names and the selected wallet. Wallet files use Argon2id with 64 MiB, three passes and parallelism four, followed by XChaCha20-Poly1305. The app disables Android backup and requests secure display protection. Optional biometrics use a separate Android Keystore key for each wallet to protect a wrapped copy of its password. Each use requires a fresh biometric check.
 
-The wallet locks when the activity stops. A lock invalidates outstanding reviews and prevents a stale operation from restoring its session. A payment already handed to a node can still confirm. Clearing app storage or removing the app erases its local wallet and settings. A recovery phrase restores derived keys but cannot recover local labels and unpaid requests.
+Clearing app storage or uninstalling erases **all** local wallets and settings. Each recovery phrase restores the keys for that wallet. Wallet names, address labels, default receiving choices, saved payment requests and biometric setup are local metadata. Recreate them separately after a restore. A phrase alone cannot identify which unused addresses were handed out for invoices.
 
 The native client checks headers, proof of work, compact filters and matched block data. It keeps a verified header file locally. A single node can still withhold data or report a stale chain. Fee estimates are node claims. The app uses a remote light client even when the chosen endpoint is on the emulator host.
 
-Payment reviews are single-use and expire after 120 seconds. Signing requires the same native plan, an unlocked wallet and fresh authorization. The engine rechecks invoice expiry and Q-ID targets, runs the signed transaction through consensus validation, then saves the pending transaction **before** submitting it. An explicit rejection releases the reserved inputs. If the response is lost, the wallet retains the reservation. Check the transaction ID and sync before considering another payment.
+Payment reviews are single-use. They expire after two minutes for up to 16 recipients and after 20 minutes for larger batches. An earlier invoice expiry still applies. Signing requires the same native plan, an unlocked wallet and fresh authorization. The engine rechecks invoice expiry and Q-ID targets, runs the signed transaction through consensus validation, then saves the pending transaction **before** submitting it. An explicit rejection releases the reserved inputs. If the response is lost, the wallet retains the reservation. Check the transaction ID and sync before considering another payment.
 
 Each invoice gets a dedicated receiving address and leaves the ordinary receiving address unchanged. The default recovery gap is 20 consecutive unused addresses. Sync after receiving payments to extend the range. The UI stores recent public requests in local app preferences. The snapshot contains up to 250 recent transactions. The wallet core prunes outputs spent more than 288 blocks ago. A missing receipt in that window is inconclusive. Expiry limits wallet submission and cannot prevent a payment sent separately to the same address.
 
@@ -122,7 +163,7 @@ cargo test --manifest-path .\engine\Cargo.toml --locked
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-The default Rust tests use disposable directories and an in-memory chain. They cover encrypted creation and recovery, locking, backup gating, invoice address isolation and expiry, invalid recipients and uncertain submissions.
+The default Rust tests use disposable directories and an in-memory chain. They cover encrypted creation and recovery, session switching and lock-all behavior, backup checks, invoice isolation and expiry, address-specific funding, reservations, invalid recipients and uncertain submissions.
 
 ### Biometric payment on a disposable Windows-hosted emulator
 
@@ -146,7 +187,7 @@ $engine = '.\integrations\android\engine\Cargo.toml'
 cargo test --manifest-path $engine --locked loopback_devnet_review_sign_and_confirm -- --ignored
 ```
 
-The harness starts a loopback-only devnet node without seeds and a CPU test miner. It checks synchronization, a two-recipient payment, failed password authentication, pending-state persistence, single-use review enforcement and confirmation against the mined outputs.
+The harness starts a loopback-only devnet node without seeds and a CPU test miner. It checks a two-recipient payment, failed authentication, reservations and confirmation. It also verifies the actual input addresses on a payment from an invoice address and a 1,000-recipient Q-Split transaction funded from its pending change. A wallet switch invalidates the earlier review.
 
 The optional read-only mainnet test needs a public HTTPS connection. It creates a new empty wallet, checks headers and filters, reopens the stored wallet and tests payment rejection. It never submits a mainnet transaction. From the repository root run the following.
 

@@ -29,6 +29,8 @@ internal fun MenuMark(title:String) {
         fun frame(x:Int,y:Int,w:Int,h:Int,r:Int=2)=drawRoundRect(ink,at(x,y),Size(w*d,h*d),CornerRadius(r*d),style=pen)
         fun ring(x:Int,y:Int,r:Int)=drawCircle(ink,r*d,at(x,y),style=pen)
         when(title){
+            "Wallets" -> {frame(2,6,20,14,3);edge(4,6,16,2,18,6);frame(14,11,8,5);ring(17,13,1)}
+            "My addresses" -> {frame(4,3,16,18,3);edge(2,8,6,8);edge(2,16,6,16);ring(13,9,2);edge(9,16,11,14,15,14,17,16)}
             "Send" -> {edge(3,12,21,3,14,21,11,14,3,12);edge(11,14,20,4)}
             "Receive" -> {edge(12,2,12,15);edge(6,9,12,15,18,9);edge(3,14,3,20,21,20,21,14)}
             "Q-ID" -> {frame(2,4,20,16,3);ring(8,10,2);edge(5,16,6,14,10,14,11,16);edge(15,10,19,10);edge(15,14,18,14)}

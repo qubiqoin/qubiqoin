@@ -17,7 +17,7 @@ class WalletDeviceTest {
     private fun sample(file:String) {
         compose.waitForIdle()
         compose.runOnIdle {
-            check(a.ready && a.wallet.optString("total")=="0.00000000" && a.phrase.isBlank() && a.page in setOf("Wallet","Pay","More","Q-Pay","Network","Q-Split"))
+            check(a.ready && a.wallet.optString("total")=="0.00000000" && a.phrase.isBlank() && a.page in setOf("Wallet","Pay","More","Q-Pay","Network","Q-Split","Wallets","Addresses","Receive","Send"))
             val root=a.window.decorView
             val picture=android.graphics.Bitmap.createBitmap(root.width,root.height,android.graphics.Bitmap.Config.ARGB_8888)
             root.draw(android.graphics.Canvas(picture))
@@ -107,15 +107,78 @@ class WalletDeviceTest {
             open(page)
             check(a.ready)
         }
+        val primary=a.profile
+        open("Addresses")
+        compose.onNodeWithText("New address").performScrollTo().performClick()
+        waitFor { a.receiving().isNotBlank() && a.receiving()!=first }
+        val next=compose.runOnUiThread {a.receiving()}
+        compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("Savings")
+        compose.onNodeWithText("Save label").performScrollTo().performClick()
+        waitFor { a.addressLabel(next)=="Savings" }
+        compose.runOnIdle { a.notice="";a.saveLabel(first,"Daily spending");a.useReceiving(first);a.notice="" }
+        open("Wallet")
+        open("Addresses")
+        compose.onNodeWithText("Savings").assertExists()
+        sample("addresses")
+        compose.onNodeWithText("Savings").performScrollTo().performClick()
+        sample("label")
+        compose.onNodeWithText("Use for receiving").performScrollTo().performClick()
+        waitFor { a.page=="Receive" && a.receiving()==next }
+        sample("receive")
+        open("Send")
+        compose.onNodeWithText("Choose address").performScrollTo().performClick()
+        compose.onNodeWithText("Auto").performScrollTo()
+        sample("source")
+
+        open("Wallet")
+        compose.onNodeWithText("Switch  ›").performScrollTo().performClick()
+        compose.onNodeWithText("Keep wallets unlocked").assertExists()
+        compose.onNode(isToggleable()).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Travel")
+        compose.onNodeWithText("Add wallet").performScrollTo().performClick()
+        waitFor { a.walletName=="Travel" && !a.ready && !a.wallet.optBoolean("exists") }
+        val second=a.profile
+        val pass2=UUID.randomUUID().toString()+"!Second1"
+        check(!a.linked && a.prefs.getString("invoices."+a.network,"").isNullOrBlank())
+        compose.runOnIdle { a.engine("create",json("password" to pass2,"network" to if(useMainnet)"mainnet" else "devnet")) }
+        waitFor { a.phrase.isNotEmpty() }
+        check(a.wallet.optString("address")!=first)
+        compose.runOnIdle { a.engine("confirmBackup") }
+        waitFor { a.ready && a.phrase.isEmpty() }
+        check(a.addressLabel(first).isEmpty() && a.receiving()!=next && a.unlockedIds.size==2)
+        open("Wallets")
+        compose.onNodeWithText("Main wallet").performScrollTo().performClick()
+        waitFor { a.ready && a.profile.id==primary.id }
+        check(a.receiving()==next && a.addressLabel(next)=="Savings" && a.sourceAddress.isEmpty())
+        check(a.wallet.optString("address")==next)
+        open("Wallets")
+        sample("wallets")
+        compose.runOnIdle {a.switchWallet(second)}
+        waitFor {a.ready && a.profile.id==second.id}
+        open("Wallets")
+        compose.runOnIdle {a.switchWallet(primary)}
+        waitFor {a.ready && a.profile.id==primary.id}
+        open("Wallet")
+        sample("home")
         val scenario=compose.activityRule.scenario
         scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
         scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
-        waitFor{!a.ready}
+        waitFor{!a.ready && a.wallet.has("exists") && a.unlockedIds.isEmpty() && !a.keepOpen}
         check(!a.wallet.optBoolean("unlocked"))
         compose.runOnIdle{a.engine("unlock",json("password" to pass))}
         waitFor{a.ready}
-        assertEquals(first,a.wallet.getString("address"))
+        assertEquals(next,a.wallet.getString("address"))
+        check(a.addressLabel(first)=="Daily spending" && a.receiving()==next)
         if(useMainnet)check(a.lastSync>0L && a.wallet.getLong("height")>0)
+        open("Wallets")
+        compose.runOnIdle{a.switchWallet(second)}
+        waitFor{a.profile.id==second.id && !a.ready && a.wallet.optBoolean("exists")}
+        check(a.unlockedIds.isEmpty())
+        compose.runOnIdle{a.engine("unlock",json("password" to pass))}
+        waitFor{a.notice.isNotBlank()}
+        check(!a.ready)
+        compose.runOnIdle{a.engine("unlock",json("password" to pass2))}
+        waitFor{a.ready}
         compose.runOnIdle{a.lock()}
     }
 }

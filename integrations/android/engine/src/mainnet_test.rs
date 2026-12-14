@@ -123,6 +123,7 @@ fn mainnet_signs_locally_and_rejects_changed_chain_or_offline_node() {
             MAINNET,
             1_000,
             false,
+            "",
             |_| unreachable!(),
         )
     };

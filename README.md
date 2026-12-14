@@ -7,6 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="docs/releases/android-1.2.3.md"><img alt="Android 1.2.3" src="https://img.shields.io/badge/Android-1.2.3-077e78?style=flat-square"></a>
   <a href="docs/releases/1.2.2.md"><img alt="Wallet 1.2.2" src="https://img.shields.io/badge/wallet-1.2.2-077e78?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-096c75?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-0b1222?style=flat-square">
@@ -27,7 +28,7 @@
 
 **Post-quantum money. Built on qubits.**
 
-[Signed downloads](https://qubiqoin.org/download/) · [Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.2/QUBIQOIN-1.2.2-android.apk) · [Verify Android](integrations/android/README.md) · [Chrome](https://qubiqoin.org/chrome/) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Developer Center](https://qubiqoin.org/developers/)
+[Signed downloads](https://qubiqoin.org/download/) · [Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/android-v1.2.3/QUBIQOIN-1.2.3-android.apk) · [Verify Android](integrations/android/README.md) · [Chrome](https://qubiqoin.org/chrome/) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Developer Center](https://qubiqoin.org/developers/)
 
 **QUBIQOIN (QBQ) is a mineable, transparent, post-quantum cryptocurrency with
 its own network, the QUBIQOIN Network.** Every spend must carry two
@@ -42,6 +43,21 @@ ledger is public: amounts and addresses are visible to everyone.
 > [!IMPORTANT]
 > **Status: mainnet launched on 2026-12-05 16:42 UTC.** Genesis block `35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d`, anchored to Bitcoin block 978903 (`00000000000000000000f64a8cb7cd7e138008a84e5fcaa2dfbbe04d28d3526c`). Release [v1.0.0](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.0.0). Release key fingerprint `1de4acaa6d0d2c0021239f66c3c65b699470834459faf6b05b3ed4a7e5040009`, root key fingerprint `ac231b944eeeb45f7aa67b7f74c8b4c94fa7fd97b5f4dde700950d025fc06f94`.
 > QUBIQOIN is **internally reviewed, not independently audited**.
+
+## Android 1.2.3
+
+[Download the signed APK](https://github.com/qubiqoin/qubiqoin/releases/download/android-v1.2.3/QUBIQOIN-1.2.3-android.apk) · [Verify the upgrade](integrations/android/README.md) · [Release notes](docs/releases/android-1.2.3.md) · [Mobile gallery](https://qubiqoin.org/wallet/#android)
+
+Choose **Switch** above your balance to add, restore or rename a wallet. Each wallet has its own keys and backup. Switching normally locks the previous wallet. **Keep wallets unlocked** lets you move between up to four while the app stays open. Only the selected wallet refreshes. Leaving the app locks them all.
+
+Open **My addresses** to label a receiving address or check where your QBQ is available. In **Send** and **Q-Split**, **Choose address** limits the entire payment and fee to a single address. **Auto** can use several addresses. Check **Paying from** before approving.
+
+<p align="center">
+  <img src="integrations/android/screenshots/android-home.png" width="24%" alt="Android home with wallet switcher and My addresses">
+  <img src="integrations/android/screenshots/android-wallets.png" width="24%" alt="Two separate wallets in the foreground">
+  <img src="integrations/android/screenshots/android-addresses.png" width="24%" alt="Wallet address labels and spendable balances">
+  <img src="integrations/android/screenshots/android-source.png" width="24%" alt="Choose a single payment source or use Auto">
+</p>
 
 ## Wallet 1.2.2
 
@@ -58,7 +74,7 @@ One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this
 **Android** is a standalone QBQ light wallet. New wallets use mainnet automatically. Devnet is optional in Settings before creation. You can unlock with a fingerprint or another strong biometric, then authorize a reviewed payment with a separate prompt. Password approval remains available. The phone signs locally and updates while open and unlocked. [Android privacy](https://qubiqoin.org/privacy/#android) · [Recover a Bitcoin address from Android 1.2.0](integrations/android/README.md#recover-a-bitcoin-address-from-android-120).
 
 <p align="center">
-  <img src="integrations/android/screenshots/android-home.png" width="24%" alt="Android light wallet after mainnet sync with an empty account">
+  <img src="integrations/android/screenshots/android-receive.png" width="24%" alt="A selected receiving address on Android">
   <img src="integrations/android/screenshots/android-payments.png" width="24%" alt="Android payment requests and recipient tools">
   <img src="integrations/android/screenshots/android-network.png" width="24%" alt="Android network globe and country breakdown">
   <img src="integrations/android/screenshots/android-more.png" width="24%" alt="Android wallet tools and settings">
@@ -127,6 +143,7 @@ The seller may collect BTC on the first day. The buyer cannot claim QBQ until **
 
 ## Contents
 
+- [Android 1.2.3](#android-123)
 - [Wallet 1.2.2](#wallet-122)
 - [Illustrated guides](#illustrated-guides)
 

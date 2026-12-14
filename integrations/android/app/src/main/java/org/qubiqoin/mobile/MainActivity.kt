@@ -18,8 +18,65 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
-    internal val prefs by lazy { getSharedPreferences("mobile",MODE_PRIVATE) }
-    internal val bio by lazy { Biometrics(this) }
+    internal val devicePrefs by lazy { getSharedPreferences("mobile", MODE_PRIVATE) }
+    internal val profiles by lazy { WalletProfiles(this) }
+    internal var profile by mutableStateOf(WalletProfile("legacy", "Main wallet"))
+        private set
+    internal val prefs get() = profiles.preferences(profile)
+    internal lateinit var bio: Biometrics
+    internal var profileList by mutableStateOf<List<WalletProfile>>(emptyList())
+        private set
+    val walletName get() = profile.name
+    var profileError by mutableStateOf(false)
+        private set
+    var keepOpen by mutableStateOf(false)
+        private set
+    var unlockedIds by mutableStateOf<Set<String>>(emptySet())
+        private set
+    var sourceAddress by mutableStateOf("")
+    var receiveAddress by mutableStateOf("")
+        private set
+    var labelRevision by mutableIntStateOf(0)
+        private set
+
+    private fun addressKey(address: String): String {
+        val hash = java.security.MessageDigest.getInstance("SHA-256").digest(address.toByteArray())
+        return android.util.Base64.encodeToString(hash,android.util.Base64.NO_WRAP)
+    }
+    fun addressLabel(address:String) = prefs.getString("label."+addressKey(address),"").orEmpty()
+    fun saveLabel(address:String, label:String) {
+        if(!ready || wallet.optJSONArray("addresses").objects().none{it.optString("address")==address})return
+        val value=label.trim()
+        if(value.length>40 || value.any{it.isISOControl() || it.category==CharCategory.FORMAT ||
+            it.category==CharCategory.LINE_SEPARATOR || it.category==CharCategory.PARAGRAPH_SEPARATOR}){
+            notice="Use up to 40 characters on one line."
+            return
+        }
+        val key="label."+addressKey(address)
+        val change=prefs.edit()
+        if(value.isEmpty())change.remove(key) else change.putString(key,value)
+        change.apply()
+        labelRevision++
+        notice=if(value.isEmpty())"Address label removed." else "Address label saved on this phone."
+    }
+    private fun receiveRows()=wallet.optJSONArray("addresses").objects().filter{
+        !it.optBoolean("change") && !it.optBoolean("invoice") && it.optString("address").isNotBlank()
+    }
+    fun receiving():String {
+        val wanted=receiveAddress.ifBlank {wallet.optString("address")}
+        return if(wanted.isNotBlank() && receiveRows().any{it.optString("address")==wanted})wanted else ""
+    }
+    private fun restoreReceiving(){
+        val chosen=prefs.getString("receivingKey",null)
+        receiveAddress=if(chosen==null)"" else receiveRows().firstOrNull{
+            addressKey(it.getString("address"))==chosen
+        }?.getString("address").orEmpty()
+    }
+    fun useReceiving(address:String){
+        if(!ready || receiveRows().none{it.optString("address")==address})return
+        receiveAddress=address
+        prefs.edit().putString("receivingKey",addressKey(address)).apply()
+    }
     private val worker=Executors.newSingleThreadExecutor()
     private val chimes by lazy { Chimes(this) }
     @Volatile private var generation=0
@@ -95,14 +152,35 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if(Build.VERSION.SDK_INT>=31)window.setHideOverlayWindows(true)
         enableEdgeToEdge()
-        dark=prefs.getBoolean("dark",true)
-        sounds=prefs.getBoolean("sounds",true)
+        dark=devicePrefs.getBoolean("dark",true)
+        sounds=devicePrefs.getBoolean("sounds",true)
+        bio=Biometrics(this,profile)
+        setContent { Mobile(this) }
+    }
+    private fun loadProfile(next:WalletProfile) {
+        bio.cancel()
+        profile=next
+        bio=Biometrics(this,next)
         alerts=prefs.getBoolean("alerts",false)
         linked=bio.enabled()
         hintDismissed=prefs.getBoolean("biometricHintDismissed",false)
         payBiometric=bio.payments()
         node=prefs.getString("node","").orEmpty().takeIf(::acceptsEndpoint).orEmpty()
-        setContent { Mobile(this) }
+    }
+    private fun storageError(){
+        profileError=true
+        clearSession()
+        wallet=JSONObject()
+        notice="Could not read the wallet list. Keep your files and recovery backups. Do not reinstall."
+    }
+    fun reloadProfiles(){
+        runCatching {
+            profileList=profiles.list()
+            loadProfile(profiles.current() ?: profiles.first())
+            profileError=false
+            wallet=JSONObject()
+            engine("status")
+        }.onFailure {storageError()}
     }
     override fun onStart(){
         super.onStart()
@@ -112,7 +190,7 @@ class MainActivity : ComponentActivity() {
         // Serialize a second wipe before reopening, even if an old operation
         // was in between the dispatch check and its JNI call at onStop.
         worker.submit { NativeWallet.lock() }
-        engine("status")
+        reloadProfiles()
     }
     override fun onStop(){
         if(!isChangingConfigurations && openAt!=0L)beep(2)
@@ -126,7 +204,7 @@ class MainActivity : ComponentActivity() {
         if(sounds)chimes.play(index)
     }
     fun promptUnlock(automatic:Boolean=false) {
-        if(!linked || !foreground || showIntro || bio.prompting || busy.isNotEmpty() ||
+        if(page!="Wallet" || !linked || !foreground || showIntro || bio.prompting || busy.isNotEmpty() ||
             wallet.optBoolean("unlocked") || !wallet.optBoolean("exists"))return
         if(automatic && autoPrompted)return
         autoPrompted=true
@@ -173,18 +251,83 @@ class MainActivity : ComponentActivity() {
             }
         },failure={notice=it})
     }
-    fun lock(){
+    private fun resetView(){
         generation++
         sessionId++
         busy="";phrase="";review=null;scanned="";notice="";lastSync=0L
         polling=false;watchOk=false;networkIssue=false;nextWatch=0L;page="Wallet"
         if(foreground)autoPrompted=true
         bio.cancel()
+        sourceAddress=""
+        receiveAddress=""
+        invoiceExpiry=0L
+    }
+    private fun clearSession(){
+        resetView()
+        keepOpen=false
+        unlockedIds=emptySet()
         NativeWallet.lock()
+    }
+    fun lock(){
+        clearSession()
         wallet=json("exists" to wallet.optBoolean("exists"),"unlocked" to false)
-        if(foreground){beep(2);engine("status")}
+        if(foreground){beep(2);reloadProfiles()}
+    }
+    fun setKeepWallets(value:Boolean){
+        if(!ready || busy.isNotEmpty())return
+        if(value)keepOpen=true
+        else if(unlockedIds.size>1)lock()
+        else keepOpen=false
+    }
+    fun addWallet(name:String){
+        val next=try { profiles.draft(name) }
+        catch(e:IllegalArgumentException){notice=e.message.orEmpty();return}
+        catch(_:Exception){storageError();return}
+        switchWallet(next)
+    }
+    fun renameWallet(name:String){
+        if(!ready || busy.isNotEmpty())return
+        try {
+            profile=profiles.rename(profile,name)
+            profileList=profiles.list()
+            notice="Wallet renamed."
+        }catch(e:IllegalArgumentException){notice=e.message.orEmpty()}
+        catch(_:Exception){storageError()}
+    }
+    internal fun switchWallet(next:WalletProfile){
+        if(!foreground || busy.isNotEmpty() || page!="Wallets" || bio.prompting || review!=null ||
+            (wallet.optBoolean("unlocked") && !ready))return
+        if(next.id==profile.id){ open("Wallet");return }
+        if(keepOpen && unlockedIds.size>=4 && next.id !in unlockedIds){
+            notice="Four wallets are open. Lock all before opening another wallet."
+            return
+        }
+        val retain=keepOpen && !next.missing
+        if(retain)resetView() else clearSession()
+        wallet=JSONObject()
+        autoPrompted=false
+        task("Switching wallets",{
+            NativeWallet.call(this,if(retain)"switch" else "status",JSONObject(),next)
+        }){ response->
+            try {
+                if(response.optBoolean("exists") && !next.missing)profiles.select(next)
+                loadProfile(next)
+                profileList=profiles.list()
+                wallet=response
+                if(ready){
+                    unlockedIds=unlockedIds+next.id
+                    restoreReceiving()
+                    if(currentNode.isNotBlank())engine("sync")
+                }else unlockedIds=unlockedIds-next.id
+            }catch(_:Exception){storageError()}
+        }
     }
     fun open(next:String){
+        if(next=="Wallets"){
+            if(!foreground || busy.isNotEmpty() || review!=null || (wallet.optBoolean("unlocked") && !ready))return
+            profileList=runCatching{profiles.list()}.getOrElse{storageError();return}
+        }
+        if(next !in listOf("Review","Send","Q-Split","Scan"))sourceAddress=""
         if(next!=page)bio.cancel()
         if(next!="Review"){review=null;invoiceExpiry=0L}
         if(next!="Send")scanned=""
@@ -213,10 +356,14 @@ class MainActivity : ComponentActivity() {
     fun task(label:String, work:()->JSONObject, finish:(JSONObject)->Unit) {
         if(busy.isNotEmpty() || !foreground)return
         val epoch=generation
+        val requestProfile=profile
         busy=label;notice=""
         worker.submit {
             if(!foreground || generation!=epoch)return@submit
             val result=runCatching {work()}
+            val offline=if(result.isFailure && label=="Syncing wallet" && generation==epoch && foreground)
+                runCatching {NativeWallet.call(this,"status",JSONObject(),requestProfile)}.getOrNull()
+            else null
             if(generation!=epoch || !foreground){
                 NativeWallet.lock()
                 return@submit
@@ -226,7 +373,15 @@ class MainActivity : ComponentActivity() {
                     busy=""
                     result.onSuccess {runCatching {finish(it)}.onFailure {notice="Unable to read this response."}}
                         .onFailure {
-                            if(label=="Syncing wallet")networkIssue=true
+                            if(label=="Switching wallets" || label=="Opening wallet"){
+                                storageError()
+                                return@runOnUiThread
+                            }
+                            if(label=="Syncing wallet"){
+                                networkIssue=true
+                                watchOk=false
+                                if(offline!=null)wallet=offline
+                            }
                             notice=if(it is IllegalStateException)it.message.orEmpty().take(220)
                                    else "Cannot complete the request. Check the connection and try again."
                         }
@@ -240,14 +395,22 @@ class MainActivity : ComponentActivity() {
             args.put("node",node)
         }
         val prior=wallet
+        val target=profile
         val label=when(op){
+            "status"->"Opening wallet"
             "create","restore"->"Securing your wallet"
             "sync"->"Syncing wallet"
             "review","resolve"->"Verifying chain data"
             "send"->"Signing and checking the payment"
             else->"Working locally"
         }
-        task(label,{NativeWallet.call(this,op,args)}){
+        task(label,{NativeWallet.call(this,op,args,target)}){
+            if(op=="create" || op=="restore" || (op=="status" && it.optBoolean("exists") && !target.missing)){
+                try {
+                    profiles.select(target)
+                    profileList=profiles.list()
+                }catch(_:Exception){storageError();return@task}
+            }
             val words=it.remove("phrase") as? String
             if(words!=null)phrase=words
             wallet=it
@@ -255,16 +418,23 @@ class MainActivity : ComponentActivity() {
                 "create","unlock","restore","confirmBackup"->{
                     if(op=="confirmBackup")phrase=""
                     page="Wallet"
-                    if(ready && currentNode.isNotBlank())engine("sync")
+                    if(ready){
+                        unlockedIds=unlockedIds+target.id
+                        restoreReceiving()
+                        if(currentNode.isNotBlank())engine("sync")
+                    }
                 }
-                "newAddress"->if(alerts)notifyEvent("New receiving address created.")
+                "newAddress"->{
+                    useReceiving(wallet.getString("address"))
+                    if(alerts)notifyEvent("New receiving address created.")
+                }
                 "sync"->{
                     synced(prior,it)
                     nextWatch=0L
                 }
                 "review"->{ review=it;page="Review" }
                 "send"->{
-                    review=null;page="History";beep(3);nextWatch=0L
+                    review=null;sourceAddress="";invoiceExpiry=0L;page="History";beep(3);nextWatch=0L
                     notifyEvent(if(it.optString("submission")=="accepted")"Submitted. Waiting for confirmation." else "Submission uncertain. Check history before retrying.")
                 }
             }
@@ -292,31 +462,38 @@ class MainActivity : ComponentActivity() {
     fun tick(){
         val elapsed=SystemClock.elapsedRealtime()
         if(!foreground || !ready || bio.prompting || busy.isNotEmpty() || polling ||
-            page=="Review" || review!=null || currentNode.isBlank() || elapsed<nextWatch)return
+            page in setOf("Review","Wallets") || review!=null || currentNode.isBlank() || elapsed<nextWatch)return
         val epoch=generation
         val previous=wallet
+        val target=profile
         val endpoint=node
         val fullRefresh=lastSync==0L || elapsed-lastSync>90_000L
         polling=true
         worker.submit {
             if(generation!=epoch || !foreground)return@submit
-            val watch=runCatching {NativeWallet.call(this,"watch",json("node" to endpoint))}
+            val watch=runCatching {NativeWallet.call(this,"watch",json("node" to endpoint),target)}
             val update=if(fullRefresh || watch.getOrNull()?.optBoolean("needsSync")==true){
                 if(generation!=epoch || !foreground)return@submit
-                runCatching {NativeWallet.call(this,"sync",json("node" to endpoint))}
+                runCatching {NativeWallet.call(this,"sync",json("node" to endpoint),target)}
             }else null
+            // The native wallet discards its change allowlist before network I/O.
+            // Refresh every address from that state even when the relay fails.
+            val snapshot=(update?:watch).getOrElse {
+                if(generation!=epoch || !foreground)return@submit
+                runCatching { NativeWallet.call(this,"status",JSONObject(),target) }.getOrNull()
+            }
             runOnUiThread{
                 if(epoch!=generation || !foreground)return@runOnUiThread
                 polling=false
                 nextWatch=SystemClock.elapsedRealtime()+when {
                     watch.isFailure -> 10_000L
-                    page in setOf("Receive","History","Q-Pay","Q-Verify") -> 2_000L
+                    page in setOf("Addresses","Receive","History","Q-Pay","Q-Verify") -> 2_000L
                     else -> 5_000L
                 }
                 if(!ready || endpoint!=node || review!=null || wallet!==previous)return@runOnUiThread
                 watchOk=watch.isSuccess
                 networkIssue=watch.isFailure || update?.isFailure==true
-                val result=update?.getOrNull()?:watch.getOrNull()?:return@runOnUiThread
+                val result=snapshot?:return@runOnUiThread
                 wallet=result
                 if(update?.isSuccess==true)synced(previous,result)
                 val before=previous.incoming().map{it.optString("txid")}.toSet()

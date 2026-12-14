@@ -4,7 +4,13 @@
 
 Before signing, answer three questions. Who will receive the payment? How much leaves your wallet? What happens to the rest of the coins you selected? The review screen gives you the information to check each answer.
 
-## Prepare the recipient and amount
+## Choose a source on Android
+
+Tap **Switch** to check the active wallet. In **Send** or **Q-Split**, **Auto** can combine funds from several addresses in that wallet. Under **Send from**, tap **Choose address** to restrict all inputs to one address. Confirm the actual addresses under **Paying from** before you approve.
+
+For example, an address with 2.50 QBQ available cannot pay 2.50 QBQ plus a fee. The wallet stops even if a second address could cover the fee. Reduce the amount, pick another address or choose **Auto**. Any change returns to a change address in the same wallet.
+
+## Prepare the recipient and amount on Windows
 
 1. In **Overview**, select the wallet that should pay. Confirm its network, sync status and available balance. Each open wallet has its own addresses and spending authority.
 2. Select **Send**. Paste the full receiving address or enter a Q-ID such as `aurora.q`. If you use a name, let the wallet resolve it and read the full destination.

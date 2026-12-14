@@ -10,6 +10,7 @@ import androidx.compose.foundation.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.text.font.FontWeight
 import org.json.JSONObject
@@ -37,7 +38,10 @@ import org.json.JSONObject
             Action("Done"){a.open("Wallet")}
         }
     }else if(!exists&&!create&&!restore){
-        Hero("QUBIQOIN   /   MOBILE","Your keys.\nYour payments.","Post-quantum money. Built on qubits.")
+        if(a.profileList.isNotEmpty()){
+            Title(a.walletName)
+            Action("Back to wallets",false){a.open("Wallets")}
+        } else Hero("QUBIQOIN   /   MOBILE","Your keys.\nYour payments.","Post-quantum money. Built on qubits.")
         Panel {
             Head("A wallet on this device")
             Hint("Start with a new recovery phrase or restore one you own. Keep a handwritten backup before taking payments.")
@@ -55,6 +59,11 @@ import org.json.JSONObject
             Action("Privacy",false){a.browse("https://qubiqoin.org/privacy/#android")}
         }
     }else if(exists){
+        WalletStrip(a)
+        if(a.wallet.optBoolean("missing")){
+            Warn("Wallet file missing. Switch wallets or restore a backup into a new wallet. Keep your existing files.")
+            return
+        }
         Hero("WALLET   /   LOCKED","Welcome back","Your encrypted wallet is stored on this device.")
         Panel{
             if(a.linked)Action("Unlock with biometrics"){a.promptUnlock()}
@@ -66,10 +75,14 @@ import org.json.JSONObject
         }
     }else{
         Title(if(create)"Create a wallet" else "Restore your wallet")
+        Head(a.walletName)
         if(!main)Warn("Test network enabled in Settings. Only test coins can be used here.")
         else Hint("Mainnet · Your phone signs payments locally.")
         Panel{
-            if(restore)Entry("Recovery phrase",phrase,true,lines=3){phrase=it}
+            if(restore){
+                Hint("Use a different backup for each wallet. Use Switch to reopen a wallet already on this phone.")
+                Entry("Recovery phrase",phrase,true,lines=3){phrase=it}
+            }
             Entry("New password",password,true){password=it}
             Entry("Repeat password",repeat,true){repeat=it}
             Hint("Use a unique passphrase with at least 16 characters. There is no password reset.")
@@ -93,6 +106,7 @@ import org.json.JSONObject
     var password by remember{mutableStateOf("")}
     var check by remember{mutableStateOf(false)}
     Title("Back up your wallet")
+    Head(a.walletName)
     Warn("Write the words in order on paper. Anyone with them can spend your coins. Never share them, even with support.")
     if(a.phrase.isBlank()) {
         Panel {
@@ -139,10 +153,18 @@ import org.json.JSONObject
         a.lastSync==0L -> "Saved balance at block $height · Updating…"
         else -> "Verified through block $height"
     }
+    WalletStrip(a)
     Hero("AVAILABLE   /   "+a.network.uppercase(),if(height<0)"— QBQ" else w.optString("available")+" QBQ", freshness)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
         Box(Modifier.weight(1f)){Action("Receive"){a.open("Receive")}}
         Box(Modifier.weight(1f)){Action("Send"){a.open("Send")}}
+    }
+    Row(Modifier.fillMaxWidth().clip(round).background(MaterialTheme.colorScheme.surface)
+        .border(1.dp,Border,round).padding(horizontal=16.dp,vertical=4.dp)){
+        val n=w.optJSONArray("addresses").objects()
+        MenuItem("My addresses",n.size.toString()+" saved · "+n.count{
+            it.optString("available").toBigDecimalOrNull()?.signum()==1
+        }+" funded"){a.open("Addresses")}
     }
     if(w.optString("pendingChange").toBigDecimalOrNull()?.signum()==1)Panel{
         Head("Your change")
@@ -219,6 +241,10 @@ import org.json.JSONObject
 }
 @Composable fun More(a:MainActivity){
     Panel{
+        MenuItem("Wallets",a.walletName+" · Add, rename or switch"){a.open("Wallets")}
+        MenuItem("My addresses","Balances, labels and payment sources"){a.open("Addresses")}
+    }
+    Panel{
         MenuItem("Settings","Biometric security, sounds and appearance"){a.open("Settings")}
         MenuItem("Q-ID","Look up a name or share your card"){a.open("Q-ID")}
         MenuItem("Q-Alert","Incoming, confirmed and address alerts"){a.open("Settings")}
@@ -282,13 +308,13 @@ import org.json.JSONObject
             else{a.alerts=it;a.prefs.edit().putBoolean("alerts",it).apply()}
         }
         SwitchLine("Dark theme",a.dark){a.theme()}
-        SwitchLine("Interface sounds",a.sounds){a.sounds=it;a.prefs.edit().putBoolean("sounds",it).apply();a.beep(1)}
+        SwitchLine("Interface sounds",a.sounds){a.sounds=it;a.devicePrefs.edit().putBoolean("sounds",it).apply();a.beep(1)}
     }
     Panel {
         Head("Advanced")
         Hint(if(a.mainnet)"Mainnet · Devnet is available in Settings before creating a separate test wallet."
              else "Devnet · This test wallet is separate from mainnet.")
-        Hint("QUBIQOIN Mobile · 1.2.2")
+        Hint("QUBIQOIN Mobile · 1.2.3")
         Action("Privacy",false){a.browse("https://qubiqoin.org/privacy/#android")}
     }
 }

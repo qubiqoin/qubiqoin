@@ -44,7 +44,7 @@ Both components sign the exact bytes of the manifest under context strings of th
 
 ## How this site uses it
 
-The download page of qubiqoin.org is generated from the mainnet manifest. The build verifies the manifest's signature with the project's release tool before it reads a single field, and stops if verification fails. With no manifest, the page shows no file, no checksum and no version, and says that no release has been published.
+The [download page]({{org}}/download/) lists Windows, Linux and Hive OS packages from the mainnet manifest. The build verifies the manifest's signature with the project's release tool before it reads a single field and stops if verification fails. Without a manifest, the page omits those packages. The [Android APK]({{org}}/download/#android) has its own signing certificate and SHA-256 checksum.
 
 ## Checking a manifest yourself
 

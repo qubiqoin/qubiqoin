@@ -1,6 +1,6 @@
 # Windows and Android wallet handbook
 
-Windows and Android sign QBQ payments on your device. See [what changed in 1.2.2]({{repo}}/blob/main/docs/releases/1.2.2.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
+Windows and Android sign QBQ payments on your device. Read the release notes for [Windows 1.2.2]({{repo}}/blob/main/docs/releases/1.2.2.md) or [Android 1.2.3]({{repo}}/blob/main/docs/releases/android-1.2.3.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
 
 ## Install and back up
 
@@ -18,15 +18,36 @@ The [native Android wallet]({{org}}/wallet/#android) uses light verification. Bo
 
 ## Android setup and approval
 
-The standalone Android app handles QBQ only. New wallets use mainnet automatically. For testing, choose Devnet in Settings before creating a wallet. Existing wallets keep their network. Keep all 24 recovery tokens offline. Use **Wallet**, **Pay**, **Network** and **More** to navigate. The Network globe scales to the phone screen. Use the upper-right theme control to switch between light and dark.
+The [standalone Android app]({{org}}/download/#android) handles QBQ only. New wallets use mainnet automatically. For testing, choose Devnet in Settings before creating a wallet. Existing wallets keep their network. Use **Wallet**, **Pay**, **Network** and **More** to navigate. Use the upper-right theme control to switch between light and dark.
 
-Under **More → Settings → Biometric security**, enable a supported fingerprint or other strong biometric to unlock. New enrollments also enable **Approve payments**. You can switch this off or enable it for an older enrollment. Check every recipient, amount, fee and total before approving with a fresh biometric prompt or your wallet password. Keep the password available. See [Android privacy]({{org}}/privacy/#android).
+Set up **More → Settings → Biometric security** separately for each wallet. A supported fingerprint or other strong biometric can unlock that wallet. New enrollments also enable **Approve payments**. You can switch this off or enable it for an older enrollment. Each payment needs separate approval after review. Keep the wallet password available as a fallback. See [Android privacy]({{org}}/privacy/#android).
+
+## Switch wallets on Android
+
+1. In **Wallet**, tap **Switch** next to the wallet name. As on Windows, the selector shows which wallet is active. On upgrade, look for your existing wallet under **Main wallet**.
+2. Select a saved wallet, or enter a unique name and tap **Add wallet** to create a wallet or restore a backup. Keep a separate offline copy of all 24 recovery tokens for each wallet. Use **Rename current wallet** to change its name on this phone.
+3. Unlock the selected wallet and let it sync before checking the balance or paying. Only the selected wallet syncs. The app remembers your selection when you reopen it.
+
+Switching normally locks the previous wallet. **Keep wallets unlocked** lets you switch between up to four unlocked wallets while the app stays in the foreground. Use **Lock all** before handing over your phone. Locking or leaving the app clears all unlocked sessions and turns this option off. Your saved wallets remain on the phone.
+
+## Choose an Android address
+
+Open **Wallet → My addresses** or **Receive → Address book**. This list contains the selected wallet’s own addresses. Search by address or label, or filter for funded, receiving, change or invoice addresses. Open a row to check the full address and available balance. **Save label** stores a note only on this phone. Restoring a phrase cannot recover labels or wallet names.
+
+For a deposit, choose **New address** or open a receiving address and tap **Use for receiving**. Check the QR and full address in **Receive**. Keep Q-Pay invoice addresses for their requests. Change addresses hold funds returned to your wallet after payments.
+
+In **Send** or **Q-Split**, choose how to fund the payment under **Send from**.
+
+- **Auto** can combine funds from multiple addresses in the selected wallet. Spending from several addresses links them in the public transaction.
+- **Choose address** limits every input to one address. You can also open a funded address and tap **Pay from here**. That address must cover all recipients plus the fee. If it falls short, reduce the amount, pick another address or explicitly choose **Auto**.
+
+Check **Paying from** during review, then compare every recipient, amount, fee and total before approving. Any change goes to a change address in the same wallet, so the original address may show less than the wallet balance. **Available** already includes eligible pending change.
 
 ## Home and history
 
 Check which wallet and network are selected. Switch wallets before copying an address or preparing a payment. Wait for the wallet to finish syncing. DNA is what QUBIQOIN Network calls a node. Full mode checks the chain locally. A remote data source gives you a different level of verification.
 
-While open and unlocked, the Android wallet updates automatically. Both wallets show the last confirmed payment received separately from pending incoming transfers. An incoming payment becomes available after confirmation. A node may miss a transfer, and a pending payment can be replaced or dropped. Mining rewards must mature.
+The selected Android wallet updates automatically while open and unlocked. Both platforms show the last confirmed payment received separately from pending incoming transfers. An incoming payment becomes available after confirmation. A node may miss a transfer, and a pending payment can be replaced or dropped. Mining rewards must mature.
 
 Open **History** to check the amount, ID and confirmations. **Copy ID** copies the identifier. On mainnet you can also copy the explorer link. Neither action opens a website. Choose **Explorer** to open [qubiqoin.com]({{com}}/explorer/) in a browser. The site’s API receives the selected transaction ID or the block height for a mining payout. A pending payment may take time to appear.
 
@@ -40,7 +61,7 @@ The desktop wallet and the [Q-ID lookup]({{com}}/q-id/) can produce a PNG paymen
 
 ## Send
 
-Paste an address or enter a Q-ID. Check the network and the full resolved address with the recipient through a trusted channel. Review the amount in QBQ and the fee separately. Coin control lets you choose specific spendable outputs. More inputs mean a larger transaction and more signatures.
+Paste an address or enter a Q-ID. Check the network and the full resolved address with the recipient through a trusted channel. Review the amount in QBQ and the fee separately. Windows coin control lets you choose specific spendable outputs. More inputs mean a larger transaction and more signatures.
 
 Read every warning in the transaction review. Confirm only if you recognise the destination and amount. If broadcasting appears to fail, check History and your node before retrying to avoid paying twice.
 

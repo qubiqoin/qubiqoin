@@ -1,7 +1,11 @@
 //! A review is an expiring, single-use reference to an unsigned native plan.
 //! No transaction bytes, signing flags or change outputs come from the UI.
 
-use crate::{Args, Lease, Recipient, Result, wallet::Session};
+use crate::{
+    Args, Lease, Recipient, Result,
+    addresses::{self, Funding},
+    wallet::Session,
+};
 use qubiqoin_client::{
     ClientOptions, Mode, NameLevel, NodeClient, NodeOutcome, NodeSource, NodeSourceOptions,
     SyncStatus, Verification,
@@ -52,6 +56,7 @@ pub(super) struct Review {
     created: Instant,
     ttl: Duration,
     express_rate: Option<u64>,
+    funding: Funding,
     invoice_expires: u64,
     node: String,
     plan: Plan,
@@ -311,9 +316,11 @@ fn review(
     node: &str,
     rate: u64,
     express: bool,
+    source_address: &str,
     resolve_name: impl Fn(&str) -> Result<Hash32>,
 ) -> Result<(Review, Value)> {
     check_recipients(recipients)?;
+    let selected = addresses::selected(wallet, source_address)?;
     let mut names = Vec::new();
     let mut warnings = BTreeSet::new();
     let mut destinations = BTreeSet::new();
@@ -389,7 +396,10 @@ fn review(
         outputs.push((report.commitment, amount));
         rows.push(json!({"address":report.address, "amount":format_qbq(amount), "name":name}));
     }
-    let plan = wallet.plan_payment(&outputs, rate).map_err(|e| match e {
+    let plan = addresses::plan(wallet, selected, &outputs, sent, rate).map_err(|e| match e {
+        WalletError::InsufficientFunds { .. } if selected.is_some() => {
+            "Insufficient available QBQ at the selected address for these payments and their fee. Choose another address or Auto.".to_owned()
+        }
         WalletError::InsufficientFunds { .. } => {
             "Insufficient available QBQ for these payments and their fee.".to_owned()
         }
@@ -400,6 +410,7 @@ fn review(
         _ => "The wallet could not plan this payment.".to_owned(),
     })?;
     let tx = &plan.psqt.tx;
+    let funding = Funding::bind(wallet, selected, &tx.inputs)?;
     if tx.outputs.len() > max_pay_outputs(tx.inputs.len()) {
         return Err("The transaction is too large. Try fewer recipients.".into());
     }
@@ -439,6 +450,8 @@ fn review(
         "sent": format_qbq(sent), "debit": format_qbq(sent + plan.fee),
         "bytes": plan.size, "warnings": warnings,
         "express": express, "feeRate": rate, "usesPendingChange": uses_change,
+        "sourceAddress": funding.source(wallet.network()),
+        "sourceAddresses": funding.sources(wallet.network()),
         "reviewSeconds": ttl.as_secs(),
     });
     Ok((
@@ -453,6 +466,7 @@ fn review(
             created: Instant::now(),
             ttl,
             express_rate: express.then_some(rate),
+            funding,
             invoice_expires: 0,
             plan,
             names,
@@ -483,9 +497,7 @@ fn submit(
     }
     let recheck = |wallet: &mut Wallet, inputs: &[OutPoint]| -> Result<()> {
         check_live(wallet, inputs)?;
-        wallet
-            .check_change_inputs(inputs)
-            .map_err(|_| "A payment input is no longer available. Sync and review again.".into())
+        review.funding.check(wallet, inputs)
     };
     recheck(wallet, &review.plan.psqt.tx.inputs)?;
     lease.check()?;
@@ -559,6 +571,9 @@ pub(super) fn prepare(session: &mut Session, op: &str, args: &Args) -> Result<(N
     let endpoint = if op == "send" {
         let old = session.review.as_ref().ok_or(EXPIRED)?;
         old.check(&args.review_id)?;
+        if !args.source_address.is_empty() && args.source_address != old.funding.source(network) {
+            return Err(EXPIRED.into());
+        }
         session.authenticate(&args.password)?;
         &old.node
     } else {
@@ -571,6 +586,7 @@ pub(super) fn prepare(session: &mut Session, op: &str, args: &Args) -> Result<(N
     if op == "review" {
         check_invoice(args.invoice_expires)?;
         check_recipients(&args.recipients)?;
+        addresses::selected(&session.wallet, &args.source_address)?;
     }
     Ok((network, endpoint.clone()))
 }
@@ -639,11 +655,18 @@ pub(super) fn run(
             } else {
                 fee.six.max(fee.min_relay).max(1_000)
             };
-            let (mut plan, mut result) =
-                review(wallet, &args.recipients, &url, rate, args.express, |name| {
+            let (mut plan, mut result) = review(
+                wallet,
+                &args.recipients,
+                &url,
+                rate,
+                args.express,
+                &args.source_address,
+                |name| {
                     lease.check()?;
                     resolve(&source, name)
-                })?;
+                },
+            )?;
             check_invoice(args.invoice_expires)?;
             plan.invoice_expires = args.invoice_expires;
             result["invoiceExpires"] = json!(args.invoice_expires);
@@ -766,7 +789,7 @@ mod tests {
         };
         let address = Address::new(Network::Devnet, [6; 32]).encode();
         let mut build =
-            |rows: &[Recipient]| review(&mut wallet, rows, "", 1000, false, |_| unreachable!());
+            |rows: &[Recipient]| review(&mut wallet, rows, "", 1000, false, "", |_| unreachable!());
         assert!(build(&[]).is_err());
         assert!(build(&[recipient("not an address".into(), "1")]).is_err());
         assert!(
@@ -839,6 +862,7 @@ mod tests {
                 "",
                 rate,
                 express,
+                "",
                 |_| unreachable!(),
             )
         };
@@ -872,7 +896,7 @@ mod tests {
             amount: "0.01".into(),
         };
         let (mut payment, summary) =
-            review(&mut wallet, &[row], "", 1000, false, |_| Ok([4; 32])).unwrap();
+            review(&mut wallet, &[row], "", 1000, false, "", |_| Ok([4; 32])).unwrap();
         assert_eq!(
             summary["recipients"][0]["address"],
             Address::new(Network::Devnet, [4; 32]).encode()
@@ -946,6 +970,7 @@ mod tests {
             "",
             1_000,
             false,
+            "",
             |_| unreachable!(),
         )
         .unwrap();

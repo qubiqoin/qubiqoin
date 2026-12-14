@@ -2,7 +2,9 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-The stable [1.2.2 wallet]({{org}}/wallet/#payments) is available for Windows and Android. Windows uses Full DNA by default and offers Light DNA. The [standalone Android app]({{repo}}/tree/v1.2.2/integrations/android) handles QBQ only and signs on the phone.
+The stable [Windows wallet]({{org}}/wallet/#payments) remains at **1.2.2**. It uses Full DNA by default and offers Light DNA.
+
+[Android 1.2.3]({{org}}/download/#android) (`versionCode` 4) is a separate QBQ-only release. It adds a wallet selector, a searchable address book and the option to pay from one address. Only the selected wallet syncs. The app signs on the phone. See the [Android release notes]({{repo}}/blob/main/docs/releases/android-1.2.3.md) and [source at the release tag]({{repo}}/tree/android-v1.2.3/integrations/android).
 
 Both wallets support Q-Split batches of up to 1,000 recipients and optional [Q-Express fees]({{repo}}/blob/main/docs/q-express.md). Eligible change from your own pending payments can fund another send. Incoming transfers remain separate from your last confirmed receipt and available balance. See the [wallet handbook]({{doc:wallet-handbook}}) for the checks and limits.
 

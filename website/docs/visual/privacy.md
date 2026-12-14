@@ -15,6 +15,8 @@ DNA is what QUBIQOIN Network calls a node. A Full DNA on your computer checks th
 | Sign in Chrome | The encrypted QBQ wallet stays in your browser profile. The public node sees the addresses queried and signed transactions submitted. |
 | Watch a balance in Chrome | The public API receives the address, recent activity requests and any name you ask it to resolve. Chrome stores the watched address, optional name and sound preference in your browser profile. |
 | Check History through your local Full DNA | Local wallet queries stay on your computer. Direct network peers can still see the node’s IP address and connection times. |
+| Switch wallets on Android | Wallet names can appear while locked. Only the selected wallet syncs. A node can associate separate sessions with the same IP address. |
+| Choose a funding address on Android | The address list and labels stay on the phone. A broadcast payment reveals its inputs. Auto can link several of your addresses in one transaction. |
 | Open a paired Chrome tab | Someone with access to that tab can read wallet information, including labels and balances, for the duration of the grant. |
 | Send a Q-ID card | A recipient can copy the address, inspect its history and forward the image. The QR code contains the address. |
 | Write in Talks | Everyone in the public chat can see your username, message and posting time. The service uses your IP address for abuse controls. |
@@ -37,6 +39,7 @@ Before attaching an image, check its edges for account names, notifications and 
 
 ## End each connection separately
 
+- **Android wallets.** If you enabled **Keep wallets unlocked**, use **Lock all** or leave the app to close all unlocked sessions. This keeps your saved wallets on the phone.
 - **Chrome watch list.** Choose **Forget this address** below Activity, or **Stop watching and return to my wallet** if you have a local wallet. This clears the watched entry from the extension. A saved image, a browser history entry or a server log may remain.
 - **Paired tab.** Use **Revoke access** in the desktop Chrome screen or lock the wallet. The read-only session otherwise lasts up to 15 minutes.
 - **Talks.** Choose **Sign out and unlink** on the website to end the browser session and its wallet link. The browser session lasts up to eight hours. Public messages can remain for up to 30 days, and other readers may keep copies longer.

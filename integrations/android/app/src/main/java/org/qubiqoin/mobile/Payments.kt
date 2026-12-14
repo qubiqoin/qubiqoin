@@ -24,6 +24,58 @@ fun divide(amount:Long, count:Int):List<Long>{
     return List(count){ amount / count + if(it < amount%count) 1 else 0 }
 }
 
+/** Amounts in a native snapshot are decimal QBQ strings. Zero is valid
+ * here, unlike a payment amount. An absent value is not a zero balance. */
+internal fun JSONObject.balanceUnits(field:String):Long? {
+    val text=opt(field) as? String ?: return null
+    if(text=="0" || text=="0.00000000")return 0L
+    return runCatching{qubits(text)}.getOrNull()
+}
+
+internal data class PaymentSource(
+    val address:String,
+    val title:String,
+    val available:Long?,
+    val pending:Long?,
+    val spendableChange:Long?
+)
+
+internal fun JSONObject.paymentSources(label:(String)->String):List<PaymentSource> =
+    optJSONArray("addresses").objects().mapNotNull { row ->
+        val address=row.optString("address")
+        if(address.isBlank())return@mapNotNull null
+        val kind=when {
+            row.optBoolean("change")->"Change"
+            row.optBoolean("invoice")->"Invoice"
+            else->"Receiving"
+        }
+        val number=row.optInt("index",-1)
+        val name=label(address).trim()
+        val title=listOfNotNull(name.takeIf{it.isNotEmpty()},kind+if(number>=0)" #"+(number+1) else "").joinToString(" · ")
+        PaymentSource(address,title,row.balanceUnits("available"),row.balanceUnits("pending"),row.balanceUnits("spendableChange"))
+    }.distinctBy{it.address}.sortedWith(compareByDescending<PaymentSource>{it.available?:-1L})
+
+/** A stale selection must never silently widen to the whole wallet. */
+internal fun JSONObject.paymentSource(selected:String,rows:List<PaymentSource>):PaymentSource? =
+    if(selected.isEmpty()) PaymentSource("", "Auto", balanceUnits("available"), balanceUnits("pendingChange"), balanceUnits("spendableChange"))
+    else rows.firstOrNull { it.address==selected }
+
+/** Display and approve only the actual input addresses of this review.
+ * Multiple inputs may spend the same address. A constrained payment may
+ * not add a second address, even when the total is insufficient. */
+internal fun JSONObject.reviewedSources(selected:String):List<String>? {
+    if(opt("sourceAddress")!=selected)return null
+    val actual=optJSONArray("sourceAddresses") ?: return null
+    if(actual.length()==0)return null
+    val result=linkedSetOf<String>()
+    for(i in 0 until actual.length()){
+        val address=actual.opt(i) as? String ?: return null
+        if(address.isBlank() || (selected.isNotEmpty() && selected!=address))return null
+        result.add(address)
+    }
+    return result.toList()
+}
+
 data class Invoice(val address:String,val amount:Long,val expires:Long,val label:String,
                    val id:String=UUID.randomUUID().toString().replace("-","")) {
     init {

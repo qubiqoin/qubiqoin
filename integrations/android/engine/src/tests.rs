@@ -12,6 +12,100 @@ fn request(engine: &Engine, path: &Path, op: &str, args: Value) -> Result<Value>
     engine.request(path, op, Zeroizing::new(serde_json::to_vec(&args).unwrap()))
 }
 
+fn address_row<'a>(snapshot: &'a Value, address: &Value) -> &'a Value {
+    snapshot["addresses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["address"] == *address)
+        .unwrap()
+}
+
+#[test]
+fn duplicate_restore_checks_legacy_and_siblings_before_writing() {
+    let home = tempdir().unwrap();
+    let profile = |n: u32| {
+        let root = home.path().join("wallets").join(format!("{n:032x}"));
+        std::fs::create_dir_all(&root).unwrap();
+        root
+    };
+    let a = profile(1);
+    let b = profile(2);
+    let engine = Engine::default();
+    let phrase = RecoveryPhrase::from_entropy(&[109; 48]).to_text();
+    let restore = |root: &Path, network: &str| {
+        request(
+            &engine,
+            root,
+            "restore",
+            json!({
+                "password":TEST_PASSWORD,"network":network,"phrase":phrase.as_str()
+            }),
+        )
+    };
+    let duplicate = |root: &Path, network: &str| {
+        let error = restore(root, network).unwrap_err();
+        assert!(error.contains("already on this device"));
+        assert_eq!(std::fs::read_dir(root).unwrap().count(), 0);
+    };
+    let original = restore(home.path(), "devnet").unwrap();
+    let original_bytes = std::fs::read(home.path().join("mobile.wallet")).unwrap();
+    engine.lock();
+    duplicate(&a, "devnet");
+    assert!(std::fs::read(home.path().join("mobile.wallet")).unwrap() == original_bytes);
+    let other_network = restore(&a, "mainnet").unwrap();
+    assert_ne!(original["address"], other_network["address"]);
+    engine.lock();
+    duplicate(&b, "mainnet");
+    duplicate(&b, "devnet");
+    // A lost wallet file can be recovered to a new profile even if its old
+    // backup marker remains in the original, disposable directory.
+    std::fs::remove_file(a.join("mobile.wallet")).unwrap();
+    let recovered = restore(&b, "mainnet").unwrap();
+    assert_eq!(recovered["address"], other_network["address"]);
+}
+
+#[test]
+fn duplicate_restore_before_backup_is_blocked_without_marking_it_confirmed() {
+    let home = tempdir().unwrap();
+    let next = home.path().join("wallets").join("a".repeat(32));
+    std::fs::create_dir_all(&next).unwrap();
+    let engine = Engine::default();
+    let auth = || json!({"password":TEST_PASSWORD, "network":"devnet"});
+    let created = request(&engine, home.path(), "create", auth()).unwrap();
+    assert_eq!(created["backupConfirmed"], false);
+    engine.lock();
+    let mut restore = auth();
+    restore["phrase"] = created["phrase"].clone();
+    let error = request(&engine, &next, "restore", restore).unwrap_err();
+    assert!(error.contains("already on this device"));
+    assert_eq!(std::fs::read_dir(&next).unwrap().count(), 0);
+    let reopened = request(&engine, home.path(), "unlock", auth()).unwrap();
+    assert_eq!(reopened["backupConfirmed"], false);
+    assert_eq!(reopened["address"], created["address"]);
+}
+
+#[test]
+fn duplicate_restore_refuses_ambiguous_storage_layouts() {
+    let home = tempdir().unwrap();
+    let profiles = home.path().join("wallets");
+    let next = profiles.join("b".repeat(32));
+    std::fs::create_dir_all(&next).unwrap();
+    std::fs::write(profiles.join("c".repeat(32)), b"unexpected file").unwrap();
+    let phrase = RecoveryPhrase::from_entropy(&[111; 48]).to_text();
+    let error = request(
+        &Engine::default(),
+        &next,
+        "restore",
+        json!({
+            "password":TEST_PASSWORD,"network":"devnet","phrase":phrase.as_str()
+        }),
+    )
+    .unwrap_err();
+    assert!(error.contains("check the other wallets"));
+    assert_eq!(std::fs::read_dir(&next).unwrap().count(), 0);
+}
+
 #[test]
 fn round_trip_lock_authentication_and_mainnet_backup() {
     let dir = tempdir().unwrap();
@@ -149,12 +243,21 @@ fn invoice_addresses_are_dedicated_persisted_and_never_reissued() {
     let auth = || json!({"password": TEST_PASSWORD, "network":"devnet"});
     let first = app("create", auth()).unwrap();
     app("confirmBackup", json!({})).unwrap();
+    assert_eq!(first["addresses"].as_array().unwrap().len(), 1);
+    assert_eq!(first["addresses"][0]["address"], first["address"]);
+    assert_eq!(first["addresses"][0]["change"], false);
+    assert_eq!(first["addresses"][0]["index"], 0);
     let invoice = app("invoiceAddress", json!({})).unwrap();
     assert_ne!(invoice["invoiceAddress"], first["address"]);
     assert_eq!(invoice["address"], first["address"]);
+    let row = address_row(&invoice, &invoice["invoiceAddress"]);
+    assert_eq!(row["index"], 1);
+    assert_eq!(row["invoice"], true);
+    assert_eq!(row["available"], "0.00000000");
     engine.lock();
     let unlocked = app("unlock", auth()).unwrap();
     assert_eq!(unlocked["address"], first["address"]);
+    assert_eq!(unlocked["addresses"], invoice["addresses"]);
     let next = app("invoiceAddress", json!({})).unwrap();
     assert_ne!(next["invoiceAddress"], invoice["invoiceAddress"]);
     assert_eq!(next["address"], first["address"]);
@@ -205,6 +308,10 @@ fn loopback_devnet_review_sign_and_confirm() {
     miner.mine_to(&node, 8);
     let synced = app("sync", config()).unwrap();
     assert!(parse_qbq(synced["available"].as_str().unwrap()).unwrap() > 0);
+    assert_eq!(
+        address_row(&synced, &first["address"])["available"],
+        synced["available"]
+    );
     assert_eq!(synced["history"][0]["kind"], "mined");
     assert_eq!(synced["history"][0]["outputs"], json!([]));
     let second = app("newAddress", json!({})).unwrap();
@@ -225,6 +332,22 @@ fn loopback_devnet_review_sign_and_confirm() {
     assert_eq!(before["poolComplete"], true);
     assert_eq!(before["needsSync"], false);
     assert_eq!(before["incoming"], json!([]));
+    // Fail locally on a foreign address, and never silently use another
+    // address when the selected receiving key has no money.
+    for (from, reason) in [
+        (&recipient, "this wallet"),
+        (&second["address"], "selected address"),
+    ] {
+        let error = app(
+            "review",
+            json!({
+                "node":node.url(),"sourceAddress":from,
+                "recipients":[{"address":recipient,"amount":"1"}]
+            }),
+        )
+        .unwrap_err();
+        assert!(error.contains(reason), "{error}");
+    }
     let plan = app(
         "review",
         json!({"node":node.url(),"recipients":[
@@ -233,6 +356,8 @@ fn loopback_devnet_review_sign_and_confirm() {
     )
     .unwrap();
     assert_eq!(plan["sent"], "2.00400001");
+    assert_eq!(plan["sourceAddress"], "");
+    assert_eq!(plan["sourceAddresses"], json!([first["address"]]));
     assert_eq!(plan["express"], false);
     assert_eq!(plan["reviewSeconds"], 120);
     assert_eq!(plan["usesPendingChange"], false);
@@ -262,6 +387,10 @@ fn loopback_devnet_review_sign_and_confirm() {
     assert_eq!(sent["history"][0]["status"], "pending");
     assert_eq!(sent["spendableChange"], sent["pendingChange"]);
     assert_ne!(sent["spendableChange"], "0.00000000");
+    let own = address_row(&sent, &second["address"]);
+    assert_eq!(own["pending"], "0.00400001");
+    assert_eq!(own["available"], "0.00400001");
+    assert_eq!(own["confirmedAvailable"], "0.00000000");
     assert!(send().is_err());
     // The sender also owns an explicit receiving output in this exact
     // transaction. That output must not produce an incoming notification.
@@ -269,6 +398,7 @@ fn loopback_devnet_review_sign_and_confirm() {
     let parked = payee("watch", config()).unwrap();
     assert_eq!(parked["poolComplete"], true);
     assert_eq!(parked["incomingTotal"], "2.00000000");
+    assert_eq!(address_row(&parked, &recipient)["available"], "0.00000000");
     assert_eq!(parked["incoming"][0]["txid"], sent["txid"]);
     assert_eq!(parked["incoming"][0]["status"], "pending");
     assert_eq!(parked["incoming"][0]["outputs"][0]["address"], recipient);
@@ -290,6 +420,9 @@ fn loopback_devnet_review_sign_and_confirm() {
     assert_eq!(reopened["history"][0]["txid"], sent["txid"]);
     assert_eq!(reopened["pendingChange"], sent["pendingChange"]);
     assert_eq!(reopened["spendableChange"], "0.00000000");
+    let own = address_row(&reopened, &second["address"]);
+    assert_eq!(own["pending"], "0.00400001");
+    assert_eq!(own["available"], "0.00000000");
     assert_eq!(
         app("watch", config()).unwrap()["spendableChange"],
         sent["pendingChange"]
@@ -322,6 +455,17 @@ fn loopback_devnet_review_sign_and_confirm() {
     assert_eq!(payment["outputs"][0]["index"], 1);
     assert_eq!(payment["outputs"][0]["address"], second["address"]);
     assert_eq!(payment["outputs"][0]["amount"], "0.00400001");
+    // This address now has enough to cover the recipient but not the fee.
+    // The wallet has ample funds elsewhere. Never top up the selected input.
+    let insufficient = app(
+        "review",
+        json!({
+            "node":node.url(), "sourceAddress":second["address"],
+            "recipients":[{"address":recipient,"amount":"0.00400001"}]
+        }),
+    )
+    .unwrap_err();
+    assert!(insufficient.contains("selected address"));
 
     // Spend part of a single coin. Only change from this wallet's own
     // transaction can possibly fund the next two sends before mining.
@@ -337,12 +481,50 @@ fn loopback_devnet_review_sign_and_confirm() {
             {"address":first["address"],"amount":"0.01"}
         ]})
     };
-    let parent = approve(&payee("review", small()).unwrap());
+    let mut from_invoice = small();
+    from_invoice["sourceAddress"] = recipient.clone();
+    let earlier = payee("review", from_invoice.clone()).unwrap();
+    let empty_profile = tempdir().unwrap();
+    let parked = request(&receiving, empty_profile.path(), "switch", json!({})).unwrap();
+    assert_eq!(parked, json!({"exists":false,"unlocked":false}));
+    let resumed = payee("switch", json!({})).unwrap();
+    assert_eq!(resumed["address"], confirmed["address"]);
+    assert!(
+        payee(
+            "send",
+            json!({"reviewId":earlier["reviewId"],"password":TEST_PASSWORD})
+        )
+        .is_err()
+    );
+    let parent_plan = payee("review", from_invoice).unwrap();
+    assert_eq!(parent_plan["sourceAddress"], recipient);
+    assert_eq!(parent_plan["sourceAddresses"], json!([recipient]));
+    assert!(
+        payee(
+            "send",
+            json!({
+                "reviewId":parent_plan["reviewId"],"password":TEST_PASSWORD,
+                "sourceAddress":resumed["address"]
+            })
+        )
+        .is_err()
+    );
+    assert_eq!(node.client().mempool().unwrap().count, 0);
+    let parent = approve(&parent_plan);
     assert_eq!(parent["submission"], "accepted");
     assert_eq!(parent["confirmedAvailable"], "0.00000000");
     assert_eq!(parent["available"], parent["spendableChange"]);
     assert_eq!(parent["total"], parent["available"]);
     assert_ne!(parent["available"], "0.00000000");
+    let change = parent["addresses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["change"] == true && row["available"] == parent["available"])
+        .unwrap();
+    assert_eq!(change["pending"], change["available"]);
+    assert_eq!(change["spendableChange"], change["pending"]);
+    assert_eq!(address_row(&parent, &recipient)["available"], "0.00000000");
     // A failed check must discard the last successful snapshot.
     assert!(payee("watch", json!({"node":""})).is_err());
     assert_eq!(
@@ -360,7 +542,8 @@ fn loopback_devnet_review_sign_and_confirm() {
         })
         .collect();
     rows.push(json!({"address":second["address"], "amount":"0.0012"}));
-    let batch = json!({"node":node.url(),"express":true,"recipients":rows});
+    let batch = json!({"node":node.url(),"express":true,"recipients":rows,
+        "sourceAddress":change["address"]});
     let length = serde_json::to_vec(&batch).unwrap().len();
     assert!(length > request_limit("send") as usize && length < request_limit("review") as usize);
     let start = std::time::Instant::now();
@@ -375,6 +558,8 @@ fn loopback_devnet_review_sign_and_confirm() {
     assert_eq!(quote["recipients"].as_array().unwrap().len(), 1_000);
     assert_eq!(quote["express"], true);
     assert_eq!(quote["usesPendingChange"], true);
+    assert_eq!(quote["sourceAddress"], change["address"]);
+    assert_eq!(quote["sourceAddresses"], json!([change["address"]]));
     let rate = quote["feeRate"].as_u64().unwrap();
     assert!((1_250..=2_000).contains(&rate));
     assert_eq!(
@@ -383,6 +568,23 @@ fn loopback_devnet_review_sign_and_confirm() {
     );
     let child = approve(&quote);
     assert_eq!(child["submission"], "accepted");
+    for (result, source) in [(&parent, &recipient), (&child, &change["address"])] {
+        let id: [u8; 32] = hex::decode(result["txid"].as_str().unwrap())
+            .unwrap()
+            .try_into()
+            .unwrap();
+        let tx = node.client().tx(&id).unwrap().unwrap();
+        assert!(!tx.inputs.is_empty());
+        assert!(
+            tx.inputs
+                .iter()
+                .all(|input| input.address.as_deref() == source.as_str())
+        );
+    }
+    assert_eq!(
+        address_row(&child, &change["address"])["pending"],
+        "0.00000000"
+    );
     assert_eq!(child["available"], child["spendableChange"]);
     assert_eq!(child["total"], child["available"]);
     assert_ne!(child["available"], "0.00000000");

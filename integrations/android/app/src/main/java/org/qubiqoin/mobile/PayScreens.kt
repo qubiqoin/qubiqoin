@@ -62,8 +62,16 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
     check(bitmap.compress(Bitmap.CompressFormat.PNG,100,output))
 }
 @Composable fun Receive(a:MainActivity,page:String){
-    val w=a.wallet
-    val address=w.optString("address")
+    val address=a.receiving()
+    if(address.isBlank()){
+        Panel {
+            Head(a.walletName)
+            Warn("No receiving address is available. Choose a receiving address for this wallet.")
+            Action("Address book"){a.open("Addresses")}
+        }
+        return
+    }
+    val label=a.addressLabel(address)
     var query by remember {mutableStateOf("")}
     var match by remember(address){mutableStateOf("")}
     fun export(){
@@ -101,10 +109,13 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
     }
     Panel{
         Tag(a.network.uppercase()+"   ·   QBQ")
+        Head(a.walletName)
+        if(label.isNotBlank())Hint(label)
         if(match.isNotEmpty()) Head(match)
         Code(address)
         Address(address)
         Action("Copy address"){a.copyPublic(address)}
+        Action("Address book",false){a.open("Addresses")}
         if(page=="Receive")Action("New address",false){a.engine("newAddress")}
         if(page=="Q-ID"){
             Hint("The QR code holds your public address only. Sharing reveals this address. Names may change.")
@@ -123,6 +134,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
     var shown by remember{mutableStateOf<Invoice?>(null)}
     val history=a.wallet.timeline()
     if(a.page=="Q-Pay")Panel{
+        Head(a.walletName)
         Entry("Request amount · QBQ",amount,decimal=true){amount=it}
         Entry("Label (optional)",label){label=it.take(40)}
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -135,7 +147,9 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
                 val units=qubits(amount)
                 require(units>=37156){"Request at least 0.00037156 QBQ."}
                 val end=now()+life
-                val check=Invoice(a.wallet.getString("address"),units,end,label.trim())
+                // Validate the form locally. Each actual invoice needs a
+                // dedicated output address so it can be matched unambiguously.
+                val check=Invoice(a.receiving(),units,end,label.trim())
                 a.engine("invoiceAddress"){w->
                     val inv=check.copy(address=w.getString("invoiceAddress"))
                     saved=(listOf(inv)+invoices).take(200).joinToString("\n"){it.encode()}
@@ -145,6 +159,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
             }catch(e:Exception){a.notice=e.message?.take(120)?:"Check the request fields."}
         }
     }else Panel{
+        Head(a.walletName)
         Head("Check a receipt")
         Hint("Compare a transaction ID or Q-Pay request with your synced wallet. A screenshot cannot prove payment. Only recent retained outputs can be matched here.")
         Entry("Transaction ID or Q-Pay request",pasted,lines=2){pasted=it.take(601)}
@@ -241,6 +256,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
         }.onFailure{a.notice="Invalid, expired or wrong-network invoice."}
     }
     LaunchedEffect(Unit){if(!split&&a.scanned.isNotBlank()){load(a.scanned);a.scanned=""}}
+    val funded=FundingAddress(a)
     if(!split && request==null)Panel{
         Action("Scan QR",false){a.open("Scan")}
         Entry("Paste a Q-Pay request",paste){paste=it.take(601)}
@@ -284,7 +300,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
     if(split && !bulk && rows.size<16)Action("Add recipient",false){rows.add("" to "")}
     ExpressOption(express){express=it}
     if(a.mainnet)Hint("Mainnet · Real QBQ. Check every destination before signing.")
-    Action("Review payment",enabled=a.ready && (a.mainnet || a.network=="devnet")){
+    Action("Review payment",enabled=funded && a.ready && (a.mainnet || a.network=="devnet")){
         try{
             val recipients=JSONArray()
             val payments=if(bulk)runCatching{parseBatch(list)}.getOrElse{
@@ -298,7 +314,8 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
             }
             a.invoiceExpiry=request?.expires?:0
             if(request!=null&&a.invoiceExpiry<=now()){a.notice="This invoice expired.";return@Action}
-            a.engine("review",json("recipients" to recipients,"invoiceExpires" to a.invoiceExpiry,"express" to express))
+            a.engine("review",json("sourceAddress" to a.sourceAddress,"recipients" to recipients,
+                "invoiceExpires" to a.invoiceExpiry,"express" to express))
         }catch(_:Exception){a.notice="Check the destination and amount for each recipient."}
     }
 }
@@ -312,6 +329,8 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
             Hint("Verified block "+r.getLong("verifiedTip")+" · Signing on this device")
             Address(r.getString("lightNode"))
         }else Tag("DEVNET   ·   TEST COINS")
+        val sourceChecked=ReviewFunding(a,r)
+        HorizontalDivider(color=Border)
         val reviewed=RecipientPages(r.getString("reviewId"),r.getJSONArray("recipients").objects())
         if(!reviewed)Warn("Open all recipient pages before approving this batch.")
         HorizontalDivider(color=Border)
@@ -326,7 +345,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
             Warn("Approval sends this signed payment to your node. Addresses and amounts are public. A confirmed payment cannot be reversed by the wallet.")
             SwitchLine("I checked the addresses, amounts and fee",approved){approved=it}
         }
-        val allowed=reviewed && (approved || !a.mainnet)
+        val allowed=sourceChecked && reviewed && (approved || !a.mainnet)
         var fallback by remember(r.optString("reviewId")) {mutableStateOf(false)}
         if(a.payBiometric && !fallback){
             Action("Approve with biometrics",enabled=allowed){

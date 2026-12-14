@@ -68,12 +68,16 @@ class BiometricPaymentDeviceTest {
     private fun review(address: String): String {
         compose.runOnUiThread {
             host.open("Send")
+            host.sourceAddress=host.receiving()
             val rows = JSONArray().put(json("address" to address, "amount" to "0.01"))
-            host.engine("review", json("recipients" to rows, "express" to true))
+            host.engine("review", json("recipients" to rows, "express" to true,"sourceAddress" to host.sourceAddress))
         }
         await("payment review") { host.page == "Review" && host.review != null }
         val r = compose.runOnUiThread { checkNotNull(host.review) }
         check(r.getString("network") == "devnet")
+        check(r.getString("sourceAddress")==host.sourceAddress)
+        check(r.getJSONArray("sourceAddresses").length()==1)
+        check(r.getJSONArray("sourceAddresses").getString(0)==host.sourceAddress)
         check(r.getBoolean("express") && r.getLong("feeRate") in 1250..10000)
         check(r.getJSONArray("recipients").getJSONObject(0).getString("address") == address)
         check(r.getString("sent") == "0.01000000")
@@ -113,8 +117,7 @@ class BiometricPaymentDeviceTest {
             check(sender.startsWith("dqbq1") && sender != destination)
             signal("FUND:$sender")
             compose.runOnUiThread {
-                host.node = endpoint
-                host.engine("sync")
+                host.saveEndpoint(endpoint)
             }
             await("devnet funding", 180) {
                 host.network == "devnet" && host.busy.isBlank() && !host.polling &&
@@ -126,6 +129,16 @@ class BiometricPaymentDeviceTest {
             }
             prompt("ENROLL")
             check(compose.runOnUiThread { host.linked && host.payBiometric && host.bio.payments() })
+            val primary=compose.runOnUiThread{host.profile}
+            compose.runOnUiThread{
+                host.open("Wallets")
+                host.setKeepWallets(true)
+                host.addWallet("Spare")
+            }
+            await("separate biometric scope"){host.busy.isBlank() && host.walletName=="Spare"}
+            check(compose.runOnUiThread{!host.linked && !host.payBiometric && !host.bio.enabled() && host.node.isEmpty()})
+            compose.runOnUiThread{host.open("Wallets");host.switchWallet(primary)}
+            await("resume primary"){host.ready && host.profile==primary && host.busy.isBlank() && host.linked && host.node==endpoint}
             compose.runOnUiThread { host.lock() }
             await("locked wallet") { !host.ready && host.busy.isBlank() }
             compose.onNodeWithText("Unlock with biometrics").performScrollTo().performClick()

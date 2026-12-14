@@ -4,7 +4,13 @@
 
 Give the sender a public address for the correct network. When the sender reports success, use your own wallet to check the amount, destination and block. These steps follow a payment of 2.50 QBQ.
 
-## Choose the receiving wallet
+## Choose the receiving address on Android
+
+On **Wallet**, tap **Switch** to select a wallet. Open **My addresses** and filter by **Receive**. Select a receiving address and tap **Use for receiving** or **Show receiving QR**. You can also create a **New address**. Check the wallet name and network before sharing the QR.
+
+Search the address book by address or label to find an earlier deposit. Labels stay on the phone. Reserve invoice addresses for their requests and change addresses for funds returned from your payments.
+
+## Choose the receiving wallet on Windows
 
 1. Open the wallet selector at the top of the desktop app. If several wallets are open, choose the one that should receive the payment. Check its name again on Overview.
 2. Check the network. Addresses beginning with `qbq1` belong to mainnet. The prefixes `tqbq1` and `dqbq1` identify testnet and devnet. Coins stay on their own chain.

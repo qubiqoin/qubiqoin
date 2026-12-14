@@ -16,11 +16,16 @@ object NativeWallet {
     external fun lock()
 
     /** Blocking. Use a background thread and never log requests or replies. */
-    fun call(context: Context, op: String, args: JSONObject = JSONObject()): JSONObject {
+    fun call(context: Context, op: String, args: JSONObject = JSONObject(),
+             profile: WalletProfile = WalletProfile.original): JSONObject {
         if (op == "lock") lock()
+        val home = WalletProfiles(context).nativeHome(profile, op) ?: run {
+            lock()
+            return JSONObject().put("exists", true).put("missing", true).put("unlocked", false)
+        }
         val input = args.toString().toByteArray(UTF_8)
         val output = try {
-            dispatch(context.noBackupFilesDir.absolutePath, if (op == "lock") "status" else op, input)
+            dispatch(home.absolutePath, if (op == "lock") "status" else op, input)
                 ?: throw IllegalStateException("Could not reach the wallet engine.")
         } finally {
             input.fill(0)

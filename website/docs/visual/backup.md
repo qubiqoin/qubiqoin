@@ -18,6 +18,12 @@ A successful restore should give you control of the same addresses on the same n
 
 Wallet recovery words are never a website sign-in. A public Q-ID card, a Talks account and a read-only desktop pairing code cannot restore spending keys. Treat any request to send your words to a support agent as unsafe.
 
+## Restore several Android wallets
+
+Keep a separate offline backup for each wallet. On the new phone, restore the first wallet and check a known receiving address. For each additional backup, tap **Switch**, enter a unique name and choose **Add wallet** to start another restore. Check the network and wait for each wallet to sync in turn.
+
+Wallet names and address labels stay on the original phone. Record any labels you need separately and set up biometric access again for each restored wallet. Verify every wallet before clearing data on the old phone.
+
 ## Check before replacing a computer
 
 1. Confirm the wallet name, network and a known receiving address. Record the last verified block height.

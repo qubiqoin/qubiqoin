@@ -50,7 +50,7 @@ The [desktop payment guide](payment-tools.md) explains partial payments, expiry 
 
 ## Bitcoin on mainnet
 
-**Recover a Bitcoin address from Android 1.2.0.** Android 1.2.2 has no Bitcoin account screen. The upgrade does not change your recovery phrase or move any funds. Keep the original 24 recovery tokens offline. Restore the same phrase in a verified Windows mainnet wallet, choose **Bitcoin → Add Bitcoin** and compare the full address with your old receiving address. Stop if it differs. You do not need to send BTC from the phone. Never enter recovery words on a website.
+**Recover a Bitcoin address from Android 1.2.0.** The Bitcoin account screen was removed in Android 1.2.1. The upgrade does not change your recovery phrase or move any funds. Keep the original 24 recovery tokens offline. Restore the same phrase in a verified Windows mainnet wallet, choose **Bitcoin → Add Bitcoin** and compare the full address with your old receiving address. Stop if it differs. You do not need to send BTC from the phone. Never enter recovery words on a website.
 
 Choose **Bitcoin → Add Bitcoin** in a backed-up, unlocked desktop wallet. Compare the address before sharing its QR code. The built-in account derives one fixed native SegWit address from your QUBIQOIN recovery words. Generating an address works offline. Saving the address alone cannot restore the key. Use the same QUBIQOIN phrase in the desktop wallet to restore this account. The derivation is specific to QUBIQOIN. Bitcoin uses conventional signatures, separate from the post-quantum QBQ keys.
 

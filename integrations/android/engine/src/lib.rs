@@ -4,11 +4,13 @@
 //! credentials, wallet pointers, signing keys or file passwords cross the ABI
 //! as outputs. The two phrase screens are the sole exception for recovery data.
 
+mod addresses;
 #[cfg(test)]
 #[path = "../../../../crates/qubiqoin-client/tests/devnet/mod.rs"]
 mod devnet;
 mod incoming;
 mod payments;
+mod sessions;
 #[cfg(test)]
 #[path = "../../../../crates/qubiqoin-wallet-core/tests/common/mod.rs"]
 mod test_chain;
@@ -53,6 +55,7 @@ struct Args {
     network: String,
     node: String,
     name: String,
+    source_address: String,
     review_id: String,
     invoice_expires: u64,
     express: bool,
@@ -64,6 +67,7 @@ struct Engine {
     epoch: AtomicU64,
     requests: Mutex<()>,
     active: Mutex<Option<Session>>,
+    parked: Mutex<std::collections::BTreeMap<std::path::PathBuf, Session>>,
 }
 
 /// Invalidates queued work and checks the session again before signing,
@@ -90,6 +94,10 @@ impl Engine {
         let mut slot = self.active.lock().unwrap_or_else(|e| e.into_inner());
         self.epoch.fetch_add(1, Ordering::SeqCst);
         *slot = None;
+        self.parked
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
     }
 
     fn slot(&self, lease: Lease<'_>) -> Result<MutexGuard<'_, Option<Session>>> {
@@ -107,7 +115,8 @@ impl Engine {
             Zeroizing::new(serde_json::from_slice(&payload).map_err(|_| INVALID)?);
         drop(payload);
         let _worker = self.requests.lock().unwrap_or_else(|e| e.into_inner());
-        let mut active = self.slot(lease)?.take().filter(|s| s.root == root);
+        let mut active = self.for_request(root, op, lease)?;
+        let op = if op == "switch" { "status" } else { op };
         let source = if op == "watch" {
             // Match against the wallet only after the public requests return.
             // Leave secret material available to the lifecycle lock meanwhile.

@@ -12,11 +12,11 @@
 
   <section class="glass pad stack" id="android" aria-labelledby="android-h">
     <p class="eyebrow">Android 9+ · ARM64 and x86-64</p>
-    <h2 id="android-h" class="t-h3">QUBIQOIN Mobile 1.2.2</h2>
-    <p>This standalone QBQ light wallet uses mainnet by default and signs on the phone. It includes Q-Split batches and optional Q-Express fees. Verify the APK digest and certificate before installing. There is no Google Play listing for this release.</p>
-    <div class="btn-row"><a class="btn" href="{{repo}}/releases/download/v1.2.2/QUBIQOIN-1.2.2-android.apk">Download standalone APK{{ic:external}}</a><a class="more" href="{{repo}}/tree/v1.2.2/integrations/android">Verify the signature{{ic:arrow}}</a><a class="more" href="/privacy/#android">Android privacy{{ic:arrow}}</a></div>
+    <h2 id="android-h" class="t-h3">QUBIQOIN Mobile 1.2.3</h2>
+    <p>This standalone QBQ light wallet uses mainnet by default and signs on the phone. Switch between wallets, label your addresses and choose which address pays the recipient and fee. <a href="/wallet/#android">Explore the Android screens</a>. Verify the APK digest and certificate before installing. There is no Google Play listing for this release.</p>
+    <div class="btn-row"><a class="btn" href="{{repo}}/releases/download/android-v1.2.3/QUBIQOIN-1.2.3-android.apk">Download standalone APK{{ic:external}}</a><a class="more" href="{{repo}}/tree/android-v1.2.3/integrations/android">Verify the signature{{ic:arrow}}</a><a class="more" href="/privacy/#android">Android privacy{{ic:arrow}}</a></div>
     <p class="t-caption">Standalone APK · SHA-256</p>
-    <pre class="code-block"><code>fb97a00266834e43078d4147deea4cd895f424b3681cae2245bf523321e82b77</code></pre>
+    <pre class="code-block"><code>bfbdc2c3fae25ea4beddcd031400cf95ef77fac9fcc9e83bff933b4866bc70a9</code></pre>
     <p class="t-caption">Android signing certificate · SHA-256</p>
     <pre class="code-block"><code>0e86279ac55c8b7806df83460cddf1bbc52c9827d6c7888ffeaaa1cc1ce96029</code></pre>
   </section>
@@ -37,7 +37,7 @@ Linux:                  sha256sum the-file-you-downloaded</code></pre>
 
     <h2 id="manifest">Where this list comes from</h2>
     <p>The release manifest lists the version, filename, size, SHA-256 and SHA3-256 of each desktop and mining package. The manifest is signed with the project's release key, and the signature counts only if both of its parts verify: ML-DSA-87 and SLH-DSA-SHAKE-256s.</p>
-    <p>This page is generated from that manifest. The build of this site checks the signature with the project's own release tool before it reads a single field, and it stops instead of listing a file it could not verify. Download addresses are built from the signed version and file name. You can repeat the check yourself with the same tool:</p>
+    <p>The site uses that manifest to list Windows, Linux and Hive OS packages. The build checks the signature with the project's release tool before reading any fields and stops if verification fails. Download addresses use the signed version and file name. You can repeat the check with the same tool.</p>
     <pre class="code-block"><code>qubiqoin-release verify --public release-key.pub --manifest qubiqoin-mainnet.manifest --sig qubiqoin-mainnet.manifest.sig --asset the-file-you-downloaded</code></pre>
     <p>The release key is not part of consensus. It cannot create coins, move anybody's coins or change the rules of the network. The wallet's automatic update trusts it, and can be switched to notify only.</p>
 
@@ -46,7 +46,7 @@ Linux:                  sha256sum the-file-you-downloaded</code></pre>
       <li><b>Windows:</b> the desktop wallet with its own DNA software, the miner, the command-line wallet and the wallet daemon, as an installer or a portable archive. DNA is what QUBIQOIN Network calls a node.</li>
       <li><b>Linux:</b> the DNA software and the miner, as a package for Debian and Ubuntu or an archive for other systems, with systemd services and signed automatic updates. The desktop wallet is not part of the Linux files.</li>
       <li><b>Hive OS:</b> a miner package for rigs.</li>
-      <li><b>Android</b> has separate <a href="/wallet/#android">build and testing instructions</a>. The desktop manifest does not authenticate an Android APK.</li>
+      <li><b>Android</b> has separate <a href="{{repo}}/tree/android-v1.2.3/integrations/android">build and testing instructions</a>. The desktop manifest does not authenticate an Android APK.</li>
       <li><b>macOS</b> and a Linux desktop wallet: planned, with no date. <b>iOS:</b> coming soon. No file exists for any of them yet.</li>
     </ul>
     {{no_release_note}}

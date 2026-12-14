@@ -47,15 +47,17 @@ enum class Purpose(val title:String) {
 }
 
 /** One Keystore operation per prompt. Never retain an unlocked cipher. */
-class Biometrics(private val activity:Activity) {
+class Biometrics(private val activity:Activity, private val profile:WalletProfile=WalletProfile.original) {
     // Preserve existing 1.2.0 enrollments. Payment approval requires separate opt-in.
-    private val alias="qbq.mobile.unlock.v1"
-    private val storage=activity.getSharedPreferences("device",Context.MODE_PRIVATE)
+    private val profiles=WalletProfiles(activity)
+    private val alias=profile.keyAlias
+    private val storage=activity.getSharedPreferences(profile.deviceName,Context.MODE_PRIVATE)
     private val keyStore get()=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
     private var signal:CancellationSignal?=null
     private var input:ByteArray?=null
     val prompting get()=signal!=null
-    fun enabled()=storage.contains("wrapped")
+    private fun available()=!profile.missing && runCatching { profiles.present(profile) }.getOrDefault(false)
+    fun enabled()=available() && storage.contains("wrapped")
     fun payments()=enabled() && storage.getBoolean("payments",false)
     fun setPayments(value:Boolean){storage.edit().putBoolean("payments",value && enabled()).apply()}
     fun cancel(){
@@ -76,7 +78,7 @@ class Biometrics(private val activity:Activity) {
         if(prompting)return
         val enrolling=purpose==Purpose.ENROLL
         val failed="Strong biometrics unavailable. Use your wallet password or check your device’s biometric settings."
-        if(enrolling!=(password!=null) || (!enrolling && !enabled()) ||
+        if(!available() || enrolling!=(password!=null) || (!enrolling && !enabled()) ||
             (purpose==Purpose.PAYMENT && !payments())){failure(failed);return}
         if(Build.VERSION.SDK_INT>=30){
             val manager=activity.getSystemService(BiometricManager::class.java)
@@ -123,6 +125,7 @@ class Biometrics(private val activity:Activity) {
                     }
                     override fun onAuthenticationSucceeded(result:BiometricPrompt.AuthenticationResult){
                         if(token.isCanceled || signal!==token)return
+                        if(!available()){abort(failed);return}
                         signal=null; input=null
                         try {
                             val obj=requireNotNull(result.cryptoObject?.cipher)

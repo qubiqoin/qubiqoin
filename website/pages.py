@@ -122,7 +122,7 @@ PAGES = [
       "1.0", "daily", "WebPage", "Home", None, ["coin3d.js", "home.js"]),
     P("org", "wallet", "/wallet/", "org/wallet.html",
       "QUBIQOIN Wallet | Windows and Android",
-      "Sign QBQ payments on Windows or Android. Learn how Q-Split batches, optional Q-Express fees, Full and Light DNA and desktop mining work.",
+      "Switch wallets, label receiving addresses and select payment sources on Android. Explore Q-Split, Q-Express, Windows Full and Light DNA, and mining.",
       "0.9", "weekly", "SoftwareApplication", "Wallet", "wallet"),
     P("org", "download", "/download/", "org/download.html",
       "Download QUBIQOIN for Windows, Android, Linux and Hive OS",

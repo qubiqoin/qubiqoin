@@ -30,7 +30,7 @@
     <div class="wl-dl">
       {{wallet_downloads}}
     </div>
-    <p class="t-small wl-dl-foot">The <a href="/download/">download page</a> lists the signed release packages and their checksums. <a href="#verify">Verify a download</a> before running it. The <a href="/chrome/">Chrome wallet</a> has a separate ZIP and SHA-256 checksum. Windows is the desktop platform. See the <a href="#android">Android wallet and test limits</a> before using a mobile build.</p>
+    <p class="t-small wl-dl-foot">The <a href="/download/">download page</a> lists the signed release packages and their checksums. <a href="#verify">Verify a download</a> before running it. The <a href="/chrome/">Chrome wallet</a> has a separate ZIP and SHA-256 checksum. Windows is the desktop platform. Explore the <a href="#android">Android wallet</a> and read about its <a href="{{repo}}/tree/android-v1.2.3/integrations/android#tests">tests and limits</a>.</p>
   </div>
 </section>
 
@@ -406,7 +406,7 @@ sha256sum -c SHA256SUMS
   </section>
   <section class="section" aria-labelledby="payments">
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}Windows and Android · 1.2.2</p>
+      <p class="eyebrow">{{ic:wallet}}Windows 1.2.2 and Android 1.2.3</p>
       <h2 class="t-h2" id="payments">Send again or pay several people at once</h2>
       <p>After a payment, the wallet can reuse eligible change once it checks the previous transaction with your node. Incoming transfers from other people still need confirmation. The wallet shows pending receipts separately from the last confirmed payment you received.</p>
     </div>
@@ -426,9 +426,38 @@ sha256sum -c SHA256SUMS
   </section>
   <section class="section" aria-labelledby="android">
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}Wallet 1.2.2</p>
-      <h2 class="t-h2" id="android">QBQ payments on Android</h2>
-      <p>The standalone Android wallet handles QBQ only. It starts new wallets on mainnet automatically. For testing, choose Devnet in Settings before creation. Existing wallets keep their network. The app verifies headers and matching block data and signs locally. A public node can see your IP and requests or omit data.</p>
+      <p class="eyebrow">{{ic:wallet}}Mobile 1.2.3</p>
+      <h2 class="t-h2" id="android">Choose your wallet and payment address</h2>
+      <p>One Android app can hold several independent QBQ wallets. Use <b>Switch</b> on the home screen to change wallets and <b>My addresses</b> to choose where to receive or spend. Only the selected wallet refreshes.</p>
+    </div>
+    <div class="mobile-tour" aria-label="QUBIQOIN Mobile screenshots">
+        <figure>
+          <a href="/s/img/mobile-123-wallets.png" aria-label="Open Android screenshot 1 · Switch wallets"><img loading="lazy" decoding="async" src="/s/img/mobile-123-wallets.png" alt="QUBIQOIN Android · Switch wallets" width="1080" height="2400"></a>
+          <figcaption><strong>Switch wallets</strong><span>Create or restore a wallet and choose a name. Keep a separate backup for each one.</span></figcaption>
+        </figure>
+        <figure>
+          <a href="/s/img/mobile-123-addresses.png" aria-label="Open Android screenshot 2 · Organize addresses"><img loading="lazy" decoding="async" src="/s/img/mobile-123-addresses.png" alt="QUBIQOIN Android · Organize addresses" width="1080" height="2400"></a>
+          <figcaption><strong>Organize addresses</strong><span>Label receiving addresses and see where funds are available. Tap one to show its QR code.</span></figcaption>
+        </figure>
+        <figure>
+          <a href="/s/img/mobile-123-source.png" aria-label="Open Android screenshot 3 · Choose how to pay"><img loading="lazy" decoding="async" src="/s/img/mobile-123-source.png" alt="QUBIQOIN Android · Choose how to pay" width="1080" height="2400"></a>
+          <figcaption><strong>Choose how to pay</strong><span>Use Auto or select one address to cover the payment and fee. Check the inputs before approval.</span></figcaption>
+        </figure>
+        <figure>
+          <a href="/s/img/mobile-123-network.png" aria-label="Open Android screenshot 4 · Follow the network"><img loading="lazy" decoding="async" src="/s/img/mobile-123-network.png" alt="QUBIQOIN Android · Follow the network" width="1080" height="2400"></a>
+          <figcaption><strong>Follow the network</strong><span>Explore the live DNA globe and the countries observed by the reporting node.</span></figcaption>
+        </figure>
+    </div>
+    <p class="t-small muted">Tap a screen to enlarge it. These are disposable demonstration wallets. Mainnet is the default. The app signs locally and verifies headers and matching block data. The node can see your IP and requests or withhold information.</p>
+    <div class="grid cols-2">
+      <article class="glass pad stack">
+        <h3 class="t-h3">Separate wallets, separate keys</h3>
+        <p>Switching normally locks the previous wallet. Turn on <b>Keep wallets unlocked</b> to move between up to four unlocked wallets in the foreground. Leaving the app or selecting <b>Lock all</b> locks them together. Enroll biometrics separately for each wallet.</p>
+      </article>
+      <article class="glass pad stack">
+        <h3 class="t-h3">Spend from one address</h3>
+        <p>Select <b>Choose address</b> in Send or Q-Split. If a selected address has too little for the payment and fee, the wallet stops. Only <b>Auto</b> can combine addresses. Change goes to a fresh wallet address. Labels stay on this phone.</p>
+      </article>
     </div>
     <div class="grid cols-2">
       <article class="glass pad stack">
@@ -449,7 +478,7 @@ sha256sum -c SHA256SUMS
     <div class="section-head">
       <p class="eyebrow">{{ic:check}}Verify</p>
       <h2 class="t-h2" id="verify">Verify a download before you run it</h2>
-      <p>The updater verifies every update by itself. The first copy, and any file you fetch yourself, you check. There are two ways; the second is the strong one.</p>
+      <p>The Windows updater checks each update automatically. Follow the steps below for a desktop or mining package you download yourself. For Android, <a href="/download/#android">check the APK and signing certificate</a> separately.</p>
     </div>
     <div class="grid cols-2">
       <div class="glass pad stack">
@@ -462,7 +491,7 @@ sha256sum -c SHA256SUMS
       </div>
       <div class="glass pad stack">
         <h3 class="t-h3">2. Check the signed manifest</h3>
-        <p>Every release is described by one small file, the release manifest: version, and for each file its name, size, SHA-256 and SHA3-256. It is signed with the project's release key, and the signature counts only if both of its parts verify, ML-DSA-87 and SLH-DSA-SHAKE-256s. {{wallet_manifest}}</p>
+        <p>The manifest lists the release version and each desktop and mining package’s name, size, SHA-256 and SHA3-256. The project signs it with the release key. Both parts of the signature must verify, ML-DSA-87 and SLH-DSA-SHAKE-256s. {{wallet_manifest}}</p>
         {{wallet_fingerprint}}
         <p class="t-small muted">Compare this fingerprint through a second channel too: the release notes on GitHub, or <code>release-keys/production.pub</code> in the repository.</p>
       </div>
@@ -494,8 +523,8 @@ sha256sum -c SHA256SUMS
       </article>
       <article class="glass feature">
         <span class="tile">{{ic:download}}</span>
-        <h3 class="t-h3">Signed automatic updates</h3>
-        <p>The wallet looks for a release shortly after it starts and then every 15 minutes, plus up to five at random. It accepts only a manifest signed by the release key compiled into it, for its network and newer than itself, and checks the file's length, SHA-256 and SHA3-256. It installs when the window has not been used for two minutes, after showing "Updating to" the new version for ten seconds; mining that was running resumes afterwards. Turn automatic installation off to be told only.</p>
+        <h3 class="t-h3">Signed automatic updates on Windows</h3>
+        <p>The Windows Setup installation checks for updates shortly after startup and then every 15 minutes, plus up to five extra minutes at random. It checks the signature with the built-in release key, confirms the network and version, and verifies the file’s length, SHA-256 and SHA3-256. After two idle minutes it shows the new version for ten seconds before installing. Active mining resumes afterwards. Turn automatic installation off to receive notifications only.</p>
         <a class="more" href="{{doc:rel}}">How updates are verified{{ic:arrow}}</a>
       </article>
       <article class="glass feature">
