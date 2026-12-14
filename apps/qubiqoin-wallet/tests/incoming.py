@@ -3,6 +3,8 @@
 The two receivers watch the same wallet on different installations. One
 runs a node and one reads its loopback API. Neither page reloads. A third
 wallet signs a payment with two outputs to the receiver and one to itself.
+Set QBQ_RECEIPT_SINGLE=1 to send 5 QBQ to a single recipient instead.
+Set QBQ_RECEIPT_TIMING=1 for an independent websocket-client timestamp.
 """
 from contextlib import ExitStack
 import json
@@ -48,6 +50,8 @@ def run():
         browser = pw.chromium.launch()
         stack.callback(browser.close)
         errors, receivers = [], []
+        single = os.environ.get("QBQ_RECEIPT_SINGLE") == "1"
+        amount = "5.00" if single else "0.03000001"
         for wallet in (full, light):
             page = browser.new_page(viewport={"width": 1320, "height": 900})
             page.on("pageerror", lambda e: errors.append(str(e)))
@@ -62,13 +66,13 @@ def run():
             expect(page.locator("#recvWatch")).to_contain_text("Live detection on", timeout=20000)
             expect(page.locator("#recvPending")).to_be_hidden()
             page.locator('[data-tab="overview"]').click()
-            page.evaluate("""() => {
+            page.evaluate("""expected => {
                 const banner = document.getElementById("ovPending");
                 new MutationObserver(() => {
-                    if (!banner.hidden && banner.textContent.includes("0.03000001 QBQ") && !window.receiptAt)
+                    if (!banner.hidden && banner.textContent.includes(expected) && !window.receiptAt)
                         window.receiptAt = Date.now();
                 }).observe(banner, {childList:true,attributes:true,subtree:true});
-            }""")
+            }""", amount + " QBQ")
             icons = ("qpay", "qverify", "qalert", "split", "vault", "inheritance", "escrow")
             for tab in icons:
                 icon = page.locator(f'#rail [data-tab="{tab}"] svg')
@@ -95,13 +99,17 @@ def run():
         second = next(a["address"] for a in receive["addresses"] if a["address"] != address)
         assert {address, second} <= {a["address"] for a in light.state()["wallet"]["receive"]["addresses"]}
         payer_address = payer.state()["wallet"]["receive"]["current"]
-        plan = payer.call("/api/send/split", {
-            "wallet": payer.state()["active"],
-            "recipients": [{"address": address, "amount": "0.01000001"},
-                           {"address": second, "amount": "0.02"},
-                           {"address": payer_address, "amount": "0.03"}],
-            "fee_rate": payer.call("/api/send/options")["rates"]["normal"],
-        })
+        rate = payer.call("/api/send/options")["rates"]["normal"]
+        if single:
+            plan = payer.call("/api/send/plan", {"recipient": address, "amount": "5", "fee_rate": rate})
+        else:
+            plan = payer.call("/api/send/split", {
+                "wallet": payer.state()["active"],
+                "recipients": [{"address": address, "amount": "0.01000001"},
+                               {"address": second, "amount": "0.02"},
+                               {"address": payer_address, "amount": "0.03"}],
+                "fee_rate": rate,
+            })
         print("Signing private Devnet payment", flush=True)
         # Optional independent timestamp at the node. This observer only
         # listens and never supplies data to either wallet.
@@ -136,7 +144,7 @@ def run():
         selector = f'tr[data-txid="{txid}"]'
         assert not any(o["id"] == txid for o in payer.call("/api/payments/incoming")["outputs"])
         for wallet, page, available in receivers:
-            expect(page.locator("#ovPending")).to_contain_text("0.03000001 QBQ", timeout=12000)
+            expect(page.locator("#ovPending")).to_contain_text(amount + " QBQ", timeout=12000)
             expect(page.locator("#ovPending")).to_contain_text("Not spendable")
             expect(page.locator("#ovAvail")).to_have_text(available)
             expect(page.locator("#ovRecent " + selector)).to_have_attribute("data-state", "pending")
@@ -151,12 +159,12 @@ def run():
             assert page.locator("#ovPending").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
             page.set_viewport_size({"width": 1320, "height": 900})
             page.locator('[data-tab="history"]').click()
-            expect(page.locator("#histPending")).to_contain_text("0.03000001 QBQ")
+            expect(page.locator("#histPending")).to_contain_text(amount + " QBQ")
             expect(page.locator("#histBody " + selector)).to_have_count(1)
             expect(page.locator("#histBody " + selector)).to_have_attribute("data-state", "pending")
             page.locator("#histBody " + selector).click()
             expect(page.locator("#qverifyResult")).to_contain_text("Pending")
-            expect(page.locator("#qverifyResult")).to_contain_text("0.03000001 QBQ")
+            expect(page.locator("#qverifyResult")).to_contain_text(amount + " QBQ")
             page.locator('[data-tab="overview"]').click()
         receivers[1][1].locator('[data-tab="history"]').click()
         expect(missed.locator("#ovPending")).to_be_hidden()
@@ -167,7 +175,7 @@ def run():
         full.call("/api/mining/stop", {})
         expect(missed.locator("#ovRecent " + selector)).to_have_attribute("data-state", "confirmed", timeout=25000)
         expect(missed.locator("#ovPending")).to_be_hidden()
-        expect(missed.locator("#ovRecent " + selector)).to_contain_text("0.03000001")
+        expect(missed.locator("#ovRecent " + selector)).to_contain_text(amount)
         for wallet, page, available in receivers:
             root_id = "#ovRecent" if wallet is full else "#histBody"
             expect(page.locator(root_id + " " + selector)).to_have_attribute("data-state", "confirmed", timeout=25000)
@@ -179,7 +187,7 @@ def run():
             page.locator('[data-tab="history"]').click()
             expect(page.locator("#histBody " + selector)).to_have_count(1)
             expect(page.locator("#histBody " + selector)).to_have_attribute("data-state", "confirmed")
-            expect(page.locator("#histBody " + selector)).to_contain_text("0.03000001")
+            expect(page.locator("#histBody " + selector)).to_contain_text(amount)
             expect(page.locator("#histPending")).to_be_hidden()
             expect(page.locator("#histPending")).to_be_empty()
             page.reload()

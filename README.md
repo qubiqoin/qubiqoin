@@ -102,7 +102,7 @@ Use **Q-Pay** for an invoice, **Q-Verify** to match incoming payments, **Q-Split
 
 ![Wallet after confirmation on a private test network](docs/images/wallet-overview.png)
 
-[View the matching History entry](docs/images/wallet-history.png) · [Android bulk payments](integrations/android/screenshots/android-batch.png) · [Fee and change examples](docs/q-express.md)
+[Follow a 5 QBQ payment](https://qubiqoin.org/wallet/#incoming) · [View the matching History entry](docs/images/wallet-history.png) · [Android bulk payments](integrations/android/screenshots/android-batch.png) · [Fee and change examples](docs/q-express.md)
 
 **Updating Windows?** Open **Settings → Updates → Check now**. A Setup installation verifies the signed mainnet manifest and installer before updating while idle. Portable installations require a manual update. The [Chrome wallet](https://qubiqoin.org/chrome/) has its own checksum. Keep your wallet backup offline. An update never asks for recovery words.
 

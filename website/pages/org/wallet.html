@@ -423,10 +423,21 @@ sha256sum -c SHA256SUMS
         <a class="more" href="{{repo}}/blob/main/docs/q-express.md">Compare fees and change{{ic:arrow}}</a>
       </article>
     </div>
-    <figure class="glass pad stack">
-      <a href="/s/img/live-receive-126.png"><img src="/s/img/live-receive-126.png" width="1500" height="1080" loading="lazy" decoding="async" alt="Windows Receive screen with the active wallet’s live detection status and an example QR code."></a>
-      <figcaption class="t-small">Receive checks all your addresses. Pending payments can disappear before confirmation. Check the transaction in History before releasing goods. The example address is for illustration only.</figcaption>
-    </figure>
+    <h3 class="t-h3" id="incoming">What happens when someone sends you 5 QBQ?</h3>
+    <div class="grid cols-3">
+      <figure class="glass pad stack">
+        <a href="/s/img/live-receive-126.png"><img src="/s/img/live-receive-126.png" width="1500" height="1080" loading="lazy" decoding="async" alt="Windows Receive showing live detection and an example QR code."></a>
+        <figcaption class="t-small"><b>1. Open Receive.</b> The wallet checks all your addresses. Use your own address. Never send funds to an example QR code.</figcaption>
+      </figure>
+      <figure class="glass pad stack">
+        <a href="/s/img/pending-5-126.png"><img src="/s/img/pending-5-126.png" width="1500" height="1080" loading="lazy" decoding="async" alt="5 QBQ available and another 5 QBQ pending in a private test wallet."></a>
+        <figcaption class="t-small"><b>2. Check the pending panel.</b> This test wallet has 5 QBQ available. Another 5 QBQ has appeared but could still disappear.</figcaption>
+      </figure>
+      <figure class="glass pad stack">
+        <a href="/s/img/received-5-126.png"><img src="/s/img/received-5-126.png" width="1500" height="1080" loading="lazy" decoding="async" alt="After confirmation the test wallet has 10 QBQ available and a single receipt in recent activity."></a>
+        <figcaption class="t-small"><b>3. Verify the receipt.</b> After confirmation the panel clears and the balance reaches 10 QBQ. Check History before releasing goods.</figcaption>
+      </figure>
+    </div>
     <p class="t-small wl-note">In History, copy a transaction ID or its mainnet link. Only the explorer action opens <a href="{{com}}/explorer/">qubiqoin.com</a> and requests the selected transaction or mining payout block. The theme control is in the upper right.</p>
   </section>
   <section class="section" aria-labelledby="bitcoin">

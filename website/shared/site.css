@@ -931,3 +931,12 @@ html[data-fx="low"] .wl-os:hover { transform: none; }
 .wl-mock-arrow { display: grid; place-items: center; color: var(--text-tertiary); }
 .wl-mock-arrow .ic { width: 22px; height: 22px; transform: rotate(90deg); }
 @media (min-width: 600px) { .wl-mock-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } .wl-mock-arrow .ic { transform: none; } }
+
+/* Payment walkthrough keeps the full wallet frame visible at every width. */
+#incoming { margin-block: 2rem 1rem; }
+#incoming + .grid > figure { margin: 0; min-width: 0; }
+#incoming + .grid > figure > a { display: block; }
+#incoming + .grid > figure img { width: 100%; height: auto; display: block; border-radius: 10px; }
+@media (max-width: 900px) {
+  #incoming + .grid { grid-template-columns: minmax(0, 1fr); }
+}
