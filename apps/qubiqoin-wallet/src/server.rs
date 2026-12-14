@@ -191,6 +191,7 @@ async fn guard(State(app): S, req: Request, next: Next) -> Response {
                     "/api/bitcoin/status"
                         | "/api/bitcoin/account-poll"
                         | "/api/market/feed"
+                        | "/api/market/fx"
                         | "/api/market/identity"
                 )
                 && (path != "/api/activity" || headers.contains_key("x-qbq-input"))

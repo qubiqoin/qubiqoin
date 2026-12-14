@@ -2,10 +2,26 @@
 
 [Open Exchange](https://qubiqoin.com/exchange/) · [Quick Swap](https://qubiqoin.com/exchange/#quick) · [Read the feed](https://api.qubiqoin.com/v1/market) · [V3 tests and remaining risks](swap-v3.md)
 
-Anyone can compare public requests. Windows and Chrome 1.2.6 can publish, match or cancel them. Only the wallet holder can sign for their market ID. The relay is a centralized communication service. It holds no deposits and can be unavailable or hide messages.
+Anyone can compare public requests. Windows 1.2.7 and Chrome 1.2.6 can publish, match or cancel them. Only the wallet holder can sign for their market ID. The relay is a centralized communication service. It holds no deposits and can be unavailable or hide messages.
 
 > [!WARNING]
 > **Mainnet atomic settlement is unavailable.** A request records interest. A match reserves neither asset. Neither operation proves a balance or creates a contract. Never pay someone directly on the strength of a request, screenshot or chat message.
+
+## Read a dollar price on Windows
+
+Choose **Enable USD** in Exchange, or select **USD** in Quick Swap. This setting lasts until you turn it off, switch wallets or lock. If the BTC/USD quote goes stale, switch to BTC or QBQ. Changing currency clears the input to prevent reinterpreting a dollar amount as bitcoin.
+
+| Display | What it means |
+| --- | --- |
+| Bitcoin / USD | A recent estimate of dollars for one BTC |
+| Best sell request | Lowest asking rate for one QBQ |
+| Best buy request | Highest bid for one QBQ |
+| Total BTC | The entire Bitcoin amount in that signed request |
+| QBQ / BTC | A verified reference that stays blank without sufficient settled trades |
+
+The wallet checks recent [Bitstamp](https://www.bitstamp.net/api/), [Kraken](https://docs.kraken.com/api-reference/market-data/get-recent-trades) and [Gemini](https://developer.gemini.com/trading/rest-api/market-data/list-trades) public prices directly. Providers see your IP address. No wallet address, ID or amount is sent. At least two distinct fresh sources must agree within 2%. A source timestamp must be less than 120 seconds old. Ambiguous pairs are discarded.
+
+For example, a request for 5 QBQ against 0.0001 BTC at an illustrative BTC/USD price of $60,000 would show $6 total and $1.20 per QBQ. The signed amount remains 10,000 satoshis. Dollar budgets round down to whole satoshis. Prices may change between selection and review. Recheck the actual BTC and QBQ amounts before signing.
 
 ## Find an amount
 
@@ -19,7 +35,9 @@ Anyone can compare public requests. Windows and Chrome 1.2.6 can publish, match 
 
 The wallets compare integer qubits and satoshis. Each coin has 100,000,000 base units. The rate shows satoshis per QBQ, rounded for display. The wallet keeps the original integer totals for review and signing.
 
-The calculator prefers one exact request. Otherwise it tries combinations of up to three whole requests, minimizes the remainder and uses the best total price on ties. It never splits a signed amount. A larger alternative appears separately and requires its own review.
+Windows examines combinations of up to three whole requests. It maximizes the quantity covered without going over the input, then chooses the best total price and breaks any remaining tie using fewer signatures. For example, two requests for 4 and 6 QBQ at 1,000 sat each per QBQ beat a single 10 QBQ request at 1,050 sat per QBQ. Max uses the largest feasible combination, which may be smaller than total open interest.
+
+Chrome 1.2.6 and the website still prefer an exact single request. Otherwise the calculator tries combinations of up to three whole requests, minimizes the remainder and uses the best total price on ties. It never splits a signed amount. A larger alternative appears separately and requires its own review.
 
 | Example only · Buy 10 QBQ | Requested price | Result |
 | --- | ---: | --- |

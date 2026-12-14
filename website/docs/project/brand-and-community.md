@@ -32,6 +32,8 @@ DNA is what QUBIQOIN Network calls a node.
 
 The brand kit, with the mark, the wordmark, the lockups, the tiles and a guide, is on the [brand page]({{com}}/brand/) of qubiqoin.com. The files are SVG with PNG copies.
 
+For a circular GitHub profile, open `logos/png` and choose `qubiqoin-github-dark-1024.png`. The wide version adds even more space around the mark. The kit includes dark, wide, light and mint versions at 512 and 1024 pixels.
+
 ## Using the brand
 
 You may use the mark and the name to refer to QUBIQOIN accurately: in an article, a list of supported coins, an explorer, a wallet that supports QBQ.

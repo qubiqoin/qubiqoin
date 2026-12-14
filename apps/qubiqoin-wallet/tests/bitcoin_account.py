@@ -175,7 +175,7 @@ def check(screenshots=None, balance=False):
                     assert not checks
                     exchange.get_by_role("button", name="Settlement & refunds").click()
                     expect(exchange).to_contain_text("Mainnet settlement unavailable")
-                    exchange.get_by_role("button", name="Bitcoin wallet").click()
+                    exchange.get_by_role("button", name="Send Bitcoin").click()
                     box = page.locator("#view-bitcoin")
                     expect(box).to_contain_text("Built-in account")
                     expect(box).not_to_contain_text("COOKIE")

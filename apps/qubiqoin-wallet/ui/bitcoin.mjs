@@ -1,3 +1,4 @@
+import { readFx, usd } from "./market-math.mjs";
 /* Bitcoin-only UI. A new controller is created on wallet, chain or
    account change. Only the wallet server contacts Bitcoin providers. */
 const MAX_SATS = 21_000_000 * 100_000_000;
@@ -44,40 +45,64 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
   const text = label => h("p", { class:"muted", text:label });
   const input = (placeholder, attrs = {}) => h("input", { type:"text", autocomplete:"off", spellcheck:"false", placeholder, ...attrs });
   let disposed = false, operation = false, saving = false, checking = false;
-  let balance = null, address = "", error = "", saveError = "", deposit = null;
+  let balance = null, address = "", inlineAddress = "", error = "", saveError = "", deposit = null;
   let failures = 0, due = 0, wasLive = false, paused = false;
   const current = () => !disposed && !!expected && state()?.unlocked && state().active === wallet &&
     state().wallet?.id === wallet && state().app.network === network;
   const enabled = () => core || state()?.wallet?.bitcoin_live === true;
-  const live = () => enabled() && !paused && !saving;
+  const backedUp = () => core || state()?.wallet?.backup_confirmed === true;
+  const live = () => backedUp() && enabled() && !paused && !saving;
   const shown = node => node?.isConnected && !node.closest("[hidden]");
-  const visible = () => current() && !document.hidden && (shown(root) || shown(exchange)) &&
+  const visible = () => current() && !document.hidden && (shown(root) || shown(exchange) || shown(quick)) &&
     (document.getElementById("modal").hidden || !!deposit?.root.isConnected);
   const call = (op, data = {}) => api("/api/bitcoin/" + (core ? "" : "account-") + op,
     core ? data : { ...data, wallet });
   const privacy = "Balance checks and payments share this public Bitcoin address and your IP with Blockstream. " +
-    "Live checks run every 15 seconds while Bitcoin or Exchange is visible. This choice is saved for this wallet.";
+    "Live checks run every 15 seconds while Bitcoin, Exchange or Quick Swap is visible. This choice is saved for this wallet.";
   const to = input("Bitcoin address"), amount = input("0.00000000", { inputmode:"decimal" });
   const fee = input("2", { type:"number", min:1, max:100, step:1, inputmode:"numeric", value:"2" });
 
-  function statusBox() {
+  function statusBox(compact = false) {
     const metric = label => h("div", { class:"market-metric" }, h("small", { text:label }), h("strong", { text:"—" }));
+    const usdValue = h("small", { class:"btc-usd" });
     const confirmed = metric(core ? "Trusted" : "Confirmed");
     const pending = metric(core ? "Untrusted pending" : "Pending");
     const freshness = h("p", { class:"btc-fresh", role:"status" });
     const details = h("p", { class:"btc-error", hidden:true });
-    const refresh = button("Refresh balance", { icon:"refresh", on:() => check(true) });
-    const liveButton = core ? null : button("Enable live balance", { on:savePreference });
-    const element = h("div", { class:"btc-summary" },
-      h("div", { class:"btc-totals" }, confirmed, pending), freshness, details,
+    const refresh = button(compact ? "" : "Refresh balance", { icon:"refresh", small:compact, title:"Refresh balance", on:() => check(true) });
+    refresh.setAttribute("aria-label", "Refresh balance");
+    const liveButton = core ? null : button("Enable live balance", { small:compact, on:savePreference });
+    const privacyLine = h("small", { class:"btc-privacy muted" });
+    const add = compact && addBitcoin();
+    const send = compact && !paired && button("Send Bitcoin", { small:true, icon:"send", on:() => c.go("bitcoin") });
+    const amountValue = confirmed.lastElementChild;
+    if (compact) {
+      const label = core ? "Trusted Bitcoin Core balance" : "Confirmed Bitcoin balance";
+      confirmed.setAttribute("aria-label", label);
+      confirmed.title = label;
+      confirmed.replaceChildren(h("div", { class:"btc-line" }, icon("btc"), amountValue), usdValue);
+    }
+    const element = compact ? h("div", { class:"btc-summary btc-inline-bar" },
+      h("div", { class:"btc-inline-content" },
+        h("div", { class:"btc-totals" }, confirmed, pending),
+        h("div", { class:"btc-controls" }, freshness, liveButton, refresh),
+        privacyLine, details),
+      paired ? null : h("div", { class:"btc-inline-actions" }, add, send))
+      : h("div", { class:"btc-summary" },
+      h("div", { class:"btc-totals" }, confirmed, pending), usdValue, freshness, details,
       h("div", { class:"cluster" }, liveButton, refresh),
       h("small", { class:"muted", text:core
         ? "Local Core wallet totals, including trusted change. Automatic checks every 10 seconds while this account is visible."
         : privacy }));
     function paint(now) {
-      setText(confirmed.lastElementChild, balance ? btc(balance.sats) : "—");
-      setText(pending.lastElementChild, balance ? btc(balance.pending) : "—");
-      const last = balance ? new Date(balance.checked).toLocaleString() : "";
+      const quote = readFx(fx);
+      usdValue.hidden = !(quote && balance);
+      setText(usdValue, quote && balance ? (compact ? "" : core ? "Trusted " : "Confirmed ") + "≈ " + usd(balance.sats,quote) +
+        (compact ? " USD" : " USD at " + new Date(quote.at * 1000).toLocaleTimeString()) : "");
+      setText(amountValue, balance ? btc(balance.sats) : compact ? "— BTC" : "—");
+      pending.hidden = compact && !balance?.pending;
+      setText(pending.lastElementChild, pending.hidden ? "" : balance ? btc(balance.pending) : "—");
+      const last = balance ? (compact ? new Date(balance.checked).toLocaleTimeString() : new Date(balance.checked).toLocaleString()) : "";
       const stale = balance && (error || (live() && now - balance.checked > 2 * interval(core)));
       const message = checking ? "Checking " + provider + "…"
         : stale ? "Last known balance · " + last
@@ -85,24 +110,43 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
         : error ? "Balance unavailable" : "Balance not checked";
       const next = live() && failures && due > now ? " · Retrying in " + Math.ceil((due - now) / 1000) + "s" : "";
       setText(freshness, message + (checking ? "" : next || (live() ? " · Live" : " · Manual")));
+      if (compact) {
+        freshness.title = balance ? new Date(balance.checked).toLocaleString() : message;
+        setText(privacyLine, !backedUp() ? "Confirm your recovery backup in Security to use Bitcoin."
+          : core ? "Bitcoin Core · Local checks every 10s while visible."
+          : "Checks share your address and IP with Blockstream · Live every 15s");
+        if (add) add.disabled = operation || !backedUp();
+        if (send) send.disabled = operation || !backedUp();
+      }
       element.dataset.state = stale || error || saveError ? "stale" : live() ? "live" : "idle";
       details.hidden = !(error || saveError);
       setText(details, [saveError, error].filter(Boolean).join(" "));
-      refresh.disabled = checking || operation || saving;
+      refresh.disabled = checking || operation || saving || !backedUp();
       if (liveButton) {
         setText(liveButton.lastElementChild, enabled() ? "Stop live balance" : "Enable live balance");
-        liveButton.disabled = saving;
-        liveButton.classList.toggle("btn-primary", !enabled());
+        liveButton.disabled = saving || (!enabled() && !backedUp());
+        liveButton.classList.toggle("btn-primary", !compact && !enabled());
       }
     }
     return { root:element, paint };
   }
+  let fx = null;
+  const addBitcoin = () => paired ? null : button("Add Bitcoin", { icon:"receive", kind:"btn-primary", on:() => receive() });
   const main = statusBox();
-  const addBitcoin = () => paired ? null : button("Add Bitcoin", { icon:"receive", kind:"btn-primary", on:receive });
-  const trade = network === "mainnet" ? statusBox() : null;
-  const exchange = trade && h("div", { class:"stack" },
-    h("b", { text:core ? "Mainnet · Bitcoin Core" : "Mainnet · Built-in account" }),
-    trade.root, h("div", { class:"cluster" }, addBitcoin(), button("Bitcoin wallet", { icon:"btc", on:() => c.go("bitcoin") })));
+  const trade = network === "mainnet" ? statusBox(true) : null;
+  const swap = network === "mainnet" ? statusBox(true) : null;
+  const exchange = trade?.root, quick = swap?.root;
+  const inline = h("code", { class:"btc-address", hidden:true });
+  const reveal = button(core ? "Get Core address" : "Show address", { small:true, icon:"receive", on:() => receive("inline") });
+  const copy = button("Copy", { small:true, icon:"copy", on:btn => {
+    if (current() && backedUp() && !paired && shown(shortcuts) && inlineAddress)
+      return c.copyChecked(inlineAddress, btn);
+  } });
+  const showQr = button("QR", { small:true, title:"Bitcoin deposit QR code", on:() => receive("qr") });
+  const hint = h("small", { class:"muted" });
+  const shortcuts = network === "mainnet" && !paired ? h("div", { class:"card btc-shortcuts" },
+    h("div", { class:"btc-shortcut-head" }, h("b", null, icon("btc"), core ? "Bitcoin Core" : "Bitcoin"),
+      reveal, copy, showQr), inline, hint) : null;
   const review = button(core ? "Prepare PSBT" : "Review payment", { icon:"send", kind:"btn-primary", on:reviewPayment });
 
   function paint() {
@@ -110,12 +154,24 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
     const now = Date.now();
     main.paint(now);
     trade?.paint(now);
+    swap?.paint(now);
     deposit?.paint(now);
-    review.disabled = operation || (!core && checking);
+    review.disabled = operation || !backedUp() || (!core && checking);
+    if (shortcuts) {
+      if (!backedUp()) inlineAddress = "";
+      reveal.hidden = !!inlineAddress;
+      inline.hidden = copy.hidden = showQr.hidden = !inlineAddress;
+      reveal.disabled = copy.disabled = showQr.disabled = operation || !backedUp();
+      setText(inline, inlineAddress);
+      setText(hint, !backedUp() ? "Confirm your recovery backup in Security first."
+        : inlineAddress ? "Bitcoin mainnet only. Verify the full address before sending."
+        : core ? "Request a new address from your local Bitcoin Core wallet."
+        : "Show your fixed mainnet address offline. Reuse links payments.");
+    }
   }
 
   async function savePreference() {
-    if (!current() || core || saving) return;
+    if (!current() || core || saving || (!enabled() && !backedUp())) return;
     const desired = !enabled();
     saving = true;
     paused = true;
@@ -142,7 +198,7 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
   // A poll never replaces the form or modal. A late answer cannot populate
   // a different wallet, a different network, or a different Bitcoin mode.
   async function check(manual) {
-    if (!current() || operation || checking || saving || (!manual && !live())) return;
+    if (!current() || !backedUp() || operation || checking || saving || (!manual && !live())) return;
     checking = true;
     paint();
     try {
@@ -175,15 +231,21 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
     if (active && !checking && !operation && Date.now() >= due && visible()) check(false);
   }
 
-  async function receive() {
-    if (!current() || operation) return;
+  async function receive(mode = "deposit") {
+    const fromShortcut = mode !== "deposit";
+    if (!current() || paired || operation || (fromShortcut && !shown(shortcuts))) return;
+    if (!backedUp()) throw new Error("Confirm your recovery backup in Security before using Bitcoin.");
     operation = true;
     paint();
     try {
-      const account = await call("receive");
-      if (!current() || !visible()) return;
+      // Reuse the address the user just inspected. Another Core receive call
+      // would allocate a different address, leaving the QR and copy out of sync.
+      const account = mode === "qr" ? { network:expected, address:inlineAddress } : await call("receive");
+      if (!current() || !backedUp() || !visible() || (fromShortcut && !shown(shortcuts))) return;
       const uri = depositUri(account, expected, core ? "" : address);
       if (!core) address = account.address;
+      if (mode === "inline" || shown(shortcuts)) inlineAddress = account.address;
+      if (mode === "inline") return;
       const qr = h("div", { class:"btc-qr", role:"group", "aria-label":"Bitcoin deposit" });
       const draw = async () => {
         qr.replaceChildren(text("Preparing QR code…"));
@@ -265,7 +327,8 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
         : "One native SegWit address per wallet. Keep your recovery words safe. Existing Bitcoin Core funds stay in that separate wallet."),
       paired || network !== "mainnet" ? null : button(core ? "Use built-in Bitcoin" : "Use Bitcoin Core", { on:toggle })));
   return {
-    tick, current, exchange,
+    tick, current, exchange, quick, shortcuts,
+    setFx(value) { fx = value; paint(); },
     afterSend() {
       to.value = amount.value = "";
       balance = null;
@@ -278,7 +341,9 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
       disposed = true;
       if (deposit?.root.isConnected) c.closeModal();
       balance = deposit = null;
-      address = "";
+      address = inlineAddress = "";
+      inline.textContent = "";
+      if (shortcuts) shortcuts.replaceChildren();
     }
   };
 }

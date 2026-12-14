@@ -218,10 +218,28 @@ def artwork(w, h, dark=True, avatar=False):
     return svg("".join(pieces), w, h)
 
 
+def github_profiles():
+    # Keep even the detached diagonal inside the inscribed profile circle.
+    # The outermost corner (62, 62) is 30 * sqrt(2) units from the center.
+    for name, background, ring, tail, scale in (
+        ("dark", "#101216", MINT, ICE, .66),
+        ("light", "#ffffff", TEAL, "#15181c", .66),
+        ("mint", MINT, "#101216", "#101216", .66),
+        ("wide", "#101216", MINT, ICE, .56),
+    ):
+        assert scale * 30 * math.sqrt(2) < 28.1
+        source = tile(background, ring, tail, radius=0, scale=scale)
+        for size in (512, 1024):
+            payload = png(source, size)
+            (LOGOS / "png" / f"qubiqoin-github-{name}-{size}.png").write_bytes(payload)
+            if name == "dark" and size == 1024:
+                (CARDS / "github-avatar.png").write_bytes(payload)
+
+
 def social():
     for name, w, h in (("og-image", 1200, 630), ("twitter-card", 1200, 600), ("github-social-preview", 1280, 640),
-                       ("github-avatar", 1024, 1024), ("readme-banner-dark", 1280, 320), ("readme-banner-light", 1280, 320)):
-        source = artwork(w, h, dark=not name.endswith("light"), avatar=name == "github-avatar")
+                       ("readme-banner-dark", 1280, 320), ("readme-banner-light", 1280, 320)):
+        source = artwork(w, h, dark=not name.endswith("light"))
         payload = png(source, w)
         (CARDS / (name + ".png")).write_bytes(payload)
         print(name, w, h, len(payload))
@@ -232,3 +250,4 @@ if __name__ == "__main__":
         path.mkdir(parents=True, exist_ok=True)
     logos()
     social()
+    github_profiles()

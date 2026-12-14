@@ -98,6 +98,9 @@ logos/svg/   Vector originals. Prefer these.
                qubiqoin-wordmark-light / -dark   QUBIQOIN, for light / dark backgrounds
                qubiqoin-lockup-horizontal-*      mark + QUBIQOIN
 logos/png/   Transparent marks and wordmarks, plus ready-to-use square tiles.
+             For a round profile, use qubiqoin-github-dark-1024.png at minimum
+             zoom. The wide version adds extra margin. Light and mint versions
+             and smaller 512 px exports are also included.
 icons/       favicon.ico (16, 32, 48), qubiqoin.ico for Windows (16 to 256),
              favicon.svg, apple-touch-icon.png (180), icon-128.png, icon-192.png,
              icon-512.png,

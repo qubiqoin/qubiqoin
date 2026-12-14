@@ -63,6 +63,7 @@ def run():
         page = browser.new_page(viewport=dict(width=1280, height=900), service_workers="block")
         errors = []
         sent = []
+        fx_reads = []
         page.on("pageerror", lambda error: errors.append(type(error).__name__))
 
         def intercept(route):
@@ -70,6 +71,11 @@ def run():
             data = route.request.post_data_json
             if op == "feed":
                 route.fulfill(json=get())
+            elif op == "fx":
+                fx_reads.append(time.time())
+                assert set(data) == {"wallet"}
+                route.fulfill(json={"version": 1, "pair": "BTC/USD", "cents": 10000000,
+                                    "at": int(time.time()), "sources": ["bitstamp", "kraken"]})
             elif op == "post":
                 # Never call the production submission path, even on retry.
                 assert set(data) == {"event", "wallet"}
@@ -93,9 +99,16 @@ def run():
         page.locator('[data-tab="echange"]').click(timeout=30000)
         board = page.locator("#view-echange")
         expect(board).to_contain_text("No requests to sell QBQ", timeout=20000)
+        assert not fx_reads
+        board.get_by_role("button", name="Enable USD").click()
+        expect(page.locator("#modalBody")).to_contain_text("IP address")
+        assert not fx_reads
+        page.locator("#modalActs").get_by_role("button", name="Enable estimates").click()
+        expect(board).to_contain_text("$100,000.00")
         board.get_by_role("button", name="Publish request").click()
         board.get_by_label("Total QBQ").fill("12.25")
         board.get_by_label("Total BTC").fill("0.00012345")
+        expect(board).to_contain_text("$12.35 total")
         board.get_by_role("button", name="Review request").click()
         expect(page.locator("#modalBody")).to_contain_text("12.25000000 QBQ for 0.00012345 BTC")
         page.locator("#modalActs").get_by_role("button", name="Back").click()
@@ -114,10 +127,18 @@ def run():
         assert row["qbq_qubits"] == 1225000000 and row["btc_sats"] == 12345
         page.locator('[data-tab="quickswap"]').click()
         swap = page.locator("#view-quickswap")
+        expect(swap).to_contain_text("$100,000.00")
+        swap.get_by_role("button", name="USD", exact=True).click()
+        swap.get_by_label("Quick Swap amount").fill("12.345")
+        expect(swap).to_contain_text("Unmatched · 0.00012345 BTC")
+        swap.get_by_role("button", name="Turn off USD").click()
+        expect(swap.get_by_label("Quick Swap amount")).to_have_value("")
+        swap.get_by_role("button", name="QBQ", exact=True).click()
+        expect(swap).not_to_contain_text("$100,000.00")
         swap.get_by_label("Quick Swap amount").fill("12.25")
         expect(swap).to_contain_text("Unmatched · 12.25 QBQ")
         expect(swap).to_contain_text("Funded · 0 QBQ")
-        swap.get_by_label("Quick Swap currency").select_option("BTC")
+        swap.get_by_role("button", name="BTC", exact=True).click()
         swap.get_by_label("Quick Swap amount").fill("0.00012345")
         expect(swap).to_contain_text("Unmatched · 0.00012345 BTC")
         swap.get_by_role("button", name="Sell QBQ").click()

@@ -193,10 +193,94 @@ html.dash-open #shell { display: none !important; }
 .dash.kiosk.idle { cursor: none; }
 .dash.kiosk.idle .dk-ctl { opacity: 0; pointer-events: none; }
 
+/* Developer Center. All colors inherit the active desktop theme. */
+#view-developers { container: dev / inline-size; grid-template-columns: minmax(0,1fr); }
+#view-developers .dev-intro { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); align-items: center; gap: 24px; padding: 24px; background: var(--bg-card); }
+#view-developers .dev-start { display: grid; gap: 12px; min-width: 0; }
+#view-developers h2 { display: flex; gap: 10px; align-items: center; font: 650 23px/1.25 var(--font-display); letter-spacing: -.035em; }
+#view-developers h2 .ic { width: 24px; height: 24px; color: var(--accent-text); }
+#view-developers p { color: var(--text-secondary); line-height: 1.55; margin: 0; }
+#view-developers .dev-env { margin: 0; padding: 8px 18px; border-radius: var(--radius); background: var(--bg-inset); border: 1px solid var(--line); }
+#view-developers .dev-env div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 9px 0; }
+#view-developers .dev-env div + div { border-top: 1px solid var(--line); }
+#view-developers dt, #view-developers .dev-count { color: var(--text-tertiary); font-size: var(--fs-sm); }
+#view-developers dd { margin: 0; font: 600 14px/1.4 var(--font-mono); }
+#view-developers .dev-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; }
+#view-developers .dev-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+#view-developers .dev-tabs button { background: transparent; border-color: transparent; color: var(--text-secondary); padding-inline: 14px; }
+#view-developers .dev-tabs button:hover { background: var(--bg-hover); }
+#view-developers .dev-tabs button[aria-pressed="true"] { border-color: var(--line-mid); background: var(--bg-raised); color: var(--text-primary); }
+#view-developers .dev-search { flex: 1 1 320px; max-width: 480px; min-width: 0; display: flex; align-items: center; gap: 10px; }
+#view-developers .dev-search .ic { position: absolute; margin-left: 12px; width: 16px; height: 16px; color: var(--text-tertiary); pointer-events: none; }
+#view-developers .dev-search input { min-width: 0; flex: 1; padding-left: 36px; font-size: 13px; }
+#view-developers .dev-count { white-space: nowrap; }
+#view-developers .dev-hint { font-size: 13px; color: var(--text-tertiary); }
+#view-developers .dev-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--space-4); }
+#view-developers .dev-entry { display: flex; flex-direction: column; gap: 12px; padding: 18px; background: var(--bg-card); }
+#view-developers .dev-entry h3 .ic { color: var(--text-secondary); }
+#view-developers .dev-entry p { flex: 1; font-size: 13px; }
+#view-developers .dev-example { display: flex; align-items: baseline; gap: 9px; padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-app); }
+#view-developers .dev-example code { font: 500 13px/1.45 var(--font-mono); color: var(--text-primary); overflow-wrap: anywhere; background: none; border: 0; padding: 0; }
+#view-developers .dev-label { font: 600 12px/1.4 var(--font-mono); color: var(--accent-text); }
+#view-developers .dev-speed { grid-column: 1 / -1; background: var(--bg-card); }
+#view-developers .dev-stages { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--space-5); }
+#view-developers .dev-stages h4 { margin: 0 0 6px; font-size: 14px; }
+#view-developers .dev-stages p { font-size: 13px; }
+#view-developers .dev-stages section + section { border-left: 1px solid var(--line); padding-left: var(--space-5); }
+#view-developers .dev-empty { padding: 32px; display: grid; justify-items: center; gap: 12px; text-align: center; }
+@container dev (max-width: 1000px) {
+  #view-developers .dev-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container dev (max-width: 800px) {
+  #view-developers .dev-stages { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  #view-developers .dev-stages section + section { border: 0; border-top: 1px solid var(--line); padding: 14px 0 0; }
+}
+@container dev (max-width: 670px) {
+  #view-developers .dev-list, #view-developers .dev-intro { grid-template-columns: minmax(0,1fr); }
+  #view-developers .dev-intro { padding: 16px; gap: 14px; }
+  #view-developers .dev-search { max-width: none; flex-basis: 100%; }
+  #view-developers .dev-tabs button { padding-inline: 10px; }
+}
+
 /* Nothing moves with effects reduced or less motion asked for. */
 html[data-fx="low"] .dk-frame, html[data-fx="low"] .dk-ctl { transition: none; }
 html[data-fx="low"] .dk-tile.height.pulse .dk-value, html[data-fx="low"] .dk-tile.height.pulse::after, html[data-fx="low"] .live-dot.on { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .dk-frame, .dk-ctl { transition: none; }
   .dk-tile.height.pulse .dk-value, .dk-tile.height.pulse::after, .live-dot.on { animation: none; }
+}
+
+/* Bitcoin balance on Exchange and Quick Swap. The account and deposit
+   screens keep their full-size totals and privacy descriptions. */
+.btc-summary.btc-inline-bar {
+  container-type:inline-size;
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px;
+  min-width:0; width:100%;
+}
+.btc-inline-bar .btc-inline-content { display:grid; gap:4px; flex:1 1 310px; min-width:0; }
+.btc-inline-bar.btc-summary .btc-totals { display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; }
+.btc-inline-bar.btc-summary .btc-totals .market-metric { background:none; border:0; padding:0; gap:1px; }
+.btc-inline-bar .btc-line, .btc-shortcuts .btc-shortcut-head, .btc-shortcut-head b,
+.btc-inline-bar .btc-controls { display:flex; align-items:center; min-width:0; gap:7px; }
+.btc-inline-bar .btc-line .ic, .btc-shortcuts b .ic { color:var(--accent-text); flex:none; }
+.btc-inline-bar.btc-summary .btc-line strong { font-size:21px; letter-spacing:-.035em; line-height:1.2; }
+.btc-inline-bar.btc-summary .btc-totals .market-metric + .market-metric strong { font-size:13px; }
+.btc-inline-bar.btc-summary .btc-totals .btc-usd { color:var(--accent-text); font-size:13px; padding-left:25px; }
+.btc-inline-bar .btc-controls, .btc-shortcuts .btc-shortcut-head { flex-wrap:wrap; gap:3px 6px; }
+.btc-inline-bar.btc-summary small, .btc-inline-bar .btc-fresh, .btc-inline-bar .btc-error,
+.btc-shortcuts.card small { font-size:12px; margin:0; line-height:1.35; }
+.btc-inline-bar .btc-controls .btn, .btc-shortcuts .btc-shortcut-head .btn {
+  min-height:28px; height:auto; padding:4px 8px; gap:4px; border-radius:8px; font-size:12px;
+}
+.btc-inline-bar .btc-controls .btn:last-child { padding:5px 7px; gap:0; }
+.btc-inline-bar .btc-controls .btn .ic { width:15px; height:15px; }
+.btc-inline-bar .btc-inline-actions { display:grid; gap:6px; }
+.btc-inline-bar .btc-inline-actions .btn { min-height:34px; height:auto; padding:7px 12px; font-size:13px; gap:6px; }
+.btc-inline-bar .btc-inline-actions .ic { width:16px; height:16px; }
+.btc-shortcuts.card { display:grid; min-width:0; padding:15px; gap:9px; }
+.btc-shortcuts .btc-shortcut-head b { margin-right:auto; }
+.btc-shortcuts .btc-address { font:13px/1.5 var(--font-mono,monospace); overflow-wrap:anywhere; user-select:all; }
+@container (max-width:455px) {
+  .btc-inline-bar .btc-inline-actions { width:100%; grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr)); }
+  .btc-inline-bar .btc-inline-actions .btn { padding-inline:6px; }
 }

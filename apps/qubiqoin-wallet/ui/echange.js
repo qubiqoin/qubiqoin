@@ -66,7 +66,7 @@ export function buildEchange(c,openReview){
   const book=h("div",{class:"stack"}), quick=h("div",{class:"stack"}), header=h("div",{class:"stack"});
   const echange=view("echange",header,h("div",{class:"desk-layout"},book,quick));
   const quickswap=view("quickswap");
-  quickswap.shown=()=>{market?.tick();market?.focus();};
+  quickswap.shown=()=>{account?.tick();market?.tick();market?.focus();};
   const standalone=h("div",{class:"stack"}),swap=view("swap",standalone);
   const trades=view("trades"),swaps=view("swaps"),refunds=view("refunds");
   const btcPanel=h("div",{class:"stack"}),btcView=view("bitcoin",btcPanel);
@@ -106,17 +106,12 @@ export function buildEchange(c,openReview){
     if(!b)return;
     if(!state().app.devnet){
       document.getElementById("ovPrice").textContent="QBQ and Bitcoin accounts";
-      header.replaceChildren(
-        h("div",{class:"grid-2"},
-          panel("QUBIQOIN","wallet",
-            h("div",{class:"public-asset"},metric("Available to spend",qbq(b.spendable??b.available)+" QBQ","Mainnet · "+(state().chain.mode==="full"?"Full DNA":"Light DNA")),c.emblem("sm")),
-            h("div",{class:"btc-totals"},metric("Change confirming",qbq((b.unconfirmed||0)+(b.unconfirmed_untrusted||0))+" QBQ",""),
-              metric("Immature rewards",qbq(b.immature)+" QBQ","")),
-            text("Only eligible change can be spent while a payment is pending. Public market requests never reduce your balance."),
-            group(button("Receive QBQ",{kind:"btn-primary",icon:"receive",on:()=>go("receive")}),
-              paired?null:button("Send QBQ",{icon:"send",on:()=>go("send")}))),
-          panel("Bitcoin","btc",account?.exchange || locked())),
-        market.root);
+      const funds=()=>h("div",{class:"swap-qbq"},c.emblem("sm"),
+        metric("Available QBQ",qbq(b.spendable??b.available)+" QBQ","Mainnet · "+(state().chain.mode==="full"?"Full DNA":"Light DNA")));
+      market.accounts.replaceChildren(funds(),account?.exchange || locked());
+      market.quickAccounts.replaceChildren(funds(),account?.quick || locked());
+      market.shortcuts.replaceChildren(...(account?.shortcuts?[account.shortcuts]:[]));
+      if(!header.contains(market.root))header.replaceChildren(market.root);
       book.replaceChildren();quick.replaceChildren();
       return;
     }
@@ -249,6 +244,7 @@ export function buildEchange(c,openReview){
       toggle(){external=!external;balance=null;renderBitcoin();render();account.tick();},
       showBitcoinReview,psbt
     });
+    account.setFx(market?.quoteNow()??null);
   }
   btcView.shown=echange.shown=()=>{account?.tick();market?.tick();};
   const pub=view("publish");
@@ -320,7 +316,7 @@ export function buildEchange(c,openReview){
       pub.root.replaceChildren();btcPanel.replaceChildren();previous=null;
       if(owner){
         if(!s.app.devnet){
-          market=marketPanel(c,owner,()=>!echange.root.hidden||!quickswap.root.hidden);
+          market=marketPanel(c,owner,()=>!echange.root.hidden||!quickswap.root.hidden,fx=>account?.setFx(fx));
           quickswap.root.replaceChildren(market.full);
         }
         publishing();renderBitcoin();

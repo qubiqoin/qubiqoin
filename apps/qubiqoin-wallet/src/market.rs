@@ -228,6 +228,11 @@ fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
     let id = input["wallet"].as_str().context(CHANGED)?.to_owned();
     let generation = current(app, &id, None)?.generation;
     let session = || current(app, &id, Some(generation));
+    if op == "fx" {
+        let data = crate::fx::quote()?;
+        drop(session()?);
+        return Ok(data);
+    }
     if op == "feed" {
         let data = remote("", None, 2_000_000)?;
         ensure!(

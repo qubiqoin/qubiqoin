@@ -101,3 +101,97 @@ test('integer arithmetic preserves sub-satoshis and rejects non-integer amount e
   assert.equal(price(many, book(100, 100)).confidence, 100);
   assert.ok(price(trades.map(t => ({ ...t, at: t.at - 4 * 86400 }))).confidence < price(trades).confidence);
 });
+
+test('a public request or match cannot contribute a settlement or quote, even with an activity time', () => {
+  const requests = book(110, 112).map((order, i) => ({
+    ...order, taker: 'match-' + i, state: 'matched', updated: now, at: now - (i % 3) * bucket,
+  }));
+  absent(price(requests, requests));
+  assert.deepEqual(price(trades, requests), price(trades));
+  absent(price(trades.map(t => ({ ...t, network: 'mainnet' }))));
+  absent(price(trades.map(t => ({ ...t, expires: now + 60 }))));
+});
+
+test('reused takers, reversed roles, indirect links and reused BTC keys share one vote', () => {
+  absent(price(trades.map(t => ({ ...t, taker: 'common' }))));
+  absent(price(trades.map((t, i) => ({ ...t, taker: trades[(i + 1) % 5].maker }))));
+  const linked = Array.from({length: 7}, (_, i) => trade(i));
+  for (let i = 1; i <= 3; i++) linked[i].maker = linked[i - 1].taker;
+  absent(price(linked));
+  const btc = trades.map((t, i) => ({ ...t, seller_btc: 'seller-' + i, buyer_btc: 'buyer-' + i }));
+  assert.deepEqual(price(btc), price(trades));
+  btc[1].seller_btc = btc[0].buyer_btc;
+  absent(price(btc));
+  // Filtering a very expensive bridge must not restore independent votes.
+  const bridge = { ...trade(9, 999), maker: trades[1].taker, taker: trades[2].maker };
+  absent(price([...trades, bridge]));
+});
+
+test('splitting 540,000 sats into five pieces cannot shift the group vote or refresh activity', () => {
+  const base = [trade(0, 98), trade(1, 99), trade(2, 100, 12000), trade(3, 101), trade(4, 102)];
+  const piece = { ...trade(2, 108, 1000), id: 'extra', at: now - 7 * bucket };
+  const whole = { ...piece, btc_sats: 540000, qbq_qubits: 5000e8 };
+  const parts = Array.from({length: 5}, (_, i) => ({ ...piece, id: 'piece-' + i }));
+  const combined = price([...base, whole]);
+  const split = price([...base, ...parts]);
+  assert.equal(combined.satsPerQbq, 100);
+  assert.equal(split.count, 10);
+  assert.deepEqual({ ...split, count: 6 }, combined);
+  assert.deepEqual(price([...parts, ...base].reverse()), split);
+  const thin = trades.map((t, i) => ({ ...t, at: now - (i % 2) * bucket }));
+  absent(price([...thin, piece]));
+  // The earlier of two observations wins a time tie. No invented middle interval.
+  const equal = { ...thin[2], at: now - 2 * bucket, id: 'tie' };
+  assert.equal(price([...thin, equal]).satsPerQbq, 100);
+  const old = trades.map(t => ({ ...t, at: t.at - 10 * bucket }));
+  assert.equal(price([...old, { ...piece, at: now }]).confidence, price(old).confidence);
+});
+
+test('tight markets reject coordinated high-volume tails and keep the inclusive ten percent boundary', () => {
+  for (const rate of [81, 119]) {
+    const tail = [5, 6, 7].map(i => trade(i, rate, 1_000_000));
+    assert.deepEqual(price([...trades, ...tail]), price(trades));
+    assert.deepEqual(price([...tail.reverse(), ...trades]), price(trades));
+  }
+  for (const rate of [90, 110]) {
+    assert.equal(price([...trades.slice(0, 4), trade(4, rate)]).count, 5);
+    // Capped weight 3 × 400k still exceeds 5 × 200k. An exact majority wins.
+    const edge = [5, 6, 7].map(i => trade(i, rate, 1_000_000));
+    const result = price([...trades, ...edge]);
+    assert.equal(result.count, 8);
+    assert.equal(result.satsPerQbq, 100);
+    assert.deepEqual(price([...edge, ...trades].reverse()), result);
+  }
+});
+
+test('linked quote counterparties and self-quoting settlement groups cannot supply book depth', () => {
+  const orders = book(110, 112).map((o, i) => ({ ...o, taker: 'other-' + i }));
+  assert.equal(price(trades, orders).satsPerQbq, 101);
+  for (const replacement of [
+    { taker: orders[1].taker }, { maker: orders[3].taker }, { taker: orders[0].maker },
+    { maker: trades[2].taker }, { taker: trades[3].maker }, { id: trades[4].id },
+  ]) {
+    const mixed = [{ ...orders[0], ...replacement }, ...orders.slice(1)];
+    assert.deepEqual(price(trades, mixed), price(trades));
+  }
+  const conflict = { ...orders[0], taker: 'revised' };
+  assert.deepEqual(price(trades, [...orders, conflict]), price(trades));
+});
+
+test('visual guide fixture at 17:00 UTC gives 100,000 before quotes and 101,000 with 79 coverage', () => {
+  const hour = 3600, start = 20000 * 86400, at = start + 17 * hour;
+  const fills = [1, 4, 8, 12, 16].map((h, i) => ({
+    ...trade(i, 98000 + i * 1000, 2), at: start + h * hour,
+  }));
+  const orders = book(104000, 108000).map((row, i) => ({
+    ...row, expires: at + hour, qbq_qubits: 100_000_000,
+    btc_sats: [103000, 104000, 105000, 107000, 108000, 109000][i],
+  }));
+  const base = referencePrice(fills, [], at);
+  const adjusted = referencePrice(fills, orders, at);
+  assert.equal(base.satsPerQbq, 100000);
+  assert.equal(base.confidence, 69);
+  assert.equal(adjusted.satsPerQbq, 101000);
+  assert.equal(adjusted.confidence, 79);
+  assert.equal(adjusted.count, 5);
+});

@@ -104,6 +104,7 @@ const FILES: &[(&str, &[u8])] = &[
     ui!("price.mjs"),
     ui!("bitcoin.mjs"),
     ui!("market.mjs"),
+    ui!("market-math.mjs"),
     (
         "ui/market-model.mjs",
         include_bytes!("../../../integrations/chrome/market.mjs").as_slice(),
@@ -394,6 +395,7 @@ mod tests {
             "ui/echange.js",
             "ui/bitcoin.mjs",
             "ui/market.mjs",
+            "ui/market-math.mjs",
             "ui/market-model.mjs",
             "ui/price.mjs",
             "assets/qid-card.js",
@@ -467,7 +469,7 @@ mod tests {
 
     #[test]
     fn market_modules_have_no_independent_network_access() {
-        for file in ["ui/market.mjs", "ui/market-model.mjs"] {
+        for file in ["ui/market.mjs", "ui/market-math.mjs", "ui/market-model.mjs"] {
             for forbidden in [
                 "fetch(",
                 "XMLHttpRequest",
@@ -496,6 +498,7 @@ mod tests {
             "ui/views.js",
             "ui/wallets.js",
             "ui/market.mjs",
+            "ui/market-math.mjs",
             "ui/market-model.mjs",
             "ui/qr.js",
             "ui/coin.js",

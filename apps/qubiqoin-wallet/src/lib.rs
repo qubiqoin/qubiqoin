@@ -33,6 +33,7 @@ mod companion;
 pub mod dashboard;
 pub mod dna;
 mod echange;
+mod fx;
 mod incoming;
 pub mod install;
 mod market;

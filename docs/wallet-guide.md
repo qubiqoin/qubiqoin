@@ -1,6 +1,6 @@
-# QUBIQOIN Wallet 1.2.6
+# QUBIQOIN Wallet 1.2.7
 
-[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.6) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
+[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.7) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
 
 ## Update an existing wallet
 
@@ -36,7 +36,9 @@ Mainnet synchronization was tested with read-only requests. Payment tests used i
 
 **Available to spend** includes change the wallet can safely identify from its own payments. If a single 10 QBQ coin funds a 5 QBQ payment, the change equals 5 QBQ less the fee. After the node accepts the payment and the wallet checks its signed parents, you can spend the change without waiting for a block. Allow room for each fee. Up to eight unconfirmed transactions can depend on one another. If the node drops a parent or the check fails, wait for a refresh or confirmation.
 
-**Standard** is the default. Choose **Q-Express** to quote a higher fee for priority and review the total. A miner decides when to include the transaction. [Fee examples and relay limits](https://github.com/qubiqoin/qubiqoin/blob/v1.2.6/docs/q-express.md) cover both modes. Use **Q-Split** for up to 1,000 distinct destinations in one public transaction.
+**Standard** is the default. Choose **Q-Express** to quote a higher fee for priority and review the total. A miner decides when to include the transaction. [Fee examples and relay limits](https://github.com/qubiqoin/qubiqoin/blob/v1.2.7/docs/q-express.md) cover both modes. Use **Q-Split** for up to 1,000 distinct destinations in one public transaction.
+
+A higher fee cannot guarantee a one-second confirmation. The experimental [pre-signed channel](https://github.com/qubiqoin/qubiqoin/blob/v1.2.7/docs/spec/fast-vouchers.md) requires a deposit confirmed in advance and works with a single merchant. The public wallet does not make a pending receipt spendable.
 
 On Windows, **Pending incoming** appears only for live matches and clears automatically. **Receive** shows whether the node is delivering live events or the wallet is checking periodically. A transfer can confirm before your node ever reports it as pending. An empty pending list alone tells you nothing about previous receipts. Check the transaction ID, destination, amount and confirmations in **History**. On mainnet, copy the explorer link or open the transaction in your browser. Only opening the link contacts the explorer. Your browser may record the visit and other apps may read the clipboard. The theme switch is at the top right.
 
@@ -56,7 +58,7 @@ Choose **Exchange → Add Bitcoin** or **Bitcoin → Add Bitcoin** in a backed-u
 
 The QR contains a Bitcoin payment URI for the displayed address. Check the decoded address on the sending device. Only use your own wallet’s QR. An address in a screenshot belongs to someone else.
 
-**Enable live balance** saves your permission for the selected built-in account. Exchange, Bitcoin and the deposit display refresh about every 15 seconds while visible and unlocked. **Stop live balance** turns off automatic checks. After an error the wallet slows its retries and marks older data as **Last known**. A pending amount can disappear. Check the transaction and its confirmations before treating a payment as final.
+**Enable live balance** saves your permission for the selected built-in account. Exchange, Quick Swap, Bitcoin and the deposit display refresh about every 15 seconds while visible and unlocked. **Stop live balance** turns off automatic checks. After an error the wallet slows its retries and marks older data as **Last known**. A pending amount can disappear. Check the transaction and its confirmations before treating a payment as final.
 
 **Refresh balance** asks Blockstream for the unspent outputs and confirmation status. This provider sees your address and IP, can be unavailable and may return incomplete data. Reusing an address links payments. The wallet verifies the amount and script of each selected previous transaction locally. It relies on the provider for chain status.
 
@@ -67,12 +69,14 @@ The QR contains a Bitcoin payment URI for the displayed address. Check the decod
 ## Public Exchange on Mainnet
 
 - Open **Exchange → Requests**. The public feed on [qubiqoin.com](https://qubiqoin.com/echange/) and the Chrome wallet use the same book. Opening the board contacts the QUBIQOIN relay and reveals your IP to the service. The read request does not include your wallet ID or balances.
+- Choose **Enable USD** for optional dollar estimates. Your computer contacts Bitstamp, Gemini and Kraken. They can see your IP address. They receive no wallet addresses, IDs or balances. Prices refresh about every 30 seconds while Exchange or Quick Swap is visible. Locking or switching wallets disables the option.
+- Read **Bitcoin / USD** as a conversion rate. Each side of the book shows the asking price or bid per QBQ. Dollar values come from that specific request. A request alone cannot establish a verified QBQ price.
 - Select **Publish request**. Choose a direction and enter the total QBQ and BTC amounts. Review the totals, rate, expiry and public market ID. Confirm with the wallet password. A dedicated signing key is derived locally from the wallet recovery phrase.
-- Select **Quick Swap**. Choose Buy QBQ or Sell QBQ and enter either a QBQ quantity or a Bitcoin amount. The wallet looks for an exact whole request first, then up to three whole requests that come closest without exceeding the amount. Check the remaining amount and each price. The wallet checks the maker's signatures again before asking you to sign. The first accepted match closes the request to other matches.
+- Select **Quick Swap**. Choose Buy QBQ or Sell QBQ. Enter a QBQ quantity, Bitcoin amount or dollar equivalent, or select a row. USD amounts convert to whole satoshis rounded down. Max finds the largest combination of up to three requests. The planner covers as much of the target as possible, then compares total prices and signature counts. Check the remaining amount and each price. The wallet checks the maker's signatures again before asking you to sign. The first accepted match closes the request to other matches.
 - Open **Activity → Mine** to copy a public link or withdraw your interest. Either participant can cancel a match before expiry. If a response is lost, retry the same event while it is valid or check Activity before starting again.
 - Anyone can save public terms, IDs and signatures and link requests by the same ID. The relay retains records for 24 hours after expiry. Never include recovery words or passwords in a message.
 
-A request cannot lock or transfer money. **Do not pay a matching party.** No Mainnet settlement or refund is created by matching. Neither an advertised price nor a match counts as a completed trade. [Verification, privacy and risks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.6/docs/public-market.md).
+A request cannot lock or transfer money. **Do not pay a matching party.** No Mainnet settlement or refund is created by matching. Neither an advertised price nor a match counts as a completed trade. [Verification, privacy and risks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.7/docs/public-market.md).
 
 ## Windows Exchange on test networks
 
@@ -103,7 +107,11 @@ Authorized operators can open [Talks moderation](https://qubiqoin.com/talks/#mod
 
 [News](https://qubiqoin.com/news/) and the [Developer Center](https://qubiqoin.org/developers/) are public. The network map groups observed nodes by country. Geolocation is approximate. Empty country data on a private chain is normal.
 
-## Console
+## Developer Center and Console
+
+Choose **Developer Center** for local network status, command examples, node API paths and guides. **Prepare in Console** fills in a command for review. You decide whether to run it. The search field in Console finds both command names and descriptions. The category menu narrows the list.
+
+Some commands make network requests. Resolving a name can disclose it to the node. Checking the Bitcoin account can disclose your IP and Bitcoin address to Blockstream. **Copy result** writes to the system clipboard. Clearing the console does not erase copies elsewhere.
 
 Use Tab to complete a command, arrows for history and `clear` to clear the session. Only listed read operations are available. The console cannot run shell commands, arbitrary RPC, key export or spending commands. Wallet output may be sensitive.
 
@@ -115,7 +123,11 @@ Use Tab to complete a command, arrows for history and `clear` to clear the sessi
 | `getwalletinfo`, `getbalance`, `getaddress` | Balances and receiving address |
 | `listtransactions 5`, `gettransaction <id>` | Recent activity or one transaction |
 | `listnames`, `resolve aurora.q`, `validateaddress <address>` | Names, resolution and address checks |
-| `getmarketinfo`, `getbtcinfo` | Local tickets and built-in Bitcoin balance via Blockstream on mainnet or local Core on regtest |
+| `getmarketinfo`, `verifyrequest <id>` | Read the public board and check signatures on a request |
+| `getbtcinfo` | Built-in Bitcoin balance via Blockstream on mainnet or local Core on regtest |
+| `getsyncstatus`, `getmempoolinfo`, `getstorageinfo` | Node progress, pending count and disk usage |
+| `getchangeinfo`, `listspendable 5`, `listpending 5` | Change, spendable outputs and pending activity |
+| `toqubits 1.25`, `toqbq 125000000` | Exact conversions between QBQ and qubits |
 
 ## Build and test from source
 
