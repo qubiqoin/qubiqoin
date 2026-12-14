@@ -2,6 +2,9 @@ package org.qubiqoin.mobile
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import org.junit.*
 import org.junit.Assert.*
 import java.util.UUID
@@ -13,6 +16,15 @@ class WalletDeviceTest {
     private val useMainnet get()=androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mainnet")=="true"
     private fun waitFor(pred:()->Boolean)=compose.waitUntil(if(useMainnet)300000 else 90000){compose.runOnUiThread { a.busy.isBlank() && pred() }}
     private fun open(page:String) {compose.runOnIdle{a.open(page)};compose.waitForIdle()}
+    // Avoid tapping through the keyboard while the form is being resized.
+    private fun finishEntry(){
+        val ime=WindowInsetsCompat.Type.ime()
+        compose.runOnIdle { WindowInsetsControllerCompat(a.window,a.window.decorView).hide(ime) }
+        compose.waitUntil(5000){compose.runOnUiThread{
+            ViewCompat.getRootWindowInsets(a.window.decorView)?.isVisible(ime)!=true
+        }}
+        compose.waitForIdle()
+    }
     /** Capture only the empty, disposable wallet created by this test. */
     private fun sample(file:String) {
         compose.waitForIdle()
@@ -67,7 +79,8 @@ class WalletDeviceTest {
             println("Verified mainnet height "+a.wallet.getLong("height"))
         }
         if(useMainnet)waitFor{a.watchOk}
-        compose.onNodeWithText("Incoming").assertExists()
+        compose.onNodeWithText("Incoming").assertDoesNotExist()
+        compose.onNodeWithText("Last confirmed payment",substring=true).assertDoesNotExist()
         compose.onNodeWithText("Bitcoin",substring=true).assertDoesNotExist()
         sample("home")
         val wasDark=a.dark
@@ -113,6 +126,7 @@ class WalletDeviceTest {
         waitFor { a.receiving().isNotBlank() && a.receiving()!=first }
         val next=compose.runOnUiThread {a.receiving()}
         compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("Savings")
+        finishEntry()
         compose.onNodeWithText("Save label").performScrollTo().performClick()
         waitFor { a.addressLabel(next)=="Savings" }
         compose.runOnIdle { a.notice="";a.saveLabel(first,"Daily spending");a.useReceiving(first);a.notice="" }
@@ -133,8 +147,11 @@ class WalletDeviceTest {
         open("Wallet")
         compose.onNodeWithText("Switch  ›").performScrollTo().performClick()
         compose.onNodeWithText("Keep wallets unlocked").assertExists()
-        compose.onNode(isToggleable()).performClick()
+        compose.onNode(isToggleable()).performScrollTo().performClick()
+        compose.onNode(isToggleable()).assertIsOn()
+        compose.onNode(hasSetTextAction()).performScrollTo()
         compose.onNode(hasSetTextAction()).performTextInput("Travel")
+        finishEntry()
         compose.onNodeWithText("Add wallet").performScrollTo().performClick()
         waitFor { a.walletName=="Travel" && !a.ready && !a.wallet.optBoolean("exists") }
         val second=a.profile
@@ -145,7 +162,9 @@ class WalletDeviceTest {
         check(a.wallet.optString("address")!=first)
         compose.runOnIdle { a.engine("confirmBackup") }
         waitFor { a.ready && a.phrase.isEmpty() }
-        check(a.addressLabel(first).isEmpty() && a.receiving()!=next && a.unlockedIds.size==2)
+        check(a.addressLabel(first).isEmpty())
+        check(a.receiving()!=next)
+        check(a.unlockedIds.size==2)
         open("Wallets")
         compose.onNodeWithText("Main wallet").performScrollTo().performClick()
         waitFor { a.ready && a.profile.id==primary.id }

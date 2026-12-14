@@ -31,6 +31,9 @@ test("exact integer amounts and canonical public links", () => {
     assert.equal(parseUnits(input, 2000), null);
   }
   assert.equal(lookupId(link(row.id)), row.id);
+  assert.equal(link(row.id), "https://qubiqoin.com/exchange/#" + row.id);
+  assert.equal(lookupId("https://qubiqoin.com/echange/#" + row.id), row.id);
+  assert.equal(lookupId("https://qubiqoin.com/exxchange/#" + row.id), null);
   assert.equal(lookupId(link(row.id).replace(".com", ".com.invalid")), null);
   assert.equal(lookupId(row.id + "0"), null);
 });

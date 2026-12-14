@@ -9,6 +9,16 @@
    Only the two literal values are accepted; nothing from the query reaches the page. */
 (function () {
   "use strict";
+  // Match mobile browser chrome on first paint, toggles and cross-tab changes.
+  var toolbar = document.querySelector('meta[name="theme-color"]');
+  if (toolbar) {
+    var lightColor = toolbar.content;
+    function syncToolbar() {
+      toolbar.content = document.documentElement.getAttribute("data-theme") === "dark" ? "#111215" : lightColor;
+    }
+    syncToolbar();
+    window.addEventListener("qbq-theme", syncToolbar);
+  }
   try {
     var m = /[?&]theme=(light|dark)(?:&|$)/.exec(window.location.search);
     if (!m) return;

@@ -7,8 +7,8 @@
 
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="docs/releases/android-1.2.3.md"><img alt="Android 1.2.3" src="https://img.shields.io/badge/Android-1.2.3-077e78?style=flat-square"></a>
-  <a href="docs/releases/1.2.5.md"><img alt="Wallet 1.2.5" src="https://img.shields.io/badge/wallet-1.2.5-077e78?style=flat-square"></a>
+  <a href="docs/releases/1.2.6.md"><img alt="Android 1.2.6" src="https://img.shields.io/badge/Android-1.2.6-077e78?style=flat-square"></a>
+  <a href="docs/releases/1.2.6.md"><img alt="Wallet 1.2.6" src="https://img.shields.io/badge/wallet-1.2.6-077e78?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-096c75?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-0b1222?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -28,7 +28,7 @@
 
 **Post-quantum money. Built on qubits.**
 
-[Signed downloads](https://qubiqoin.org/download/) · [Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/android-v1.2.3/QUBIQOIN-1.2.3-android.apk) · [Verify Android](integrations/android/README.md) · [Chrome](https://qubiqoin.org/chrome/) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Developer Center](https://qubiqoin.org/developers/)
+[Signed downloads](https://qubiqoin.org/download/) · [Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.6/QUBIQOIN-1.2.6-android.apk) · [Verify Android](integrations/android/README.md) · [Chrome](https://qubiqoin.org/chrome/) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Developer Center](https://qubiqoin.org/developers/)
 
 **QUBIQOIN (QBQ) is a mineable, transparent, post-quantum cryptocurrency with
 its own network, the QUBIQOIN Network.** Every spend must carry two
@@ -44,9 +44,9 @@ ledger is public: amounts and addresses are visible to everyone.
 > **Status: mainnet launched on 2026-12-05 16:42 UTC.** Genesis block `35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d`, anchored to Bitcoin block 978903 (`00000000000000000000f64a8cb7cd7e138008a84e5fcaa2dfbbe04d28d3526c`). Release [v1.0.0](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.0.0). Release key fingerprint `1de4acaa6d0d2c0021239f66c3c65b699470834459faf6b05b3ed4a7e5040009`, root key fingerprint `ac231b944eeeb45f7aa67b7f74c8b4c94fa7fd97b5f4dde700950d025fc06f94`.
 > QUBIQOIN is **internally reviewed, not independently audited**.
 
-## Android 1.2.3
+## Android 1.2.6
 
-[Download the signed APK](https://github.com/qubiqoin/qubiqoin/releases/download/android-v1.2.3/QUBIQOIN-1.2.3-android.apk) · [Verify the upgrade](integrations/android/README.md) · [Release notes](docs/releases/android-1.2.3.md) · [Mobile gallery](https://qubiqoin.org/wallet/#android)
+[Download the signed APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.6/QUBIQOIN-1.2.6-android.apk) · [Verify the upgrade](integrations/android/README.md) · [Release notes](docs/releases/1.2.6.md) · [Mobile gallery](https://qubiqoin.org/wallet/#android)
 
 Choose **Switch** above your balance to add, restore or rename a wallet. Each wallet has its own keys and backup. Switching normally locks the previous wallet. **Keep wallets unlocked** lets you move between up to four while the app stays open. Only the selected wallet refreshes. Leaving the app locks them all.
 
@@ -59,9 +59,15 @@ Open **My addresses** to label a receiving address or check where your QBQ is av
   <img src="integrations/android/screenshots/android-source.png" width="24%" alt="Choose a single payment source or use Auto">
 </p>
 
-## Wallet 1.2.5
+## Wallet 1.2.6
 
-[Open Exchange](https://qubiqoin.com/exchange/) · [Public feed](https://api.qubiqoin.com/v1/market) · [Verification guide](docs/public-market.md) · [Release notes](docs/releases/1.2.5.md)
+**Live incoming payments.** Windows checks new node events automatically. Open **Receive** to see whether live detection or periodic checks are active. Overview shows incoming QBQ only while a payment is pending. On confirmation, the row stays in History and the banner disappears. Android refreshes while unlocked and Chrome checks the visible wallet. [How the wallet checks payments](docs/payment-tools.md#live-detection-on-windows)
+
+**How fast is a QBQ payment?** A node can report an incoming transaction before a miner includes it in a block. Signing, relay and confirmation take separate amounts of time. QBQ [targets 60 seconds between blocks](docs/spec/consensus-v1.md). Paying a higher fee does not guarantee one-second settlement.
+
+**Graphite dark mode** uses neutral surfaces across the websites, desktop, Android and Chrome. Mint highlights mark actions and status. The light palette is unchanged.
+
+[Open Exchange](https://qubiqoin.com/exchange/) · [Public feed](https://api.qubiqoin.com/v1/market) · [Verification guide](docs/public-market.md) · [Release notes](docs/releases/1.2.6.md)
 
 **Quick Swap** shows what is available for the amount you enter. Choose **Buy QBQ** or **Sell QBQ** and type a quantity in QBQ or BTC. The wallet looks for an exact request, then compares combinations of up to three whole requests and shows the remainder. Windows and Chrome sign each match locally. The public page requires no account.
 
@@ -69,13 +75,13 @@ Open **My addresses** to label a receiving address or check where your QBQ is av
 
 ![Quick Swap in Windows with the live request book and a QBQ amount](docs/images/quick-swap.png)
 
-**Receive Bitcoin from Exchange.** Choose **Add Bitcoin** to open your wallet’s QR code. Turn on **Enable live balance** to see confirmed and pending amounts as the provider reports them. This setting applies to the selected wallet. [See the changes and privacy controls](docs/releases/1.2.5.md).
+**Receive Bitcoin from Exchange.** Choose **Add Bitcoin** to open your wallet’s QR code. Turn on **Enable live balance** to see confirmed and pending amounts as the provider reports them. This setting applies to the selected wallet. [See the changes and privacy controls](docs/releases/1.2.6.md).
 
 **Sending again before the first block.** Spend verified change from your own payments on Windows and Android. A standard 5 QBQ payment from one 10 QBQ coin leaves 4.99962756 QBQ at an example fee of 0.00037244 QBQ. The wallet checks that the original payment is still in the node’s pool before allowing another spend.
 
 [Q-Express](docs/q-express.md) offers an optional higher fee for priority. **Q-Split** can pay up to 1,000 distinct recipients with a single transaction and fee. Both use ordinary QBQ signatures and consensus. Confirmation time depends on miners. Check the exact fee and recipients before signing.
 
-One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.2.5.md) before moving funds.
+One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.2.6.md) before moving funds.
 
 [Windows guide](docs/wallet-guide.md) · [Full or Light DNA](docs/light-wallet.md) · [Payment tools](docs/payment-tools.md) · [Release verification](https://qubiqoin.org/docs/releases/verify-a-download/)
 
@@ -94,7 +100,7 @@ One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this
 
 Use **Q-Pay** for an invoice, **Q-Verify** to match incoming payments, **Q-Split** to pay several recipients and **Q-Alert** for notifications. Windows and Android display pending incoming QBQ separately from the spendable balance. A pending transfer can disappear. Check confirmations in History. [Q-Vault, Q-Inheritance and Q-Escrow](docs/payments-contracts.md) use a synchronized desktop Full DNA. Back up each contract descriptor and signing wallet before funding on either network.
 
-![Wallet showing the last confirmed receipt on a private test network](docs/images/wallet-overview.png)
+![Wallet after confirmation on a private test network](docs/images/wallet-overview.png)
 
 [View the matching History entry](docs/images/wallet-history.png) · [Android bulk payments](integrations/android/screenshots/android-batch.png) · [Fee and change examples](docs/q-express.md)
 
@@ -162,8 +168,8 @@ The seller may collect BTC on the first day. The buyer cannot claim QBQ until **
 
 ## Contents
 
-- [Android 1.2.3](#android-123)
-- [Wallet 1.2.5](#wallet-125)
+- [Android 1.2.6](#android-126)
+- [Wallet 1.2.6](#wallet-126)
 - [Illustrated guides](#illustrated-guides)
 
 - [What is in this repository](#what-is-in-this-repository)
@@ -480,7 +486,7 @@ object format; a recent Git is required to clone it.
 - [Swap contracts, verification and refunds](docs/spec/echange-protocol.md) · [Reference price specification](docs/spec/echange-price.md)
 - [Talks installation and moderation](deploy/talks/README.md) · [Chrome build and privacy](integrations/chrome/README.md)
 
-The [Chrome 1.2.5 source](https://github.com/qubiqoin/qubiqoin/tree/v1.2.5/integrations/chrome) is included in the desktop release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
+The [Chrome 1.2.6 source](https://github.com/qubiqoin/qubiqoin/tree/v1.2.6/integrations/chrome) is included in the desktop release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
 
 | Topic | Document |
 |---|---|

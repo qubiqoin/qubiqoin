@@ -148,7 +148,7 @@ def exercise(browser, work, relay):
     row = relay.api()["requests"][0]
     assert row["qbq_qubits"] == 100000001 and row["btc_sats"] == 10000
     a.click("#marketMine .mx-item")
-    expect(a.locator("#marketReview a")).to_have_attribute("href", "https://qubiqoin.com/echange/#" + row["id"])
+    expect(a.locator("#marketReview a")).to_have_attribute("href", "https://qubiqoin.com/exchange/#" + row["id"])
     expect(a.locator("#marketProceed")).to_have_text("Review cancellation")
     a.click("[data-market=book]")
     expect(a.locator("#quickAvailable")).to_have_text("0 QBQ")
@@ -206,7 +206,7 @@ def exercise(browser, work, relay):
     a.click("#marketRefresh")
     expect(a.locator("#marketHistory")).to_contain_text("cancelled")
     expect(a.locator("#marketHistory")).to_contain_text("nothing to refund")
-    a.fill("#marketId", row["id"])
+    a.fill("#marketId", "https://qubiqoin.com/echange/#" + row["id"])
     a.click("#marketLookup button")
     expect(a.locator("#marketReview")).to_contain_text("cancelled")
     expect(a.locator("#marketProceed")).to_have_count(0)

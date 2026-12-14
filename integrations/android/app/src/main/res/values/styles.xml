@@ -1,9 +1,9 @@
 <resources>
-    <color name="launcher_bg">#071310</color>
+    <color name="launcher_bg">#111215</color>
     <style name="Wallet" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowBackground">#081813</item>
-        <item name="android:colorAccent">#62E3CD</item>
+        <item name="android:windowBackground">@color/launcher_bg</item>
+        <item name="android:colorAccent">#68EED0</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

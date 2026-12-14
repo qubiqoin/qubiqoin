@@ -3,33 +3,32 @@
 #exchange .row {gap:6px}
 #marketStatus,.mx-note,.mx-boundary,.mx-strip small,.mx-item small {display:block;color:var(--muted);font:400 12px/1.5 Inter,sans-serif}
 #marketStatus.live,#marketNotice {color:var(--mint)}
-#marketStatus.live {padding:4px 9px;border-radius:16px;background:#5ce8d60e}
+#marketStatus.live {padding:4px 9px;border-radius:16px;background:#ffffff08}
 #marketStatus.live::before {content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin:0 6px 2px 0}
 #exchange b {font:600 13px/1.4 Inter,sans-serif}
 #exchange .mx-strip b {font:700 18px "Space Grotesk",sans-serif;letter-spacing:-.035em}
 #exchange .mx-strip {position:relative;isolation:isolate;overflow:hidden}
-#exchange .mx-strip::before {content:"";position:absolute;inset:0 18% 0 32%;z-index:-1;background:repeating-radial-gradient(ellipse at 50% -185%,transparent 0 9px,#5ce8d623 10px 11px,transparent 12px 16px);mask-image:linear-gradient(to right,transparent,#000 42%,#000 57%,transparent);transform:skewX(-31deg)}
-#marketNotice,#marketPending {background:#102b24;border-radius:12px;padding:11px;font-size:13px;margin-block:8px}
-#marketNotice.problem,#marketPending {background:#302617;color:#ffd791}
-#exchange .mx-strip {display:flex;align-items:center;justify-content:space-between;gap:10px;background:radial-gradient(ellipse at 6% 0%,#0a5043,transparent 66%),#0c261f;border:1px solid #2b594b;padding:14px;margin:10px 0 8px;border-radius:18px}
-.mx-strip .btc {display:grid;place-items:center;font:600 15px/1 Inter,sans-serif;border-radius:50%;background:#ffad46;color:#2d1804;width:22px;height:22px;margin-left:-10px;box-shadow:0 0 0 2px #104438}
+#exchange .mx-strip::before {content:"";position:absolute;inset:0 18% 0 32%;z-index:-1;background:repeating-radial-gradient(ellipse at 50% -185%,transparent 0 9px,#ffffff16 10px 11px,transparent 12px 16px);mask-image:linear-gradient(to right,transparent,#000 42%,#000 57%,transparent);transform:skewX(-31deg)}
+#marketNotice,#marketPending {background:var(--raised);border-radius:12px;padding:11px;font-size:13px;margin-block:8px}
+#marketNotice.problem,#marketPending {background:var(--raised);color:#f1ca8a}
+#exchange .mx-strip {display:flex;align-items:center;justify-content:space-between;gap:10px;background:radial-gradient(ellipse at 6% 0%,#2d2e34,transparent 66%),var(--panel);border:1px solid var(--line);padding:14px;margin:10px 0 8px;border-radius:18px}
+.mx-strip .btc {display:grid;place-items:center;font:600 15px/1 Inter,sans-serif;border-radius:50%;background:#ffad46;color:#2d1804;width:22px;height:22px;margin-left:-10px;box-shadow:0 0 0 2px #292a30}
 .mx-strip .row {flex-shrink:0}
 .mx-strip>div:last-child,.mx-item>div:last-child {text-align:right}
 #exchange strong {font-size:16px;letter-spacing:0}
-.mx-boundary {color:#efd5ab;text-align:center}
-.mx-tabs,.mx-side {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:4px;background:#0e211d;border-radius:13px;gap:3px}
+.mx-boundary {color:var(--body);text-align:center}
+.mx-tabs,.mx-side {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:4px;background:var(--panel);border-radius:13px;gap:3px}
 .mx-tabs {margin:12px 0}
 .mx-tabs button,.mx-side button {height:34px;font-size:12px;border-radius:10px;padding:0}
-.mx-tabs button[aria-pressed=true] {background:#21493f;color:var(--ice)}
-.mx-side button[aria-pressed=true] {background:#124739;color:#72fcd7}
-.mx-side :is([data-side=sell],[data-offer=sell])[aria-pressed=true] {background:#492f28;color:#ffb598}
+.mx-tabs button[aria-pressed=true] {background:var(--hover);color:var(--ice)}
+.mx-side button[aria-pressed=true] {background:var(--hover);color:var(--mint)}
 .mx-tabs button:hover,.mx-side button:hover,.mx-back:hover {color:white}
 #marketBody,#marketBody>div,#marketBook,#marketHistory,#marketReview,#marketPending,#exchange .mx-box {display:grid;gap:12px;align-content:start}
-#exchange .mx-box {border-radius:17px;padding:14px;border:1px solid var(--line);background:#0a1d18;margin:0;gap:9px}
-#exchange #marketQuick {background:linear-gradient(125deg,#113a30,#0b241d);border-color:#226655}
-.mx-units {display:flex;background:#071b19;padding:3px;border-radius:11px}
+#exchange .mx-box {border-radius:17px;padding:14px;border:1px solid var(--line);background:var(--panel);margin:0;gap:9px}
+#exchange #marketQuick {background:linear-gradient(125deg,#25262b,var(--panel));border-color:#474950}
+.mx-units {display:flex;background:var(--bg);padding:3px;border-radius:11px}
 .mx-units button {height:27px;padding:0 12px;font-size:12px;border-radius:9px}
-.mx-units button[aria-pressed=true] {color:var(--ice);background:#235648}
+.mx-units button[aria-pressed=true] {color:var(--ice);background:var(--hover)}
 .mx-directions {display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 11px;align-items:center}
 #quickFrom,#quickTo {font:600 12px Inter,sans-serif}
 .mx-amount {position:relative}
@@ -43,17 +42,17 @@
 #quickResults,#quickSummary {display:grid;gap:5px}
 #quickResults:empty {display:none}
 #quickSummary .mx-note,#quickResults .mx-note {font-size:12px}
-#quickSummary.problem .mx-note {color:#ffd791}
+#quickSummary.problem .mx-note {color:#f1ca8a}
 .mx-match {display:grid;gap:5px;border-top:1px solid #ffffff1f;padding:10px 0 3px}
 #marketQuick .mx-match b {font-size:13px}
 #marketQuick .mx-match button {height:34px}
-#marketQuick .mx-over {color:#ffd791}
-#exchange code {display:block;color:#b3ddd0;font-size:12px}
+#marketQuick .mx-over {color:#f1ca8a}
+#exchange code {display:block;color:var(--body);font-size:12px}
 #exchange a {margin:0;text-align:left}
 #exchange label {margin:0}
 #exchange label input:not([type=checkbox]) {margin-top:6px}
-#exchange .mx-item {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px;width:100%;align-items:start;text-align:left;background:#102d25;border-radius:10px;color:var(--ice);font-size:13px}
-#exchange button.mx-item:hover {background:#204a3e}
+#exchange .mx-item {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px;width:100%;align-items:start;text-align:left;background:var(--raised);border-radius:10px;color:var(--ice);font-size:13px}
+#exchange button.mx-item:hover {background:var(--hover)}
 #exchange .mx-check {display:flex;align-items:start;gap:10px;font-weight:400;cursor:pointer}
 #exchange .mx-check input {width:18px;height:18px;accent-color:var(--mint);margin:1px 0;flex-shrink:0}
 #exchange .mx-back {justify-self:start;padding:6px 0;color:var(--mint)}

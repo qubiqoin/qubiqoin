@@ -1,5 +1,6 @@
 """Run against a fresh Chrome for Testing profile. No wallet or private data needed."""
 import argparse
+import base64
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -135,6 +136,20 @@ def check_wallet(page, fixtures, requests, broadcasts):
     fixtures[base + "/utxos?limit=100"] = {"utxos": [coin]}
     field("#portfolio .refresh").click()
     expect(field("#balance")).to_have_text("2.00000000 QBQ")
+    expect(field("#pendingNet")).to_be_hidden()
+    fixtures[base]["balance"]["unconfirmed"] = 125000000
+    expect(field("#pendingNet")).to_contain_text("+1.25000000 QBQ", timeout=9000)
+    expect(field("#balance")).to_have_text("2.00000000 QBQ")
+    field("#privacy").click()
+    expect(field("#pendingNet")).to_be_empty()
+    field("#privacy").click()
+    fixtures[base]["balance"]["unconfirmed"] = -200
+    field("#portfolio .refresh").click()
+    expect(field("#pendingNet")).to_contain_text("−0.00000200 QBQ")
+    fixtures[base]["balance"]["unconfirmed"] = 0
+    field("#portfolio .refresh").click()
+    expect(field("#pendingNet")).to_be_empty()
+    expect(field("#pendingNet")).to_be_hidden()
     page.screenshot(path=OUT / "chrome-local.png")
     field("#safe").click()
     field("#secret").fill("incorrect")
@@ -202,9 +217,19 @@ def check_wallet(page, fixtures, requests, broadcasts):
     expect(field("#pay")).to_be_disabled()
     page.reload()
     expect(field("#pay")).to_be_disabled()
+    for returned_id, main, confirmations, status in [
+        (txid, False, 0, "mempool"), (txid, False, 2, "confirmed"),
+        ("00" * 32, True, 1, "confirmed"), (txid, True, "1", "confirmed"),
+    ]:
+        fixtures["tx/" + txid] = {"txid": returned_id, "status": status,
+                                   "in_main_chain": main, "confirmations": confirmations}
+        field("#portfolio .refresh").click()
+        expect(field("#portfolio .refresh")).to_be_enabled()
+        expect(field("#pay")).to_be_disabled()
     fixtures["tx/" + txid] = {"txid": txid, "status": "confirmed", "in_main_chain": True, "confirmations": 1}
-    field("#portfolio .refresh").click()
-    expect(field("#pay")).to_be_enabled()
+    expect(field("#pay")).to_be_enabled(timeout=9000)
+    expect(field("#pendingTx")).to_be_hidden()
+    expect(field("#pendingTx")).to_be_empty()
     assert broadcasts == [37244]
     # Simulate a lost relay reply. Pending state must survive a restart and
     # must not be removed by the initial payment's confirmed receipt.
@@ -302,6 +327,7 @@ def run(live, desktop):
                 ctx.route(API + "**", lambda r: r.continue_() if r.request.method == "GET" else r.abort())
             page.goto(endpoint)
             expect(page.locator("#state")).to_have_class("net live", timeout=15000)
+            expect(page.locator(".shell")).to_have_css("background-color", "rgb(17, 18, 21)")
             page.screenshot(path=OUT / "chrome-start.png")
             page.locator("#entry").fill(PUBLIC[:-1] + "z")
             page.locator("#watch button").click()
@@ -319,6 +345,9 @@ def run(live, desktop):
             page.locator("#privacy").click()
             page.locator('[data-tab="card"]').click()
             expect(page.locator("#address")).to_have_text(PUBLIC)
+            assert page.locator("#art").evaluate(
+                "node => Array.from(node.getContext('2d').getImageData(2, 2, 1, 1).data.slice(0,3))"
+            ) == [17, 18, 21]
             page.screenshot(path=OUT / "chrome-card.png")
             with page.expect_download() as pending:
                 page.locator("#save").click()
@@ -335,6 +364,10 @@ def run(live, desktop):
             page.screenshot(path=OUT / "chrome-network.png")
             if live:
                 page.screenshot(path=ROOT / "docs/images/chrome.png")
+                session = ctx.new_cdp_session(page)
+                image = session.send("Page.captureScreenshot", {"format": "webp", "quality": 95})
+                (OUT / "chrome-network.webp").write_bytes(base64.b64decode(image["data"]))
+                session.detach()
             page.locator("#sound").click()
             expect(page.locator("#sound")).to_have_attribute("aria-pressed", "true")
             page.locator("#sound").click()

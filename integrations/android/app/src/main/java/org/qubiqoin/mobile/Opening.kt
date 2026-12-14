@@ -78,7 +78,8 @@ class Chimes(context: Context) {
         a.showIntro=false
     }
     val t=enter.value
-    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xff103e34),Ink,Color(0xff04100e)))),
+    val stops=if(a.dark)listOf(NightRaised,NightPanel,NightBase) else listOf(Color(0xff103e34),Ink,Color(0xff04100e))
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(stops)),
         contentAlignment=Alignment.Center){
         Canvas(Modifier.fillMaxWidth().aspectRatio(1f)){
             val mid=center-Offset(0f,44.dp.toPx())

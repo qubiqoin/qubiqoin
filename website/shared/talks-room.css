@@ -57,6 +57,9 @@
 .talk-excerpt { margin-left:41px; }
 .talk-panel { background:var(--bg-card); color:var(--text-primary); border:1px solid var(--line-mid); width:min(440px,94vw); max-width:94vw; max-height:90dvh; padding:clamp(16px,3vw,26px); margin:auto; border-radius:var(--radius-lg); box-shadow:var(--shadow-pop); overflow:auto; }
 .talk-panel::backdrop { background:#021411a6; backdrop-filter:blur(5px); }
+[data-theme="dark"] .talk-panel::backdrop { background:var(--scrim); }
+[data-theme="dark"] .talk-feed { background:var(--bg-app); }
+[data-theme="dark"] .talk-mine { background:var(--bg-card-2); box-shadow:inset 3px 0 var(--accent); }
 .talk-panel[open] { display:flex; flex-direction:column; gap:16px; }
 .talk-panel:not([open]) { display:none; }
 .talk-panel>* { min-width:0; flex-shrink:0; }

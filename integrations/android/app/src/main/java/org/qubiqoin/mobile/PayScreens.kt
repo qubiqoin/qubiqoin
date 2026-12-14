@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
 import com.google.zxing.BarcodeFormat
@@ -30,33 +31,36 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 fun timeText(t:Long)=Instant.ofEpochSecond(t).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM d, yyyy · HH:mm z"))
-fun qr(data:String,size:Int=672):Bitmap {
+fun qr(data:String,size:Int=672,dark:Boolean=false):Bitmap {
     val matrix=MultiFormatWriter().encode(data,BarcodeFormat.QR_CODE,size,size,mapOf(EncodeHintType.MARGIN to 4))
-    val colors=IntArray(size*size) { if(matrix[it%size,it/size])0xff031b15.toInt() else -1 }
+    val foreground=if(dark)NightBase.toArgb() else 0xff031b15.toInt()
+    val colors=IntArray(size*size) { if(matrix[it%size,it/size])foreground else -1 }
     return Bitmap.createBitmap(colors,size,size,Bitmap.Config.ARGB_8888)
 }
 @Composable fun Code(data:String){
-    val image=remember(data){qr(data).asImageBitmap()}
+    val dark=Night
+    val image=remember(data,dark){qr(data,dark=dark).asImageBitmap()}
     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
         Image(image,"Payment QR",Modifier.widthIn(max=250.dp).aspectRatio(1f).background(Color.White,RoundedCornerShape(15.dp)).padding(6.dp))
     }
 }
-fun card(output:java.io.OutputStream,network:String,name:String,address:String){
+fun card(output:java.io.OutputStream,network:String,name:String,address:String,dark:Boolean){
     val bitmap=Bitmap.createBitmap(1200,700,Bitmap.Config.ARGB_8888)
     val canvas=Canvas(bitmap)
-    canvas.drawColor(0xff08271f.toInt())
+    canvas.drawColor(if(dark)NightPanel.toArgb() else 0xff08271f.toInt())
+    val accent=if(dark)Mint.toArgb() else 0xff60e7ca.toInt()
     val paint=Paint(Paint.ANTI_ALIAS_FLAG)
-    paint.color=0xff60e7ca.toInt();paint.typeface=Typeface.DEFAULT_BOLD;paint.textSize=32f
+    paint.color=accent;paint.typeface=Typeface.DEFAULT_BOLD;paint.textSize=32f
     canvas.drawText("QUBIQOIN     /     Q-ID",58f,88f,paint)
     paint.color=-1;paint.textSize=52f
     val title=name.ifBlank{"Receiving card"}
     while(paint.measureText(title)>610f)paint.textSize-=1f
     canvas.drawText(title,58f,225f,paint)
-    paint.textSize=29f;paint.color=0xff60e7ca.toInt()
+    paint.textSize=29f;paint.color=accent
     canvas.drawText(network.uppercase()+"   ·   QBQ",58f,285f,paint)
     paint.color=-1;paint.typeface=Typeface.MONOSPACE;paint.textSize=27f
     address.chunked(32).forEachIndexed{i,line->canvas.drawText(line,58f,388f+43*i,paint)}
-    canvas.drawBitmap(qr(address,426),714f,120f,null)
+    canvas.drawBitmap(qr(address,426,dark),714f,120f,null)
     paint.textSize=23f
     canvas.drawText("Verify the full address and current Q-ID before paying.",58f,632f,paint)
     check(bitmap.compress(Bitmap.CompressFormat.PNG,100,output))
@@ -88,7 +92,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String){
         val uri=runCatching{resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values)}.getOrNull()
         if(uri==null){a.notice="Could not create image.";return}
         runCatching {
-            resolver.openOutputStream(uri)?.use{card(it,a.network,match,address)}?:error("Storage unavailable")
+            resolver.openOutputStream(uri)?.use{card(it,a.network,match,address,a.dark)}?:error("Storage unavailable")
             values.clear()
             values.put(MediaStore.Images.Media.IS_PENDING,0)
             check(resolver.update(uri,values,null,null)==1)

@@ -7,6 +7,7 @@ export function payments({ $, el, api, target, validName, mainnet, amount, forma
   const validId = id => typeof id === "string" && /^[0-9a-f]{64}$/.test(id);
   const validWallet = key => key?.v === 1 && mainnet(key.address) && /^[0-9a-f]{240}$/.test(key.vault);
   const active = () => !!wallet && wallet.address === watch()?.address;
+  const pendingId = () => active() && pending?.owner === wallet.address && validId(pending.txid) ? pending.txid : null;
   let wallet, pending, draft, recovery, checking, idle, cancel, view, epoch = 0;
   class Alert extends Error {}
   const require = (condition, fault) => { if (!condition) throw new Alert(fault); };
@@ -87,7 +88,7 @@ export function payments({ $, el, api, target, validName, mainnet, amount, forma
   window.addEventListener("pagehide", clearSecrets);
 
   function render() {
-    const mine = active(), waiting = mine && pending?.owner === wallet.address;
+    const mine = active(), waiting = !!pendingId();
     $("balanceLabel").textContent = mine ? "My wallet · Confirmed" : "Watch only · Confirmed";
     $("pay").hidden = $("localActions").hidden = !mine;
     $("pay").disabled = !!waiting;
@@ -101,6 +102,9 @@ export function payments({ $, el, api, target, validName, mainnet, amount, forma
     if (waiting) {
       $("pendingTx").href = transactionUrl(pending.txid);
       $("pendingTx").textContent = "Awaiting confirmation · " + pending.txid.slice(0, 12) + "… ↗";
+    } else {
+      $("pendingTx").removeAttribute("href");
+      $("pendingTx").textContent = "";
     }
   }
   function hydrate(saved) {
@@ -114,7 +118,10 @@ export function payments({ $, el, api, target, validName, mainnet, amount, forma
       wallet = validWallet(changes.vault.newValue) ? changes.vault.newValue : null;
       if (["security", "send"].includes(view)) go("home");
     }
-    if (changes.pending) pending = validId(changes.pending.newValue?.txid) ? changes.pending.newValue : null;
+    if (changes.pending) {
+      pending = validId(changes.pending.newValue?.txid) ? changes.pending.newValue : null;
+      if (view === "reconcile" && checking !== pendingId()) go("home");
+    }
     render();
   }
   async function open() {
@@ -327,15 +334,18 @@ export function payments({ $, el, api, target, validName, mainnet, amount, forma
     const saved = await storage.get("pending");
     if (saved.pending?.txid === id) await storage.remove("pending");
   }
-  async function reconcile() {
-    if (!active() || !pending || pending.owner !== wallet.address) return;
-    const id = pending.txid;
-    try {
-      const tx = await api("tx/" + id);
-      if (tx.txid === id && tx.in_main_chain === true && tx.confirmations > 0 && tx.status === "confirmed") {
-        await navigator.locks.request(lockName, () => forgetPending(id));
+  async function reconcile(tx) {
+    const id = pendingId();
+    if (!id || tx?.txid !== id || tx.in_main_chain !== true || tx.status !== "confirmed" ||
+        !Number.isSafeInteger(tx.confirmations) || tx.confirmations <= 0) return;
+    await navigator.locks.request(lockName, async () => {
+      if (pendingId() !== id) return;
+      await forgetPending(id);
+      if (view === "outcome" && $("transaction").textContent === id) {
+        $("outcomeTitle").textContent = "Payment confirmed";
+        $("outcomeDetail").textContent = "The mainnet node reports this transaction in a block. Check its current confirmations in Explorer.";
       }
-    } catch { /* The transaction may not have reached the index yet. */ }
+    });
   }
   action("resolve", () => {
     go("reconcile");
@@ -354,5 +364,5 @@ export function payments({ $, el, api, target, validName, mainnet, amount, forma
     });
   });
   const marketError = error => error instanceof Alert ? error.message : "";
-  return { hydrate, changed, navigate, render, open, reconcile, marketAccount, marketWork, marketError, cancelMarket, hasWallet: () => !!wallet };
+  return { hydrate, changed, navigate, render, open, pendingId, reconcile, marketAccount, marketWork, marketError, cancelMarket, hasWallet: () => !!wallet };
 }

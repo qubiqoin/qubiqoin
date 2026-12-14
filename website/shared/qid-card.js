@@ -49,7 +49,9 @@ export function drawQidCard(canvas, {name = "", address, network, matrix}) {
   canvas.width = 1200;
   canvas.height = 700;
   const ctx = canvas.getContext("2d");
-  const mint = "#65f5e0", white = "#f3fdfa", grey = "#b6d6cb";
+  // Use the host theme at export time, including detached wallet canvases.
+  const dark = canvas.ownerDocument?.documentElement?.dataset?.theme === "dark";
+  const mint = "#65f5e0", white = dark ? "#f3f4f6" : "#f3fdfa", grey = dark ? "#bfc2ca" : "#b6d6cb";
   const label = (message, x, y, size, color, max, mono = false) => {
     ctx.fillStyle = color;
     ctx.font = (mono ? "400 " : "700 ") + size + "px " +
@@ -66,12 +68,12 @@ export function drawQidCard(canvas, {name = "", address, network, matrix}) {
     ctx.restore();
   }
   const background = ctx.createLinearGradient(0, 0, 1200, 540);
-  background.addColorStop(0, "#0b1a17");
-  background.addColorStop(0.64, "#113529");
-  background.addColorStop(1, "#005441");
+  background.addColorStop(0, dark ? "#111215" : "#0b1a17");
+  background.addColorStop(0.64, dark ? "#232429" : "#113529");
+  background.addColorStop(1, dark ? "#36383e" : "#005441");
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, 1200, 700);
-  ctx.strokeStyle = "#73f6df26";
+  ctx.strokeStyle = dark ? "#e2e5ec22" : "#73f6df26";
   for (let layer = 0; layer < 60; layer++) {
     ctx.beginPath();
     ctx.ellipse(1050, 270 + layer * 4, 410, 172 + layer * 2, -1.05 + layer / 60, 0, Math.PI * 2);
@@ -90,7 +92,7 @@ export function drawQidCard(canvas, {name = "", address, network, matrix}) {
   label(address.slice(32), 60, 508, 32, white, 665, true);
   if (matrix) drawMatrix(ctx, matrix);
   else mark(777, 174, 5.5, mint);
-  ctx.fillStyle = "#69eac966";
+  ctx.fillStyle = dark ? "#a6a9b166" : "#69eac966";
   ctx.fillRect(60, 578, 1080, 2);
   label(name ? "Names can change. Resolve again before paying." : "Check the network and full address before paying.",
         60, 647, 27, white, 837);

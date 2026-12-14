@@ -15,6 +15,14 @@
 .guide-gallery a:hover { border-color:currentColor; }
 .guide-plate { margin:var(--space-5) 0; }
 .guide-gallery svg,.guide-plate svg { display:block; width:100%; height:auto; }
+/* The inline SVGs from visual_guides.py also ship as standalone README art.
+   Retain those defaults in light mode and keep the chart series colors. */
+[data-theme="dark"] :is(.guide-gallery,.guide-plate) [fill="#081c19"] { fill:var(--bg-card); }
+[data-theme="dark"] :is(.guide-gallery,.guide-plate) [fill="#0e2621"] { fill:var(--bg-inset); }
+[data-theme="dark"] :is(.guide-gallery,.guide-plate) :is([fill="#1b3932"],[fill="#223e36"],[fill="#15352c"],[fill="#1b3731"],[fill="#173e36"]) { fill:var(--line); }
+[data-theme="dark"] :is(.guide-gallery,.guide-plate) :is([stroke="#304f46"],[stroke="#345c51"],[stroke="#214a42"],[stroke="#305a4f"],[stroke="#337679"]) { stroke:var(--line-mid); }
+[data-theme="dark"] :is(.guide-gallery,.guide-plate) [fill="#effffb"] { fill:var(--text-primary); }
+[data-theme="dark"] :is(.guide-gallery,.guide-plate) :is([fill="#abc7bf"],[fill="#bfd9d1"]) { fill:var(--text-tertiary); }
 .guide-plate figcaption { font-size:var(--fs-sm); margin:var(--space-3) var(--space-2) var(--space-1); color:var(--text-secondary); }
 .guide-control { padding:var(--space-3) var(--space-2); border-bottom:1px solid var(--line); }
 .guide-control label { display:grid; font-weight:var(--fw-semibold); gap:var(--space-2); }

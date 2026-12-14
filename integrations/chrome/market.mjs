@@ -5,7 +5,7 @@ const MAX = 2_100_000_000_000_000;
 const SCALE = 100_000_000;
 const STATES = ["open", "matched", "expired", "cancelled"];
 export const idOK = id => typeof id === "string" && /^[0-9a-f]{64}$/.test(id);
-export const link = id => "https://qubiqoin.com/echange/#" + id;
+export const link = id => "https://qubiqoin.com/exchange/#" + id;
 export const now = () => Math.floor(Date.now() / 1000);
 const units = (n, min) => Number.isSafeInteger(n) && n >= min && n <= MAX;
 const amounts = row => units(row?.qbq_qubits, 100000) && units(row?.btc_sats, 2000);
@@ -16,7 +16,7 @@ export const open = (row, at = now()) => row?.state === "open" && row.expires > 
 export const mine = (row, owner) => !!owner && (row.maker === owner || row.taker === owner);
 
 export function lookupId(text) {
-  const id = text.trim().replace(/^https:\/\/qubiqoin\.com\/echange\/#/, "").toLowerCase();
+  const id = text.trim().replace(/^https:\/\/qubiqoin\.com\/ex?change\/#/, "").toLowerCase();
   return idOK(id) ? id : null;
 }
 

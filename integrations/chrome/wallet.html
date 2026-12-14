@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" translate="no">
+<html lang="en" translate="no" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -45,6 +45,7 @@
             <div class="row"><p class="eyebrow" id="balanceLabel">Confirmed balance</p>
               <button id="privacy" data-icon="eye" aria-label="Hide amounts"></button></div>
             <h1 id="balance">—</h1>
+            <div id="pendingNet" aria-live="polite" hidden></div>
             <div class="row left"><code id="alias"></code><button id="copy" data-icon="copy" aria-label="Copy address"></button></div>
             <div class="row buttons">
               <button hidden class="primary" data-page="send" data-icon="send" id="pay">Send</button>

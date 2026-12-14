@@ -1,13 +1,13 @@
 # QUBIQOIN for Google Play
 
-This is the publisher guide for QUBIQOIN Wallet 1.2.3, a non-custodial QBQ wallet. The [stable Android release](https://github.com/qubiqoin/qubiqoin/releases/tag/android-v1.2.3) distributes a standalone APK. The signed Android App Bundle stays private for Play Console. This checklist makes no claim of Play submission, approval or availability.
+This is the publisher guide for QUBIQOIN Wallet 1.2.6, a non-custodial QBQ wallet. The [stable Android release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.6) distributes a standalone APK. The signed Android App Bundle stays private for Play Console. This checklist makes no claim of Play submission, approval or availability.
 
 | Build identifier | Value |
 | --- | --- |
 | Package | `org.qubiqoin.mobile` |
-| Version name / version code | `1.2.3` / `4` |
-| Private signed AAB SHA-256 | `36361b6b7b04f7f30819d055d118a140c84777bc1e775252afa47190aafa8c14` |
-| Standalone APK SHA-256 | `bfbdc2c3fae25ea4beddcd031400cf95ef77fac9fcc9e83bff933b4866bc70a9` |
+| Version name / version code | `1.2.6` / `5` |
+| Private signed AAB SHA-256 | `45271c823e176561e1a0828861028369b7c20f216f45cf5848338a8b2b3591c5` |
+| Standalone APK SHA-256 | `30ff5617751000ac85933225587d19412c6bcb7f19ec9a5b63ed9a1d1b7d7fe3` |
 
 Check the AAB digest before uploading to Play Console. Never upload the debug APK, private signing key or recovery words. The separate [APK and checksum instructions](../README.md#verify-and-upgrade) apply to direct installation.
 
@@ -19,7 +19,7 @@ Check the AAB digest before uploading to Play Console. Never upload the debug AP
 4. Use the public [privacy policy](https://qubiqoin.org/privacy/#android) in the store and app. Confirm the named publisher and contact route match the listing. Complete Data safety for the final binary and actual service configuration. Review the notes below with whoever runs the node and any network provider.
 5. Upload to internal testing first. Confirm [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756) before the first rollout. Play distribution can use a different app signing certificate from the direct APK. Matching only the upload key does not guarantee an in-place upgrade. Check package name, version code and app signing certificate before promising an upgrade. Never uninstall a funded wallet without a verified offline backup.
 6. Review the pre-launch report, device coverage, crash reports, 16 KB compatibility and signing fingerprints. Test on an ARM64 phone and an emulator, including install, unlock, revoked permissions, lost connectivity, cancellation, background locking and recovery. Use isolated test funds only. Check [target API requirements](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en) again at submission.
-7. Test an in-place upgrade from 1.2.2 using disposable wallets and matching signing identities. Verify that **Main wallet** keeps its original address and settings. Create a second wallet, check its independent backup and verify that changing wallets discards previous reviews. Test **Lock all** and background locking with **Keep wallets unlocked** enabled. Check that selecting one funded address cannot draw the fee from another.
+7. Test an in-place upgrade from 1.2.3 using disposable wallets and matching signing identities. Verify that **Main wallet** keeps its original address and settings. Create a second wallet, check its independent backup and verify that changing wallets discards previous reviews. Test **Lock all** and background locking with **Keep wallets unlocked** enabled. Check that selecting one funded address cannot draw the fee from another.
 
 ## English store listing
 
@@ -46,7 +46,7 @@ Keep a separate private offline copy of each wallet’s recovery words. If you l
 
 **Release notes**
 
-Add and switch wallets on one phone. My addresses lets you label addresses and choose which one receives QBQ. Use Auto or select one address to cover a payment and its fee. Check the actual funding addresses before signing. You can keep up to four wallets unlocked until you lock them or leave the app. Back up each wallet separately.
+Dark mode now uses charcoal backgrounds and mint accents. The wallet checks more often for incoming payments while you’re using it. The Incoming panel clears after confirmation. Open History to see the confirmed payment and its block.
 
 Compare the [English captions and images](assets/alt-text.md) with the current [Wallet](../screenshots/android-home.png), [My addresses](../screenshots/android-addresses.png), [Wallets](../screenshots/android-wallets.png) and [Send from](../screenshots/android-source.png) screens. Check all images for real wallet information before upload. Review the [store asset requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en).
 

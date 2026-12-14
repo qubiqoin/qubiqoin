@@ -327,7 +327,7 @@ $("detail-close").addEventListener("click", () => dialog.close());
 async function copyEntry(link) {
   const id = $("selected-id").textContent;
   if (!isHash(id)) return;
-  const text = link ? config.sites.com + "/echange/#" + id : id;
+  const text = link ? config.sites.com + "/exchange/#" + id : id;
   try {
     await navigator.clipboard.writeText(text);
     if (dialog.open && $("selected-id").textContent === id) set("copy-result", link ? "Link copied." : "ID copied.");

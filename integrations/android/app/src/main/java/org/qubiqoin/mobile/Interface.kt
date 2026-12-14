@@ -27,7 +27,13 @@ import org.json.JSONObject
 val Mint=Color(0xff68eed0)
 val Ink=Color(0xff071914)
 val Gold=Color(0xffffcc80)
-val Deep=Color(0xff102923)
+val NightBase=Color(0xff111215)
+val NightPanel=Color(0xff1b1c20)
+val NightRaised=Color(0xff232429)
+val NightBorder=Color(0xff36383e)
+val NightText=Color(0xfff3f4f6)
+val NightMuted=Color(0xffa6a9b1)
+val Night @Composable get()=MaterialTheme.colorScheme.background==NightBase
 val Accent @Composable get()=MaterialTheme.colorScheme.primary
 val Muted @Composable get()=MaterialTheme.colorScheme.onSurfaceVariant
 val On @Composable get()=MaterialTheme.colorScheme.onSurface
@@ -36,9 +42,15 @@ val display=FontWeight.Bold
 val round=RoundedCornerShape(20.dp)
 
 @Composable fun Mobile(a:MainActivity){
-    val colors=if(a.dark) darkColorScheme(primary=Mint, onPrimary=Ink, surface=Color(0xff10231f),background=Color(0xff071511),
-        onSurface=Color(0xffeffaf5),onBackground=Color(0xffeffaf5),onSurfaceVariant=Color(0xffa2bab1),outline=Color(0xff52786c),
-        outlineVariant=Color(0xff253f37),secondaryContainer=Deep,tertiary=Gold)
+    val colors=if(a.dark) darkColorScheme(
+        primary=Mint,onPrimary=NightBase,primaryContainer=NightRaised,onPrimaryContainer=Mint,
+        secondary=Mint,onSecondary=NightBase,secondaryContainer=NightRaised,onSecondaryContainer=Mint,
+        tertiary=Mint,onTertiary=NightBase,tertiaryContainer=NightRaised,onTertiaryContainer=NightText,
+        background=NightBase,onBackground=NightText,surface=NightPanel,onSurface=NightText,
+        surfaceVariant=NightRaised,onSurfaceVariant=NightMuted,surfaceTint=NightPanel,
+        surfaceContainerLowest=NightBase,surfaceContainerLow=NightPanel,surfaceContainer=NightPanel,
+        surfaceContainerHigh=NightRaised,surfaceContainerHighest=NightBorder,
+        surfaceBright=NightRaised,surfaceDim=NightBase,outline=Color(0xff757881),outlineVariant=NightBorder)
     else lightColorScheme(primary=Color(0xff006952),onPrimary=Color.White,background=Color(0xfff0f7f4),surface=Color.White,
         onSurface=Ink,onBackground=Ink,onSurfaceVariant=Color(0xff49625b),outline=Color(0xff83a8a0),
         outlineVariant=Color(0xffcfe2db),secondaryContainer=Color(0xffcef6ec),tertiary=Color(0xff8b4d07))
@@ -68,6 +80,16 @@ val round=RoundedCornerShape(20.dp)
                 a.tick()
                 kotlinx.coroutines.delay(1000)
             }
+        }
+        val message=a.notice
+        LaunchedEffect(a.sessionId,message){
+            if(message in paymentNotices){
+                kotlinx.coroutines.delay(4500)
+                if(a.notice==message)a.notice=""
+            }
+        }
+        LaunchedEffect(a.wallet,message){
+            if(message in paymentNotices && !a.wallet.showPaymentNotice(message) && a.notice==message)a.notice=""
         }
         BackHandler(enabled=page!="Wallet" && a.busy.isEmpty()){
             a.open(if(page=="Review")"Send" else "Wallet")
@@ -205,8 +227,11 @@ val round=RoundedCornerShape(20.dp)
     }
 }
 @Composable fun Hero(top:String,big:String,foot:String){
+    val dark=Night
+    val stops=if(dark)listOf(NightRaised,NightPanel,NightBase) else
+        listOf(Color(0xff104f40),Color(0xff083629),Color(0xff0d261e))
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-        .background(Brush.linearGradient(listOf(Color(0xff104f40),Color(0xff083629),Color(0xff0d261e)))).border(1.dp,Color(0xff27634e),RoundedCornerShape(24.dp))){
+        .background(Brush.linearGradient(stops)).border(1.dp,if(dark)NightBorder else Color(0xff27634e),RoundedCornerShape(24.dp))){
         Canvas(Modifier.matchParentSize()){
             val center=Offset(size.width*.94f,size.height*.41f)
             for(i in 0..20) {
@@ -223,8 +248,8 @@ val round=RoundedCornerShape(20.dp)
         }
         Column(Modifier.padding(22.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
             Text(top,color=Mint,letterSpacing=1.2.sp,fontWeight=display,fontSize=11.sp)
-            Text(big,color=Color.White,fontSize=if(big.length>16)25.sp else 32.sp,lineHeight=37.sp,fontWeight=display,letterSpacing=(-1).sp)
-            Text(foot,color=Color(0xffc5e6da),fontSize=14.sp,lineHeight=20.sp)
+            Text(big,color=if(dark)NightText else Color.White,fontSize=if(big.length>16)25.sp else 32.sp,lineHeight=37.sp,fontWeight=display,letterSpacing=(-1).sp)
+            Text(foot,color=if(dark)NightMuted else Color(0xffc5e6da),fontSize=14.sp,lineHeight=20.sp)
         }
     }
 }

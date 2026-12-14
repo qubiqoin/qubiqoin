@@ -174,35 +174,20 @@ import org.json.JSONObject
             Hint(w.optString("pendingChange")+" QBQ total change. Some is waiting for a node check or a block.")
         Hint("Available already includes eligible change. A new payment can depend on an earlier one.")
     }
-    Panel {
+    if(incoming.isNotEmpty())Panel {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Head("Incoming");Spacer(Modifier.weight(1f))
             Tag(when{
                 !a.watchOk && a.networkIssue -> "OFFLINE"
                 !a.watchOk -> "CHECKING"
                 !w.optBoolean("poolComplete") -> "PARTIAL"
-                incoming.isEmpty() -> "LIVE"
                 else -> "PENDING"
             })
         }
-        if(incoming.isNotEmpty()){
-            Text("+"+w.optString("incomingTotal")+" QBQ",color=Accent,fontWeight=display,fontSize=25.sp)
-            Hint(if(a.watchOk)"Waiting for confirmation. These funds are not available to spend."
-                 else "Last seen before disconnect. Reconnecting to check confirmation.")
-            MenuItem("View payments",incoming.size.toString()+" incoming"){a.open("History")}
-        }else Hint(when{
-            !a.watchOk -> if(a.currentNode.isBlank())"Enter a node in Settings." else "Looking for incoming transfers…"
-            !w.optBoolean("poolComplete") -> "Checking more pending transactions…"
-            else -> "No incoming payments waiting for confirmation."
-        })
-        w.optJSONArray("history").objects().firstOrNull{
-            it.optString("kind")=="received" && it.optString("status")=="confirmed" &&
-                it.optLong("height",-1) in 0..height
-        }?.let{tx->
-            HorizontalDivider(color=Border)
-            MenuItem("Received +"+tx.getString("amount")+" QBQ",
-                "Last confirmed payment · Block "+tx.getLong("height")){a.open("History")}
-        }
+        Text("+"+incoming.totalReceived()+" QBQ",color=Accent,fontWeight=display,fontSize=25.sp)
+        Hint(if(a.watchOk)"Waiting for confirmation. These funds are not available to spend."
+             else "Last seen before disconnect. Reconnecting to check confirmation.")
+        MenuItem("View payments",incoming.size.toString()+" incoming"){a.open("History")}
     }
     if(!a.linked && !a.hintDismissed)Panel{
         Head("Use biometrics")
@@ -223,7 +208,8 @@ import org.json.JSONObject
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Head("Balance");Spacer(Modifier.weight(1f)); Action("Sync",false){a.engine("sync")}
         }
-        Hint(if(height<0)"Waiting for chain data" else w.optString("total")+" QBQ total · "+w.optString("pending")+" unconfirmed")
+        Hint(if(height<0)"Waiting for chain data" else w.optString("total")+" QBQ total"+
+            if(w.optString("pending").toBigDecimalOrNull()?.signum()==1)" · "+w.optString("pending")+" unconfirmed" else "")
         MenuItem("Light wallet",if(a.mainnet && a.node.isBlank())"Automatic · api.qubiqoin.com" else a.currentNode.ifBlank{"Choose a node"}){a.open("Settings")}
         if(!a.mainnet)Warn("Test coins have no monetary value.")
     }

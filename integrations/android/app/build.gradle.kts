@@ -10,8 +10,8 @@ android {
         applicationId = "org.qubiqoin.mobile"
         minSdk = 28
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.2.3"
+        versionCode = 5
+        versionName = "1.2.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a","x86_64") }
     }

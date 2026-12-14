@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "QUBIQOIN",
-  "version": "1.2.5",
-  "version_name": "1.2.5",
+  "version": "1.2.6",
+  "version_name": "1.2.6",
   "description": "Keep a local QBQ wallet, sign payments and discover public QBQ/BTC requests in Exchange.",
   "minimum_chrome_version": "110",
   "permissions": ["storage"],

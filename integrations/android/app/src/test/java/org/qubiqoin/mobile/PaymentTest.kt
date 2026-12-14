@@ -31,6 +31,25 @@ class PaymentTest {
         wallet.remove("incoming")
         assertTrue(invoice.receipt(wallet).startsWith("No matching"))
     }
+    @Test fun homeShowsOnlyCurrentPendingPayments(){
+        val first=json("txid" to "a".repeat(64),"status" to "pending","amount" to "1.00000001")
+        val second=json("txid" to "b".repeat(64),"status" to "pending","amount" to "0.09999999")
+        val history=JSONArray()
+        val wallet=json("history" to history,"incoming" to JSONArray().put(first).put(first).put(second))
+        assertTrue(wallet.showPaymentNotice(INCOMING_NOTICE))
+        assertEquals("1.10000000",wallet.incoming().totalReceived())
+        history.put(json("txid" to first.getString("txid"),"status" to "confirmed"))
+        assertEquals("0.09999999",wallet.incoming().totalReceived())
+        history.put(json("txid" to second.getString("txid"),"status" to "confirmed"))
+        assertTrue(wallet.incoming().isEmpty())
+        assertFalse(wallet.showPaymentNotice(INCOMING_NOTICE))
+        assertEquals(2,wallet.timeline().size)
+        val sent=json("txid" to "c".repeat(64),"status" to "pending","kind" to "sent")
+        history.put(sent)
+        assertTrue(wallet.showPaymentNotice(SUBMITTED_NOTICE))
+        sent.put("status","confirmed")
+        assertFalse(wallet.showPaymentNotice(SUBMITTED_NOTICE))
+    }
     @Test fun batchInputsAreBoundedAndExact(){
         val lines=(0..999).joinToString("\n") { "recipient$it, 0.01000001" }
         val rows=parseBatch(lines)

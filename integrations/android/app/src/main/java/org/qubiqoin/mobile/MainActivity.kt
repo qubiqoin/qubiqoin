@@ -342,7 +342,7 @@ class MainActivity : ComponentActivity() {
         notice="Copied to clipboard."
     }
     fun notifyEvent(title:String){
-        if(notice.isEmpty())notice=title
+        if(notice.isEmpty() || notice in paymentNotices)notice=title
         if(!alerts || (Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED))return
         val nm=getSystemService(NotificationManager::class.java)
         val channel="wallet-status"
@@ -350,6 +350,7 @@ class MainActivity : ComponentActivity() {
         val notification=Notification.Builder(this,channel).setSmallIcon(R.drawable.qbq_notice)
             .setContentTitle("QUBIQOIN").setContentText(title).setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE))
+            .setTimeoutAfter(if(title in paymentNotices)15_000L else 0L)
             .setAutoCancel(true).build()
         nm.notify(14,notification)
     }
@@ -435,7 +436,7 @@ class MainActivity : ComponentActivity() {
                 "review"->{ review=it;page="Review" }
                 "send"->{
                     review=null;sourceAddress="";invoiceExpiry=0L;page="History";beep(3);nextWatch=0L
-                    notifyEvent(if(it.optString("submission")=="accepted")"Submitted. Waiting for confirmation." else "Submission uncertain. Check history before retrying.")
+                    notifyEvent(if(it.optString("submission")=="accepted")SUBMITTED_NOTICE else "Submission uncertain. Check history before retrying.")
                 }
             }
             done(it)
@@ -453,7 +454,7 @@ class MainActivity : ComponentActivity() {
                 tx.optString("amount").toBigDecimalOrNull()?.signum()==1
         }
         if(prior.optLong("height",-1)>=0 && received){
-            beep(3);notifyEvent("Incoming payment confirmed.")
+            beep(3);notifyEvent(CONFIRMED_NOTICE)
         }else if(prior.optLong("height")>result.optLong("height"))notifyEvent("Network height changed. Check history.")
     }
 
@@ -485,10 +486,13 @@ class MainActivity : ComponentActivity() {
             runOnUiThread{
                 if(epoch!=generation || !foreground)return@runOnUiThread
                 polling=false
-                nextWatch=SystemClock.elapsedRealtime()+when {
-                    watch.isFailure -> 10_000L
-                    page in setOf("Addresses","Receive","History","Q-Pay","Q-Verify") -> 2_000L
-                    else -> 5_000L
+                // Do not add the network round trip to the foreground interval.
+                // One native watch at a time, with backoff after any failed sync.
+                nextWatch=when {
+                    watch.isFailure || update?.isFailure==true -> SystemClock.elapsedRealtime()+10_000L
+                    page in setOf("Addresses","Receive","History","Q-Pay","Q-Verify") -> elapsed+1_000L
+                    page=="Wallet" -> elapsed+2_000L
+                    else -> elapsed+5_000L
                 }
                 if(!ready || endpoint!=node || review!=null || wallet!==previous)return@runOnUiThread
                 watchOk=watch.isSuccess
@@ -498,7 +502,7 @@ class MainActivity : ComponentActivity() {
                 if(update?.isSuccess==true)synced(previous,result)
                 val before=previous.incoming().map{it.optString("txid")}.toSet()
                 if(watchOk && result.incoming().any{it.optString("txid") !in before})
-                    notifyEvent("Incoming QBQ · Waiting for confirmation.")
+                    notifyEvent(INCOMING_NOTICE)
             }
         }
     }

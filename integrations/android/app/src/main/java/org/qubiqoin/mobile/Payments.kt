@@ -132,3 +132,17 @@ fun JSONObject.incoming():List<JSONObject>{
         .distinctBy{it.getString("txid")}
 }
 fun JSONObject.timeline()=incoming()+optJSONArray("history").objects()
+
+// Sum only the pending rows that survived deduplication against the journal.
+fun List<JSONObject>.totalReceived()=sumOf { it.getString("amount").toBigDecimal() }.setScale(8).toPlainString()
+
+internal const val INCOMING_NOTICE="Incoming QBQ detected. Check History for confirmation."
+internal const val SUBMITTED_NOTICE="Payment submitted. Check History for confirmation."
+internal const val CONFIRMED_NOTICE="Incoming payment confirmed."
+internal val paymentNotices=setOf(INCOMING_NOTICE,SUBMITTED_NOTICE,CONFIRMED_NOTICE)
+
+internal fun JSONObject.showPaymentNotice(message:String)=when(message){
+    INCOMING_NOTICE -> incoming().isNotEmpty()
+    SUBMITTED_NOTICE -> optJSONArray("history").objects().any{it.optString("status")=="pending"}
+    else -> true
+}

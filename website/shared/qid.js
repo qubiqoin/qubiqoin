@@ -7,15 +7,22 @@ import { qrMatrix } from "./qrcode.js";
 const form = document.getElementById("qidForm");
 const out = document.getElementById("qidOut");
 let lookupId = 0;
+let currentCard = null;
+let exportId = 0;
 
-function showCard(name, address) {
+function showCard() {
+  if (!currentCard) return;
+  const { name } = currentCard;
+  const generation = ++exportId;
   const canvas = out.querySelector("canvas");
   const actions = out.querySelector("[data-card-actions]");
   const status = out.querySelector("[data-card-status]");
-  drawQidCard(canvas, { name, address, matrix: qrMatrix(address) });
+  actions.replaceChildren();
+  drawQidCard(canvas, currentCard);
   const fileName = name + ".png";
   canvas.toBlob(blob => {
-    if (!canvas.isConnected) return;
+    // A later theme switch may already have redrawn this same canvas.
+    if (generation !== exportId || !canvas.isConnected) return;
     if (!blob) { status.textContent = "PNG export is unavailable in this browser."; return; }
     const save = document.createElement("button");
     save.className = "btn btn-primary";
@@ -56,6 +63,7 @@ function addr(a) { return isAddress(a) ? html`<a class="mono addr" href="/explor
 
 async function look(text) {
   const id = ++lookupId;
+  currentCard = null;
   const name = bareName(text);
   if (!name) {
     setHTML(out, html`<div class="notice warn" role="status"><div><b>That is not a possible name.</b> A name is 3 to 32 characters from <code>a-z</code>, <code>0-9</code> and <code>-</code>. It does not start or end with a hyphen and has no double hyphen. Type it with or without <code>.q</code>.</div></div>`);
@@ -92,10 +100,14 @@ async function look(text) {
       ${d.fee_to_register !== undefined && d.fee_to_register !== null ? html`<div><dt>${live ? "Fee to renew" : "Fee to register"}</dt><dd>${qbq(d.fee_to_register)}</dd></div>` : ""}
     </dl>
     <p><a href="/explorer/#/name/${name}">Open ${name}.q in the explorer</a></p></section>`);
-  if (card) showCard(name + ".q", d.target);
+  if (card) {
+    currentCard = { name: name + ".q", address: d.target, matrix: qrMatrix(d.target) };
+    showCard();
+  }
 }
 
 if (form && out) {
+  window.addEventListener("qbq-theme", showCard);
   form.addEventListener("submit", (e) => { e.preventDefault(); look(document.getElementById("qidName").value); });
   const q = new URLSearchParams(location.search).get("name");
   if (q) { document.getElementById("qidName").value = q.slice(0, 40); look(q.slice(0, 40)); }

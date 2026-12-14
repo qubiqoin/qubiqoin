@@ -1,6 +1,6 @@
 # Windows and Android wallet handbook
 
-Windows and Android sign QBQ payments on your device. Read the release notes for [Windows 1.2.5]({{repo}}/blob/main/docs/releases/1.2.5.md) or [Android 1.2.3]({{repo}}/blob/main/docs/releases/android-1.2.3.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
+Windows and Android sign QBQ payments on your device. Read the release notes for [Windows 1.2.6]({{repo}}/blob/main/docs/releases/1.2.6.md) or [Android 1.2.6]({{repo}}/blob/main/docs/releases/1.2.6.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
 
 ## Install and back up
 
@@ -47,7 +47,7 @@ Check **Paying from** during review, then compare every recipient, amount, fee a
 
 Check which wallet and network are selected. Switch wallets before copying an address or preparing a payment. Wait for the wallet to finish syncing. DNA is what QUBIQOIN Network calls a node. Full mode checks the chain locally. A remote data source gives you a different level of verification.
 
-The selected Android wallet updates automatically while open and unlocked. Both platforms show the last confirmed payment received separately from pending incoming transfers. An incoming payment becomes available after confirmation. A node may miss a transfer, and a pending payment can be replaced or dropped. Mining rewards must mature.
+The selected Android wallet updates automatically while open and unlocked. The incoming panel appears only for pending payments. When the panel disappears, open **History** to check the transaction status. On Windows, **Receive** shows the current detection mode. A live event prompts a local scan. Periodic checks continue if the node has no event stream. Both modes work with Standard and Q-Express payments. QBQ targets 60 seconds between blocks. The actual time to confirmation varies and can span multiple blocks. An incoming payment becomes available after confirmation. A node may miss a transfer, and a pending payment can be replaced or dropped. Mining rewards must mature.
 
 Open **History** to check the amount, ID and confirmations. **Copy ID** copies the identifier. On mainnet you can also copy the explorer link. Neither action opens a website. Choose **Explorer** to open [qubiqoin.com]({{com}}/explorer/) in a browser. The site’s API receives the selected transaction ID or the block height for a mining payout. A pending payment may take time to appear.
 

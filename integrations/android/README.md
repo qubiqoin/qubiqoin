@@ -1,8 +1,8 @@
-# QUBIQOIN Mobile 1.2.3 for Android
+# QUBIQOIN Mobile 1.2.6 for Android
 
 This QBQ light wallet signs payments on your phone. It opens on mainnet and requires no online account. You can keep several wallets on one device, choose a receiving address for each and decide which address funds a payment and its fee. The four tabs are **Wallet**, **Pay**, **Network** and **More**. See [Android privacy](https://qubiqoin.org/privacy/#android) for permissions, network requests and storage.
 
-[Download the Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/android-v1.2.3/QUBIQOIN-1.2.3-android.apk) · [Verify and upgrade](#verify-and-upgrade) · [Release notes](../../docs/releases/android-1.2.3.md)
+[Download the Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.6/QUBIQOIN-1.2.6-android.apk) · [Verify and upgrade](#verify-and-upgrade) · [Release notes](../../docs/releases/1.2.6.md)
 
 The app runs on Android 9 or newer (API 28+) on `arm64-v8a` and `x86_64`. Kotlin and Jetpack Compose call the [native Rust engine](engine/src/lib.rs) through [NativeWallet.kt](app/src/main/java/org/qubiqoin/mobile/NativeWallet.kt). The software has no independent audit. Never use a real recovery phrase in an emulator or test harness.
 
@@ -47,25 +47,27 @@ Choose **Standard** or **Q-Express** and check the exact fee and total. The wall
 
 Use **Q-Split** to enter up to 16 recipients individually or turn on **Paste a batch** for up to 1,000 distinct recipients, one `address, amount` per line. Use at most 32 Q-ID names. Review each page before approving the single public transaction. Never paste a recovery phrase. In **History**, copy an ID or a mainnet link, or open the explorer in your browser. Copying uses the device clipboard. Opening the explorer sends the lookup to qubiqoin.com.
 
-The theme control is in the top right. Open **Network** to view the globe and select a country. Counts reflect the reporting node’s observations.
+**Incoming** appears on the Wallet tab while a transfer is waiting for confirmation. The active wallet checks more frequently on Wallet, My addresses, Receive, History, Q-Pay and Q-Verify. The panel clears when a payment confirms or the node stops reporting it. A disappearing entry alone does not prove payment. Check **History** for confirmation in a block.
+
+The theme control is in the top right. Dark mode uses charcoal panels with mint accents, including the Q-ID card and network globe. Open **Network** to select a country. Counts reflect the reporting node’s observations.
 
 ## Verify and upgrade
 
-The stable [Android-only release](https://github.com/qubiqoin/qubiqoin/releases/tag/android-v1.2.3) provides the [APK](https://github.com/qubiqoin/qubiqoin/releases/download/android-v1.2.3/QUBIQOIN-1.2.3-android.apk) and [Android-SHA256SUMS](https://github.com/qubiqoin/qubiqoin/releases/download/android-v1.2.3/Android-SHA256SUMS). The desktop update signature covers separate files.
+The stable [release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.6) provides the [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.6/QUBIQOIN-1.2.6-android.apk) and [SHA256SUMS](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.6/SHA256SUMS). The desktop update signature covers separate files.
 
 | Identifier | Expected value |
 | --- | --- |
 | Package | `org.qubiqoin.mobile` |
-| Version | `1.2.3` (version code `4`) |
-| APK SHA-256 | `bfbdc2c3fae25ea4beddcd031400cf95ef77fac9fcc9e83bff933b4866bc70a9` |
+| Version | `1.2.6` (version code `5`) |
+| APK SHA-256 | `30ff5617751000ac85933225587d19412c6bcb7f19ec9a5b63ed9a1d1b7d7fe3` |
 | Signing certificate SHA-256 | `0e86279ac55c8b7806df83460cddf1bbc52c9827d6c7888ffeaaa1cc1ce96029` |
 
 Before installing, compare the complete APK digest with the checksum file and the table above. Verify the signing certificate with the Android SDK build tools. Stop if verification fails or either value is missing, incomplete or different.
 
 ```powershell
-Get-FileHash .\QUBIQOIN-1.2.3-android.apk -Algorithm SHA256
-Get-Content .\Android-SHA256SUMS
-& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs .\QUBIQOIN-1.2.3-android.apk
+Get-FileHash .\QUBIQOIN-1.2.6-android.apk -Algorithm SHA256
+Get-Content .\SHA256SUMS
+& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs .\QUBIQOIN-1.2.6-android.apk
 ```
 
 **Updating an existing phone.** Check your offline backup first. Install the verified APK over the previous standalone release and choose **Update**. Keep the app installed and its storage intact. The existing wallet appears as **Main wallet** with its original network, settings and biometric enrollment. Unlock and sync it before paying. If Android refuses the update or the app reports a missing file, preserve the existing installation and check the package and signing identity before proceeding.
