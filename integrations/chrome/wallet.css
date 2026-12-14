@@ -127,9 +127,25 @@ textarea:focus-visible {outline:2px solid var(--mint);outline-offset:2px}
 .words span {padding:6px 3px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font:11px "JetBrains Mono",monospace;white-space:nowrap;text-align:center;letter-spacing:-.025em}
 .words span::before {content:attr(data-number);color:var(--mint);font:10px Inter,sans-serif;margin-right:4px}
 #vaultAddress,#transaction,#waiting,#receiver {display:block;font-size:13px;color:var(--body);overflow-wrap:anywhere;margin:8px 0 15px;user-select:all}
-#approve .row {font-size:13px;margin-top:5px;font-variant-numeric:tabular-nums}
+#send .send-heading .text {margin:0}
+#approve {margin:8px 0 0}
+#approve>.hint {margin:0}
+#approve .panel {padding:10px 13px;margin:8px 0}
+#approve #receiver {margin:4px 0 7px}
+#approve .row {font-size:13px;margin-top:3px;font-variant-numeric:tabular-nums}
 #approve .row b {white-space:nowrap;font-size:12px}
-#approve .panel .hint {margin-bottom:0}
+#approve .panel .hint {margin:7px 0 0;white-space:pre-line}
+#approve label {margin-bottom:4px}
+#approve input {height:40px}
+#approve .buttons {margin-top:10px;gap:10px}
+#editPayment {width:24%}
+#feeRate {width:100%;height:42px;padding:0 11px;border:1px solid #52555e;border-radius:12px;background:var(--panel);color:var(--ice);font:600 13px Inter,sans-serif}
+#feeRate:focus-visible {outline:2px solid var(--mint);outline-offset:2px}
+#feeRate option:disabled {color:var(--muted)}
+#feeStatus {margin:8px 0 12px}
+#payment label {margin-bottom:5px}
+#payment input+label {margin-top:12px}
+#reloadFees {margin-top:9px}
 #outcome .primary {margin-top:15px}
 button[disabled] {pointer-events:none}
 section:not([hidden]) {animation:enter .16s ease-out}

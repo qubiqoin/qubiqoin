@@ -24,6 +24,7 @@ use qubiqoin_wallet_core::{
     keys::Purpose,
     market::{self, Action, Signed},
     password::strength,
+    relay::AdaptiveRelay,
     send::{PAY_OUTPUT_BYTES, RELAY_DUST_THRESHOLD, SINGLE_OWNER_INPUT_BYTES, fee_for},
 };
 use serde::Deserialize;
@@ -138,8 +139,50 @@ struct Request {
     height: u64,
     genesis: String,
     rate: u64,
-    dust: u64,
+    relay: Value,
     coins: Vec<Coin>,
+}
+
+const BAD_POLICY: &str = "Unexpected relay policy. Refresh rates before reviewing.";
+
+fn relay_dust(reply: &Value) -> Checked<u64> {
+    if reply["min_relay"] != 1_000 {
+        return Err(BAD_POLICY);
+    }
+    reply["dust_threshold"]
+        .as_u64()
+        .filter(|dust| (RELAY_DUST_THRESHOLD..=111_468).contains(dust))
+        .ok_or(BAD_POLICY)
+}
+
+/// Preliminary menu for the smallest payment. The actual signed size is
+/// checked every time a payment is reviewed or signed.
+#[wasm_bindgen]
+pub fn fee_floor(response: &str) -> Result<u32, String> {
+    let reply: Value = serde_json::from_str(response).map_err(|_| BAD_POLICY)?;
+    relay_dust(&reply)?;
+    let Some(relay) = AdaptiveRelay::from_response(&reply)? else {
+        return Ok(1_000);
+    };
+    Ok(relay.floor(6 + SINGLE_OWNER_INPUT_BYTES + PAY_OUTPUT_BYTES)? as u32)
+}
+
+fn check_rate(relay: &Value, rate: u64, size: usize, fee: u64) -> Checked<()> {
+    match rate {
+        1 | 10 => {
+            AdaptiveRelay::check_discount(relay, size, rate)?;
+            if fee != fee_for(size, rate) {
+                return Err(
+                    "Change would be too small and increase this fee. Adjust the amount or review Compatible.",
+                );
+            }
+        }
+        1_000 => {
+            AdaptiveRelay::from_response(relay)?;
+        }
+        _ => return Err(BAD_POLICY),
+    }
+    Ok(())
 }
 // A PAY-to-PAY transfer needs only the selected input records. Consensus validation
 // rejects invalid signatures, fees, policy encodings and immature reward spends.
@@ -178,6 +221,7 @@ struct Payment {
     fee: u64,
     change: u64,
     bytes: usize,
+    rate: u64,
 }
 
 fn prepare(request: &str) -> Checked<Payment> {
@@ -192,10 +236,11 @@ fn prepare(request: &str) -> Checked<Payment> {
     {
         return Err("Mainnet identity or height unavailable.");
     }
-    if !(1000..=5000).contains(&r.rate) || !(RELAY_DUST_THRESHOLD..=111_468).contains(&r.dust) {
-        return Err("Unexpected relay policy. Check fees on another node.");
+    let dust = relay_dust(&r.relay)?;
+    if !matches!(r.rate, 1 | 10 | 1_000) {
+        return Err(BAD_POLICY);
     }
-    if r.amount < r.dust || r.amount > MAX_SUPPLY {
+    if r.amount < dust || r.amount > MAX_SUPPLY {
         return Err("Amount outside the allowed range or below the network minimum.");
     }
     let owner = Address::decode_for(NETWORK, &r.owner)
@@ -273,7 +318,7 @@ fn prepare(request: &str) -> Checked<Payment> {
             continue;
         }
         let with_change = fee_for(size + PAY_OUTPUT_BYTES, r.rate);
-        let (fee, change, bytes) = if excess >= with_change + r.dust {
+        let (fee, change, bytes) = if excess >= with_change + dust {
             let change = excess - with_change;
             tx.outputs.push(TxOut::Pay {
                 value: change,
@@ -286,6 +331,7 @@ fn prepare(request: &str) -> Checked<Payment> {
         if fee > MAX_FEE {
             return Err("Fee exceeds 0.01 QBQ. Use the desktop wallet to inspect the inputs.");
         }
+        check_rate(&r.relay, r.rate, bytes, fee)?;
         return Ok(Payment {
             tx,
             inputs,
@@ -294,6 +340,7 @@ fn prepare(request: &str) -> Checked<Payment> {
             fee,
             change,
             bytes,
+            rate: r.rate,
         });
     }
     Err("Insufficient mature funds in the eight largest available inputs, including the fee.")
@@ -303,6 +350,7 @@ fn prepare(request: &str) -> Checked<Payment> {
 pub fn review(request: &str) -> Result<String, String> {
     let p = prepare(request)?;
     Ok(json!({"txid":hex::encode(p.tx.txid()),"fee":p.fee,"change":p.change,"bytes":p.bytes,
+              "rate":p.rate,"remainder":p.fee - fee_for(p.bytes, p.rate),
               "inputs":p.tx.inputs.len(),"outpoints":p.tx.inputs.iter().map(|i|format!("{}:{}",hex::encode(i.txid),i.index)).collect::<Vec<_>>()}).to_string())
 }
 

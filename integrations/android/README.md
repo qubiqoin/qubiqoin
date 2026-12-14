@@ -1,8 +1,8 @@
-# QUBIQOIN Mobile 1.2.6 for Android
+# QUBIQOIN Mobile 1.2.9 for Android
 
 This QBQ light wallet signs payments on your phone. It opens on mainnet and requires no online account. You can keep several wallets on one device, choose a receiving address for each and decide which address funds a payment and its fee. The four tabs are **Wallet**, **Pay**, **Network** and **More**. See [Android privacy](https://qubiqoin.org/privacy/#android) for permissions, network requests and storage.
 
-[Download the Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.6/QUBIQOIN-1.2.6-android.apk) · [Verify and upgrade](#verify-and-upgrade) · [Release notes](../../docs/releases/1.2.6.md)
+[Download the Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.9/QUBIQOIN-1.2.9-android.apk) · [Verify and upgrade](#verify-and-upgrade) · [Release notes](../../docs/releases/1.2.9.md)
 
 The app runs on Android 9 or newer (API 28+) on `arm64-v8a` and `x86_64`. Kotlin and Jetpack Compose call the [native Rust engine](engine/src/lib.rs) through [NativeWallet.kt](app/src/main/java/org/qubiqoin/mobile/NativeWallet.kt). The software has no independent audit. Never use a real recovery phrase in an emulator or test harness.
 
@@ -43,7 +43,9 @@ For example, an address holding exactly 1 QBQ cannot fund a 1 QBQ payment plus a
 
 ## Payments and History
 
-Choose **Standard** or **Q-Express** and check the exact fee and total. The wallet can reuse its own verified pending change up to the eight-transaction chain limit. If a parent is missing or a quote changes, check the payment before trying again. The recipient must still wait for confirmation. [Q-Express examples and limits](../../docs/q-express.md).
+Choose **Economy**, **Standard** or **Compatible** and check the exact fee and total. A 37,244-byte payment of 0.0004 QBQ with an ordinary input and change costs 38, 373 or 37,244 qubits respectively. The wallet checks the rate before signing and again before submission. A rate change that makes the payment ineligible requires another review. Economy and Standard require upgraded nodes and miners. They stop if the wallet cannot return a small remainder at the chosen rate.
+
+Compatible uses the original rate. If you spend unconfirmed change, older nodes must also know its parent. The wallet can reuse its own verified pending change up to the eight-transaction chain limit. If a parent is missing or a quote changes, check the payment before trying again. The recipient must still wait for confirmation. [Fee examples and limits](../../docs/q-express.md).
 
 Use **Q-Split** to enter up to 16 recipients individually or turn on **Paste a batch** for up to 1,000 distinct recipients, one `address, amount` per line. Use at most 32 Q-ID names. Review each page before approving the single public transaction. Never paste a recovery phrase. In **History**, copy an ID or a mainnet link, or open the explorer in your browser. Copying uses the device clipboard. Opening the explorer sends the lookup to qubiqoin.com.
 
@@ -53,21 +55,21 @@ The theme control is in the top right. Dark mode uses charcoal panels with mint 
 
 ## Verify and upgrade
 
-The stable [release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.6) provides the [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.6/QUBIQOIN-1.2.6-android.apk) and [SHA256SUMS](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.6/SHA256SUMS). The desktop update signature covers separate files.
+The stable [release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.9) provides the [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.9/QUBIQOIN-1.2.9-android.apk) and [SHA256SUMS](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.9/SHA256SUMS). The desktop update signature covers separate files.
 
 | Identifier | Expected value |
 | --- | --- |
 | Package | `org.qubiqoin.mobile` |
-| Version | `1.2.6` (version code `5`) |
-| APK SHA-256 | `30ff5617751000ac85933225587d19412c6bcb7f19ec9a5b63ed9a1d1b7d7fe3` |
+| Version | `1.2.9` (version code `6`) |
+| APK SHA-256 | `1fd92833eb838ddaf00aa38262f63a2e7aca4b00e5af00f548cf61c7369f6b51` |
 | Signing certificate SHA-256 | `0e86279ac55c8b7806df83460cddf1bbc52c9827d6c7888ffeaaa1cc1ce96029` |
 
 Before installing, compare the complete APK digest with the checksum file and the table above. Verify the signing certificate with the Android SDK build tools. Stop if verification fails or either value is missing, incomplete or different.
 
 ```powershell
-Get-FileHash .\QUBIQOIN-1.2.6-android.apk -Algorithm SHA256
+Get-FileHash .\QUBIQOIN-1.2.9-android.apk -Algorithm SHA256
 Get-Content .\SHA256SUMS
-& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs .\QUBIQOIN-1.2.6-android.apk
+& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs .\QUBIQOIN-1.2.9-android.apk
 ```
 
 **Updating an existing phone.** Check your offline backup first. Install the verified APK over the previous standalone release and choose **Update**. Keep the app installed and its storage intact. The existing wallet appears as **Main wallet** with its original network, settings and biometric enrollment. Unlock and sync it before paying. If Android refuses the update or the app reports a missing file, preserve the existing installation and check the package and signing identity before proceeding.

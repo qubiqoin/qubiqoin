@@ -19,6 +19,14 @@ fun qubits(text:String):Long {
     }
 }
 fun coins(n: Long) = BigDecimal.valueOf(n,8).stripTrailingZeros().toPlainString()
+
+fun feeShare(fee:Long, sent:Long):String {
+    require(fee>=0 && sent>0)
+    val ratio=BigDecimal.valueOf(fee).movePointRight(2)
+        .divide(BigDecimal.valueOf(sent),5,java.math.RoundingMode.HALF_UP)
+    if(fee>0 && ratio.compareTo(BigDecimal("0.00001"))<0)return "<0.00001%"
+    return ratio.stripTrailingZeros().toPlainString()+"%"
+}
 fun divide(amount:Long, count:Int):List<Long>{
     require(count in 2..16 && amount>=count)
     return List(count){ amount / count + if(it < amount%count) 1 else 0 }

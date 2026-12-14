@@ -19,6 +19,16 @@ PUBLIC = "qbq1qe7wfuvw08c75nptre74uz8elasvkswut7hhfg4xa9lnwe0edlk8s2xrdwn"
 API = "https://api.qubiqoin.com/v1/"
 
 
+def adaptive_fee(used=0):
+    floor = 1 if used + 37207 <= 2058598 else 10 if used + 37207 <= 4117196 else 1000
+    return dict(min_relay=1000, dust_threshold=37156,
+                adaptive=dict(version=1, used_bytes=used, economy_limit_bytes=2058598,
+                              standard_limit_bytes=4117196, frame_bytes=4, incremental=1000,
+                              economy=1, standard=10, legacy=1000, min_relay=floor,
+                              tier={1: "economy", 10: "standard", 1000: "legacy"}[floor],
+                              estimates=dict(next=floor, six=floor, day=floor)))
+
+
 class PairTest(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -169,6 +179,10 @@ def check_wallet(page, fixtures, requests, broadcasts):
     expect(field("#pay")).to_be_hidden()
     field("#myWallet").click()
     field("#pay").click()
+    expect(field("#feeStatus")).to_contain_text("Only Compatible")
+    expect(field("#feeRate")).to_have_value("")
+    assert field("#feeRate").evaluate("e => Array.from(e.options, o => o.disabled)") == [True, True, True, False]
+    field("#feeRate").select_option("1000")
     field("#destination").fill("alex.q")
     field("#amount").fill("1.000000001")
     field("#prepare").click()
@@ -189,6 +203,7 @@ def check_wallet(page, fixtures, requests, broadcasts):
     coin["spent"] = False
     field("#prepare").click()
     expect(field("#receiver")).to_have_text(PUBLIC)
+    expect(field("#reviewRate")).to_have_text("Compatible · 1,000 qubits")
     expect(field("#debit")).to_have_text("1.20037244 QBQ")
     expect(field("#change")).to_have_text("0.79962756 QBQ")
     page.screenshot(path=OUT / "chrome-approval.png")
@@ -231,13 +246,78 @@ def check_wallet(page, fixtures, requests, broadcasts):
     expect(field("#pendingTx")).to_be_hidden()
     expect(field("#pendingTx")).to_be_empty()
     assert broadcasts == [37244]
-    # Simulate a lost relay reply. Pending state must survive a restart and
-    # must not be removed by the initial payment's confirmed receipt.
+
+    # The small transfer is always a single ordinary payment plus change.
+    # A stale quote must fail both before signing and after a real signature.
     coin.update({"txid": txid, "index": 1, "value": 79962756})
+    legacy = fixtures["fee"]
+    fixtures["fee"] = adaptive_fee()
     field("#pay").click()
+    expect(field("#feeRate")).to_have_value("1")
+    expect(field("#feeStatus")).to_contain_text("upgraded relays and miners")
     field("#destination").fill(PUBLIC)
-    field("#amount").fill("0.1")
+    field("#amount").fill("0.00040000")
+    assert field("#payment").evaluate("n => n.scrollWidth <= n.clientWidth")
+    page.screenshot(path=OUT / "chrome-fees.png")
+    # The smallest payment would fit, but this one needs a change output.
+    fixtures["fee"] = adaptive_fee(2058598 - 37207)
     field("#prepare").click()
+    expect(field("#notice")).to_contain_text("no longer available")
+    expect(field("#feeRate")).to_have_value("1")
+    fixtures["fee"] = adaptive_fee()
+    fixtures["fee"]["adaptive"]["version"] = 2
+    field("#prepare").click()
+    expect(field("#notice")).to_contain_text("Invalid fee policy")
+    fixtures["fee"] = adaptive_fee()
+    field("#amount").fill("0.79962000")
+    field("#prepare").click()
+    expect(field("#notice")).to_contain_text("Change would be too small")
+    field("#amount").fill("0.00040000")
+    field("#prepare").click()
+    expect(field("#reviewRate")).to_have_text("Economy · 1 qubit")
+    expect(field("#fee")).to_have_text("0.00000038 QBQ")
+    expect(field("#debit")).to_have_text("0.00040038 QBQ")
+    assert field("#approve").evaluate("n => n.scrollWidth <= n.clientWidth")
+    assert field("#sign").evaluate("n => n.getBoundingClientRect().bottom <= n.closest('main').getBoundingClientRect().bottom")
+    page.screenshot(path=OUT / "chrome-economy.png")
+    fixtures["fee"] = legacy
+    field("#signPassword").fill(password)
+    field("#sign").click()
+    expect(field("#notice")).to_contain_text("does not offer low fees")
+    fixtures["_quotes"] = [adaptive_fee(), adaptive_fee(2058598)]
+    field("#signPassword").fill(password)
+    field("#sign").click()
+    expect(field("#notice")).to_contain_text("no longer available", timeout=60000)
+    assert not fixtures.pop("_quotes") and broadcasts == [37244]
+    assert not page.evaluate("chrome.storage.local.get('pending')")
+    fixtures["fee"] = adaptive_fee()
+    field("#signPassword").fill(password)
+    field("#sign").click()
+    expect(field("#transaction")).not_to_have_text(txid, timeout=60000)
+    expect(field("#outcomeTitle")).to_have_text("Payment submitted")
+    paid = field("#transaction").text_content()
+    assert broadcasts == [37244, 37244]
+    fixtures["tx/" + paid] = {"txid": paid, "status": "confirmed", "in_main_chain": True, "confirmations": 1}
+    field("#outcome button").click()
+    expect(field("#pay")).to_be_enabled(timeout=9000)
+
+    # Simulate a lost relay reply. Pending state must survive a restart and
+    # must not be removed by a previous payment's confirmed receipt.
+    coin.update({"txid": paid, "index": 1, "value": 79922718})
+    fixtures["fee"] = adaptive_fee(2058598)
+    field("#pay").click()
+    expect(field("#feeStatus")).to_contain_text("Economy is unavailable")
+    expect(field("#feeRate")).to_have_value("")
+    field("#feeRate").select_option("10")
+    field("#destination").fill(PUBLIC)
+    field("#amount").fill("0.00040000")
+    field("#prepare").click()
+    expect(field("#fee")).to_have_text("0.00000373 QBQ")
+    field("#editPayment").click()
+    expect(field("#feeRate")).to_have_value("10")
+    expect(field("#amount")).to_have_value("0.00040000")
+    field("#prepare").click()
+    expect(field("#reviewRate")).to_have_text("Standard · 10 qubits")
     field("#signPassword").fill(password)
     field("#sign").click()
     expect(field("#outcomeTitle")).to_have_text("Check payment status", timeout=60000)
@@ -249,7 +329,7 @@ def check_wallet(page, fixtures, requests, broadcasts):
     field("#confirmId").fill(second_id[-8:])
     field("#release button").click()
     expect(field("#notice")).to_contain_text("five minutes")
-    assert broadcasts == [37244, 37244]
+    assert broadcasts == [37244, 37244, 37244]
     page.evaluate("chrome.storage.local.clear()")
     page.reload()
     expect(field("#state")).to_have_class("net live", timeout=15000)
@@ -301,6 +381,8 @@ def run(live, desktop):
             def fixture(route):
                 name = route.request.url.removeprefix(API)
                 requests.append(name)
+                if name == "fee" and fixtures.get("_quotes"):
+                    return route.fulfill(json=fixtures["_quotes"].pop(0))
                 if name == "market":
                     return route.fulfill(json=dict(version=1, network="mainnet", pair="QBQ/BTC", time=int(time.time()),
                                                    settlement=False, price=None, orders=[], trades=[], requests=[], activity=[]))
@@ -312,9 +394,16 @@ def run(live, desktop):
                     assert not any(k in headers for k in ("cookie", "authorization", "referer"))
                     body = route.request.post_data_json
                     assert set(body.keys()) == {"hex"}
-                    broadcasts.append(len(bytes.fromhex(body["hex"])))
+                    raw = bytes.fromhex(body["hex"])
+                    broadcasts.append(len(raw))
+                    # Inspect serialized PAY values without logging signed data.
+                    received = int.from_bytes(raw[43:51], "little")
+                    change = int.from_bytes(raw[84:92], "little")
+                    original = [200000000, 79962756, 79922718][len(broadcasts)-1]
+                    assert (received, original - received - change) == [
+                        (120000000, 37244), (40000, 38), (40000, 373)][len(broadcasts)-1]
                     submitted = page.evaluate("chrome.storage.local.get('pending')")
-                    if len(broadcasts) == 2:
+                    if len(broadcasts) == 3:
                         return route.abort()
                     return route.fulfill(json={"txid": submitted["pending"]["txid"]})
                 if name not in fixtures:

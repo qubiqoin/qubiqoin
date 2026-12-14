@@ -69,8 +69,8 @@ class BiometricPaymentDeviceTest {
         compose.runOnUiThread {
             host.open("Send")
             host.sourceAddress=host.receiving()
-            val rows = JSONArray().put(json("address" to address, "amount" to "0.01"))
-            host.engine("review", json("recipients" to rows, "express" to true,"sourceAddress" to host.sourceAddress))
+            val rows = JSONArray().put(json("address" to address, "amount" to "0.0004"))
+            host.engine("review", json("recipients" to rows, "feeTier" to "economy","sourceAddress" to host.sourceAddress))
         }
         await("payment review") { host.page == "Review" && host.review != null }
         val r = compose.runOnUiThread { checkNotNull(host.review) }
@@ -78,10 +78,14 @@ class BiometricPaymentDeviceTest {
         check(r.getString("sourceAddress")==host.sourceAddress)
         check(r.getJSONArray("sourceAddresses").length()==1)
         check(r.getJSONArray("sourceAddresses").getString(0)==host.sourceAddress)
-        check(r.getBoolean("express") && r.getLong("feeRate") in 1250..10000)
+        check(r.getString("feeTier") == "economy" && r.getLong("feeRate") == 1L)
         check(r.getJSONArray("recipients").getJSONObject(0).getString("address") == address)
-        check(r.getString("sent") == "0.01000000")
-        check(qubits(r.getString("debit")) == 1_000_000L + qubits(r.getString("fee")))
+        check(r.getString("sent") == "0.00040000")
+        // One mature mining reward pays the recipient and returns change.
+        // Economy rounds 37,244 signed bytes up to 38 qubits.
+        check(r.getLong("bytes") == 37_244L)
+        check(qubits(r.getString("fee")) == 38L)
+        check(qubits(r.getString("debit")) == 40_038L)
         compose.onNodeWithText("Approve with biometrics").performScrollTo().performClick()
         return r.getString("reviewId")
     }
@@ -182,7 +186,7 @@ class BiometricPaymentDeviceTest {
             NativeWallet.call(receiver, "unlock", auth(payeePassword))
             val pending = NativeWallet.call(receiver, "watch", node)
             check(pending.incoming().single().getString("txid") == id)
-            check(pending.getString("incomingTotal") == "0.01000000")
+            check(pending.getString("incomingTotal") == "0.00040000")
             check(pending.getString("available") == "0.00000000")
             signal("MINE:$id")
             val deadline = SystemClock.elapsedRealtime() + 90_000L
@@ -194,7 +198,7 @@ class BiometricPaymentDeviceTest {
                     ?: continue
                 check(tx.getString("status") == "confirmed" && tx.getString("kind") == "received")
                 check(tx.getJSONArray("outputs").getJSONObject(0).getString("address") == destination)
-                check(received.getString("available") == "0.01000000" && received.incoming().isEmpty())
+                check(received.getString("available") == "0.00040000" && received.incoming().isEmpty())
                 break
             }
             signal("CONFIRMED")

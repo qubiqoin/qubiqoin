@@ -59,6 +59,7 @@ struct Args {
     review_id: String,
     invoice_expires: u64,
     express: bool,
+    fee_tier: String,
     recipients: Vec<Recipient>,
 }
 

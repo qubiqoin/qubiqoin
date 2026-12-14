@@ -126,20 +126,29 @@
         <button class="text" data-page="home">Back to wallet</button>
       </section>
       <section hidden id="send">
-        <p class="eyebrow">Mainnet · QBQ</p><h1>Send QBQ</h1>
+        <div class="row send-heading"><h1>Send QBQ</h1><button class="text" data-page="home">Cancel</button></div>
         <form id="payment" autocomplete="off">
           <label for="destination">Destination address or Q-ID</label>
           <input id="destination" placeholder="qbq1… or alex.q" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="65">
           <label for="amount">Amount in QBQ</label>
           <input id="amount" placeholder="0.00000000" required inputmode="decimal" maxlength="17" autocomplete="off">
-          <p class="hint">Use a decimal point and up to eight places. The next screen shows the exact fee, destination and change before you sign.</p>
-          <button class="primary" id="prepare">Review payment</button>
+          <label for="feeRate">Fee rate per 1,000 bytes</label>
+          <select id="feeRate" required disabled aria-describedby="feeStatus">
+            <option value="" disabled selected>Choose a rate</option>
+            <option value="1">Economy · 1 qubit</option>
+            <option value="10">Standard · 10 qubits</option>
+            <option value="1000">Compatible · 1,000 qubits</option>
+          </select>
+          <p id="feeStatus" class="hint" role="status"></p>
+          <button class="primary" id="prepare" disabled>Review payment</button>
+          <button class="text" id="reloadFees" type="button">Refresh rates</button>
         </form>
         <form id="approve" hidden autocomplete="off">
-          <p class="hint">Verify the full address with your recipient. This payment cannot be reversed.</p>
+          <p class="hint">Check the full address. Payments are irreversible.</p>
           <div class="panel">
             <b id="recipient"></b><code id="receiver"></code>
             <div class="row"><span>Recipient gets</span><b id="gets"></b></div>
+            <div class="row"><span>Per 1,000 bytes</span><b id="reviewRate"></b></div>
             <div class="row"><span>Network fee</span><b id="fee"></b></div>
             <div class="row"><span>Total debit</span><b id="debit"></b></div>
             <div class="row"><span>Back to your address</span><b id="change"></b></div>
@@ -147,9 +156,11 @@
           </div>
           <label for="signPassword">Wallet password</label>
           <input id="signPassword" maxlength="128" type="password" required autocomplete="off">
-          <button class="primary" id="sign" data-icon="send">Sign and send QBQ</button>
+          <div class="buttons">
+            <button class="primary" id="sign" data-icon="send">Sign and send QBQ</button>
+            <button type="button" id="editPayment" class="secondary">Edit</button>
+          </div>
         </form>
-        <button class="text" data-page="home">Cancel</button>
       </section>
       <section id="reconcile" hidden>
         <p class="eyebrow">Payment recovery</p><h1>Check the previous transfer</h1>

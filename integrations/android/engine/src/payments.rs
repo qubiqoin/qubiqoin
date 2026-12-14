@@ -18,7 +18,7 @@ use qubiqoin_core::{
     consensus::Utxo,
     names::is_valid_name,
     reward::Payout,
-    tx::{OutPoint, Transaction},
+    tx::{OutPoint, Transaction, TxOut},
     types::{Block, BlockHeader},
 };
 use qubiqoin_wallet_core::{
@@ -56,6 +56,7 @@ pub(super) struct Review {
     created: Instant,
     ttl: Duration,
     express_rate: Option<u64>,
+    reviewed_tier: Option<u64>,
     funding: Funding,
     invoice_expires: u64,
     node: String,
@@ -77,6 +78,58 @@ fn check_invoice(expires: u64) -> Result<()> {
         return Err("This invoice has expired. Request a new one.".into());
     }
     Ok(())
+}
+
+fn ordinary_payment(plan: &Plan) -> bool {
+    use qubiqoin_core::{policy::Policy, sighash::SighashFlag};
+    let tx = &plan.psqt.tx;
+    !tx.inputs.is_empty()
+        && plan.psqt.inputs.len() == tx.inputs.len()
+        && (1..=qubiqoin_client::express::MAX_RECIPIENTS + 1).contains(&tx.outputs.len())
+        && tx.outputs.iter().all(|o| matches!(o, TxOut::Pay { .. }))
+        && plan.psqt.inputs.iter().all(|i| {
+            let TxOut::Pay { commitment, .. } = &i.spent else {
+                return false;
+            };
+            let Ok(policy) = Policy::decode(&i.policy) else {
+                return false;
+            };
+            let Some(owner) = policy.branch(0).and_then(|b| b.keys.first()) else {
+                return false;
+            };
+            i.branch == 0
+                && i.preimage.is_none()
+                && i.sighash == SighashFlag::All.to_u8()
+                && Policy::single(*owner)
+                    .is_ok_and(|p| p == policy && p.commitment() == *commitment)
+        })
+}
+
+fn check_mobile_fee(rate: u64, size: usize, fee: u64) -> Result<()> {
+    if rate < 1_000 && fee != fee_for(size, rate) {
+        return Err("Change would be too small to return. Adjust the amount or select another address to keep this rate.".into());
+    }
+    Ok(())
+}
+
+fn tier_rate(name: &str) -> Result<u64> {
+    match name {
+        "economy" => Ok(1),
+        "standard" => Ok(10),
+        "compatible" => Ok(1_000),
+        _ => Err("Select a payment fee.".into()),
+    }
+}
+
+fn check_tier(policy: &Value, rate: u64, size: usize) -> Result<()> {
+    if rate == 1_000 {
+        if policy["min_relay"] != 1_000 || policy["dust_threshold"] != 37_156 {
+            return Err("Unexpected relay policy. Verify your node and review again.".into());
+        }
+        return Ok(());
+    }
+    qubiqoin_wallet_core::relay::AdaptiveRelay::check_discount(policy, size, rate)
+        .map_err(String::from)
 }
 
 fn check_express(rate: u64, fee: &qubiqoin_client::FeeInfo) -> Result<()> {
@@ -466,6 +519,7 @@ fn review(
             created: Instant::now(),
             ttl,
             express_rate: express.then_some(rate),
+            reviewed_tier: None,
             funding,
             invoice_expires: 0,
             plan,
@@ -644,17 +698,29 @@ pub(super) fn run(
     match op {
         "sync" => Ok(json!({"lightNode": url, "verifiedTip": height})),
         "review" => {
-            let fee = client
-                .fee()
-                .map_err(|_| "Could not obtain a fee estimate.")?;
-            wallet.set_node_dust_threshold(fee.dust_threshold.unwrap_or(0));
-            let rate = if args.express {
-                express::rate(fee.six, fee.next, fee.min_relay).ok_or(
-                    "Express is unavailable within its fee limit. Review the standard fee.",
-                )?
+            // Bind planning to a single policy snapshot. A remote dust
+            // suggestion must never redirect change into the network fee.
+            let (rate, tier_policy) = if !args.fee_tier.is_empty() {
+                if args.express {
+                    return Err("Select a single fee option.".into());
+                }
+                let rate = tier_rate(&args.fee_tier)?;
+                let policy = client.payment_policy().map_err(|_| NODE)?;
+                (rate, Some(policy))
             } else {
-                fee.six.max(fee.min_relay).max(1_000)
+                let fee = client
+                    .fee()
+                    .map_err(|_| "Could not obtain a fee estimate.")?;
+                let rate = if args.express {
+                    express::rate(fee.six, fee.next, fee.min_relay).ok_or(
+                        "Express is unavailable within its fee limit. Review the standard fee.",
+                    )?
+                } else {
+                    fee.six.max(fee.min_relay).max(1_000)
+                };
+                (rate, None)
             };
+            wallet.set_node_dust_threshold(37_156);
             let (mut plan, mut result) = review(
                 wallet,
                 &args.recipients,
@@ -667,6 +733,19 @@ pub(super) fn run(
                     resolve(&source, name)
                 },
             )?;
+            if let Some(policy) = tier_policy {
+                check_tier(&policy, rate, plan.plan.size)?;
+                if rate < 1_000 && !ordinary_payment(&plan.plan) {
+                    return Err("This input requires Compatible. Review the higher fee or choose another address.".into());
+                }
+                check_mobile_fee(rate, plan.plan.size, plan.plan.fee)?;
+                plan.reviewed_tier = Some(rate);
+                result["feeTier"] = json!(args.fee_tier);
+                let extra = plan.plan.fee.saturating_sub(fee_for(plan.plan.size, rate));
+                if extra > 0 {
+                    result["feeRemainder"] = json!(format_qbq(extra));
+                }
+            }
             check_invoice(args.invoice_expires)?;
             plan.invoice_expires = args.invoice_expires;
             result["invoiceExpires"] = json!(args.invoice_expires);
@@ -678,6 +757,8 @@ pub(super) fn run(
         "send" => {
             let plan = approved.ok_or(EXPIRED)?;
             let express_rate = plan.express_rate;
+            let tier = plan.reviewed_tier;
+            let bytes = plan.plan.size;
             for (name, target) in &plan.names {
                 lease.check()?;
                 plan.check(&args.review_id)?;
@@ -693,6 +774,10 @@ pub(super) fn run(
                 lease,
                 |wallet, inputs| {
                     lease.check()?;
+                    if let Some(rate) = tier {
+                        let policy = client.payment_policy().map_err(|_| NODE)?;
+                        check_tier(&policy, rate, bytes)?;
+                    }
                     if let Some(rate) = express_rate {
                         let fee = client
                             .fee()
@@ -823,6 +908,30 @@ mod tests {
         }
         assert!(check_recipients(&rows).is_err());
         assert!(check_recipients(&rows[1..]).is_ok());
+    }
+
+    #[test]
+    fn the_mobile_wallet_never_substitutes_a_more_expensive_fee() {
+        let mut r = json!({"min_relay":1000, "dust_threshold":37156});
+        assert!(check_tier(&r, tier_rate("economy").unwrap(), 37244).is_err());
+        assert!(check_tier(&r, tier_rate("compatible").unwrap(), 37244).is_ok());
+        assert!(tier_rate("custom").is_err());
+        r["adaptive"] = json!({"version":1,"economy":1,"standard":10,"legacy":1000,
+            "incremental":1000,"min_relay":1,"tier":"economy","used_bytes":0,
+            "economy_limit_bytes":2058598,"standard_limit_bytes":4117196,"frame_bytes":4});
+        assert!(check_tier(&r, 1, 37244).is_ok());
+        assert!(check_mobile_fee(1, 37244, 38).is_ok());
+        assert!(check_mobile_fee(1, 37244, 39).is_err());
+        assert!(check_mobile_fee(10, 37244, 374).is_err());
+        r["dust_threshold"] = json!(100_000_000);
+        assert!(check_tier(&r, 1, 37244).is_err());
+        r["dust_threshold"] = json!(37156);
+        assert_eq!(fee_for(37244, 1), 38);
+        assert_eq!(fee_for(37244, 10), 373);
+        r["adaptive"]["used_bytes"] = json!(2058598 - 37244 - 3);
+        assert!(check_tier(&r, 1, 37244).is_err());
+        assert!(check_tier(&r, tier_rate("standard").unwrap(), 37244).is_ok());
+        assert!(check_tier(&r, 9, 37244).is_err());
     }
 
     #[test]

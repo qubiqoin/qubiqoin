@@ -4,7 +4,7 @@ Create a mainnet wallet, recover an existing Chrome backup, receive QBQ, sign pa
 
 ## Install and update
 
-1. Download `qubiqoin-chrome-1.2.6.zip` from the [v1.2.6 release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.6). Verify the [published SHA-256](https://qubiqoin.org/chrome/) before extracting to a permanent folder. For this ZIP the digest is `07824e23ec5af079be610a27a5386f176d3471d1041c6bdf478c9055f143e78e`.
+1. Find `qubiqoin-chrome-1.2.9.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) for that version before extracting to a permanent folder.
 2. Open `chrome://extensions`. Enable **Developer mode** and choose **Load unpacked**. Select the extracted folder containing `manifest.json`.
 3. Pin QUBIQOIN. Open it and use the expand button for a full tab.
 
@@ -23,6 +23,18 @@ The extension encrypts the 48-byte recovery entropy using Argon2id with 64 MiB, 
 **Receive** shows the full address. **Save PNG** creates a 1200 × 700 payment card locally. The QR code contains only the public address. The eye button hides amounts in the interface. A nonzero **Pending net** shows the node’s currently reported unconfirmed payments into this address minus its unconfirmed spends. It can include change, can disappear and never increases the confirmed balance. **Explorer** opens history beyond the five most recent entries.
 
 For **Send**, enter a mainnet address or Q-ID and up to eight decimal places. Verify the full address with the recipient and check the network fee, total debit and change before entering your password. The wallet rechecks the destination and funding inputs, signs both post-quantum signatures and verifies the transaction with the core verifier. It selects up to eight mature ordinary payment outputs from the first 100 records and caps the absolute fee at 0.01 QBQ. The relay sees the signed transaction.
+
+Choose a fee rate per 1,000 bytes. Here is one 37,244-byte payment of 0.00040000 QBQ with change.
+
+| Rate | Qubits per 1,000 bytes | Network fee | Total debit |
+| --- | ---: | ---: | ---: |
+| Economy | 1 | 0.00000038 QBQ | 0.00040038 QBQ |
+| Standard | 10 | 0.00000373 QBQ | 0.00040373 QBQ |
+| Compatible | 1,000 | 0.00037244 QBQ | 0.00077244 QBQ |
+
+Economy is selected initially when available. Standard and Compatible require an explicit choice. An older node offers only Compatible. Economy and Standard need upgraded relays and miners, so confirmation can take longer. No rate guarantees inclusion.
+
+The extension checks the transaction size against the node’s queue at review, at approval and after signing. If the selected rate becomes unavailable, refresh rates and review the payment again. Chrome never raises the rate automatically. If a remainder is too small to return, Economy and Standard stop for a new amount. Compatible shows any such remainder in the fee before signing.
 
 Chrome saves the transaction ID before submitting and blocks another payment while awaiting confirmation. If the popup closes or the reply is missing, check the transaction ID and your recipient’s wallet. The extension never retries automatically. Only clear an unresolved warning after independently verifying that the payment failed. Clearing a warning cannot reverse a transaction.
 
@@ -71,11 +83,11 @@ cargo build --locked --release -p qubiqoin-market
 python integrations/chrome/test_market.py
 ```
 
-The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.2.6.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
+The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.2.9.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
 
 The Exchange test launches the local market binary on loopback with disposable storage and two fresh Chrome profiles. It checks signature verification, retry after a lost reply, exact matching and cancellation. Set `QBQ_MARKET_BIN` to override the binary location. The separate `test_market.py --capture` mode takes read-only screenshots of the empty public book with no wallet loaded.
 
-The default test loads the ZIP into a temporary Chrome profile. It tests create, backup, restore, approval, wrong passwords, moved names, signing, a simulated broadcast and confirmation. It also checks address handling, offline mode, QR card export, sound, country rendering and pairing navigation. It never submits test transactions to a public node.
+The default test loads the ZIP into a temporary Chrome profile. It checks signed output values for all three rates, rejects a changed queue before relay and simulates a lost submission reply. It also tests backup, restore, wrong passwords, moved names, confirmation, offline mode, QR card export, sound, country rendering and pairing navigation. It never submits test transactions to a public node.
 
 - `--live` uses one public address and saves the observed Network view in `docs/images/chrome.png`. Payment tests are skipped.
 - `--desktop` pairs with a disposable Windows devnet wallet. Build release binaries for the wallet, node and miner first. Set `QUBIQOIN_WALLET_TEST_BIN_DIR` to their folder if outside `target/release`. Ports 42960 and 42961 must be free.

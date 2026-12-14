@@ -37,11 +37,31 @@ fun parseBatch(text:String):List<Pair<String,String>> {
     return result
 }
 
-@Composable fun ExpressOption(enabled:Boolean,change:(Boolean)->Unit){
-    Panel{
-        SwitchLine("Q-Express",enabled,change)
-        Hint(if(enabled)"Adds 25–100% to the standard fee rate, capped at 10,000 qubits per kB. Check the exact fee before signing. Block timing is never guaranteed."
-            else "Standard rate. For higher priority, turn on Q-Express. Both options require a block for confirmation.")
+private val tiers = listOf(
+    Triple("economy","Economy","1 qubit"),
+    Triple("standard","Standard","10 qubits"),
+    Triple("compatible","Compatible","1,000 qubits")
+)
+
+@Composable fun NetworkFee(tier:String, change:(String)->Unit) {
+    Panel {
+        Head("Network fee")
+        Hint("Rate per 1,000 signed bytes")
+        for ((id, title, rate) in tiers) {
+            Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+                .clickable { change(id) }, verticalAlignment=Alignment.CenterVertically) {
+                RadioButton(selected=id==tier,onClick=null)
+                Spacer(Modifier.width(10.dp))
+                Text(title,modifier=Modifier.weight(1f),color=On)
+                Hint(rate)
+            }
+        }
+        Hint(when(tier) {
+            "compatible" -> "Older nodes accept this rate. If you use pending change, they also need the earlier payment. Check the full cost."
+            "standard" -> "Available while the queue fits in one block. Requires upgraded nodes and miners."
+            else -> "Lowest rate while space is available. Requires upgraded nodes and miners. Confirmation may take longer."
+        })
+        Hint("The wallet checks your rate again before signing. It will never raise the rate automatically.")
     }
 }
 

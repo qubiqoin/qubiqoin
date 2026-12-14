@@ -115,6 +115,9 @@ class PrivateDevnet:
         require(re.fullmatch("[a-f0-9]{64}", txid), "Invalid submitted txid")
         pool = self.get("mempool")
         require(pool["count"] == 1 and pool["txs"][0]["txid"] == txid, "Expected one reviewed payment")
+        payment = pool["txs"][0]
+        require(payment["size"] == 37_244 and payment["fee"] == 38, "Unexpected Economy size or fee")
+        print("Node verified 37,244 bytes and a 38-qubit fee", flush=True)
         command(self.miner, "resume")
         until(lambda: self.get("mempool")["count"] == 0, 60, "private payment confirmation")
         command(self.miner, "pause")

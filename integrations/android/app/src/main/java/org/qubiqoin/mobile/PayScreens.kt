@@ -244,7 +244,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String,d
 }
 @Composable fun Send(a:MainActivity){
     val split=a.page=="Q-Split"
-    var express by remember{mutableStateOf(false)}
+    var feeTier by remember{mutableStateOf("economy")}
     var bulk by remember{mutableStateOf(false)}
     var list by remember{mutableStateOf("")}
     var overflow by remember{mutableStateOf(false)}
@@ -302,7 +302,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String,d
         if(split && rows.size>2)Action("Remove",false){rows.removeAt(i)}
     }
     if(split && !bulk && rows.size<16)Action("Add recipient",false){rows.add("" to "")}
-    ExpressOption(express){express=it}
+    NetworkFee(feeTier){feeTier=it}
     if(a.mainnet)Hint("Mainnet · Real QBQ. Check every destination before signing.")
     Action("Review payment",enabled=funded && a.ready && (a.mainnet || a.network=="devnet")){
         try{
@@ -319,7 +319,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String,d
             a.invoiceExpiry=request?.expires?:0
             if(request!=null&&a.invoiceExpiry<=now()){a.notice="This invoice expired.";return@Action}
             a.engine("review",json("sourceAddress" to a.sourceAddress,"recipients" to recipients,
-                "invoiceExpires" to a.invoiceExpiry,"express" to express))
+                "invoiceExpires" to a.invoiceExpiry,"feeTier" to feeTier))
         }catch(_:Exception){a.notice="Check the destination and amount for each recipient."}
     }
 }
@@ -339,9 +339,22 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String,d
         if(!reviewed)Warn("Open all recipient pages before approving this batch.")
         HorizontalDivider(color=Border)
         if(r.optBoolean("usesPendingChange"))Warn("Uses change from an earlier payment. If that payment is dropped or replaced, this one may also fail.")
-        if(r.optBoolean("express"))Tag("Q-EXPRESS   /   PRIORITY")
-        if(r.has("feeRate"))Hint(r.optLong("feeRate").toString()+" qubits per kB · "+r.getString("sent")+" QBQ to recipients")
+        if(r.has("feeTier")) {
+            Tag(r.getString("feeTier").uppercase(java.util.Locale.ROOT))
+            val rate = r.getLong("feeRate")
+            Hint("$rate "+(if(rate==1L)"qubit" else "qubits")+" per 1,000 bytes · "+r.getLong("bytes")+" bytes")
+            if(rate<1000) Hint("Only upgraded nodes can relay this payment. Wait for a block before treating it as complete.")
+        }
         Hint("Network fee · "+r.getString("fee")+" QBQ")
+        if(r.has("feeRemainder"))Warn("Includes "+r.getString("feeRemainder")+" QBQ too small to return as change.")
+        if(r.has("sent")) {
+            val n = qubits(r.getString("sent"))
+            val cost = qubits(r.getString("fee"))
+            if(n>0) {
+                val share = feeShare(cost,n)
+                if(cost * 100 >= n) Warn("Fee · $share of the payment") else Hint("Fee · $share of the payment")
+            }
+        }
         Head("Total · "+r.getString("debit")+" QBQ")
         val w=r.getJSONArray("warnings")
         for(i in 0 until w.length())Warn(w.getString(i))

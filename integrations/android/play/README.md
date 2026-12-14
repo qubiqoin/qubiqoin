@@ -1,13 +1,13 @@
 # QUBIQOIN for Google Play
 
-This is the publisher guide for QUBIQOIN Wallet 1.2.6, a non-custodial QBQ wallet. The [stable Android release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.6) distributes a standalone APK. The signed Android App Bundle stays private for Play Console. This checklist makes no claim of Play submission, approval or availability.
+This is the publisher guide for QUBIQOIN Wallet 1.2.9, a non-custodial QBQ wallet. The [stable Android release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.9) distributes a standalone APK. The signed Android App Bundle stays private for Play Console. This checklist makes no claim of Play submission, approval or availability.
 
 | Build identifier | Value |
 | --- | --- |
 | Package | `org.qubiqoin.mobile` |
-| Version name / version code | `1.2.6` / `5` |
-| Private signed AAB SHA-256 | `45271c823e176561e1a0828861028369b7c20f216f45cf5848338a8b2b3591c5` |
-| Standalone APK SHA-256 | `30ff5617751000ac85933225587d19412c6bcb7f19ec9a5b63ed9a1d1b7d7fe3` |
+| Version name / version code | `1.2.9` / `6` |
+| Private signed AAB SHA-256 | `8a9c5ba783e90dc821a2e7dc87458ee2b6954ef36ce74c9e7fe833249fcf53b2` |
+| Standalone APK SHA-256 | `1fd92833eb838ddaf00aa38262f63a2e7aca4b00e5af00f548cf61c7369f6b51` |
 
 Check the AAB digest before uploading to Play Console. Never upload the debug APK, private signing key or recovery words. The separate [APK and checksum instructions](../README.md#verify-and-upgrade) apply to direct installation.
 

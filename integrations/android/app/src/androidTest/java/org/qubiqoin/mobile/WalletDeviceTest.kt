@@ -90,8 +90,15 @@ class WalletDeviceTest {
         compose.waitUntil(5000){a.dark==wasDark}
         open("Q-Split")
         compose.onNodeWithText("Paste a batch").assertExists()
-        compose.onNodeWithText("Q-Express").assertExists()
+        compose.onNodeWithText("Economy").assertExists()
+        compose.onNodeWithText("Standard").assertExists()
+        compose.onNodeWithText("Compatible").assertExists()
         sample("batch")
+        compose.onNodeWithText("Review payment").performScrollTo()
+        compose.onNodeWithText("Economy").assertIsDisplayed()
+        compose.onNodeWithText("Standard").assertIsDisplayed()
+        compose.onNodeWithText("Compatible").assertIsDisplayed()
+        sample("fees")
         if(useMainnet){
             open("Network")
             compose.waitUntil(32000){compose.onAllNodesWithText("LIVE").fetchSemanticsNodes().isNotEmpty()}
@@ -115,7 +122,9 @@ class WalletDeviceTest {
         assertNotEquals(first,Invoice.parse(uri,a.network).address)
         compose.runOnIdle { a.scanned=uri; a.open("Send") }
         compose.onNodeWithText("0.01000001 QBQ").assertExists()
-        compose.onNodeWithText("Q-Express").assertExists()
+        compose.onNodeWithText("Economy").assertExists()
+        compose.onNodeWithText("Standard").assertExists()
+        compose.onNodeWithText("Compatible").assertExists()
         for(page in listOf("Wallet","More","Q-ID","Receive","Settings","Q-Verify","Q-Split","History","Network")){
             open(page)
             check(a.ready)

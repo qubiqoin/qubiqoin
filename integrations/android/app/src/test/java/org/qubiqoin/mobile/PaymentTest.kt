@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PaymentTest {
+    @Test fun feeSharesForOneSmallPayment(){
+        assertEquals("0.095%",feeShare(38,40000))
+        assertEquals("0.9325%",feeShare(373,40000))
+        assertEquals("93.11%",feeShare(37244,40000))
+        assertEquals("<0.00001%",feeShare(38,2000000000))
+        assertTrue(runCatching{feeShare(38,0)}.isFailure)
+    }
     val address="dqbq1"+"q".repeat(59)
     val invoice=Invoice(address,1000001,now()+3600,"Order & tea + bread")
     @Test fun requestIntegrity(){
