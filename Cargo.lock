@@ -3704,7 +3704,7 @@ checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
 
 [[package]]
 name = "qubiqoin-client"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "hex",
  "qubiqoin-core",
@@ -3720,7 +3720,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-core"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "hex",
  "proptest",
@@ -3735,7 +3735,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-crypto"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "argon2",
  "blake3",
@@ -3756,7 +3756,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-light"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "hex",
  "qubiqoin-core",
@@ -3772,7 +3772,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-market"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "axum",
  "qubiqoin-wallet-core",
@@ -3784,7 +3784,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-miner"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "clap",
  "hex",
@@ -3799,7 +3799,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-owner-only"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "tempfile",
  "windows-sys 0.61.2",
@@ -3807,7 +3807,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-p2p"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "chacha20poly1305",
  "fips203",
@@ -3827,7 +3827,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-pow"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "blake3",
  "cudarc",
@@ -3845,7 +3845,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-recycle"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "tempfile",
  "trash",
@@ -3854,7 +3854,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-release"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "anyhow",
  "argon2",
@@ -3872,7 +3872,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-setup"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "anyhow",
  "eframe",
@@ -3887,7 +3887,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-store"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "hex",
  "parking_lot",
@@ -3904,7 +3904,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-swap"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "bitcoin",
  "hex",
@@ -3920,7 +3920,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-update"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "hex",
  "qubiqoin-crypto",
@@ -3935,7 +3935,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-wallet"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "anyhow",
  "axum",
@@ -3970,7 +3970,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-wallet-cli"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "clap",
  "hex",
@@ -3986,7 +3986,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-wallet-core"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "bip39",
  "hex",
@@ -4004,7 +4004,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-walletd"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "axum",
  "clap",
@@ -4027,7 +4027,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoind"
-version = "1.2.6"
+version = "1.2.7"
 dependencies = [
  "anyhow",
  "axum",
