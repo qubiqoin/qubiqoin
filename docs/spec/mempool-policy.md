@@ -1,26 +1,22 @@
 # QUBIQOIN mempool and relay policy
 
-Status: implemented in `apps/qubiqoind` (`src/mempool.rs`, `src/node.rs`,
-`src/mining.rs`). Where this text and the code disagree, that is a bug to be
-reported.
+The rules below describe `qubiqoind` 1.2.9. The implementation lives in
+`apps/qubiqoind/src/{mempool,node,mining,rest,cli}.rs`.
 
-## 1. Policy is not consensus
+## 1. Relay and consensus
 
-Everything in this document is **policy**: what one node is willing to keep
-in its memory pool, relay to its peers and put into the block templates it
-hands to miners. None of it decides whether a block is valid.
+Each node decides what to keep in its local pool, relay to peers and offer
+in block templates. [Consensus](consensus-v1.md) decides block validity.
+A valid block can contain a one-qubit payment, a zero-fee ordinary payment
+or a chain of twenty transactions. Older nodes can validate blocks that
+include payments they would have declined to relay.
 
-- A block may contain transactions that this policy would refuse (a payment
-  of one qubit, a fee of zero, a chain of twenty transactions). Such a block
-  is valid if it follows `docs/spec/consensus-v1.md`, and every node accepts
-  it.
-- A node operator may change these numbers. Doing so cannot split the chain;
-  at worst the node relays or mines differently from its neighbours.
-- No number here is committed by the genesis block. The consensus limits
-  that are (block size, transaction size, name fees) are listed in section 7
-  only so that the two are not confused.
-
-The constants live in one place, `mempool::Policy`, with the defaults below.
+Starting with 1.2.9, the node CLI enables adaptive admission by default on
+Mainnet and Devnet. `--legacy-fees` selects the previous 1,000-qubit rate
+for all transactions. Embedded users of `mempool::Policy::default()` must
+explicitly enable adaptive pricing. Custom relay or dust constants disable
+the adaptive schedule. No consensus change or coordinated activation
+height is required.
 
 ## 2. What is checked, in order
 
@@ -59,7 +55,11 @@ error of `POST /v1/tx`, and part of the message of `sendrawtransaction`.
 
 | Constant | Default | Meaning |
 |---|---:|---|
-| `MIN_RELAY_FEE_PER_KB` | 1,000 qubit per 1,000 bytes | least fee rate relayed and mined |
+| `ECONOMY_RATE` | 1 qubit per 1,000 bytes | eligible payments through half the template capacity |
+| `STANDARD_RATE` | 10 qubits per 1,000 bytes | eligible payments through full template capacity |
+| `MIN_RELAY_FEE_PER_KB` | 1,000 qubits per 1,000 bytes | legacy rate and replacement increment |
+| `MAX_ADAPTIVE_OUTPUTS` | 1,001 | PAY outputs including change |
+| `FRAME_BYTES` | 4 | length prefix counted toward template capacity |
 | `SINGLE_SIGNER_INPUT_BYTES` | 37,156 bytes | what one single-signer input adds to a transaction |
 | `DUST_THRESHOLD` | 37,156 qubit | least value of a PAY output |
 | `MAX_POOL_BYTES` | 1,073,741,824 bytes (1 GiB; `--max-mempool`) | transactions held |
@@ -73,51 +73,75 @@ error of `POST /v1/tx`, and part of the message of `sendrawtransaction`.
 | `Tx` messages per peer | 120 per minute, burst 60 | more are dropped unread |
 | stem embargo | 20 s | how long a local transaction is known to one peer only |
 
-### 3.1 Minimum relay fee: 1,000 qubit per 1,000 bytes
+### 3.1 Adaptive admission for ordinary payments
 
-    min_fee(size) = ceil(size * 1,000 / 1,000) qubit      (one qubit per byte, rounded up)
+For a signed transaction of `S` bytes, the minimum fee in qubits is
+`ceil(S × rate / 1,000)`. Use integer arithmetic and round once for the
+whole transaction. The actual fee is the value of all inputs less all
+outputs, including change.
 
-Rationale. A transaction costs every node bandwidth, storage and, above all,
-signature verification: one PQ-DUAL-v1 authorization is 37,078 bytes and
-takes 2 to 4 ms to verify. A fee floor makes filling blocks and pools with
-junk cost money. One qubit per byte makes an ordinary single-input payment
-(about 37,250 bytes) cost about 0.00037 QBQ, and a full 4 MiB block of them
-about 0.042 QBQ. The number is deliberately a round, easily stated rate; it
-is a starting point to be revisited with real traffic, and it can be
-because it is not consensus.
+To qualify for a rate below 1,000, every spent output must be a PAY.
+Each input must reveal the canonical single-owner policy for its one
+signing key and have exactly one authorization with `SIGHASH_ALL`.
+All outputs must be PAY, with at most 1,001 including change. A payment
+to the address resolved from a Q-ID can qualify. A name operation,
+a DATA output, a custom input policy or a larger output count requires the
+legacy rate. The whole fee, including any required name fee, counts toward
+the floor.
 
-The whole fee counts, including the part that consensus requires as a name
-fee (section 7): a registration that pays its 1 QBQ name fee is far above
-the relay floor.
+Let `U` be the sum of the signed sizes of **all** transactions in this
+node's pool plus four bytes per transaction. Let `L` be the smaller of
+the configured pool byte limit and the transaction room in a block
+template after reserving the header and 256 shares. With the default
+limits, `L = 4,117,196` bytes. Count the candidate too, using
+`P = U + S + 4`. The four-byte length prefix affects only the space
+calculation.
 
-### 3.2 Dust threshold: 37,156 qubit, PAY outputs only
+| Projected use | Minimum rate, qubits per 1,000 bytes | Fee on 37,244 bytes |
+|---|---:|---:|
+| `P ≤ floor(L / 2)` (up to 2,058,598 bytes) | 1 · Economy | 38 qubits |
+| `floor(L / 2) < P ≤ L` | 10 · Standard | 373 qubits |
+| `P > L`, legacy mode or ineligible payment | 1,000 · Compatible | 37,244 qubits |
+
+For example, the measured 40,000-qubit payment with one input, one
+recipient and change uses 37,244 signed bytes. At `U = 2,021,350` it
+fits Economy exactly. One more queued byte raises its minimum to Standard.
+The smallest payment without change uses 37,203 bytes and can still
+qualify at that same queue depth. A quote for the smallest payment alone
+cannot establish eligibility for a larger one.
+
+Lower admission fees reduce the cost of filling spare space. Verification,
+bandwidth and storage costs remain. The discount applies to a bounded
+amount of **local queued space** shared by all senders. Every entry,
+including a full-rate transaction, counts. The node rechecks admission
+after concurrent changes, and a discounted transaction cannot force an
+eviction to fit the pool cap. A newly cleared queue makes space available
+again. There is no global quota, guarantee against sustained traffic or
+reservation of space in a miner's block. Dust, replacement, expiry,
+verification and peer limits remain in force.
+
+### 3.2 Dust threshold for PAY outputs
 
     DUST_THRESHOLD = SINGLE_SIGNER_INPUT_BYTES * MIN_RELAY_FEE_PER_KB / 1,000
                    = 37,156 * 1,000 / 1,000 = 37,156 qubit      (0.00037156 QBQ)
 
-Until 1.0.1 the threshold was three times this (111,468 qubit); 1.0.2 lowered
-it so that payments of 0.001 QBQ relay. A wallet uses the larger of this
-value and the `dust_threshold` its node reports in `/v1/fee`, so that it
-never signs what an older node refuses.
+Through 1.0.1 the threshold was three times this (111,468 qubits).
+Version 1.0.2 lowered it so payments of 0.001 QBQ could relay. Check the
+node's `dust_threshold` in `/v1/fee` before creating a small output.
+Older nodes and other peers can still apply higher limits.
 
 `SINGLE_SIGNER_INPUT_BYTES` is the outpoint (36 bytes), the witness header
 (2-byte policy length, a 37-byte single-owner policy, the branch, the
 preimage flag and the authorization count) and one authorization (37,078
 bytes).
 
-Rationale. An output worth less than the fee needed to spend it will never
-be spent, and stays in every node's unspent-output set forever. Bitcoin uses
-a margin of three for the same purpose; QUBIQOIN uses the break-even point
-itself, because its inputs are so large that a factor of three made ordinary
-small payments impossible. Both this threshold and the minimum relay fee are
-relay policy, not consensus: a later release can lower them together if a
-qubit becomes worth more. A wallet must not create change below the
-threshold.
-
-Only PAY outputs are checked. NAME_COMMIT and NAME outputs exist to carry a
-name, not value, and commonly hold a small amount; DATA outputs hold none
-and never enter the unspent-output set. Consensus allows an output value of
-zero.
+Dust remains tied to the legacy cost of spending one standard input.
+This discourages creation of tiny long-lived entries in the unspent-output
+set even when today's relay price is low. It applies to each PAY output,
+including change. Wallets may require a higher economical change amount
+and must disclose any remainder added to the fee. NAME_COMMIT and NAME
+outputs are exempt. DATA outputs carry no value and never enter the
+unspent-output set.
 
 ### 3.3 Pool size: 1 GiB, lowest fee rate evicted first
 
@@ -175,7 +199,11 @@ these hold:
    conflicts with (`replacement_fee_rate`).
 2. Its **absolute fee** is at least the sum of the fees of everything it
    evicts (the conflicting transactions and all their descendants) **plus
-   the minimum relay fee for its own size** (`replacement_fee`).
+   the legacy increment for its own size** (`replacement_fee`). That
+   increment stays at 1,000 qubits per 1,000 bytes even in an empty
+   adaptive pool. Replacing a 38-qubit payment with a 37,244-byte
+   transaction that displaces only that payment requires at least 37,282
+   qubits and must also pass the rate test.
 3. It evicts at most `MAX_REPLACED` (100) transactions
    (`too_many_replacements`).
 4. It does not spend an output of a transaction it replaces (`conflict`).
@@ -254,6 +282,16 @@ something that left, is dropped. After a reorganization the transactions of
 the disconnected blocks are offered to the pool first (their signatures
 were verified when their blocks were validated); those still valid on the
 new chain return to the pool, those that conflict with it are dropped.
+
+An exact entry retained from this node's verified pool keeps its admission
+price when the queue fills. The node still checks spendability, conflicts,
+limits and all other rules. Disconnected transactions are fresh candidates.
+For discounts the node reserves the prior pool's framed bytes while
+evaluating them. A discounted disconnected transaction cannot replace a
+spend of an input reserved by the old pool. This prevents repeated
+reorganizations from opening a fresh block of discounted capacity or
+bypassing replacement costs.
+
 How a node comes to reorganize (hash-first download, proof by headers for a
 branch of low-difficulty blocks, the bounds on what is stored) is specified
 in `sync.md`; there is no limit on the depth, and the rule above holds for
@@ -275,8 +313,18 @@ committed by the genesis block.
 
 ## 8. Fee estimates
 
-`GET /v1/fee` and `estimatesmartfee` report the minimum relay fee while the
-pool fits into the requested number of blocks, otherwise one qubit per
-1,000 bytes above the rate at that depth of the backlog. They are read from
-the node's own pool at that moment, not from history, and are estimates:
-fees are a market.
+The top-level `GET /v1/fee` fields and `estimatesmartfee` retain legacy
+pricing. A target that fits the current queue returns the legacy minimum.
+Otherwise the estimate is at least that minimum and one rate unit above
+the integer fee rate at the backlog cutoff. The REST targets are one, six
+and 1,440 blocks.
+
+Adaptive nodes also return an `adaptive` object on `GET /v1/fee` and
+`getmempoolinfo`. Its tier, floor and estimates assume a 37,203-byte
+ordinary payment. Below the legacy floor all three adaptive estimates equal
+that floor. Under pressure they follow the legacy estimates. See the
+[API fields](api.md) and recalculate section 3.1 for the actual payment.
+These observations are local and transient. A peer or miner with a fuller
+queue or older software can refuse relay. Refresh before authorizing and
+submitting. If the selected rate no longer qualifies, obtain a new review
+before paying more.

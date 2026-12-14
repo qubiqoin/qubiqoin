@@ -1,6 +1,6 @@
-# QUBIQOIN Wallet 1.2.8
+# QUBIQOIN Wallet 1.2.9
 
-[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.8) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
+[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.9) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
 
 ## Update an existing wallet
 
@@ -32,15 +32,29 @@ Both light wallets check proof of work, compact filters and matching block data.
 
 Mainnet synchronization was tested with read-only requests. Payment tests used isolated networks. Use a disposable devnet wallet for Android development builds. See [Android setup, recovery and tests](../integrations/android/README.md).
 
-## Sending again and checking receipts
+## Sending again
 
-**Available to spend** includes change the wallet can safely identify from its own payments. If a single 10 QBQ coin funds a 5 QBQ payment, the change equals 5 QBQ less the fee. After the node accepts the payment and the wallet checks its signed parents, you can spend the change without waiting for a block. Allow room for each fee. Up to eight unconfirmed transactions can depend on one another. If the node drops a parent or the check fails, wait for a refresh or confirmation.
+On Windows and Android, **Available to spend** includes change the wallet can safely identify from its own payments. If a single 10 QBQ coin funds a 5 QBQ payment, the change equals 5 QBQ less the fee. After the node accepts the payment and the wallet checks its signed parents, you can spend the change without waiting for a block. Allow room for each fee. Up to eight unconfirmed transactions can depend on one another. If the node drops a parent or the check fails, wait for a refresh or confirmation. Even a Compatible payment needs the node to know its unconfirmed parents. An older relay may be missing an Economy or Standard parent. Chrome spends confirmed inputs.
 
-On Windows, **Send** and **Q-Split** start at **Minimum**. A 37,244-byte payment at 1,000 qubits per 1,000 bytes costs **0.00037244 QBQ**. Its cost depends on the transaction size. The wallet shows the fee as a percentage of the payment. For example, sending 0.0004 QBQ with one standard input and change would cost 93.11% of that amount. Review the exact fee and total before signing.
+## Choose a QBQ network fee
 
-If **Priority** is available, check the extra charge and estimated block position. When the queue is empty, keep Minimum. Time estimates use recent block intervals where available. Android 1.2.6 retains Standard and Q-Express. Read the [fee guide](https://github.com/qubiqoin/qubiqoin/blob/v1.2.8/docs/q-express.md) for examples and batch savings. Use **Q-Split** for up to 1,000 distinct destinations in one public transaction.
+On Windows, Android and Chrome 1.2.9, choose a rate for an ordinary QBQ payment and check the final fee, total and change before signing. The Windows **Advanced fee limit** of 1 QBQ is a ceiling. The fee below it depends on signed size and your rate.
 
-The experimental [pre-signed channels](https://github.com/qubiqoin/qubiqoin/blob/v1.2.8/docs/spec/fast-vouchers.md) require deposits confirmed in advance. They are available only in private tests. An incoming Mainnet payment remains pending until a block includes it.
+| Wallet choice | Qubits per 1,000 bytes | Fee for one 37,244-byte payment | When available |
+| --- | ---: | ---: | --- |
+| Economy | 1 | 0.00000038 QBQ | Queue plus payment fits in half a block template |
+| Standard | 10 | 0.00000373 QBQ | Queue plus payment fits in one template |
+| Compatible | 1,000 | 0.00037244 QBQ | Original relay rate, including older nodes |
+
+For example, sending 0.0004 QBQ with one input and change at Economy costs 38 qubits, or 0.095% of the payment. The minimum PAY output remains 0.00037156 QBQ. Additional inputs can raise the fee. If change would be too small, Windows can include the remainder in the displayed minimum fee. Android and Chrome stop an Economy or Standard payment if that remainder would add to the fee.
+
+Economy and Standard require upgraded relays and miners with space. A node may accept a payment that another node declines. If your choice becomes unavailable, wait or review a different rate. Windows calls the legacy minimum **Minimum** on older nodes. **Priority** on Windows requires a better estimated block position. Check the extra charge. No fee can guarantee a confirmation time.
+
+Use **Q-Split** on Windows or Android for up to 1,000 distinct recipients in one public transaction. Read the [fee guide](https://github.com/qubiqoin/qubiqoin/blob/v1.2.9/docs/q-express.md) for examples and batch savings.
+
+## Checking a receipt
+
+The experimental [pre-signed channels](https://github.com/qubiqoin/qubiqoin/blob/v1.2.9/docs/spec/fast-vouchers.md) require deposits confirmed in advance. They are available only in private tests. An incoming Mainnet payment remains pending until a block includes it.
 
 On Windows, **Pending incoming** appears only for live matches and clears automatically. **Receive** shows whether the node is delivering live events or the wallet is checking periodically. A transfer can confirm before your node ever reports it as pending. An empty pending list alone tells you nothing about previous receipts. Check the transaction ID, destination, amount and confirmations in **History**. On mainnet, copy the explorer link or open the transaction in your browser. Only opening the link contacts the explorer. Your browser may record the visit and other apps may read the clipboard. The theme switch is at the top right.
 
@@ -70,7 +84,7 @@ The QR contains a Bitcoin payment URI for the displayed address. Check the decod
 
 ## Public Exchange on Mainnet
 
-- Open **Exchange → Requests**. The public feed on [qubiqoin.com](https://qubiqoin.com/echange/) and the Chrome wallet use the same book. Opening the board contacts the QUBIQOIN relay and reveals your IP to the service. The read request does not include your wallet ID or balances.
+- Open **Exchange → Requests**. The public feed on [qubiqoin.com](https://qubiqoin.com/exchange/) and the Chrome wallet use the same book. Opening the board contacts the QUBIQOIN relay and reveals your IP to the service. The read request does not include your wallet ID or balances.
 - Choose **Enable USD** for optional dollar estimates. Your computer contacts Bitstamp, Gemini and Kraken. They can see your IP address. They receive no wallet addresses, IDs or balances. Prices refresh about every 30 seconds while Exchange or Quick Swap is visible. Locking or switching wallets disables the option.
 - Read **Bitcoin / USD** as a conversion rate. Each side of the book shows the asking price or bid per QBQ. Dollar values come from that specific request. A request alone cannot establish a verified QBQ price.
 - Select **Publish request**. Choose a direction and enter the total QBQ and BTC amounts. Review the totals, rate, expiry and public market ID. Confirm with the wallet password. A dedicated signing key is derived locally from the wallet recovery phrase.
@@ -78,7 +92,7 @@ The QR contains a Bitcoin payment URI for the displayed address. Check the decod
 - Open **Activity → Mine** to copy a public link or withdraw your interest. Either participant can cancel a match before expiry. If a response is lost, retry the same event while it is valid or check Activity before starting again.
 - Anyone can save public terms, IDs and signatures and link requests by the same ID. The relay retains records for 24 hours after expiry. Never include recovery words or passwords in a message.
 
-A request cannot lock or transfer money. **Do not pay a matching party.** No Mainnet settlement or refund is created by matching. Neither an advertised price nor a match counts as a completed trade. [Verification, privacy and risks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.8/docs/public-market.md).
+A request cannot lock or transfer money. **Do not pay a matching party.** No Mainnet settlement or refund is created by matching. Neither an advertised price nor a match counts as a completed trade. [Verification, privacy and risks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.9/docs/public-market.md).
 
 ## Windows Exchange on test networks
 

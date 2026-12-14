@@ -287,10 +287,56 @@ plus `txid`, `height` (of the block that created it), `confirmations`,
 500: `{txid, fee, size, fee_per_kb, added (Unix seconds), depth
 (unconfirmed ancestors)}`.
 
-**`GET /v1/fee`**: `min_relay` (qubit per 1,000 bytes), `estimates`
-`{next, six, day}` (the same unit; mined within about 1, 6 and 1,440 blocks
-given the backlog), `dust_threshold` (qubit: the smallest PAY output the
-node relays).
+**`GET /v1/fee`** returns rates in integer qubits per 1,000 signed bytes.
+The top-level `min_relay` (normally 1,000) and `estimates` (`next`, `six`,
+`day` for 1, 6 and 1,440 blocks) retain legacy pricing. `dust_threshold`
+is the minimum PAY output in qubits (normally 37,156). Estimates come
+from this node's current queue. They cannot guarantee inclusion.
+
+An adaptive 1.2.9 node adds the following object. This example shows an
+empty queue with default limits.
+
+```json
+{
+  "min_relay": 1000,
+  "estimates": {"next": 1000, "six": 1000, "day": 1000},
+  "dust_threshold": 37156,
+  "adaptive": {
+    "version": 1,
+    "tier": "economy",
+    "min_relay": 1,
+    "estimates": {"next": 1, "six": 1, "day": 1},
+    "economy": 1,
+    "standard": 10,
+    "legacy": 1000,
+    "incremental": 1000,
+    "used_bytes": 0,
+    "economy_limit_bytes": 2058598,
+    "standard_limit_bytes": 4117196,
+    "frame_bytes": 4
+  }
+}
+```
+
+- An absent `adaptive` object indicates legacy pricing. Reject malformed
+  or inconsistent capabilities and get a fresh quote. Never use a failed
+  lookup to raise a fee the sender already authorized.
+- `adaptive.tier` is `economy`, `standard` or `legacy`. Its `min_relay` and
+  estimates refer to a 37,203-byte single-owner PAY transaction. Apply the
+  [eligibility and size rules](mempool-policy.md) to the actual payment.
+  Name operations and nonstandard inputs still need legacy fees.
+- For a transaction of `S` signed bytes, projected use is `used_bytes + S + 4`.
+  Compare against `economy_limit_bytes`, then `standard_limit_bytes`.
+  Equality fits. Use the legacy rate beyond both. The fee floor is
+  `ceil(S × rate / 1,000)` qubits. `incremental` gives the separate
+  replacement increment rate.
+- `used_bytes` counts every queued transaction including its length prefix.
+  At the same instant it equals `bytes + 4 × count` from `GET /v1/mempool`,
+  even when the list is truncated. Separate reads can race. An accepted
+  entry can pay below the current admission floor.
+- Refresh before signing and submitting. A `fee_too_low` rejection may
+  indicate that the queue changed. Get a new authorization before
+  increasing the fee.
 
 **`GET /v1/filter/{height|hash}`**: `{height, hash, filter (hex),
 filter_hash}`. **`GET /v1/filters?from=&count=`**: `{from, count,
@@ -523,8 +569,8 @@ wherever the meaning is the same.
 | `getrawtransaction txid [verbose]` | verbose: `txid`, `hash` (wtxid), `size`, `vin` (`txid`, `vout`, `branch`, `signers`), `vout` (`value`, `n`, `scriptPubKey` `{type, address, hex}`), `fee`, and for a confirmed transaction `blockhash`, `confirmations`, `time`, `blocktime` |
 | `sendrawtransaction hex` | returns the txid |
 | `gettxout txid n [include_mempool]` | `coinbase: true` marks a reward output |
-| `getmempoolinfo`, `getrawmempool [verbose]` | |
-| `estimatesmartfee conf_target` | `feerate` in QBQ per 1,000 bytes, `blocks` |
+| `getmempoolinfo`, `getrawmempool [verbose]` | `getmempoolinfo` includes the optional `adaptive` object from `GET /v1/fee` in the same integer units |
+| `estimatesmartfee conf_target` | Legacy `feerate` in QBQ per 1,000 bytes, `blocks` |
 | `validateaddress address` | `isvalid`, `address`, `scriptPubKey` |
 | `getnetworkinfo`, `getconnectioncount` | no address is listed |
 | `getpeerinfo` | no addresses; `pingtime_ms` as `latency_ms` above. Refused in public mode |
@@ -698,7 +744,7 @@ Every answer carries `Cache-Control`.
 | `public, max-age=60` | `block/*`, `header/{height}`, `rawblock/{height}`, `filter/{height}`, `tx/*`, `rawtx/*`, `txproof/*` once the block has 100 confirmations or more |
 | `public, max-age=30` | `netmap`, `richlist`, `distribution` |
 | `public, max-age=3600` | `validate/*` |
-| `no-store` | `mempool`, `health`, `utxo/*`, a transaction in the mempool, `node/self`, `swap/*`, every POST, every answer that is not `200` |
+| `no-store` | adaptive `fee` responses, `mempool`, `health`, `utxo/*`, a transaction in the mempool, `node/self`, `swap/*`, every POST, every answer that is not `200` |
 
 `block/{hash}` and `tx/*` are never immutable: they carry `confirmations`
 and `in_main_chain`, and no depth is final.

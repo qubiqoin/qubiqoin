@@ -4,26 +4,18 @@ A node of the QUBIQOIN Network is called a DNA. The program is `qubiqoind`.
 This guide covers the two ways it is packaged for Linux: a container image
 and a `.deb` package for Debian and Ubuntu.
 
-> **Status.** Mainnet has not launched, and no release has been published.
-> `qubiqoind` refuses to run mainnet until the mainnet genesis block is
-> frozen. Everything below was run on **devnet** (a private development
-> network whose coins have no value), on 2026-12-04, with the image and the
-> packages built from commit `c73966163be1` by the steps in
-> [linux-packages.md](linux-packages.md). Steps that can only be done once
-> mainnet exists are marked **after launch**. The results of the runs are in
-> [../evidence/linux-devnet.md](../evidence/linux-devnet.md).
->
-> Every command in this guide was run, except where a line says **NOT RUN**.
-> Many were run by the test scripts named in each section; they are shown
-> here with the scripts' values filled in. Image and container names start
-> with `qbq-` because of a naming rule on the test host; the compose files
-> default to the image name `qubiqoin:0.1.0`.
->
-> The commit contains the fix of the partition defect QBQ-N-1, which the
-> first Linux runs found; the evidence document has the story and the test.
+> **Version scope.** The [1.2.9 relay instructions](#relay-fees-in-129)
+> apply to current nodes. The Docker and Debian installation examples,
+> command output and references to a future launch below record the
+> 2026-12-04 prelaunch lab using commit `c73966163be1` and Devnet.
+> The 0.1.0 binaries and genesis refusal in those transcripts are historical.
+> Use a verified release for the intended network. See the
+> [packaging procedure](linux-packages.md) and [Devnet test results](../evidence/linux-devnet.md)
+> for the original environment and the QBQ-N-1 partition fix.
 
 ## Contents
 
+- [Relay fees in 1.2.9](#relay-fees-in-129)
 - [What a node needs](#what-a-node-needs)
 - [Ports and firewall](#ports-and-firewall)
 - [With Docker](#with-docker)
@@ -39,6 +31,54 @@ and a `.deb` package for Debian and Ubuntu.
 - [Upgrading](#upgrading)
 - [Backups](#backups)
 - [What this guide does not cover](#what-this-guide-does-not-cover)
+
+## Relay fees in 1.2.9
+
+The 1.2.9 `qubiqoind` CLI enables adaptive relay on Mainnet and Devnet by
+default. Operators of nodes providing mining templates should check the
+policy on the node that builds the template. An upgraded wallet alone
+cannot make another node relay or mine its discounted payment.
+
+Check a running node locally. Use port 42334 for Devnet or substitute your
+configured loopback port.
+
+```sh
+curl -fsS http://127.0.0.1:40334/v1/info
+curl -fsS http://127.0.0.1:40334/v1/fee
+curl -fsS http://127.0.0.1:40334/v1/mempool
+```
+
+1. Verify the network, version, sync state and peers. Look for
+   `adaptive.version = 1` in the fee response. Top-level `min_relay`
+   stays at 1,000 for older wallets. An absent `adaptive` object means
+   clients should use legacy pricing. Avoid caching adaptive quotes.
+2. Monitor `adaptive.used_bytes` and both limit fields. Count all signed
+   transactions plus four bytes per entry, including the candidate.
+   Eligible single-owner PAY transactions can pay 1 qubit per 1,000
+   signed bytes through half a template, 10 through a full template and
+   1,000 beyond that. The reported tier assumes the smallest ordinary
+   payment. Larger payments can cross a limit sooner.
+3. Compare local queue growth, CPU, bandwidth, memory and rejected
+   submissions with your usual load. Lower prices reduce the cost of
+   repeatedly filling spare space. They leave signature work unchanged.
+   The discount is bounded by one template of queued data. The default
+   1 GiB memory pool, eviction, 72-hour expiry, eight-deep chain limit,
+   37,156-qubit dust floor, full replacement increment and peer limits
+   still apply. See [mempool policy](../spec/mempool-policy.md).
+
+To require the original 1,000-qubit rate for all submissions, append
+`--legacy-fees` to the node's normal arguments. With the packaged systemd
+unit, append it to the existing `QUBIQOIN_EXTRA_ARGS` value in
+`/etc/qubiqoin/qubiqoind.env`. Preserve the network, data directory and
+other options. To restore adaptive relay remove only that flag. Plan a
+controlled service restart and recheck the local endpoints. A restart
+clears the in-memory pool, so monitor pending transactions by ID and
+coordinate with services that submit them. Keep other relays available
+during a rolling restart.
+
+Legacy mode can reduce propagation of discounted payments and exclude
+them from this node's templates. It still accepts valid blocks containing
+them. Changing this setting requires no chain migration.
 
 ## What a node needs
 
@@ -56,7 +96,7 @@ and a `.deb` package for Debian and Ubuntu.
 
 | Network | P2P (TCP, other nodes) | API (TCP, this computer only) |
 |---|---:|---:|
-| mainnet (**after launch**) | 40333 | 40334 |
+| mainnet | 40333 | 40334 |
 | testnet | 41333 | 41334 |
 | devnet | 42333 | 42334 |
 
@@ -488,12 +528,13 @@ $ docker run --rm --network none --entrypoint ls -v qbq-sig-b:/d:ro qbq-qubiqoin
 
 ## Memory for unconfirmed transactions
 
-The node keeps up to 1 GiB of unconfirmed transactions (about 28,800
-ordinary ones, four hours of full blocks); when it is full, the lowest fee
-rate is dropped first and the sender's wallet hands its transaction to the
-nodes again later. `--max-mempool <MiB>` (64 to 16384; `QUBIQOIN_MAX_MEMPOOL`)
-sets another bound: 300 on a computer with little memory, more on a node
-that serves an exchange. It is memory only, used as the pool fills.
+The node keeps up to 1 GiB of unconfirmed transaction bytes by default,
+roughly 28,800 ordinary payments. At capacity it evicts the lowest
+fee-rate entries with their descendants. A wallet may rebroadcast later.
+`--max-mempool <MiB>` or `QUBIQOIN_MAX_MEMPOOL` sets the bound from 64 to
+16,384 MiB. Allow additional memory for indexes, validation and other
+node work. Increasing this limit does not enlarge the block template or
+the space available at discounted rates.
 
 ## Modes: full, archive, pruned
 

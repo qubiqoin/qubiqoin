@@ -2,10 +2,12 @@
 
 [Open Exchange](https://qubiqoin.com/exchange/) · [Quick Swap](https://qubiqoin.com/exchange/#quick) · [Read the feed](https://api.qubiqoin.com/v1/market) · [V3 tests and remaining risks](swap-v3.md)
 
-Anyone can compare public requests. Windows 1.2.8 and Chrome 1.2.6 can publish, match or cancel them. Only the wallet holder can sign for their market ID. The relay is a centralized communication service. It holds no deposits and can be unavailable or hide messages.
+Anyone can compare public requests. Windows and Chrome 1.2.9 can publish, match or cancel them. Only the wallet holder can sign for their market ID. The relay is a centralized communication service. It holds no deposits and can be unavailable or hide messages.
 
 > [!WARNING]
 > **Mainnet atomic settlement is unavailable.** A request records interest. A match reserves neither asset. Neither operation proves a balance or creates a contract. Never pay someone directly on the strength of a request, screenshot or chat message.
+
+You pay no network fee to publish, match or cancel a public request. The signature authorizes a message to the market relay. It neither spends QBQ nor broadcasts a Bitcoin transaction. The [QBQ payment rates](q-express.md) in version 1.2.9 apply when sending coins. They leave settlement and the terms of existing contracts unchanged.
 
 ## Read a dollar price on Windows
 
@@ -37,7 +39,7 @@ The wallets compare integer qubits and satoshis. Each coin has 100,000,000 base 
 
 Windows examines combinations of up to three whole requests. It maximizes the quantity covered without going over the input, then chooses the best total price and breaks any remaining tie using fewer signatures. For example, two requests for 4 and 6 QBQ at 1,000 sat each per QBQ beat a single 10 QBQ request at 1,050 sat per QBQ. Max uses the largest feasible combination, which may be smaller than total open interest.
 
-Chrome 1.2.6 and the website still prefer an exact single request. Otherwise the calculator tries combinations of up to three whole requests, minimizes the remainder and uses the best total price on ties. It never splits a signed amount. A larger alternative appears separately and requires its own review.
+Chrome and the website still prefer an exact single request. Otherwise the calculator tries combinations of up to three whole requests, minimizes the remainder and uses the best total price on ties. It never splits a signed amount. A larger alternative appears separately and requires its own review.
 
 | Example only · Buy 10 QBQ | Requested price | Result |
 | --- | ---: | --- |

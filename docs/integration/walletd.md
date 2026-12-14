@@ -89,7 +89,7 @@ the value.
 | `--lookahead` | `lookahead` | 1000 | addresses watched beyond the highest one that was ever paid; decides what a restore from the recovery phrase finds (section 16) |
 | `--poll-interval-ms` | `pollinterval` | 2000 | milliseconds between two looks at the node |
 | `--maxtxfee` | `maxtxfee` | 1 QBQ | the most one transaction may pay in fees |
-| `--maxfeerate` | `maxfeerate` | 0.00010000 | the highest fee rate (QBQ per 1000 bytes) the daemon pays: ten times the default relay minimum. A node's estimate above it fails the send instead of being paid |
+| `--maxfeerate` | `maxfeerate` | 0.00010000 | Maximum rate in QBQ per 1,000 bytes. The default is ten times the legacy relay minimum. A higher estimate stops the send. |
 | `--backupdir` | `backupdir` | none | if set, `backupwallet` takes a file name and writes only into this directory |
 | `--require-request-id` | `requirerequestid` (`0` or `1`) | off | refuse `sendtoaddress` and `sendmany` without a request id (`-8`); section 15 |
 | `--i-understand-the-risk-bind` | not available | off | allow a bind address that is not this computer |
@@ -199,7 +199,7 @@ them; `help <method>` describes one. Parameters in parentheses are optional.
 | `keypoolrefill ( newsize )` | `null`. Needs the wallet unlocked (`-13`) |
 | `backupwallet "destination"` | `null`. Section 11 |
 | `rescanblockchain ( start_height )` | `{start_height, stop_height}`, at once. Scans the chain again from `start_height` (the wallet's birthday by default); section 16. A stop height cannot be given (`-8`) |
-| `settxfee amount` | `true`. A rate in QBQ per 1000 bytes until the daemon stops; `0` goes back to the nodes' estimate. The rate set is the rate paid, whatever a node claims its minimum is. Below the relay minimum (0.00001000) or above `maxfeerate`: `-8` |
+| `settxfee amount` | `true`. Sets a rate in QBQ per 1,000 bytes until the daemon stops. Use `0` to resume automatic estimates. A nonzero rate outside 0.00001000 through `maxfeerate` returns `-8`. |
 | `help ( "command" )`, `stop` | text |
 
 ### Addresses
@@ -257,9 +257,16 @@ Unknown transaction or block: `-5`. A hash of the wrong length: `-8`.
 A send validates the fully signed transaction with the consensus code,
 records it on disk and hands it to the nodes. **Read section 15 for what
 its answer means and how to retry.** See section 8 for how long it takes.
-Without `settxfee` the fee rate is the nodes' estimate (with several nodes
-the median of their answers); an estimate above `maxfeerate` fails the send
-(`-4`) instead of being paid. Errors: `-13` locked, `-5` invalid address, address of
+Without `settxfee`, the daemon uses its nodes' legacy estimates, taking
+the median with multiple nodes. An estimate above `maxfeerate` fails the
+send (`-4`). In 1.2.9 the node may also advertise an
+[adaptive quote](../spec/api.md) for ordinary PAY transactions.
+The daemon still reads the top-level quote. `settxfee` accepts zero for
+automatic pricing or a rate from 0.00001000 QBQ per 1,000 bytes through
+the configured maximum. The default 1 QBQ absolute ceiling bounds the
+fee on one transaction.
+
+Typical errors include `-13` locked, `-5` invalid address, address of
 another network, or a name that does not resolve, `-6` insufficient funds,
 `-3` invalid amount, `-8` duplicated address or an unknown address in the
 fee list, `-4` other wallet errors (fee above the maximum), `-26` rejected
@@ -619,9 +626,10 @@ A transaction that was once given to the network can still be confirmed
 through nodes the daemon does not use: abandon a withdrawal only together
 with its request id, so that the replacement conflicts with it.
 
-**`bumpfee`** replaces a transaction that pays too little. Every
-transaction can be replaced by one that spends the same inputs and pays
-more (`docs/integration/exchanges.md` section 7.3).
+**`bumpfee`** replaces a transaction that pays too little. The replacement
+must improve the rate of each direct conflict and cover all displaced
+fees plus the legacy increment for its size. See the
+[replacement rules](../spec/mempool-policy.md).
 
 The command-line wallet follows the same rule: it writes the transaction
 into the wallet file before it hands it to the node, reports

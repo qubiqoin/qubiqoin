@@ -324,15 +324,13 @@ Consequences:
   under two inputs per second for the whole network.
 - **A transaction is at most 1 MiB**: at most 28 single-signer inputs. A
   payment that needs more inputs needs more transactions.
-- **Fees are per byte, so they are per input.** The minimum relay fee is
-  1,000 qubit per 1,000 bytes (`docs/spec/mempool-policy.md`): about
-  0.00037 QBQ per input when blocks are not full. Outputs are 41 bytes and
-  practically free; batching many withdrawals into one transaction
-  (`sendmany`) costs almost nothing extra.
-- **Dust is large.** A node does not relay a payment output below 37,156
-  qubit (0.00037156 QBQ; 111,468 before 1.0.2): spending it would cost more than its
-  value. Set your minimum withdrawal and your minimum deposit well above
-  that; a deposit smaller than the fee to move it is a loss.
+- **Budget for signed bytes.** One standard input adds 37,156 bytes,
+  each PAY output adds 41 bytes and transaction overhead is six bytes.
+  A single transaction can batch many withdrawals (`sendmany`). Check
+  its full size and rate, especially when additional inputs are needed.
+- **Keep the dust floor.** A node normally declines a PAY output below
+  37,156 qubits (0.00037156 QBQ). Allow for future spending costs at the
+  legacy rate even when cheaper relay is available today.
 - **Signing takes time.** Producing one authorization takes about two
   seconds of CPU on one core, per signer and per input. A withdrawal with
   ten inputs signs for twenty seconds on one core; a signer can use
@@ -363,18 +361,30 @@ expensive to use exactly when blocks are full and fees are high.
 
 ### 7.3 Fee estimation and stuck transactions
 
-`estimatesmartfee <blocks>` returns a rate in QBQ per 1,000 bytes taken
-from the node's current mempool: the minimum while the backlog fits into
-that many blocks, otherwise just above the rate at that depth. It is an
-estimate.
+`estimatesmartfee <blocks>` returns a legacy rate in QBQ per 1,000 bytes.
+The top level of `GET /v1/fee` reports this curve in qubits per 1,000
+bytes. `qubiqoin-walletd` uses the legacy quote. A payment with one
+standard input and two PAY outputs is 37,244 bytes, costing 37,244
+qubits at the original 1,000 rate.
 
-Every transaction can be replaced: a transaction that spends the same
-inputs and pays a higher fee rate, and an absolute fee higher by at least
-the minimum relay fee for its own size, replaces the earlier one in every
-node's mempool. Use this to bump a stuck withdrawal. It also means that an
-unconfirmed deposit to you can be replaced by one that pays you nothing.
-A transaction not mined within 72 hours is dropped from mempools and can
-simply be sent again.
+A service implementing its own payment flow can use the optional
+[`adaptive` quote](../spec/api.md) on upgraded nodes. Eligible single-owner
+PAY transactions with up to 1,001 PAY outputs including change can pay
+1 or 10 qubits per 1,000 bytes when the local queue including all framing
+and the new transaction fits in half or all of one template respectively.
+The example above costs 38 or 373 qubits. Recheck eligibility against the
+actual signed size, preserve authorized fee limits and monitor propagation.
+Legacy nodes and busy miners may decline these transactions. A child
+at the legacy rate still needs its parents present.
+
+Replacement is available for all transactions. The replacement must beat
+the rate of every direct conflict and pay at least the total fees of all
+evicted transactions, including descendants, plus the legacy increment
+of 1,000 qubits per 1,000 replacement bytes. Other
+[relay limits](../spec/mempool-policy.md) also apply. An unconfirmed
+deposit can be replaced by a payment to someone else. Pools normally drop
+entries after 72 hours. Check the original transaction ID and spent
+inputs before retrying.
 
 *Published with qubiqoin-walletd.* The daemon does that by itself: it asks
 its nodes about every unconfirmed transaction of the wallet (at start,
@@ -441,7 +451,7 @@ still has it.
 - The fee rate is the rate set with `settxfee` (QBQ per 1000 bytes), which
   is then the rate paid whatever a node claims, or else the nodes' estimate
   (with several nodes the median). An estimate above `--maxfeerate`
-  (0.00010000 by default, ten times the relay minimum) fails the send
+  (0.00010000 by default, ten times the legacy minimum) fails the send
   instead of being paid: a node cannot name your fee. `gettransaction`
   reports the fee as a negative `fee`. A transaction never pays more than
   `--maxtxfee` (1 QBQ by default).

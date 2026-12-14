@@ -1,92 +1,148 @@
 # How much will a QBQ payment cost?
 
-In Windows 1.2.8, start with **Minimum** in **Send** or **Q-Split**. The largest figure in the fee box is the cost in QBQ. Review the exact fee, total and change before signing. You can leave the default **Advanced fee limit** in place. The wallet blocks a fee above that limit.
+A 1.2.9 wallet can send **0.0004 QBQ for a fee of 0.00000038 QBQ**
+when the payment uses one standard input and change and Economy is available.
+Check the fee and total on the final review. The Windows **Advanced fee
+limit** defaults to 1 QBQ. That is the maximum fee the wallet will allow.
+You pay only the fee shown for the transaction.
 
 ![Windows Send showing a fee, total, returned change and queue status](images/wallet-send.png)
 
-## Follow 5 QBQ from a 10 QBQ balance
+## Choose a rate
 
-Suppose one spendable input holds 10 QBQ. At the usual relay minimum of 1,000 qubits per 1,000 bytes, one byte costs one qubit. One QBQ contains 100,000,000 qubits.
+Windows, Android and Chrome 1.2.9 support three rates for ordinary QBQ
+payments. One QBQ is 100,000,000 qubits. The rate is in **qubits per
+1,000 signed bytes**.
 
-| Part of the payment | Size |
-| --- | ---: |
-| Transaction overhead | 6 bytes |
-| One standard funding input including its signatures | 37,156 bytes |
-| Recipient output | 41 bytes |
-| Your change output | 41 bytes |
-| **Total** | **37,244 bytes** |
+| Choice | Rate | When to use it |
+| --- | ---: | --- |
+| Economy | 1 | The queue including your payment fits in half of the node's next block template. |
+| Standard | 10 | The queue including your payment fits in one template. |
+| Compatible | 1,000 | The lower rates are unavailable or you need relay through older nodes. |
 
-| Where the value goes | QBQ |
-| --- | ---: |
-| Recipient | 5.00000000 |
-| Network fee | 0.00037244 |
-| Returned to your wallet | 4.99962756 |
-| **Accounted for** | **10.00000000** |
+The two lower rates depend on upgraded relays and miners. Different nodes
+can see different queues. A payment may stay pending longer or fail to
+propagate. A node running older software or `--legacy-fees` uses the
+Compatible minimum. Older wallets keep receiving the original fee quote
+even on an upgraded node. A valid block containing a discounted payment
+can still be verified by older nodes.
 
-The total leaving the wallet is 5.00037244 QBQ. The network fee is about **0.00745%** of 5 QBQ. For a 0.01 QBQ payment with the same size and rate, that fee takes **3.7244%**. This percentage is a way to compare costs. The node computes the fee from the size and rate.
+- **Windows** shows the choices for your payment in **Send** or **Q-Split**.
+  A legacy node labels its lowest rate **Minimum**. See below for **Priority**.
+- **Android** offers the three rates under **Network fee** in the payment
+  form. A rate can become unavailable when the wallet checks the actual
+  transaction size.
+- **Chrome** checks the public node when loading its rate menu. Refresh
+  the rates after a change in availability. A larger payment can exceed
+  the displayed starting tier.
 
-### One small payment
+If the rate stops qualifying, wait for space or explicitly select a new
+rate and review the cost again. A wallet cannot reserve block space. The
+[relay rules](spec/mempool-policy.md) limit discounts to payments spending
+standard single-owner PAY inputs with full signatures and creating up to
+1,001 PAY outputs including change. A send to a resolved Q-ID address can
+qualify. Registering or renewing a name has a separate consensus price.
 
-For **0.0004 QBQ** (40,000 qubits) and spendable change, the same base fee is **93.11%** of the amount. The total debited is **0.00077244 QBQ**. To send from one exact input without change you need 77,203 qubits. A balance of just 40,000 qubits cannot cover both the payment and its fee. The node’s default minimum amount for a standard output is 37,156 qubits. Reducing the payment to cover the fee may push the output below that threshold.
+## One small payment
 
-![An individual 0.0004 QBQ test payment showing a 93.11% fee](images/wallet-small-payment.png)
+An [isolated Devnet test](../apps/qubiqoind/tests/node/pool.rs) measured
+37,244 signed bytes for a **40,000-qubit** payment with change. The
+transaction uses six bytes of overhead, one 37,156-byte input including
+its signatures, a 41-byte recipient output and a 41-byte change output.
 
-### Can the network relay cheaper transfers?
+| Rate choice | Fee in qubits | Fee in QBQ | Fee as share of payment | Total leaving wallet in QBQ |
+| --- | ---: | ---: | ---: | ---: |
+| Economy | 38 | 0.00000038 | 0.095% | 0.00040038 |
+| Standard | 373 | 0.00000373 | 0.9325% | 0.00040373 |
+| Compatible | 37,244 | 0.00037244 | 93.11% | 0.00077244 |
 
-The [isolated admission test](../apps/qubiqoind/tests/node/pool.rs) submitted one payment of 40,000 qubits with change to two Devnet nodes. Both enforced the same 37,156-qubit minimum output. Only one node had its relay rate changed. Each row starts from the same ledger.
+The test varied relay rates against a legacy peer. That peer declined the
+discounted transactions before mining and accepted the valid blocks
+afterward. Separate [adaptive tests](../apps/qubiqoind/src/mempool/adaptive_tests.rs)
+cover capacity boundaries, concurrent submissions and reorganizations.
+These are local checks. Confirmation time and public adoption can vary.
 
-| Rate per 1,000 bytes | Network fee | Share of 0.0004 QBQ | Standard node before mining | Standard node after mining |
-| ---: | ---: | ---: | --- | --- |
-| 1,000 | 0.00037244 QBQ | 93.11% | Accepted | Block valid |
-| 100 | 0.00003725 QBQ | 9.3125% | Rejected | Block valid |
-| 10 | 0.00000373 QBQ | 0.9325% | Rejected | Block valid |
-| 1 | 0.00000038 QBQ | 0.095% | Rejected | Block valid |
+![Review of a 0.0004 QBQ test payment](images/wallet-small-payment.png)
 
-For each rate the experimental node rejected a transaction paying one qubit less. Both nodes agreed on the chain tip, recipient and change after mining. **Only the 1,000 rate is the default in this release.** The lower rates are experiments. They need support from relays and miners before wallets can rely on them. The test measures validity and admission. It cannot predict public throughput or resistance to spam.
+The base fee is `ceil(signed bytes × rate / 1,000)` qubits. A payment
+of 5 QBQ from one 10 QBQ input has the same size as this example. At
+Economy, 5 QBQ goes to the recipient, 0.00000038 QBQ goes to the fee and
+**4.99999962 QBQ** returns to your wallet. At Compatible, the change is
+4.99962756 QBQ.
+
+Each PAY output must still reach **37,156 qubits** (0.00037156 QBQ) under
+current relay policy. If a remainder cannot fund usable change, Windows
+can include it in the fee at the minimum rate and shows the extra amount.
+Android and Chrome stop an Economy or Standard payment if that remainder
+would increase the fee. Check the inputs or adjust the payment if appropriate.
+With Compatible, check any extra amount included in the review.
+
+One exact input with no change needs only 37,203
+signed bytes. At Economy, 40,038 qubits in that input can pay 40,000 qubits
+plus the fee. A balance of exactly 40,000 qubits cannot.
 
 ## Ways to pay less
 
-- **Keep Minimum** if the transaction already fits in the next estimated block. Raising the rate cannot schedule a block.
-- **Leave input selection automatic** unless you need specific funds. The wallet tries confirmed inputs first. Each extra standard input adds 37,156 bytes. If a small leftover would raise the fee, the wallet tries a different selection with the same input count to return usable change. Manual selection stays exact.
-- **Combine payments to distinct recipients** when making the destinations public together is acceptable. Each added recipient takes 41 bytes. Combining payments can also require more inputs. Compare the final review.
+- Choose **Economy** when the node supports it and you can tolerate relay
+  delays. Raising the rate cannot schedule a block.
+- Leave input selection automatic unless you need specific funds. Windows
+  tries confirmed inputs first. Each extra standard input adds 37,156 bytes.
+  If a small remainder would raise the fee, the wallet tries a different
+  selection with the same input count to return usable change. Manual
+  selection stays exact.
+- Combine payments to distinct recipients when disclosing the destinations
+  together is acceptable. Each added recipient costs 41 bytes. Large
+  batches can also require more inputs and may cross a fee threshold.
 
-| Recipients | Separate sends | One Q-Split batch |
-| ---: | ---: | ---: |
-| 2 | 0.00074488 QBQ | 0.00037285 QBQ |
-| 10 | 0.00372440 QBQ | 0.00037613 QBQ |
-| 100 | 0.03724400 QBQ | 0.00041303 QBQ |
-| 1,000 | 0.37244000 QBQ | 0.00078203 QBQ |
+| Recipients in one Q-Split | Signed bytes | Economy fee in qubits | Standard fee in qubits | Compatible fee in qubits |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 37,285 | 38 | 373 | 37,285 |
+| 10 | 37,613 | 38 | 377 | 37,613 |
+| 100 | 41,303 | 42 | 414 | 41,303 |
+| 1,000 | 78,203 | 79 | 783 | 78,203 |
 
-These examples assume sufficient funds, one standard input and a change output in each transaction, at the usual minimum. For ten recipients a single batch saves about **89.9%**. Each recipient still gets their full amount.
+These examples assume one standard input, enough funds to return change
+and sufficient queue space for the chosen rate. Ten separate Economy sends
+at 38 qubits each cost 380 qubits. One batch costs 38 qubits, saving 90%.
 
 ![Q-Split with one network fee for two recipients](images/wallet-split.png)
 
-## What determines the fee?
+## How to read the Windows estimate
 
-The base fee in qubits is `ceil(signed bytes × rate / 1,000)`. If a remainder cannot pay for a change output and reach the minimum spendable change, the review includes it in the fee. An exact payment with one standard input and one recipient uses 37,203 bytes. A 500-qubit remainder on that payment can bring the fee to 37,703 qubits. If a suitable larger input is available, returning change costs just 37,244 qubits and saves 459 qubits.
+The [queue model](../apps/qubiqoin-wallet/src/spend.rs) compares actual fee
+per byte, with existing entries winning ties. It accounts for block
+overhead, reserved space, transaction framing and the space left as each
+block fills. **Next block possible** means the payment fits in the first
+modeled block. Estimates in seconds depend on observed block intervals.
 
-The [node relay policy](../apps/qubiqoind/src/mempool.rs) determines which payments a node accepts and forwards. [Consensus validation](../crates/qubiqoin-core/src/consensus.rs) governs which transactions a block may include. A lower relay floor would require participating nodes and miners to accept those payments. The stock node can reject an underpriced payment even with an empty queue. This release keeps the network rules intact.
+**Priority** is offered only when a premium improves the estimated block
+position. Windows keeps the cheapest rate for each earlier block. The
+Priority cap is 20 qubits per 1,000 bytes at an Economy or Standard
+floor and 2,000 at a legacy floor. The separate Compatible
+choice remains available at 1,000 for older relays. Your absolute fee
+limit still applies. Windows checks a paid improvement again before
+signing and submission.
 
-## How to read the estimate
+For example, a controlled queue with 120 independent 41,000-byte
+transactions at 1,000 put a 37,244-byte payment at the same rate in the
+second block. At 1,001 the fee was **0.00037282 QBQ**, 38 additional
+qubits, and the payment fit in the first estimated block. An empty queue
+gives no reason to pay for Priority.
 
-1. Windows checks the selected node’s minimum, the signed size estimate, and the local queue. The wallet uses a floor of 1,000 and an upper bound of 10,000 qubits per 1,000 bytes.
-2. The [queue model](../apps/qubiqoin-wallet/src/spend.rs) compares exact fee per byte. Existing transactions win ties. It accounts for block overhead, reserved space, transaction framing and the space left as each block fills.
-3. **Next block possible** means the payment fits in the model’s first block. If a higher rate improves the block position, the wallet offers the cheapest rate for that position. **Priority** selects the earliest estimated block within twice the minimum rate, the absolute rate bound and your fee limit. Check the added cost. The wallet checks paid priority again during review, before signing and before submission.
-4. A missing, incomplete or inconsistent queue cannot justify a premium. A congested queue with uncertain dependencies also suppresses a prediction. The node lists at most 500 entries. A Light DNA provider can still give a misleading snapshot.
-5. For an observed average of 52.6 seconds over 120 intervals the display would estimate about 105 seconds for two blocks or 53 seconds for one. With no sample, it gives no estimate in seconds. Other miners may see different transactions and block intervals vary. Early detection and confirmation are separate events.
+An incomplete or inconsistent queue cannot justify a premium. The node
+lists at most 500 entries. A congested queue with uncertain dependencies
+can also prevent an estimate. A remote node may give misleading data.
+Other miners may see different transactions, and block intervals vary.
+A pending notification alone cannot establish confirmation.
 
-For example, in the controlled test with 120 independent transactions of 41,000 bytes at the minimum, a 37,244-byte payment at 1,000 was estimated for the second block. A rate of 1,001 cost **0.00037282 QBQ**, just 38 more qubits, and moved it to the first estimated block. An empty queue left only Minimum available.
-
-## Fast payments and other clients
-
-The [funded channel experiment](spec/fast-vouchers.md) uses a confirmed deposit and pre-signed vouchers. Its local acknowledgement can be fast. Settlement still needs a block. The prototype is test-only. No ordinary Windows fee option activates it.
-
-Android 1.2.6 retains **Standard** and the optional [Q-Express rate](../crates/qubiqoin-client/src/express.rs). That version can quote a rate 25–100% above its base, up to 10,000 qubits per 1,000 bytes. It uses the ordinary blockchain.
+The [funded channel experiment](spec/fast-vouchers.md) uses a confirmed
+deposit and pre-signed vouchers. The prototype is test-only. It has a
+separate acknowledgement step, and settlement still needs a block.
 
 ## When change can be reused
 
-The [wallet](../crates/qubiqoin-wallet-core/src/wallet.rs) considers only
-unspent payments back to its own keys from transactions it fully funded,
+On Windows and Android, the [wallet](../crates/qubiqoin-wallet-core/src/wallet.rs)
+considers only unspent payments back to its own keys from transactions it fully funded,
 including all pending ancestors. A third party's pending deposit and a
 jointly funded payout stay unavailable. Reserved or conflicting inputs
 cannot contribute twice.
@@ -96,7 +152,13 @@ network and tip with the wallet's verified scan. It checks the exact signed
 bytes of each required parent, its pool status, output values, addresses
 and spending links. A missing or mismatched parent blocks its branch.
 Stale or failed checks cannot authorize spending. The wallet rechecks
-payment inputs before signing and submission.
+payment inputs before signing and submission. Chrome uses confirmed inputs.
+
+A Compatible child spending change from an unconfirmed Economy or Standard
+payment still depends on that earlier payment. A node missing the parent
+cannot validate the child. Paying a higher rate for the child alone cannot
+make an older relay accept its discounted parent. Wait for confirmation or
+use independent confirmed inputs.
 
 The relay limit is **eight unconfirmed transactions along one chain**,
 including the proposed transaction. At that limit, wait for a parent to
@@ -137,7 +199,8 @@ Run these commands from the repository root.
 
 ```sh
 cargo test --locked --release -p qubiqoin-wallet-core --lib --test wallet unconfirmed
-cargo test --locked --release -p qubiqoin-client --lib express::
+cargo test --locked --release -p qubiqoin-wallet-core --lib relay::
+cargo test --locked --release -p qubiqoind --lib adaptive_tests::
 cargo test --locked --release -p qubiqoin-client --lib change::
 cargo test --locked --release -p qubiqoin-wallet-core --test wallet ordinary_selection_saves_dust
 cargo test --locked --release -p qubiqoin-wallet --lib spend::tests

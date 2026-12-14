@@ -87,9 +87,11 @@ unreachable node can delay or miss a pending alert.
 
 ## Reusing change and choosing a fee
 
-After a send the wallet verifies the change against its own signed transactions and the current node. Verified, unreserved change can fund another payment. Neither a payment from another wallet nor a missing parent qualifies. A chain can contain up to eight unconfirmed transactions. If the previous submission is uncertain, check the transaction ID in History before sending again.
+On Windows and Android, after a send the wallet verifies the change against its own signed transactions and the current node. Verified, unreserved change can fund another payment. Neither a payment from another wallet nor a missing parent qualifies. A chain can contain up to eight unconfirmed transactions. Even a Compatible payment needs every unconfirmed parent known to the node. An older node may lack an earlier Economy or Standard payment. Wait for it to confirm or use independent confirmed inputs. Chrome uses confirmed inputs. If the previous submission is uncertain, check the transaction ID in History before sending again.
 
-On Windows 1.2.8, **Minimum** is the default. **Priority** requires a better estimated block position and a fresh check before signing. The estimate in seconds depends on recent blocks. A higher rate cannot guarantee confirmation time. Android 1.2.6 retains its Standard and Q-Express options. Compare [fees and batch savings](https://github.com/qubiqoin/qubiqoin/blob/v1.2.8/docs/q-express.md).
+For ordinary payments on Windows, Android and Chrome 1.2.9, **Economy** costs 1 qubit per 1,000 signed bytes, **Standard** costs 10 and **Compatible** costs 1,000. Economy requires the queue and payment to fit in half the next block template. Standard requires them to fit in one template. Both depend on upgraded relays and miners. Choose Compatible for older nodes. Windows calls the legacy floor **Minimum** when connected to a legacy node.
+
+For a 0.0004 QBQ invoice paid with one standard input and change, the measured transaction size is 37,244 bytes. Its base fee is 38, 373 or 37,244 qubits respectively. The recipient gets the full invoice amount. Check the actual fee and total in review. Windows can include a tiny remainder in the minimum fee and displays it. Android and Chrome stop an Economy or Standard payment if the remainder would increase that fee. If the rate becomes unavailable, wait or review a new choice. **Priority** on Windows requires a better estimated block position. It cannot guarantee a confirmation time. Compare [fees and batch savings](https://github.com/qubiqoin/qubiqoin/blob/v1.2.9/docs/q-express.md).
 
 ## Q-Split
 
@@ -97,8 +99,8 @@ Open **Q-Split** under Payments or from **Send**. Enter 2 to 16 distinct
 addresses or Q-ID names. Set amounts individually
 or enter a total and choose **Divide equally**. The first recipients get
 one extra qubit each until the remainder is allocated. The fee is added
-separately. Duplicate destinations and amounts below the relay minimum are
-rejected.
+separately. Each recipient must get at least 37,156 qubits (0.00037156 QBQ)
+under current relay policy. Duplicate destinations are rejected.
 
 For larger payouts, open **Bulk list** and paste up to 1,000 distinct destinations, one `address, amount` per line. The amount is in QBQ and may have up to eight decimal places. A batch with many small funding inputs may exceed the transaction size limit. Split the list into smaller batches if needed.
 

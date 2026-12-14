@@ -43,7 +43,7 @@ This requires B's own outgoing liquidity. The two payments are independent. A re
 
 ### What the six sales cost
 
-The devnet fee rate is 1,000 qubit per 1,000 transaction bytes. The test reads fees from wallet plans and checks the confirmed beneficiary and change outputs. A and B each lock 0.10 QBQ. From each deposit, the recipient gets 0.06 QBQ, settlement costs 0.00074397 QBQ and the payer gets 0.03925603 QBQ back. Each opening transaction costs another 0.00037244 QBQ outside the deposit.
+This Devnet experiment uses a fixed rate of 1,000 qubits per 1,000 transaction bytes. The [adaptive fee schedule](mempool-policy.md) for ordinary payments leaves the relay rate for custom channel spends unchanged. The test reads fees from wallet plans and checks the confirmed beneficiary and change outputs. A and B each lock 0.10 QBQ. From each deposit, the recipient gets 0.06 QBQ, settlement costs 0.00074397 QBQ and the payer gets 0.03925603 QBQ back. Each opening transaction costs another 0.00037244 QBQ outside the deposit.
 
 | Network fees | One channel | Both channels |
 | --- | ---: | ---: |
