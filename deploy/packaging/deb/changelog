@@ -1,3 +1,9 @@
+qubiqoin (1.2.6) unstable; urgency=medium
+
+  * Improve payment tracking and dark theme across the desktop, Chrome and Android wallets.
+
+ -- QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>  Mon, 14 Dec 2026 11:29:17 +0000
+
 qubiqoin (1.2.5) unstable; urgency=medium
 
   * Publish and verify signed QBQ and Bitcoin market requests in desktop and Chrome wallets.
