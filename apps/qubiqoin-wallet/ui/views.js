@@ -15,7 +15,7 @@ import { buildEchange } from "/ui/echange.js";
 import { buildPlans } from "/ui/plans.js";
 import { neuralMap, linesCaption, countryList, sizeBars, countryName } from "/ui/netmap.js";
 import * as live from "/ui/live.js";
-import { feeControl, feeModes, coinControl, addressTable, renameDialog, estimateInputs, paymentSize, parseSplitList, splitAmounts } from "/ui/spend.js";
+import { feeControl, feeFor, waitWords, coinControl, addressTable, renameDialog, estimateInputs, paymentSize, parseSplitList, splitAmounts } from "/ui/spend.js";
 
 export function buildViews(c) {
   const { h, icon, svgEl, put, setText, api, toast, fail, openModal, closeModal, confirmModal, button, field, notice, pill, hashbox, qbq, int, hashrate, bytes, duration, when, go, refreshNow, openLink } = c;
@@ -77,7 +77,7 @@ export function buildViews(c) {
           d.name ? h("span", { class: "faint", text: d.verification }) : null));
         rows.push(h("div", { class: "rows" },
           row("Amount", qbq(d.amount) + " QBQ"),
-          plan.fee_rate ? row(plan.express ? "Q-Express" : "Fee rate", int(plan.fee_rate) + " qubits/kB") : null,
+          plan.fee_rate ? row(plan.express ? "Priority rate" : "Fee rate", int(plan.fee_rate) + " qubits/kB") : null,
           row("Network fee", qbq(plan.fee) + " QBQ"),
           row(d.contract ? "Total including fee" : "Total leaving your wallet", qbq(d.total) + " QBQ")));
       } else {
@@ -93,12 +93,17 @@ export function buildViews(c) {
       }
       rows.push(h("div", { class: "rows" },
         row("Size", int(plan.size) + " bytes"),
-        row("Inputs", int(plan.inputs) + (plan.inputs === 1 ? " coin" : " coins")),
+        row("Funding inputs", int(plan.inputs)),
         row("Outputs", int(plan.outputs.length) + (plan.change ? " (one is your change: " + qbq(plan.change) + " QBQ)" : "")),
         row("Signatures to make", int(plan.signatures) + " (two post-quantum signatures each)"),
-        row("Expected signing time", "about " + (plan.expected_secs < 10 ? plan.expected_secs.toFixed(1) + " s" : duration(Math.round(plan.expected_secs))) + ": " + plan.threads + (plan.threads === 1 ? " signature" : " signatures") + " at a time, " + (plan.measured ? plan.per_signature_secs.toFixed(1) + " s a round when last measured on this computer" : "about 2 s a round (not measured on this computer yet)"), true),
-        row("Fee ceiling", qbq(plan.fee_ceiling) + " QBQ")));
-      if (plan.express) rows.push(notice("info", "Q-Express", "A higher fee can improve priority. The payment stays pending until mined and confirmation time is never guaranteed."));
+        row("Expected signing time", "about " + (plan.expected_secs < 10 ? plan.expected_secs.toFixed(1) + " s" : duration(Math.round(plan.expected_secs))) + ": " + plan.threads + (plan.threads === 1 ? " signature" : " signatures") + " at a time, " + (plan.measured ? plan.per_signature_secs.toFixed(1) + " s a round when last measured on this computer" : "about 2 s a round (not measured on this computer yet)"), true)));
+      if (plan.fee_estimate) {
+        const e = plan.fee_estimate;
+        const w = waitWords(e, e, int, bytes, S()?.chain);
+        rows.push(e.extra_fee
+          ? notice("warn", "Small remainder included", qbq(e.extra_fee) + " QBQ was too small to return as change and is included in the fee.")
+          : notice("info", w.head, [w.text, w.pace, "Confirmation times vary."].filter(Boolean).join(" ")));
+      }
       const g = plan.guard;
       rows.push(h("h3", { class: "card-title" }, icon("security"), "Transaction Guard"));
       rows.push(g.warnings.length
@@ -392,53 +397,57 @@ export function buildViews(c) {
   const sendPending = h("div", { id: "sendPending" });
   const maxNote = h("div", { class: "field-hint", id: "maxNote" });
   const amtHint = h("div", { class: "field-hint", id: "amtHint" });
-  let sendOpts = null, optsHeight = null, useMax = false, pickedCoins = new Set(), checkSeq = 0, checkTimer = 0, maxTimer = 0;
-  const fee = feeControl(c, () => { sizeChanged(); clearTimeout(maxTimer); maxTimer = setTimeout(loadMax, 250); });
-  const coinCtl = coinControl(c, pickedCoins, () => sizeChanged());
-  const feeRate = () => fee.rate() || (sendOpts ? sendOpts.rates.normal : 0);
-  /* The amount as typed, in qubit, or null. Integer arithmetic, as the server parses it. */
-  const typedQubit = (t) => {
+  let useMax = false, owner = null, checkSeq = 0, checkTimer = 0;
+  const pickedCoins = new Set();
+  const typedQubit = t => {
     const m = /^(\d+)(?:\.(\d{0,8}))?$/.exec(String(t || "").trim().replace(/,/g, ""));
-    return m ? Number(m[1]) * 100000000 + Number((m[2] || "").padEnd(8, "0")) : null;
+    const n = m && Number(m[1]) * 100000000 + Number((m[2] || "").padEnd(8, "0"));
+    return Number.isSafeInteger(n) ? n : null;
   };
-  /* The smallest payment at `rate`: the node's relay rule, or the cost of spending an input. */
-  const minAmount = (rate) => (sendOpts ? Math.max(sendOpts.dust_floor, Math.ceil((sendOpts.input_bytes * rate) / 1000)) : 0);
-  /* The size the fee is shown for: the coins this payment would take, and change if any. */
-  function sizeChanged() {
-    if (!sendOpts) return;
-    const rate = feeRate(), amt = typedQubit(sendAmt.value);
-    const est = useMax && sendOpts.max && sendOpts.max.inputs
-      ? { inputs: sendOpts.max.inputs, change: false }
-      : estimateInputs(sendOpts, (S() && S().wallet && S().wallet.coins) || [], amt || 0, rate, pickedCoins);
-    const size = paymentSize(sendOpts, est.inputs, est.change);
-    fee.setSize(size, "this payment (" + est.inputs + (est.inputs === 1 ? " coin" : " coins") + ", " + int(size) + " bytes)");
-    const min = minAmount(rate);
-    setText(amtHint, !useMax && amt !== null && amt > 0 && amt < min
-      ? "Too small to send: the network relays no payment below " + qbq(min) + " QBQ at this fee."
-      : "Smallest payment at this fee: " + qbq(min) + " QBQ.");
-    amtHint.classList.toggle("warn", !useMax && amt !== null && amt > 0 && amt < min);
+  function sendModel(o, rate) {
+    const coins = S()?.wallet?.coins || [];
+    if (!useMax) return estimateInputs(o, coins, typedQubit(sendAmt.value), rate, pickedCoins);
+    const available = coins.filter(x => x.spendable);
+    const inputs = pickedCoins.size ? available.filter(x => pickedCoins.has(x.outpoint)) :
+      available.filter(x => x.value > feeFor(o.input_bytes, rate)).sort((a,b) => b.value - a.value).slice(0, o.max_inputs);
+    const size = paymentSize(o, Math.max(1, inputs.length), false);
+    const cost = feeFor(size, rate);
+    const amount = inputs.reduce((sum, x) => sum + x.value, 0) - cost;
+    const enough = amount >= Math.max(o.dust_floor, feeFor(o.input_bytes, rate)) &&
+      (pickedCoins.size ? inputs.length === pickedCoins.size : rate !== o.rate || o.max?.amount === amount);
+    return { inputs: inputs.length, size, fee: cost, amount, change: false, enough, extra: 0 };
   }
-  async function loadOpts() {
-    try {
-      sendOpts = await api("/api/send/options?rate=" + (fee.rate() || 0));
-      optsHeight = S() && S().chain ? S().chain.height : null;
-      if (!ceilingIn.value) ceilingIn.value = qbq(sendOpts.fee_ceiling);
-      fee.setOptions(sendOpts); sizeChanged(); renderMax();
-    } catch (e) { sendOpts = null; fee.error(e.message); }
-  }
-  async function loadMax() { if (!sendOpts || !useMax) return; try { const o = await api("/api/send/options?rate=" + feeRate()); sendOpts.max = o.max; renderMax(); sizeChanged(); } catch (e) { /* shown at review */ } }
-  function renderMax() {
-    if (!useMax || !sendOpts || !sendOpts.max) { setText(maxNote, ""); return; }
-    const m = sendOpts.max;
-    if (m.amount === null) { setText(maxNote, "There is nothing that can be sent at this fee."); return; }
-    sendAmt.value = qbq(m.amount);
-    setText(maxNote, m.transactions_for_everything > 1
-      ? "This is the most one transaction can carry (" + m.inputs + " coins; the limit is " + sendOpts.max_inputs + "). Your wallet holds " + m.coins_total + " coins, so the rest stays for a second payment."
-      : "Everything this wallet can spend now, less the fee of " + qbq(m.fee) + " QBQ (" + m.inputs + (m.inputs === 1 ? " coin)." : " coins)."));
-  }
+  const fee = feeControl(c, "fee", sendModel, (o, est, rate) => {
+    if (!ceilingIn.value) ceilingIn.value = qbq(o.fee_ceiling);
+    const min = Math.max(o.dust_floor, feeFor(o.input_bytes, rate));
+    const small = !useMax && est.amount > 0 && est.amount < min;
+    setText(amtHint, small ? "Minimum payment at this rate is " + qbq(min) + " QBQ." : "");
+    amtHint.classList.toggle("warn", small);
+    if (useMax) {
+      sendAmt.value = est.enough ? qbq(est.amount) : "";
+      setText(maxNote, !est.enough ? "No valid maximum at this fee. Check spendable inputs." :
+        pickedCoins.size ? "Selected inputs after the fee." : o.max?.transactions_for_everything > 1 ?
+        "Maximum for one transaction. Remaining funds stay in your wallet." : "Available balance after the fee.");
+    }
+  });
+  const sizeChanged = fee.recompute;
+  const coinCtl = coinControl(c, pickedCoins, sizeChanged);
+  const loadOpts = () => fee.load();
+  c.onState(s => {
+    const current = s.unlocked ? s.active : null;
+    if (current === owner) return;
+    owner = current;
+    fee.reset();
+    pickedCoins.clear();
+    useMax = false;
+    ceilingIn.value = "";
+    setText(maxNote, "");
+    setText(amtHint, "");
+  });
   const maxButton = button("Max", { id: "maxBtn", on: async () => {
     if (sendAmt.readOnly) return;
-    useMax = true; await loadMax(); renderMax(); sizeChanged();
+    useMax = true;
+    await loadOpts();
   } });
   let requestExpires = 0;
   function liveCheck() {
@@ -514,17 +523,23 @@ export function buildViews(c) {
           h("div", { class: "field-hint", id: "sendAvail" }), amtHint, maxNote),
         h("div", { class: "field" }, fee.root),
         coinCtl.root,
-        h("details", { class: "adv", id: "sendAdv" }, h("summary", null, icon("chevron"), "Advanced: fee ceiling"),
+        h("details", { class: "adv", id: "sendAdv" }, h("summary", null, icon("chevron"), "Advanced fee limit"),
           h("div", { class: "stack" },
-            h("div", { class: "field" }, h("label", { for: "ceilingIn", text: "Fee ceiling" }),
+            h("div", { class: "field" }, h("label", { for: "ceilingIn", text: "Maximum allowed network fee" }),
               h("div", { class: "field-row" }, h("div", { class: "input-suffix" }, ceilingIn, h("span", { text: "QBQ" })),
                 button("Save", { on: async () => { const r = await api("/api/send/fee-ceiling", { ceiling: ceilingIn.value }); ceilingIn.value = qbq(r.fee_ceiling); toast("Fee ceiling saved."); await loadOpts(); } })),
-              h("div", { class: "field-hint", text: "The wallet refuses to build any transaction whose network fee is above this, whatever fee rate is chosen. It guards against a typing mistake." })))),
+              h("div", { class: "field-hint", text: "This safety limit blocks expensive payments. Only the fee in your review is charged." })))),
         h("div", { class: "cluster" }, button("Review payment", { kind: "btn-primary btn-lg", id: "reviewBtn", on: async () => {
           const request = paymentRequest(sendTo.value.trim(), S().app.address_prefix);
-          const plan = await api("/api/send/plan", { recipient: request?.address ?? sendTo.value, amount: request?.amount ?? sendAmt.value,
-            invoice_expires: request?.expires, max: !request && useMax, fee_rate: feeRate(), express: fee.express(), coins: pickedCoins.size ? [...pickedCoins] : null });
+          const quote = fee.quote();
+          let plan;
+          try {
+            plan = await api("/api/send/plan", { ...quote, recipient: request?.address ?? sendTo.value,
+              amount: request?.amount ?? sendAmt.value, invoice_expires: request?.expires,
+              max: !request && useMax, coins: pickedCoins.size ? [...pickedCoins] : null });
+          } catch (e) { loadOpts(); throw e; }
           await refreshNow();
+          if (!S().unlocked || S().active !== quote.wallet) return;
           openReview(plan);
         } }), h("span", { class: "faint", text: "Nothing is signed or sent until you confirm the review." }))),
       h("div", { class: "stack" },
@@ -538,7 +553,7 @@ export function buildViews(c) {
     const b = s.wallet.balance;
     setText(send.root.querySelector("#sendAvail"), "Available · " + qbq(b.spendable ?? b.available) + " QBQ. " + changeNote(b));
     // A new block changes the pool and so the expected wait.
-    if (sendOpts && !send.root.hidden && s.chain && s.chain.height !== optsHeight) loadOpts();
+    if (!send.root.hidden) fee.tick();
     put(sendPending, s.plan && !s.signing.active ? [s.plan.id, s.signing.phase] : s.signing.active ? "signing" : null, () => {
       if (s.signing.active) return [notice("info", "The wallet is signing a transaction", "Open the progress to follow it or to stop it.", h("div", { class: "cluster" }, button("Show progress", { small: true, on: () => openReview(s.plan || { title: "Signing", kind: "payment", detail: {}, outputs: [], guard: { warnings: [] } }) })))];
       if (!s.plan) return [];
@@ -547,7 +562,6 @@ export function buildViews(c) {
         button("Discard", { small: true, on: async () => { await api("/api/send/discard", {}); await refreshNow(); } })))];
     });
     coinCtl.update(s.wallet.coins);
-    sizeChanged();
   };
 
   // ================================================================ Receive
@@ -1239,7 +1253,6 @@ export function buildViews(c) {
   function splitView() {
     const fields = h("div", { class: "stack" });
     const add = button("Add recipient", { icon: "plus", on: () => append() });
-    const price = h("input", { type: "number", min: 1, max: 1000000, step: 1, id: "splitRate", placeholder: "Use standard rate" });
     const budget = h("input", { inputmode: "decimal", placeholder: "Total QBQ to divide", "aria-label": "Split amount" });
     const list = h("textarea", { id: "splitBulk", rows: 10, autocomplete: "off", spellcheck: "false",
       "aria-label": "Bulk recipients", placeholder: "One address and amount per line\nalice.q, 0.25\nbob.q, 0.75" });
@@ -1249,21 +1262,26 @@ export function buildViews(c) {
       list, count);
     const manual = button("Enter individually", { small: true, on: () => choose(false) });
     const paste = button("Bulk list", { small: true, id: "splitPaste", on: () => choose(true) });
-    let entries = [], owner = null, rates = null, express = false, generation = 0;
-    const modes = feeModes(c, "split", fast => {
-      express = fast;
-      price.value = fast ? rates.express : rates.normal;
-      displayFee();
-    });
-    function displayFee() {
-      modes.update(rates, price.value ? Number(price.value) : rates?.normal, express);
+    let entries = [], owner = null;
+    function readRows() {
+      return bulk.hidden ? entries.map(r => ({ address: r.address.value.trim(), amount: r.value.value.trim() }))
+        : parseSplitList(list.value);
     }
-    price.addEventListener("input", () => { express = false; displayFee(); });
+    const fees = feeControl(c, "split", (o, rate) => {
+      let rows = [];
+      try { rows = readRows(); } catch { /* Keep the estimate illustrative while editing. */ }
+      const amounts = rows.map(r => typedQubit(r.amount));
+      const amount = amounts.every(n => n > 0) ? amounts.reduce((s, x) => s + x, 0) : 0;
+      return estimateInputs(o, S()?.wallet?.coins || [], amount, rate, null, Math.max(2, rows.length));
+    });
+    fields.addEventListener("input", fees.recompute);
+    list.addEventListener("input", fees.recompute);
     function choose(useBulk) {
       bulk.hidden = !useBulk;
       fields.hidden = add.hidden = useBulk;
       manual.setAttribute("aria-pressed", String(!useBulk));
       paste.setAttribute("aria-pressed", String(useBulk));
+      fees.recompute();
     }
     function append() {
       if (entries.length >= 16) return;
@@ -1282,6 +1300,7 @@ export function buildViews(c) {
     function redraw() {
       for (const r of entries) r.remove.disabled = entries.length <= 2;
       add.disabled = entries.length === 16;
+      fees.recompute();
     }
     function describe() {
       const n = list.value.split(/\r\n?|\n/).filter(s => s.trim()).length;
@@ -1289,28 +1308,14 @@ export function buildViews(c) {
     }
     list.addEventListener("input", describe);
     function reset() {
-      generation++;
+      fees.reset();
       fields.replaceChildren();
       entries = [];
-      budget.value = price.value = list.value = "";
-      rates = null;
-      express = false;
-      displayFee();
+      budget.value = list.value = "";
       choose(false);
       describe();
       append();
       append();
-    }
-    async function loadRates() {
-      const id = ++generation;
-      const opts = await api("/api/send/options?rate=0");
-      if (id !== generation) return;
-      rates = opts.rates;
-      if (express && Number(price.value) !== rates.express) {
-        express = false;
-        price.value = "";
-      }
-      displayFee();
     }
     const divide = button("Divide equally", { on: () => {
       if (bulk.hidden) {
@@ -1320,24 +1325,18 @@ export function buildViews(c) {
         list.value = parseSplitList(list.value, budget.value).map(r => r.address + ", " + r.amount).join("\n");
         describe();
       }
+      fees.recompute();
     } });
     const review = button("Review split", { id: "splitReview", kind: "btn-primary", on: async () => {
       const wallet = S().active;
-      const recipients = bulk.hidden ? entries.map(r => ({ address: r.address.value.trim(), amount: r.value.value.trim() }))
-        : parseSplitList(list.value);
-      if (!rates) await loadRates();
-      if (!rates || S().active !== wallet) return;
-      const fee_rate = price.value ? Number(price.value) : rates.normal;
-      if (!Number.isInteger(fee_rate) || fee_rate < 1 || fee_rate > 1000000) throw new Error("Enter a valid whole fee rate.");
+      const recipients = readRows();
+      const quote = fees.quote();
       let plan;
       try {
-        plan = await api("/api/send/split", { wallet, recipients, fee_rate, express });
-      } catch (e) {
-        if (express) loadRates().catch(() => {});
-        throw e;
-      }
-      if (S().active !== wallet || !S().unlocked) return;
+        plan = await api("/api/send/split", { ...quote, recipients });
+      } catch (e) { fees.load(); throw e; }
       await refreshNow();
+      if (S().active !== wallet || !S().unlocked) return;
       openReview(plan);
     } });
     const split = view("split", c.paired ? notice("info", "Read only", "Open Q-Split in the desktop wallet.") :
@@ -1346,12 +1345,13 @@ export function buildViews(c) {
           fields, bulk, h("div", { class: "cluster" }, add, review)),
         card("Divide a total", "send", budget, divide,
           h("p", { class: "muted", text: "The first recipients receive any leftover qubits, one each. The network fee is added separately." }),
-          modes.root, field("Fee rate in qubits per 1,000 bytes", price))));
+          fees.root)));
     c.onState(s => {
       const current = s.unlocked ? s.active : null;
       if (owner !== current) { owner = current; reset(); }
     });
-    split.shown = () => { if (!c.paired) loadRates().catch(() => { rates = null; displayFee(); }); };
+    split.shown = () => { if (!c.paired) fees.load(); };
+    split.update = () => { if (!c.paired && !split.root.hidden && S()?.unlocked) fees.tick(); };
     reset();
     return split;
   }

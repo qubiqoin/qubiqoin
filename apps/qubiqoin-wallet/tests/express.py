@@ -27,13 +27,32 @@ def target(i):
     return encode_address("dqbq", hashlib.sha256(f"test-devnet-{i}".encode()).digest())
 
 
-def relay(port, stack, missing):
+def relay(port, stack, missing, pool=None):
     """The Light test can selectively lose an ancestor without disconnecting."""
     class Proxy(http.server.BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
 
         def forward(self):
+            if pool is not None and self.command == "POST":
+                # A simulated queue must never accept broadcasts. The real
+                # end-to-end transfer below runs without a queue override.
+                self.send_error(403)
+                return
+            if pool is not None and self.path == "/v1/mempool":
+                # Fee UI tests control the remote view only. The full node,
+                # wallet, broadcaster and chain data remain unchanged.
+                report = pool()
+                if report is None:
+                    self.send_error(502)
+                    return
+                body = json.dumps(report).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if self.path in missing:
                 self.send_error(404)
                 return
@@ -68,46 +87,60 @@ def sign(wallet, plan):
     return outcome["txid"]
 
 
+def studio_wallet(root, stack, mode, port, missing, pool=None):
+    """Copy the private fixture and open the funded Devnet test wallet."""
+    source = Path(os.environ.get("QBQ_STUDIO_DATA", Path(WORK) / "e2e")) / "devnet"
+    light_port = relay(port, stack, missing, pool) if mode == "light" else None
+
+    def start(name, offset):
+        data = Path(root) / name
+        network = data / "devnet"
+        shutil.copytree(source, network, ignore=shutil.ignore_patterns("dna") if offset else None)
+        settings = network / "settings.json"
+        config = json.loads(settings.read_text())
+        config.update(auto_update=False, update_check_minutes=0, allow_inbound=False, upnp=False,
+                      manual_peers=[], first_run_done=True, dna_mode=name,
+                      mining={"resume": False, "was_running": False}, sounds=False,
+                      light_nodes=[f"http://127.0.0.1:{light_port}"] if offset else [])
+        settings.write_text(json.dumps(config))
+        wallet = Wallet(str(data), network="devnet", dna_api=port + offset, dna_p2p=port + offset - 1)
+        stack.callback(wallet.quit)
+        state, _ = wallet.wait(name + " connects", lambda s: s["chain"]["stage"] == "ready", 90)
+        assert state["app"]["devnet"] and state["chain"]["mode"] == name
+        return wallet
+
+    full = start("full", 0)
+    wallet = full if mode == "full" else start("light", 2)
+    wid = next(x["id"] for x in wallet.state()["wallets"] if x["name"] == "Second wallet")
+    wallet.call("/api/unlock", {"id": wid, "password": PASSWORD_B})
+    state, _ = wallet.wait("catch up", lambda s: s["chain"]["height"] == s["wallet"]["height"], 90)
+    return wallet, wid, state
+
+
 def run(mode):
     with tempfile.TemporaryDirectory(prefix="qbq-express-") as root, sync_playwright() as pw, ExitStack() as stack:
-        source = Path(os.environ.get("QBQ_STUDIO_DATA", Path(WORK) / "e2e")) / "devnet"
         port = int(os.environ.get("QBQ_EXPRESS_PORT", 42898))
         missing = set()
-        light_port = relay(port, stack, missing) if mode == "light" else None
-
-        def start(name, offset):
-            data = Path(root) / name
-            network = data / "devnet"
-            shutil.copytree(source, network, ignore=shutil.ignore_patterns("dna") if offset else None)
-            settings = network / "settings.json"
-            config = json.loads(settings.read_text())
-            config.update(auto_update=False, update_check_minutes=0, allow_inbound=False, upnp=False,
-                          manual_peers=[], first_run_done=True, dna_mode=name,
-                          mining={"resume": False, "was_running": False}, sounds=False,
-                          light_nodes=[f"http://127.0.0.1:{light_port}"] if offset else [])
-            settings.write_text(json.dumps(config))
-            wallet = Wallet(str(data), network="devnet", dna_api=port + offset, dna_p2p=port + offset - 1)
-            stack.callback(wallet.quit)
-            state, _ = wallet.wait(name + " connects", lambda s: s["chain"]["stage"] == "ready", 90)
-            assert state["app"]["devnet"] and state["chain"]["mode"] == name
-            return wallet
-
-        full = start("full", 0)
-        wallet = full if mode == "full" else start("light", 2)
-        wid = next(x["id"] for x in wallet.state()["wallets"] if x["name"] == "Second wallet")
-        wallet.call("/api/unlock", {"id": wid, "password": PASSWORD_B})
-        state, _ = wallet.wait("catch up", lambda s: s["chain"]["height"] == s["wallet"]["height"], 90)
+        wallet, wid, state = studio_wallet(root, stack, mode, port, missing)
         print(mode, "starting balance", state["wallet"]["balance"], "coins", len(state["wallet"]["coins"]), flush=True)
-        rates = wallet.call("/api/send/options")["rates"]
-        assert rates["express"] and 0 < rates["normal"] < rates["express"] <= 10000
+        options = wallet.call("/api/send/options")
+        minimum = options["min_relay"]
+        # This private chain is idle. Neither the batch nor its follow-up
+        # payment gains a block by paying above minimum. See fee_ui.py for
+        # a congested node view and priority review without broadcasting.
+        assert options["rates"]["normal"] == minimum > 0
+        assert options["rates"]["express"] is None
         # Spend both fixture coins. Only the pending change remains.
         recipients = [{"address": target(i), "amount": "0.004"} for i in range(1000)]
-        for rows, rate in ((recipients + recipients[:1], rates["normal"]), (recipients[:2], rates["express"] + 1)):
+        for rows, rate in ((recipients + recipients[:1], minimum), (recipients[:2], minimum + 1)):
             try:
                 wallet.call("/api/send/split", {"wallet": wid, "recipients": rows, "fee_rate": rate, "express": len(rows) == 2})
                 raise AssertionError("Invalid split accepted")
             except ApiError as e:
-                assert "1,000" in str(e) or "Q-Express" in str(e), e
+                if len(rows) > 1000:
+                    assert "1,000" in str(e), e
+                else:
+                    assert "priority" in str(e).lower(), e
 
         browser = pw.chromium.launch()
         stack.callback(browser.close)
@@ -118,19 +151,20 @@ def run(mode):
         page.locator('[data-tab="split"]').click()
         page.click("#splitPaste")
         page.fill("#splitBulk", "\n".join(r["address"] + ", " + r["amount"] for r in recipients))
-        page.click("#splitExpress")
+        expect(page.locator("#splitExpress")).to_be_disabled()
         with page.expect_response(lambda r: r.url.endswith("/api/send/split"), timeout=100000) as response:
             page.click("#splitReview")
         assert response.value.ok, response.value.text()[:300]
         expect(page.locator("#signBtn")).to_be_disabled(timeout=20000)
-        expect(page.locator("#modal")).to_contain_text("Q-Express")
+        expect(page.locator("#modal")).not_to_contain_text("Q-Express")
         expect(page.locator("#modal")).to_contain_text(target(0))
         page.locator("#modal").get_by_role("button", name="Next", exact=True).first.click()
         expect(page.locator("#modal")).to_contain_text(target(25))
         plan = wallet.state()["plan"]
         assert len(plan["detail"]["split"]) == 1000 and len(plan["outputs"]) == 1001 and plan["inputs"] == 2
         assert time.time() < plan["review_expires"] <= time.time() + 1200
-        assert plan["express"] and plan["fee_rate"] == rates["express"]
+        assert not plan["express"] and plan["fee_rate"] == minimum
+        assert plan["fee"] == (plan["size"] * minimum + 999) // 1000
         assert plan["fee"] <= plan["fee_ceiling"] and plan["detail"]["amount"] == 400000000
         print(mode, "signing 1,000-output split", plan["size"], "bytes", flush=True)
         parent_id = sign(wallet, plan)
@@ -144,13 +178,13 @@ def run(mode):
         expect(page.locator("#sendAvail")).to_contain_text("pending change is available")
         page.fill("#sendTo", target(1001))
         page.fill("#sendAmt", "0.01")
-        page.click("#feeExpress")
-        expect(page.locator("#feeExpress")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#feeExpress")).to_be_disabled()
         page.click("#reviewBtn")
         expect(page.locator("#signBtn")).to_be_visible()
         child = wallet.state()["plan"]
         assert child["inputs"] == 1 and child["input_list"][0]["outpoint"] == change["outpoint"]
-        assert child["express"] and child["fee_rate"] == rates["express"]
+        assert not child["express"] and child["fee_rate"] == minimum
+        assert child["fee"] == (child["size"] * minimum + 999) // 1000
         print(mode, "signing second payment using only the unconfirmed change", flush=True)
         child_id = sign(wallet, child)
         state = wallet.state()
@@ -160,7 +194,7 @@ def run(mode):
         print(mode, "second payment accepted without mining", flush=True)
         if mode == "light":
             third = wallet.call("/api/send/plan", {"recipient": target(1002), "amount": "0.01",
-                                "fee_rate": rates["express"], "express": True})
+                                "fee_rate": minimum, "express": False})
             missing.add("/v1/tx/" + parent_id)
             wallet.wait("lost ancestor", lambda s: s["wallet"]["balance"]["spendable"] == 0, 30)
             wallet.call("/api/send/execute", {"id": third["id"], "acknowledged": True})

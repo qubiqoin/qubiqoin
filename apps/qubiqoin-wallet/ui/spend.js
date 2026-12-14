@@ -56,177 +56,255 @@ export function parseSplitList(text, total = null) {
   return recipients;
 }
 
-/* Bytes of a payment with `inputs` single-owner inputs and one or two outputs. */
-export const paymentSize = (o, inputs, change) => 6 + inputs * o.input_bytes + (change ? 2 : 1) * o.output_bytes;
+/* Standard wallet payment, one optional change output. All arithmetic is in qubits. */
+export const paymentSize = (o, inputs, change, outputs = 1) =>
+  6 + inputs * o.input_bytes + (outputs + Number(change)) * o.output_bytes;
 
-/* The coins a payment of `amount` takes at `rate`, chosen as wallet-core chooses: confirmed coins
-   alone first, largest first, and all coins only when they do not suffice. `picked` (a Set of
-   outpoints) means exactly those. Returns { inputs, change, enough }. */
-export function estimateInputs(o, coins, amount, rate, picked) {
-  const usable = coins.filter((x) => x.spendable);
-  const dust = Math.max(o.dust_floor, feeFor(o.input_bytes, rate));
-  const fits = (list) => {
-    let have = 0, n = 0;
+export function estimateInputs(o, coins, amount, rate, picked, outputs = 1) {
+  const sizeOf = (n, change) => paymentSize(o, n, change, outputs);
+  const indicative = (inputs = 1) => {
+    const size = sizeOf(inputs, true);
+    return { inputs, size, change: true, fee: feeFor(size, rate), enough: false, amount, extra: 0 };
+  };
+  if (!Number.isSafeInteger(amount) || amount <= 0) return indicative(picked?.size || 1);
+  const usable = coins.filter(x => x.spendable);
+  const need = n => amount + feeFor(sizeOf(n, false), rate);
+  const choose = list => {
+    // Mirror wallet-core: fewest inputs first, then minimize change at that count.
+    list.sort((a, b) => b.value - a.value);
+    let have = 0;
+    const selected = new Set();
     for (const x of list) {
-      n++; have += x.value;
-      if (have >= amount + feeFor(paymentSize(o, n, false), rate)) return { n, have };
+      selected.add(x);
+      have += x.value;
+      if (selected.size > o.max_inputs) return null;
+      if (have >= need(selected.size)) break;
     }
-    return null;
-  };
-  const shape = (n, have) => {
-    const surplus = have - amount - feeFor(paymentSize(o, n, false), rate);
-    const extra = feeFor(paymentSize(o, n, true), rate) - feeFor(paymentSize(o, n, false), rate);
-    return { inputs: n, change: surplus >= extra + dust, enough: surplus >= 0 };
-  };
-  if (picked && picked.size) {
-    const chosen = usable.filter((x) => picked.has(x.outpoint));
-    return shape(chosen.length, chosen.reduce((s, x) => s + x.value, 0));
-  }
-  const desc = (list) => [...list].sort((a, b) => b.value - a.value);
-  const first = fits(desc(usable.filter((x) => x.confirmed))) || fits(desc(usable));
-  if (first) return shape(first.n, first.have);
-  return { inputs: Math.max(1, usable.length), change: false, enough: false };
-}
-
-function minutes(m) {
-  if (m < 60) return m + " min";
-  const hrs = Math.floor(m / 60), rest = m % 60;
-  return hrs + " h" + (rest ? " " + rest + " min" : "");
-}
-
-/* What a payment at step `st` waits for, in words. */
-export function waitWords(o, st, int, bytes) {
-  const perBlock = Math.max(1, Math.round((o.block_secs || 60) / 60));
-  if (!o.pool) return { speed: "unknown", head: "No time estimate", text: "Your node's memory pool could not be read, so the wallet cannot say how long a payment waits." };
-  const text = o.pool.count ? int(o.pool.count) + " pending at this node. " +
-    (st.upper_bound ? "Partial data." : bytes(st.bytes_ahead) + " at this rate or above.") : "Your node’s mempool is empty.";
-  if (st.blocks <= 1) return { speed: "fast", head: "Estimate · about " + perBlock + " min", text };
-  const m = Math.round((st.secs || st.blocks * 60) / 60);
-  return { speed: st.blocks <= 6 ? "medium" : "slow", head: "Estimate · about " + minutes(m) + " (" + int(st.blocks) + " blocks)", text };
-}
-
-export function feeModes(c, prefix, onSelect) {
-  const { h, setText, int } = c;
-  const button = (suffix, label, express) => h("button", { class: "btn btn-sm", type: "button",
-    id: prefix + suffix, text: label, disabled: true, "aria-pressed": "false", on: { click: () => onSelect(express) } });
-  const standard = button("Standard", "Standard", false), fast = button("Express", "Q-Express", true);
-  const note = h("small", { class: "field-hint" });
-  const root = h("div", { class: "fee-choice" },
-    h("div", { class: "cluster", role: "group", "aria-label": "Fee preference" }, standard, fast), note);
-  function update(rates, current, express) {
-    standard.disabled = !rates?.normal;
-    fast.disabled = !rates?.express;
-    standard.setAttribute("aria-pressed", String(!express && current === rates?.normal));
-    fast.setAttribute("aria-pressed", String(express && !fast.disabled));
-    setText(note, !rates ? "Waiting for fee estimates." : fast.disabled
-      ? "Q-Express is unavailable within the current fee limits."
-      : "Q-Express · " + int(rates.express) + " qubits/kB. A higher fee may improve block priority. Both modes support live detection. Neither guarantees a confirmation time.");
-  }
-  return { root, update };
-}
-
-/* The fee control: a slider over the node's fee steps with a minus and a plus button, the fee in
-   QBQ for the payment as typed, and the expected wait. `onChange(rate)` after every change. */
-export function feeControl(c, onChange) {
-  const { h, setText, qbq, int, bytes } = c;
-  let o = null, steps = [], idx = 0, size = null, sizeNote = "";
-  let express = false;
-  const modes = feeModes(c, "fee", (fast) => {
-    const wanted = fast ? o.rates.express : o.rates.normal;
-    const i = steps.findIndex(s => s.rate === wanted);
-    if (i >= 0) select(i, fast);
-  });
-  const label = h("span", { class: "field-label", id: "feeLabel", text: "Network fee" });
-  const feeOut = h("output", { class: "feectl-fee", id: "feeOut", for: "feeRange" });
-  const range = h("input", { type: "range", class: "feectl-range", id: "feeRange", min: "0", max: "0", step: "1", value: "0", "aria-labelledby": "feeLabel", disabled: true });
-  const down = h("button", { type: "button", class: "feectl-step", id: "feeDown", "aria-label": "Lower fee", title: "Lower fee", "aria-controls": "feeRange", text: "\u2212" });
-  const up = h("button", { type: "button", class: "feectl-step", id: "feeUp", "aria-label": "Higher fee", title: "Higher fee", "aria-controls": "feeRange", text: "+" });
-  const marks = h("div", { class: "feectl-marks", "aria-hidden": "true" });
-  const etaHead = h("b", { id: "feeEtaHead" });
-  const rateText = h("span", { class: "faint", id: "feeRateText" });
-  const eta = h("div", { class: "feectl-eta", id: "feeEta", "aria-live": "polite" }, h("span", { class: "feectl-dot", "aria-hidden": "true" }), etaHead, rateText);
-  const note = h("div", { class: "field-hint", id: "feeNote", text: "Fee suggestions come from your node." });
-  const root = h("div", { class: "feectl", role: "group", "aria-labelledby": "feeLabel" },
-    h("div", { class: "feectl-head" }, label, feeOut),
-    modes.root,
-    h("div", { class: "feectl-row" }, down, h("div", { class: "feectl-track" }, range, marks), up),
-    eta, note);
-
-  const rate = () => (steps[idx] ? steps[idx].rate : 0);
-  function render() {
-    modes.update(o?.rates, rate(), express);
-    if (!o || !steps.length) { range.disabled = true; down.disabled = up.disabled = true; return; }
-    const st = steps[idx], n = steps.length;
-    range.disabled = n < 2;
-    range.max = String(n - 1);
-    range.value = String(idx);
-    down.disabled = idx === 0;
-    up.disabled = idx === n - 1;
-    root.style.setProperty("--pct", (n > 1 ? (idx / (n - 1)) * 100 : 0) + "%");
-    const w = waitWords(o, st, int, bytes);
-    eta.dataset.speed = w.speed;
-    setText(etaHead, w.head);
-    setText(rateText, " \u00b7 " + int(st.rate) + " qubit per 1000 bytes" + (st.mark ? " (" + { low: "the node's estimate for about a day", normal: "the node's estimate for about six blocks", high: "the node's estimate for the next block" }[st.mark] + ")" : ""));
-    const fee = size ? feeFor(size, st.rate) : null;
-    setText(feeOut, fee === null ? "" : qbq(fee) + " QBQ");
-    setText(note, w.text + (fee === null ? "" : " The fee is for " + sizeNote + "; the review shows the exact one.")
-      + " Lowest rate your node relays: " + int(o.min_relay) + ". Ceiling for the fee of one transaction: " + qbq(o.fee_ceiling) + " QBQ.");
-    range.setAttribute("aria-valuetext", int(st.rate) + " qubit per 1000 bytes" + (fee === null ? "" : ", fee " + qbq(fee) + " QBQ") + ", " + w.head);
-  }
-  function select(i, fast = false) {
-    const j = Math.max(0, Math.min(steps.length - 1, i));
-    if (j === idx && range.value === String(j) && express === fast) return;
-    express = fast;
-    idx = j;
-    render();
-    onChange(rate());
-  }
-  range.addEventListener("input", () => select(Number(range.value)));
-  down.addEventListener("click", () => select(idx - 1));
-  up.addEventListener("click", () => select(idx + 1));
-
-  return {
-    root,
-    rate,
-    express: () => express,
-    /* New answers from the node. The chosen rate stays where it was if it is still a step;
-       otherwise the nearest step below it, and the node's six-block estimate the first time. */
-    setOptions(opts) {
-      const before = rate();
-      o = opts;
-      steps = (opts && opts.steps) || [];
-      express = express && before === opts?.rates?.express;
-      if (!steps.length) { render(); return; }
-      if (before) {
-        let best = 0;
-        steps.forEach((s, i) => { if (s.rate <= before) best = i; });
-        idx = best;
-      } else {
-        const normal = steps.findIndex((s) => s.rate === opts.rates.normal);
-        idx = normal >= 0 ? normal : 0;
+    const required = need(selected.size);
+    if (have < required) return null;
+    const refine = target => {
+      const chosen = new Set(selected);
+      let sum = have;
+      for (const current of [...chosen].reverse()) {
+        const floor = target - sum + current.value;
+        let best;
+        for (let i = list.length - 1; i >= 0; i--) {
+          const x = list[i];
+          if (x.value >= current.value) break;
+          if (x.value < floor || chosen.has(x)) continue;
+          if (x.confirmed) { best = x; break; }
+          if (!current.confirmed && !best) best = x;
+        }
+        if (best) {
+          chosen.delete(current);
+          chosen.add(best);
+          sum += best.value - current.value;
+        }
       }
-      // One word per step; estimates that fall on one step show the fastest. Positioned through
-      // the CSSOM: the page's policy allows no style attribute.
-      const r = opts.rates || {};
-      const one = r.low === r.normal && r.normal === r.high;
-      const words = one ? { low: "Node's estimate", normal: "Node's estimate", high: "Node's estimate" } : { low: "Low", normal: "Normal", high: "Fast" };
-      marks.replaceChildren(...steps.flatMap((s, i) => {
-        if (!s.mark) return [];
-        const m = h("span", { class: "feectl-mark", text: words[s.mark] });
-        const pct = steps.length > 1 ? (i / (steps.length - 1)) * 100 : 0;
-        m.style.left = pct + "%";
-        // At either end the word starts or ends at the thumb, so it is not cut off.
-        m.style.transform = pct < 12 ? "translateX(-11px)" : pct > 88 ? "translateX(calc(-100% + 11px))" : "translateX(-50%)";
-        return [m];
-      }));
-      render();
-    },
-    /* The size the fee is shown for, and the words for it. */
-    setSize(bytesOfTx, words) { size = bytesOfTx; sizeNote = words; render(); },
-    error(text) { o = null; steps = []; setText(note, text); setText(etaHead, ""); setText(rateText, ""); setText(feeOut, ""); render(); },
+      return { inputs: chosen.size, have: sum, pending: [...chosen].filter(x => !x.confirmed).length };
+    };
+    const first = refine(required);
+    // A slightly larger input can return real change instead of losing dust.
+    const size = sizeOf(selected.size, true);
+    const fee = feeFor(size, rate);
+    const target = amount + fee + Math.max(o.dust_floor, feeFor(o.input_bytes, rate));
+    if (first.have > amount + fee && first.have < target && have >= target &&
+        size <= (o.max_bytes ?? 1048576) && fee <= (o.fee_ceiling ?? Infinity)) {
+      const second = refine(target);
+      if (second.pending <= first.pending) return second;
+    }
+    return first;
   };
+  let funding;
+  if (picked?.size) {
+    const chosen = usable.filter(x => picked.has(x.outpoint));
+    if (chosen.length !== picked.size) return indicative(picked.size);
+    funding = { inputs: chosen.length, have: chosen.reduce((s, x) => s + x.value, 0) };
+  } else {
+    funding = choose(usable.filter(x => x.confirmed)) || choose(usable);
+  }
+  if (!funding) return indicative();
+  const { inputs, have } = funding;
+  if (!Number.isSafeInteger(have) || have < need(inputs)) return indicative(inputs);
+  const changeValue = have - amount - feeFor(sizeOf(inputs, true), rate);
+  const change = changeValue >= Math.max(o.dust_floor, feeFor(o.input_bytes, rate));
+  const size = sizeOf(inputs, change);
+  const extra = change ? 0 : have - need(inputs);
+  return { inputs, change, enough: true, size, fee: feeFor(size, rate) + extra, extra,
+    amount, recipients: outputs, changeValue: change ? changeValue : 0 };
 }
 
+/* Block position is a local queue model. Never substitute target spacing for observations. */
+export function waitWords(o, st, int, bytes, chain = {}) {
+  if (o.pool_state !== "complete" || !Number.isSafeInteger(st?.blocks) || st.blocks < 1 ||
+      chain.reachable === false || chain.synced === false) {
+    return { head: "Timing unavailable", text: "No reliable queue estimate. Use the minimum rate.", pace: "" };
+  }
+  const n = st.blocks, avg = o.block_secs ?? chain.block_time_avg, count = o.block_time_window ?? chain.block_time_window;
+  const measured = Number.isFinite(avg) && avg > 0 && Number.isSafeInteger(count) && count > 0;
+  const pace = measured
+    ? "≈ " + int(Math.max(1, Math.round(n * avg))) + " s at the recent pace · " +
+      avg.toFixed(1) + " s average over " + int(count) + (count === 1 ? " interval." : " intervals.")
+    : "No recent block timing sample.";
+  const text = o.pool?.count === 0 ? "Your node’s queue is empty. Paying more would not help."
+    : (o.pool ? int(o.pool.count) + " pending · " : "") +
+      (Number.isSafeInteger(st.bytes_ahead) ? bytes(st.bytes_ahead) + " ahead at this rate." : "Queue position estimated locally.");
+  return { head: n === 1 ? "Next block possible" : "Estimated queue · " + int(n) + " blocks", text, pace };
+}
+
+export function relativeFee(fee, amount) {
+  if (!Number.isSafeInteger(fee) || !Number.isSafeInteger(amount) || fee <= 0 || amount <= 0) return "";
+  const percent = 100 * fee / amount;
+  if (percent < 0.00001) return "<0.00001%";
+  return Number(percent.toFixed(5)) + "%";
+}
+
+export function feeControl(c, prefix, model, onEstimate = () => {}) {
+  const { h, int, bytes, qbq, setText, api, state } = c;
+  let opts, selected = 0, generation = 0, requested = 0, timer, loading = false, stamp = 0, key, choices = [];
+  const id = name => prefix + name;
+  const money = n => qbq(n) + " QBQ";
+  const out = h("strong", { class: "feectl-fee", id: id("Out"), text: "—" });
+  const total = h("div", { class: "feectl-totals" });
+  const share = h("div", { class: "feectl-share" });
+  const note = h("div", { class: "field-hint", id: id("Note") });
+  const eta = h("b", { id: id("EtaHead") });
+  const pace = h("div", { class: "field-hint" });
+  const detail = h("div", { id: id("RateText"), class: "field-hint" });
+  const rateField = h("input", { type: "hidden", readOnly: true, id: id("Rate") });
+  const charge = h("div", { class: "feectl-extra" });
+  const label = h("span", { class: "t-label", text: "Estimated network fee" });
+  const select = rate => {
+    if (choices.some(x => x.rate === rate)) { selected = rate; recompute(); }
+  };
+  const mode = (suffix, text, onClick) => h("button", { type: "button", class: "btn btn-sm", id: id(suffix),
+    text, disabled: true, on: { click: onClick } });
+  const minimum = mode("Standard", "Minimum", () => select(opts.min_relay));
+  const priority = mode("Express", "Priority", () => select(opts.rates.express));
+  const range = h("input", { type: "range", class: "feectl-range", min: 0, max: 0, step: 1,
+    id: id("Range"), disabled: true, "aria-label": "Fee by estimated block position",
+    on: { input: () => select(choices[Number(range.value)]?.rate) } });
+  const step = (suffix, text, delta) => h("button", { class: "feectl-step", type: "button", id: id(suffix),
+    text, "aria-label": delta < 0 ? "Lower fee" : "Higher fee", on: { click: () => select(choices[Number(range.value) + delta]?.rate) } });
+  const down = step("Down", "−", -1), up = step("Up", "+", 1);
+  const row = h("div", { class: "feectl-row", hidden: true }, down, range, up);
+  const root = h("div", { class: "feectl" },
+    h("div", { class: "feectl-head", "aria-live": "polite" }, label, out), total, share,
+    h("div", { class: "fee-choice" }, h("div", { class: "cluster" }, minimum, priority), row),
+    charge, h("div", { class: "feectl-eta" }, eta), note, pace,
+    h("details", { class: "feectl-details" }, h("summary", { text: "How this fee is calculated" }), detail, rateField));
+  const chainKey = () => [state()?.chain?.height, state()?.chain?.mempool_count].join("/");
+  function clear(message) {
+    choices = [];
+    opts = null;
+    selected = 0;
+    minimum.disabled = priority.disabled = range.disabled = row.hidden = true;
+    rateField.value = "";
+    for (const x of [detail, pace, eta, total, share, charge]) setText(x, "");
+    setText(out, "—");
+    setText(note, message);
+  }
+  function reset() {
+    clearTimeout(timer);
+    generation++;
+    loading = false;
+    stamp = requested = 0;
+    clear("Checking the network fee…");
+  }
+  function recompute() {
+    if (!opts || opts.wallet !== state()?.active) return;
+    const o = opts;
+    const base = model(o, o.min_relay);
+    const validSize = o.estimate_size === base.size;
+    const limited = base.fee > o.fee_ceiling || (validSize && o.ceiling_limited);
+    choices = limited || !validSize ? [] : o.steps.filter(step => {
+      if (step.rate === o.min_relay) return true;
+      if (!base.enough || base.extra || o.pool_state !== "complete" || step.rate > o.min_relay * 2 ||
+          state()?.chain?.synced === false || state()?.chain?.reachable === false) return false;
+      const quote = model(o, step.rate);
+      return quote.enough && !quote.extra && quote.size === base.size && quote.fee === step.fee;
+    });
+    if (!choices.some(x => x.rate === selected)) selected = o.min_relay;
+    const est = model(o, selected);
+    onEstimate(o, est, selected);
+    const i = Math.max(0, choices.findIndex(x => x.rate === selected));
+    const fast = choices.find(x => x.rate === o.rates.express);
+    const words = waitWords(o, est.extra ? null : choices[i], int, bytes, state()?.chain);
+    minimum.disabled = limited || !validSize;
+    priority.disabled = !fast;
+    priority.title = fast ? "+" + money(fast.fee - base.fee) + " for an earlier estimated block" : "No better block position available";
+    minimum.setAttribute("aria-pressed", String(selected === o.min_relay));
+    priority.setAttribute("aria-pressed", String(fast?.rate === selected));
+    range.max = String(Math.max(0, choices.length - 1));
+    range.value = String(i);
+    range.setAttribute("aria-valuetext", money(est.fee) + " · " + words.head);
+    range.style.setProperty("--pct", (i * 100 / Math.max(1, choices.length - 1)) + "%");
+    down.disabled = !i;
+    up.disabled = i >= choices.length - 1;
+    range.disabled = row.hidden = choices.length <= 1;
+    rateField.value = selected;
+    setText(label, est.enough ? "Estimated network fee" : "Example network fee");
+    setText(out, money(est.fee));
+    setText(total, est.enough ? "Total including fee  " + money(est.amount + est.fee) +
+      (est.changeValue ? "   ·   Change to you  " + money(est.changeValue) : "") : "");
+    const count = est.recipients || 1;
+    const high = est.enough && est.fee * 100 >= est.amount;
+    share.classList.toggle("high", high);
+    setText(share, !est.enough ? "" : "Fee ≈ " + relativeFee(est.fee, est.amount) +
+      (count > 1 ? " of the batch · one fee for " + int(count) + " recipients" :
+        " of the payment" + (high ? " · For multiple recipients, save with Q-Split." : "")));
+    setText(charge, est.extra ? "Includes " + money(est.extra) + " too small to return as change." :
+      i ? "+" + money(est.fee - base.fee) + " over minimum · " + choices[0].blocks + " → " + choices[i].blocks + " blocks" :
+      fast ? "Priority would add " + money(fast.fee - base.fee) + "." : "");
+    setText(eta, limited ? "Fee above your limit" : !validSize ? "Checking queue…" : words.head);
+    setText(note, limited ? "Your fee limit blocks this payment." : !validSize ? "" :
+      est.extra ? "The remainder changes the effective rate. Check the exact fee in review." : words.text);
+    setText(pace, !limited && validSize && words.pace ? words.pace + " Timing varies." : "");
+    setText(detail, int(est.size) + " bytes × " + int(selected) + " qubits per 1,000 bytes, rounded up. " +
+      "Funding inputs: " + int(est.inputs) + ". The review shows the exact charge. Queue checked at " + new Date(stamp).toLocaleTimeString("en-US") + ".");
+    if (validSize && !loading) { clearTimeout(timer); requested = base.size; }
+    if (!validSize && requested !== base.size && !loading) {
+      clearTimeout(timer);
+      requested = base.size;
+      timer = setTimeout(() => load(base.size), 180);
+    }
+  }
+  async function load(size) {
+    clearTimeout(timer);
+    const owner = state()?.active;
+    if (!owner || !state()?.unlocked) return;
+    const mine = ++generation;
+    key = chainKey();
+    requested = size ?? (opts ? model(opts, opts.min_relay).size : prefix === "split" ? 37285 : 0);
+    loading = true;
+    try {
+      const data = await api("/api/send/options?rate=" + selected + "&size=" + requested);
+      if (mine !== generation || state()?.active !== owner || !state()?.unlocked || data.wallet !== owner) return;
+      stamp = Date.now();
+      opts = data;
+      loading = false;
+      recompute();
+    } catch (e) {
+      if (mine === generation) { stamp = Date.now(); clear(e.message); }
+    } finally {
+      if (mine === generation) loading = false;
+    }
+  }
+  function tick() {
+    if (document.hidden || loading) return;
+    if (Date.now() - stamp > 15000 || chainKey() !== key) load();
+    else recompute();
+  }
+  function quote() {
+    recompute();
+    if (!opts || !choices.length || opts.wallet !== state()?.active || Date.now() - stamp > 30000) {
+      load();
+      throw new Error("Check the current network fee and your fee limit before reviewing.");
+    }
+    return { wallet: opts.wallet, fee_rate: selected, express: selected === opts.rates.express };
+  }
+  return { root, recompute, reset, load, tick, quote, options: () => opts };
+}
 function addressTitle(x) {
   const n = x.index === null || x.index === undefined ? "" : " " + (x.index + 1);
   if (x.label) return x.label;
@@ -243,12 +321,12 @@ export function coinControl(c, picked, onChange) {
   const list = h("div", { class: "coinctl-list", id: "coinList" });
   const clear = h("button", { type: "button", class: "linkbtn", id: "coinClear", text: "Back to automatic", hidden: true });
   const root = h("details", { class: "adv coinctl", id: "coinCtl" },
-    h("summary", null, icon("chevron"), "Coin control (advanced)"),
+    h("summary", null, icon("chevron"), "Choose funding inputs (advanced)"),
     h("div", { class: "stack" },
       h("p", { class: "muted", text: "Your balance is a set of separate coins (the UTXO model, as in Bitcoin). The wallet normally picks them itself: as few as possible, which keeps the fee low and does not link more of your addresses on the public ledger than needed." }),
       h("div", { class: "cluster" }, summary, clear),
       list,
-      h("p", { class: "faint", text: "Change always goes to a fresh change address of this wallet. Every coin spent adds about 37 kB and one signature." })));
+      h("p", { class: "faint", text: "Change always goes to a fresh change address of this wallet. Each input adds about 37 kB and one signature." })));
   clear.addEventListener("click", () => { picked.clear(); render(true); onChange(); });
 
   function groups() {
@@ -272,11 +350,11 @@ export function coinControl(c, picked, onChange) {
     const chosen = coins.filter((x) => picked.has(x.outpoint));
     const addrs = new Set(chosen.map((x) => x.address));
     setText(summary, chosen.length
-      ? "Spends exactly " + chosen.length + (chosen.length === 1 ? " coin" : " coins") + " from " + addrs.size + (addrs.size === 1 ? " address" : " addresses") + ": " + qbq(chosen.reduce((s, x) => s + x.value, 0)) + " QBQ."
+      ? "Spends exactly " + chosen.length + (chosen.length === 1 ? " input" : " inputs") + " from " + addrs.size + (addrs.size === 1 ? " address" : " addresses") + ": " + qbq(chosen.reduce((s, x) => s + x.value, 0)) + " QBQ."
       : "Automatic: the wallet chooses.");
     clear.hidden = !chosen.length;
     put(list, [coins, [...picked].sort(), [...expanded].sort()], () => {
-      if (!coins.length) return [h("p", { class: "faint", text: "No coin can be spent now." })];
+      if (!coins.length) return [h("p", { class: "faint", text: "No spendable inputs." })];
       return groups().map((g, gi) => {
         const usable = g.coins.filter((x) => x.spendable);
         const on = usable.filter((x) => picked.has(x.outpoint)).length;
@@ -286,10 +364,10 @@ export function coinControl(c, picked, onChange) {
         const open = expanded.has(g.address);
         const listId = "coinGroup" + gi;
         const toggle = h("button", { type: "button", class: "coinctl-toggle", "aria-expanded": open ? "true" : "false", "aria-controls": listId, title: open ? "Hide the coins" : "Show the coins" },
-          icon("chevron"), h("span", { text: g.coins.length + (g.coins.length === 1 ? " coin" : " coins") }));
+          icon("chevron"), h("span", { text: g.coins.length + (g.coins.length === 1 ? " input" : " inputs") }));
         toggle.addEventListener("click", () => { if (expanded.has(g.address)) expanded.delete(g.address); else expanded.add(g.address); render(); });
         const rows = open ? h("div", { class: "coinctl-coins", id: listId }, g.coins.map((x) => {
-          const cb = h("input", { type: "checkbox", checked: picked.has(x.outpoint), disabled: !x.spendable, "aria-label": "Spend the coin of " + qbq(x.value) + " QBQ, " + describe(x) });
+          const cb = h("input", { type: "checkbox", checked: picked.has(x.outpoint), disabled: !x.spendable, "aria-label": "Spend the input of " + qbq(x.value) + " QBQ, " + describe(x) });
           cb.addEventListener("change", () => { if (cb.checked) picked.add(x.outpoint); else picked.delete(x.outpoint); render(); onChange(); });
           return h("label", { class: "coin-item" + (x.spendable ? "" : " off") }, cb, h("span", { class: "amt", text: qbq(x.value) }),
             h("span", { class: "coinctl-where" }, x.confirmed ? null : h("span", { class: "tag warn", text: "confirming" }), h("span", { text: describe(x) })),

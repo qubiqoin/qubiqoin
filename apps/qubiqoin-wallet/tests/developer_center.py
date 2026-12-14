@@ -83,8 +83,8 @@ def run():
         expect(search).to_be_focused()
         search.fill("voucher")
         expect(rows).to_have_count(1)
-        for text in ("Payment speed", "Standard QBQ", "Q-Express", "Test only", "cannot be transferred",
-                     "confirmation before the refund deadline"):
+        for text in ("Payment speed", "Standard QBQ", "Priority", "minimum", "fee",
+                     "Test only", "cannot be transferred", "confirmation before the refund deadline"):
             expect(rows).to_contain_text(text)
         search.fill("MEMPOOL")
         expect(rows).to_have_count(1)

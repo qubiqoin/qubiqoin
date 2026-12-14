@@ -58,6 +58,93 @@ fn fee_arithmetic() {
 }
 
 #[test]
+fn ordinary_selection_saves_dust_without_adding_inputs() {
+    let node = base().node.fork();
+    let mut funder = synced(0, &node);
+    let mut recipient = synced(3, &node);
+    let owner = recipient.new_address(None).unwrap().commitment;
+    let small = COIN / 10;
+    let funding = funder
+        .plan_payment(
+            &[(owner, small), (owner, 2 * small), (owner, 4 * small)],
+            RATE,
+        )
+        .unwrap();
+    run(&mut funder, funding, &node);
+    confirm(&node, &mut [&mut recipient]);
+    let coins = coins_of(&recipient);
+    assert_eq!(coins.len(), 3);
+    let dest = [0xaa; 32];
+
+    for rate in [RATE, 1_501] {
+        let plain = fee_for(6 + SINGLE_OWNER_INPUT_BYTES + PAY_OUTPUT_BYTES, rate);
+        let change = fee_for(6 + SINGLE_OWNER_INPUT_BYTES + 2 * PAY_OUTPUT_BYTES, rate);
+        let extra = change - plain;
+        let dust = recipient.dust_threshold(rate);
+        // Exact, cheaper than change, and equal cost all keep the small input.
+        for remainder in [0, extra - 1, extra] {
+            let spec = PlanSpec::pay(pay(small - plain - remainder, dest), rate);
+            let plan = recipient.plan(spec).unwrap();
+            assert_eq!(plan.psqt.tx.inputs, [coins[2].1]);
+            assert_eq!((plan.fee, plan.change), (plain + remainder, None));
+        }
+        let amount = small - change - dust + 1;
+        let auto = PlanSpec::pay(pay(amount, dest), rate);
+        // The smallest coin burns dust minus one. The next coin makes
+        // change and meets even a ceiling set exactly to the change fee.
+        let saved = recipient
+            .plan(PlanSpec {
+                fee_ceiling: Some(change),
+                ..auto.clone()
+            })
+            .unwrap();
+        assert_eq!(saved.psqt.tx.inputs, [coins[1].1]);
+        assert_eq!(saved.fee, change);
+        assert_eq!(saved.change.unwrap().1, small + dust - 1);
+        let manual = recipient
+            .plan(PlanSpec {
+                coins: Some(vec![coins[2].1]),
+                ..auto.clone()
+            })
+            .unwrap();
+        assert_eq!(manual.psqt.tx.inputs, [coins[2].1]);
+        assert_eq!((manual.fee, manual.change), (change + dust - 1, None));
+        assert!(matches!(
+            recipient.plan(PlanSpec {
+                fee_ceiling: Some(change - 1),
+                ..auto
+            }),
+            Err(WalletError::FeeAboveCeiling { .. })
+        ));
+        // When the first coin can pay exactly dust in change, keep it.
+        let boundary = recipient.plan_payment(&[(dest, amount - 1)], rate).unwrap();
+        assert_eq!(boundary.psqt.tx.inputs, [coins[2].1]);
+        assert_eq!(boundary.change.unwrap().1, dust);
+        // Never buy an additional signature just to eliminate dust.
+        let largest = recipient
+            .plan_payment(&[(dest, 4 * small - change - 1)], rate)
+            .unwrap();
+        assert_eq!(largest.psqt.tx.inputs, [coins[0].1]);
+        assert_eq!((largest.fee, largest.change), (change + 1, None));
+    }
+
+    // Honor the node's higher dust limit. The same rule covers a two-input
+    // split payment using two recipients and no call to the manual selector.
+    recipient.set_node_dust_threshold(111_468);
+    let split_fee = fee_for(
+        6 + 2 * SINGLE_OWNER_INPUT_BYTES + 3 * PAY_OUTPUT_BYTES,
+        RATE,
+    );
+    let amount = 5 * small - split_fee - 80_000;
+    let split = recipient
+        .plan_payment(&[(dest, small), ([0xbb; 32], amount - small)], RATE)
+        .unwrap();
+    assert_eq!(split.psqt.tx.inputs, [coins[0].1, coins[1].1]);
+    assert_eq!(split.fee, split_fee);
+    assert_eq!(split.change.unwrap().1, small + 80_000);
+}
+
+#[test]
 fn coin_selection_minimises_inputs_then_change() {
     let node = base().node.fork();
     let mut a = synced(0, &node);

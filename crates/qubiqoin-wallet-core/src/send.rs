@@ -15,8 +15,9 @@
 //! planned.
 //!
 //! One single-owner input adds 37,156 bytes to a transaction. Coin
-//! selection therefore minimises the number of inputs first and only then
-//! the change, and at most 28 such inputs fit into one transaction.
+//! selection therefore minimises the input count first. For ordinary
+//! payments it avoids losing change to the fee at the same input count.
+//! At most 28 such inputs fit into one transaction.
 
 use crate::chain::ChainSource;
 use crate::error::{Result, WalletError, invalid, refused};
@@ -30,6 +31,7 @@ use qubiqoin_core::params::MAX_TX_BYTES;
 use qubiqoin_core::policy::Policy;
 use qubiqoin_core::sighash::SighashFlag;
 use qubiqoin_core::tx::{OUTPOINT_LEN, OutPoint, TX_VERSION, Transaction, TxOut};
+use std::collections::BTreeSet;
 
 /// Encoded length of a single-owner policy.
 pub const SINGLE_OWNER_POLICY_LEN: usize = 37;
@@ -71,8 +73,8 @@ pub fn dust_threshold(rate: u64) -> u64 {
 /// How coins are chosen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum CoinStrategy {
-    /// As few inputs as possible (largest first), then as little change as
-    /// possible among selections of that size.
+    /// As few inputs as possible (largest first). For ordinary payments
+    /// prefer a lower actual fee before minimizing change at that size.
     #[default]
     MinInputs,
     /// As [`CoinStrategy::MinInputs`], then add the smallest remaining
@@ -239,10 +241,10 @@ struct Selection<'s> {
     outputs: &'s [TxOut],
     strategy: CoinStrategy,
     ceiling: u64,
+    dust: u64,
 }
 
-/// Chooses coins of `pool` (largest first) to fund `s`: as few inputs as
-/// possible, then the least change among selections of that many. Coins
+/// Chooses coins of `pool` (largest first) to fund `s`. Coins
 /// listed in `unconfirmed` (the wallet's own unconfirmed change) never
 /// replace a confirmed coin and are never added for consolidation.
 fn select_coins<'a>(
@@ -257,7 +259,8 @@ fn select_coins<'a>(
     let size_of = |n_in: usize, witness: usize, change: bool| {
         fixed_bytes + OUTPOINT_LEN * n_in + witness + usize::from(change) * PAY_OUTPUT_BYTES
     };
-    let is_unconfirmed = |c: &OwnedOutput| unconfirmed.contains(&c.outpoint);
+    let pending: BTreeSet<_> = unconfirmed.iter().copied().collect();
+    let is_unconfirmed = |c: &OwnedOutput| pending.contains(&c.outpoint);
     let available: u64 = pool
         .iter()
         .map(|c| c.output.value())
@@ -293,43 +296,47 @@ fn select_coins<'a>(
             }
         }
     }
-    // Among selections of this many coins, the least change: swap each
-    // chosen coin for the smallest one that still suffices.
+    // Tighten the selection for an exact payment or the smallest surplus.
     let n = s.n_required + selected.len();
     let witness = s.witness_bytes + single_witness * selected.len();
-    let need = s
-        .fixed_out
-        .saturating_add(fee_for(size_of(n, witness, false), s.rate));
-    for slot in (0..selected.len()).rev() {
-        let Some(current) = selected.get(slot).copied() else {
-            continue;
+    let plain_fee = fee_for(size_of(n, witness, false), s.rate);
+    let need = s.fixed_out.saturating_add(plain_fee);
+    tighten(&mut selected, pool, &pending, s.value_in, need);
+
+    // A small surplus is paid as fee. If this costs more than an extra
+    // output, try the same number of inputs with room for spendable change.
+    // Manual coin control and sweeps bypass selection entirely.
+    if s.strategy == CoinStrategy::MinInputs
+        && s.n_required == 0
+        && s.outputs.iter().all(|o| matches!(o, TxOut::Pay { .. }))
+        && size_of(n, witness, true) <= MAX_TX_BYTES
+    {
+        let change_fee = fee_for(size_of(n, witness, true), s.rate);
+        let extra = change_fee - plain_fee;
+        let sum = |coins: &[&OwnedOutput]| {
+            coins
+                .iter()
+                .map(|c| c.output.value())
+                .fold(0_u64, u64::saturating_add)
         };
-        let others = selected
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| *i != slot)
-            .map(|(_, c)| c.output.value())
-            .fold(s.value_in, u64::saturating_add);
-        // A confirmed coin is never swapped for unconfirmed change, and
-        // unconfirmed change is swapped for a confirmed coin first.
-        let fits = |c: &&&'a OwnedOutput, unconfirmed_ok: bool| {
-            !selected.iter().any(|x| x.outpoint == c.outpoint)
-                && c.output.value() < current.output.value()
-                && others.saturating_add(c.output.value()) >= need
-                && (unconfirmed_ok || !is_unconfirmed(c))
-        };
-        let better = pool
-            .iter()
-            .rev()
-            .find(|c| fits(c, false))
-            .or_else(|| {
-                is_unconfirmed(current)
-                    .then(|| pool.iter().rev().find(|c| fits(c, true)))
-                    .flatten()
-            })
-            .copied();
-        if let (Some(c), Some(place)) = (better, selected.get_mut(slot)) {
-            *place = c;
+        let surplus = sum(&selected).saturating_sub(need);
+        if extra < surplus
+            && surplus < extra.saturating_add(s.dust)
+            && change_fee <= s.ceiling
+            && let Some(required) = s
+                .fixed_out
+                .checked_add(change_fee)
+                .and_then(|v| v.checked_add(s.dust))
+            && sum(&pool[..n]) >= required
+        {
+            // One more bounded pass over the sorted pool, no pair search.
+            let mut alternative = pool[..n].to_vec();
+            tighten(&mut alternative, pool, &pending, 0, required);
+            let pending_count =
+                |coins: &[&OwnedOutput]| coins.iter().filter(|c| is_unconfirmed(c)).count();
+            if pending_count(&alternative) <= pending_count(&selected) {
+                selected = alternative;
+            }
         }
     }
     if let CoinStrategy::Consolidate { max_inputs } = s.strategy {
@@ -354,6 +361,49 @@ fn select_coins<'a>(
         }
     }
     Ok(selected)
+}
+
+// Swap each chosen coin for the smallest one that still suffices.
+fn tighten<'a>(
+    selected: &mut [&'a OwnedOutput],
+    pool: &[&'a OwnedOutput],
+    pending: &BTreeSet<OutPoint>,
+    value_in: u64,
+    need: u64,
+) {
+    let is_unconfirmed = |c: &OwnedOutput| pending.contains(&c.outpoint);
+    for slot in (0..selected.len()).rev() {
+        let Some(current) = selected.get(slot).copied() else {
+            continue;
+        };
+        let others = selected
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != slot)
+            .map(|(_, c)| c.output.value())
+            .fold(value_in, u64::saturating_add);
+        // A confirmed coin is never swapped for unconfirmed change, and
+        // unconfirmed change is swapped for a confirmed coin first.
+        let fits = |c: &&&'a OwnedOutput, unconfirmed_ok: bool| {
+            !selected.iter().any(|x| x.outpoint == c.outpoint)
+                && c.output.value() < current.output.value()
+                && others.saturating_add(c.output.value()) >= need
+                && (unconfirmed_ok || !is_unconfirmed(c))
+        };
+        let better = pool
+            .iter()
+            .rev()
+            .find(|c| fits(c, false))
+            .or_else(|| {
+                is_unconfirmed(current)
+                    .then(|| pool.iter().rev().find(|c| fits(c, true)))
+                    .flatten()
+            })
+            .copied();
+        if let (Some(c), Some(place)) = (better, selected.get_mut(slot)) {
+            *place = c;
+        }
+    }
 }
 
 impl Wallet {
@@ -462,6 +512,7 @@ impl Wallet {
             outputs: &spec.outputs,
             strategy: spec.strategy,
             ceiling,
+            dust,
         };
         match (&spec.coins, spec.fund_from_wallet) {
             (Some(list), _) => {

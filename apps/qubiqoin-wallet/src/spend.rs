@@ -24,11 +24,13 @@ use crate::view;
 use parking_lot::Mutex;
 use qubiqoin_core::Hash32;
 use qubiqoin_core::address::Address;
+use qubiqoin_core::params::{MAX_BLOCK_BYTES, MAX_SHARES_PER_BLOCK, MAX_TX_BYTES};
 use qubiqoin_core::tx::{OutPoint, TxOut};
-use qubiqoin_wallet_core::chain::SourceError;
 use qubiqoin_wallet_core::guard::Severity;
-use qubiqoin_wallet_core::send::CoinStrategy;
-use qubiqoin_wallet_core::{ChainSource, FeeEstimate, Plan, PlanSpec, SignOptions, WalletError};
+use qubiqoin_wallet_core::send::{
+    CoinStrategy, PAY_OUTPUT_BYTES, SINGLE_OWNER_INPUT_BYTES, fee_for,
+};
+use qubiqoin_wallet_core::{ChainSource, Plan, PlanSpec, SignOptions, WalletError};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -455,12 +457,25 @@ fn recheck_payment(
                 "The fee now exceeds your fee ceiling. Nothing was sent.".into(),
             ));
         }
-        if pending.summary["express"] == true {
-            check_express(
-                source,
-                pending.summary["fee_rate"].as_u64().unwrap_or_default(),
-            )
-            .map_err(|e| Outcome::Failed(format!("{e} Nothing was sent.")))?;
+        if let Some(rate) = pending.summary["fee_rate"].as_u64() {
+            let reviewed = &pending.summary["fee_estimate"];
+            if rate != RELAY_RATE
+                || reviewed["min_relay"] != rate
+                || pending.summary["express"] == true
+            {
+                let updated = payment_quote(
+                    &pending.plan,
+                    source,
+                    rate,
+                    pending.summary["express"] == true,
+                )
+                .map_err(|e| Outcome::Failed(format!("{e} Nothing was sent.")))?;
+                if !same_priority(reviewed, &updated) {
+                    return Err(Outcome::Failed(
+                        "The estimated block priority changed. Review the fee again. Nothing was sent.".into(),
+                    ));
+                }
+            }
         }
         refresh_change(session, source);
         session
@@ -493,9 +508,7 @@ pub fn plan_payment(
     if recipient.is_empty() {
         return Err("Enter an address or a Q-ID name such as name.q.".into());
     }
-    if req.fee_rate == 0 {
-        return Err("The fee rate must be at least 1 qubit per 1000 bytes.".into());
-    }
+    validate_payment_rate(req.fee_rate)?;
     prepare(session, source);
     // Resolve first: the full address the coins go to.
     let first = session
@@ -614,11 +627,10 @@ pub fn plan_split(
     rows: &[SplitRow],
     rate: u64,
 ) -> Result<PendingPlan, String> {
-    if !(2..=qubiqoin_client::express::MAX_RECIPIENTS).contains(&rows.len())
-        || !(1..=1_000_000).contains(&rate)
-    {
+    if !(2..=qubiqoin_client::express::MAX_RECIPIENTS).contains(&rows.len()) {
         return Err("Use 2 to 1,000 recipients and a valid fee rate.".into());
     }
+    validate_payment_rate(rate)?;
     prepare(session, source);
     let w = &mut session.wallet;
     let mut seen = std::collections::BTreeSet::new();
@@ -1328,146 +1340,415 @@ pub fn start(app: &Arc<App>, plan_id: &str, acknowledged: bool) -> Result<(), St
     Ok(())
 }
 
-/// The node's pool as the fee estimate needs it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct PoolView {
-    /// `(qubit per 1000 bytes, bytes)` of the transactions the node listed
-    /// (the highest rates first, at most 500).
-    pub listed: Vec<(u64, u64)>,
-    /// Transactions in the pool, listed or not.
-    pub count: u64,
-    /// Bytes of all of them.
-    pub bytes: u64,
-}
+// The standard queue policy of qubiqoind. In particular, the default
+// absolute fee ceiling of 1 QBQ is never a suggested transaction fee.
+const RELAY_RATE: u64 = 1_000;
+const RATE_LIMIT: u64 = qubiqoin_client::express::MAX_RATE;
+const TYPICAL_SIZE: usize = 6 + SINGLE_OWNER_INPUT_BYTES + 2 * PAY_OUTPUT_BYTES;
+const MAX_LISTED: usize = 500;
 
-impl PoolView {
-    /// `GET /v1/mempool` of the node; an empty pool when it cannot be read.
-    fn from_node(source: &NodeSource) -> Option<Self> {
-        let v = source.get_json("/v1/mempool").ok()?;
-        let listed: Vec<(u64, u64)> = v["txs"]
-            .as_array()?
-            .iter()
-            .take(1_000)
-            .filter_map(|t| Some((t["fee_per_kb"].as_u64()?, t["size"].as_u64()?)))
-            .collect();
-        Some(Self {
-            count: v["count"].as_u64().unwrap_or(listed.len() as u64),
-            bytes: v["bytes"]
-                .as_u64()
-                .unwrap_or_else(|| listed.iter().map(|t| t.1).sum()),
-            listed,
-        })
-    }
-
-    /// Bytes that a transaction paying `rate` waits behind, and whether
-    /// that is only an upper bound. A transaction paying the same rate came
-    /// first and counts as ahead. Transactions the node did not list pay
-    /// no more than the lowest listed rate: below that rate they count as
-    /// ahead, and the number is an upper bound.
-    pub fn bytes_ahead(&self, rate: u64) -> (u64, bool) {
-        let ahead: u64 = self
-            .listed
-            .iter()
-            .filter(|(r, _)| *r >= rate)
-            .map(|(_, size)| *size)
-            .sum();
-        let listed_bytes: u64 = self.listed.iter().map(|t| t.1).sum();
-        let unlisted = self.bytes.saturating_sub(listed_bytes);
-        let lowest = self.listed.iter().map(|t| t.0).min().unwrap_or(0);
-        if (self.count as usize) > self.listed.len() && unlisted > 0 && rate <= lowest {
-            (ahead.saturating_add(unlisted), true)
-        } else {
-            (ahead, false)
-        }
-    }
-}
-
-/// The steps of the fee control: rates from the node's minimum upward, the
-/// node's three estimates among them, each with how long a payment at that
-/// rate is expected to wait. A block holds
-/// [`qubiqoin_core::params::MAX_BLOCK_BYTES`]; whatever pays at least as
-/// much fills blocks ahead of it, one every
-/// [`qubiqoin_core::difficulty::TARGET_SPACING`] seconds.
-pub fn fee_steps(f: &FeeEstimate, pool: &PoolView, max_rate: u64) -> Vec<Value> {
-    let min = f.min_relay.max(1);
-    let (low, normal, high) = (f.day.max(min), f.six.max(min), f.next.max(min));
-    // From the minimum to a hundred times it, roughly evenly on a log scale.
-    const STEPS_PERMILLE: [u64; 21] = [
-        1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10_000, 12_000, 15_000, 20_000,
-        25_000, 30_000, 40_000, 50_000, 60_000, 80_000, 100_000,
-    ];
-    let top = max_rate.max(min);
-    let mut rates: Vec<u64> = STEPS_PERMILLE
-        .iter()
-        .map(|p| min.saturating_mul(*p) / 1000)
-        .chain([low, normal, high])
-        .chain(qubiqoin_client::express::rate(f.six, f.next, f.min_relay))
-        .filter(|r| *r <= top)
-        .collect();
-    rates.sort_unstable();
-    rates.dedup();
-    let block = qubiqoin_core::params::MAX_BLOCK_BYTES as u64;
-    rates
-        .into_iter()
-        .map(|rate| {
-            let (ahead, upper_bound) = pool.bytes_ahead(rate);
-            let blocks = ahead / block + 1;
-            json!({
-                "rate": rate,
-                "blocks": blocks,
-                "secs": blocks.saturating_mul(qubiqoin_core::difficulty::TARGET_SPACING),
-                "bytes_ahead": ahead,
-                "upper_bound": upper_bound,
-                "mark": if rate == high { Some("high") } else if rate == normal { Some("normal") } else if rate == low { Some("low") } else { None },
-            })
-        })
-        .collect()
-}
-
-/// Do not silently reprice a Q-Express request after the user chose a rate.
-pub fn check_express(source: &NodeSource, rate: u64) -> Result<(), String> {
-    let f = source.fee_estimate().map_err(|e| e.to_string())?;
-    if qubiqoin_client::express::rate(f.six, f.next, f.min_relay) != Some(rate) {
-        return Err("Q-Express fees changed. Refresh the fee estimate and review again.".into());
+fn validate_payment_rate(rate: u64) -> Result<(), String> {
+    if !(RELAY_RATE..=RATE_LIMIT).contains(&rate) {
+        return Err(
+            "Use a quoted payment rate between 1,000 and 10,000 qubits per 1,000 bytes.".into(),
+        );
     }
     Ok(())
 }
 
-/// The fee rates the node suggests and the wallet's own limits.
-pub fn options(session: &mut Session, source: &NodeSource) -> Result<Value, String> {
+// Mirror Node::template_tx_room, which reserves the header and every share
+// slot. Each transaction then occupies its serialized length plus a u32.
+fn template_room() -> usize {
+    MAX_BLOCK_BYTES - qubiqoin_core::types::block_len(MAX_SHARES_PER_BLOCK, std::iter::empty())
+}
+
+#[derive(Clone, Debug)]
+struct Queued {
+    id: Hash32,
+    size: usize,
+    fee: u64,
+    dependent: bool,
+}
+
+impl Queued {
+    // qubiqoind orders by exact fee/size, then arrival. Every existing
+    // transaction wins a tie with a new payment.
+    fn precedes(&self, size: usize, fee: u64) -> bool {
+        u128::from(self.fee) * size as u128 >= u128::from(fee) * self.size as u128
+    }
+
+    // Smallest integer r for which ceil(r * size / 1000) beats this
+    // transaction. The displayed, truncated fee_per_kb loses precision.
+    fn overtake_rate(&self, size: usize) -> u64 {
+        let tied_fee = u128::from(self.fee) * size as u128 / self.size as u128;
+        u64::try_from(tied_fee * 1000 / size as u128 + 1).unwrap_or(u64::MAX)
+    }
+}
+
+#[derive(Debug)]
+enum Queue {
+    Unavailable,
+    Unreliable,
+    Partial { count: u64, bytes: u64 },
+    Complete { rows: Vec<Queued>, bytes: u64 },
+}
+
+impl Queue {
+    fn from_node(source: &NodeSource, minimum: u64) -> Self {
+        match source.get_json("/v1/mempool") {
+            Ok(v) => Self::parse(&v, minimum, qubiqoin_core::now()).unwrap_or(Self::Unreliable),
+            Err(_) => Self::Unavailable,
+        }
+    }
+
+    // Treat this as a claim even on Light DNA. A malformed entry invalidates
+    // the snapshot. Silently dropping it would make paid priority look useful.
+    fn parse(v: &Value, minimum: u64, now: u64) -> Option<Self> {
+        let count = v["count"].as_u64()?;
+        let bytes = v["bytes"].as_u64()?;
+        let txs = v["txs"].as_array()?;
+        if txs.len() > MAX_LISTED || count < txs.len() as u64 || bytes > 16_384 * 1024 * 1024 {
+            return None;
+        }
+        let mut ids = std::collections::BTreeSet::new();
+        let mut rows: Vec<Queued> = Vec::with_capacity(txs.len());
+        let mut listed = 0u64;
+        for t in txs {
+            let id = crate::chain::parse_hash(t["txid"].as_str()?)?;
+            let size = usize::try_from(t["size"].as_u64()?).ok()?;
+            let fee = t["fee"].as_u64()?;
+            let depth = t["depth"].as_u64()?;
+            let added = t["added"].as_u64()?;
+            if !ids.insert(id)
+                || !(SINGLE_OWNER_INPUT_BYTES..=MAX_TX_BYTES).contains(&size)
+                || fee < fee_for(size, minimum)
+                || fee > qubiqoin_core::emission::MAX_SUPPLY
+                || u128::from(t["fee_per_kb"].as_u64()?) != u128::from(fee) * 1000 / size as u128
+                || !(1..=8).contains(&depth)
+                || added > now.saturating_add(qubiqoin_core::params::MAX_FUTURE_DRIFT)
+                || now.saturating_sub(added) > 72 * 3600
+                || rows.last().is_some_and(|p| !p.precedes(size, fee))
+            {
+                return None;
+            }
+            listed += size as u64;
+            rows.push(Queued {
+                id,
+                size,
+                fee,
+                dependent: depth > 1,
+            });
+        }
+        let missing = count - rows.len() as u64;
+        let rest = bytes.checked_sub(listed)?;
+        if rest < missing.checked_mul(SINGLE_OWNER_INPUT_BYTES as u64)?
+            || rest > missing.checked_mul(MAX_TX_BYTES as u64)?
+        {
+            return None;
+        }
+        Some(if missing == 0 {
+            Self::Complete { rows, bytes }
+        } else {
+            Self::Partial { count, bytes }
+        })
+    }
+
+    fn summary(&self) -> Value {
+        match self {
+            Self::Complete { rows, bytes } => json!({"count":rows.len(),"bytes":bytes}),
+            Self::Partial { count, bytes } => json!({"count":count,"bytes":bytes}),
+            _ => Value::Null,
+        }
+    }
+
+    fn evidence(&self, size: usize, inputs: &[OutPoint]) -> (&'static str, Option<&[Queued]>) {
+        match self {
+            Self::Unavailable => ("unavailable", None),
+            Self::Unreliable => ("unreliable", None),
+            Self::Partial { .. } => ("partial", None),
+            Self::Complete { rows, bytes } => {
+                // A pool row has a depth, but no parent list. When the
+                // entire set fits, dependencies cannot improve its position.
+                // Otherwise don't sell a fee increase on a guessed package.
+                let fits =
+                    *bytes + 4 * rows.len() as u64 + size as u64 + 4 <= template_room() as u64;
+                if !fits
+                    && rows
+                        .iter()
+                        .any(|r| r.dependent || inputs.iter().any(|i| i.txid == r.id))
+                {
+                    ("unreliable", None)
+                } else {
+                    ("complete", Some(rows))
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Position {
+    blocks: u64,
+    bytes_ahead: u64,
+}
+
+// For independent transactions Mempool::select skips a row if it won't
+// fit, trying smaller rows below it. Placing each row in the earliest block
+// it fits gives the same result as repeatedly mining the remaining queue.
+#[derive(Default)]
+struct TemplateQueue {
+    rooms: Vec<usize>,
+    bytes: u64,
+    next: usize,
+}
+
+impl TemplateQueue {
+    // Call with successively cheaper rates to reuse the already packed prefix.
+    fn position(&mut self, rows: &[Queued], size: usize, fee: u64) -> Position {
+        for tx in &rows[self.next..] {
+            if !tx.precedes(size, fee) {
+                break;
+            }
+            let need = tx.size + 4;
+            if let Some(room) = self.rooms.iter_mut().find(|r| **r >= need) {
+                *room -= need;
+            } else {
+                self.rooms.push(template_room() - need);
+            }
+            self.bytes += need as u64;
+            self.next += 1;
+        }
+        let ahead = self
+            .rooms
+            .iter()
+            .position(|room| *room >= size + 4)
+            .unwrap_or(self.rooms.len());
+        Position {
+            blocks: ahead as u64 + 1,
+            bytes_ahead: self.bytes,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct FeeStep {
+    rate: u64,
+    fee: u64,
+    position: Option<Position>,
+}
+
+impl FeeStep {
+    fn json(self, mark: Option<&str>) -> Value {
+        let blocks = self.position.map(|p| p.blocks);
+        json!({
+            "rate":self.rate, "fee":self.fee, "blocks":blocks,
+            "secs":null,
+            "bytes_ahead":self.position.map(|p|p.bytes_ahead),
+            "upper_bound":false, "mark":mark,
+        })
+    }
+}
+
+// Only rates that can change the estimated block belong on the slider.
+// Start at the fastest candidate and keep the cheapest rate for each block.
+fn fee_steps(rows: Option<&[Queued]>, size: usize, minimum: u64, ceiling: u64) -> Vec<FeeStep> {
+    let mut rates = vec![minimum];
+    if let Some(queue) = rows {
+        rates.extend(
+            queue
+                .iter()
+                .map(|r| r.overtake_rate(size))
+                .filter(|r| *r > minimum && *r <= RATE_LIMIT.min(2 * minimum)),
+        );
+    }
+    rates.sort_unstable();
+    rates.dedup();
+    let mut packed = TemplateQueue::default();
+    let mut steps: Vec<FeeStep> = vec![];
+    for rate in rates.into_iter().rev() {
+        let fee = fee_for(size, rate);
+        if fee > ceiling {
+            continue;
+        }
+        let position = rows.map(|queue| packed.position(queue, size, fee));
+        if steps
+            .last()
+            .is_some_and(|s| s.position.map(|p| p.blocks) == position.map(|p| p.blocks))
+        {
+            steps.pop();
+        }
+        steps.push(FeeStep {
+            rate,
+            fee,
+            position,
+        });
+    }
+    steps.reverse();
+    steps
+}
+
+struct FeeMenu {
+    size: usize,
+    minimum: u64,
+    pool_state: &'static str,
+    pool: Value,
+    steps: Vec<FeeStep>,
+    express: Option<u64>,
+}
+
+impl FeeMenu {
+    fn load(
+        source: &NodeSource,
+        size: usize,
+        ceiling: u64,
+        inputs: &[OutPoint],
+    ) -> Result<Self, String> {
+        let estimate = source.fee_estimate().map_err(|e| e.to_string())?;
+        let minimum = estimate.min_relay.max(RELAY_RATE);
+        validate_payment_rate(minimum)?;
+        let queue = Queue::from_node(source, minimum);
+        Self::new(&queue, minimum, size, ceiling, inputs)
+    }
+
+    fn new(
+        queue: &Queue,
+        minimum: u64,
+        size: usize,
+        ceiling: u64,
+        inputs: &[OutPoint],
+    ) -> Result<Self, String> {
+        if !(SINGLE_OWNER_INPUT_BYTES..=MAX_TX_BYTES).contains(&size) {
+            return Err("Check the payment size and number of inputs.".into());
+        }
+        let (pool_state, rows) = queue.evidence(size, inputs);
+        let steps = fee_steps(rows, size, minimum, ceiling);
+        let express = steps
+            .iter()
+            .rev()
+            .find(|s| s.rate > minimum && s.rate <= 2 * minimum)
+            .map(|s| s.rate);
+        Ok(Self {
+            size,
+            minimum,
+            pool_state,
+            pool: queue.summary(),
+            steps,
+            express,
+        })
+    }
+
+    fn mark(&self, rate: u64) -> Option<&'static str> {
+        if rate == self.minimum {
+            Some("normal")
+        } else if self.steps.last().is_some_and(|s| s.rate == rate) {
+            Some("high")
+        } else {
+            None
+        }
+    }
+
+    fn review(&self, rate: u64, express: bool, fee: u64, change: bool) -> Result<Value, String> {
+        let step = self.steps.iter().find(|s| s.rate == rate);
+        if express && self.express != Some(rate) {
+            return Err("Priority no longer improves the estimated wait at the chosen rate. Refresh and review the fee again.".into());
+        }
+        let Some(step) = step else {
+            return Err("This fee rate is unavailable or no longer improves the estimated wait. Refresh and review the fee again.".into());
+        };
+        // Core adds a remainder to the fee when it cannot form a non-dust
+        // change output. Never let an arbitrary node dust claim turn a large
+        // part of the input into a fee, or quote a premium on that surplus.
+        let extra = fee
+            .checked_sub(step.fee)
+            .ok_or("The fee is below the quoted rate.")?;
+        let dust = qubiqoin_wallet_core::send::dust_threshold(rate).max(111_468);
+        let threshold = fee_for(self.size + PAY_OUTPUT_BYTES, rate) - step.fee + dust;
+        if extra > 0 && (change || rate > self.minimum || extra >= threshold) {
+            return Err(
+                "The fee includes unexpected excess change. Use Minimum or choose different coins."
+                    .into(),
+            );
+        }
+        let mut estimate = step.json(self.mark(rate));
+        estimate["size"] = json!(self.size);
+        estimate["min_relay"] = json!(self.minimum);
+        estimate["pool_state"] = json!(self.pool_state);
+        estimate["fee"] = json!(fee);
+        estimate["extra_fee"] = json!(extra);
+        if extra > 0 {
+            // The effective rate differs from the requested rate.
+            estimate["blocks"] = Value::Null;
+            estimate["secs"] = Value::Null;
+            estimate["bytes_ahead"] = Value::Null;
+        }
+        Ok(estimate)
+    }
+}
+
+fn payment_quote(
+    plan: &Plan,
+    source: &NodeSource,
+    rate: u64,
+    express: bool,
+) -> Result<Value, String> {
+    if plan.fee > plan.fee_ceiling {
+        return Err("The payment fee exceeds your fee ceiling.".into());
+    }
+    FeeMenu::load(source, plan.size, plan.fee_ceiling, &plan.psqt.tx.inputs)?.review(
+        rate,
+        express,
+        plan.fee,
+        plan.change.is_some(),
+    )
+}
+
+fn same_priority(reviewed: &Value, current: &Value) -> bool {
+    ["rate", "fee", "size", "min_relay", "blocks"]
+        .iter()
+        .all(|key| reviewed[*key] == current[*key])
+}
+
+/// Check the exact plan before showing it. Neither review nor signing may
+/// silently substitute the current suggested rate for an earlier selection.
+pub fn review_fee(
+    pending: &mut PendingPlan,
+    source: &NodeSource,
+    rate: u64,
+    express: bool,
+) -> Result<(), String> {
+    let estimate = payment_quote(&pending.plan, source, rate, express)?;
+    pending.summary["fee_estimate"] = estimate;
+    pending.summary["express"] = json!(express);
+    pending.summary["fee_rate"] = json!(rate);
+    Ok(())
+}
+
+/// The fee rates supported by this payment size and the wallet's own limits.
+pub fn options(session: &mut Session, source: &NodeSource, size: usize) -> Result<Value, String> {
     prepare(session, source);
-    let f = source
-        .fee_estimate()
-        .map_err(|e: SourceError| e.to_string())?;
-    let single = 6
-        + qubiqoin_wallet_core::send::SINGLE_OWNER_INPUT_BYTES
-        + 2 * qubiqoin_wallet_core::send::PAY_OUTPUT_BYTES;
     let ceiling = session.wallet.settings().fee_ceiling;
-    // The fee of a one-input payment at the top rate stays under the
-    // ceiling, so that every step can be used for an ordinary payment.
-    let max_rate = (u128::from(ceiling) * 1000 / single as u128).min(u128::from(u64::MAX)) as u64;
-    let pool = PoolView::from_node(source);
+    let size = if size == 0 { TYPICAL_SIZE } else { size };
+    let menu = FeeMenu::load(source, size, ceiling, &[])?;
+    let normal = menu.steps.first().map(|s| s.rate);
+    let high = menu.steps.last().map(|s| s.rate);
+    let typical = |rate| fee_for(TYPICAL_SIZE, rate);
     let balance = session.wallet.balance();
     Ok(json!({
-        "min_relay": f.min_relay,
-        "rates": {"low": f.day.max(f.min_relay), "normal": f.six.max(f.min_relay), "high": f.next.max(f.min_relay),
-                  "express": qubiqoin_client::express::rate(f.six, f.next, f.min_relay).filter(|r| *r <= max_rate)},
-        "typical_size": single,
-        "typical_fee": {
-            "low": qubiqoin_wallet_core::send::fee_for(single, f.day.max(f.min_relay)),
-            "normal": qubiqoin_wallet_core::send::fee_for(single, f.six.max(f.min_relay)),
-            "high": qubiqoin_wallet_core::send::fee_for(single, f.next.max(f.min_relay)),
-        },
-        "steps": fee_steps(&f, &pool.clone().unwrap_or_default(), max_rate),
-        "pool": pool.as_ref().map(|p| json!({"count": p.count, "bytes": p.bytes})),
-        "block_bytes": qubiqoin_core::params::MAX_BLOCK_BYTES,
-        "block_secs": qubiqoin_core::difficulty::TARGET_SPACING,
+        "min_relay": menu.minimum,
+        "rates": {"low":normal, "normal":normal, "high":high, "express":menu.express},
+        "estimate_size":size,
+        "typical_size":TYPICAL_SIZE,
+        "typical_fee": {"low":normal.map(typical),"normal":normal.map(typical),"high":high.map(typical)},
+        "steps":menu.steps.iter().map(|s| s.json(menu.mark(s.rate))).collect::<Vec<_>>(),
+        "ceiling_limited":menu.steps.is_empty(),
+        "pool_state":menu.pool_state, "pool":menu.pool,
+        "block_bytes": template_room(),
+        "block_secs": null,
         "fee_ceiling": ceiling,
-        "input_bytes": qubiqoin_wallet_core::send::SINGLE_OWNER_INPUT_BYTES,
-        "output_bytes": qubiqoin_wallet_core::send::PAY_OUTPUT_BYTES,
+        "input_bytes": SINGLE_OWNER_INPUT_BYTES,
+        "output_bytes": PAY_OUTPUT_BYTES,
+        "max_bytes": MAX_TX_BYTES,
         "max_inputs": qubiqoin_wallet_core::send::max_sweep_inputs(),
-        // The smallest payment: the larger of the relay rule of this
-        // software, the node's own rule and (per rate) the cost of an input.
         "dust_floor": session.wallet.dust_threshold(1),
         "available": balance.available,
         "unconfirmed": balance.unconfirmed,
@@ -1604,102 +1885,252 @@ mod tests {
         assert_eq!(dust_minimum("something else"), None);
     }
 
-    const BLOCK: u64 = qubiqoin_core::params::MAX_BLOCK_BYTES as u64;
+    const NOW: u64 = 1_800_000_000;
+    const CEILING: u64 = qubiqoin_core::emission::COIN;
 
-    fn estimate() -> FeeEstimate {
-        FeeEstimate {
-            min_relay: 1_000,
-            next: 1_000,
-            six: 1_000,
-            day: 1_000,
-        }
+    fn row(i: usize, size: usize, rate: u64) -> Value {
+        let fee = fee_for(size, rate);
+        json!({"txid":format!("{i:064x}"),"size":size,"fee":fee,
+            "fee_per_kb":fee*1000/size as u64,"depth":1,"added":NOW})
+    }
+
+    fn pool(rows: &[Value]) -> Value {
+        let bytes: u64 = rows.iter().map(|r| r["size"].as_u64().unwrap()).sum();
+        json!({"count":rows.len(),"bytes":bytes,"txs":rows})
+    }
+
+    fn parsed(rows: &[Value]) -> Queue {
+        Queue::parse(&pool(rows), RELAY_RATE, NOW).unwrap()
+    }
+
+    // Four such transactions fit in a template but leave too little space
+    // for a typical payment. Put the highest fee rate first.
+    fn congested(rates: &[u64]) -> Queue {
+        let rows: Vec<_> = rates
+            .iter()
+            .enumerate()
+            .flat_map(|(n, &rate)| (0..4).map(move |i| row(4 * n + i, 1_028_000, rate)))
+            .collect();
+        parsed(&rows)
+    }
+
+    fn menu(q: &Queue) -> FeeMenu {
+        FeeMenu::new(q, RELAY_RATE, TYPICAL_SIZE, CEILING, &[]).unwrap()
     }
 
     #[test]
-    fn express_quote_is_a_slider_step_only_within_the_total_fee_limit() {
-        let mut f = estimate();
-        f.next = 1_791;
-        let steps = fee_steps(&f, &PoolView::default(), 1_800);
-        assert!(steps.iter().any(|s| s["rate"] == 1_791));
-        let lower = fee_steps(&f, &PoolView::default(), 1_500);
-        assert!(lower.iter().all(|s| s["rate"].as_u64().unwrap() <= 1_500));
+    fn empty_and_small_queues_offer_exactly_one_standard_rate() {
+        assert_eq!(TYPICAL_SIZE, 37_244);
+        for q in [
+            parsed(&[]),
+            parsed(&[row(0, 40_000, 5000), row(1, 40_000, 1000)]),
+        ] {
+            let m = menu(&q);
+            assert_eq!(m.pool_state, "complete");
+            assert_eq!(m.steps.len(), 1);
+            assert_eq!(m.express, None);
+            let reviewed = m.review(1_000, false, 37_244, true).unwrap();
+            assert_eq!(reviewed["fee"], 37_244);
+            assert_eq!(reviewed["size"], 37_244);
+            assert_eq!(reviewed["blocks"], 1);
+            assert!(reviewed["secs"].is_null());
+            for rate in [999, 1001, 1250, 10_000, 100_000, 1_000_000, u64::MAX] {
+                assert!(
+                    m.review(rate, false, fee_for(TYPICAL_SIZE, rate), false)
+                        .is_err()
+                );
+                assert!(
+                    m.review(rate, true, fee_for(TYPICAL_SIZE, rate), false)
+                        .is_err()
+                );
+            }
+        }
+        assert!(validate_payment_rate(999).is_err());
+        assert!(validate_payment_rate(1_000).is_ok());
+        assert!(validate_payment_rate(10_001).is_err());
     }
 
     #[test]
-    fn an_empty_pool_means_the_next_block_at_any_fee() {
-        let steps = fee_steps(&estimate(), &PoolView::default(), 50_000);
-        assert!(steps.len() > 10);
-        assert_eq!(steps[0]["rate"], 1_000, "from the node's minimum");
-        for s in &steps {
-            assert_eq!(
-                (s["blocks"].as_u64(), s["secs"].as_u64()),
-                (Some(1), Some(60))
-            );
-            assert_eq!(s["upper_bound"], false);
-        }
-        let rates: Vec<u64> = steps.iter().map(|s| s["rate"].as_u64().unwrap()).collect();
+    fn a_single_byte_and_the_four_byte_frames_can_change_the_next_block() {
+        let room = template_room();
+        assert!(room < MAX_BLOCK_BYTES);
+        // Exactly fill the template, including the candidate's length field.
+        let total = room - (TYPICAL_SIZE + 4) - 4 * 4;
+        let mut rows: Vec<_> = (0..4).map(|i| row(i, total / 4, 1000)).collect();
+        rows[3] = row(3, total / 4 + total % 4, 1000);
+        let q = parsed(&rows);
+        let fits = menu(&q);
+        assert_eq!(fits.steps.len(), 1);
+        assert_eq!(
+            fits.steps[0].position.unwrap().bytes_ahead,
+            (room - TYPICAL_SIZE - 4) as u64
+        );
+        let bigger = FeeMenu::new(&q, 1000, TYPICAL_SIZE + 1, CEILING, &[]).unwrap();
+        assert_eq!(bigger.steps.len(), 2);
+        assert_eq!(bigger.steps[0].position.unwrap().blocks, 2);
+        assert_eq!(bigger.express, Some(1001));
+        let priority = bigger
+            .review(1001, true, fee_for(TYPICAL_SIZE + 1, 1001), true)
+            .unwrap();
+        assert_eq!(priority["blocks"], 1);
+        assert!(priority["secs"].is_null());
+        assert_eq!(priority["bytes_ahead"], 0);
+    }
+
+    #[test]
+    fn exact_ratios_and_rounding_decide_the_cheapest_increment() {
+        // Even though fee_per_kb equals 1,001, a 37,244 byte candidate
+        // paying 1,001 rounds up to 37,282 and actually beats this row.
+        let q = Queued {
+            id: [0; 32],
+            size: 1_000_000,
+            fee: 1_001_001,
+            dependent: false,
+        };
+        assert_eq!(q.overtake_rate(TYPICAL_SIZE), 1001);
+        assert!(!q.precedes(TYPICAL_SIZE, fee_for(TYPICAL_SIZE, 1001)));
+        let equal = Queued {
+            size: TYPICAL_SIZE,
+            fee: 37_282,
+            ..q
+        };
+        assert!(equal.precedes(TYPICAL_SIZE, fee_for(TYPICAL_SIZE, 1001)));
+        assert_eq!(equal.overtake_rate(TYPICAL_SIZE), 1002);
+    }
+
+    #[test]
+    fn every_paid_step_is_cheapest_for_its_block_and_express_has_a_cap() {
+        let q = congested(&[3000, 1500, 1000]);
+        let m = menu(&q);
+        let rates: Vec<_> = m
+            .steps
+            .iter()
+            .map(|s| (s.rate, s.position.unwrap().blocks))
+            .collect();
+        assert_eq!(rates, vec![(1000, 4), (1001, 3), (1501, 2)]);
+        assert_eq!(m.express, Some(1501));
         assert!(
-            rates.windows(2).all(|w| w[0] < w[1]),
-            "ascending, no repeats"
+            m.review(3001, true, fee_for(TYPICAL_SIZE, 3001), true)
+                .is_err()
         );
-        assert_eq!(
-            *rates.last().unwrap(),
-            50_000,
-            "never above the ceiling's rate"
+        assert!(
+            m.review(3001, false, fee_for(TYPICAL_SIZE, 3001), true)
+                .is_err()
         );
-        assert_eq!(
-            steps[0]["mark"], "high",
-            "the three estimates are the minimum"
+        assert!(
+            m.review(1250, false, fee_for(TYPICAL_SIZE, 1250), true)
+                .is_err()
         );
+        assert_eq!(menu(&congested(&[2000])).express, None);
+        assert_eq!(menu(&congested(&[10_000])).steps.len(), 1);
+        // The normal rate stays the relay floor even beyond six blocks.
+        assert_eq!(menu(&congested(&[1000; 8])).steps[0].rate, 1000);
     }
 
     #[test]
-    fn the_wait_counts_full_blocks_of_transactions_that_pay_at_least_as_much() {
-        // Three blocks' worth at 5,000 and half a block at 2,000.
-        let pool = PoolView {
-            listed: vec![(5_000, 3 * BLOCK), (2_000, BLOCK / 2)],
-            count: 2,
-            bytes: 3 * BLOCK + BLOCK / 2,
-        };
-        assert_eq!(pool.bytes_ahead(6_000), (0, false));
-        assert_eq!(
-            pool.bytes_ahead(5_000),
-            (3 * BLOCK, false),
-            "the same rate came first"
-        );
-        assert_eq!(pool.bytes_ahead(1_000), (3 * BLOCK + BLOCK / 2, false));
-        let f = FeeEstimate {
-            min_relay: 1_000,
-            next: 5_001,
-            six: 2_001,
-            day: 1_000,
-        };
-        let steps = fee_steps(&f, &pool, 100_000);
-        let at = |rate: u64| {
-            steps
-                .iter()
-                .find(|s| s["rate"] == rate)
-                .unwrap_or_else(|| panic!("no step at {rate}"))
-                .clone()
-        };
-        assert_eq!(at(1_000)["blocks"], 4);
-        assert_eq!(at(1_000)["secs"], 240);
-        assert_eq!(at(2_001)["blocks"], 4, "behind three full blocks");
-        assert_eq!(at(2_001)["mark"], "normal");
-        assert_eq!(at(5_001)["blocks"], 1, "next block");
-        assert_eq!(at(5_001)["mark"], "high");
+    fn ceiling_is_checked_for_the_whole_estimated_payment() {
+        let q = congested(&[3000, 1500, 1000]);
+        let size = 2 * TYPICAL_SIZE;
+        let m = FeeMenu::new(&q, 1000, size, fee_for(size, 1501) - 1, &[]).unwrap();
+        assert_eq!(m.express, Some(1001));
+        assert_eq!(m.steps.len(), 2);
+        assert!(m.steps.iter().all(|s| s.fee < fee_for(size, 1501)));
+        let low = FeeMenu::new(&q, 1000, size, size as u64 - 1, &[]).unwrap();
+        assert!(low.steps.is_empty());
+        assert!(low.express.is_none());
+        for invalid in [1, MAX_TX_BYTES + 1, usize::MAX] {
+            assert!(FeeMenu::new(&q, 1000, invalid, CEILING, &[]).is_err());
+        }
     }
 
     #[test]
-    fn transactions_the_node_did_not_list_make_the_wait_an_upper_bound() {
-        // 500 listed at 3,000 and more; another 2 MiB not listed.
-        let pool = PoolView {
-            listed: vec![(9_000, 1_000_000), (3_000, 1_000_000)],
-            count: 900,
-            bytes: 2_000_000 + 2 * 1024 * 1024,
+    fn missing_partial_and_dependent_queues_never_sell_priority() {
+        let mut partial = pool(&(0..500).map(|i| row(i, 41000, 1000)).collect::<Vec<_>>());
+        partial["count"] = json!(501);
+        partial["bytes"] = json!(501 * 41000);
+        let mut child = (0..4).map(|i| row(i, 1_028_000, 1000)).collect::<Vec<_>>();
+        child[2]["depth"] = json!(2);
+        for (q, status) in [
+            (Queue::parse(&partial, 1000, NOW).unwrap(), "partial"),
+            (Queue::Unavailable, "unavailable"),
+            (Queue::Unreliable, "unreliable"),
+            (parsed(&child), "unreliable"),
+        ] {
+            let m = menu(&q);
+            assert_eq!(m.pool_state, status);
+            assert_eq!(m.steps.len(), 1);
+            assert_eq!(m.express, None);
+            let reviewed = m.review(1000, false, 37_244, true).unwrap();
+            for key in ["blocks", "secs", "bytes_ahead"] {
+                assert!(reviewed.get(key).unwrap().is_null());
+            }
+            assert!(m.review(1001, true, 37_282, true).is_err());
+        }
+        // A payment spending an unconfirmed parent's change cannot
+        // claim a better block just by overtaking its own parent.
+        let parent = OutPoint {
+            txid: [0; 32],
+            index: 0,
         };
-        assert_eq!(pool.bytes_ahead(4_000), (1_000_000, false));
-        let (ahead, upper) = pool.bytes_ahead(1_000);
-        assert_eq!((ahead, upper), (2_000_000 + 2 * 1024 * 1024, true));
+        let m = FeeMenu::new(&congested(&[1000]), 1000, TYPICAL_SIZE, CEILING, &[parent]).unwrap();
+        assert_eq!(m.pool_state, "unreliable");
+        assert!(m.express.is_none());
+    }
+
+    #[test]
+    fn bad_pool_data_cannot_create_a_fake_next_block_or_premium() {
+        let valid = pool(&[row(1, 41_000, 1500), row(2, 41_000, 1000)]);
+        assert!(Queue::parse(&valid, 1000, NOW).is_some());
+        for (key, value) in [
+            ("txid", json!("broken")),
+            ("txid", json!(format!("{:064x}", 2))),
+            ("size", json!(0)),
+            ("size", json!(MAX_TX_BYTES + 1)),
+            ("fee", json!(0)),
+            ("fee", json!(u64::MAX)),
+            ("fee_per_kb", json!(1499)),
+            ("depth", json!(0)),
+            ("depth", json!(9)),
+            ("added", json!(0)),
+            ("added", json!(u64::MAX)),
+        ] {
+            let mut bad = valid.clone();
+            bad["txs"][0][key] = value;
+            assert!(Queue::parse(&bad, 1000, NOW).is_none(), "{key}");
+        }
+        for (key, value) in [
+            ("bytes", json!(82001)),
+            ("bytes", json!(u64::MAX)),
+            ("count", json!(1)),
+            ("count", json!(u64::MAX)),
+            ("bytes", Value::Null),
+            ("txs", Value::Null),
+        ] {
+            let mut bad = valid.clone();
+            bad[key] = value;
+            assert!(Queue::parse(&bad, 1000, NOW).is_none(), "{key}");
+        }
+        let unsorted = pool(&[row(1, 41_000, 1000), row(2, 41_000, 1500)]);
+        assert!(Queue::parse(&unsorted, 1000, NOW).is_none());
+    }
+
+    #[test]
+    fn stale_or_inflated_priority_is_rejected_without_repricing() {
+        let busy = menu(&congested(&[1000]));
+        let current = busy.review(1001, true, 37_282, true).unwrap();
+        let changed = menu(&congested(&[2000, 1000]))
+            .review(1001, true, 37_282, true)
+            .unwrap();
+        assert!(!same_priority(&current, &changed));
+        assert!(same_priority(&current, &current));
+        assert!(menu(&parsed(&[])).review(1001, true, 37_282, true).is_err());
+        assert!(busy.review(1001, true, 37_283, false).is_err());
+        assert!(busy.review(1000, false, CEILING, false).is_err());
+        assert!(busy.review(1000, false, 37_245, true).is_err());
+        assert!(busy.review(1000, false, 37_243, false).is_err());
+        let dust = busy.review(1000, false, 37_245, false).unwrap();
+        assert_eq!(dust["extra_fee"], 1);
+        assert_eq!(dust["fee"], 37_245);
+        assert!(dust["blocks"].is_null());
     }
 }

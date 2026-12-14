@@ -451,6 +451,7 @@ fn chain_json(app: &App) -> Value {
         "difficulty": info["difficulty"].as_str().map(|s| crate::chain::clean_text(s, 60)),
         "hashrate": info["hashrate"].as_f64(),
         "block_time_avg": info["block_time_avg"].as_f64(),
+        "block_time_window": info["block_time_window"].as_u64(),
         "mempool_count": info["mempool"]["count"].as_u64(),
         "subsidy": info["subsidy"].as_u64(),
         "issued": info["issued"].as_u64(),
@@ -1582,21 +1583,77 @@ async fn send_check(State(app): S, Json(r): Json<CheckReq>) -> Response {
 struct RateQ {
     #[serde(default)]
     rate: u64,
+    #[serde(default)]
+    size: usize,
+}
+
+// A target interval is not a clock. Use the node's observed sample, only
+// while caught up, and leave durations unknown without a complete queue.
+fn fee_timing(app: &App, value: &mut Value) {
+    let chain = app.chain.lock();
+    if !chain.reachable || chain.stage != Stage::Ready {
+        return;
+    }
+    let info = &chain.info;
+    let Some(interval) = info["block_time_avg"]
+        .as_f64()
+        .filter(|v| v.is_finite() && *v > 0.0)
+    else {
+        return;
+    };
+    let Some(count) = info["block_time_window"].as_u64().filter(|v| *v > 0) else {
+        return;
+    };
+    apply_sample(value, interval, count);
+}
+
+fn apply_sample(value: &mut Value, interval: f64, count: u64) {
+    value["block_secs"] = json!(interval);
+    value["block_time_window"] = json!(count);
+    let time = |row: &mut Value| {
+        if let Some(blocks) = row["blocks"].as_u64() {
+            row["secs"] = json!((interval * blocks as f64).round().max(1.0) as u64);
+        }
+    };
+    if let Some(steps) = value["steps"].as_array_mut() {
+        steps.iter_mut().for_each(time);
+    } else {
+        time(value);
+    }
+}
+
+#[test]
+fn observed_interval_scales_with_block_position_without_inventing_missing_data() {
+    let mut data = json!({"steps":[{"blocks":2},{"blocks":1},{"blocks":null}]});
+    apply_sample(&mut data, 42.75, 108);
+    assert_eq!(data["steps"][0]["secs"], 86);
+    assert_eq!(data["steps"][1]["secs"], 43);
+    assert!(data["steps"][2]["secs"].is_null());
+    let mut review = json!({"blocks":2});
+    apply_sample(&mut review, 65.2, 96);
+    assert_eq!(review["secs"], 130);
 }
 
 async fn send_options(State(app): S, Query(q): Query<RateQ>) -> Response {
-    with_wallet(&app, true, move |_, session, source| {
+    with_wallet(&app, true, move |a, session, source| {
         let source = source.ok_or_else(|| b400("no node"))?;
-        let mut v = spend::options(session, source).map_err(b400)?;
-        let rate = if q.rate > 0 {
-            q.rate
-        } else {
-            v["rates"]["normal"].as_u64().unwrap_or(1000)
-        };
-        if let Some(o) = v.as_object_mut() {
-            o.insert("max".into(), spend::max_amount(session, rate));
-            o.insert("rate".into(), json!(rate));
-        }
+        let mut v = spend::options(session, source, q.size).map_err(b400)?;
+        // A stale or fabricated query cannot inflate the displayed cost of Max.
+        let rate = v["steps"]
+            .as_array()
+            .and_then(|steps| {
+                steps
+                    .iter()
+                    .find(|step| step["rate"].as_u64() == Some(q.rate))
+            })
+            .and_then(|step| step["rate"].as_u64())
+            .or_else(|| v["rates"]["normal"].as_u64())
+            .or_else(|| v["min_relay"].as_u64())
+            .ok_or_else(|| b400("No valid relay rate is available."))?;
+        v["max"] = spend::max_amount(session, rate);
+        v["rate"] = json!(rate);
+        v["wallet"] = json!(session.id);
+        fee_timing(a, &mut v);
         Ok(v)
     })
     .await
@@ -1604,6 +1661,8 @@ async fn send_options(State(app): S, Query(q): Query<RateQ>) -> Response {
 
 #[derive(Deserialize)]
 struct PlanReq {
+    #[serde(default)]
+    wallet: Option<String>,
     #[serde(default)]
     express: bool,
     #[serde(default)]
@@ -1636,13 +1695,10 @@ async fn split_plan(State(app): S, Json(r): Json<SplitReq>) -> Response {
             ));
         }
         let source = source.ok_or_else(|| b400("No node"))?;
-        if r.express {
-            spend::check_express(source, r.fee_rate).map_err(b400)?;
-        }
         let mut pending =
             spend::plan_split(a, session, source, &r.recipients, r.fee_rate).map_err(b400)?;
-        pending.summary["express"] = json!(r.express);
-        pending.summary["fee_rate"] = json!(r.fee_rate);
+        spend::review_fee(&mut pending, source, r.fee_rate, r.express).map_err(b400)?;
+        fee_timing(a, &mut pending.summary["fee_estimate"]);
         let summary = pending.summary.clone();
         *a.plan.lock() = Some(pending);
         a.signing.reset();
@@ -1657,6 +1713,9 @@ async fn send_plan(State(app): S, Json(r): Json<PlanReq>) -> Response {
     }
     with_wallet(&app, true, move |a, session, source| {
         let source = source.ok_or_else(|| b400("no node"))?;
+        if r.wallet.as_ref().is_some_and(|id| *id != session.id) {
+            return Err(b400("The selected wallet changed. Check the amount again."));
+        }
         let coins = match r.coins {
             Some(list) if !list.is_empty() => Some(
                 list.iter()
@@ -1680,12 +1739,9 @@ async fn send_plan(State(app): S, Json(r): Json<PlanReq>) -> Response {
         {
             return Err(b400("This invoice has expired."));
         }
-        if r.express {
-            spend::check_express(source, r.fee_rate).map_err(b400)?;
-        }
         let mut pending = spend::plan_payment(a, session, source, &req).map_err(b400)?;
-        pending.summary["express"] = json!(r.express);
-        pending.summary["fee_rate"] = json!(r.fee_rate);
+        spend::review_fee(&mut pending, source, r.fee_rate, r.express).map_err(b400)?;
+        fee_timing(a, &mut pending.summary["fee_estimate"]);
         if let Some(end) = r.invoice_expires {
             pending.summary["invoice_expires"] = json!(end);
         }

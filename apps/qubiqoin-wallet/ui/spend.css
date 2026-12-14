@@ -3,9 +3,25 @@
    the fill of the track change, and not at all with reduced motion. */
 
 /* ---- Fee control ---- */
-.feectl { display: grid; gap: var(--space-2); }
-.feectl-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
-.feectl-fee { font: var(--fw-semibold) 15px/1.3 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.feectl {
+  display: grid; gap: 6px; min-width: 0; padding: 16px; border-radius: 14px;
+  border: 1px solid var(--line-mid); background: color-mix(in srgb, var(--text-primary) 2%, transparent);
+}
+.feectl .fee-choice { margin: 4px 0; }
+.feectl .cluster { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.feectl .field-hint { margin: 0; }
+.feectl .feectl-range { min-width: 0; flex: 1; }
+.feectl .feectl-row[hidden], .feectl :empty:is(div:not(.cluster)) { display:none; }
+.feectl-totals, .feectl-extra, .feectl-details { font-size: var(--fs-sm); line-height: 1.55; font-variant-numeric: tabular-nums; }
+.feectl-totals { color: var(--text-secondary); white-space: pre-wrap; }
+.feectl-extra { color: var(--accent-text); }
+.feectl-share { font-size: var(--fs-sm); color: var(--text-secondary); }
+.feectl-share.high { color: var(--status-warning); }
+.feectl-details { border-top: 1px solid var(--line-mid); padding-top: 8px; margin-top: 4px; }
+.feectl-details summary { cursor: pointer; color: var(--text-secondary); font-weight: 500; }
+.feectl-details[open] summary { margin-bottom: 6px; }
+.feectl-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.feectl-fee { font: var(--fw-semibold) 18px/1.3 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-primary); }
 .feectl-row { display: flex; align-items: center; gap: var(--space-3); }
 .feectl-track { position: relative; flex: 1; min-width: 0; padding-bottom: 18px; }
 .feectl-step {

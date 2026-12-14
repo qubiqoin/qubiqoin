@@ -259,7 +259,7 @@ function developerCenter(c,view) {
     h("h3",null,icon("bolt"),"Payment speed"),
     h("div",{class:"dev-stages"},[
       ["Standard QBQ","A pending payment can appear within seconds. The first confirmation comes when a block includes it. Check History for confirmation depth before accepting payment."],
-      ["Q-Express","A higher fee rate can improve priority in a miner’s queue. Review the extra fee in Send. The same confirmation rules apply and the next block is never guaranteed."],
+      ["On-chain priority","Send and Q-Split start at the minimum. Priority appears when the node’s queue supports an earlier estimated block. Check the fee in QBQ, change and total in review. No rate can schedule the next block."],
       ["Pre-signed vouchers · Test only","With a confirmed one-way escrow, one merchant can verify a payer’s pre-signed voucher immediately. The voucher cannot be transferred. On-chain settlement still needs a confirmation before the refund deadline."],
     ].map(([title,text])=>h("section",null,h("h4",{text:title}),h("p",{text})))));
   function entry(group,[glyph,title,example,description]) {
@@ -416,7 +416,7 @@ export function buildStudio(c){
     text("Choose Add Bitcoin to display your receiving QR. Enable live balance for this wallet to check pending and confirmed BTC while the screen is open. The built-in account shares its public address and your IP with Blockstream for balance checks."),
     h("div",{class:"cluster"},button("Bitcoin wallet",{on:()=>go("bitcoin")}),link("Release notes","releases"))),
     card("Wallet · 1.2.2 · 14 December 2026","qsplit",h("h2",null,"Send again with verified change"),
-    text("Use eligible change for another payment while the first is pending. Q-Split accepts lists of up to 1,000 recipients within transaction limits. Q-Express offers a higher fee for priority without guaranteeing a confirmation time."),
+    text("Use eligible change for another payment while the first is pending. Q-Split accepts lists of up to 1,000 recipients within transaction limits. Send starts at the minimum fee. Priority is available only when the queue suggests an earlier block."),
     h("div",{class:"cluster"},button("Send QBQ",{on:()=>go("send")}),button("Q-Split",{on:()=>go("split")}))),
     card("Wallet · 1.2.1","receive",h("h2",null,"Follow incoming payments"),
     text("Your wallet now watches for incoming QBQ while it is open. Pending entries can disappear. Check History for confirmations before releasing goods."),
