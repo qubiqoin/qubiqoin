@@ -30,6 +30,18 @@ def target(i):
 def relay(port, stack, missing, pool=None):
     """The Light test can selectively lose an ancestor without disconnecting."""
     class Proxy(http.server.BaseHTTPRequestHandler):
+        # Reuse the paired loopback connections during the 1,000-output
+        # checks. A new socket per lookup can exhaust Windows test ports.
+        protocol_version = "HTTP/1.1"
+
+        def setup(self):
+            super().setup()
+            self.upstream = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+
+        def finish(self):
+            self.upstream.close()
+            super().finish()
+
         def log_message(self, *args):
             pass
 
@@ -56,19 +68,15 @@ def relay(port, stack, missing, pool=None):
             if self.path in missing:
                 self.send_error(404)
                 return
-            upstream = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
-            try:
-                body = self.rfile.read(int(self.headers.get("content-length", "0")))
-                upstream.request(self.command, self.path, body, {"Content-Type": "application/json"})
-                response = upstream.getresponse()
-                data = response.read()
-                self.send_response(response.status)
-                self.send_header("Content-Type", response.getheader("Content-Type", "application/json"))
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-            finally:
-                upstream.close()
+            body = self.rfile.read(int(self.headers.get("content-length", "0")))
+            self.upstream.request(self.command, self.path, body, {"Content-Type": "application/json"})
+            response = self.upstream.getresponse()
+            data = response.read()
+            self.send_response(response.status)
+            self.send_header("Content-Type", response.getheader("Content-Type", "application/json"))
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
 
         do_GET = do_POST = forward
 

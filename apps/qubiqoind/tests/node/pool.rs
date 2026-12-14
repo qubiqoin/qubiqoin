@@ -33,6 +33,100 @@ fn sorted(mut v: Vec<Hash32>) -> Vec<Hash32> {
     v
 }
 
+/// Isolate the relay rate from dust and consensus. Each pair starts from
+/// the same Devnet rewards and receives the same signed payment bytes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn lower_relay_rates_change_admission_but_not_block_validity() {
+    use qubiqoin_core::testutil::{SpendInput, build_signed_tx};
+    use qubiqoin_core::{Network, OutPoint, TxOut};
+    use qubiqoind::chain::Outcome;
+
+    const PAYMENT: u64 = 40_000; // 0.00040000 QBQ to one recipient.
+    const SIZE: usize = 37_244;
+    let (reward, value) = fix().rewards[0];
+    let policy = w(0).policy();
+    let pay = |value, owner| TxOut::Pay {
+        value,
+        commitment: w(owner).commitment(),
+    };
+    let sign = |fee| {
+        build_signed_tx(
+            &Network::Devnet.params().domain(),
+            &[SpendInput::simple(reward, pay(value, 0), &policy, &[w(0)])],
+            vec![pay(PAYMENT, 1), pay(value - PAYMENT - fee, 0)],
+        )
+    };
+
+    // The first pair is a control. Only the second node's relay rate
+    // varies in the remaining pairs. No P2P listener, seeds or peers.
+    for (rate, fee) in [(1_000, 37_244), (100, 3_725), (10, 373), (1, 38)] {
+        let mut cfg = config();
+        cfg.listen = None;
+        let stock = start(cfg).await;
+        let mut cfg = config();
+        cfg.listen = None;
+        cfg.options.policy.min_relay_fee_per_kb = rate;
+        let miner = start(cfg).await;
+        for (node, expected) in [(&stock, 1_000), (&miner, rate)] {
+            load_base(node).await;
+            let quote = get_json(node, "/v1/fee").await;
+            assert_eq!(quote["min_relay"], expected);
+            assert_eq!(quote["estimates"]["next"], expected);
+            assert_eq!(quote["dust_threshold"], 37_156);
+        }
+        assert_eq!(digest(&stock), digest(&miner));
+
+        // Round fractional qubits up. One qubit less must fail even on
+        // the experimental node, without reserving the funding input.
+        let short = sign(fee - 1);
+        assert_eq!(short.size(), SIZE);
+        assert_eq!(rule(accept(&miner, &short).await), "fee_too_low");
+        let tx = sign(fee);
+        assert_eq!(tx.size(), SIZE);
+        let txid = tx.txid();
+        let body = serde_json::json!({"hex": tx_hex(&tx)});
+        let response = post(&stock, "/v1/tx", &body).await;
+        if rate == 1_000 {
+            assert_eq!(response.status, 200, "{}", response.text());
+            assert_eq!(response.json()["txid"], hex32(&txid));
+        } else {
+            assert_eq!(response.status, 400, "{}", response.text());
+            assert_eq!(response.json()["error"]["code"], "fee_too_low");
+            assert!(stock.node.mempool.lock().is_empty());
+        }
+        let accepted = post(&miner, "/v1/tx", &body).await;
+        assert_eq!(accepted.status, 200, "{}", accepted.text());
+        assert_eq!(accepted.json()["txid"], hex32(&txid));
+        assert_eq!(miner.node.mempool.lock().get(&txid).unwrap().fee, fee);
+
+        let block = mine(&miner, 2, 1).await.remove(0);
+        assert_eq!(block.txs.len(), 1);
+        assert_eq!(block.txs[0].to_bytes(), tx.to_bytes());
+        let outcome = stock.node.submit_block(block).await.unwrap();
+        assert!(matches!(outcome, Outcome::Connected { .. }));
+        assert_eq!(tip(&stock), tip(&miner));
+        assert_eq!(digest(&stock), digest(&miner));
+        let change = value - PAYMENT - fee;
+        assert!(change >= DUST_THRESHOLD);
+        for node in [&stock, &miner] {
+            assert!(node.node.mempool.lock().is_empty());
+            let chain = &node.node.chain;
+            assert!(chain.utxo(&reward).unwrap().is_none());
+            for (index, expected) in [(0, pay(PAYMENT, 1)), (1, pay(change, 0))] {
+                let coin = chain.utxo(&OutPoint { txid, index }).unwrap().unwrap();
+                assert_eq!(coin.output, expected);
+                assert_eq!(coin.height, BASE_HEIGHT + 1);
+            }
+        }
+        eprintln!(
+            "Devnet: {SIZE} bytes, payment {PAYMENT}, rate {rate}, fee {fee}, stock HTTP {}, both nodes validated the block",
+            response.status
+        );
+        stock.stop().await;
+        miner.stop().await;
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn relay_policy_is_enforced() {
     let f = fix();

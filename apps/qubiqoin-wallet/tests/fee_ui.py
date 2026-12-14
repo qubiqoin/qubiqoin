@@ -207,6 +207,12 @@ def run():
             if tab == "split":
                 expect(page.locator("#splitRate")).not_to_be_editable()
             else:
+                # One very small payment pays the same byte fee as a larger
+                # payment with the same shape. Make the impact unmistakable.
+                page.fill("#sendAmt", "0.0004")
+                expect(out).to_contain_text("0.00037244 QBQ")
+                expect(totals).to_contain_text("0.00077244 QBQ")
+                expect(form.locator(".feectl-share.high")).to_contain_text("93.11%")
                 # A payment with no change uses one fewer 41-byte output.
                 # Going back must restore the exact estimate for two outputs.
                 value = max(c["value"] for c in initial["wallet"]["coins"] if c["spendable"])
