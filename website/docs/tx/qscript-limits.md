@@ -42,7 +42,7 @@ Every branch contains a threshold with at least one signer. A spend without a pa
 
 The six standard templates cover the common needs: [single owner]({{doc:c-single}}), [multisig]({{doc:c-multisig}}), [timelocked savings]({{doc:c-timelock}}), [inheritance]({{doc:c-inheritance}}), [escrow]({{doc:c-escrow}}) and [hash time-locked contracts]({{doc:c-htlc}}). Any other combination of branches within the limits is also valid and has a `raw` descriptor.
 
-Atomic sales of Q-ID names use these parts. Signed requests on the [public QBQ/BTC market]({{com}}/echange/) create no on-chain lock. Bitcoin swap contracts are restricted to private test networks.
+Atomic sales of Q-ID names use these parts. Signed requests on the [public QBQ/BTC market]({{com}}/exchange/) create no on-chain lock. Bitcoin swap contracts are restricted to private test networks.
 
 ## Could a later version add more
 

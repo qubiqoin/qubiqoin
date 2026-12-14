@@ -8,7 +8,7 @@ The [Windows wallet]({{org}}/wallet/) uses Full DNA by default and offers Light 
 
 Both wallets support Q-Split batches of up to 1,000 QBQ recipients and optional [Q-Express fees]({{repo}}/blob/main/docs/q-express.md). Eligible change from your own pending QBQ payments can fund another send. Incoming transfers remain separate from your last confirmed receipt and available balance. See the [wallet handbook]({{doc:wallet-handbook}}) for the checks and limits.
 
-The public [QBQ/BTC market]({{com}}/echange/) shows signed requests separately from funded orders and settled fills. Use the desktop or [Chrome wallet]({{org}}/chrome/) for requests. A match moves no funds. Swap settlement is restricted to QBQ devnet and Bitcoin regtest. The project has no independent audit.
+The public [QBQ/BTC market]({{com}}/exchange/) shows signed requests separately from funded orders and settled fills. Use the desktop or [Chrome wallet]({{org}}/chrome/) for requests. A match moves no funds. Swap settlement is restricted to QBQ devnet and Bitcoin regtest. The project has no independent audit.
 
 ## Recorded development checks
 

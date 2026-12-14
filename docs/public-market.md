@@ -1,6 +1,6 @@
 # QBQ / BTC · Public requests and Quick Swap
 
-[Open Exchange](https://qubiqoin.com/echange/) · [Quick Swap](https://qubiqoin.com/echange/#quick) · [Read the feed](https://api.qubiqoin.com/v1/market) · [V3 tests and remaining risks](swap-v3.md)
+[Open Exchange](https://qubiqoin.com/exchange/) · [Quick Swap](https://qubiqoin.com/exchange/#quick) · [Read the feed](https://api.qubiqoin.com/v1/market) · [V3 tests and remaining risks](swap-v3.md)
 
 Anyone can compare public requests. Windows and Chrome 1.2.5 can publish, match or cancel them. Only the wallet holder can sign for their market ID. The relay is a centralized communication service. It holds no deposits and can be unavailable or hide messages.
 

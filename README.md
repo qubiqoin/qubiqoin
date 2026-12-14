@@ -61,7 +61,7 @@ Open **My addresses** to label a receiving address or check where your QBQ is av
 
 ## Wallet 1.2.5
 
-[Open Exchange](https://qubiqoin.com/echange/) · [Public feed](https://api.qubiqoin.com/v1/market) · [Verification guide](docs/public-market.md) · [Release notes](docs/releases/1.2.5.md)
+[Open Exchange](https://qubiqoin.com/exchange/) · [Public feed](https://api.qubiqoin.com/v1/market) · [Verification guide](docs/public-market.md) · [Release notes](docs/releases/1.2.5.md)
 
 **Quick Swap** shows what is available for the amount you enter. Choose **Buy QBQ** or **Sell QBQ** and type a quantity in QBQ or BTC. The wallet looks for an exact request, then compares combinations of up to three whole requests and shows the remainder. Windows and Chrome sign each match locally. The public page requires no account.
 
@@ -122,7 +122,7 @@ The [moderation dashboard](https://qubiqoin.com/talks/#moderation) requires the 
 
 ![Mainnet Exchange showing separate Bitcoin and QBQ accounts](docs/images/btc-exchange.png)
 
-| [Windows](docs/wallet-guide.md) | [Chrome](integrations/chrome/README.md) | [Public Exchange](https://qubiqoin.com/echange/) |
+| [Windows](docs/wallet-guide.md) | [Chrome](integrations/chrome/README.md) | [Public Exchange](https://qubiqoin.com/exchange/) |
 | --- | --- | --- |
 | Publish, match, cancel and verify signatures | Sign requests locally or browse without a wallet | Inspect the book, plan an amount and share a request |
 | [Quick Swap](docs/images/quick-swap.png) | [Full tab](docs/images/chrome.png) | [Public data](https://api.qubiqoin.com/v1/market) |
@@ -132,7 +132,7 @@ The [moderation dashboard](https://qubiqoin.com/talks/#moderation) requires the 
 
 | Open | What you can do |
 |---|---|
-| [Exchange](https://qubiqoin.com/echange/) | Read, compare and share requests on Mainnet. Bilateral test tickets, verified deposits and refunds are available on private test networks only. [Contract walkthrough](docs/spec/echange-protocol.md) |
+| [Exchange](https://qubiqoin.com/exchange/) | Read, compare and share requests on Mainnet. Bilateral test tickets, verified deposits and refunds are available on private test networks only. [Contract walkthrough](docs/spec/echange-protocol.md) |
 | [Price model](docs/spec/echange-price.md) | Inspect a settlement-based price in satoshis per QBQ. One listing cannot set a price. In the capture above there is one funded ask and no qualifying trade history, so the reference stays empty. |
 | [Chrome](integrations/chrome/README.md) | Create, back up or restore a local QBQ wallet, receive funds and sign ordinary payments from the first address. Public watching and temporary read-only desktop pairing are separate options. |
 | [Q-ID](https://qubiqoin.com/q-id/) | Create a PNG with the name, public payment address, network and QR code. Look the name up again before sending. |

@@ -52,7 +52,7 @@ Chrome uses only the first receive address of account 0, without an additional p
 
 ## Use Exchange
 
-Open **Exchange** in the popup or [expand it into a tab]({{org}}/chrome/#exchange). You can browse without loading a wallet. The [public market]({{com}}/echange/) refreshes every 15 seconds while Exchange is visible. A failed refresh or data older than 90 seconds blocks signing.
+Open **Exchange** in the popup or [expand it into a tab]({{org}}/chrome/#exchange). You can browse without loading a wallet. The [public market]({{com}}/exchange/) refreshes every 15 seconds while Exchange is visible. A failed refresh or data older than 90 seconds blocks signing.
 
 1. Choose **Buy QBQ** to see sellers or **Sell QBQ** to see buyers. In **Quick Swap**, select QBQ or BTC and enter the amount under **You pay** or **You receive**. Check funded orders and open requests separately. An exact whole request comes first. Otherwise, the planner suggests up to three whole requests that come closest without exceeding your amount. A larger request appears separately when available. Use **Review match** for each request, or paste an ID or link under **Find a request**.
 2. To make a request, select **Publish**. Choose your side, enter the QBQ amount and total BTC, then check the rate and 24-hour expiry. Publishing makes the terms and your separate market ID public. An older wallet may first ask for its password to derive that ID locally.
@@ -73,4 +73,4 @@ The public API sees your IP address, address and name lookups, and any signed tr
 2. In the extension, open **Link**, paste your new code and choose **Open paired tab** within 90 seconds. Keep the code out of chats and screenshots.
 3. A separate tab opens at the wallet’s local address on `127.0.0.1`. Review the wallet name and the read-only state. This tab can show labels, balances, history, swaps and network details. Sign desktop payments in the desktop app.
 
-The session ends after 15 minutes. A new pairing replaces the previous session. Choose **Revoke access**, lock the desktop wallet or switch wallets to end it early. Use the desktop app for Bitcoin. [Exchange]({{com}}/echange/) contracts use test networks only.
+The session ends after 15 minutes. A new pairing replaces the previous session. Choose **Revoke access**, lock the desktop wallet or switch wallets to end it early. Use the desktop app for Bitcoin. [Exchange]({{com}}/exchange/) contracts use test networks only.

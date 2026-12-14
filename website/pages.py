@@ -82,10 +82,16 @@ PAGES = [
       "Q-ID gives a QUBIQOIN address a readable name such as alex.q. Names are consensus records owned by a "
       "key: registered by commit and reveal, renewed, transferred or sold atomically. Look a name up.",
       "0.7", "weekly", "WebPage", "Q-ID", "q-id", ["qid.js"]),
-    P("com", "echange", "/echange/", "com/echange.html",
+    P("com", "echange", "/exchange/", "com/echange.html",
       "Exchange | Public QBQ/BTC Market",
       "Browse signed buy and sell requests, funded orders and settled fills. Check request IDs and expiry times. Mainnet swap settlement is disabled.",
       "0.8", "weekly", "WebPage", "Exchange", "echange", ["echange.js"]),
+    # Old wallets share links with the original spelling. Preserve their
+    # fragments and full functionality while indexing one public location.
+    P("com", "legacy-market", "/echange/", "com/echange.html",
+      "Exchange | Shared QBQ/BTC requests",
+      "Follow a public request shared by a QUBIQOIN wallet. Verify its identifier, amounts and expiry before signing a match in your wallet.",
+      "0.1", "weekly", "WebPage", "Exchange", "echange", ["echange.js"], hidden=True),
     P("com", "news", "/news/", "com/news.html",
       "QUBIQOIN News | Releases and Network Updates",
       "Read QUBIQOIN updates on Windows and Android wallet releases, network milestones and experimental tools for developers.",
@@ -180,7 +186,7 @@ NAV_GROUPS = [
     {"id": "use", "title": "Use", "icon": "wallet", "home": ("org", "/wallet/"), "items": [
         ("Wallet", "org", "/wallet/", "wallet", "wallet", "Desktop wallet with a built-in miner"),
         ("Chrome wallet", "org", "/chrome/", "chrome", "globe", "Create, receive and send QBQ in your browser"),
-        ("Exchange", "com", "/echange/", "echange", "swap", "Public QBQ/BTC requests and market data"),
+        ("Exchange", "com", "/exchange/", "echange", "swap", "Public QBQ/BTC requests and market data"),
         ("Download", "org", "/download/", "download", "download", "Signed releases for Windows, Linux, Hive OS"),
         ("Start", "org", "/start/", "start", "flag", "Three steps: download, back up, mine"),
     ]},

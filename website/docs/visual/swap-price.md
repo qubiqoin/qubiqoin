@@ -4,7 +4,7 @@
 
 The price beside your wallet balance is an estimate in **satoshis per QBQ**. It comes from evidence in that wallet's local Exchange book. An offer for 10 QBQ at an unusual price can appear in the book without setting the reference price. With too little settlement evidence, the wallet displays **No verified price**.
 
-The figures below are a worked example on private test networks. The [public market]({{com}}/echange/) lists signed requests separately. Neither requests nor matches set a verified price. The amounts in a signed contract stay fixed when the estimate changes.
+The figures below are a worked example on private test networks. The [public market]({{com}}/exchange/) lists signed requests separately. Neither requests nor matches set a verified price. The amounts in a signed contract stay fixed when the estimate changes.
 
 ## Which trades count
 

@@ -111,13 +111,13 @@ Choose **Bitcoin wallet** to review a payment. The built-in account uses up to e
 
 ## Exchange
 
-Read the [public QBQ/BTC market]({{com}}/echange/) without connecting a wallet. **Buy** and **Sell** describe the maker’s side. Select a request to see its amounts, public IDs, status and expiry. Copy the full request ID and check the same details in **Exchange** on desktop or Chrome. Use your wallet to publish, match or cancel a request.
+Read the [public QBQ/BTC market]({{com}}/exchange/) without connecting a wallet. **Buy** and **Sell** describe the maker’s side. Select a request to see its amounts, public IDs, status and expiry. Copy the full request ID and check the same details in **Exchange** on desktop or Chrome. Use your wallet to publish, match or cancel a request.
 
 A signature makes your interest public. A match reserves no coins and creates no payment or verified price. Expiration and cancellation move no funds. No refund is owed on a request. **Mainnet swaps are disabled.** Never send a deposit to someone who promises to complete a match.
 
 ### Recover a test swap
 
-The following instructions apply only to test coins on QBQ devnet and Bitcoin regtest. Check the [test ticket timeline]({{com}}/echange/#recovery) before evaluating an offer.
+The following instructions apply only to test coins on QBQ devnet and Bitcoin regtest. Check the [test ticket timeline]({{com}}/exchange/#recovery) before evaluating an offer.
 
 - Review the exact offer, counterparty keys, amounts on both chains, secret hash and deadlines. A listing alone cannot prove that either chain has a funded contract.
 - Verify the funding outputs against the reconstructed contracts and check that both remain unspent and sufficiently confirmed. A secret revealed on Bitcoin is public.
