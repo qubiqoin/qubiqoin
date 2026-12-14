@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="docs/releases/1.2.6.md"><img alt="Android 1.2.6" src="https://img.shields.io/badge/Android-1.2.6-077e78?style=flat-square"></a>
-  <a href="docs/releases/1.2.6.md"><img alt="Wallet 1.2.6" src="https://img.shields.io/badge/wallet-1.2.6-077e78?style=flat-square"></a>
+  <a href="docs/releases/1.2.7.md"><img alt="Wallet 1.2.7" src="https://img.shields.io/badge/wallet-1.2.7-077e78?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-096c75?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-0b1222?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -59,7 +59,15 @@ Open **My addresses** to label a receiving address or check where your QBQ is av
   <img src="integrations/android/screenshots/android-source.png" width="24%" alt="Choose a single payment source or use Auto">
 </p>
 
-## Wallet 1.2.6
+## Wallet 1.2.7
+
+**Windows Exchange** pairs both balances with the public book. Choose **Enable USD** to see the Bitcoin price, dollar totals and per-QBQ bids and asks. A quote needs agreement across independent providers. Confirmed trades are still required for a verified QBQ reference.
+
+**Developer Center** includes nine command examples, six API paths and seven guides. Search the [Console](docs/images/wallet-console.png) by task or browse 44 desktop commands. Selecting a command prepares it for review.
+
+**GitHub profile PNGs** · [Dark](design/assets/brand/png/qubiqoin-github-dark-1024.png) · [Extra margin](design/assets/brand/png/qubiqoin-github-wide-1024.png) · [Light](design/assets/brand/png/qubiqoin-github-light-1024.png) · [Mint](design/assets/brand/png/qubiqoin-github-mint-1024.png)
+
+**Payment speed** · [Pre-signed voucher experiment](docs/spec/fast-vouchers.md) measures the time to accept a conditional payment right. The experiment uses a private test chain. A Mainnet payment still needs a block to confirm.
 
 **Live incoming payments.** Windows checks new node events automatically. Open **Receive** to see whether live detection or periodic checks are active. Overview shows incoming QBQ only while a payment is pending. On confirmation, the row stays in History and the banner disappears. Android refreshes while unlocked and Chrome checks the visible wallet. [How the wallet checks payments](docs/payment-tools.md#live-detection-on-windows)
 
@@ -67,21 +75,21 @@ Open **My addresses** to label a receiving address or check where your QBQ is av
 
 **Graphite dark mode** uses neutral surfaces across the websites, desktop, Android and Chrome. Mint highlights mark actions and status. The light palette is unchanged.
 
-[Open Exchange](https://qubiqoin.com/exchange/) · [Public feed](https://api.qubiqoin.com/v1/market) · [Verification guide](docs/public-market.md) · [Release notes](docs/releases/1.2.6.md)
+[Open Exchange](https://qubiqoin.com/exchange/) · [Public feed](https://api.qubiqoin.com/v1/market) · [Verification guide](docs/public-market.md) · [Release notes](docs/releases/1.2.7.md)
 
-**Quick Swap** shows what is available for the amount you enter. Choose **Buy QBQ** or **Sell QBQ** and type a quantity in QBQ or BTC. The wallet looks for an exact request, then compares combinations of up to three whole requests and shows the remainder. Windows and Chrome sign each match locally. The public page requires no account.
+**Quick Swap** shows what is available for the amount you enter. Choose **Buy QBQ** or **Sell QBQ** and type a quantity in QBQ or BTC. Windows also accepts a USD budget. It compares up to three whole requests, gives priority to the largest fill, chooses the best price on ties and shows the remainder. Windows and Chrome sign each match locally. The public page requires no account.
 
 **Mainnet settlement is unavailable.** Signed requests are public expressions of interest. No funds are locked or transferred. Never send money directly to a matching party.
 
 ![Quick Swap in Windows with the live request book and a QBQ amount](docs/images/quick-swap.png)
 
-**Receive Bitcoin from Exchange.** Choose **Add Bitcoin** to open your wallet’s QR code. Turn on **Enable live balance** to see confirmed and pending amounts as the provider reports them. This setting applies to the selected wallet. [See the changes and privacy controls](docs/releases/1.2.6.md).
+**Receive Bitcoin from Exchange.** Choose **Add Bitcoin** to open your wallet’s QR code. Turn on **Enable live balance** to see confirmed and pending amounts as the provider reports them. This setting applies to the selected wallet. [See the changes and privacy controls](docs/releases/1.2.7.md).
 
 **Sending again before the first block.** Spend verified change from your own payments on Windows and Android. A standard 5 QBQ payment from one 10 QBQ coin leaves 4.99962756 QBQ at an example fee of 0.00037244 QBQ. The wallet checks that the original payment is still in the node’s pool before allowing another spend.
 
 [Q-Express](docs/q-express.md) offers an optional higher fee for priority. **Q-Split** can pay up to 1,000 distinct recipients with a single transaction and fee. Both use ordinary QBQ signatures and consensus. Confirmation time depends on miners. Check the exact fee and recipients before signing.
 
-One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.2.6.md) before moving funds.
+One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.2.7.md) before moving funds.
 
 [Windows guide](docs/wallet-guide.md) · [Full or Light DNA](docs/light-wallet.md) · [Payment tools](docs/payment-tools.md) · [Release verification](https://qubiqoin.org/docs/releases/verify-a-download/)
 
@@ -169,7 +177,7 @@ The seller may collect BTC on the first day. The buyer cannot claim QBQ until **
 ## Contents
 
 - [Android 1.2.6](#android-126)
-- [Wallet 1.2.6](#wallet-126)
+- [Wallet 1.2.7](#wallet-127)
 - [Illustrated guides](#illustrated-guides)
 
 - [What is in this repository](#what-is-in-this-repository)

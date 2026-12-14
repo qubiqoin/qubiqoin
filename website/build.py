@@ -593,7 +593,20 @@ class Build:
         kit = (f'<p><a class="btn btn-primary" href="/brand/{BRAND_KIT}" download>{ic("download")}'
                f'Download the brand kit (ZIP, {file_size})</a></p>')
         png_block = f'<h3 class="t-h3">PNG files</h3><ul class="file-list">{rows}</ul>' if rows else ""
-        return f'{kit}<h3 class="t-h3">SVG files</h3><div class="brand-grid">{cards}</div>{png_block}'
+        profiles = ""
+        for key, title in (("dark", "Dark"), ("wide", "Extra margin"), ("light", "Light"), ("mint", "Mint")):
+            stem = f"/assets/brand/png/qubiqoin-github-{key}"
+            profiles += (f'<figure class="brand-card"><div class="brand-art brand-avatar">'
+                         f'<img src="{stem}-512.png" width="96" height="96" alt="{title} in a circular crop"></div>'
+                         f'<figcaption><b>{title}</b><span>'
+                         f'<a href="{stem}-1024.png" download>1024 px<span class="sr-only"> {title} PNG</span></a> · '
+                         f'<a href="{stem}-512.png" download>512 px<span class="sr-only"> {title} PNG</span></a>'
+                         f'</span></figcaption></figure>')
+        return (f'{kit}<h3 class="t-h3" id="github">GitHub profile pictures</h3>'
+                f'<p>Preview the circular crop. Download a square PNG and keep the zoom at its minimum. '
+                f'Choose Extra margin for more space around the mark.</p>'
+                f'<div class="brand-grid">{profiles}</div>'
+                f'<h3 class="t-h3">SVG files</h3><div class="brand-grid">{cards}</div>{png_block}')
 
     # ---- one page
 

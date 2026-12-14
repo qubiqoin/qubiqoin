@@ -1,6 +1,6 @@
 # Windows and Android wallet handbook
 
-Windows and Android sign QBQ payments on your device. Read the release notes for [Windows 1.2.6]({{repo}}/blob/main/docs/releases/1.2.6.md) or [Android 1.2.6]({{repo}}/blob/main/docs/releases/1.2.6.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
+Windows and Android sign QBQ payments on your device. Read the release notes for [Windows 1.2.7]({{repo}}/blob/main/docs/releases/1.2.7.md) or [Android 1.2.6]({{repo}}/blob/main/docs/releases/1.2.6.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
 
 ## Install and back up
 

@@ -64,13 +64,16 @@ def run():
         errors = []
         sent = []
         fx_reads = []
+        extra_rows = []
         page.on("pageerror", lambda error: errors.append(type(error).__name__))
 
         def intercept(route):
             op = route.request.url.split("/")[-1]
             data = route.request.post_data_json
             if op == "feed":
-                route.fulfill(json=get())
+                payload = get()
+                payload["requests"].extend(extra_rows)
+                route.fulfill(json=payload)
             elif op == "fx":
                 fx_reads.append(time.time())
                 assert set(data) == {"wallet"}
@@ -149,6 +152,26 @@ def run():
         board.get_by_role("button", name="Find", exact=True).click()
         expect(page.locator("#modalActs")).to_contain_text("Cancel request")
         expect(page.locator("#modalActs")).not_to_contain_text("Match request")
+        page.locator("#modalActs").get_by_role("button", name="Close").click()
+
+        # Display-only records stay inside this browser. Do not sign or publish them.
+        # Two cheaper whole requests must beat a more expensive single exact match.
+        for index, (quantity, sats) in enumerate([(10, 11000), (6, 6000), (4, 4000)], start=1):
+            extra_rows.append(dict(row, id=f"{index:064x}", maker=f"{index + 10:064x}",
+                                   qbq_qubits=quantity * 100000000, btc_sats=sats))
+        page.locator('[data-tab="quickswap"]').click()
+        swap.get_by_role("button", name="Refresh", exact=True).click()
+        swap.get_by_role("button", name="Buy QBQ", exact=True).click()
+        swap.get_by_role("button", name="QBQ", exact=True).click()
+        swap.get_by_label("Quick Swap amount").fill("10")
+        expect(swap).to_contain_text("Exact amount · 10 QBQ in 2 requests")
+        expect(swap.locator(".public-output")).to_contain_text("0.0001 BTC")
+        expect(swap.locator(".public-choice")).to_have_count(2)
+        swap.get_by_role("button", name="Max", exact=True).click()
+        expect(swap.get_by_label("Quick Swap amount")).to_have_value("20")
+        swap.locator("button.public-line").first.click()
+        expect(swap.locator(".public-choice")).to_have_count(1)
+        assert len(sent) == 2
         assert not errors, errors
         print("Desktop local signature, cancelled review, receipt retry, owner filtering and lookup passed.")
 

@@ -4,6 +4,20 @@ Suppose someone sends you a transaction ID and your balance appears unchanged. O
 
 {{visual:console}}
 
+## Find a command
+
+Windows 1.2.7 lists 44 commands in the desktop wallet. Search for a word like `pending` or select **Payments** in the category menu. Select a command to fill the input, review it and press Enter. The Developer Center also offers nine examples with **Prepare in Console**. Preparing a command sends no request.
+
+| Question | Command |
+| --- | --- |
+| Is this wallet caught up? | `getsyncstatus` |
+| What incoming payments can my node see? | `getincoming` |
+| How much change is eligible for another payment? | `getchangeinfo` |
+| Which outputs can the wallet spend? | `listspendable 5` |
+| How many qubits are in 1.25 QBQ? | `toqubits 1.25` |
+
+**Copy result** places the latest response on the clipboard. Locking or changing wallets clears the local console history. A copied result can remain available to other programs.
+
 ## Establish where you are
 
 `help` lists the commands supported by this version. Use `help getbalance` for a single command. To see the current network and height, enter the following commands separately.

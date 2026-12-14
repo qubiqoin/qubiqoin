@@ -481,6 +481,8 @@ html[data-fx="low"] .pm-link, html[data-fx="low"] .pm-svg .map-node .map-halo { 
 .brand-card { margin: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-card); }
 .brand-art { display: grid; place-items: center; padding: var(--space-6); min-height: 132px; background: var(--brand-white); border-bottom: 1px solid var(--line); color: var(--brand-ink); }
 .brand-art.on-dark { background: #06120f; }
+.brand-art.brand-avatar { background: var(--bg-inset); }
+.brand-art.brand-avatar img { width: 96px; height: 96px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
 [data-theme="dark"] .brand-art.on-dark { background: var(--bg-inset); }
 .brand-art img { height: 72px; width: 100%; object-fit: contain; }
 .brand-card figcaption { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); font-size: var(--fs-md); }
