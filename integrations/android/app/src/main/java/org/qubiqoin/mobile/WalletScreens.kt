@@ -11,6 +11,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.text.font.FontWeight
 import org.json.JSONObject
@@ -41,17 +44,17 @@ import org.json.JSONObject
         if(a.profileList.isNotEmpty()){
             Title(a.walletName)
             Action("Back to wallets",false){a.open("Wallets")}
-        } else Hero("QUBIQOIN   /   MOBILE","Your keys.\nYour payments.","Post-quantum money. Built on qubits.")
+        } else Hero("QBQ   /   LIGHT WALLET","Your keys.\nYour payments.","Two post-quantum signatures per spend.")
         Panel {
-            Head("A wallet on this device")
-            Hint("Start with a new recovery phrase or restore one you own. Keep a handwritten backup before taking payments.")
+            Head("Get started")
+            Hint("Keep a handwritten backup of your recovery phrase before you receive funds.")
             Action("Create wallet"){a.open("Create")}
             Action("Restore wallet",false){a.open("Restore")}
         }
         Panel {
-            Tag(if(main)"MAINNET   /   LIGHT WALLET" else "TEST NETWORK")
+            Tag(if(main)"QUBIQOIN   /   MAINNET" else "TEST NETWORK")
             if(!main)Warn("Test network enabled in Settings. Use test coins only.")
-            Hint("Connect to the QUBIQOIN node automatically. This phone checks the chain headers and signs payments locally. No full node download.")
+            Hint("Your phone checks block headers and signs locally. A public node supplies chain data.")
             Hint("The node sees your IP and sync requests. Approved payments are public. Read Privacy for details. This release has not been independently audited.")
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
@@ -64,7 +67,7 @@ import org.json.JSONObject
             Warn("Wallet file missing. Switch wallets or restore a backup into a new wallet. Keep your existing files.")
             return
         }
-        Hero("WALLET   /   LOCKED","Welcome back","Your encrypted wallet is stored on this device.")
+        Hero("LOCKED","Welcome back","Your wallet is encrypted on this device.")
         Panel{
             if(a.linked)Action("Unlock with biometrics"){a.promptUnlock()}
             Entry("Wallet password",password,true){password=it}
@@ -154,10 +157,36 @@ import org.json.JSONObject
         else -> "Verified through block $height"
     }
     WalletStrip(a)
-    Hero("AVAILABLE   /   "+a.network.uppercase(),if(height<0)"— QBQ" else w.optString("available")+" QBQ", freshness)
+    val available=w.optString("available").toBigDecimalOrNull()?.stripTrailingZeros()?.toPlainString()
+    Hero("AVAILABLE   /   "+a.network.uppercase(),if(height<0 || available==null)"— QBQ" else "$available QBQ",freshness)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-        Box(Modifier.weight(1f)){Action("Receive"){a.open("Receive")}}
-        Box(Modifier.weight(1f)){Action("Send"){a.open("Send")}}
+        for(destination in listOf("Receive","Send")){
+            val send=destination=="Send"
+            Button(
+                onClick={a.open(destination)},enabled=a.busy.isEmpty(),
+                modifier=Modifier.weight(1f).heightIn(min=49.dp),
+                shape=RoundedCornerShape(14.dp),
+                border=if(send)null else BorderStroke(1.dp,Border),
+                colors=ButtonDefaults.buttonColors(
+                    containerColor=if(send)SignalButton else MaterialTheme.colorScheme.surface,
+                    contentColor=if(send)Color.White else On
+                ),contentPadding=PaddingValues(horizontal=9.dp,vertical=10.dp)
+            ){
+                val color=LocalContentColor.current
+                Canvas(Modifier.size(18.dp)){
+                    val start=Offset(size.width*.17f,size.height*.83f)
+                    val end=Offset(size.width*.83f,size.height*.17f)
+                    val corner=if(send)end else start
+                    val direction=if(send)1f else -1f
+                    val width=2.dp.toPx()
+                    drawLine(color,start,end,width)
+                    drawLine(color,corner,corner.copy(x=corner.x-direction*size.width*.49f),width)
+                    drawLine(color,corner,corner.copy(y=corner.y+direction*size.height*.49f),width)
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(destination,fontWeight=display,fontSize=15.sp)
+            }
+        }
     }
     Row(Modifier.fillMaxWidth().clip(round).background(MaterialTheme.colorScheme.surface)
         .border(1.dp,Border,round).padding(horizontal=16.dp,vertical=4.dp)){
@@ -200,7 +229,7 @@ import org.json.JSONObject
     Panel{
         MenuItem("History","Payments and confirmations"){a.open("History")}
         HorizontalDivider(color=Border)
-        MenuItem("Q-Pay","Create a QR payment request"){a.open("Q-Pay")}
+        MenuItem("Q-Pay","Share a QR code with an amount"){a.open("Q-Pay")}
         HorizontalDivider(color=Border)
         MenuItem("Q-ID","Save a shareable address card"){a.open("Q-ID")}
     }
@@ -215,7 +244,7 @@ import org.json.JSONObject
     }
 }
 @Composable fun PayHub(a:MainActivity){
-    Hero("Q-PAY   /   REQUESTS","Scan to pay","Check the network, amount and destination before signing.")
+    Hero("PAYMENTS","Scan to pay","Check the network, amount and recipient before signing.")
     Action("Scan a QR code"){a.open("Scan")}
     Panel {
         for((id,desc) in listOf("Send" to "Pay an address or Q-ID","Q-Pay" to "Request an exact amount with an expiry",
@@ -238,6 +267,7 @@ import org.json.JSONObject
     }
     Panel{
         MenuItem("DNA network","Live nodes and countries"){a.open("Network")}
+        MenuItem("News","Open qubiqoin.com in your browser"){a.browse("https://qubiqoin.com/news/")}
         MenuItem("Privacy","Read the mobile privacy notice in your browser"){a.browse("https://qubiqoin.org/privacy/#android")}
     }
 }
@@ -287,7 +317,7 @@ import org.json.JSONObject
         }
     }
     Panel {
-        Head("Q-Alert")
+        Head("Notifications")
         Hint("Get alerts for incoming payments, confirmations and new receiving addresses while the wallet is open. Notifications can appear on the lock screen.")
         SwitchLine("Notifications",a.alerts){
             if(it&&Build.VERSION.SDK_INT>=33)notification.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -300,7 +330,7 @@ import org.json.JSONObject
         Head("Advanced")
         Hint(if(a.mainnet)"Mainnet · Devnet is available in Settings before creating a separate test wallet."
              else "Devnet · This test wallet is separate from mainnet.")
-        Hint("QUBIQOIN Mobile · 1.2.3")
+        Hint("QCoin · "+a.packageManager.getPackageInfo(a.packageName,0).versionName)
         Action("Privacy",false){a.browse("https://qubiqoin.org/privacy/#android")}
     }
 }

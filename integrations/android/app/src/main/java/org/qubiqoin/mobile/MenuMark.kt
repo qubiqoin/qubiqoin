@@ -14,8 +14,8 @@ import androidx.compose.ui.unit.dp
 /** Public UI geometry only. Labels and addresses never become remote icons. */
 @Composable
 internal fun MenuMark(title:String) {
-    val ink=Accent
-    Canvas(Modifier.size(40.dp).background(ink.copy(alpha=.10f),RoundedCornerShape(13.dp)).padding(9.dp)){
+    val ink=On
+    Canvas(Modifier.size(40.dp).background(ink.copy(alpha=.065f),RoundedCornerShape(13.dp)).padding(9.dp)){
         val d=size.width/24f
         val pen=Stroke(d*1.75f,cap=StrokeCap.Round,join=StrokeJoin.Round)
         fun at(x:Int,y:Int)=Offset(x*d,y*d)

@@ -62,16 +62,15 @@ private data class Place(val code:String,val lat:Double,val lon:Double,val count
     val height=(LocalConfiguration.current.screenHeightDp*.30f).coerceIn(165f,285f).dp
     val dark=a.dark
     val backdrop=if(dark)listOf(NightRaised,NightPanel,NightBase)
-        else listOf(Color(0xff103c31),Color(0xff071d19),Color(0xff09261e))
-    val sphere=if(dark)listOf(Color(0xff494c55),NightRaised,NightBase)
-        else listOf(Color(0xff246a56),Color(0xff092e25),Color(0xff041d18))
-    val highlight=if(dark)Mint else Gold
+        else listOf(Color(0xff331821),NightPanel,NightBase)
+    val sphere=listOf(Color(0xff48484c),NightRaised,NightBase)
+    val highlight=SignalText
     val offline=if(dark)NightMuted else Gold
     Column(Modifier.fillMaxWidth().clip(round).background(Brush.linearGradient(backdrop))
-        .border(1.dp,if(dark)NightBorder else Color(0xff285447),round).padding(horizontal=16.dp,vertical=14.dp)){
+        .border(1.dp,NightBorder,round).padding(horizontal=16.dp,vertical=14.dp)){
         Row(verticalAlignment=Alignment.CenterVertically){
-            Text("DNA NETWORK",Modifier.weight(1f),color=Mint,fontSize=12.sp,letterSpacing=1.4.sp,fontWeight=display)
-            Text(status,color=if(status=="OFFLINE")offline else Mint,fontSize=11.sp,fontWeight=display)
+            Text("DNA NETWORK",Modifier.weight(1f),color=SignalText,fontSize=12.sp,letterSpacing=1.4.sp,fontWeight=display)
+            Text(status,color=if(status=="OFFLINE")offline else SignalText,fontSize=11.sp,fontWeight=display)
         }
         Spacer(Modifier.height(5.dp))
         Text(if(status!="LIVE" && countries.isEmpty())"Mainnet" else "$total nodes · "+countries.size+" countries",
@@ -91,7 +90,7 @@ private data class Place(val code:String,val lat:Double,val lon:Double,val count
                 if(z*cos(k)+y*sin(k)<0)return null
                 return center+Offset((r*cos(v)*sin(u)).toFloat(),(r*(z*sin(k)-y*cos(k))).toFloat())
             }
-            drawCircle(Brush.radialGradient(listOf(if(dark)NightMuted.copy(.19f) else Mint.copy(.28f),Color.Transparent),radius=r*1.19f),r*1.19f)
+            drawCircle(Brush.radialGradient(listOf(Signal.copy(.14f),Color.Transparent),radius=r*1.19f),r*1.19f)
             drawCircle(Brush.radialGradient(sphere,
                 center=center-Offset(r*.36f,r*.5f),radius=r*1.6f),r)
             val grid=Path()
@@ -106,26 +105,26 @@ private data class Place(val code:String,val lat:Double,val lon:Double,val count
             }
             for(lon in -180 until 180 step 30)trace{project(lon.toDouble(),it*.5)}
             for(lat in -60..60 step 30)trace{project(it.toDouble(),lat.toDouble())}
-            drawPath(grid,Mint.copy(alpha=.14f),style=Stroke(.55.dp.toPx()))
-            for((lon,lat) in land)project(lon,lat)?.let{drawCircle(Mint.copy(alpha=.55f),r*.012f,it)}
-            drawCircle(Mint.copy(alpha=.53f),r,style=Stroke(.85.dp.toPx()))
-            drawCircle(Mint.copy(alpha=.14f),r*1.055f,style=Stroke(.6.dp.toPx()))
+            drawPath(grid,NightText.copy(alpha=.14f),style=Stroke(.55.dp.toPx()))
+            for((lon,lat) in land)project(lon,lat)?.let{drawCircle(NightText.copy(alpha=.46f),r*.012f,it)}
+            drawCircle(NightMuted.copy(alpha=.60f),r,style=Stroke(.85.dp.toPx()))
+            drawCircle(NightText.copy(alpha=.14f),r*1.055f,style=Stroke(.6.dp.toPx()))
             for(p in countries.asReversed())project(p.lon,p.lat)?.let{at->
                 val dot=r*(.020f+min(.026f,.008f*sqrt(p.count.toFloat())))
-                drawCircle(Mint.copy(alpha=.2f),dot*2.6f,at)
-                drawCircle(if(dark)NightBase else Ink,dot*1.4f,at)
-                drawCircle(Mint,dot,at)
+                drawCircle(SignalText.copy(alpha=.2f),dot*2.6f,at)
+                drawCircle(NightBase,dot*1.4f,at)
+                drawCircle(Signal,dot,at)
             }
             if(selected!=null)project(selected.lon,selected.lat)?.let{
                 drawCircle(highlight.copy(.28f),r*.11f,it)
                 drawCircle(highlight,r*.076f,it,style=Stroke(1.3.dp.toPx()))
-                drawCircle(if(dark)NightText else Gold,r*.035f,it)
+                drawCircle(NightText,r*.035f,it)
             }
         }
         if(selected!=null)Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color.White.copy(.065f))
             .clickable{rotation=selected.lon;tilt=selected.lat}.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
             Text(selected.flag+"  "+selected.name,Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis,color=Color.White,fontWeight=display)
-            Text(selected.count.toString()+" DNA",fontSize=14.sp,fontWeight=display,color=Mint)
+            Text(selected.count.toString()+" DNA",fontSize=14.sp,fontWeight=display,color=SignalText)
         }
         if(status=="OFFLINE")Text("Retrying · Previous observations may be out of date.",color=offline,fontSize=13.sp)
     }

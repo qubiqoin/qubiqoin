@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -16,9 +17,9 @@ import org.json.JSONObject
 
 @Composable private fun Badge(number:Int, selected:Boolean) {
     Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp))
-        .background(if(selected) Accent else Accent.copy(alpha=.09f)),contentAlignment=Alignment.Center) {
+        .background(if(selected) SignalButton else Accent.copy(alpha=.09f)),contentAlignment=Alignment.Center) {
         Text(number.toString().padStart(2,'0'),fontSize=14.sp,fontWeight=display,
-            color=if(selected)MaterialTheme.colorScheme.onPrimary else Accent)
+            color=if(selected)Color.White else Accent)
     }
 }
 
@@ -193,7 +194,7 @@ private fun String.previewAddress()=take(11)+"…"+takeLast(8)
         if(row.canReceive())Action(if(address==a.receiving())"Show receiving QR" else "Use for receiving",false){
             a.useReceiving(address);a.open("Receive")
         }
-        else Hint(if(row.optBoolean("invoice"))"Reserved for a Q-Pay invoice. Use a fresh address for new requests."
+        else Hint(if(row.optBoolean("invoice"))"Reserved for an invoice. Use a fresh address for new requests."
             else "This address holds change from a payment. Use a receiving address for new deposits.")
     }
     Panel{

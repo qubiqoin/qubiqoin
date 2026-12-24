@@ -78,25 +78,25 @@ class Chimes(context: Context) {
         a.showIntro=false
     }
     val t=enter.value
-    val stops=if(a.dark)listOf(NightRaised,NightPanel,NightBase) else listOf(Color(0xff103e34),Ink,Color(0xff04100e))
+    val stops=if(a.dark)listOf(NightRaised,NightPanel,NightBase) else listOf(Color(0xff44121e),Ink,NightBase)
     Box(Modifier.fillMaxSize().background(Brush.radialGradient(stops)),
         contentAlignment=Alignment.Center){
         Canvas(Modifier.fillMaxWidth().aspectRatio(1f)){
             val mid=center-Offset(0f,44.dp.toPx())
             for(i in 0..4){
                 val r=size.width*(.175f+i*.046f)*(.7f+.3f*t)
-                drawCircle(Mint.copy(alpha=(.25f-i*.04f)*t),r,mid,style=Stroke(1.dp.toPx()))
+                drawCircle(SignalText.copy(alpha=(.25f-i*.04f)*t),r,mid,style=Stroke(1.dp.toPx()))
                 val phi=(2*PI*(t*.22+i*.618)).toFloat()
-                drawCircle(Mint.copy(alpha=.68f*t),2.dp.toPx(),mid+Offset(cos(phi)*r,sin(phi)*r))
+                drawCircle(SignalText.copy(alpha=.68f*t),2.dp.toPx(),mid+Offset(cos(phi)*r,sin(phi)*r))
             }
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally) {
-            Image(painterResource(R.drawable.qbq),"QUBIQOIN",Modifier.size(90.dp).graphicsLayer{
+            Image(painterResource(R.drawable.qcoin_mark),"QCoin",Modifier.size(90.dp).graphicsLayer{
                 scaleX=.80f+.2f*t;scaleY=scaleX;alpha=.3f+.7f*t
-            }.clip(CircleShape))
+            })
             Spacer(Modifier.height(42.dp))
-            Text("QUBIQOIN",color=Color.White,fontSize=27.sp,letterSpacing=3.sp,fontWeight=FontWeight.Black)
-            Text("LIGHT WALLET",color=Mint.copy(alpha=t),fontSize=11.sp,letterSpacing=2.sp)
+            Text("QCoin",color=Color.White,fontSize=34.sp,letterSpacing=(-1).sp,fontWeight=FontWeight.Black)
+            Text("LIGHT WALLET",color=SignalText.copy(alpha=t),fontSize=11.sp,letterSpacing=2.sp)
         }
     }
 }

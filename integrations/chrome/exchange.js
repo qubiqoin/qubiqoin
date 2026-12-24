@@ -323,6 +323,8 @@ export function exchange({ $, el, api, announce, local, go }) {
       node.append(field(ready() ? empty : "No current data. Refresh the market."));
       return node;
     }
+    // Compare quantities within this side of the book, independently of pagination.
+    const largest = key === "book" ? rows.reduce((max, r) => Math.max(max, r.qbq_qubits), 0) : 0;
     const page = pages[key] = Math.min(pages[key] || 0, Math.floor((rows.length - 1) / size));
     for (const row of rows.slice(page * size, (page + 1) * size)) {
       const item = type === "request" ? button("", () => show(row), "mx-item", busy) : el("div", undefined, "mx-item");
@@ -334,6 +336,14 @@ export function exchange({ $, el, api, announce, local, go }) {
         const state = row.state === "open" && !open(row) ? "expired" : row.state;
         left.append(el("small", (mine(row, identity()) ? "Yours · " : "") +
           (row.side === "buy" ? "Buy" : "Sell") + " · " + state));
+      }
+      if (largest > 0) {
+        const quantity = el("meter", undefined, "mx-volume");
+        quantity.max = largest;
+        quantity.value = row.qbq_qubits;
+        quantity.setAttribute("aria-hidden", "true");
+        item.dataset.direction = row.side;
+        item.append(quantity);
       }
       item.append(left, right);
       node.append(item);

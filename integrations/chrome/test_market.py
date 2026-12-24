@@ -229,6 +229,9 @@ def exercise(browser, work, relay):
     expect(a.locator("#quickResults .mx-match")).to_have_count(2)
     expect(a.locator("#quickFunded")).to_have_text("0 QBQ")
     expect(a.locator("#quickAvailable")).to_have_text("3 QBQ")
+    meters = a.locator("#marketRequests .mx-volume")
+    expect(meters).to_have_count(2)
+    assert sorted(meters.evaluate_all("items => items.map(m => m.value / m.max)")) == [0.5, 1]
     assert fits(a)
     a.locator("#quickResults .mx-match button").first.click()
     expect(a.locator("#marketReview")).to_contain_text("1.00000000 QBQ")
@@ -269,10 +272,11 @@ def capture(browser, work):
     p = ctx.new_page()
     p.goto(worker.url.rsplit("/", 1)[0] + "/wallet.html#exchange")
     expect(p.locator("#marketStatus")).to_contain_text("Live", timeout=12000)
-    expect(p.locator("#marketRequests")).to_contain_text("No open requests")
-    expect(p.locator("#marketOrders")).to_contain_text("No funded orders")
-    expect(p.locator("#quickFunded")).to_have_text("0 QBQ")
-    expect(p.locator("#quickAvailable")).to_have_text("0 QBQ")
+    # The live book changes between captures. Keep exact matching checks in exercise().
+    expect(p.locator("#marketRequests")).to_contain_text("Requests to sell")
+    expect(p.locator("#marketOrders")).to_contain_text("Funded orders")
+    for field in ("#quickFunded", "#quickAvailable"):
+        expect(p.locator(field)).to_have_text(re.compile(r"^[0-9.,]+ QBQ$"))
     expect(p.locator(".net")).to_have_class(re.compile("live"))
     p.evaluate("document.fonts.ready")
     for key, width, height in [("popup", 396, 590), ("tab", 1240, 940)]:

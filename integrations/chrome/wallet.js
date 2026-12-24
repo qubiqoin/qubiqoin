@@ -13,6 +13,9 @@ function el(tag, text, cls) {
   return result;
 }
 const glyphs = {
+  sun: "M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0",
+  moon: "M20.6 14A9 9 0 0 1 10 3.4 9 9 0 1 0 20.6 14Z",
+  news: "M5 4h16v14a2 2 0 0 1-2 2H5V4Zm0 16a2 2 0 0 1-2-2V9M9 8h8m-8 4h8m-8 4h4",
   key: "M14 14a6 6 0 1 0-4-4L2 18v4h5v-4h4v-2zM16 7h.1",
   home: "M5 6h15v14H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12v3M20 10h-6v6h6M16 13h.1",
   card: "M3 4h18v16H3zM7 9h2v2H7zM6 16q2-4 4 0M14 9h4M14 13h4",
@@ -47,11 +50,15 @@ for (const hero of document.querySelectorAll(".hero")) {
   const canvas = el("canvas");
   canvas.width = 720; canvas.height = 360;
   const ctx = canvas.getContext("2d");
-  ctx.lineWidth = 1.4;
-  for (let i = 0; i < 38; i++) {
-    ctx.strokeStyle = "rgba(202,205,216," + (.05 + i / 410) + ")";
+  ctx.lineWidth = 1.75;
+  for (let i = 0; i < 21; i++) {
+    ctx.strokeStyle = "rgba(255,48,70," + (.63 - i * .03) + ")";
     ctx.beginPath();
-    ctx.ellipse(678, 82, 148 + i * 2.5, 48 + i, -1.15 + i * .022, 0, 2 * Math.PI);
+    const radius = 58 + i * 10;
+    for (let side = 0; side <= 6; side++) {
+      const angle = Math.PI * (side / 3 + .085 + i * .005);
+      ctx.lineTo(743 + radius * Math.cos(angle), 110 + radius * Math.sin(angle));
+    }
     ctx.stroke();
   }
   hero.append(canvas);
@@ -175,7 +182,7 @@ function network(net) {
   $("networkNote").textContent = rows.length ? "One observer’s view. Dots mark country centers." : "Country data unavailable.";
   const ctx = $("world").getContext("2d");
   ctx.clearRect(0, 0, MAP.width, MAP.height);
-  ctx.fillStyle = "#565963";
+  ctx.fillStyle = "#73737b";
   for (const [x, y] of landDots()) ctx.fillRect(x, y, 3, 3);
   const regions = new Intl.DisplayNames(["en"], { type: "region" });
   for (const entry of rows) {
@@ -188,7 +195,7 @@ function network(net) {
     if (!Number.isInteger(lat) || !Number.isInteger(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
     const [x, y] = project(lon, Math.min(MAP.latTop, Math.max(MAP.latBottom, lat)));
     const r = Math.min(11, 3 + Math.sqrt(nodes));
-    for (const [radius, color] of [[r + 6, "#77d7bf33"], [r, "#77d7bf"]]) {
+    for (const [radius, color] of [[r + 6, "#ff304644"], [r, "#ff3046"]]) {
       ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
     }
   }
@@ -323,6 +330,19 @@ $("linkForm").onsubmit = async event => {
     notice("Check the new local tab for pairing status.");
   } catch { notice("Could not open a local tab. Check your desktop wallet.", true); }
 };
+function setTheme(theme) {
+  const light = theme === "light";
+  document.documentElement.dataset.theme = light ? "light" : "dark";
+  $("wordmark").src = light ? "qubiqoin-lockup-horizontal-light.svg" : "qubiqoin-lockup-horizontal-dark.svg";
+  $("theme").setAttribute("aria-label", light ? "Switch to dark theme" : "Switch to light theme");
+  $("theme").replaceChildren(icon(light ? "moon" : "sun"));
+  if (selected === "card" && watch) showCard($("save").disabled);
+}
+$("theme").onclick = () => {
+  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  setTheme(theme);
+  chrome.storage.local.set({ theme });
+};
 function setSound(on) {
   audio = on === true;
   sounds(audio);
@@ -336,9 +356,10 @@ const local = payments({ $, el, api, target, validName, mainnet, amount, format,
 const market = exchange({ $, el, api, announce, local, go });
 await Promise.all([document.fonts.load('700 24px "Space Grotesk"'), document.fonts.load('400 13px "JetBrains Mono"')]);
 await chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
-const saved = await chrome.storage.local.get(["watch", "audio", "vault", "pending"]);
+const saved = await chrome.storage.local.get(["watch", "audio", "vault", "pending", "theme"]);
 local.hydrate(saved);
 setSound(saved.audio);
+setTheme(saved.theme);
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.vault || changes.pending) local.changed(changes);
@@ -346,6 +367,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes.vault) market.changed();
   if (changes.marketPending) market.pending(changes.marketPending.newValue);
   if (changes.watch) updateWatch(changes.watch.newValue);
+  if (changes.theme) setTheme(changes.theme.newValue);
   if (changes.audio && changes.audio.newValue !== audio) setSound(changes.audio.newValue);
 });
 if (mainnet(saved.watch?.address)) updateWatch(saved.watch);

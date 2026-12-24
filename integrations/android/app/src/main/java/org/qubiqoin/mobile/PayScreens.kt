@@ -33,7 +33,7 @@ import java.time.format.DateTimeFormatter
 fun timeText(t:Long)=Instant.ofEpochSecond(t).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM d, yyyy · HH:mm z"))
 fun qr(data:String,size:Int=672,dark:Boolean=false):Bitmap {
     val matrix=MultiFormatWriter().encode(data,BarcodeFormat.QR_CODE,size,size,mapOf(EncodeHintType.MARGIN to 4))
-    val foreground=if(dark)NightBase.toArgb() else 0xff031b15.toInt()
+    val foreground=if(dark)NightBase.toArgb() else 0xff0b0b0d.toInt()
     val colors=IntArray(size*size) { if(matrix[it%size,it/size])foreground else -1 }
     return Bitmap.createBitmap(colors,size,size,Bitmap.Config.ARGB_8888)
 }
@@ -47,11 +47,11 @@ fun qr(data:String,size:Int=672,dark:Boolean=false):Bitmap {
 fun card(output:java.io.OutputStream,network:String,name:String,address:String,dark:Boolean){
     val bitmap=Bitmap.createBitmap(1200,700,Bitmap.Config.ARGB_8888)
     val canvas=Canvas(bitmap)
-    canvas.drawColor(if(dark)NightPanel.toArgb() else 0xff08271f.toInt())
-    val accent=if(dark)Mint.toArgb() else 0xff60e7ca.toInt()
+    canvas.drawColor(if(dark)NightPanel.toArgb() else 0xff0b0b0d.toInt())
+    val accent=SignalText.toArgb()
     val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     paint.color=accent;paint.typeface=Typeface.DEFAULT_BOLD;paint.textSize=32f
-    canvas.drawText("QUBIQOIN     /     Q-ID",58f,88f,paint)
+    canvas.drawText("QCoin     /     Q-ID",58f,88f,paint)
     paint.color=-1;paint.textSize=52f
     val title=name.ifBlank{"Receiving card"}
     while(paint.measureText(title)>610f)paint.textSize-=1f
@@ -85,7 +85,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String,d
         }
         val resolver=a.contentResolver
         val values=ContentValues().apply{
-            put(MediaStore.Images.Media.DISPLAY_NAME,"QUBIQOIN-"+a.network+"-"+now()+".png")
+            put(MediaStore.Images.Media.DISPLAY_NAME,"QCoin-"+a.network+"-"+now()+".png")
             put(MediaStore.Images.Media.MIME_TYPE,"image/png")
             put(MediaStore.Images.Media.IS_PENDING,1)
         }
@@ -165,8 +165,8 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String,d
     }else Panel{
         Head(a.walletName)
         Head("Check a receipt")
-        Hint("Compare a transaction ID or Q-Pay request with your synced wallet. A screenshot cannot prove payment. Only recent retained outputs can be matched here.")
-        Entry("Transaction ID or Q-Pay request",pasted,lines=2){pasted=it.take(601)}
+        Hint("Compare a transaction ID or payment request with your synced wallet. A screenshot cannot prove payment. Only recent retained outputs can be matched here.")
+        Entry("Transaction ID or payment request",pasted,lines=2){pasted=it.take(601)}
         Action("Check receipt"){
             val raw=pasted.trim()
             shown=null
@@ -204,7 +204,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String,d
         }
     }
     Head("Recent requests")
-    if(invoices.isEmpty())Hint("Create your first request in Q-Pay.")
+    if(invoices.isEmpty())Hint("Choose Request payment in the Pay tab to create an invoice.")
     for(inv in invoices.take(50)) Panel{
         MenuItem(coins(inv.amount)+" QBQ  ·  "+inv.label.ifBlank{inv.id.take(8)},inv.receipt(a.wallet)){
             shown=inv
@@ -225,7 +225,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String,d
                 val raw=scan.text.orEmpty()
                 if(raw.length<=600 && (raw.startsWith("qubiqoin:")||Regex("[dt]?qbq1[a-z0-9]{59}").matches(raw))){
                     a.scanned=raw;a.open("Send")
-                }else{a.open("Pay");a.notice="Scan a public QBQ address or Q-Pay request."}
+                }else{a.open("Pay");a.notice="Scan a public QBQ address or payment request."}
             }
             val observer=androidx.lifecycle.LifecycleEventObserver { _, event ->
                 when(event){
@@ -263,7 +263,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String,d
     val funded=FundingAddress(a)
     if(!split && request==null)Panel{
         Action("Scan QR",false){a.open("Scan")}
-        Entry("Paste a Q-Pay request",paste){paste=it.take(601)}
+        Entry("Paste a payment request",paste){paste=it.take(601)}
         if(paste.isNotBlank())Action("Read request",false){load(paste.trim())}
     }
     if(split)Panel{

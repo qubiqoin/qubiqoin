@@ -1,12 +1,12 @@
-# QUBIQOIN for Chrome
+# QCoin for Chrome
 
 Create a mainnet wallet, recover an existing Chrome backup, receive QBQ, sign payments, check recent history and share a Q-ID card. The Manifest V3 extension bundles the Rust wallet engine and all assets. A running desktop wallet is optional.
 
 ## Install and update
 
-1. Find `qubiqoin-chrome-1.2.9.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) for that version before extracting to a permanent folder.
+1. Find `qubiqoin-chrome-1.3.0.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) before extracting to a permanent folder. The SHA-256 for 1.3.0 is `5afe1d57d5bec7b940f8e95db4246a3fc19c72fd912cd2da87eb8f2b5187f3b7`.
 2. Open `chrome://extensions`. Enable **Developer mode** and choose **Load unpacked**. Select the extracted folder containing `manifest.json`.
-3. Pin QUBIQOIN. Open it and use the expand button for a full tab.
+3. Pin QCoin (previously QUBIQOIN in 1.2.9). Open it and use the expand button for a full tab.
 
 Updates are manual. Check your offline backup, verify the new ZIP, replace the contents of the same folder and click **Reload**. Removing the extension or clearing the profile can erase its encrypted key. An existing watch-only user can open the key icon to create a local wallet. Public addresses stay watch-only.
 
@@ -45,10 +45,11 @@ The [visual guide](https://qubiqoin.org/docs/visual-guides/chrome/) covers each 
 - **Watch an address** accepts a public `qbq1…` address or an active Q-ID ending in `.q`. Chrome checks address checksums locally and pins the original resolved address even if a Q-ID moves. Select **Open my wallet** to return.
 - **Link** accepts a one-time code from the Chrome screen of your own unlocked desktop wallet within 90 seconds. The separate loopback tab gets read-only access for 15 minutes. Lock the desktop wallet or revoke access to end the session. Never enter a code supplied by another person.
 - **Network** shows counts from a single observer and country flags. The sound button toggles local tones.
+- **Appearance** toggles the dark and light themes. **News** opens [the public site](https://qubiqoin.com/news/) in a separate tab.
 
-## Exchange
+## Exchanger
 
-**Exchange** opens the public QBQ/BTC market. The expand button opens a wider view. **Buy QBQ** shows sellers and **Sell QBQ** shows buyers. A request expresses interest without proving funds. It cannot set a verified price, reserve coins, start a swap or settle a trade. Never send coins directly based on a request.
+**Exchanger** opens the public QBQ/BTC market. The expand button opens a wider view. **Buy QBQ** shows sellers and **Sell QBQ** shows buyers. A request expresses interest without proving funds. It cannot set a verified price, reserve coins, start a swap or settle a trade. Never send coins directly based on a request.
 
 1. To **Publish**, enter the QBQ amount and total BTC. Review the exact amounts, rate, expiry and public market ID. Publishing reveals your terms and a stable, separate market ID derived locally from this wallet. The request expires after 24 hours. Older wallets need a password once to derive that ID.
 2. In **Quick Swap**, pick **QBQ** or **BTC** and enter what you want to pay or receive. Funded orders and open requests have separate totals. The planner favors an exact whole request, then the closest total within your amount using up to three requests. At equal totals it favors the best rate. A larger request is marked as above your amount. Check the maker ID and terms with **Review match** for each request separately. Chrome verifies the original announcement signature locally before signing a match. Publishing, matching and cancellation each require explicit review and the wallet password.
@@ -59,13 +60,13 @@ If a reply is lost, check the request ID. An explicit retry resends the identica
 
 ## Data and permissions
 
-Chrome stores the encrypted wallet, public address, optional Q-ID, audio preference and pending payment details in local extension storage. The pairing code is cleared on submission and never saved there. The extension does not request access to other websites, tabs or browsing history. No content scripts, analytics or remote executable code are used.
+Chrome stores the encrypted wallet, public address, optional Q-ID, sound and theme preferences and pending payment details in local extension storage. The pairing code is cleared on submission and never saved there. The extension does not request access to other websites, tabs or browsing history. No content scripts, analytics or remote executable code are used.
 
 The only host permission is `https://api.qubiqoin.com/*`. The public node sees your IP address, lookups and any signed transactions you submit. While the balance or receiving card is visible, Chrome refreshes the address about five seconds after the previous reply. The pending payment view checks the transaction ID at the same interval. Other network indicators refresh every 60 seconds. Chrome relies on this node for balances, Q-ID resolution, funding outputs, fees and confirmation status. Local signature verification cannot replace independent chain validation. Use a full node for that.
 
 The extension posts JSON to `/v1/tx` for payments and `/v1/market` for signed market announcements, with an extension origin and `X-QBQ-Wallet: chrome-v1`. The 600 KiB payment limit accommodates eight inputs. These public headers are request filters. The node enforces rate limits and validates transactions. See [API specification](../../docs/spec/api.md).
 
-While Exchange is visible, Chrome requests the public feed every 15 seconds. A failed refresh or feed older than 90 seconds disables signing. The service sees your IP, requests for public proofs and signed announcements. Chrome stores the public market ID with the encrypted wallet and saves any unresolved signed announcement locally.
+While Exchanger is visible, Chrome requests the public feed every 15 seconds. A failed refresh or feed older than 90 seconds disables signing. The service sees your IP, requests for public proofs and signed announcements. Chrome stores the public market ID with the encrypted wallet and saves any unresolved signed announcement locally.
 
 ## Build and test
 
@@ -83,9 +84,9 @@ cargo build --locked --release -p qubiqoin-market
 python integrations/chrome/test_market.py
 ```
 
-The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.2.9.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
+The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.3.0.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
 
-The Exchange test launches the local market binary on loopback with disposable storage and two fresh Chrome profiles. It checks signature verification, retry after a lost reply, exact matching and cancellation. Set `QBQ_MARKET_BIN` to override the binary location. The separate `test_market.py --capture` mode takes read-only screenshots of the empty public book with no wallet loaded.
+The Exchanger test launches the local market binary on loopback with disposable storage and two fresh Chrome profiles. It checks signature verification, retry after a lost reply, exact matching and cancellation. Set `QBQ_MARKET_BIN` to override the binary location. The separate `test_market.py --capture` mode takes read-only screenshots of the empty public book with no wallet loaded.
 
 The default test loads the ZIP into a temporary Chrome profile. It checks signed output values for all three rates, rejects a changed queue before relay and simulates a lost submission reply. It also tests backup, restore, wrong passwords, moved names, confirmation, offline mode, QR card export, sound, country rendering and pairing navigation. It never submits test transactions to a public node.
 

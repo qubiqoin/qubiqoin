@@ -86,6 +86,7 @@ class WalletDeviceTest {
         val wasDark=a.dark
         compose.onNodeWithContentDescription(if(wasDark)"Switch to light theme" else "Switch to dark theme").performClick()
         compose.waitUntil(5000){a.dark!=wasDark}
+        sample("home-alt")
         compose.onNodeWithContentDescription(if(!wasDark)"Switch to light theme" else "Switch to dark theme").performClick()
         compose.waitUntil(5000){a.dark==wasDark}
         open("Q-Split")
@@ -99,7 +100,9 @@ class WalletDeviceTest {
         compose.onNodeWithText("Standard").assertIsDisplayed()
         compose.onNodeWithText("Compatible").assertIsDisplayed()
         sample("fees")
-        if(useMainnet){
+        // The globe always displays public Mainnet observations, even with a disposable devnet wallet.
+        val publicGlobe=androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("publicGlobe")=="true"
+        if(useMainnet || publicGlobe){
             open("Network")
             compose.waitUntil(32000){compose.onAllNodesWithText("LIVE").fetchSemanticsNodes().isNotEmpty()}
             sample("network")
@@ -109,10 +112,13 @@ class WalletDeviceTest {
         open("More")
         compose.onNodeWithText("Bitcoin",substring=true).assertDoesNotExist()
         compose.onNodeWithText("Exchange",substring=true).assertDoesNotExist()
+        compose.onNodeWithText("Talks").assertDoesNotExist()
+        compose.onNodeWithText("Notifications").assertExists()
+        compose.onNodeWithText("News").assertExists()
         sample("more")
         open("Q-Pay")
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("0.01000001")
-        compose.onAllNodes(hasSetTextAction())[1].performTextInput("Private devnet test")
+        compose.onAllNodes(hasSetTextAction())[1].performTextInput("Sample invoice")
         compose.onNodeWithText("Create request").performScrollTo().performClick()
         waitFor{a.wallet.has("invoiceAddress") || a.notice.isNotEmpty()}
         check(a.wallet.has("invoiceAddress"))

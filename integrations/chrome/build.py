@@ -51,7 +51,8 @@ def build():
                                "jetbrains-mono-400.woff2", "JetBrainsMono-OFL.txt",
                                "space-grotesk-700.woff2", "SpaceGrotesk-OFL.txt")),
         *(ICONS / f for f in ("favicon-16.png", "favicon-32.png", "favicon-48.png", "icon-128.png", "icon-192.png")),
-        *(ROOT / "design/assets/brand" / f for f in ("qubiqoin-mark-on-dark.svg", "qubiqoin-lockup-horizontal-dark.svg")),
+        *(ROOT / "design/assets/brand" / f for f in ("qubiqoin-mark-on-dark.svg", "qubiqoin-lockup-horizontal-dark.svg",
+                                                       "qubiqoin-lockup-horizontal-light.svg")),
         ROOT / "apps/qubiqoin-wallet/ui/audio.js",
         ROOT / "LICENSE-MIT", ROOT / "LICENSE-APACHE", ROOT / "NOTICE", ROOT / "docs/third-party-licenses.md",
     ]

@@ -1,24 +1,34 @@
-# QUBIQOIN Mobile 1.2.9 for Android
+# QCoin for Android
 
-This QBQ light wallet signs payments on your phone. It opens on mainnet and requires no online account. You can keep several wallets on one device, choose a receiving address for each and decide which address funds a payment and its fee. The four tabs are **Wallet**, **Pay**, **Network** and **More**. See [Android privacy](https://qubiqoin.org/privacy/#android) for permissions, network requests and storage.
+This QBQ light wallet signs payments on your phone. It opens on mainnet and requires no online account. You can keep several wallets on one device, choose a receiving address for each and decide which address funds a payment and its fee. The four tabs are **Wallet**, **Pay**, **Network** and **More**. The wallet name changed from QUBIQOIN in 1.2.9 to QCoin in 1.3.0. The ticker remains QBQ. See [Android privacy](https://qubiqoin.org/privacy/#android) for permissions, network requests and storage.
 
-[Download the Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.9/QUBIQOIN-1.2.9-android.apk) · [Verify and upgrade](#verify-and-upgrade) · [Release notes](../../docs/releases/1.2.9.md)
+[Download the Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.0/QUBIQOIN-1.3.0-android.apk) · [Verify and upgrade](#verify-and-upgrade) · [Release notes](../../docs/releases/1.3.0.md)
 
 The app runs on Android 9 or newer (API 28+) on `arm64-v8a` and `x86_64`. Kotlin and Jetpack Compose call the [native Rust engine](engine/src/lib.rs) through [NativeWallet.kt](app/src/main/java/org/qubiqoin/mobile/NativeWallet.kt). The software has no independent audit. Never use a real recovery phrase in an emulator or test harness.
+
+## Wallet gallery
+
+The home screens show test coins earned on an isolated Devnet. The other wallet examples use an empty test account. The globe displays public Mainnet observations even while the wallet uses Devnet.
 
 | Wallet | My addresses | Wallets | Send from |
 | --- | --- | --- | --- |
 | ![Wallet balance and the active wallet](screenshots/android-home.png) | ![Receiving, invoice and change address filters](screenshots/android-addresses.png) | ![Choose or add a wallet](screenshots/android-wallets.png) | ![Choose the address that will fund a payment](screenshots/android-source.png) |
 
+| Light theme | Payments | Network | More |
+| --- | --- | --- | --- |
+| ![Light wallet theme](screenshots/android-home-alt.png) | ![Scan, request, split or verify a payment](screenshots/android-payments.png) | ![Public node observations by country](screenshots/android-network.png) | ![Wallet settings and the external News link](screenshots/android-more.png) |
+
+[Address labels](screenshots/android-label.png) · [Receive](screenshots/android-receive.png) · [QR requests](screenshots/android-invoice.png) · [Split payment](screenshots/android-batch.png) · [Fee choices](screenshots/android-fees.png)
+
 ## Add and switch wallets
 
-1. Tap **Switch** beside the wallet name, or open **More → Wallets**. Choose a wallet to use it. **Active** identifies the wallet whose balance and history you are viewing.
+1. Tap the active wallet name on **Wallet**, or open **More → Wallets**. Choose a wallet to use it. **Active** identifies the wallet whose balance and history you are viewing.
 2. To add another, enter a unique local name and tap **Add wallet**. Choose **Create wallet** for new keys or **Restore wallet** for an existing backup. Check the network before restoring. Use **Rename current wallet** to change only the display name.
-3. Back up each new wallet's 24 recovery tokens separately, in order, including the two-digit suffixes. Keep each phrase offline and record which wallet and network it belongs to. On this phone, the app checks for an existing copy of a wallet before restoring it on the same network. Use **Switch** to open an existing wallet. Finish any incomplete backup from an earlier release first. Copies on other devices still share the same keys and may generate the same invoice addresses. A new receiving address within a wallet uses that wallet's existing backup.
+3. Back up each new wallet's 24 recovery tokens separately, in order, including the two-digit suffixes. Keep each phrase offline and record which wallet and network it belongs to. On this phone, the app checks for an existing copy of a wallet before restoring it on the same network. Choose **More → Wallets** to reopen an existing wallet. Finish any incomplete backup from an earlier release first. Copies on other devices still share the same keys and may generate the same invoice addresses. A new receiving address within a wallet uses that wallet's existing backup.
 
 By default, switching locks the wallet you leave. Turn on **Keep wallets unlocked** in **Wallets** to move between up to four unlocked wallets during the current foreground session. Each wallet must first be unlocked individually. **Only the active wallet syncs and checks incoming payments.** Switch back and let it sync before relying on a balance. Each payment still needs its own approval.
 
-Use **Lock all** in the top bar or **Lock all wallets** on the wallet list before handing over the phone. Moving the app into the background locks every wallet and clears the option. Switching discards the previous payment review and cached pending-payment checks. It cannot cancel a transaction already sent to a node.
+Use **Lock** for one open wallet or **Lock all** for multiple open wallets before handing over the phone. Moving the app into the background locks every wallet and clears the option. Switching discards the previous payment review and cached pending-payment checks. It cannot cancel a transaction already sent to a node.
 
 ## My addresses
 
@@ -28,11 +38,11 @@ Open **Wallet → My addresses** or **More → My addresses**. Search by address
 - **Choose an existing address.** Open a receiving address and tap **Use for receiving**. Tap **Show receiving QR** on the current default. Check the active wallet, network and full address before sharing a QR code or copying the address.
 - **Label an address.** Open its details, enter an **Address label** and tap **Save label**. Save a blank label to remove it. Labels stay on this phone. Keep secrets out of names and labels.
 
-**Q-Pay** creates a dedicated address for each invoice. The wallet also uses separate **Change** addresses for funds returned after a payment. Neither kind can become the default for ordinary deposits. Both can fund payments once their funds are available. An amount shown as available already includes the eligible portion of pending change.
+**Request payment** creates a dedicated address for each invoice. The wallet also uses separate **Change** addresses for funds returned after a payment. Neither kind can become the default for ordinary deposits. Both can fund payments once their funds are available. An amount shown as available already includes the eligible portion of pending change.
 
 ## Choose which address pays
 
-In **Send** or **Q-Split**, check the active wallet under **Send from**. You can also open a funded entry in **My addresses** and tap **Pay from here**.
+In **Send** or **Split payment**, check the active wallet under **Send from**. You can also open a funded entry in **My addresses** and tap **Pay from here**.
 
 | Source | How the wallet funds a payment |
 | --- | --- |
@@ -41,13 +51,17 @@ In **Send** or **Q-Split**, check the active wallet under **Send from**. You can
 
 For example, an address holding exactly 1 QBQ cannot fund a 1 QBQ payment plus a fee. Funds at a second address stay untouched when the first address is selected. On the review screen, **Paying from** shows the addresses of the actual inputs. Check those addresses as well as the recipients. The engine checks the exact inputs again before signing and submission. It selects coins locally without sending an address list to the node. A broadcast transaction makes the inputs and outputs public.
 
+## Payment tools and news
+
+In **Pay**, choose **Request payment** (Q-Pay), **Split payment** (Q-Split) or **Verify receipt** (Q-Verify). In **More**, choose **Notifications** for alerts or **News** to open the public site in your browser.
+
 ## Payments and History
 
 Choose **Economy**, **Standard** or **Compatible** and check the exact fee and total. A 37,244-byte payment of 0.0004 QBQ with an ordinary input and change costs 38, 373 or 37,244 qubits respectively. The wallet checks the rate before signing and again before submission. A rate change that makes the payment ineligible requires another review. Economy and Standard require upgraded nodes and miners. They stop if the wallet cannot return a small remainder at the chosen rate.
 
 Compatible uses the original rate. If you spend unconfirmed change, older nodes must also know its parent. The wallet can reuse its own verified pending change up to the eight-transaction chain limit. If a parent is missing or a quote changes, check the payment before trying again. The recipient must still wait for confirmation. [Fee examples and limits](../../docs/q-express.md).
 
-Use **Q-Split** to enter up to 16 recipients individually or turn on **Paste a batch** for up to 1,000 distinct recipients, one `address, amount` per line. Use at most 32 Q-ID names. Review each page before approving the single public transaction. Never paste a recovery phrase. In **History**, copy an ID or a mainnet link, or open the explorer in your browser. Copying uses the device clipboard. Opening the explorer sends the lookup to qubiqoin.com.
+Use **Split payment** to enter up to 16 recipients individually or turn on **Paste a batch** for up to 1,000 distinct recipients, one `address, amount` per line. Use at most 32 Q-ID names. Review each page before approving the single public transaction. Never paste a recovery phrase. In **History**, copy an ID or a mainnet link, or open the explorer in your browser. Copying uses the device clipboard. Opening the explorer sends the lookup to qubiqoin.com.
 
 **Incoming** appears on the Wallet tab while a transfer is waiting for confirmation. The active wallet checks more frequently on Wallet, My addresses, Receive, History, Q-Pay and Q-Verify. The panel clears when a payment confirms or the node stops reporting it. A disappearing entry alone does not prove payment. Check **History** for confirmation in a block.
 
@@ -55,21 +69,21 @@ The theme control is in the top right. Dark mode uses charcoal panels with mint 
 
 ## Verify and upgrade
 
-The stable [release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.9) provides the [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.9/QUBIQOIN-1.2.9-android.apk) and [SHA256SUMS](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.9/SHA256SUMS). The desktop update signature covers separate files.
+The stable [release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.3.0) provides the [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.0/QUBIQOIN-1.3.0-android.apk) and [SHA256SUMS](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.0/SHA256SUMS). The desktop update signature covers separate files.
 
 | Identifier | Expected value |
 | --- | --- |
 | Package | `org.qubiqoin.mobile` |
-| Version | `1.2.9` (version code `6`) |
-| APK SHA-256 | `1fd92833eb838ddaf00aa38262f63a2e7aca4b00e5af00f548cf61c7369f6b51` |
+| Version | `1.3.0` (version code `7`) |
+| APK SHA-256 | `cd87bed079e5072bc5d20b5cd4b3a29e31c2867ec615ca9d690e7c628876cc35` |
 | Signing certificate SHA-256 | `0e86279ac55c8b7806df83460cddf1bbc52c9827d6c7888ffeaaa1cc1ce96029` |
 
 Before installing, compare the complete APK digest with the checksum file and the table above. Verify the signing certificate with the Android SDK build tools. Stop if verification fails or either value is missing, incomplete or different.
 
 ```powershell
-Get-FileHash .\QUBIQOIN-1.2.9-android.apk -Algorithm SHA256
+Get-FileHash .\QUBIQOIN-1.3.0-android.apk -Algorithm SHA256
 Get-Content .\SHA256SUMS
-& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs .\QUBIQOIN-1.2.9-android.apk
+& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs .\QUBIQOIN-1.3.0-android.apk
 ```
 
 **Updating an existing phone.** Check your offline backup first. Install the verified APK over the previous standalone release and choose **Update**. Keep the app installed and its storage intact. The existing wallet appears as **Main wallet** with its original network, settings and biometric enrollment. Unlock and sync it before paying. If Android refuses the update or the app reports a missing file, preserve the existing installation and check the package and signing identity before proceeding.

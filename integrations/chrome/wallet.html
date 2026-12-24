@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>QUBIQOIN Wallet</title>
+  <title>QCoin Wallet</title>
   <link rel="stylesheet" href="wallet.css">
   <link rel="stylesheet" href="exchange.css">
   <link rel="icon" href="favicon-32.png">
@@ -13,8 +13,10 @@
 <body>
   <div class="shell" inert>
     <header>
-      <img src="qubiqoin-lockup-horizontal-dark.svg" alt="QUBIQOIN" width="134" height="29">
+      <img id="wordmark" src="qubiqoin-lockup-horizontal-dark.svg" alt="QCoin" width="92" height="26">
       <span class="net" id="state">Mainnet</span>
+      <a id="news" href="https://qubiqoin.com/news/" data-icon="news" title="News on qubiqoin.com" aria-label="Open News in a new tab" target="_blank" rel="noreferrer"></a>
+      <button id="theme" data-icon="sun" aria-label="Switch to light theme"></button>
       <button id="safe" data-icon="key" aria-label="Wallet security" data-page="security"></button>
       <button id="sound" data-icon="mute" data-mute aria-label="Enable sound" aria-pressed="false"></button>
       <button id="expand" data-icon="expand" aria-label="Open in a tab"></button>
@@ -23,9 +25,9 @@
       <section id="home">
         <div id="start">
           <div class="hero welcome">
-            <p class="eyebrow">Post-quantum · QBQ</p>
-            <h1>Your QBQ wallet</h1>
-            <p>Keep your keys in Chrome. Receive QBQ and sign with both post-quantum signatures.</p>
+            <p class="eyebrow">QUBIQOIN · QBQ</p>
+            <h1>Your keys, in Chrome</h1>
+            <p>Sign payments on this device with two post-quantum signatures.</p>
           </div>
           <div class="row buttons setup" id="onboard">
             <button class="primary" data-page="create" data-icon="key">Create wallet</button>
@@ -35,7 +37,7 @@
           <form id="watch">
             <label for="entry">Watch a public address or Q-ID</label>
             <input id="entry" maxlength="65" required placeholder="qbq1… or alex.q" autocomplete="off" autocapitalize="none" spellcheck="false">
-            <p class="hint">Saved in this browser. The public QBQ API sees the address or name you look up. Never enter recovery words.</p>
+            <p class="hint">Saved locally. The public API sees your address or name. Never enter recovery words.</p>
             <button class="secondary" data-icon="eye">Watch address</button>
           </form>
           <button class="text" data-page="link">Link desktop wallet ↗</button>
@@ -195,7 +197,7 @@
       </section>
       <section hidden id="exchange">
         <div class="row">
-          <h1>Exchange</h1>
+          <h1>Exchanger</h1>
           <div class="row"><span id="marketStatus" role="status">Checking…</span>
             <button id="marketRefresh" type="button" data-icon="refresh" aria-label="Refresh market"></button></div>
         </div>
@@ -207,7 +209,7 @@
         <p class="mx-boundary">Public requests only. No settlement, payment or deposit.</p>
         <div id="marketNotice" role="status" hidden></div>
         <div id="marketPending" hidden></div>
-        <div class="mx-tabs" role="group" aria-label="Exchange views">
+        <div class="mx-tabs" role="group" aria-label="Exchanger views">
           <button data-market="book" aria-pressed="true">Market</button>
           <button data-market="publish">Publish</button>
           <button data-market="mine">My activity</button>
@@ -287,7 +289,7 @@
       <section hidden id="link">
         <p class="eyebrow">Local connection</p><h1>Link desktop wallet</h1>
         <ol>
-          <li>Unlock QUBIQOIN on this computer.</li>
+          <li>Unlock QCoin on this computer.</li>
           <li>Open Chrome in the desktop wallet and generate a one-time code.</li>
           <li>Paste it here within 90 seconds.</li>
         </ol>
@@ -304,7 +306,7 @@
     <nav aria-label="Wallet">
       <button data-tab="home" data-icon="home" aria-current="page">Wallet</button>
       <button data-tab="card" data-icon="card">Q-ID</button>
-      <button data-tab="exchange" data-icon="swap">Exchange</button>
+      <button data-tab="exchange" data-icon="swap">Exchanger</button>
       <button data-tab="network" data-icon="world">Network</button>
       <button data-tab="link" data-icon="link">Link</button>
     </nav>

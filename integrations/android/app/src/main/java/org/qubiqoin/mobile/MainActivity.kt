@@ -338,7 +338,7 @@ class MainActivity : ComponentActivity() {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { notice="No browser available." }
     }
     fun copyPublic(value:String){
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("QUBIQOIN",value))
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("QCoin",value))
         notice="Copied to clipboard."
     }
     fun notifyEvent(title:String){
@@ -348,7 +348,7 @@ class MainActivity : ComponentActivity() {
         val channel="wallet-status"
         nm.createNotificationChannel(NotificationChannel(channel,"Wallet updates",NotificationManager.IMPORTANCE_DEFAULT))
         val notification=Notification.Builder(this,channel).setSmallIcon(R.drawable.qbq_notice)
-            .setContentTitle("QUBIQOIN").setContentText(title).setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setContentTitle("QCoin").setContentText(title).setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE))
             .setTimeoutAfter(if(title in paymentNotices)15_000L else 0L)
             .setAutoCancel(true).build()

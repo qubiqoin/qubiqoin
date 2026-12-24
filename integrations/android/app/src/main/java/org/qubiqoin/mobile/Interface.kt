@@ -24,36 +24,42 @@ import java.util.Locale
 import kotlin.math.*
 import org.json.JSONObject
 
-val Mint=Color(0xff68eed0)
-val Ink=Color(0xff071914)
-val Gold=Color(0xffffcc80)
-val NightBase=Color(0xff111215)
-val NightPanel=Color(0xff1b1c20)
-val NightRaised=Color(0xff232429)
-val NightBorder=Color(0xff36383e)
-val NightText=Color(0xfff3f4f6)
-val NightMuted=Color(0xffa6a9b1)
+// The brighter tint stays legible for small text on dark surfaces.
+val Signal=Color(0xffff3046)
+val SignalText=Color(0xffff7180)
+val SignalButton=Color(0xffd90927)
+val Ink=Color(0xff18181a)
+val Gold=Color(0xffffcd83)
+val NightBase=Color(0xff0b0b0d)
+val NightPanel=Color(0xff161618)
+val NightRaised=Color(0xff212124)
+val NightBorder=Color(0xff303034)
+val NightText=Color(0xfffafafa)
+val NightMuted=Color(0xffb2b2ba)
 val Night @Composable get()=MaterialTheme.colorScheme.background==NightBase
 val Accent @Composable get()=MaterialTheme.colorScheme.primary
 val Muted @Composable get()=MaterialTheme.colorScheme.onSurfaceVariant
 val On @Composable get()=MaterialTheme.colorScheme.onSurface
 val Border @Composable get()=MaterialTheme.colorScheme.outlineVariant
 val display=FontWeight.Bold
-val round=RoundedCornerShape(20.dp)
+val round=RoundedCornerShape(16.dp)
 
 @Composable fun Mobile(a:MainActivity){
     val colors=if(a.dark) darkColorScheme(
-        primary=Mint,onPrimary=NightBase,primaryContainer=NightRaised,onPrimaryContainer=Mint,
-        secondary=Mint,onSecondary=NightBase,secondaryContainer=NightRaised,onSecondaryContainer=Mint,
-        tertiary=Mint,onTertiary=NightBase,tertiaryContainer=NightRaised,onTertiaryContainer=NightText,
+        primary=SignalText,onPrimary=NightBase,primaryContainer=Color(0xff401a21),onPrimaryContainer=NightText,
+        secondary=SignalText,onSecondary=NightBase,secondaryContainer=Color(0xff32171d),onSecondaryContainer=NightText,
+        tertiary=Gold,onTertiary=NightBase,tertiaryContainer=NightRaised,onTertiaryContainer=NightText,
         background=NightBase,onBackground=NightText,surface=NightPanel,onSurface=NightText,
         surfaceVariant=NightRaised,onSurfaceVariant=NightMuted,surfaceTint=NightPanel,
         surfaceContainerLowest=NightBase,surfaceContainerLow=NightPanel,surfaceContainer=NightPanel,
         surfaceContainerHigh=NightRaised,surfaceContainerHighest=NightBorder,
-        surfaceBright=NightRaised,surfaceDim=NightBase,outline=Color(0xff757881),outlineVariant=NightBorder)
-    else lightColorScheme(primary=Color(0xff006952),onPrimary=Color.White,background=Color(0xfff0f7f4),surface=Color.White,
-        onSurface=Ink,onBackground=Ink,onSurfaceVariant=Color(0xff49625b),outline=Color(0xff83a8a0),
-        outlineVariant=Color(0xffcfe2db),secondaryContainer=Color(0xffcef6ec),tertiary=Color(0xff8b4d07))
+        surfaceBright=NightRaised,surfaceDim=NightBase,outline=Color(0xff85858d),outlineVariant=NightBorder)
+    else lightColorScheme(
+        primary=Color(0xffbc0922),onPrimary=Color.White,primaryContainer=Color(0xffffe6e9),onPrimaryContainer=Ink,
+        secondary=Color(0xffb20d22),onSecondary=Color.White,secondaryContainer=Color(0xffffeaed),onSecondaryContainer=Ink,
+        background=Color(0xfff5f5f6),surface=Color.White,surfaceTint=Color.White,
+        surfaceVariant=Color(0xffefeff1),onSurface=Ink,onBackground=Ink,onSurfaceVariant=Color(0xff595960),
+        outline=Color(0xff82828b),outlineVariant=Color(0xffdfdfe3),tertiary=Color(0xff8b4d07))
     MaterialTheme(colorScheme=colors) {
         val page=a.page
         val tabs=listOf("Wallet","Pay","Network","More")
@@ -98,9 +104,10 @@ val round=RoundedCornerShape(20.dp)
             Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
                 if(page !in tabs) Action("Back",false){a.open("Wallet")}
                 else {
-                    Image(painterResource(R.drawable.qbq),null,Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)))
+                    Image(painterResource(R.drawable.qcoin_mark),null,Modifier.size(34.dp)
+                        .background(NightBase,RoundedCornerShape(10.dp)).padding(if(Night)2.dp else 5.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("QUBIQOIN",fontSize=18.sp,fontWeight=FontWeight.Black,letterSpacing=(-0.6).sp,color=On)
+                    Text("QCoin",fontSize=23.sp,fontWeight=FontWeight.Black,letterSpacing=(-0.6).sp,color=On)
                 }
                 Spacer(Modifier.weight(1f))
                 if(a.wallet.optBoolean("unlocked") || a.unlockedIds.isNotEmpty()){
@@ -120,8 +127,8 @@ val round=RoundedCornerShape(20.dp)
             Box(Modifier.weight(1f).widthIn(max=680.dp).align(Alignment.CenterHorizontally).fillMaxWidth()){
                 key(page,a.ready,a.wallet.optBoolean("unlocked"),a.sessionId){
                     val scroll=rememberScrollState()
-                    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp,10.dp,18.dp,30.dp),
-                        verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp,6.dp,16.dp,24.dp),
+                        verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         when {
                             a.profileError->Panel{
                                 Head("Wallet storage unavailable")
@@ -133,7 +140,7 @@ val round=RoundedCornerShape(20.dp)
                             !a.wallet.optBoolean("unlocked")->Welcome(a)
                             !a.ready->Backup(a)
                             else->{
-                                if(page!="Wallet" && page!="Network") Title(page)
+                                if(page !in listOf("Wallet","Pay","Network"))Title(screenName(page))
                                 when(page) {
                                     "Wallet"->Home(a)
                                     "Pay"->PayHub(a)
@@ -204,9 +211,12 @@ val round=RoundedCornerShape(20.dp)
 @Composable fun Action(text:String,primary:Boolean=true,enabled:Boolean=true,click:()->Unit){
     val a=LocalActivity.current as MainActivity
     val shape=RoundedCornerShape(14.dp)
-    if(primary)Button(onClick=click,enabled=enabled&&a.busy.isEmpty(),shape=shape,modifier=Modifier.fillMaxWidth().heightIn(min=49.dp)){
+    if(primary)Button(onClick=click,enabled=enabled&&a.busy.isEmpty(),shape=shape,
+        colors=ButtonDefaults.buttonColors(containerColor=SignalButton,contentColor=Color.White),
+        modifier=Modifier.fillMaxWidth().heightIn(min=49.dp)){
         Text(text,fontWeight=display,fontSize=15.sp)
-    }else OutlinedButton(onClick=click,enabled=enabled&&a.busy.isEmpty(),shape=shape,border=BorderStroke(1.dp,Border)){
+    }else OutlinedButton(onClick=click,enabled=enabled&&a.busy.isEmpty(),shape=shape,border=BorderStroke(1.dp,Border),
+        colors=ButtonDefaults.outlinedButtonColors(contentColor=On)){
         Text(text,fontWeight=FontWeight.SemiBold)
     }
 }
@@ -217,39 +227,50 @@ val round=RoundedCornerShape(20.dp)
         textStyle=LocalTextStyle.current.copy(color=On,fontSize=15.sp),
         keyboardOptions=KeyboardOptions(autoCorrectEnabled=false,keyboardType=when{secret->KeyboardType.Password;decimal->KeyboardType.Decimal;else->KeyboardType.Text}))
 }
+private fun screenName(page:String)=when(page){
+    "Q-Pay" -> "Request payment"
+    "Q-Split" -> "Split payment"
+    "Q-Verify" -> "Verify receipt"
+    "Q-Alert" -> "Notifications"
+    else -> page
+}
+
 @Composable fun MenuItem(title:String,sub:String,action:()->Unit){
     val a=LocalActivity.current as MainActivity
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled=a.busy.isEmpty(),onClick=action).padding(vertical=7.dp),
         verticalAlignment=Alignment.CenterVertically){
         MenuMark(title)
-        Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.Bold,color=On,fontSize=16.sp);Hint(sub)}
-        Text("›",color=Accent,fontSize=25.sp,modifier=Modifier.padding(start=8.dp))
+        Column(Modifier.weight(1f)){
+            Text(screenName(title),fontWeight=FontWeight.SemiBold,color=On,fontSize=16.sp)
+            if(sub.isNotBlank())Text(sub,color=Muted,fontSize=13.sp,lineHeight=18.sp)
+        }
+        Text("›",color=Muted,fontSize=25.sp,modifier=Modifier.padding(start=8.dp))
     }
 }
 @Composable fun Hero(top:String,big:String,foot:String){
-    val dark=Night
-    val stops=if(dark)listOf(NightRaised,NightPanel,NightBase) else
-        listOf(Color(0xff104f40),Color(0xff083629),Color(0xff0d261e))
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-        .background(Brush.linearGradient(stops)).border(1.dp,if(dark)NightBorder else Color(0xff27634e),RoundedCornerShape(24.dp))){
+    val shape=RoundedCornerShape(20.dp)
+    val stops=listOf(NightPanel,Color(0xff1b171a),Color(0xff3c101b))
+    Box(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(stops)).border(1.dp,Color(0xff46232b),shape)){
         Canvas(Modifier.matchParentSize()){
-            val center=Offset(size.width*.94f,size.height*.41f)
-            for(i in 0..20) {
-                val radius=size.width*(.08f+i*.014f)
-                val wave=Path()
-                for(j in 0..160){
-                    val angle=j*2*PI/160
-                    val x=center.x+(radius*cos(angle)).toFloat()
-                    val y=center.y+(radius*sin(angle)*.71+radius*.19*cos(3*angle+i*.11)).toFloat()
-                    if(j==0)wave.moveTo(x,y)else wave.lineTo(x,y)
+            // Angular nested contours leave the amounts and labels unobstructed.
+            val origin=Offset(size.width*1.04f,size.height*.32f)
+            for(i in 0..19){
+                val r=size.width*(.08f+i*.015f)
+                val facet=Path()
+                for(j in 0..6){
+                    val theta=PI*(j/3.0+.085+i*.005)
+                    val x=origin.x+r*cos(theta).toFloat()
+                    val y=origin.y+r*sin(theta).toFloat()
+                    if(j==0)facet.moveTo(x,y)else facet.lineTo(x,y)
                 }
-                drawPath(wave,Mint.copy(alpha=.27f-i*.009f),style=Stroke(1.dp.toPx()))
+                drawPath(facet,Signal.copy(alpha=.56f-i*.027f),style=Stroke(1.dp.toPx()))
             }
         }
-        Column(Modifier.padding(22.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-            Text(top,color=Mint,letterSpacing=1.2.sp,fontWeight=display,fontSize=11.sp)
-            Text(big,color=if(dark)NightText else Color.White,fontSize=if(big.length>16)25.sp else 32.sp,lineHeight=37.sp,fontWeight=display,letterSpacing=(-1).sp)
-            Text(foot,color=if(dark)NightMuted else Color(0xffc5e6da),fontSize=14.sp,lineHeight=20.sp)
+        Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+            Text(top,color=SignalText,letterSpacing=1.sp,fontWeight=display,fontSize=11.sp)
+            Text(big,color=NightText,fontSize=when{big.length>18->24.sp;big.length>13->30.sp;else->36.sp},
+                lineHeight=39.sp,fontWeight=display,letterSpacing=(-1).sp)
+            Text(foot,color=Color(0xffd1cbd0),fontSize=13.sp,lineHeight=19.sp)
         }
     }
 }

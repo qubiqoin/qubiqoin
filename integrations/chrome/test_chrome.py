@@ -416,7 +416,7 @@ def run(live, desktop):
                 ctx.route(API + "**", lambda r: r.continue_() if r.request.method == "GET" else r.abort())
             page.goto(endpoint)
             expect(page.locator("#state")).to_have_class("net live", timeout=15000)
-            expect(page.locator(".shell")).to_have_css("background-color", "rgb(17, 18, 21)")
+            expect(page.locator(".shell")).to_have_css("background-color", "rgb(11, 11, 13)")
             page.screenshot(path=OUT / "chrome-start.png")
             page.locator("#entry").fill(PUBLIC[:-1] + "z")
             page.locator("#watch button").click()
@@ -429,6 +429,17 @@ def run(live, desktop):
                 expect(page.locator("#balance")).to_have_text("1.23456789 QBQ")
                 expect(page.locator("#alias")).to_contain_text("alex.q")
             page.screenshot(path=OUT / "chrome-wallet.png")
+            expect(page.locator("#news")).to_have_attribute("href", "https://qubiqoin.com/news/")
+            expect(page.locator("[data-tab=exchange]")).to_have_text("Exchanger")
+            expect(page.get_by_text("Talks", exact=True)).to_have_count(0)
+            for theme in ("light", "dark"):
+                page.locator("#theme").click()
+                page.mouse.move(0, 0)
+                expect(page.locator("html")).to_have_attribute("data-theme", theme)
+                page.evaluate("async () => document.querySelector('#wordmark').decode()")
+                assert page.evaluate("document.querySelector('header').scrollWidth <= document.querySelector('header').clientWidth")
+                if theme == "light":
+                    page.screenshot(path=OUT / "chrome-light.png")
             page.locator("#privacy").click()
             expect(page.locator("#balance")).to_contain_text("••••")
             page.locator("#privacy").click()
@@ -436,7 +447,7 @@ def run(live, desktop):
             expect(page.locator("#address")).to_have_text(PUBLIC)
             assert page.locator("#art").evaluate(
                 "node => Array.from(node.getContext('2d').getImageData(2, 2, 1, 1).data.slice(0,3))"
-            ) == [17, 18, 21]
+            ) == [11, 11, 13]
             page.screenshot(path=OUT / "chrome-card.png")
             with page.expect_download() as pending:
                 page.locator("#save").click()
