@@ -257,14 +257,14 @@ function mount(slot) {
   const palette = () => {
     const onInk = slot.hasAttribute("data-on-ink");
     const dark = onInk || document.documentElement.getAttribute("data-theme") === "dark";
-    const accent = onInk ? [0.36, 0.91, 0.84] : token("--accent", [0, 0.43, 0.38]);
+    const accent = onInk ? [1, 0.19, 0.275] : token("--accent", [0.85, 0.035, 0.153]);
     gl.uniform3fv(U.cInk, accent);
-    gl.uniform3fv(U.cVec, onInk ? [0.93, 1, 0.98] : token("--text-primary", [0.04, 0.13, 0.11]));
-    gl.uniform3fv(U.cMut, onInk ? [0.61, 0.69, 0.67] : token("--text-tertiary", [0.31, 0.39, 0.37]));
-    gl.uniform3fv(U.cMark, dark ? [0.36, 0.91, 0.84] : [0, 0.43, 0.38]);
+    gl.uniform3fv(U.cVec, onInk ? [1, 0.97, 0.98] : token("--text-primary", [0.05, 0.05, 0.06]));
+    gl.uniform3fv(U.cMut, onInk ? [0.7, 0.68, 0.7] : token("--text-tertiary", [0.31, 0.39, 0.37]));
+    gl.uniform3fv(U.cMark, dark ? [1, 0.19, 0.275] : [0.85, 0.035, 0.153]);
     gl.uniform3fv(U.cHi, token("--brand-white", [1, 1, 1]));
-    gl.uniform3fv(U.cShade, dark ? accent : token("--text-primary", [0.04, 0.13, 0.11]));
-    gl.uniform3fv(U.cLift, token("--brand-blue-light", [0.36, 0.91, 0.84]));
+    gl.uniform3fv(U.cShade, dark ? accent : token("--text-primary", [0.05, 0.05, 0.06]));
+    gl.uniform3fv(U.cLift, token("--brand-blue-light", [1, 0.19, 0.275]));
     const s = STRENGTH[dark ? "dark" : "light"];
     gl.uniform4fv(U.uA, s[0]); gl.uniform4fv(U.uB, s[1]); gl.uniform4fv(U.uD, s[2]); gl.uniform4fv(U.uE, s[3]);
   };

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
-<title>QUBIQOIN design system preview</title>
+<title>QCoin design system preview</title>
 <link rel="icon" href="../assets/icons/favicon.ico" sizes="any">
 <link rel="stylesheet" href="../assets/tokens.css">
 <link rel="stylesheet" href="../assets/fx.css">
@@ -32,9 +32,9 @@
 
 <header class="pv-top float">
   <div class="wrap pv-top-in">
-    <a class="pv-brand" href="#top" aria-label="QUBIQOIN design system">
-      <img class="only-light" src="../assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QUBIQOIN" width="138" height="30">
-      <img class="only-dark" src="../assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QUBIQOIN" width="138" height="30">
+    <a class="pv-brand" href="#top" aria-label="QCoin design system">
+      <img class="only-light" src="../assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QCoin" width="113" height="32">
+      <img class="only-dark" src="../assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QCoin" width="113" height="32">
     </a>
     <span class="tag pv-hide-sm">Design system</span>
     <nav class="pv-nav" aria-label="Sections">
@@ -55,9 +55,9 @@
 <main id="top">
 
 <section class="wrap pv-hero">
-  <p class="tag accent"><span class="dot"></span> Light is the default theme</p>
-  <h1 class="t-display"><span class="ink">Open money.</span><br><span class="pv-accent">Built to endure.</span></h1>
-  <p class="t-lead pv-measure">Transparent digital cash for the quantum age. This page shows the shared tokens, the controls, the QUBIQOIN mark and the loader, in both themes.</p>
+  <p class="tag accent"><span class="dot"></span> QCoin · Design system</p>
+  <h1 class="t-display"><span class="ink">You sign.</span><br><span class="pv-accent">Anyone can verify.</span></h1>
+  <p class="t-lead pv-measure">Each signer uses two post-quantum signatures. Full nodes check both. Explore the colours, controls and artwork for QBQ in light and dark themes.</p>
   <div class="row-flex">
     <a class="btn btn-primary btn-lg" href="#controls">See the controls</a>
     <a class="btn btn-lg" href="#logo">See the logo</a>
@@ -131,13 +131,13 @@
   <h2 class="t-h2" id="h-type">Type</h2>
   <p class="t-small pv-measure">Space Grotesk for display, Inter for the interface, JetBrains Mono for numbers and hashes. All three are served from this folder.</p>
   <div class="glass pv-pad pv-type">
-    <div class="pv-type-row"><span class="t-caption">Display, 64</span><p class="pv-t pv-t-5xl">Open money</p></div>
-    <div class="pv-type-row"><span class="t-caption">4xl, 48</span><p class="pv-t pv-t-4xl">Built to endure</p></div>
+    <div class="pv-type-row"><span class="t-caption">Display, 64</span><p class="pv-t pv-t-5xl">Digital cash</p></div>
+    <div class="pv-type-row"><span class="t-caption">4xl, 48</span><p class="pv-t pv-t-4xl">Two signatures</p></div>
     <div class="pv-type-row"><span class="t-caption">3xl, 36</span><p class="pv-t pv-t-3xl">Two signatures on every spend</p></div>
     <div class="pv-type-row"><span class="t-caption">2xl, 28</span><p class="pv-t pv-t-2xl">Transparent digital cash</p></div>
     <div class="pv-type-row"><span class="t-caption">xl, 22</span><p class="pv-t pv-t-xl">Send, receive and mine QBQ</p></div>
     <div class="pv-type-row"><span class="t-caption">lg, 18</span><p class="pv-b pv-b-lg">Lead paragraph. The network is open: anyone can run a node, mine and verify the ledger.</p></div>
-    <div class="pv-type-row"><span class="t-caption">base, 16</span><p class="pv-b pv-b-base">Body text in Inter. Amounts are shown in QBQ; the smallest unit is the qubit.</p></div>
+    <div class="pv-type-row"><span class="t-caption">base, 16</span><p class="pv-b pv-b-base">Body text in Inter. Amounts use QBQ. The smallest unit is the qubit.</p></div>
     <div class="pv-type-row"><span class="t-caption">md, 14</span><p class="pv-b pv-b-md">Interface text for dense screens, tables and forms.</p></div>
     <div class="pv-type-row"><span class="t-caption">sm, 13</span><p class="pv-b pv-b-sm">Secondary interface text and field labels.</p></div>
     <div class="pv-type-row"><span class="t-caption">xs, 12</span><p class="pv-b pv-b-xs">Captions, hints and axis labels.</p></div>
@@ -200,10 +200,10 @@
       <div class="field"><label for="f1">Amount</label><input id="f1" class="tnum" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off"><span class="field-hint">Placeholder text uses the muted colour.</span></div>
       <div class="field"><label for="f2">Recipient address</label><input id="f2" class="num" type="text" value="qbq1q8f3k2v7m9x0c4n5w6e2r7t8y9u0i1o2p3a4s" autocomplete="off" spellcheck="false"><span class="field-hint">A filled field.</span></div>
       <div class="field"><label for="f3">Focused field</label><input id="f3" class="is-focus" type="text" value="Focus ring, two tones" autocomplete="off"><span class="field-hint">The focus-visible state, pinned.</span></div>
-      <div class="field"><label for="f4">Fee (qubits per byte)</label><input id="f4" class="tnum" type="text" value="-4" aria-invalid="true" aria-describedby="f4e" autocomplete="off">
+      <div class="field"><label for="f4">Fee (qubits per 1,000 bytes)</label><input id="f4" class="tnum" type="text" value="-4" aria-invalid="true" aria-describedby="f4e" autocomplete="off">
         <span class="field-error" id="f4e"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>Error: the fee cannot be negative.</span></div>
       <div class="field"><label for="f5">Disabled field</label><input id="f5" type="text" value="Not available while syncing" disabled><span class="field-hint">Disabled text still measures 3:1 or more.</span></div>
-      <div class="field"><label for="f6">Network</label><select id="f6"><option>QUBIQOIN Network (mainnet)</option><option>Testnet</option></select><span class="field-hint">A native select.</span></div>
+      <div class="field"><label for="f6">Network</label><select id="f6"><option>QUBIQOIN Network (mainnet)</option><option>Devnet</option></select><span class="field-hint">A native select.</span></div>
       <div class="field pv-span-2"><label for="f7">Memo</label><textarea id="f7" rows="2" placeholder="Optional note, kept on this computer"></textarea></div>
       <div class="row-flex pv-span-2">
         <label class="pv-check"><input type="checkbox" checked> Remember this address</label>
@@ -316,9 +316,9 @@
     <div class="pv-logo" data-theme="light">
       <p class="t-label">Mark, SVG: 16, 24, 32, 48, 64, 128</p>
       <div class="pv-logo-row">
-        <img src="../assets/brand/qubiqoin-mark-on-light.svg" alt="QUBIQOIN mark" width="16" height="16"><img src="../assets/brand/qubiqoin-mark-on-light.svg" alt="" width="24" height="24"><img src="../assets/brand/qubiqoin-mark-on-light.svg" alt="" width="32" height="32"><img src="../assets/brand/qubiqoin-mark-on-light.svg" alt="" width="48" height="48"><img src="../assets/brand/qubiqoin-mark-on-light.svg" alt="" width="64" height="64"><img src="../assets/brand/qubiqoin-mark-on-light.svg" alt="" width="128" height="128">
+        <img src="../assets/brand/qubiqoin-mark-on-light.svg" alt="QCoin mark" width="16" height="16"><img src="../assets/brand/qubiqoin-mark-on-light.svg" alt="" width="24" height="24"><img src="../assets/brand/qubiqoin-mark-on-light.svg" alt="" width="32" height="32"><img src="../assets/brand/qubiqoin-mark-on-light.svg" alt="" width="48" height="48"><img src="../assets/brand/qubiqoin-mark-on-light.svg" alt="" width="64" height="64"><img src="../assets/brand/qubiqoin-mark-on-light.svg" alt="" width="128" height="128">
       </div>
-      <p class="t-label">Mark, PNG: 16, 32, 48, 64, 128 (jade, then ink)</p>
+      <p class="t-label">Mark, PNG: 16, 32, 48, 64, 128 (red, then ink)</p>
       <div class="pv-logo-row">
         <img src="../assets/brand/png/qubiqoin-mark-blue-16.png" alt="" width="16" height="16"><img src="../assets/brand/png/qubiqoin-mark-blue-32.png" alt="" width="32" height="32"><img src="../assets/brand/png/qubiqoin-mark-blue-48.png" alt="" width="48" height="48"><img src="../assets/brand/png/qubiqoin-mark-blue-64.png" alt="" width="64" height="64"><img src="../assets/brand/png/qubiqoin-mark-blue-128.png" alt="" width="128" height="128">
         <img src="../assets/brand/png/qubiqoin-mark-ink-16.png" alt="" width="16" height="16"><img src="../assets/brand/png/qubiqoin-mark-ink-32.png" alt="" width="32" height="32"><img src="../assets/brand/png/qubiqoin-mark-ink-64.png" alt="" width="64" height="64">
@@ -329,16 +329,16 @@
       </div>
       <p class="t-label">Wordmark and horizontal lockup</p>
       <div class="pv-logo-col">
-        <img class="pv-wordmark" src="../assets/brand/qubiqoin-wordmark-light.svg" alt="QUBIQOIN wordmark" width="220" height="31">
-        <img class="pv-lockup" src="../assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QUBIQOIN" width="296" height="64">
+        <img class="pv-wordmark" src="../assets/brand/qubiqoin-wordmark-light.svg" alt="QCoin wordmark" width="148" height="54">
+        <img class="pv-lockup" src="../assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QCoin" width="226" height="64">
       </div>
     </div>
     <div class="pv-logo" data-theme="dark">
       <p class="t-label">Mark, SVG: 16, 24, 32, 48, 64, 128</p>
       <div class="pv-logo-row">
-        <img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="QUBIQOIN mark" width="16" height="16"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="24" height="24"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="32" height="32"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="48" height="48"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="64" height="64"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="128" height="128">
+        <img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="QCoin mark" width="16" height="16"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="24" height="24"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="32" height="32"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="48" height="48"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="64" height="64"><img src="../assets/brand/qubiqoin-mark-on-dark.svg" alt="" width="128" height="128">
       </div>
-      <p class="t-label">Mark, PNG: 16, 32, 48, 64, 128 (white, then jade)</p>
+      <p class="t-label">Mark, PNG: 16, 32, 48, 64, 128 (white, then red)</p>
       <div class="pv-logo-row">
         <img src="../assets/brand/png/qubiqoin-mark-white-16.png" alt="" width="16" height="16"><img src="../assets/brand/png/qubiqoin-mark-white-32.png" alt="" width="32" height="32"><img src="../assets/brand/png/qubiqoin-mark-white-48.png" alt="" width="48" height="48"><img src="../assets/brand/png/qubiqoin-mark-white-64.png" alt="" width="64" height="64"><img src="../assets/brand/png/qubiqoin-mark-white-128.png" alt="" width="128" height="128">
         <img src="../assets/brand/png/qubiqoin-mark-blue-16.png" alt="" width="16" height="16"><img src="../assets/brand/png/qubiqoin-mark-blue-32.png" alt="" width="32" height="32"><img src="../assets/brand/png/qubiqoin-mark-blue-64.png" alt="" width="64" height="64">
@@ -349,15 +349,51 @@
       </div>
       <p class="t-label">Wordmark and horizontal lockup</p>
       <div class="pv-logo-col">
-        <img class="pv-wordmark" src="../assets/brand/qubiqoin-wordmark-dark.svg" alt="QUBIQOIN wordmark" width="220" height="31">
-        <img class="pv-lockup" src="../assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QUBIQOIN" width="296" height="64">
+        <img class="pv-wordmark" src="../assets/brand/qubiqoin-wordmark-dark.svg" alt="QCoin wordmark" width="148" height="54">
+        <img class="pv-lockup" src="../assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QCoin" width="226" height="64">
+      </div>
+    </div>
+  </div>
+  <h3 class="t-h3">GitHub profile pictures</h3>
+  <p class="t-small pv-measure">These circular previews show the profile crop. Download a square PNG and use minimum zoom. Choose Extra margin for a smaller Q.</p>
+  <div class="pv-grid-4">
+    <div class="pv-avatar">
+      <img src="../assets/brand/png/qubiqoin-github-dark-512.png" width="116" height="116" alt="Dark QCoin profile picture with circular crop">
+      <strong>Dark</strong>
+      <div class="row-flex">
+        <a href="../assets/brand/png/qubiqoin-github-dark-512.png" download aria-label="Dark, 512 pixel PNG">512 px</a>
+        <a href="../assets/brand/png/qubiqoin-github-dark-1024.png" download aria-label="Dark, 1024 pixel PNG">1024 px</a>
+      </div>
+    </div>
+    <div class="pv-avatar">
+      <img src="../assets/brand/png/qubiqoin-github-light-512.png" width="116" height="116" alt="Light QCoin profile picture with circular crop">
+      <strong>Light</strong>
+      <div class="row-flex">
+        <a href="../assets/brand/png/qubiqoin-github-light-512.png" download aria-label="Light, 512 pixel PNG">512 px</a>
+        <a href="../assets/brand/png/qubiqoin-github-light-1024.png" download aria-label="Light, 1024 pixel PNG">1024 px</a>
+      </div>
+    </div>
+    <div class="pv-avatar">
+      <img src="../assets/brand/png/qubiqoin-github-red-512.png" width="116" height="116" alt="Red QCoin profile picture with circular crop">
+      <strong>Red</strong>
+      <div class="row-flex">
+        <a href="../assets/brand/png/qubiqoin-github-red-512.png" download aria-label="Red, 512 pixel PNG">512 px</a>
+        <a href="../assets/brand/png/qubiqoin-github-red-1024.png" download aria-label="Red, 1024 pixel PNG">1024 px</a>
+      </div>
+    </div>
+    <div class="pv-avatar">
+      <img src="../assets/brand/png/qubiqoin-github-wide-512.png" width="116" height="116" alt="Extra margin QCoin profile picture with circular crop">
+      <strong>Extra margin</strong>
+      <div class="row-flex">
+        <a href="../assets/brand/png/qubiqoin-github-wide-512.png" download aria-label="Extra margin, 512 pixel PNG">512 px</a>
+        <a href="../assets/brand/png/qubiqoin-github-wide-1024.png" download aria-label="Extra margin, 1024 pixel PNG">1024 px</a>
       </div>
     </div>
   </div>
   <div class="glass pv-pad pv-gap-top">
     <p class="t-label">Construction grid (64 units)</p>
     <div class="pv-construct">
-      <svg viewBox="0 0 64 64" role="img" aria-label="Construction of the QUBIQOIN mark on its grid">
+      <svg viewBox="0 0 64 64" role="img" aria-label="Construction of the QCoin mark on its grid">
         <g class="pv-gridlines"><path d="M0 2H64M0 16H64M0 25H64M0 44H64M0 58H64M0 62H64M2 0V64M16 0V64M25 0V64M44 0V64M58 0V64M62 0V64"/></g>
         <g class="pv-shape"><path d="M56 43L44 31V24Q44 23 43 22.4L31 15.6Q30 15 29 15.6L17 22.4Q16 23 16 24V38Q16 39 17 39.6L29 46.4Q30 47 31 46.4L33 45.3L42.5 54.8L35 59.1Q30 62 25 59.1L7 48.9Q2 46 2 40.5V21.5Q2 16 7 13.1L25 2.9Q30 0 35 2.9L53 13.1Q58 16 58 21.5V37.8Q58 41 56 43Z"/><path d="M25 25H33L62 54V62H54L25 33Z"/></g>
         <g class="pv-guides"><path d="M25 25L62 62M30 0V64M0 31H64"/></g>
@@ -374,7 +410,7 @@
 
 <section class="wrap pv-section" id="loader" aria-labelledby="h-loader">
   <h2 class="t-h2" id="h-loader">Loader</h2>
-  <p class="t-small pv-measure">The ring draws itself and the tail lands. On this page the full-screen overlay was removed as soon as the document became interactive; the copies below are the inline placement.</p>
+  <p class="t-small pv-measure">The ring draws itself and the tail lands. The overlay closes when the page becomes interactive. The examples below show the inline loader.</p>
   <div class="pv-grid-4">
     <div class="glass pv-pad pv-loader-cell">
       <div class="qbq-loader" data-qbq-loader="inline" role="img" aria-label="Loading animation">
@@ -434,7 +470,7 @@
 </main>
 
 <footer class="wrap pv-foot">
-  <p class="t-caption">QUBIQOIN (QBQ), QUBIQOIN Network. Fonts: Space Grotesk, Inter, JetBrains Mono, SIL Open Font License 1.1. This page loads nothing from the network and runs under a strict Content-Security-Policy.</p>
+  <p class="t-caption">QCoin (QBQ) · QUBIQOIN Network. Space Grotesk, Inter and JetBrains Mono use the SIL Open Font License 1.1. This page loads nothing from the network and runs under a strict Content-Security-Policy.</p>
 </footer>
 
 </body>

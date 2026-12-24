@@ -223,7 +223,7 @@ fn the_page_is_served_under_a_strict_policy_and_without_cors() {
     assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
     assert_eq!(r.header("referrer-policy"), Some("no-referrer"));
     assert_eq!(r.header("cache-control"), Some("no-store"));
-    assert!(r.body.contains("QUBIQOIN Wallet"));
+    assert!(r.body.contains("QCoin Wallet"));
     assert!(
         !r.body.contains(&w.token),
         "the page does not carry the token"
@@ -1016,6 +1016,11 @@ fn links_and_settings_take_only_what_is_on_their_lists() {
     let r = w.post("/api/open", json!({"target": "website"})).json();
     assert_eq!(r["url"], "https://qubiqoin.com/");
     assert_eq!(r["opened"], false, "nothing is opened without a window");
+    let news = w.post("/api/open", json!({"target": "news"})).json();
+    assert_eq!(news["url"], "https://qubiqoin.com/news/");
+    assert_eq!(news["opened"], false);
+    assert_eq!(w.get("/api/talks").status, 404);
+    assert_eq!(w.post("/api/talks", json!({})).status, 404);
     for target in ["docs", "download", "source", "releases", "security"] {
         let r = w.post("/api/open", json!({"target": target}));
         assert_eq!(r.status, 200, "{target}");
@@ -1025,6 +1030,8 @@ fn links_and_settings_take_only_what_is_on_their_lists() {
     for (target, id) in [
         ("https://evil.example", ""),
         ("evil", ""),
+        ("talks", ""),
+        ("moderation", ""),
         // Devnet is not on the public explorer: no link pretends it is.
         ("explorer", ""),
         ("explorer-tx", &"ab".repeat(32)),

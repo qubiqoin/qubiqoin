@@ -234,41 +234,62 @@ export function buildViews(c) {
       if (incoming?.wallet === S().wallet?.id) incoming.open(row.id);
     } else openDetail(row.id);
   }
+  // Filter the public activity list in memory. A wallet change must never
+  // carry a filter over and make a new account appear empty.
+  let activityWallet = null, activityFilter = "all";
+  const activityFilters = h("div", { class: "ov-filters", role: "group", "aria-label": "Filter recent activity" },
+    ...[["all", "All"], ["in", "Incoming"], ["out", "Outgoing"]].map(([value, label]) =>
+      h("button", { type: "button", text: label, data: { flow: value }, "aria-pressed": String(value === "all"),
+        on: { click: () => {
+          const s = S();
+          if (!need(s)) return;
+          activityFilter = value;
+          overviewActivity(s);
+        } } })));
   const ov = view("overview",
     h("div", { class: "layered" }, h("div", { class: "card hero lift" },
       h("div", null,
-        h("span", { class: "t-label", text: "Available to spend" }),
+        h("span", { class: "t-label" }, icon("wallet"), "Available to spend"),
         h("p", { class: "figure lg" }, h("span", { id: "ovAvail", text: "0.00" }), h("span", { class: "unit", text: "QBQ" })),
         h("p", { class: "faint", id: "ovConfirming", hidden: true }),
         h("div", { class: "pending-incoming", hidden: true, id: "ovPending", role: "status" }),
         h("div", { class: "hero-sub" }, h("button", {type:"button", class:"linkbtn", id:"ovPrice", text:"QBQ / BTC   ·   No verified price", on:{click:()=>go("echange")}})),
-        h("div", { class: "hero-acts" }, button("Send", { kind: "btn-primary", icon: "send", on: () => go("send") }), button("Receive", { icon: "receive", on: () => go("receive") }), button("History", { icon: "history", on: () => go("history") }))),
+        h("div", { class: "hero-acts" }, c.paired ? null : button("Send", { kind: "btn-primary", icon: "send", on: () => go("send") }), button("Receive", { icon: "receive", on: () => go("receive") }), button("Invoices", { icon: "qpay", on: () => go("qpay") }))),
       c.emblem("lg"))),
-    h("div", { class: "grid-4" },
-      kpi("Immature (mining)", "ovImm", "Mining payouts that cannot be spent yet", "mining"),
-      kpi("Change confirming", "ovUnc", "Unconfirmed outputs of transactions this wallet helped fund", "history"),
-      kpi("Held by names", "ovNames", "Inside Q-ID name records and commitments", "qid"),
-      kpi("Unpaid mining credits", "ovUnpaid", "", "coins")),
-    h("div", { class: "grid-side" },
-      h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", null, icon("history"), "Recent activity"), h("button", { class: "linkbtn", type: "button", text: "All history", on: { click: () => go("history") } })), h("div", { id: "ovRecent" })),
-      h("div", { class: "stack" },
-        h("div", { class: "card" }, h("h3", null, icon("security"), "Verification"), h("div", { id: "ovVerify", class: "stack-sm" })),
-        h("div", { class: "card" }, h("h3", null, icon("dna"), "Network"), h("div", { id: "ovNet", class: "rows" })))));
+    h("div", { class: "card ov-activity" },
+      h("div", { class: "card-head" },
+        h("h3", null, "Recent activity"),
+        h("button", { class: "linkbtn", type: "button", on: { click: () => go("history") } }, "View history", icon("send"))),
+      activityFilters,
+      h("div", { id: "ovRecent" })),
+    h("div", { class: "card ov-verify" }, h("div", { id: "ovVerify", class: "stack-sm" })));
+  const ovLedger = h("div", { class: "card ov-ledger" },
+    h("h3", null, "Balance details"),
+    kpi("Pending change", "ovUnc", "Awaiting confirmation", "history"),
+    kpi("Name deposits", "ovNames", "Held in Q-ID records", "qid"),
+    kpi("Mining rewards", "ovImm", "Awaiting maturity", "mining"),
+    kpi("Unpaid credits", "ovUnpaid", "", "coins"));
   const ovEl = (id) => ov.root.querySelector("#" + id);
 
-  /* The live DNA Map, a tall column at the right of the overview (under the rest in a narrow
-     window). It is filled from /api/dashboard while the overview is on screen, and pulses on
-     the real events of live.js. */
+  // The network summary stays visible. Expand details for live traffic and node statistics.
   const ovMap = neuralMap({ compact: true });
   const ovMapCol = h("aside", { class: "card ov-map", "aria-label": "Live DNA Map" },
-    h("div", { class: "card-head" }, h("h3", null, icon("globe"), "Live DNA Map"), h("span", { class: "live-dot", id: "ovLiveDot", title: "Pulses when a block or a transaction arrives" })),
+    h("div", { class: "card-head" },
+      h("h3", null, "Network map", h("span", { class: "live-dot", id: "ovLiveDot", title: "Pulses when a block or a transaction arrives" })),
+      h("button", { class: "linkbtn", type: "button", on: { click: () => go("map") } }, "Open map", icon("send"))),
     h("p", { class: "ov-map-sum", id: "ovMapSum" }),
     h("div", { class: "ov-map-box" }, ovMap.root),
     h("p", { class: "faint ov-map-cap", id: "ovMapCap" }),
     h("ol", { class: "nm-list", id: "ovMapList" }),
-    h("div", { class: "ov-map-live" }, h("span", { class: "t-label", text: "Live" }), h("ol", { class: "ov-feed", id: "ovFeed" })),
-    h("p", { class: "faint map-credit", id: "ovMapCredit" }));
-  ov.root.replaceChildren(h("div", { class: "ov-main" }, ...ov.root.children), ovMapCol);
+    h("p", { class: "faint map-credit", id: "ovMapCredit" }),
+    h("details", { class: "ov-network" },
+      h("summary", null, icon("dna"), "Network activity", icon("chevron")),
+      h("div", { class: "ov-map-live" },
+        h("ol", { class: "ov-feed", id: "ovFeed" }),
+        h("div", { id: "ovNet", class: "rows" }),
+        h("button", { class: "linkbtn", type: "button", text: "Node details", on: { click: () => go("dna") } }))));
+  ov.root.replaceChildren(h("div", { class: "ov-main" }, ...ov.root.children),
+    h("div", { class: "stack ov-side" }, ovLedger, ovMapCol));
   const ovM = (id) => ovMapCol.querySelector("#" + id);
   function renderOvMap(d) {
     const s = S(), nm = d && d.netmap;
@@ -277,19 +298,21 @@ export function buildViews(c) {
     ovMap.update(nm);
     const light = s.chain.mode === "light";
     const total = nm ? nm.nodes_total ?? nm.nodes.length : 0, counted = nm && nm.geography === "country" ? nm.countries.length : 0;
-    setText(ovM("ovMapSum"), !nm ? "The map is not available now." : !total ? (s.app.devnet ? "A private Devnet: your DNA observes no other DNA with a country." : "Your DNA observes no other DNA yet.")
-      : int(total) + " DNA observed" + (counted ? " in " + counted + (counted === 1 ? " country" : " countries") : "") + (light ? ", by the node you read from" : ", by your DNA"));
-    setText(ovM("ovMapCap"), nm ? (nm.geography === "country" ? linesCaption(nm, light) : "No countries: your DNA runs without the country table, so nothing is placed.") : "");
+    setText(ovM("ovMapSum"), !nm ? "Map unavailable" : !total
+      ? (s.app.devnet ? "Private Devnet · No peers to show" : "Waiting for peers")
+      : int(total) + (total === 1 ? " node" : " nodes") + (counted ? " · " + counted + (counted === 1 ? " country" : " countries") : ""));
+    setText(ovM("ovMapCap"), !total ? "" : nm.geography === "country"
+      ? (light ? "Countries observed by the remote node." : "Countries observed by your node.") : "Country data unavailable.");
     put(ovM("ovMapList"), nm ? [nm.countries, nm.peer_countries] : null, () => (nm ? countryList(h, nm, 8) : []));
     sizeBars(ovM("ovMapList"));
-    setText(ovM("ovMapCredit"), nm && nm.geography === "country" && nm.geography_attribution ? "Countries: " + nm.geography_attribution + ". Counts per country, never a DNA's place." : "Counts per country, never a DNA's place.");
+    setText(ovM("ovMapCredit"), counted && nm.geography_attribution ? nm.geography_attribution : "");
   }
   function renderOvFeed() {
     const ev = live.recentEvents().slice(0, 4);
     put(ovM("ovFeed"), ev.map((x) => [x.kind, x.at, x.height, x.count, Math.floor((Date.now() - x.at) / 15000)]), () => ev.length
       ? ev.map((x) => h("li", { class: x.kind }, h("b", { text: x.kind === "block" ? (x.count > 1 ? x.count + " blocks, to " + int(x.height) : "Block " + int(x.height)) : (x.count === 1 ? "1 transaction" : x.count + " transactions") }),
         h("span", { class: "faint", text: (x.kind === "block" ? "arrived " : "entered the mempool ") + duration(Math.max(1, Math.round((Date.now() - x.at) / 1000))) + " ago" })))
-      : [h("li", { class: "faint", text: "Blocks and transactions show here as they arrive." })]);
+      : [h("li", { class: "faint", text: "Waiting for the next block or transaction." })]);
   }
   live.onData((d) => { if (!ov.root.hidden) renderOvMap(d); });
   live.onEvent((ev) => {
@@ -308,13 +331,13 @@ export function buildViews(c) {
   });
   function activityRow(r) {
     const mined = r.kind === "mined", incoming = r.direction === "in";
-    const label = mined ? "Mining payout" : r.kind === "name" ? "Q-ID name operation" : r.kind === "internal" ? "To yourself" : incoming ? "Received" : "Sent";
+    const label = mined ? "Mining payout" : r.kind === "name" ? "Name update" : r.kind === "internal" ? "To yourself" : incoming ? "Received" : "Sent";
     const state = { pending: "Pending", absent: "No longer seen", unknown: "Status unavailable", confirmed: r.confirmations + (r.confirmations === 1 ? " confirmation" : " confirmations"), replaced: "Replaced", conflicted: "Conflicted", reorged: "Reorganised out", immature: "Immature until height " + r.spendable_at, spendable: "Mature" }[r.state] || r.state;
-    return h("div", { class: "act" }, h("span", { class: "act-ic " + (mined ? "mine" : incoming ? "in" : "out") }, icon(mined ? "mining" : r.kind === "name" ? "qid" : incoming ? "receive" : "send")),
+    return h("div", { class: "act" }, h("span", { class: "act-ic " + (mined ? "mine" : r.kind === "name" ? "name" : incoming ? "in" : "out") }, icon(mined ? "mining" : r.kind === "name" ? "qid" : incoming ? "receive" : "send")),
       h("span", { class: "act-t" }, h("b", { text: r.observed ? "Incoming" : label }), h("small", { text: state + (r.height ? " \u00b7 block " + int(r.height) : "") })));
   }
   function activityAmount(r) {
-    return h("span", { class: "amt " + (r.observed ? "observed" : r.direction === "in" ? "in" : "") },
+    return h("span", { class: "amt " + (r.observed ? "observed" : r.kind === "name" ? "name" : r.direction === "in" ? "in" : "") },
       r.observed ? qbq(r.amount) : signed(r), h("small", { text: "QBQ" }));
   }
   function rowProps(r) {
@@ -323,16 +346,26 @@ export function buildViews(c) {
   }
   function overviewActivity(s) {
     pendingSummary(ovEl("ovPending"), s);
-    put(ovEl("ovRecent"), activities(s).slice(0, 6), rows => rows.length
+    if (activityWallet !== s.wallet.id) {
+      activityWallet = s.wallet.id;
+      activityFilter = "all";
+    }
+    for (const btn of activityFilters.children) btn.setAttribute("aria-pressed", String(btn.dataset.flow === activityFilter));
+    const recent = activities(s);
+    const visible = activityFilter === "all" ? recent : recent.filter(r => r.direction === activityFilter);
+    put(ovEl("ovRecent"), [activityFilter, visible.slice(0, 6)], ([filter, rows]) => rows.length
       ? h("table", null, h("tbody", null, rows.map(r => h("tr", rowProps(r), h("td", null, activityRow(r)),
           h("td", { class: "num" }, activityAmount(r))))))
-      : empty("history", "Nothing yet", "Payments you receive or send and mining payouts appear here."));
+      : empty("history", filter === "all" ? "No activity yet" : filter === "in" ? "No incoming payments" : "No outgoing payments",
+        filter === "all" ? "Payments and mining payouts will appear here." : null));
   }
   ov.update = (s) => {
     if (!need(s)) return;
     const w = s.wallet, b = w.balance, ch = s.chain;
     // The wallet's own unconfirmed change is part of what it can spend, shown as confirming.
-    setText(ovEl("ovAvail"), qbq(b.spendable ?? b.available));
+    const available = qbq(b.spendable ?? b.available);
+    setText(ovEl("ovAvail"), available);
+    ovEl("ovAvail").classList.toggle("long-amount", available.length > 13);
     ovEl("ovConfirming").hidden = !changeNote(b);
     setText(ovEl("ovConfirming"), changeNote(b));
     put(ovEl("ovImm"), b.immature, () => amount(b.immature));
@@ -341,17 +374,19 @@ export function buildViews(c) {
     put(ovEl("ovNames"), b.names, () => amount(b.names));
     const acct = s.miner_account;
     put(ovEl("ovUnpaid"), acct ? acct.unpaid : null, () => (acct ? amount(acct.unpaid) : ["-"]));
-    setText(ovEl("ovUnpaidNote"), !acct ? "Known once your DNA answers" : acct.unpaid > 0 && acct.next_payout_height ? "Credited by consensus; eligible for payout at height " + int(acct.next_payout_height) : "Earned by shares; none waiting now");
+    setText(ovEl("ovUnpaidNote"), !acct ? "Waiting for node" : acct.unpaid > 0 && acct.next_payout_height ? "Eligible at block " + int(acct.next_payout_height) : "Mining credits");
     overviewActivity(s);
     put(ovEl("ovVerify"), [ch.verification, ch.mode, ch.height, ch.stage], () => [
       h("div", { class: "cluster" }, pill(ch.verification.level === "full" ? "ok" : ch.verification.level === "none" ? "bad" : ch.verification.level === "light" ? "info" : "warn", ch.mode === "full" ? "Full DNA" : "Light DNA", "dna"),
         h("span", { class: "faint", text: ch.height === null ? "" : "verified to block " + int(ch.height) })),
-      h("b", { text: ch.verification.title }), h("p", { class: "muted", text: ch.verification.text })]);
+      ch.verification.level === "full"
+        ? h("details", { class: "ov-proof" }, h("summary", { text: ch.verification.title }), h("p", { class: "muted", text: ch.verification.text }))
+        : h("div", { class: "stack-sm" }, h("b", { text: ch.verification.title }), h("p", { class: "muted", text: ch.verification.text }))]);
     put(ovEl("ovNet"), [ch.mode, ch.height, ch.peers, ch.difficulty, ch.block_time_avg, ch.reachable], () => [
       row("Verified height", ch.height === null ? "-" : int(ch.height)),
-      ch.mode === "full" ? row("DNA connected", ch.peers === null ? "-" : int(ch.peers)) : row("DNA connected to the node you read from", ch.peers === null ? "-" : int(ch.peers)),
+      ch.mode === "full" ? row("Connected peers", ch.peers === null ? "-" : int(ch.peers)) : row("Remote node peers", ch.peers === null ? "-" : int(ch.peers)),
       row("Difficulty", ch.difficulty || "-"),
-      row("Block time (recent average)", ch.block_time_avg ? ch.block_time_avg.toFixed(1) + " s" : "-")]);
+      row("Avg. block time", ch.block_time_avg ? ch.block_time_avg.toFixed(1) + " s" : "-")]);
   };
 
   // ================================================================ History detail (also opened from Overview)
@@ -519,7 +554,7 @@ export function buildViews(c) {
       h("div", { class: "card" },
         h("div", { class: "field" }, h("div", { class: "card-head" },
           h("label", { for: "sendTo", text: "Recipient" }),
-          !c.paired ? button("Q-Split", { id: "sendSplit", small: true, icon: "qsplit", title: "Pay multiple recipients", on: () => go("split") }) : null),
+          !c.paired ? button("Split payment", { id: "sendSplit", small: true, icon: "qsplit", title: "Pay multiple recipients", on: () => go("split") }) : null),
           sendTo, requestInfo, sendResolved),
         h("div", { class: "field" }, h("label", { for: "sendAmt", text: "Amount" }),
           h("div", { class: "field-row" }, h("div", { class: "input-suffix" }, sendAmt, h("span", { text: "QBQ" })),
@@ -1240,8 +1275,8 @@ export function buildViews(c) {
   about.update = (s) => {
     put(aboutBody, [s.app.version, s.app.network, s.chain.node_version], () => [
       h("div", { class: "card lift" }, h("div", { class: "prelaunch-top" }, c.emblem("sm"),
-        h("div", null, h("h2", { class: "t-h2", text: "QUBIQOIN Wallet" }), h("p", { class: "muted", text: "Version " + s.app.version + " \u00b7 " + (s.app.devnet ? "Devnet" : s.app.network_name) + (s.chain.node_version ? " \u00b7 node " + s.chain.node_version : "") }),
-          h("p", { class: "muted", text: "A desktop wallet for QUBIQOIN (QBQ), a transparent proof-of-work ledger whose every spend carries two post-quantum signatures. The wallet runs its own DNA and verifies the chain itself." })))),
+        h("div", null, h("h2", { class: "t-h2", text: "QCoin Wallet" }), h("p", { class: "muted", text: "Version " + s.app.version + " \u00b7 " + (s.app.devnet ? "Devnet" : s.app.network_name) + (s.chain.node_version ? " \u00b7 node " + s.chain.node_version : "") }),
+          h("p", { class: "muted", text: "QCoin (QBQ) runs on the QUBIQOIN proof-of-work network. Each signer provides two post-quantum signatures. Choose Full DNA for local block validation or Light DNA for header and proof checks." })))),
       card("Origin", "info",
         h("p", { class: "muted", text: "QUBIQOIN is derived from the open-source project Genoryn Krypton. The structure of this wallet (a native window on a local server, one page, the node and miner as supervised child processes) and parts of its code come from Genoryn Krypton's wallet, by the Genoryn Krypton contributors, used under the MIT and Apache 2.0 licences. QUBIQOIN is a separate network with its own rules; it is not affiliated with or endorsed by Genoryn Krypton." })),
       card("Licences", "about",
@@ -1343,7 +1378,7 @@ export function buildViews(c) {
       if (S().active !== wallet || !S().unlocked) return;
       openReview(plan);
     } });
-    const split = view("split", c.paired ? notice("info", "Read only", "Open Q-Split in the desktop wallet.") :
+    const split = view("split", c.paired ? notice("info", "Read only", "Open Split payment in the desktop wallet.") :
       h("div", { class: "grid-side" },
         card("Recipients", "qsplit", h("div", { class: "fee-choice" }, h("div", { class: "cluster" }, manual, paste)),
           fields, bulk, h("div", { class: "cluster" }, add, review)),

@@ -33,7 +33,7 @@ function drawMatrix(ctx, {size, rows}) {
   ctx.beginPath();
   ctx.roundRect(770, 160, 370, 370, 19);
   ctx.fill();
-  ctx.fillStyle = "#0a1816";
+  ctx.fillStyle = "#0a0a0b";
   rows.forEach((row, y) => {
     for (let x = 0; x < size; x++) {
       if (row[x] === "1") ctx.fillRect(770 + offset + x * unit, 160 + offset + y * unit, unit, unit);
@@ -51,7 +51,7 @@ export function drawQidCard(canvas, {name = "", address, network, matrix}) {
   const ctx = canvas.getContext("2d");
   // Use the host theme at export time, including detached wallet canvases.
   const dark = canvas.ownerDocument?.documentElement?.dataset?.theme === "dark";
-  const mint = "#65f5e0", white = dark ? "#f3f4f6" : "#f3fdfa", grey = dark ? "#bfc2ca" : "#b6d6cb";
+  const scarlet = "#ff5365", white = dark ? "#f3f4f6" : "#ffffff", grey = dark ? "#bfc2ca" : "#eeeeef";
   const label = (message, x, y, size, color, max, mono = false) => {
     ctx.fillStyle = color;
     ctx.font = (mono ? "400 " : "700 ") + size + "px " +
@@ -68,35 +68,35 @@ export function drawQidCard(canvas, {name = "", address, network, matrix}) {
     ctx.restore();
   }
   const background = ctx.createLinearGradient(0, 0, 1200, 540);
-  background.addColorStop(0, dark ? "#111215" : "#0b1a17");
-  background.addColorStop(0.64, dark ? "#232429" : "#113529");
-  background.addColorStop(1, dark ? "#36383e" : "#005441");
+  background.addColorStop(0, dark ? "#0b0b0d" : "#161618");
+  background.addColorStop(0.64, dark ? "#1c1c1f" : "#3a1220");
+  background.addColorStop(1, dark ? "#303034" : "#b30925");
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, 1200, 700);
-  ctx.strokeStyle = dark ? "#e2e5ec22" : "#73f6df26";
+  ctx.strokeStyle = dark ? "#e2e5ec22" : "#ff566926";
   for (let layer = 0; layer < 60; layer++) {
     ctx.beginPath();
     ctx.ellipse(1050, 270 + layer * 4, 410, 172 + layer * 2, -1.05 + layer / 60, 0, Math.PI * 2);
     ctx.stroke();
   }
-  mark(53, 42, 1.1, mint);
-  label("QUBIQOIN", 136, 94, 40, white, 450);
+  mark(53, 42, 1.1, scarlet);
+  label("QCoin", 136, 94, 40, white, 450);
   ctx.textAlign = "right";
   label((chain === "mainnet" ? "" : "TEST COINS   /   ") + chain.toUpperCase(), 1140, 89, 26,
-        chain === "mainnet" ? mint : "#ffcb72", 570, true);
+        chain === "mainnet" ? scarlet : "#ffcb72", 570, true);
   ctx.textAlign = "left";
-  label(name ? "Q-ID   /   PAYMENT CARD" : "QBQ   /   PAYMENT CARD", 60, 215, 24, mint, 620, true);
+  label(name ? "Q-ID   /   PAYMENT CARD" : "QBQ   /   PAYMENT CARD", 60, 215, 24, scarlet, 620, true);
   label(name || "QBQ address", 56, 319, 90, white, 650);
   label("RECEIVE ADDRESS", 60, 410, 22, grey, 620, true);
   label(address.slice(0, 32), 60, 463, 32, white, 665, true);
   label(address.slice(32), 60, 508, 32, white, 665, true);
   if (matrix) drawMatrix(ctx, matrix);
-  else mark(777, 174, 5.5, mint);
-  ctx.fillStyle = dark ? "#a6a9b166" : "#69eac966";
+  else mark(777, 174, 5.5, scarlet);
+  ctx.fillStyle = dark ? "#a6a9b166" : "#ff728166";
   ctx.fillRect(60, 578, 1080, 2);
   label(name ? "Names can change. Resolve again before paying." : "Check the network and full address before paying.",
         60, 647, 27, white, 837);
   ctx.textAlign = "right";
-  label("QBQ", 1140, 647, 29, mint, 160);
+  label("QBQ", 1140, 647, 29, scarlet, 160);
   return canvas;
 }

@@ -62,7 +62,7 @@ export function initDash(ctx) {
       h("div", { class: "dk-frame", id: "dkFrame" },
         h("header", { class: "dk-head" },
           h("img", { class: "dk-mark", src: "/assets/brand/qubiqoin-tile-dark.svg", alt: "", width: "34", height: "34" }),
-          h("div", { class: "dk-brand" }, h("b", { text: "QUBIQOIN" }), h("span", { id: "dkNet", text: "" })),
+          h("div", { class: "dk-brand" }, h("b", { text: "QCoin" }), h("span", { id: "dkNet", text: "" })),
           h("span", { class: "dk-state", id: "dkState" }),
           h("span", { class: "spacer" }),
           h("span", { class: "dk-clock", id: "dkClock" }),

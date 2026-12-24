@@ -118,7 +118,7 @@ export function neuralMap(opts = {}) {
     // A soft glow behind the centre of the network: the hub, else the middle.
     const focus = hubs[0] ? hubs[0].p : [geo.w / 2, geo.h / 2];
     const glow = g.createRadialGradient(focus[0], focus[1], 0, focus[0], focus[1], geo.w * 0.55);
-    glow.addColorStop(0, C.dark ? "rgba(215,218,229,.06)" : "rgba(0,109,96,.07)"); glow.addColorStop(1, "rgba(0,0,0,0)");
+    glow.addColorStop(0, C.dark ? "rgba(215,218,229,.06)" : "rgba(217,9,39,.05)"); glow.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = glow; g.fillRect(0, 0, geo.w, geo.h);
     g.fillStyle = C.text; g.globalAlpha = C.dark ? 0.42 : 0.36;
     const dot = Math.max(0.78, Math.min(2.4, geo.k * 0.78));
@@ -143,7 +143,7 @@ export function neuralMap(opts = {}) {
       g.globalAlpha = 1;
       g.beginPath(); g.arc(n.p[0], n.p[1], n.r, 0, Math.PI * 2);
       const grad = g.createRadialGradient(n.p[0] - n.r * 0.35, n.p[1] - n.r * 0.35, 0, n.p[0], n.p[1], n.r);
-      grad.addColorStop(0, C.dark ? "#c1ffdf" : "#007b65"); grad.addColorStop(1, C.accent);
+      grad.addColorStop(0, C.dark ? "#ffbac3" : "#ad001a"); grad.addColorStop(1, C.accent);
       g.fillStyle = grad; g.fill();
       g.lineWidth = 1.2; g.strokeStyle = C.card; g.stroke();
       if (n.r >= 7 || opts.big) {
@@ -192,7 +192,7 @@ export function neuralMap(opts = {}) {
       for (let i = 4; i >= 0; i--) {
         const q = at(p.line, Math.max(0, e - i * 0.035));
         g.globalAlpha = (p.big ? 0.9 : 0.6) * (1 - i / 5) * (f > 0.85 ? (1 - f) / 0.15 : 1);
-        g.fillStyle = i ? C.accent : (C.dark ? "#c9fff1" : "#ffffff");
+        g.fillStyle = i ? C.accent : (C.dark ? "#fff3f5" : "#ffffff");
         g.beginPath(); g.arc(q[0], q[1], ((p.big ? 2.6 : 1.7) - i * 0.25) * unit, 0, Math.PI * 2); g.fill();
       }
     }

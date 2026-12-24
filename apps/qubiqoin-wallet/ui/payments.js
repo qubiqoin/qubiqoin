@@ -3,9 +3,9 @@
 const tab = (id, label, icon, sub) => ({ id, label, title: label, icon, sub });
 export const paymentTabs = [
   { group: "Payments" },
-  tab("qpay", "Q-Pay", "qpay", "Request QBQ with a fresh address and a QR code for each invoice."),
-  tab("qverify", "Q-Verify", "qverify", "Check a payment against the active wallet’s records."),
-  tab("qalert", "Q-Alert", "qalert", "Follow incoming payments and network changes while this wallet is unlocked."),
+  tab("qpay", "Invoices", "qpay", "Request QBQ with a fresh address and a QR code for each invoice."),
+  tab("qverify", "Verify payment", "qverify", "Check a payment against the active wallet’s records."),
+  tab("qalert", "Alerts", "qalert", "Follow incoming payments and network changes while this wallet is unlocked."),
 ];
 
 export function invoiceUri(inv) {
@@ -268,7 +268,7 @@ export function buildPayments(c, view, card) {
     put(preview, [inv, open], () => !inv || open ? renderRequest(inv) : [h("h2", { text: heading(inv) })]);
     put(summary, [current, poolNote], () => !inv ? [] : [
       h("div", { class: "card-head" }, pill(r.tone, r.state),
-        button("Q-Verify", { icon: "qverify", small: true, on: () => switchTo(inv.id) })),
+        button("Verify payment", { icon: "qverify", small: true, on: () => switchTo(inv.id) })),
       amounts(inv, r), paymentWarning(inv, r), statusLine(),
       h("details", null, h("summary", { text: "Invoice ID and address" }),
         hashbox(inv.id, "Copy ID"), hashbox(inv.address, "Copy address")),
@@ -417,7 +417,7 @@ export function buildPayments(c, view, card) {
     previous = { seen, addresses, network };
     if (fresh.length) {
       events = fresh.reverse().concat(events).slice(0, 50);
-      c.toast("Q-Alert · " + (fresh.length === 1 ? fresh[0].title : fresh.length + " new notifications"));
+      c.toast(fresh.length === 1 ? fresh[0].title : fresh.length + " new notifications");
       c.tone("nav");
     }
   }

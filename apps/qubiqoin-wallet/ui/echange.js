@@ -121,7 +121,7 @@ export function buildEchange(c,openReview){
     document.getElementById("ovPrice").textContent="QBQ / BTC   ·   "+display+(value===null?"":"   ·   ≈ "+sats(Math.floor(value*b.available/1e8))+" BTC");
     header.replaceChildren(warn(),
       h("div",{class:"card assets-strip"},
-        h("div",{class:"asset-unit"},h("img",{src:"/assets/brand/qubiqoin-tile-dark.svg",alt:"",width:40,height:40}),metric("Available QBQ",qbq(b.available),"QUBIQOIN")),
+        h("div",{class:"asset-unit"},h("img",{src:"/assets/brand/qubiqoin-tile-dark.svg",alt:"",width:40,height:40}),metric("Available QBQ",qbq(b.available),"QCoin")),
         h("div",{class:"asset-unit"},h("span",{class:"btc-coin"},icon("btc")),metric("Bitcoin balance",balanceText(),balanceNote())),
         button("Bitcoin wallet",{icon:"btc",on:()=>go("bitcoin")})),
       h("div",{class:"card ticker"},

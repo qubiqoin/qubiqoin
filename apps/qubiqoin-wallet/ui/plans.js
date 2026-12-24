@@ -2,7 +2,7 @@
    between wallets as text. Only wallet-core builds policies or signs them. */
 const templates = {
   vault: {
-    name: "Q-Vault", icon: "lock", title: "Choose who signs",
+    name: "Vault", icon: "lock", title: "Choose who signs",
     intro: "Keep separate wallets on independent devices. Require several signatures, a future block height, or both.",
     guide: [
       ["Collect keys", "Each device generates its own public key ID. Check every ID directly with its owner."],
@@ -11,7 +11,7 @@ const templates = {
     ],
   },
   inheritance: {
-    name: "Q-Inheritance", icon: "history", title: "Set the heir’s delay",
+    name: "Inheritance", icon: "history", title: "Set the heir’s delay",
     intro: "The owner keeps access. The heir gains the right to claim each unspent deposit after its block delay.",
     guide: [
       ["Name an heir", "Exchange public key IDs with the heir. Each wallet needs a copy of the descriptor."],
@@ -20,7 +20,7 @@ const templates = {
     ],
   },
   escrow: {
-    name: "Q-Escrow", icon: "security", title: "Agree on three roles",
+    name: "Escrow", icon: "security", title: "Agree on three roles",
     intro: "The buyer deposits QBQ. Two participants approve a release to the seller or a refund to the buyer.",
     guide: [
       ["Verify the agreement", "Compare all three roles and the full descriptor. Swapping roles leaves the escrow address unchanged."],

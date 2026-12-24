@@ -106,6 +106,10 @@ const FILES: &[(&str, &[u8])] = &[
     ui!("market.mjs"),
     ui!("market-math.mjs"),
     (
+        "ui/exchange-chart.js",
+        include_bytes!("../../../website/shared/exchange-chart.js").as_slice(),
+    ),
+    (
         "ui/market-model.mjs",
         include_bytes!("../../../integrations/chrome/market.mjs").as_slice(),
     ),
@@ -120,24 +124,8 @@ const FILES: &[(&str, &[u8])] = &[
         include_bytes!("../../../website/shared/flags-license.txt"),
     ),
     (
-        "assets/zarazi.webp",
-        include_bytes!("../../../website/shared/img/zarazi.webp"),
-    ),
-    (
-        "assets/zarazi-license.txt",
-        include_bytes!("../../../website/shared/img/zarazi-license.txt"),
-    ),
-    (
         "assets/qid-card.js",
         include_bytes!("../../../website/shared/qid-card.js"),
-    ),
-    (
-        "assets/talks-room.js",
-        include_bytes!("../../../website/shared/talks-room.js"),
-    ),
-    (
-        "assets/talks-room.css",
-        include_bytes!("../../../website/shared/talks-room.css"),
     ),
 ];
 
@@ -393,14 +381,13 @@ mod tests {
             "ui/payments.css",
             "ui/audio.js",
             "ui/echange.js",
+            "ui/exchange-chart.js",
             "ui/bitcoin.mjs",
             "ui/market.mjs",
             "ui/market-math.mjs",
             "ui/market-model.mjs",
             "ui/price.mjs",
             "assets/qid-card.js",
-            "assets/talks-room.js",
-            "assets/talks-room.css",
             "ui/index.html",
             "ui/app.css",
             "ui/app.js",
@@ -469,7 +456,12 @@ mod tests {
 
     #[test]
     fn market_modules_have_no_independent_network_access() {
-        for file in ["ui/market.mjs", "ui/market-math.mjs", "ui/market-model.mjs"] {
+        for file in [
+            "ui/market.mjs",
+            "ui/market-math.mjs",
+            "ui/market-model.mjs",
+            "ui/exchange-chart.js",
+        ] {
             for forbidden in [
                 "fetch(",
                 "XMLHttpRequest",
@@ -498,6 +490,7 @@ mod tests {
             "ui/views.js",
             "ui/wallets.js",
             "ui/market.mjs",
+            "ui/exchange-chart.js",
             "ui/market-math.mjs",
             "ui/market-model.mjs",
             "ui/qr.js",

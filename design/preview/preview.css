@@ -11,7 +11,7 @@ html { scroll-behavior: auto; scroll-padding-top: 72px; }
 .pv-top { position: sticky; top: 0; z-index: 50; border-width: 0 0 1px; box-shadow: none; }
 .pv-top-in { display: flex; align-items: center; gap: 14px; min-height: 60px; }
 .pv-brand { display: inline-flex; align-items: center; flex: none; border-radius: var(--radius-xs); }
-.pv-brand img { display: block; height: 30px; width: auto; }
+.pv-brand img { display: block; height: 32px; width: auto; }
 .pv-nav { display: flex; gap: 2px; margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .pv-nav::-webkit-scrollbar { display: none; }
 .pv-nav a { padding: 8px 10px; border-radius: var(--radius-xs); font: var(--fw-semibold) var(--fs-sm)/1 var(--font-sans); color: var(--text-secondary); text-decoration: none; white-space: nowrap; }
@@ -116,7 +116,12 @@ html { scroll-behavior: auto; scroll-padding-top: 72px; }
 .pv-logo-row img { display: block; flex: none; }
 .pv-logo-col { display: grid; gap: var(--space-5); justify-items: start; }
 .pv-logo-col img { display: block; height: auto; max-width: 100%; }
-.pv-lockup { width: 292px; }
+.pv-lockup { width: 226px; }
+.pv-avatar { display: grid; justify-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-4) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg-card); }
+.pv-avatar img { height: auto; max-width: 100%; border-radius: 50%; outline: 1px solid var(--line); }
+.pv-avatar .row-flex { gap: var(--space-2); justify-content: center; }
+.pv-avatar a { display: grid; place-items: center; min-height: 44px; min-width: 44px; font-size: var(--fs-sm); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 360px) { .pv-avatar .row-flex { display: grid; } }
 .pv-construct { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: var(--space-8); align-items: center; }
 .pv-construct svg { display: block; width: 100%; height: auto; border: 1px solid var(--line-mid); border-radius: var(--radius-sm); background: var(--bg-app); }
 .pv-gridlines path { fill: none; stroke: var(--accent); stroke-width: .25; opacity: .5; }

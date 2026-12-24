@@ -525,7 +525,7 @@ impl eframe::App for App {
                 p.text(
                     pos2(x, full.top() + 150.0),
                     Align2::LEFT_TOP,
-                    "QUBIQOIN",
+                    "QCoin  /  QBQ",
                     FontId::proportional(14.0),
                     faded(pal.accent, fade),
                 );
@@ -778,7 +778,7 @@ impl eframe::App for App {
                             let label = if uninstall {
                                 "Close".to_string()
                             } else if launch {
-                                format!("Launch {PRODUCT_NAME}")
+                                String::from("Launch QCoin Wallet")
                             } else {
                                 "Finish".to_string()
                             };

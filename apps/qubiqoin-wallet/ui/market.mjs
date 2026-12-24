@@ -1,5 +1,6 @@
 import { marketSnapshot, action, allowed, book, decimal, fresh, idOK, link, lookupId, mine, now, parseUnits, sameRow } from "./market-model.mjs";
 import { plan, unitSats as rate, btc as coins, usd, unitUsd, readFx, usdLimit, usdBudget } from "./market-math.mjs";
+import { createMarketChart } from "./exchange-chart.js";
 
 const stamp = t => new Date(t * 1000).toLocaleString();
 const brief = id => id.slice(0, 7) + "…" + id.slice(-6);
@@ -45,7 +46,7 @@ export function marketPanel(c, wallet, visible, onFx) {
       ++fxGeneration; enabled=false; fx=null; fxBusy=false; fxNext=0; onFx(null); paint();return;
     }
     openModal({title:"Enable USD estimates?",body:[
-      note("The wallet asks Bitstamp, Gemini and Kraken for public BTC/USD prices every 30 seconds while Exchange or Quick Swap is visible. They see your IP address. No wallet ID, address or balance is sent to them."),
+      note("The wallet asks Bitstamp, Gemini and Kraken for public BTC/USD prices every 30 seconds while Exchanger or Quick Swap is visible. They see your IP address. No wallet ID, address or balance is sent to them."),
       note("At least two recent prices must agree within 2%. Dollar amounts are estimates only. Signatures always use the exact QBQ and BTC amounts."),
       note("Enabled until you turn it off, lock or switch wallets.")
     ],actions:[button("Cancel",{on:closeModal}),primary("Enable estimates",()=>{
@@ -70,8 +71,8 @@ export function marketPanel(c, wallet, visible, onFx) {
     const bitcoin=metric("Bitcoin / USD",x?usd(100000000,x):!enabled?"—":fxBusy?"Checking…":"Unavailable",
       x?x.sources.length+" sources · "+stamp:paired?"Desktop only":enabled?"Fresh prices required":"Optional estimate");
     if(x)bitcoin.title=x.sources.join(" · ")+" · "+stamp;
-    target.replaceChildren(bitcoin,top("Best sell request",asks),top("Best buy request",bids),
-      metric("QBQ / BTC","—","No verified trades"));
+    target.replaceChildren(metric("QBQ / BTC","—",good?"No verified trades":"Awaiting data"),
+      top("Best sell request",asks),top("Best buy request",bids),bitcoin);
     actions.replaceChildren(c.pill(good?"ok":offline?"warn":"",good?"Updated "+new Date(snapshot.time*1000).toLocaleTimeString():offline?"Unavailable":"Connecting"),
       ...(!paired?[button(enabled?"Turn off USD":"Enable USD",{small:true,kind:enabled?"":"btn-primary",on:toggleFx})]:[]),
       button("Refresh",{small:true,icon:"refresh",on:refresh}));
@@ -207,9 +208,10 @@ export function marketPanel(c, wallet, visible, onFx) {
     table.append(h("div",{class:"public-line public-legend"},["Per QBQ","QBQ","Total BTC"].map(t=>h("span",null,t))));
     for(const r of rows.slice(0,shown)){
       const price=x?unitUsd(r,x,true):rate(r,true)+" sat";
-      table.append(h("button",{type:"button",class:"public-line "+r.side,on:{click:()=>select?select(r):details(r)}},
+      table.append(h("button",{type:"button",class:"public-line "+r.side,
+        title:brief(r.id)+" · "+(mine(r,owner)?"Yours · ":"")+amount(r),on:{click:()=>select?select(r):details(r)}},
         h("b",null,price),h("span",null,coins(r.qbq_qubits)),h("span",null,coins(r.btc_sats)),
-        h("small",null,h("span",null,x?rate(r,true)+" sat":""),h("span",null,mine(r,owner)?"Yours":r.state),h("span",null,x?"≈ "+usd(r.btc_sats,x):"")),
+        h("small",{class:!x&&!mine(r,owner)&&r.state==="open"?"qx-open":""},h("span",null,x?rate(r,true)+" sat":""),h("span",null,mine(r,owner)?"Yours":r.state),h("span",null,x?"≈ "+usd(r.btc_sats,x):"")),
         h("small",{class:"public-id"},brief(r.id),h("span",null,select?"Use amount ↗":mine(r,owner)?"Manage  ›":r.state==="open"?(r.side==="buy"?"Sell QBQ  ›":"Buy QBQ  ›"):"Details  ›"))));
     }
     if(rows.length>shown)table.append(button("Show more",{small:true,on:more||(()=>{limit+=20;paint();})}));
@@ -330,12 +332,26 @@ export function marketPanel(c, wallet, visible, onFx) {
   const full=ui("stack public-market");
   full.append(quickAccounts,h("div",{class:"public-heading swap-heading"},h("h2",null,"QBQ / BTC"),fullStatus),fullSummary,
     h("div",{class:"swap-desk"},standalone.root,h("div",{class:"stack"},shortcuts,standalone.feed)));
-  const rails=ui("stack"), workspace=h("div",{class:"public-workspace"},rails,quick.root);
-  const disclaimer=()=>note("Requests show interest only. No funds are locked. Mainnet settlement is unavailable.");
+  const chart = createMarketChart();
+  const historyRail=ui("stack qx-recent"), bookRail=ui("stack qx-ladder"), ticket=ui("qx-ticket");
+  const workspace=h("div",{class:"public-workspace qx-desk"},
+    h("div",{class:"stack qx-chart-col"},chart.root,historyRail),bookRail,ticket);
+  const disclaimer=h("div",{class:"qx-notice"},icon("security"),
+    "Signed requests only. No funds are locked. Mainnet settlement is unavailable.");
+  const board=h("div",{class:"stack qx-board"},disclaimer,workspace);
   function orderBook(a,b){
-    return h("div",{class:"public-books"},
-      block("Sell requests · "+a.length,"send",list(a,"No requests to sell QBQ.")),
-      block("Buy requests · "+b.length,"receive",list(b,"No requests to buy QBQ.")));
+    return h("div",{class:"card public-card qx-book"},
+      h("h3",null,"Order book",h("small",null,"Unfunded")),search,
+      h("div",{class:"qx-ask"},"Sell requests · "+a.length),list(a,"No requests to sell QBQ."),
+      h("div",{class:"qx-bid"},"Buy requests · "+b.length),list(b,"No requests to buy QBQ."));
+  }
+  function recent(rows) {
+    return h("div",{class:"card public-card qx-records"},
+      h("h3",null,"Latest requests",button("See all",{small:true,on:()=>{filter="All";show("Activity");}})),
+      rows.length?rows.slice(0,5).map(r=>h("button",{class:"qx-record",type:"button",on:{click:()=>details(r)}},
+        h("time",{title:stamp(r.updated)},new Date(r.updated*1000).toISOString().slice(11,16)+" UTC"),
+        h("b",{class:r.side==="buy"?"qx-bid":"qx-ask"},r.side==="buy"?"Buy":"Sell"),
+        h("span",null,coins(r.qbq_qubits)+" QBQ"),h("span",null,r.state))):note("Request activity will appear here."));
   }
   function paint(force=false){
     if(!alive())return;
@@ -344,10 +360,6 @@ export function marketPanel(c, wallet, visible, onFx) {
     ticker(fullSummary,fullStatus,good,a,b);
     quick.calculate();standalone.calculate(true);recalc();
     publish.disabled=!authorized();
-    if(page==="Publish request"){
-      if(force || !body.contains(posting))body.replaceChildren(posting);
-      return;
-    }
     if(page==="Settlement & refunds"){
       if(force)body.replaceChildren(block("Settlement & refunds","refund",
         note("Requests are free to cancel before expiry. No deposit is taken, so there is nothing to refund. Open Activity, select your request and choose Cancel request."),
@@ -368,8 +380,13 @@ export function marketPanel(c, wallet, visible, onFx) {
     const owned=snapshot.activity.filter(r=>mine(r,owner)&&r.expires>now()&&["matched","open"].includes(r.state));
     const yours=owned.length?block("Your requests · "+owned.length,"history",list(owned.slice(0,3),""),
       button("View all activity",{small:true,on:()=>{filter="Mine";show("Activity");}})):null;
-    rails.replaceChildren(orderBook(a,b),...(yours?[yours]:[]),search,disclaimer());
-    if(!body.contains(workspace))body.replaceChildren(workspace);
+    if(!body.contains(board))body.replaceChildren(board);
+    chart.update([...a,...b].map(r=>({side:r.side,amount:BigInt(r.qbq_qubits),sats:BigInt(r.btc_sats)})),[],snapshot.time);
+    const activePanel = page==="Publish request" ? posting : quick.root;
+    if(!ticket.contains(activePanel))ticket.replaceChildren(activePanel);
+    const activity=[...snapshot.activity].sort((a,b)=>b.updated-a.updated);
+    historyRail.replaceChildren(...(yours?[yours]:[]),recent(activity));
+    bookRail.replaceChildren(orderBook(a,b));
   }
   async function refresh(){
     if(fetching || !alive() || !visible() || document.hidden)return;
@@ -401,5 +418,5 @@ export function marketPanel(c, wallet, visible, onFx) {
   }
   document.addEventListener("visibilitychange",tick);
   show(page);
-  return {root,full,tick,accounts,quickAccounts,shortcuts,quoteNow,focus:standalone.focus,dispose(){document.removeEventListener("visibilitychange",tick);disposed=true;fx=null;enabled=false;fxGeneration++;pending=null;snapshot=null;owner=null;root.replaceChildren();full.replaceChildren();}};
+  return {root,full,tick,accounts,quickAccounts,shortcuts,quoteNow,focus:standalone.focus,dispose(){document.removeEventListener("visibilitychange",tick);chart.dispose();disposed=true;fx=null;enabled=false;fxGeneration++;pending=null;snapshot=null;owner=null;root.replaceChildren();full.replaceChildren();}};
 }

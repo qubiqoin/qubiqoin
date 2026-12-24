@@ -74,7 +74,7 @@ fn main() -> Result<()> {
         waited += 1;
         anyhow::ensure!(
             waited < 30,
-            "QUBIQOIN Wallet is already running on this data directory but does not answer; wait a moment and try again"
+            "QCoin Wallet is already running on this data directory but does not answer; wait a moment and try again"
         );
         std::thread::sleep(std::time::Duration::from_millis(500));
     }

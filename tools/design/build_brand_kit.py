@@ -43,13 +43,13 @@ BANNERS = ("github-avatar.png", "og-image.png", "twitter-card.png", "github-soci
 KIT_FONTS = ("space-grotesk-600.woff2", "space-grotesk-700.woff2", "inter-400.woff2", "inter-600.woff2", "jetbrains-mono-400.woff2")
 
 BRAND_COLOURS = [
-    ("Mint", "#5ce8d6", "Ring on dark backgrounds"),
-    ("Ice", "#edfff9", "Tail and wordmark on dark backgrounds"),
-    ("Ink", "#06120f", "Dark background"),
-    ("Teal", "#006d60", "Ring on light backgrounds"),
-    ("Jade", "#009279", "Tail on light backgrounds"),
-    ("Obsidian", "#0b231e", "Wordmark on light backgrounds"),
-    ("Frost", "#f3f9f7", "Light background"),
+    ("Scarlet", "#ff3046", "Ring on dark backgrounds"),
+    ("Ice", "#ffffff", "Tail and wordmark on dark backgrounds"),
+    ("Ink", "#0b0b0d", "Dark background"),
+    ("Crimson", "#d90927", "Ring on light backgrounds"),
+    ("Signal red", "#ed142e", "Primary mark"),
+    ("Obsidian", "#101013", "Wordmark on light backgrounds"),
+    ("Frost", "#f8f8fa", "Light background"),
 ]
 ROLES = [
     ("Page", "--bg-app"), ("Surface", "--bg-card"), ("Elevated surface", "--bg-pop"), ("Code surface", "--bg-code"),
@@ -73,12 +73,12 @@ TYPE = [
     ("Numbers", "JetBrains Mono 400", "Amounts in tables, hashes, addresses", "14 / 12.5 px, tabular"),
 ]
 
-USAGE = """QUBIQOIN BRAND KIT
+USAGE = """QCOIN BRAND KIT
 ==================
 
-QUBIQOIN (ticker QBQ) runs on the QUBIQOIN Network. The base unit is the qubit.
-Primary line:     Post-quantum money. Built on qubits.
-Supporting line:  Transparent digital cash for the quantum age.
+QCoin (ticker QBQ) runs on the QUBIQOIN Network. The base unit is the qubit.
+Primary line:     You sign. Anyone can verify.
+Supporting line:  Two post-quantum signatures per signer. Full nodes verify both.
 
 This file is a usage guideline, not a licence. See the LICENSE files of the
 QUBIQOIN repository for the terms that apply to the files themselves, and
@@ -89,17 +89,17 @@ WHAT IS IN THE KIT
 ------------------
 logos/svg/   Vector originals. Prefer these.
                qubiqoin-mark.svg                 one colour, takes the text colour (currentColor)
-               qubiqoin-mark-blue.svg            jade single-colour mark
-               qubiqoin-mark-on-light.svg        teal and jade, for light backgrounds
-               qubiqoin-mark-on-dark.svg         mint and ice, for dark backgrounds
-               qubiqoin-tile-blue.svg            app tile on jade (48 px and larger)
+               qubiqoin-mark-blue.svg            red single-colour mark
+               qubiqoin-mark-on-light.svg        crimson and ink, for light backgrounds
+               qubiqoin-mark-on-dark.svg         scarlet and white, for dark backgrounds
+               qubiqoin-tile-blue.svg            app tile on red (48 px and larger)
                qubiqoin-tile-small.svg           small tile for 16 to 32 px (favicons, small icons)
                qubiqoin-tile-light.svg / -dark   tile on white / on near-black
-               qubiqoin-wordmark-light / -dark   QUBIQOIN, for light / dark backgrounds
-               qubiqoin-lockup-horizontal-*      mark + QUBIQOIN
+               qubiqoin-wordmark-light / -dark   QCoin, for light / dark backgrounds
+               qubiqoin-lockup-horizontal-*      mark + QCoin
 logos/png/   Transparent marks and wordmarks, plus ready-to-use square tiles.
              For a round profile, use qubiqoin-github-dark-1024.png at minimum
-             zoom. The wide version adds extra margin. Light and mint versions
+             zoom. The wide version adds extra margin. Light and red versions
              and smaller 512 px exports are also included.
 icons/       favicon.ico (16, 32, 48), qubiqoin.ico for Windows (16 to 256),
              favicon.svg, apple-touch-icon.png (180), icon-128.png, icon-192.png,
@@ -141,10 +141,10 @@ Below these sizes use the mark alone.
 DO
 --
 - Use the supplied files, at any size at or above the minimum.
-- Use teal and jade on light backgrounds and mint and ice on dark backgrounds.
+- Use crimson and ink on light backgrounds and scarlet and white on dark backgrounds.
 - Use the one-colour mark (ink or white) where colour is not available.
 - Keep at least 3:1 contrast between the mark and what is behind it.
-- Write the name in capitals: QUBIQOIN. The ticker is QBQ.
+- Write QCoin for the currency, QBQ for its ticker and QUBIQOIN for the network.
 
 
 DO NOT
@@ -208,13 +208,13 @@ def contrast_rows():
 def guide_markdown(themes, table) -> str:
     light, dark = themes["light"], themes["dark"]
     out = [
-        "# QUBIQOIN brand guide",
+        "# QCoin brand guide",
         "",
-        "QUBIQOIN (QBQ), QUBIQOIN Network. Base unit: qubit.",
+        "QCoin (QBQ) on the QUBIQOIN Network. Base unit: qubit.",
         "",
-        "> Post-quantum money. Built on qubits.",
+        "> You sign. Anyone can verify.",
         ">",
-        "> Transparent digital cash for the quantum age.",
+        "> Two post-quantum signatures per signer. Full nodes verify both.",
         "",
         "## Logo",
         "",
@@ -236,7 +236,7 @@ def guide_markdown(themes, table) -> str:
             "| Pairing | Light | Dark | Minimum |", "|---|---:|---:|---:|"]
     for label, lr, dr, need in table:
         out.append(f"| {label} | {lr:.2f} | {dr:.2f} | {need:.1f} |")
-    out += ["", "The primary action uses deep teal with white text.", "",
+    out += ["", "The primary action uses crimson with white text.", "",
             "## Typography", "", "| Role | Typeface | Use | Sizes |", "|---|---|---|---|"]
     for role, face, use, sizes in TYPE:
         out.append(f"| {role} | {face} | {use} | {sizes} |")
@@ -297,15 +297,15 @@ def guide_html(themes, table) -> str:
     ]
     type_rows = [f"<tr><td>{e(r)}</td><td>{e(f)}</td><td>{e(u)}</td><td>{e(s)}</td></tr>" for r, f, u, s in TYPE]
     body = f"""<main>
-<img src="logos/svg/qubiqoin-lockup-horizontal-light.svg" alt="QUBIQOIN" width="296" height="64">
+<img src="logos/svg/qubiqoin-lockup-horizontal-light.svg" alt="QCoin" width="296" height="64">
 <h1>Brand guide</h1>
-<p class="lead">QUBIQOIN (QBQ), QUBIQOIN Network. Post-quantum money. Built on qubits. Transparent digital cash for the quantum age.</p>
+<p class="lead">QCoin (QBQ) on the QUBIQOIN Network. You sign. Anyone can verify. Two post-quantum signatures per signer. Full nodes verify both.</p>
 
 <h2>Logo</h2>
 <p>The Q has an open hexagonal ring and a separate diagonal on a 64-unit grid. Clear space, minimum sizes and the rules for using the marks are in USAGE.txt.</p>
 <div class="logos">
-<div class="panel light"><div class="row"><img src="logos/svg/qubiqoin-mark-blue.svg" alt="" width="96" height="96"><img src="logos/svg/qubiqoin-mark-on-light.svg" alt="" width="48" height="48"><img src="logos/svg/qubiqoin-tile-blue.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-light.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="32" height="32"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="16" height="16"></div><img src="logos/svg/qubiqoin-lockup-horizontal-light.svg" alt="QUBIQOIN lockup for light backgrounds" width="296" height="64"></div>
-<div class="panel dark"><div class="row"><img src="logos/svg/qubiqoin-mark-blue.svg" alt="" width="96" height="96"><img src="logos/svg/qubiqoin-mark-on-dark.svg" alt="" width="48" height="48"><img src="logos/svg/qubiqoin-tile-blue.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-dark.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="32" height="32"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="16" height="16"></div><img src="logos/svg/qubiqoin-lockup-horizontal-dark.svg" alt="QUBIQOIN lockup for dark backgrounds" width="296" height="64"></div>
+<div class="panel light"><div class="row"><img src="logos/svg/qubiqoin-mark-blue.svg" alt="" width="96" height="96"><img src="logos/svg/qubiqoin-mark-on-light.svg" alt="" width="48" height="48"><img src="logos/svg/qubiqoin-tile-blue.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-light.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="32" height="32"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="16" height="16"></div><img src="logos/svg/qubiqoin-lockup-horizontal-light.svg" alt="QCoin lockup for light backgrounds" width="296" height="64"></div>
+<div class="panel dark"><div class="row"><img src="logos/svg/qubiqoin-mark-blue.svg" alt="" width="96" height="96"><img src="logos/svg/qubiqoin-mark-on-dark.svg" alt="" width="48" height="48"><img src="logos/svg/qubiqoin-tile-blue.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-dark.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="32" height="32"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="16" height="16"></div><img src="logos/svg/qubiqoin-lockup-horizontal-dark.svg" alt="QCoin lockup for dark backgrounds" width="296" height="64"></div>
 </div>
 
 <h2>Brand colours</h2>
@@ -320,8 +320,8 @@ def guide_html(themes, table) -> str:
 <table><thead><tr><th>Pairing</th><th class="n">Light</th><th class="n">Dark</th><th class="n">Minimum</th></tr></thead><tbody>{''.join(contrast_rows_html)}</tbody></table>
 
 <h2>Typography</h2>
-<p class="d1">Post-quantum money. Built on qubits.</p>
-<p class="d2">Transparent digital cash for the quantum age</p>
+<p class="d1">You sign. Anyone can verify.</p>
+<p class="d2">Two post-quantum signatures per signer. Full nodes verify both.</p>
 <p class="d3">Inter carries the interface: body text, labels and controls, in regular and semibold.</p>
 <p class="d4">0123456789  1,284,019.5274 QBQ  9f2c4a7de1b05863</p>
 <table><thead><tr><th>Role</th><th>Typeface</th><th>Use</th><th>Sizes</th></tr></thead><tbody>{''.join(type_rows)}</tbody></table>
@@ -330,7 +330,7 @@ def guide_html(themes, table) -> str:
     style = "\n".join(css + swatch_css)
     return ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            "<title>QUBIQOIN brand guide</title>\n<style>\n" + style + "\n</style>\n</head>\n<body>\n" + body + "\n</body>\n</html>\n")
+            "<title>QCoin brand guide</title>\n<style>\n" + style + "\n</style>\n</head>\n<body>\n" + body + "\n</body>\n</html>\n")
 
 
 def collect() -> dict[str, bytes]:

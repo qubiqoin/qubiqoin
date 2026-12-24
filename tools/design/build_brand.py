@@ -18,11 +18,11 @@ ASSETS = ROOT / "design" / "assets"
 LOGOS = ASSETS / "brand"
 ICONS = ASSETS / "icons"
 CARDS = ICONS
-INK = "#06120f"
-ICE = "#edfff9"
-MINT = "#5ce8d6"
-TEAL = "#006d60"
-JADE = "#009279"
+INK = "#0b0b0d"
+ICE = "#ffffff"
+SCARLET = "#ff3046"
+CRIMSON = "#d90927"
+RED = "#ed142e"
 
 # The open lower-right corner lets the detached diagonal remain clear in one colour.
 RING = ("M56 43L44 31V24Q44 23 43 22.4L31 15.6Q30 15 29 15.6L17 22.4Q16 23 16 24V38"
@@ -30,21 +30,8 @@ RING = ("M56 43L44 31V24Q44 23 43 22.4L31 15.6Q30 15 29 15.6L17 22.4Q16 23 16 24
         "L7 48.9Q2 46 2 40.5V21.5Q2 16 7 13.1L25 2.9Q30 0 35 2.9L53 13.1Q58 16 58 21.5"
         "V37.8Q58 41 56 43Z")
 TAIL = "M25 25H33L62 54V62H54L25 33Z"
-# Hand-set outlines. Caps sit on a 30-unit grid with a four-unit gap.
-O = ("M13 0H17C25 0 30 5 30 13V17C30 25 25 30 17 30H13C5 30 0 25 0 17V13C0 5 5 0 13 0Z"
-     "M13 6.5H17C21 6.5 23 9 23 13V17C23 21 21 23.5 17 23.5H13C9 23.5 7 21 7 17V13C7 9 9 6.5 13 6.5Z")
-LETTERS = {
-    "Q": (31, O),
-    "O": (30, O),
-    "U": (29, "M0 0H7V17Q7 23.7 14.5 23.7Q22 23.7 22 17V0H29V17Q29 30 14.5 30Q0 30 0 17Z"),
-    "B": (27, "M0 0H16Q26 0 26 8.1Q26 12.6 22 14.3Q27 16 27 21.4Q27 30 16 30H0Z"
-              "M7 6V12H15.5Q19 12 19 9Q19 6 15.5 6ZM7 17.6V24H16Q20 24 20 20.8Q20 17.6 16 17.6Z"),
-    "I": (7, "M0 0H7V30H0Z"),
-    "N": (30, "M0 0H7.2L23 19V0H30V30H23L7 11V30H0Z"),
-}
 
-
-def svg(body, w=64, h=64, title="QUBIQOIN"):
+def svg(body, w=64, h=64, title="QCoin"):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
             f'role="img" aria-label="{title}">\n<title>{title}</title>\n{body}\n</svg>\n')
 
@@ -54,20 +41,12 @@ def mark(ring, tail=None):
 
 
 def lettering(color):
-    pieces = []
-    x = 0
-    for character in "QUBIQOIN":
-        width, path = LETTERS[character]
-        pieces.append(f'<path d="{path}" transform="translate({x} 0)" fill-rule="evenodd"/>')
-        if character == "Q":
-            pieces.append(f'<path d="M16 16H20L31 27V31H27L16 20Z" transform="translate({x} 0)"/>')
-        x += width + 4
-    return f'<g fill="{color}">' + "\n".join(pieces) + "</g>"
+    return text("QCoin", "display-700", 56, 0, 42, color, -.054)
 
 
 def lockup(dark):
-    return mark(MINT, ICE) + group(lettering(ICE), 74, 17) if dark else (
-        mark(TEAL, JADE) + group(lettering("#0b231e"), 74, 17))
+    return mark(SCARLET, ICE) + group(lettering(ICE), 77, 10) if dark else (
+        mark(CRIMSON, INK) + group(lettering(INK), 77, 10))
 
 
 def group(body, x, y, scale=1):
@@ -93,7 +72,7 @@ def ico(images):
     return directory + b"".join(images.values())
 
 
-def tile(bg=INK, ring=MINT, tail=ICE, radius=14, scale=.75):
+def tile(bg=INK, ring=SCARLET, tail=ICE, radius=14, scale=.75):
     edge = 32 * (1 - scale)
     return svg(f'<rect width="64" height="64" rx="{radius}" fill="{bg}"/>' +
                group(mark(ring, tail), edge, edge, scale))
@@ -103,20 +82,20 @@ def logos():
     tiny = tile(scale=.86)
     originals = {
         "mark": svg(mark("currentColor")),
-        "mark-blue": svg(mark(JADE)),
-        "mark-on-light": svg(mark(TEAL, JADE)),
-        "mark-on-dark": svg(mark(MINT, ICE)),
+        "mark-blue": svg(mark(RED)),
+        "mark-on-light": svg(mark(CRIMSON, INK)),
+        "mark-on-dark": svg(mark(SCARLET, ICE)),
         "mark-white": svg(mark("#ffffff")),
         "mark-ink": svg(mark(INK)),
         "tile-dark": tile(),
-        "tile-light": tile("#f3f9f7", TEAL, JADE),
-        "tile-blue": tile(JADE, "#ffffff", "#a9ffde"),
+        "tile-light": tile("#f8f8fa", CRIMSON, INK),
+        "tile-blue": tile(RED, "#ffffff", "#141416"),
         "tile-small": tiny,
     }
     for theme in ("dark", "light"):
         dark = theme == "dark"
-        originals["wordmark-" + theme] = svg(lettering(ICE if dark else "#0b231e"), 220, 31)
-        originals["lockup-horizontal-" + theme] = svg(lockup(dark), 296, 64)
+        originals["wordmark-" + theme] = svg(lettering(ICE if dark else "#101013"), 148, 54)
+        originals["lockup-horizontal-" + theme] = svg(lockup(dark), 226, 64)
     for name, content in originals.items():
         (LOGOS / f"qubiqoin-{name}.svg").write_text(content, encoding="utf-8", newline="\n")
         if name in ("mark", "tile-small"):
@@ -130,7 +109,7 @@ def logos():
         else:
             widths = (1200,) if name.startswith("wordmark") else (1600,)
             bg, suffix = (INK, "black") if name.endswith("dark") else ("#ffffff", "white")
-            w, h = (220, 31) if name.startswith("wordmark") else (296, 64)
+            w, h = (148, 54) if name.startswith("wordmark") else (226, 64)
             framed = svg(f'<rect width="{w+48}" height="{h+48}" fill="{bg}"/>' +
                          group(content[content.index("</title>")+8:content.rindex("</svg>")], 24, 24), w+48, h+48)
             (LOGOS / "png" / f"qubiqoin-{name}-{widths[0]}-on-{suffix}.png").write_bytes(png(framed, widths[0]))
@@ -151,23 +130,23 @@ def logos():
 def artwork(w, h, dark=True, avatar=False):
     """A latitude mesh on a tilted globe, with paths crossing its horizon."""
     compact = h == 320
-    bg = INK if dark else "#f3f9f7"
-    ink = ICE if dark else "#0b231e"
-    accent = MINT if dark else TEAL
-    jade = "#20bf92" if dark else JADE
+    bg = INK if dark else "#f8f8fa"
+    ink = ICE if dark else "#101013"
+    accent = SCARLET if dark else CRIMSON
+    ruby = "#ec0027" if dark else RED
     x, y = ((w / 2, h / 2) if avatar else (w - 258, h / 2) if compact else (w * .805, h / 2))
     r = h * .71 if compact else h * .365 if avatar else w * .168
     pieces = [
         f'<rect width="{w}" height="{h}" fill="{bg}"/>',
         f'<defs><radialGradient id="aura"><stop stop-color="{accent}" stop-opacity=".28"/>'
-        f'<stop offset=".58" stop-color="{jade}" stop-opacity=".12"/>'
+        f'<stop offset=".58" stop-color="{ruby}" stop-opacity=".12"/>'
         f'<stop offset="1" stop-color="{bg}" stop-opacity="0"/></radialGradient>'
         f'<linearGradient id="horizon" x2="0.7" y2="1"><stop stop-color="{accent}"/>'
-        f'<stop offset=".48" stop-color="{jade}"/><stop offset="1" stop-color="{accent}"/></linearGradient></defs>',
+        f'<stop offset=".48" stop-color="{ruby}"/><stop offset="1" stop-color="{accent}"/></linearGradient></defs>',
         f'<circle cx="{x}" cy="{y}" r="{r*2.35}" fill="url(#aura)"/>',
     ]
     if avatar:
-        pieces.append(group(mark(MINT, ICE), w * .145, h * .145, .71 * w / 64))
+        pieces.append(group(mark(SCARLET, ICE), w * .145, h * .145, .71 * w / 64))
         return svg("".join(pieces), w, h)
     rng = random.Random(1312)
     for _ in range(180):
@@ -206,15 +185,15 @@ def artwork(w, h, dark=True, avatar=False):
                           f'<circle cx="{tx}" cy="{ty}" r="3" fill="{accent}"/>')
         pieces.append('</g>')
     pieces.append(f'<circle cx="{x}" cy="{y}" r="{r*.47}" fill="{bg}" stroke="{accent}" stroke-opacity=".6"/>')
-    pieces.append(group(mark(accent, ink if dark else JADE), x - r * .31, y - r * .31, r * .62 / 64))
+    pieces.append(group(mark(accent, ink if dark else INK), x - r * .31, y - r * .31, r * .62 / 64))
     if compact:
-        pieces.append(group(lettering(ink), 70, 92, 2.57))
-        pieces.append(text("Post-quantum money. Built on qubits.", "display-600", 33, 69, 227, accent, -.022))
+        pieces.append(group(lockup(dark), 64, 68, 1.80))
+        pieces.append(text("QBQ   /   You sign. Anyone can verify.", "display-600", 32, 72, 243, accent, -.022))
     else:
         pieces.append(group(lockup(dark), 72, 70, 1.12))
-        pieces.append(text("Post-quantum money.", "display-700", w * .053, 71, h / 2 - 6, ink, -.045))
-        pieces.append(text("Built on qubits.", "display-700", w * .056, 71, h / 2 + 72, accent, -.05))
-        pieces.append(text("QBQ   /   100,000,000 QUBITS PER QBQ", "mono-400", 20, 76, h - 72, ink, .06))
+        pieces.append(text("You sign.", "display-700", w * .053, 71, h / 2 - 6, ink, -.045))
+        pieces.append(text("Anyone can verify.", "display-700", w * .053, 71, h / 2 + 72, accent, -.05))
+        pieces.append(text("QBQ   /   POST-QUANTUM SIGNATURES", "mono-400", 20, 76, h - 72, ink, .06))
     return svg("".join(pieces), w, h)
 
 
@@ -222,10 +201,10 @@ def github_profiles():
     # Keep even the detached diagonal inside the inscribed profile circle.
     # The outermost corner (62, 62) is 30 * sqrt(2) units from the center.
     for name, background, ring, tail, scale in (
-        ("dark", "#101216", MINT, ICE, .66),
-        ("light", "#ffffff", TEAL, "#15181c", .66),
-        ("mint", MINT, "#101216", "#101216", .66),
-        ("wide", "#101216", MINT, ICE, .56),
+        ("dark", "#0b0b0d", SCARLET, ICE, .66),
+        ("light", "#ffffff", CRIMSON, "#131315", .66),
+        ("red", SCARLET, "#0b0b0d", "#0b0b0d", .66),
+        ("wide", "#0b0b0d", SCARLET, ICE, .56),
     ):
         assert scale * 30 * math.sqrt(2) < 28.1
         source = tile(background, ring, tail, radius=0, scale=scale)

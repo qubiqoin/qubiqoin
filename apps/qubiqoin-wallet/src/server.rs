@@ -623,7 +623,7 @@ pub fn state_json(app: &App) -> Value {
         .or_else(|| app.signing.summary());
     json!({
         "app": {
-            "name": "QUBIQOIN Wallet",
+            "name": "QCoin Wallet",
             "version": env!("CARGO_PKG_VERSION"),
             "network": app.network.as_str(),
             "network_name": params.name,
@@ -676,7 +676,6 @@ async fn state(State(app): S, headers: axum::http::HeaderMap) -> Response {
         // user gesture. The companion cannot ask the desktop to launch it.
         for target in [
             "website",
-            "talks",
             "news",
             "developers",
             "chrome",
@@ -733,8 +732,6 @@ pub fn link_for(app: &App, target: &str, id: &str) -> Option<String> {
     let explorer = app.network == qubiqoin_core::Network::Mainnet && app.launched;
     Some(match target {
         "website" => "https://qubiqoin.com/".into(),
-        "talks" => "https://qubiqoin.com/talks/".into(),
-        "moderation" => "https://qubiqoin.com/talks/#moderation".into(),
         "news" => "https://qubiqoin.com/news/".into(),
         "developers" => "https://qubiqoin.org/developers/".into(),
         "chrome" => "https://qubiqoin.org/chrome/".into(),
@@ -2694,10 +2691,6 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/assets/{*path}", get(asset))
         .route("/api/ping", get(|| async { PING }))
         .route("/api/chrome/{op}", post(crate::companion::chrome))
-        .route(
-            "/api/talks",
-            get(crate::companion::read_chat).post(crate::companion::write_chat),
-        )
         .route("/api/bitcoin/{op}", post(crate::echange::bitcoin))
         .route(
             "/api/market/{op}",

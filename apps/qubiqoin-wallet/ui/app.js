@@ -296,7 +296,7 @@ async function refresh() {
         token = ""; sessionStorage.removeItem(TOKEN_KEY);
         closeModal(); $("views").replaceChildren(); S = null;
       }
-      showFatal(paired ? "This read-only session has ended. Pair again from the desktop wallet." : "This window is not the wallet's own window. Close it and start QUBIQOIN Wallet again."); return;
+      showFatal(paired ? "This read-only session has ended. Pair again from the desktop wallet." : "This window is not the wallet's own window. Close it and start QCoin Wallet again."); return;
     }
     offline = true;
   }
@@ -395,27 +395,25 @@ function renderSplash() {
 
 const TABS = [
   { group: "Wallet" },
-  { id: "overview", label: "Overview", icon: "overview", title: "Overview", sub: "Your balances, the state of verification and the network at a glance." },
-  { id: "send", label: "Send", icon: "send", title: "Send", sub: "Pay an address or a Q-ID name. Every payment is checked before you sign it." },
+  { id: "overview", label: "Overview", icon: "overview", title: "Overview", sub: "" },
+  { id: "send", label: "Send", icon: "send", title: "Send", sub: "Review the amount and fee before signing." },
   { id: "receive", label: "Receive", icon: "receive", title: "Receive", sub: "A fresh address for every payment, with its QR code." },
-  { id: "history", label: "History", icon: "history", title: "History", sub: "Every transaction of this wallet and every mining payout." },
+  { id: "history", label: "History", icon: "history", title: "History", sub: "Payments and mining payouts." },
   { id: "qid", label: "Q-ID", icon: "qid", title: "Q-ID names", sub: "A readable name such as alice.q that resolves to an address." },
-  ...studioTabs.payments,
-  { id: "split", label: "Q-Split", icon: "qsplit", title: "Q-Split", sub: "Pay several recipients in one transaction." },
-  { group: "Contracts" },
-  { id: "vault", label: "Q-Vault", icon: "qvault", title: "Q-Vault", sub: "Set a threshold for multiple signers and review spending conditions." },
-  { id: "inheritance", label: "Q-Inheritance", icon: "qinheritance", title: "Q-Inheritance", sub: "Plan access for a beneficiary after a deadline." },
-  { id: "escrow", label: "Q-Escrow", icon: "qescrow", title: "Q-Escrow", sub: "Agree on buyer, seller and arbitrator keys." },
   ...studioTabs.exchange,
-  ...studioTabs.community,
+  ...studioTabs.payments,
+  { id: "split", label: "Split payment", icon: "qsplit", title: "Split payment", sub: "Pay several recipients in one transaction." },
+  { group: "Contracts" },
+  { id: "vault", label: "Vault", icon: "qvault", title: "Vault", sub: "Set a threshold for multiple signers and review spending conditions." },
+  { id: "inheritance", label: "Inheritance", icon: "qinheritance", title: "Inheritance", sub: "Plan access for a beneficiary after a deadline." },
+  { id: "escrow", label: "Escrow", icon: "qescrow", title: "Escrow", sub: "Agree on buyer, seller and arbitrator keys." },
   { group: "Network" },
   ...studioTabs.network,
-  { id: "mining", label: "Mining", icon: "mining", title: "Mining", sub: "Earn QBQ with your CPU or graphics card. It never starts by itself." },
+  { id: "mining", label: "Mining", icon: "mining", title: "Mining", sub: "Manage your CPU and GPU miners." },
   { id: "dna", label: "DNA", icon: "dna", title: "Your DNA", sub: "The node this wallet verifies the chain with." },
   ...studioTabs.tools,
-  { group: "Protection" },
-  { id: "security", label: "Security", icon: "security", title: "Security center", sub: "The real state of what protects this wallet. No scores." },
   { group: "Application" },
+  { id: "security", label: "Security", icon: "security", title: "Security center", sub: "Check backups, access and verification." },
   { id: "settings", label: "Settings", icon: "settings", title: "Settings", sub: "Appearance, network, updates and behaviour." },
   { id: "about", label: "About", icon: "about", title: "About", sub: "Version, origin and licences." },
 ];
@@ -425,17 +423,14 @@ let views = null;
 
 // Shortcuts focus the section, never a control which could expose a secret.
 const shortcuts = [
-  { after:"receive", tab:"receive", anchor:"recvList", icon:"book", label:"My addresses" },
-  { after:"qid", control:"walletChip", icon:"wallet", label:"Switch wallet" },
-  { after:"dna", control:"dashBtn", icon:"dash", label:"Live dashboard" },
-  { after:"security", tab:"security", anchor:"revealBtn", icon:"key", label:"Recovery backup" },
-  { after:"security", tab:"settings", anchor:"lockSel", icon:"lock", label:"Automatic lock" },
-  { after:"settings", tab:"settings", anchor:"soundSwitch", icon:"theme", label:"Theme & sounds" },
-  { after:"settings", tab:"settings", anchor:"autoUpdNote", icon:"refresh", label:"Updates" },
+  { tab:"receive", anchor:"recvList", icon:"book", label:"My addresses" },
+  { tab:"security", anchor:"revealBtn", icon:"key", label:"Recovery backup" },
+  { tab:"settings", anchor:"lockSel", icon:"lock", label:"Automatic lock" },
+  { tab:"settings", anchor:"soundSwitch", icon:"theme", label:"Theme & sounds" },
+  { tab:"settings", anchor:"autoUpdNote", icon:"refresh", label:"Updates" },
 ];
 function openShortcut(item) {
   if (paired || !S?.unlocked) return;
-  if (item.control) { $(item.control).click(); return; }
   go(item.tab);
   const card = $(item.anchor)?.closest(".card");
   if (!card) return;
@@ -467,11 +462,11 @@ function buildRail() {
       continue;
     }
     section.append(item(t.label, t.icon, {tab:t.id}, () => go(t.id)));
-    if (!paired) for (const jump of shortcuts.filter(j => j.after === t.id)) {
-      section.append(item(jump.label, jump.icon, {shortcut:jump.anchor || jump.control}, () => openShortcut(jump)));
-    }
   }
-  rail.append(h("div", {class:"rail-foot"}, icon("lock"), h("span", {text:"Keys never leave this computer."})));
+  // Keep browser actions out of TABS. They must never replace the current
+  // wallet view or become a saved startup tab.
+  section.append(item("News", "list", {external:"news"}, () => openLink("news")));
+  rail.append(h("div", {class:"rail-foot"}, icon("lock"), h("span", {text:paired ? "Read-only access" : "Local signing"})));
 }
 export function go(id) {
   const target = TABS.find(t => t.id === id);
@@ -487,6 +482,7 @@ function showTab() {
   if (!availableTab(TABS.find(x => x.id === tab))) tab = "echange";
   const t = TABS.find((x) => x.id === tab);
   setText($("pgTitle"), t.title); setText($("pgSub"), t.sub);
+  $("pgSub").hidden = !t.sub;
   for (const b of $("rail").querySelectorAll(".rail-btn")) {
     if (b.dataset.tab === tab) {
       b.setAttribute("aria-current", "page");
@@ -799,7 +795,7 @@ function renderOnboard() {
       h("div", { class: "prelaunch-top" }, emblem(""),
         h("div", null,
           h("span", { class: "t-label", text: S.app.devnet ? "Devnet: test coins without value" : S.app.network_name }),
-          h("h1", { class: "t-h2", text: has ? "Add a wallet" : "Welcome to QUBIQOIN" }),
+          h("h1", { class: "t-h2", text: has ? "Add a wallet" : "Welcome to QCoin" }),
           h("p", { class: "muted", text: "A wallet for a public, post-quantum ledger. Your keys are made and kept on this computer; every spend is signed with two post-quantum signatures." }))),
       h("div", { class: "choice" },
         h("button", { class: "choice-btn", type: "button", id: "chooseCreate", on: { click: () => { onboardMode = "create"; render(); } } },
@@ -954,7 +950,7 @@ function maybeFirstRun() {
 export async function lockNow() { try { await api("/api/lock", {}); await refreshNow(); } catch (e) { fail(e); } }
 export async function quitApp() {
   const mining = S && S.miner.phase !== "stopped";
-  if (!(await confirmModal({ title: "Quit QUBIQOIN Wallet?", text: (mining ? "Mining stops. " : "") + "The miner and your DNA are asked to stop and are waited for; the wallet is locked.", ok: "Quit" }))) return;
+  if (!(await confirmModal({ title: "Quit QCoin Wallet?", text: (mining ? "Mining stops. " : "") + "Your wallet will lock and wait for the miner and node to stop.", ok: "Quit" }))) return;
   tone("close");
   await new Promise(done => setTimeout(done, 300));
   openModal({ title: "Stopping", locked: true, body: h("p", { class: "muted", text: "Stopping the miner and the DNA in order. This window can be closed when the wallet has ended." }) });
@@ -968,7 +964,8 @@ $("syncPill").addEventListener("click", () => { if (S && S.unlocked) go("dna"); 
 
 function commands() {
   const list = TABS.filter((t) => t.id && availableTab(t)).map((t) => ({ group: "Sections", label: t.label, hint: t.sub, icon: t.icon, run: () => go(t.id) }));
-  if (!paired) for (const j of shortcuts.filter(j => !j.control)) {
+  list.push({group:"Website", label:"News", hint:"Open qubiqoin.com in your browser", icon:"external", run:() => openLink("news")});
+  if (!paired) for (const j of shortcuts) {
     list.push({group:"Shortcuts", label:j.label, hint:TABS.find(t => t.id === j.tab).title, icon:j.icon, run:() => openShortcut(j)});
   }
   const m = S.miner.phase;

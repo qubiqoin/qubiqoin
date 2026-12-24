@@ -49,28 +49,36 @@ def run():
 
             tab("overview")
             shot("overview")
-            menu = page.locator('[data-section="Exchange"] .rail-group')
+            for flow in ("in", "out", "all"):
+                choice = page.locator(f'.ov-filters [data-flow="{flow}"]')
+                choice.click()
+                expect(choice).to_have_attribute("aria-pressed", "true")
+                expect(page.locator('.ov-filters [aria-pressed="true"]')).to_have_count(1)
+            expect(page.locator("#ovNet")).to_be_hidden()
+            page.locator(".ov-network summary").click()
+            expect(page.locator("#ovNet")).to_be_visible()
+            page.locator(".ov-network summary").click()
+            menu = page.locator('[data-section="Markets"] .rail-group')
             menu.click()
             expect(page.locator('[data-tab="echange"]')).to_be_hidden()
             menu.click()
             expect(page.locator('[data-tab="echange"]')).to_be_visible()
-            for anchor in ("recvList", "revealBtn", "lockSel", "soundSwitch", "autoUpdNote"):
-                page.locator('[data-shortcut="' + anchor + '"]').click()
+            for label, anchor in [
+                ("My addresses", "recvList"), ("Recovery backup", "revealBtn"),
+                ("Automatic lock", "lockSel"), ("Theme & sounds", "soundSwitch"), ("Updates", "autoUpdNote"),
+            ]:
+                page.click("#cmdBtn")
+                page.fill("#cmdkInput", label)
+                page.locator("#cmdkList .cmdk-it b").get_by_text(label, exact=True).click()
                 assert page.locator("#" + anchor).evaluate('el => el.closest(".card") === document.activeElement')
                 expect(page.locator("#modal")).to_be_hidden()
-            # Keep the private QA wallet offline when checking the public room.
-            page.route("**/api/talks", lambda route: route.fulfill(json={
-                "username": None, "messages": [], "members": [], "online": 0
-            }))
-            tab("talks")
-            expect(page.locator("#messages")).to_contain_text("Welcome to Talks")
-            expect(page.locator("#view-talks [data-name]")).to_have_count(0)
-            page.click("#talkAccount")
-            expect(page.get_by_role("dialog", name="Talks account")).to_be_visible()
-            page.keyboard.press("Escape")
-            expect(page.locator("#view-talks .talk-panel")).to_be_hidden()
-            expect(page.locator("#composer")).to_be_hidden()
-            for name in ["echange","swap","publish","refunds","swaps","trades","bitcoin","map","developers","news","chrome","console"]:
+            expect(page.locator("[data-tab=talks], #view-talks, [data-tab=news], #view-news")).to_have_count(0)
+            with page.expect_response(lambda r: r.url == w.origin + "/api/open") as opened:
+                page.click('[data-external="news"]')
+            result = opened.value.json()
+            assert result["url"] == "https://qubiqoin.com/news/" and not result["opened"]
+            expect(page.locator("#view-settings")).to_be_visible()
+            for name in ["echange","swap","publish","refunds","swaps","trades","bitcoin","map","developers","chrome","console"]:
                 tab(name)
                 assert page.locator("#page").evaluate("x=>x.scrollWidth<=x.clientWidth+1"), name
             for cmd in ["getblockcount","getbalance","getblockchaininfo"]:
@@ -126,7 +134,7 @@ def run():
                 shot("card")
                 page.locator("#modalClose").click()
             page.set_viewport_size({"width":430,"height":860})
-            for name in ["overview","echange","publish","console","bitcoin","map","talks","developers","swaps","refunds"]:
+            for name in ["overview","echange","publish","console","bitcoin","map","developers","swaps","refunds"]:
                 tab(name)
                 if not page.locator("#page").evaluate("x=>x.scrollWidth<=x.clientWidth+1"):
                     errors.append("narrow overflow in "+name)
