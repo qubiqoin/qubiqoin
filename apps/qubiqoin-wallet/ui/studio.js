@@ -107,10 +107,10 @@ function consoleView(c, view) {
   add("Mining","getminingrewards","Mined, immature and spendable rewards",()=>pick(wallet().mining,"mined_total","immature_total","spendable","payouts"));
   add("Mining","getminingrules","Reward maturity and share window",()=>pick(wallet().mining,"maturity","payout_interval","share_window"));
   recent("listimmature","Rewards and their maturity heights",()=>wallet().mining.immature,"Mining");
-  add("Exchange","getmarketinfo","Public relay requests or local test book",market);
+  add("Exchanger","getmarketinfo","Public relay requests or local test book",market);
   if(!paired){
-    add("Exchange","verifyrequest","Verify signatures for a Mainnet request",id=>api("/api/market/verify",{wallet:state().active,id}),"<request ID>",id,"0".repeat(64));
-    add("Exchange","getbtcinfo","Shares your Bitcoin address and IP with Blockstream on Mainnet. Uses local Core on Regtest.",()=>state().app.devnet?api("/api/bitcoin/status",{}):api("/api/bitcoin/account-status",{wallet:state().active}));
+    add("Exchanger","verifyrequest","Verify signatures for a Mainnet request",id=>api("/api/market/verify",{wallet:state().active,id}),"<request ID>",id,"0".repeat(64));
+    add("Exchanger","getbtcinfo","Shares your Bitcoin address and IP with Blockstream on Mainnet. Uses local Core on Regtest.",()=>state().app.devnet?api("/api/bitcoin/status",{}):api("/api/bitcoin/account-status",{wallet:state().active}));
   }
   add("Session","clear","Erase this session’s output and history",()=>reset());
   let history=[],pointer=0,generation=0,group="All",last="";
@@ -228,7 +228,7 @@ function developerCenter(c,view) {
     ["history","Trace a payment","listtransactions 5","Inspect the five most recent wallet entries. For a single record, use gettransaction followed by its 64-character transaction ID."],
     ["qid","Check a Q-ID","help resolve","Review the lookup command, then use resolve with the intended name. Check its target before paying. The node may see the name."],
     ["mining","Inspect mining","getmininginfo","Check the wallet’s miner status without starting work or changing the selected device."],
-    ["swap","Inspect Exchange","getmarketinfo","Mainnet reads public requests from the relay. A match proves no payment. Devnet reads the local test book."],
+    ["swap","Inspect Exchanger","getmarketinfo","Mainnet reads public requests from the relay. A match proves no payment. Devnet reads the local test book."],
     ["send","Identify spendable change","getchangeinfo","Compare eligible change with all unconfirmed outputs. Incoming payments from other wallets need confirmation before you can spend them."],
     ["list","Review pending payments","listpending 5","Inspect up to five entries waiting for confirmation. Check the original transaction ID in History before retrying a payment."],
     ["coins","Convert QBQ to qubits","toqubits 1.25","Convert a decimal amount to the integer used by the REST API. This example returns 125,000,000 qubits."],
@@ -244,7 +244,7 @@ function developerCenter(c,view) {
   const guides=[
     ["book","Wallet handbook","Review backups, fee selection and coin control before testing. For experiments, create a dedicated Devnet wallet.","Documentation","docs","Settings","settings"],
     ["coins","Amount handling","REST amounts are integer qubits. JSON-RPC amounts are decimals in QBQ. Parse exactly and avoid binary floating point for payments.","API guides","developers","Q-Pay","qpay"],
-    ["swap","Exchange safety","Mainnet Quick Swap compares signed requests. Matching locks no funds. Private test contracts have separate claim and refund deadlines.","Documentation","docs","Exchange","echange"],
+    ["swap","Exchanger safety","Mainnet Quick Swap compares signed requests. Matching locks no funds. Private test contracts have separate claim and refund deadlines.","Documentation","docs","Exchanger","echange"],
     ["security","Report a security issue","Use the private reporting instructions. Include the affected version and minimal steps with disposable test data.","Security policy","security","Security center","security"],
     ["code","Source and releases","Compare the installed version with the release tag. Review source, tests and verification instructions before running a build.","Source code","source","About","about"],
     ["box","Browser integration","Pair Chrome only on a trusted device. The read-only session can expose balances, labels and transaction history.","Chrome guide","chrome","Chrome","chrome"],

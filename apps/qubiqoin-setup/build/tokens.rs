@@ -33,19 +33,19 @@ pub const DARK_SELECTOR: &str = "[data-theme=\"dark\"] {";
 /// (block `:root, [data-theme="light"]`), used when that file is not there at
 /// build time. Same order as [`TOKENS`].
 pub const MIRROR_LIGHT: [[u8; 3]; 15] = [
-    [0xf8, 0xfb, 0xfa], // --bg-app: #f8fbfa
+    [0xf8, 0xf8, 0xfa], // --bg-app: #f8f8fa
     [0xff, 0xff, 0xff], // --bg-card: #ffffff
     [0xff, 0xff, 0xff], // --bg-field: #ffffff
-    [0xec, 0xf0, 0xef], // --bg-disabled: #ecf0ef
-    [0xe7, 0xec, 0xeb], // --line-solid: #e7eceb
+    [0xed, 0xee, 0xf1], // --bg-disabled: #edeef1
+    [0xeb, 0xeb, 0xed], // --line-solid: #ebebed
     [0x70, 0x84, 0x7e], // --line-strong: #70847e
-    [0x0b, 0x21, 0x1d], // --text-primary: #0b211d
-    [0x35, 0x4e, 0x46], // --text-secondary: #354e46
-    [0x4e, 0x64, 0x5e], // --text-tertiary: #4e645e
-    [0x00, 0x6d, 0x60], // --btn-primary-bg: #006d60
-    [0x00, 0x5c, 0x51], // --btn-primary-bg-hover: #005c51
+    [0x12, 0x12, 0x15], // --text-primary: #121215
+    [0x44, 0x44, 0x4d], // --text-secondary: #44444d
+    [0x5c, 0x5d, 0x68], // --text-tertiary: #5c5d68
+    [0xd9, 0x09, 0x27], // --btn-primary-bg: #d90927
+    [0xb7, 0x08, 0x23], // --btn-primary-bg-hover: #b70823
     [0xff, 0xff, 0xff], // --btn-primary-text: #ffffff
-    [0x00, 0x6d, 0x60], // --accent: #006d60
+    [0xd9, 0x09, 0x27], // --accent: #d90927
     [0x04, 0x78, 0x57], // --status-success: #047857
     [0xb9, 0x1c, 0x1c], // --status-error: #b91c1c
 ];
@@ -53,19 +53,19 @@ pub const MIRROR_LIGHT: [[u8; 3]; 15] = [
 /// Mirror of the dark theme values in `design/assets/tokens.css`
 /// (block `[data-theme="dark"]`). Same order as [`TOKENS`].
 pub const MIRROR_DARK: [[u8; 3]; 15] = [
-    [0x11, 0x12, 0x15], // --bg-app: #111215
-    [0x1b, 0x1c, 0x20], // --bg-card: #1b1c20
-    [0x15, 0x16, 0x19], // --bg-field: #151619
-    [0x23, 0x24, 0x29], // --bg-disabled: #232429
-    [0x36, 0x38, 0x3e], // --line-solid: #36383e
+    [0x0b, 0x0b, 0x0d], // --bg-app: #0b0b0d
+    [0x16, 0x16, 0x18], // --bg-card: #161618
+    [0x10, 0x10, 0x12], // --bg-field: #101012
+    [0x1c, 0x1c, 0x1f], // --bg-disabled: #1c1c1f
+    [0x30, 0x30, 0x34], // --line-solid: #303034
     [0x78, 0x7c, 0x86], // --line-strong: #787c86
     [0xf3, 0xf4, 0xf6], // --text-primary: #f3f4f6
     [0xc8, 0xca, 0xd1], // --text-secondary: #c8cad1
     [0xa6, 0xa9, 0xb1], // --text-tertiary: #a6a9b1
-    [0x5c, 0xe8, 0xd6], // --btn-primary-bg: #5ce8d6
-    [0x8f, 0xf5, 0xe6], // --btn-primary-bg-hover: #8ff5e6
-    [0x10, 0x23, 0x21], // --btn-primary-text: #102321
-    [0x5c, 0xe8, 0xd6], // --accent: #5ce8d6
+    [0xd9, 0x09, 0x27], // --btn-primary-bg: #d90927
+    [0xc0, 0x07, 0x23], // --btn-primary-bg-hover: #c00723
+    [0xff, 0xff, 0xff], // --btn-primary-text: #ffffff
+    [0xff, 0x30, 0x46], // --accent: #ff3046
     [0x34, 0xd3, 0x99], // --status-success: #34d399
     [0xf8, 0x71, 0x71], // --status-error: #f87171
 ];

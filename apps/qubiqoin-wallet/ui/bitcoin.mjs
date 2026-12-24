@@ -58,7 +58,7 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
   const call = (op, data = {}) => api("/api/bitcoin/" + (core ? "" : "account-") + op,
     core ? data : { ...data, wallet });
   const privacy = "Balance checks and payments share this public Bitcoin address and your IP with Blockstream. " +
-    "Live checks run every 15 seconds while Bitcoin, Exchange or Quick Swap is visible. This choice is saved for this wallet.";
+    "Live checks run every 15 seconds while Bitcoin, Exchanger or Quick Swap is visible. This choice is saved for this wallet.";
   const to = input("Bitcoin address"), amount = input("0.00000000", { inputmode:"decimal" });
   const fee = input("2", { type:"number", min:1, max:100, step:1, inputmode:"numeric", value:"2" });
 
