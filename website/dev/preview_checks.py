@@ -347,8 +347,8 @@ def check(browser, gallery):
     for width in [320, 360, 768, 980, 1170]:
         tab.set_viewport_size({"width": width, "height": 820})
         for site, paths in [
-            ("com", ["/", "/echange/", "/talks/", "/news/", "/q-id/?name=alex.q", "/network/"]),
-            ("org", ["/", "/developers/", "/chrome/", "/wallet/", "/docs/wallet-handbook/", "/docs/visual-guides/send/"]),
+            ("com", ["/", "/exchange/", "/echange/", "/talks/", "/news/", "/q-id/?name=alex.q", "/network/"]),
+            ("org", ["/", "/developers/", "/chrome/", "/wallet/", "/docs/wallet-handbook/", "/docs/whitepaper/", "/docs/visual-guides/send/"]),
         ]:
             for path in paths if width in (360, 768) else ["/"]:
                 visit(path, site, "light")
@@ -359,8 +359,10 @@ def check(browser, gallery):
                     assert tab.is_visible(".head-talks")
                     assert tab.locator(".head-talks").evaluate("a => a.href") == origin("com") + "/talks/"
                     assert tab.locator(".site-head-in").evaluate("el => el.scrollWidth <= el.clientWidth")
-                    assert "Post-quantum money." in tab.inner_text("#hero-h")
-                    assert "Built on qubits." in tab.inner_text("#hero-h")
+                    expected = "You sign. Anyone can verify." if site == "com" else "Your wallet. Your keys."
+                    assert " ".join(tab.inner_text("#hero-h").split()) == expected
+                    assert tab.is_visible(".qcoin-art" if site == "com" else ".device-stage")
+                    assert tab.locator('.hero a[href$="/docs/whitepaper/"]').first.is_visible()
                     assert tab.evaluate("""() => {
                       const input = document.querySelector('#findQ').getBoundingClientRect();
                       const action = document.querySelector('[data-find] button').getBoundingClientRect();

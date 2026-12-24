@@ -1,4 +1,4 @@
-# Exchange reference price
+# Exchanger reference price
 
 The wallet displays a reference in satoshis per QBQ. The reference never
 authorizes a payment, changes a contract or selects an exchange rate for a

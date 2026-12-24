@@ -11,11 +11,9 @@ import json
 import docsmap
 import pages as P
 
-KEYWORDS = ("QUBIQOIN, QBQ, post-quantum cryptocurrency, quantum-resistant coin, quantum-safe crypto, "
-            "mineable post-quantum coin, CPU and GPU mining, ML-DSA, SLH-DSA, fair launch no premine, how to mine QBQ")
 ORG_ID = P.SITES["com"]["url"] + "/#org"
 WALLET_ID = P.SITES["org"]["url"] + "/#wallet"
-OG_ALT = "QUBIQOIN. Post-quantum money. Built on qubits."
+OG_ALT = "QCoin (QBQ). You sign. Anyone can verify."
 
 
 def esc(s):
@@ -28,23 +26,27 @@ def url(page):
 
 def organization():
     com = P.SITES["com"]["url"]
-    return {"@type": "Organization", "@id": ORG_ID, "name": "QUBIQOIN", "alternateName": ["QBQ", "QUBIQOIN Network"],
+    return {"@type": "Organization", "@id": ORG_ID, "name": "QUBIQOIN", "alternateName": ["QCoin", "QBQ", "QUBIQOIN Network"],
             "url": com + "/", "founder": {"@type": "Person", "name": P.FOUNDER},
             "logo": {"@type": "ImageObject", "url": com + "/assets/icons/icon-512.png", "width": 512, "height": 512},
             "sameAs": [P.SITES["org"]["url"] + "/", P.REPO],
             "knowsAbout": ["post-quantum cryptography", "ML-DSA", "SLH-DSA", "proof of work", "CPU and GPU mining", "UTXO"],
-            "description": "QUBIQOIN (QBQ) is a mineable, transparent, post-quantum cryptocurrency with its own network, "
+            "description": "QCoin (QBQ) is a mineable, transparent, post-quantum cryptocurrency with its own network, "
                            "the QUBIQOIN Network. It is derived from Genoryn Krypton."}
 
 
-def websites():
-    """Both domains, each a WebSite published by the one Organization."""
+def websites(site):
+    """Describe only the current domain as this page’s WebSite."""
     out = []
     for key, s in P.SITES.items():
+        if key != site:
+            continue
         w = {"@type": "WebSite", "@id": s["url"] + "/#website", "name": s["name"], "url": s["url"] + "/", "inLanguage": "en",
              "publisher": {"@id": ORG_ID}, "description": s["tagline"]}
         if key == "com":
-            w["alternateName"] = ["QBQ", "QUBIQOIN Network"]
+            w["alternateName"] = ["QUBIQOIN", "Qubit Coin", "QBQ"]
+        else:
+            w["alternateName"] = ["QUBIQOIN Wallet", "QCoin"]
         out.append(w)
     return out
 
@@ -53,7 +55,7 @@ def wallet_app(release):
     """The wallet as SoftwareApplication. Before a release manifest exists it carries no
     version and no download URL, and says that nothing has been published."""
     org = P.SITES["org"]["url"]
-    app = {"@type": "SoftwareApplication", "@id": WALLET_ID, "name": "QUBIQOIN Wallet",
+    app = {"@type": "SoftwareApplication", "@id": WALLET_ID, "name": "QCoin Wallet",
            "applicationCategory": "FinanceApplication", "applicationSubCategory": "Cryptocurrency wallet and miner",
            "operatingSystem": "Windows", "url": org + "/wallet/",
            "license": "https://spdx.org/licenses/MIT.html", "isAccessibleForFree": True,
@@ -63,6 +65,7 @@ def wallet_app(release):
         app["softwareVersion"] = release["version"]
         app["downloadUrl"] = org + "/download/"
         app["datePublished"] = release["date"]
+        app["releaseNotes"] = f"{P.REPO}/releases/tag/v{release['version']}"
     else:
         app["creativeWorkStatus"] = "Pre-release: no version has been published yet"
     return app
@@ -85,7 +88,7 @@ def graph(page, ctx):
     site = P.SITES[page["site"]]
     u = url(page)
     og = site["url"] + ctx["og_image"]
-    items = [organization(), *websites()]
+    items = [organization(), *websites(page["site"])]
     kind = page["ld"]
     base = {"@id": u + "#page", "url": u, "name": page["title"], "description": page["desc"], "inLanguage": "en",
             "isPartOf": {"@id": site["url"] + "/#website"}, "dateModified": ctx["lastmod"](page)}
@@ -122,9 +125,8 @@ def head(page, ctx):
     tags = [
         f'<link rel="canonical" href="{esc(u)}">',
         '<meta name="robots" content="' + ("index, follow, max-image-preview:large, max-snippet:-1" if index else "noindex, follow") + '">',
-        f'<meta name="keywords" content="{esc(KEYWORDS)}">',
         f'<meta name="author" content="{esc(P.FOUNDER)}">',
-        '<meta name="application-name" content="QUBIQOIN">',
+        '<meta name="application-name" content="QCoin">',
         f'<meta name="theme-color" content="{esc(ctx["theme_color"])}">',
         '<link rel="manifest" href="/site.webmanifest">',
         '<link rel="icon" href="/favicon.ico" sizes="any">',
@@ -185,7 +187,7 @@ def security_txt(site, today):
 def manifest(site, colors):
     s = P.SITES[site]
     return json.dumps({
-        "name": s["name"], "short_name": "QUBIQOIN", "description": s["tagline"], "lang": "en",
+        "name": s["name"], "short_name": "QCoin", "description": s["tagline"], "lang": "en",
         "start_url": "/", "scope": "/", "display": "minimal-ui",
         "background_color": colors["background"], "theme_color": colors["theme"],
         "icons": [{"src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
@@ -207,7 +209,7 @@ def llms(site, launched, release):
     lines = [
         f"# {s['name']}",
         "",
-        "> QUBIQOIN (ticker QBQ) is a mineable, transparent, post-quantum cryptocurrency with its own network, the "
+        "> QCoin (ticker QBQ) is a mineable, transparent, post-quantum cryptocurrency with its own network, the "
         "QUBIQOIN Network. Every spend must carry two signatures, ML-DSA-87 (FIPS 204) and SLH-DSA-SHAKE-256s "
         "(FIPS 205), both enforced by consensus, with no single-signature fallback.",
         "",
@@ -216,7 +218,7 @@ def llms(site, launched, release):
         f"- {status}",
         f"- {software}",
         "- Review: internally reviewed, not independently audited.",
-        "- The consensus and API specifications are drafts until genesis is frozen.",
+        "- Technical whitepaper: https://qubiqoin.org/docs/whitepaper/.",
         "",
         "## Facts",
         "",
@@ -233,9 +235,11 @@ def llms(site, launched, release):
         "- Scope: one coin (QBQ). Bitcoin-style contracts only (payment, multisig, timelock, hash timelock, "
         "inheritance, escrow) and Q-ID names such as alex.q. No tokens, no NFTs, no smart-contract platform.",
         "- Vocabulary: a node is called a DNA (Full DNA, Light DNA, Seed DNA).",
-        "- Platforms: the desktop wallet runs on Windows; Linux gets the DNA and the miner; Hive OS a miner package. "
-        "Desktop wallets for Linux and macOS: planned, no date. iOS: coming soon.",
-        "- No market: these sites and the wallet offer no exchange, no swap service, no name market and no price of QBQ.",
+        "- Wallets: Windows desktop, Android light wallet and Chrome extension. Linux has node and miner packages. "
+        "Hive OS has a miner package. Android and Chrome downloads are separate from the signed desktop manifest.",
+        "- Exchanger: https://qubiqoin.com/exchange/ lists public QBQ/BTC requests. Windows and Chrome can sign requests "
+        "and matches. Matching moves no funds and cannot establish a verified price. Mainnet swap settlement is disabled.",
+        "- Community: https://qubiqoin.com/talks/ is a public website chat. The desktop wallet opens News in a browser.",
         f"- Founder: {P.FOUNDER}. Derived from Genoryn Krypton ({P.UPSTREAM}). Licence: MIT OR Apache-2.0.",
         f"- Source code: {P.REPO}",
         "",

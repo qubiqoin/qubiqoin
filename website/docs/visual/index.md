@@ -1,4 +1,4 @@
-# QUBIQOIN in pictures
+# QCoin in pictures
 
 Start with a task. Each picture uses a worked example, and the controls on the charts let you change one number at a time. The amounts and network snapshots here are examples. Check your own wallet for a live result.
 
@@ -20,7 +20,7 @@ Start with a task. Each picture uses a worked example, and the controls on the c
 ## Connect a second screen
 
 - [Chrome]({{doc:visual-chrome}}) can create an encrypted QBQ wallet, sign a payment or display a read-only desktop session.
-- [Talks]({{doc:visual-talks}}) opens a single public chat on the website and desktop. A short-lived code links your separate Talks account.
+- [Talks]({{doc:visual-talks}}) is a single public conversation on the website. Sign in with a separate Talks account to reply or react.
 - [Data sharing]({{doc:visual-privacy}}) compares what a public API, a peer and a local wallet can see.
 
 ## Explore the network
@@ -32,7 +32,7 @@ Start with a task. Each picture uses a worked example, and the controls on the c
 
 ## Try a two-chain contract with test coins
 
-Exchange operates on QBQ devnet and Bitcoin regtest. Keep both environments separate from any real funds. The deadlines below can lead to a loss if a participant misses a claim.
+Exchanger contract tests use QBQ Devnet and Bitcoin regtest. Keep both environments separate from any real funds. The deadlines below can lead to a loss if a participant misses a claim.
 
 1. [Connect Bitcoin Core]({{doc:visual-bitcoin}}).
 2. [Inspect and fund both deposits]({{doc:visual-swap-funding}}).

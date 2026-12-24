@@ -12,14 +12,14 @@ GROUPS = [
                          "Until a DNA answers, every live figure on these sites reads &ldquo;Network data unavailable&rdquo; instead of a number.",
             "launched": "Yes. Live figures are on the <a href=\"{{com}}/network/\">network page</a> and in the <a href=\"{{com}}/explorer/\">explorer</a>."}),
         ("Can I trade QBQ for Bitcoin here?",
-         "The public <a href=\"{{com}}/echange/\">Exchange</a> shows signed buy and sell requests. A match records mutual interest. "
+         "The public <a href=\"{{com}}/exchange/\">Exchanger</a> shows signed buy and sell requests. A match records mutual interest. "
          "No funds move or become locked. Mainnet settlement is disabled. Never pay someone to unlock a request."),
         ("Has QUBIQOIN been audited?",
          "No independent audit has been done. The status is: internally reviewed, not independently audited. "
          "Read the <a href=\"{{org}}/security/\">security page</a> before you trust the software with value."),
         ("Where do I download the wallet?",
-         "Only from the <a href=\"{{org}}/download/\">download page</a>, which lists files from the release manifest with their checksums. "
-         "When no release has been published, that page says so and offers no file."),
+         "Use the <a href=\"{{org}}/download/\">download page</a> to check the signed Windows and Linux packages. "
+         "Android and Chrome have separate downloads and verification steps."),
     ]),
     ("basics", "The basics", [
         ("What is QUBIQOIN?",
@@ -118,8 +118,8 @@ GROUPS = [
          "DNA is what QUBIQOIN Network calls a node. A Full DNA verifies every block, a Light DNA verifies headers and proofs, and a "
          "Seed DNA helps new DNA find peers. See <a href=\"{{org}}/docs/dna/\">DNA types</a>."),
         ("Which systems are supported?",
-         "The desktop wallet runs on Windows. Linux gets the DNA and the miner, and Hive OS a miner package for mining rigs. Desktop "
-         "wallets for Linux and macOS are planned, with no date. iOS: coming soon. There is no download for any of them today."),
+         "QCoin has a Windows desktop wallet, an Android light wallet and a Chrome extension. Linux packages provide the DNA "
+         "and the miner. Hive OS has a separate miner package. There is no macOS, iOS or Linux desktop wallet download."),
     ]),
     ("trust", "Trust and safety", [
         ("Is QBQ an investment?",

@@ -4,7 +4,7 @@ This is not a calendar. The project publishes no dates, because a date would be 
 
 ## Done: the launch
 
-The QUBIQOIN mainnet launched on 2026-12-05 with release 1.0.0: the genesis is frozen and anchored to a Bitcoin block, the release key's fingerprint is published, every release is signed, and wallets and DNAs update themselves from signed releases.
+QUBIQOIN mainnet launched on 5 December 2026 with release 1.0.0. Its genesis block is anchored to a Bitcoin block. The project publishes the release key fingerprint and a signed manifest for Windows, Linux and Hive OS packages. Android and Chrome have [separate verification steps]({{doc:rel-verify}}).
 
 ## Next
 
@@ -71,8 +71,8 @@ design are in `docs/research/scaling.md` in the repository.
 
 ## Planned, with no promise of when
 
-- **Desktop wallets for Linux and macOS.** Planned, with no date. In release 1.0.x the desktop wallet is for Windows only; the Linux packages carry the DNA software and the miner, and Hive OS has a miner package for rigs.
-- **An iOS wallet.** Coming soon is all that can be said.
+- **Desktop wallets for Linux and macOS.** The current desktop wallet runs on Windows. Linux packages include the DNA software and the miner. Hive OS has a miner package for rigs.
+- **An iOS wallet.** The project has announced no release date.
 - **Tor support** for DNA, as an option. Specified as planned, not built.
 - **Release key rotation.** Designed, not implemented. See [key rotation]({{doc:rel-rotation}}).
 

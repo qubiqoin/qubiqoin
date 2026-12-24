@@ -28,7 +28,7 @@ The protocol and the software are internally reviewed, not independently audited
 
 ## Not an investment product
 
-Nothing here promises a price, a listing or a return. The [Exchange test market]({{com}}/exchange/) uses test networks only. Mining earns QBQ according to the rules and the hashrate. The sites make no claim that mining covers its electricity costs.
+Nothing here promises a price, a listing or a return. The [Exchanger]({{com}}/exchange/) board displays signed requests. Swap contracts use test networks only. Mining earns QBQ according to the rules and the hashrate. The sites make no claim that mining covers its electricity costs.
 
 ## Not run by a company with a key
 

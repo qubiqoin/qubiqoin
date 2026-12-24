@@ -1,8 +1,8 @@
-# How Exchange calculates the QBQ price
+# How the Exchanger calculates the QBQ price
 
 {{visual:swap-price}}
 
-On private test networks, Windows Exchange can estimate a reference price in **satoshis per QBQ** from the wallet’s local swap records. With too little independent settlement evidence, the wallet displays **No verified price**.
+On private test networks, Windows Exchanger can estimate a reference price in **satoshis per QBQ** from the wallet’s local swap records. With too little independent settlement evidence, the wallet displays **No verified price**.
 
 The [public market]({{com}}/exchange/) has no mainnet settlements or verified price. A signed request, a match or a Quick Swap calculation cannot establish one. The amounts in a signed contract stay fixed when the estimate changes.
 

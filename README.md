@@ -1,73 +1,59 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="design/assets/icons/readme-banner-dark.png">
-    <img src="design/assets/icons/readme-banner-light.png" alt="QUBIQOIN. Post-quantum money. Built on qubits." width="100%">
+    <img src="design/assets/icons/readme-banner-light.png" alt="QCoin (QBQ) · You sign. Anyone can verify." width="100%">
   </picture>
 </p>
 
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="docs/releases/1.2.9.md"><img alt="Android 1.2.9" src="https://img.shields.io/badge/Android-1.2.9-077e78?style=flat-square"></a>
-  <a href="docs/releases/1.2.10.md"><img alt="Wallet 1.2.10" src="https://img.shields.io/badge/wallet-1.2.10-077e78?style=flat-square"></a>
-  <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-096c75?style=flat-square">
-  <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-0b1222?style=flat-square">
+  <a href="docs/releases/1.3.0.md"><img alt="Android 1.3.0" src="https://img.shields.io/badge/Android-1.3.0-bb0628?style=flat-square"></a>
+  <a href="docs/releases/1.3.0.md"><img alt="Wallet 1.3.0" src="https://img.shields.io/badge/wallet-1.3.0-bb0628?style=flat-square"></a>
+  <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-bb0628?style=flat-square">
+  <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-18181b?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
-  <img alt="License: MIT or Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-0b1222?style=flat-square">
+  <img alt="License: MIT or Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-18181b?style=flat-square">
 </p>
 
-<p align="center">
-  <a href="https://qubiqoin.com">qubiqoin.com</a> ·
-  <a href="https://qubiqoin.com/explorer/">Explorer</a> ·
-  <a href="https://qubiqoin.org">Wallet and software</a> ·
-  <a href="https://qubiqoin.org/docs/">Documentation</a> ·
-  <a href="docs/spec/consensus-v1.md">Consensus specification</a> ·
-  <a href="SECURITY.md">Security</a>
-</p>
+# QCoin (QBQ) · QUBIQOIN
 
-# QUBIQOIN
+**You sign. Anyone can verify.** Each QCoin payment requires two different post-quantum signatures per signer. Verify both on your own node. QCoin stands for Qubit Coin. One QBQ divides into 100 million qubits, the smallest units of account on the QUBIQOIN network.
 
-**Post-quantum money. Built on qubits.**
+[Whitepaper](docs/whitepaper.md) · [PDF](docs/QCoin-Whitepaper.pdf) · [Wallet downloads](https://qubiqoin.org/download/) · [Explorer](https://qubiqoin.com/explorer/) · [Exchanger](https://qubiqoin.com/exchange/) · [Documentation](https://qubiqoin.org/docs/) · [Developer Center](https://qubiqoin.org/developers/)
 
-[Signed downloads](https://qubiqoin.org/download/) · [Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.9/QUBIQOIN-1.2.9-android.apk) · [Verify Android](integrations/android/README.md) · [Chrome](https://qubiqoin.org/chrome/) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Developer Center](https://qubiqoin.org/developers/)
+![QCoin on Windows in dark mode with an isolated Devnet balance and recent activity](docs/images/wallet-overview.png)
 
-**QUBIQOIN (QBQ) is a mineable, transparent, post-quantum cryptocurrency with
-its own network, the QUBIQOIN Network.** Every spend must carry two
-NIST-standardised post-quantum signatures, ML-DSA-87 (FIPS 204) **and**
-SLH-DSA-SHAKE-256s (FIPS 205), and consensus refuses a spend that lacks
-either. The QBQ signature profile has no single-signature mode and uses no elliptic curve. QBQ is mined
-on CPUs and GPUs with KryptoHash, rewards are kept by consensus in a share-based
-pool so no mining pool is needed, the supply is capped at 21,000,000 QBQ with
-no premine, and readable Q-ID names such as `alex.q` stand for addresses. The
-ledger is public: amounts and addresses are visible to everyone.
+> **[QCoin 1.3.0](docs/releases/1.3.0.md)** uses the same QBQ network, addresses and wallet backups. No conversion is needed. Wallet examples use disposable accounts and test balances. Never pay an address or QR code from these images.
+
+## What a QCoin payment verifies
+
+**Each signer authorizes the same payment twice.** Full nodes require both ML-DSA-87 and SLH-DSA-SHAKE-256s. Either check can reject a spend. The public ledger exposes amounts and addresses. Protect your recovery words and verify the destination on the signing device.
+
+**Supply is capped at 21 million QBQ.** QUBIQOIN uses KryptoHash on CPUs and GPUs and distributes rewards through share accounting in consensus. There was no premine. A readable Q-ID such as alex.q can point to an address.
+
+**Upgrades have boundaries.** Wallet navigation, batching, fee estimation and compatible implementations can improve under existing rules. Changing the required signatures or the rules for valid blocks needs a coordinated protocol change. Read the [security model](docs/whitepaper.md), [specification](docs/spec/consensus-v1.md) and [security policy](SECURITY.md).
 
 > [!IMPORTANT]
 > **Status: mainnet launched on 2026-12-05 16:42 UTC.** Genesis block `35c24199af6d1cb24224ef879f74d78bd8e28cbbc908db5694a7d89c57fd413d`, anchored to Bitcoin block 978903 (`00000000000000000000f64a8cb7cd7e138008a84e5fcaa2dfbbe04d28d3526c`). Release [v1.0.0](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.0.0). Release key fingerprint `1de4acaa6d0d2c0021239f66c3c65b699470834459faf6b05b3ed4a7e5040009`, root key fingerprint `ac231b944eeeb45f7aa67b7f74c8b4c94fa7fd97b5f4dde700950d025fc06f94`.
 > QUBIQOIN is **internally reviewed, not independently audited**.
 
-## Android 1.2.9
+## Wallets
 
-[Download the signed APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.2.9/QUBIQOIN-1.2.9-android.apk) · [Verify the upgrade](integrations/android/README.md) · [Release notes](docs/releases/1.2.9.md) · [Mobile gallery](https://qubiqoin.org/wallet/#android)
+| Platform | Start here | What runs locally |
+| --- | --- | --- |
+| Windows | [Install and back up](docs/wallet-guide.md) · [Verify updates](https://qubiqoin.org/download/) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
+| Android | [Install and verify](integrations/android/README.md) · [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.0/QUBIQOIN-1.3.0-android.apk) | QBQ light wallet, multiple wallets, biometric approval and payment requests |
+| Chrome | [Installation and permissions](integrations/chrome/README.md) · [Extension](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing and market requests |
 
-Choose **Switch** above your balance to add, restore or rename a wallet. Each wallet has its own keys and backup. Switching normally locks the previous wallet. **Keep wallets unlocked** lets you move between up to four while the app stays open. Only the selected wallet refreshes. Leaving the app locks them all.
+The installed Windows wallet checks signed updates at startup and periodically while running. Open **Settings → Updates → Check now** to check again. Installation waits for a safe moment to restart. Portable builds require manual installation. An update never needs recovery words.
 
-Open **My addresses** to label a receiving address or check where your QBQ is available. In **Send** and **Q-Split**, **Choose address** limits the entire payment and fee to a single address. **Auto** can use several addresses. Check **Paying from** before approving.
+| Android · test wallet | Choose an address | Network observations | Chrome · test wallet |
+| --- | --- | --- | --- |
+| ![Test QBQ balance on Android](integrations/android/screenshots/android-home.png) | ![Choose a payment source](integrations/android/screenshots/android-source.png) | ![Public network globe and country list](integrations/android/screenshots/android-network.png) | ![Chrome wallet on a local test service](docs/images/chrome.png) |
 
-<p align="center">
-  <img src="integrations/android/screenshots/android-home.png" width="24%" alt="Android home with wallet switcher and My addresses">
-  <img src="integrations/android/screenshots/android-wallets.png" width="24%" alt="Two separate wallets in the foreground">
-  <img src="integrations/android/screenshots/android-addresses.png" width="24%" alt="Wallet address labels and spendable balances">
-  <img src="integrations/android/screenshots/android-source.png" width="24%" alt="Choose a single payment source or use Auto">
-</p>
+[Light theme](integrations/android/screenshots/android-home-alt.png) · [Switch wallets](integrations/android/screenshots/android-wallets.png) · [Android invoices](integrations/android/screenshots/android-invoice.png) · [Chrome network](docs/images/chrome-live-network.png) · [Chrome payment card](docs/images/chrome-card.png)
 
-## Wallet 1.2.10
-
-**Talks on Windows and the web** · Quote a message, mention someone or open the emoji choices on that message. Only reactions people have used appear with counts. The stable release also includes Windows and Linux nodes and HiveOS binaries. Network rules are unchanged. Android and Chrome remain at 1.2.9.
-
-[Release notes](docs/releases/1.2.10.md) · [Read the announcement](https://qubiqoin.com/news/#release-1210) · [Open Talks](https://qubiqoin.com/talks/) · [See mention suggestions](docs/images/site-talks-mention.png)
-
-**QBQ payment fees** · Choose Economy, Standard or Compatible for ordinary transfers. Check the exact amount, fee and total before approving. Windows offers Priority only when it can improve the estimated block position. [How the queue estimate works](docs/q-express.md)
-
-[![The Windows wallet shows the estimated fee, total, change and local queue before review](docs/images/wallet-send.png)](docs/q-express.md)
+### Sending a small payment
 
 Sending **0.0004 QBQ** with one ordinary input and change uses 37,244 signed bytes. The fee depends on size and the rate you approve.
 
@@ -77,108 +63,34 @@ Sending **0.0004 QBQ** with one ordinary input and change uses 37,244 signed byt
 | Standard | 0.00000373 | 0.00040373 | 0.9325% |
 | Compatible | 0.00037244 | 0.00077244 | 93.11% |
 
-[View the small payment](docs/images/wallet-small-payment.png) · [Compare fee choices](docs/releases/1.2.9.md) · [Check live node policy](https://api.qubiqoin.com/v1/fee)
+Economy and Standard depend on participating relays and miners. A higher fee can improve queue priority. The first confirmation still requires a block. Wait for confirmations before treating a payment as settled.
 
-The two lower rates require upgraded nodes and miners. Availability depends on the local queue, including the size of your payment. Wait for a block before treating a payment as confirmed. A node can still reject a payment if the queue changes. The [relay policy](docs/spec/mempool-policy.md) preserves block validation, replacement costs and the 37,156-qubit minimum ordinary output.
+[Check the calculation](docs/q-express.md) · [Rate selector](docs/images/chrome-fees.png) · [Exact fee](docs/images/chrome-economy.png) · [Live node policy](https://api.qubiqoin.com/v1/fee)
 
-**Windows Exchange** pairs both balances with the public book. Choose **Enable USD** to see the Bitcoin price, dollar totals and per-QBQ bids and asks. A quote needs agreement across independent providers. Confirmed trades are still required for a verified QBQ reference.
+## Exchanger
 
-**Developer Center** includes nine command examples, six API paths and seven guides. Search the [Console](docs/images/wallet-console.png) by task or browse 44 desktop commands. Selecting a command prepares it for review.
+Compare QBQ and Bitcoin requests, inspect order depth and enter an amount in **Quick Swap**. The public page is read-only. The desktop wallet and Chrome can publish, match and cancel signed requests. A request reserves no funds and cannot set a verified price. A match records interest only.
 
-**GitHub profile PNGs** · [Dark](design/assets/brand/png/qubiqoin-github-dark-1024.png) · [Extra margin](design/assets/brand/png/qubiqoin-github-wide-1024.png) · [Light](design/assets/brand/png/qubiqoin-github-light-1024.png) · [Mint](design/assets/brand/png/qubiqoin-github-mint-1024.png)
+**Cross-chain settlement is disabled on Mainnet.** QBQ and Bitcoin transfers remain separate. The market illustrations use labelled sample data. They demonstrate the interface and imply no liquidity, executed trade or market value.
 
-**Payment speed** · [Pre-signed voucher experiment](docs/spec/fast-vouchers.md) measures the time to accept a conditional payment right. A forwarding test uses two independently funded channels on a private test chain. A Mainnet payment still needs a block to confirm.
+![QCoin Exchanger on the web with sample candles, request book, volume and Quick Swap](docs/images/web-exchanger-candles.png)
 
-**Live incoming payments.** Windows checks new node events automatically. Open **Receive** to see whether live detection or periodic checks are active. Overview shows incoming QBQ only while a payment is pending. On confirmation, the row stays in History and the banner disappears. Android refreshes while unlocked and Chrome checks the visible wallet. [How the wallet checks payments](docs/payment-tools.md#live-detection-on-windows)
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/images/wallet-exchanger-depth.png"><img src="docs/images/wallet-exchanger-depth.png" alt="Compare cumulative depth and exact request sizes with sample data."></a><br><sub><b>Windows</b> · Compare cumulative depth and exact request sizes with sample data.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/wallet-quick-swap.png"><img src="docs/images/wallet-quick-swap.png" alt="Compare a sample amount with available whole requests."></a><br><sub><b>Quick Swap</b> · Compare a sample amount with available whole requests.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/images/mainnet/site-exchange.png"><img src="docs/images/mainnet/site-exchange.png" alt="Inspect the actual feed at capture time, including empty states."></a><br><sub><b>Public board</b> · Inspect the actual feed at capture time, including empty states.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/chrome-exchange-tab.png"><img src="docs/images/chrome-exchange-tab.png" alt="Review the board and quote panel in a full tab."></a><br><sub><b>Chrome</b> · Review the board and quote panel in a full tab.</sub></td>
+  </tr>
+</table>
 
-**How fast is a QBQ payment?** A node can report an incoming transaction before a miner includes it in a block. Signing, relay and confirmation take separate amounts of time. QBQ [targets 60 seconds between blocks](docs/spec/consensus-v1.md). Paying a higher fee does not guarantee one-second settlement.
-
-**Graphite dark mode** uses neutral surfaces across the websites, desktop, Android and Chrome. Mint highlights mark actions and status. The light palette is unchanged.
-
-[Open Exchange](https://qubiqoin.com/exchange/) · [Public feed](https://api.qubiqoin.com/v1/market) · [Verification guide](docs/public-market.md)
-
-**Quick Swap** shows what is available for the amount you enter. Choose **Buy QBQ** or **Sell QBQ** and type a quantity in QBQ or BTC. Windows also accepts a USD budget. It compares up to three whole requests, gives priority to the largest fill, chooses the best price on ties and shows the remainder. Windows and Chrome sign each match locally. The public page requires no account.
-
-**Mainnet settlement is unavailable.** Signed requests are public expressions of interest. No funds are locked or transferred. Never send money directly to a matching party.
-
-![Quick Swap in Windows with the live request book and a QBQ amount](docs/images/quick-swap.png)
-
-**Receive Bitcoin from Exchange.** Choose **Add Bitcoin** to open your wallet’s QR code. Turn on **Enable live balance** to see confirmed and pending amounts as the provider reports them. This setting applies to the selected wallet. [See the changes and privacy controls](docs/releases/1.2.7.md).
-
-**Sending again before the first block.** Windows and Android can spend verified change from your own payments. A 5 QBQ payment from one 10 QBQ coin leaves 4.99999962 QBQ with a 38-qubit fee. The wallet checks that the previous payment is still in the node’s queue. Older nodes can miss that payment and its children until confirmation.
-
-**Q-Split** can pay up to 1,000 distinct recipients with a single transaction and fee. All recipients and amounts are public together. [Review the fee and change examples](docs/q-express.md).
-
-One QBQ equals 100,000,000 qubits. A qubit is the smallest unit recorded in this ledger. The post-quantum description refers to QBQ signature algorithms. Bitcoin uses its own signature scheme. Read the [security model](https://qubiqoin.org/docs/visual-guides/signatures/) and [release limitations](docs/releases/1.2.10.md#release-scope) before moving funds.
-
-[Windows guide](docs/wallet-guide.md) · [Full or Light DNA](docs/light-wallet.md) · [Payment tools](docs/payment-tools.md) · [Release verification](https://qubiqoin.org/docs/releases/verify-a-download/)
-
-**Windows** asks how to connect to mainnet before downloading blocks. **Full DNA** is selected by default and validates every block locally. Choose **Light DNA** to use the project node or your own HTTPS endpoint. Both modes sign QBQ payments locally. Existing installations keep their settings.
-
-**Android** is a standalone QBQ light wallet. New wallets use mainnet automatically. Devnet is optional in Settings before creation. You can unlock with a fingerprint or another strong biometric, then authorize a reviewed payment with a separate prompt. Password approval remains available. The phone signs locally and updates while open and unlocked. [Android privacy](https://qubiqoin.org/privacy/#android) · [Recover a Bitcoin address from Android 1.2.0](integrations/android/README.md#recover-a-bitcoin-address-from-android-120).
-
-<p align="center">
-  <img src="integrations/android/screenshots/android-receive.png" width="24%" alt="A selected receiving address on Android">
-  <img src="integrations/android/screenshots/android-payments.png" width="24%" alt="Android payment requests and recipient tools">
-  <img src="integrations/android/screenshots/android-network.png" width="24%" alt="Android network globe and country breakdown">
-  <img src="integrations/android/screenshots/android-more.png" width="24%" alt="Android wallet tools and settings">
-</p>
-
-**Light client limits.** Your device verifies headers, filters and matching block data. A public node sees your IP, requests and submitted transactions. It can withhold data or show a stale chain. A proof of an output's creation cannot establish that it remains unspent.
-
-Use **Q-Pay** for an invoice, **Q-Verify** to match incoming payments, **Q-Split** to pay several recipients and **Q-Alert** for notifications. Windows and Android display pending incoming QBQ separately from the spendable balance. A pending transfer can disappear. Check confirmations in History. [Q-Vault, Q-Inheritance and Q-Escrow](docs/payments-contracts.md) use a synchronized desktop Full DNA. Back up each contract descriptor and signing wallet before funding on either network.
-
-![Wallet after confirmation on a private test network](docs/images/wallet-overview.png)
-
-[Follow a 5 QBQ payment](https://qubiqoin.org/wallet/#incoming) · [View the matching History entry](docs/images/wallet-history.png) · [Android bulk payments](integrations/android/screenshots/android-batch.png) · [Fee and change examples](docs/q-express.md)
-
-**Updating Windows?** Open **Settings → Updates → Check now**. A Setup installation verifies the signed mainnet manifest and installer before updating while idle. Portable installations require a manual update. The [Chrome wallet](https://qubiqoin.org/chrome/) has its own checksum. Keep your wallet backup offline. An update never asks for recovery words.
-
-### Bitcoin on desktop
-
-Open **Exchange → Add Bitcoin** or **Bitcoin → Add Bitcoin** to display the address and QR code after confirming your wallet backup. No node is required for the built-in account. The desktop derives one native SegWit address per QBQ wallet, reviews payments and signs locally. Blockstream provides balance information and broadcast. It sees your address and IP. Using one address links transactions. **Use Bitcoin Core** selects a separate wallet with a separate backup. [Receiving, signing and recovery](https://qubiqoin.org/docs/visual-guides/bitcoin/).
-
-**Refresh balance** checks once. With live balance enabled, the built-in account checks about every 15 seconds while Exchange, Bitcoin or the deposit window is visible. Choose **Stop live balance** to stop automatic requests. **Last known** marks an older result when a check fails. A pending balance can change or disappear. Verify the individual deposit before accepting payment.
-
-![Bitcoin wallet and its balance controls](docs/images/btc-wallet.png)
-
-### Talks and founder moderation
-
-Open [Talks](https://qubiqoin.com/talks/) for one full-screen conversation shared by the website and desktop wallet. Anyone can read earlier messages and search loaded posts with **Find**. Register on the website to post, reply and react. To write from the desktop, choose **Link wallet** on the website and enter the one-time code in **Talks** within three minutes.
-
-Choose **Add reaction** for emoji or **Reply** to quote a post. **Cancel** removes the quote and keeps your draft. Select an author’s name or type `@` followed by a few letters to mention someone. Mentions and replies are public. A mention does not guarantee a notification. [Talks guide](https://qubiqoin.org/docs/visual-guides/talks/)
-
-The [moderation dashboard](https://qubiqoin.com/talks/#moderation) requires the reserved founder account, its password and a single-use code valid for two minutes. The authorized browser session lasts one hour. A linked wallet cannot moderate. See the [operator guide](deploy/talks/README.md#founder-and-moderation) for setup, sign-in and recovery.
-
-[Desktop conversation](docs/images/wallet-talks.png) · [Phone layout](docs/images/site-talks-mobile.png) · [Founder panel](https://qubiqoin.com/talks/#moderation)
-
-![Moderation dashboard with sample accounts on an isolated server](docs/images/site-moderation.png)
-
-### Exchange
-
-![Mainnet Exchange showing separate Bitcoin and QBQ accounts](docs/images/btc-exchange.png)
-
-| [Windows](docs/wallet-guide.md) | [Chrome](integrations/chrome/README.md) | [Public Exchange](https://qubiqoin.com/exchange/) |
-| --- | --- | --- |
-| Publish, match, cancel and verify signatures | Sign requests locally or browse without a wallet | Inspect the book, plan an amount and share a request |
-| [Quick Swap](docs/images/quick-swap.png) | [Full tab](docs/images/chrome.png) | [Public data](https://api.qubiqoin.com/v1/market) |
-
-> [!WARNING]
-> **Use test coins only for cross-chain swaps.** The stable wallet starts on QBQ mainnet. Bilateral swaps require QBQ devnet and a separate Bitcoin Core regtest wallet. Mainnet swaps are disabled. The public relay records signed interest only. There is no automatic settlement service or independent audit. The [V3 contract tests](docs/swap-v3.md) move the seller’s seven-week lock before buyer funding.
-
-| Open | What you can do |
-|---|---|
-| [Exchange](https://qubiqoin.com/exchange/) | Read, compare and share requests on Mainnet. Bilateral test tickets, verified deposits and refunds are available on private test networks only. [Contract walkthrough](docs/spec/echange-protocol.md) |
-| [Price model](docs/spec/echange-price.md) | Inspect a settlement-based price in satoshis per QBQ. One listing cannot set a price. In the capture above there is one funded ask and no qualifying trade history, so the reference stays empty. |
-| [Chrome](integrations/chrome/README.md) | Create, back up or restore a local QBQ wallet, receive funds and sign ordinary payments from the first address. Public watching and temporary read-only desktop pairing are separate options. |
-| [Q-ID](https://qubiqoin.com/q-id/) | Create a PNG with the name, public payment address, network and QR code. Look the name up again before sending. |
-| [Network](https://qubiqoin.com/network/) | Explore country totals, Windows-compatible flags and live activity from one observer. The wallet also has its own node view. |
-| [Talks](https://qubiqoin.com/talks/) and [News](https://qubiqoin.com/news/) | Join the public conversation, reply to a post, react or link the desktop. The founder can pin or remove posts and mute or ban accounts. [Access and moderation](deploy/talks/README.md#founder-and-moderation). |
-| [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) | Set up a wallet, review a transaction, adjust sounds and inspect local data through a read-only console. |
+[Open the board](https://qubiqoin.com/exchange/) · [Pricing](https://qubiqoin.org/docs/wallets/echange-price/) · [Bitcoin balance](docs/images/wallet-bitcoin.png) · [Desktop instructions](docs/wallet-guide.md)
 
 ### What the seven-week lock means
 
-The seller may collect BTC on the first day. The buyer cannot claim QBQ until **day 49 from the agreed listing time**. On **day 50** the seller can race the buyer to recover unspent QBQ, even after collecting BTC. Conversely, an unconfirmed BTC claim may expose the secret and later disappear, allowing a buyer to claim QBQ and refund BTC. Cancellation leaves both locks in force. The [timing experiment](docs/swap-v2.md) documents why these risks still prevent mainnet swaps.
+In the isolated test protocol the seller may collect BTC on the first day. The buyer cannot claim QBQ until **day 49 from the agreed listing time**. On **day 50** the seller can race the buyer to recover unspent QBQ, even after collecting BTC. Conversely, an unconfirmed BTC claim may expose the secret and later disappear, allowing a buyer to claim QBQ and refund BTC. Cancellation leaves both locks in force. The [timing experiment](docs/swap-v2.md) documents why these risks still prevent mainnet swaps.
 
 ## Illustrated guides
 
@@ -198,9 +110,8 @@ The seller may collect BTC on the first day. The buyer cannot claim QBQ until **
 
 ## Contents
 
-- [Android 1.2.9](#android-129)
-- [Wallet 1.2.10](#wallet-1210)
-- [Talks and founder moderation](#talks-and-founder-moderation)
+- [Wallets](#wallets) · [Fees](#sending-a-small-payment)
+- [Exchanger](#exchanger) · [Community](#community)
 - [Illustrated guides](#illustrated-guides)
 
 - [What is in this repository](#what-is-in-this-repository)
@@ -226,79 +137,63 @@ The seller may collect BTC on the first day. The buyer cannot claim QBQ until **
 | **Wallet daemon and command-line wallet** | `qubiqoin-walletd` for exchanges (deposits, withdrawals, JSON-RPC) and `qubiqoin-wallet-cli` for scripts and servers. |
 | **qubiqoin.com** | The landing page with the explorer's search, the live network strip, latest blocks and transactions, the DNA Map, the calculator and the emission chart; the explorer (blocks, transactions with both signature sizes, addresses, names, rich list, distribution, mining and DNA statistics, network security); the network page with the DNA Map in 2D, 3D and as a table; mining and calculator; Q-ID lookup; Exchange timing and pricing, Talks and News. |
 | **qubiqoin.org** | Downloads (listed only from a signed release manifest), the guided start, security and more than a hundred pages of documentation, from a ten-minute introduction to the full consensus specification. |
-| **Integrations** | [Chrome extension](integrations/chrome/), [Talks service](deploy/talks/), [swap contracts](crates/qubiqoin-swap/) and the [desktop wallet](apps/qubiqoin-wallet/). |
+| **Integrations** | [Android wallet](integrations/android/), [Chrome extension](integrations/chrome/), [Talks service](deploy/talks/), [swap contracts](crates/qubiqoin-swap/) and the [desktop wallet](apps/qubiqoin-wallet/). |
 | **Specifications and evidence** | Consensus, API, P2P, releases; design decisions; measured benchmarks and reward simulations; the internal review reports. |
+
 
 ## Gallery
 
-Open any screenshot at full size. The Explorer shows public Mainnet data at the time of capture. Wallet, Q-ID and Talks examples use test accounts or sample data.
+### Windows wallet
 
-### Wallet and Chrome
+These captures use test coins on an isolated development network. Select a screenshot to inspect the full view.
 
 <table>
   <tr>
-    <td width="50%"><a href="docs/images/wallet-overview.png"><img src="docs/images/wallet-overview.png" alt="Desktop overview"></a><br><sub><b>Desktop overview</b> · Balances, verification and activity on a private devnet.</sub></td>
-    <td width="50%"><a href="docs/images/wallet-swaps.png"><img src="docs/images/wallet-swaps.png" alt="Your swaps"></a><br><sub><b>Your swaps</b> · Two confirmed deposits, the selected offer and claim times.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/wallet-overview-light.png"><img src="docs/images/wallet-overview-light.png" alt="Check spendable funds and recent activity in light mode."></a><br><sub><b>Overview</b> · Check spendable funds and recent activity in light mode.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/wallet-send-review.png"><img src="docs/images/wallet-send-review.png" alt="Read the destination, network fee and change before signing."></a><br><sub><b>Payment review</b> · Read the destination, network fee and change before signing.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/wallet-card.png"><img src="docs/images/wallet-card.png" alt="Q-ID card"></a><br><sub><b>Q-ID card</b> · A real registered devnet name with its payment QR code.</sub></td>
-    <td width="50%"><a href="docs/images/wallet-console.png"><img src="docs/images/wallet-console.png" alt="Console"></a><br><sub><b>Console</b> · Local commands and verification status.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/wallet-split.png"><img src="docs/images/wallet-split.png" alt="Review recipients and one shared transaction fee."></a><br><sub><b>Split payment</b> · Review recipients and one shared transaction fee.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/wallet-card.png"><img src="docs/images/wallet-card.png" alt="Share a public address and QR code."></a><br><sub><b>Payment card</b> · Share a public address and QR code.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/wallet-send-review.png"><img src="docs/images/wallet-send-review.png" alt="Transaction review"></a><br><sub><b>Transaction review</b> · Check recipient, fee and signatures before you send.</sub></td>
-    <td width="50%"><a href="docs/images/wallet-q-id.png"><img src="docs/images/wallet-q-id.png" alt="Q-ID management"></a><br><sub><b>Q-ID management</b> · Manage active names and payment targets.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><a href="docs/images/wallet-mining.png"><img src="docs/images/wallet-mining.png" alt="Mining"></a><br><sub><b>Mining</b> · Device selection and progress on a local chain.</sub></td>
-    <td width="50%"><a href="docs/images/wallet-dna.png"><img src="docs/images/wallet-dna.png" alt="DNA"></a><br><sub><b>DNA</b> · The desktop wallet’s own full node.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><a href="docs/images/wallet-settings.png"><img src="docs/images/wallet-settings.png" alt="Preferences"></a><br><sub><b>Preferences</b> · Theme, sounds and locking controls.</sub></td>
-    <td width="50%"><a href="docs/images/chrome.png"><img src="docs/images/chrome.png" alt="Chrome wallet"></a><br><sub><b>Chrome wallet</b> · Plan a Quick Swap or sign a request locally.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/wallet-developers.png"><img src="docs/images/wallet-developers.png" alt="Find guides and local integration references."></a><br><sub><b>Developer Center</b> · Find guides and local integration references.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/wallet-console.png"><img src="docs/images/wallet-console.png" alt="Search available commands and review their usage."></a><br><sub><b>Console</b> · Search available commands and review their usage.</sub></td>
   </tr>
 </table>
+
+[Send](docs/images/wallet-send.png) · [Receive](docs/images/wallet-receive.png) · [History](docs/images/wallet-history.png) · [Q-ID](docs/images/wallet-q-id.png) · [Invoices](docs/images/wallet-qpay.png) · [Vaults](docs/images/wallet-vault.png) · [Mining](docs/images/wallet-mining.png) · [Security](docs/images/wallet-security.png)
 
 ### Websites and guides
 
-<p align="center">
-  <a href="docs/images/mainnet/site-home-mobile.png"><img width="21%" src="docs/images/mainnet/site-home-mobile.png" alt="Mobile homepage and explorer search"></a>
-  <a href="docs/images/mainnet/site-docs-illustrated.png"><img width="76%" src="docs/images/mainnet/site-docs-illustrated.png" alt="Illustrated guide to reviewing a QBQ payment and its fee"></a>
-</p>
+![QCoin homepage with the network map and public block search](docs/images/mainnet/site-home-dark.png)
 
 <table>
   <tr>
-    <td width="50%"><a href="docs/images/mainnet/site-home-dark.png"><img src="docs/images/mainnet/site-home-dark.png" alt="Network home"></a><br><sub><b>Network home</b> · Search, network activity and navigation.</sub></td>
-    <td width="50%"><a href="docs/images/mainnet/site-home-light.png"><img src="docs/images/mainnet/site-home-light.png" alt="Light theme"></a><br><sub><b>Light theme</b> · The same tools in daylight.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/mainnet/site-home-light.png"><img src="docs/images/mainnet/site-home-light.png" alt="Explore the site in light mode."></a><br><sub><b>Daylight</b> · Explore the site in light mode.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/mainnet/site-dna-map.png"><img src="docs/images/mainnet/site-dna-map.png" alt="View observations grouped by country."></a><br><sub><b>DNA Map</b> · View observations grouped by country.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/mainnet/site-exchange.png"><img src="docs/images/mainnet/site-exchange.png" alt="Exchange"></a><br><sub><b>Exchange</b> · Compare requests, plan an amount and view public activity.</sub></td>
-    <td width="50%"><a href="docs/images/mainnet/site-chrome.png"><img src="docs/images/mainnet/site-chrome.png" alt="Install Chrome"></a><br><sub><b>Install Chrome</b> · Set up a wallet, verify the ZIP and back up your words.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/mainnet/site-whitepaper.png"><img src="docs/images/mainnet/site-whitepaper.png" alt="Follow a payment and both signature checks."></a><br><sub><b>Whitepaper</b> · Follow a payment and both signature checks.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/mainnet/site-docs-illustrated.png"><img src="docs/images/mainnet/site-docs-illustrated.png" alt="Move through the eight reward eras."></a><br><sub><b>Issuance</b> · Move through the eight reward eras.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/site-talks.png"><img src="docs/images/site-talks.png" alt="Talks"></a><br><sub><b>Talks</b> · One full-screen chat with replies and reactions.</sub></td>
-    <td width="50%"><a href="docs/images/mainnet/site-news.png"><img src="docs/images/mainnet/site-news.png" alt="News"></a><br><sub><b>News</b> · Announcements and release notes.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><a href="docs/images/mainnet/site-developers.png"><img src="docs/images/mainnet/site-developers.png" alt="Developer Center"></a><br><sub><b>Developer Center</b> · Choose an integration path and explore the API.</sub></td>
-    <td width="50%"><a href="docs/images/mainnet/site-docs-light.png"><img src="docs/images/mainnet/site-docs-light.png" alt="Documentation"></a><br><sub><b>Documentation</b> · Search the guides and protocol references.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><a href="docs/images/mainnet/site-dna-map.png"><img src="docs/images/mainnet/site-dna-map.png" alt="DNA Map"></a><br><sub><b>DNA Map</b> · Country totals from a single observer.</sub></td>
-    <td width="50%"><a href="docs/images/mainnet/site-network.png"><img src="docs/images/mainnet/site-network.png" alt="Network status"></a><br><sub><b>Network status</b> · Network health and thresholds.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><a href="docs/images/site-q-id.png"><img src="docs/images/site-q-id.png" alt="Example Q-ID card on Devnet"></a><br><sub><b>Q-ID lookup</b> · Check a sample name’s owner, destination and expiry on Devnet.</sub></td>
-    <td width="50%"><a href="docs/images/mainnet/site-mining-calculator.png"><img src="docs/images/mainnet/site-mining-calculator.png" alt="Mining calculator"></a><br><sub><b>Mining calculator</b> · Estimate payouts under different assumptions.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><a href="docs/images/mainnet/site-home-live.png"><img src="docs/images/mainnet/site-home-live.png" alt="Latest activity"></a><br><sub><b>Latest activity</b> · Recent blocks and transactions.</sub></td>
-    <td width="50%"><a href="docs/images/mainnet/site-home-emission.png"><img src="docs/images/mainnet/site-home-emission.png" alt="Issuance"></a><br><sub><b>Issuance</b> · Explore the halving schedule.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/mainnet/site-developers.png"><img src="docs/images/mainnet/site-developers.png" alt="Inspect a public API response."></a><br><sub><b>Developer Center</b> · Inspect a public API response.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/mainnet/site-mining-calculator.png"><img src="docs/images/mainnet/site-mining-calculator.png" alt="Try changing the miner speed and power inputs."></a><br><sub><b>Calculator</b> · Try changing the miner speed and power inputs.</sub></td>
   </tr>
 </table>
 
+[Mobile homepage](docs/images/mainnet/site-home-mobile.png) · [Latest blocks](docs/images/mainnet/site-home-live.png) · [Supply](docs/images/mainnet/site-home-emission.png) · [Network health](docs/images/mainnet/site-network.png) · [Documentation](docs/images/mainnet/site-docs-light.png) · [Q-ID](docs/images/site-q-id.png) · [Brand kit](https://qubiqoin.com/brand/)
+
+### Community
+
+Use [Talks](https://qubiqoin.com/talks/) in the browser for public conversations. The wallet’s **News** shortcut opens the [journal](https://qubiqoin.com/news/). Website accounts are separate from wallet keys. Moderation requires an authorized account and second factor.
+
+[Sample conversation](docs/images/site-talks.png) · [Mentions](docs/images/site-talks-mention.png) · [Mobile replies](docs/images/site-talks-mobile.png) · [Moderation guide](deploy/talks/README.md)
+
 ### Explorer
 
-[Open the live Explorer](https://qubiqoin.com/explorer/) to search by height, hash, address or Q-ID. These desktop and mobile screenshots show Mainnet on 15 December 2026.
+[Open the live Explorer](https://qubiqoin.com/explorer/) to search by height, hash, address or Q-ID. These desktop and mobile screenshots show public Mainnet observations at capture time.
 
 <p align="center">
   <a href="docs/images/mainnet/explorer-home.png"><img width="71%" src="docs/images/mainnet/explorer-home.png" alt="Desktop Explorer with the latest blocks, network hashrate and mempool count"></a>
@@ -522,11 +417,13 @@ object format; a recent Git is required to clone it.
 
 ## Documentation
 
+[QCoin whitepaper](docs/whitepaper.md) · [Illustrated PDF](docs/QCoin-Whitepaper.pdf) · [Wallet guide](docs/wallet-guide.md) · [Brand and GitHub profile images](docs/design.md)
+
 - [Wallet and Chrome guide](docs/wallet-guide.md) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/)
 - [Swap contracts, verification and refunds](docs/spec/echange-protocol.md) · [Reference price specification](docs/spec/echange-price.md)
 - [Talks installation and moderation](deploy/talks/README.md) · [Chrome build and privacy](integrations/chrome/README.md)
 
-The [Chrome 1.2.9 source](https://github.com/qubiqoin/qubiqoin/tree/v1.2.9/integrations/chrome) remains at the v1.2.9 tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
+The [Chrome 1.3.0 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.0/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
 
 | Topic | Document |
 |---|---|

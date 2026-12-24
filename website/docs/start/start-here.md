@@ -47,11 +47,13 @@ A **Q-ID** is a name such as `alex.q` that resolves to an address. Names are rec
 
 ## The software
 
-- **Wallet:** a desktop application for Windows that holds keys, signs, and can mine. The Windows files also carry a command-line wallet and a wallet daemon.
+- **Windows:** the [desktop wallet]({{org}}/wallet/) holds keys, signs transactions and can mine. Windows packages also include a command-line wallet and wallet daemon.
+- **Android:** the [light wallet]({{org}}/wallet/#android) signs QBQ payments on your phone. It connects to a node to check balances.
+- **Chrome:** the [extension]({{org}}/chrome/) signs QBQ payments locally. Like Windows, it can publish and match Exchanger requests. A match moves no coins.
 - **Miner:** for CPUs and GPUs, on Windows, Linux and Hive OS.
 - **DNA:** DNA is what QUBIQOIN Network calls a node. A Full DNA verifies every rule itself; a Light DNA verifies headers and proofs. On Linux, the release carries the DNA and the miner. See [DNA types]({{org}}/docs/dna/).
 
-Desktop wallets for Linux and macOS are planned, with no date. iOS: coming soon.
+There is no iOS, macOS or Linux desktop wallet download.
 
 ## Status
 

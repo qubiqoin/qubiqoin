@@ -3,21 +3,31 @@
   <div class="wrap">
     <div class="hero-top">
       <div class="hero-copy">
-        <p class="eyebrow">{{ic:wallet}}QUBIQOIN Wallet <span>Windows and Android</span></p>
-        <h1 id="hero-h" class="world-headline">Post-quantum money.<br><span class="accent">Built on qubits.</span></h1>
-        <p class="t-lead">Send and receive QBQ on Android or Windows. Keep your keys on your device and choose which wallet pays. Mining is available on Windows.</p>
+        <p class="eyebrow"><span>QBQ</span> QCoin Wallet</p>
+        <h1 id="hero-h" class="world-headline">Your wallet.<br><span class="accent">Your keys.</span></h1>
+        <p class="t-lead">Send and receive QBQ on Windows, Android or Chrome. Review the amount and fee before your device signs the payment.</p>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="/download/">{{ic:download}}Get the wallet</a>
-          <a class="btn btn-lg" href="/wallet/#android">Explore Android{{ic:arrow}}</a>
+          <a class="btn btn-lg" href="/wallet/">Explore wallets{{ic:arrow}}</a>
         </div>
       </div>
-      {{coin}}
+      <figure class="device-stage">
+        <div class="device-window">
+          <img src="/s/img/wallet-overview.png" width="1512" height="1010" class="only-dark" alt="QCoin Windows wallet with Devnet test funds">
+          <img src="/s/img/wallet-overview-light.png" width="1512" height="1010" class="only-light" alt="QCoin Windows wallet with Devnet test funds">
+        </div>
+        <div class="device-phone">
+          <img src="/s/img/android-home.png" width="1080" height="2400" class="only-dark" alt="QCoin Android wallet showing a test balance">
+          <img src="/s/img/android-home-alt.png" width="1080" height="2400" class="only-light" alt="QCoin Android wallet showing a test balance">
+        </div>
+        <figcaption>Windows and Android · Devnet test balances</figcaption>
+      </figure>
     </div>
     <nav class="launch-rail" aria-label="Wallet resources">
       <a href="/chrome/">{{ic:globe}}Chrome</a>
       <a href="/docs/wallet-handbook/">{{ic:book}}Handbook</a>
-      <a href="{{com}}/exchange/">{{ic:swap}}Exchange <span>QBQ/BTC</span></a>
-      <a href="{{com}}/talks/">{{ic:people}}Talks</a>
+      <a href="{{com}}/exchange/">{{ic:swap}}Exchanger <span>QBQ/BTC</span></a>
+      <a href="/docs/whitepaper/">{{ic:doc}}Whitepaper</a>
       <a href="{{com}}/news/">{{ic:doc}}News</a>
       <a href="/developers/">{{ic:code}}Developer Center</a>
     </nav>
@@ -25,7 +35,7 @@
       {{search_card}}
       {{pulse_card}}
     </div>
-    <p class="t-small hero-foot">{{release_line}} Windows 1.2.10, <a href="/wallet/#android">Android 1.2.9</a> and <a href="/chrome/">Chrome 1.2.9</a> offer <a href="/wallet/#payments">lower fees when the queue has room</a>. Windows and Android support Q-Split batches. Windows offers <a href="/wallet/#dna-modes">Full or Light DNA</a>. Linux packages include the DNA and miner. Hive OS has a separate miner package for rigs.</p>
+    <p class="t-small hero-foot">{{release_line}} <a href="/download/">All downloads and verification instructions {{ic:arrow}}</a></p>
   </div>
 </section>
 

@@ -7,7 +7,7 @@ The Windows desktop wallet has two ways to hold BTC. **Built-in** is the default
 ## Receive without a node
 
 1. Unlock your mainnet wallet. Confirm the recovery backup in **Security** and keep all 24 word and number pairs offline.
-2. Choose **Add Bitcoin** directly on **Exchange** or **Bitcoin**. The wallet generates a native SegWit address and QR code locally, even offline. The address starts with `bc1q`.
+2. Choose **Add Bitcoin** directly on **Exchanger** or **Bitcoin**. The wallet generates a native SegWit address and QR code locally, even offline. The address starts with `bc1q`.
 3. Check the wallet name and network. Scan the QR code with the sending wallet or choose **Copy address**. Compare the entire address on both devices before sending. **Never send funds to an address or QR code in a screenshot.**
 4. Send only BTC on Bitcoin mainnet. Do not send QBQ, wrapped Bitcoin or a Lightning payment to this address.
 
@@ -15,10 +15,10 @@ The built-in account has a single address per wallet. Repeated use and change ca
 
 ## Check a deposit
 
-Balance checks share your public Bitcoin address and IP with Blockstream. The built-in account starts in manual mode. The same controls appear on **Exchange**, **Bitcoin** and in the deposit window.
+Balance checks share your public Bitcoin address and IP with Blockstream. The built-in account starts in manual mode. The same controls appear on **Exchanger**, **Bitcoin** and in the deposit window.
 
 - **Refresh balance** requests an update once.
-- **Enable live balance** saves your choice for this wallet. It checks about every 15 seconds while **Exchange** or **Bitcoin** is visible, including when the QR code is open.
+- **Enable live balance** saves your choice for this wallet. It checks about every 15 seconds while **Exchanger** or **Bitcoin** is visible, including when the QR code is open.
 - **Stop live balance** returns to manual checks. You can still refresh when needed.
 
 Check the time beside the balance. If a request fails, **Last known balance** shows the previous result and automatic retries slow down. **Balance unavailable** means the wallet has no result to display. The totals cover the whole account. Check the transaction ID, amount and confirmations for the specific deposit. Pending BTC can disappear and cannot fund a built-in payment.

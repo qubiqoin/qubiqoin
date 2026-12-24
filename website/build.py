@@ -71,10 +71,12 @@ sys.path.insert(0, str(ROOT.parent / "tools" / "design"))
 import build_brand_kit  # noqa: E402
 import bloch         # noqa: E402
 import orbit         # noqa: E402
+import medallion     # noqa: E402
 import diagrams      # noqa: E402
 import docsite       # noqa: E402
 import faq as F      # noqa: E402
 import htmltext      # noqa: E402
+import gallery       # noqa: E402
 import icons         # noqa: E402
 import md            # noqa: E402
 import pages as P    # noqa: E402
@@ -132,7 +134,7 @@ def check_design():
 
 
 def design_colors():
-    return {"background": "#f3f9f7", "theme": "#006d60"}
+    return {"background": "#f8f8fa", "theme": "#d90927"}
 
 
 def loader_markup():
@@ -279,7 +281,7 @@ class Build:
         com, org = self.site_base(site, "com"), self.site_base(site, "org")
         return {"com": com, "org": org, "repo": P.REPO, "upstream": P.UPSTREAM, "founder": P.FOUNDER, "api": self.api,
                 "com_host": "qubiqoin.com", "org_host": "qubiqoin.org",
-                "net_card": self.net_card(com), "steps": self.steps(com, org), "coin": self.coin(), "compare": self.compare(),
+                "net_card": self.net_card(com), "steps": self.steps(com, org), "coin": self.coin(), "medallion": self._medallion, "compare": self.compare(),
                 "search_card": self.search_card(com), "net_strip": self.net_strip(com), "pulse_card": self.pulse_card(com),
                 "release_state": self.release_state(org),
                 "economics": org + "/docs/mining/reward-economics/"}
@@ -293,6 +295,7 @@ class Build:
             paths = re.findall(r'<path d="([^"]+)"', mark)
             if len(paths) != 2:
                 fail("design/assets/brand/qubiqoin-mark.svg: expected the two paths of the mark")
+            self._medallion = medallion.draw(paths)
             self._coin = ('<div class="hero-coin" data-coin aria-hidden="true">' + orbit.illustration()
                           + '<div class="coin-static">' + bloch.svg(paths)
                           + '</div><canvas class="coin-canvas" hidden></canvas>'
@@ -510,8 +513,8 @@ class Build:
         return f"""<header class="site-head float" id="site-head">
   <div class="wrap site-head-in">
     <a class="logo" href="/" aria-label="{e(P.SITES[site]['name'])} home">
-      <img class="only-light" src="/assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QUBIQOIN" width="146" height="32">
-      <img class="only-dark" src="/assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QUBIQOIN" width="146" height="32">
+      <img class="only-light" src="/assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QCoin" width="113" height="32">
+      <img class="only-dark" src="/assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QCoin" width="113" height="32">
     </a>
     <nav class="nav" aria-label="Main"><ul class="nav-list">{groups}</ul></nav>
     <div class="head-tools">
@@ -545,9 +548,9 @@ class Build:
   <div class="wrap">
     <div class="foot-top">
       <div class="foot-brand">
-        <img class="only-light" src="/assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QUBIQOIN" width="146" height="32" loading="lazy">
-        <img class="only-dark" src="/assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QUBIQOIN" width="146" height="32" loading="lazy">
-        <p>Post-quantum money. Built on qubits.</p>
+        <img class="only-light" src="/assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QCoin" width="113" height="32" loading="lazy">
+        <img class="only-dark" src="/assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QCoin" width="113" height="32" loading="lazy">
+        <p>You sign. Anyone can verify.</p>
         {state}
         <p><a class="foot-src" href="{P.REPO}" rel="noopener">{ic("code")}<span>Source code on GitHub</span></a></p>
       </div>
@@ -594,7 +597,7 @@ class Build:
                f'Download the brand kit (ZIP, {file_size})</a></p>')
         png_block = f'<h3 class="t-h3">PNG files</h3><ul class="file-list">{rows}</ul>' if rows else ""
         profiles = ""
-        for key, title in (("dark", "Dark"), ("wide", "Extra margin"), ("light", "Light"), ("mint", "Mint")):
+        for key, title in (("dark", "Dark"), ("wide", "Extra margin"), ("light", "Light"), ("red", "Red")):
             stem = f"/assets/brand/png/qubiqoin-github-{key}"
             profiles += (f'<figure class="brand-card"><div class="brand-art brand-avatar">'
                          f'<img src="{stem}-512.png" width="96" height="96" alt="{title} in a circular crop"></div>'
@@ -692,6 +695,12 @@ class Build:
         dest = self.out / site
         shutil.copytree(DESIGN, dest / "assets")
         shutil.copytree(ROOT / "shared", dest / "s")
+        # Use the reviewed PNGs shown in GitHub. Keep operational evidence, old
+        # releases and unreferenced captures out of the public website bundle.
+        for name, path in gallery.captures(site).items():
+            shutil.copy(path, dest / "s" / "img" / name)
+        if site == "org":
+            shutil.copy(ROOT.parent / "docs" / "QCoin-Whitepaper.pdf", dest / "s" / "QCoin-Whitepaper.pdf")
         (dest / "s" / "icons.svg").write_text(icons.sprite(), encoding="utf-8", newline="\n")
         # shared/spec.js is a tracked file, so the scripts load from the source tree too (the tests import them
         # there). It must be exactly what the specification gives today; the built copy is written from the specification.

@@ -1,8 +1,8 @@
 <div class="wrap narrow">
   <header class="page-head">
     <p class="eyebrow">Download</p>
-    <h1 class="t-h1">Download QUBIQOIN for Windows, Android, Linux and Hive OS</h1>
-    <p class="t-lead">The signed release manifest covers Windows, Linux and Hive OS. The Android APK has a separate signing certificate. Check the checksum for your file before installing it.</p>
+    <h1 class="t-h1">Download QCoin for Windows, Android, Chrome, Linux and Hive OS</h1>
+    <p class="t-lead">The signed release manifest covers Windows, Linux and Hive OS. Check the Android APK and its signing certificate separately. Verify the Chrome ZIP before extraction.</p>
     <div class="btn-row"><a class="more" href="/docs/wallet-handbook/">Wallet handbook{{ic:arrow}}</a><a class="more" href="/chrome/">Chrome wallet{{ic:arrow}}</a></div>
   </header>
 
@@ -11,23 +11,23 @@
   </section>
 
   <section class="glass pad stack" id="android" aria-labelledby="android-h">
-    <p class="eyebrow">Android 9+ · ARM64 and x86-64 · versionCode 6</p>
-    <h2 id="android-h" class="t-h3">QUBIQOIN Mobile 1.2.9</h2>
+    <p class="eyebrow">Android 9+ · ARM64 and x86-64 · versionCode 7</p>
+    <h2 id="android-h" class="t-h3">QCoin 1.3.0 for Android</h2>
     <p>This standalone QBQ light wallet uses mainnet by default and signs on the phone. Switch between wallets, label your addresses and choose which address pays the recipient and fee. <a href="/wallet/#android">Explore the Android screens</a>. Verify the APK digest and certificate before installing. There is no Google Play listing for this release.</p>
-    <div class="btn-row"><a class="btn" href="{{repo}}/releases/download/v1.2.9/QUBIQOIN-1.2.9-android.apk">Download standalone APK{{ic:external}}</a><a class="more" href="{{repo}}/tree/v1.2.9/integrations/android">Verify the signature{{ic:arrow}}</a><a class="more" href="/privacy/#android">Android privacy{{ic:arrow}}</a></div>
+    <div class="btn-row"><a class="btn" href="{{repo}}/releases/download/v1.3.0/QUBIQOIN-1.3.0-android.apk">Download standalone APK{{ic:external}}</a><a class="more" href="{{repo}}/tree/v1.3.0/integrations/android">Verify the signature{{ic:arrow}}</a><a class="more" href="/privacy/#android">Android privacy{{ic:arrow}}</a></div>
     <p class="t-caption">Standalone APK · SHA-256</p>
-    <pre class="code-block"><code>1fd92833eb838ddaf00aa38262f63a2e7aca4b00e5af00f548cf61c7369f6b51</code></pre>
+    <pre class="code-block"><code>cd87bed079e5072bc5d20b5cd4b3a29e31c2867ec615ca9d690e7c628876cc35</code></pre>
     <p class="t-caption">Android signing certificate · SHA-256</p>
     <pre class="code-block"><code>0e86279ac55c8b7806df83460cddf1bbc52c9827d6c7888ffeaaa1cc1ce96029</code></pre>
   </section>
 
   <section class="glass pad stack" aria-labelledby="chrome-h">
-    <p class="eyebrow">Chrome 1.2.9 · Local signing</p>
+    <p class="eyebrow">Chrome 1.3.0 · Local signing</p>
     <h2 id="chrome-h" class="t-h3">Create a QBQ wallet in Chrome</h2>
-    <p>Sign payments locally from the first receiving address or browse public QBQ/BTC requests in Exchange. The extension installs manually and updates separately from desktop packages.</p>
-    <div class="btn-row"><a class="btn" href="{{repo}}/releases/download/v1.2.9/qubiqoin-chrome-1.2.9.zip">{{ic:download}}Download Chrome ZIP</a><a class="more" href="/chrome/">Installation guide{{ic:arrow}}</a><a class="more" href="{{repo}}/releases/tag/v1.2.9">GitHub release{{ic:external}}</a></div>
+    <p>Sign payments locally from the first receiving address or browse public QBQ/BTC requests in Exchanger. The extension installs manually and updates separately from desktop packages.</p>
+    <div class="btn-row"><a class="btn" href="{{repo}}/releases/download/v1.3.0/qubiqoin-chrome-1.3.0.zip">{{ic:download}}Download Chrome ZIP</a><a class="more" href="/chrome/">Installation guide{{ic:arrow}}</a><a class="more" href="{{repo}}/releases/tag/v1.3.0">GitHub release{{ic:external}}</a></div>
     <p class="t-caption">Chrome ZIP · SHA-256</p>
-    <pre class="code-block wrap"><code>784b125ea0adab8efc3f90ac2d1ec0713c05ca3a1b7242658d7607512357fef9</code></pre>
+    <pre class="code-block wrap"><code>5afe1d57d5bec7b940f8e95db4246a3fc19c72fd912cd2da87eb8f2b5187f3b7</code></pre>
   </section>
 
   <section class="section tight prose" aria-labelledby="verify-h">
@@ -49,8 +49,8 @@ Linux:                  sha256sum the-file-you-downloaded</code></pre>
       <li><b>Linux:</b> the DNA software and the miner, as a package for Debian and Ubuntu or an archive for other systems, with systemd services and signed automatic updates. The desktop wallet is not part of the Linux files.</li>
       <li><b>Hive OS:</b> a miner package for rigs.</li>
       <li><b>Chrome</b> uses a separate <a href="/chrome/">extension ZIP</a>. Check the Chrome SHA-256 above before extracting it. The desktop manifest does not authenticate this ZIP.</li>
-      <li><b>Android</b> has separate <a href="{{repo}}/tree/v1.2.9/integrations/android">build and testing instructions</a>. The desktop manifest does not authenticate an Android APK.</li>
-      <li><b>macOS</b> and a Linux desktop wallet: planned, with no date. <b>iOS:</b> coming soon. No file exists for any of them yet.</li>
+      <li><b>Android</b> has separate <a href="{{repo}}/tree/v1.3.0/integrations/android">build and testing instructions</a>. The desktop manifest does not authenticate an Android APK.</li>
+      <li>Wallet downloads are unavailable for macOS, Linux desktops and iOS.</li>
     </ul>
     {{no_release_note}}
 

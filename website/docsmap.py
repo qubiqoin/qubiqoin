@@ -34,6 +34,10 @@ COLLECTIONS = [
     {"id": "start", "title": "Start here", "icon": "flag",
      "blurb": "What QUBIQOIN is, what it is not, and where the project stands.",
      "pages": [
+         D("whitepaper", "/docs/whitepaper/", "@repo:docs/whitepaper.md", "QCoin whitepaper",
+           "QCoin whitepaper", "QCoin Whitepaper | QBQ Payments, Consensus and Security",
+           "How QCoin uses two post-quantum signatures, how QUBIQOIN nodes validate payments, and which software upgrades leave consensus unchanged.",
+           "QBQ on the QUBIQOIN network · Technical whitepaper, edition 1"),
          D("start-here", "/docs/start-here/", "start/start-here.md", "What QUBIQOIN is", "Start here: what QUBIQOIN is",
            "Start Here: What QUBIQOIN Is and How It Works",
            "A short technical introduction to QUBIQOIN: a transparent UTXO chain, two post-quantum signatures on every spend, "
@@ -61,8 +65,7 @@ COLLECTIONS = [
            "A status page is only useful if it also lists what was not done."),
          D("roadmap", "/docs/start-here/roadmap/", "start/roadmap.md", "Roadmap", "Roadmap: implemented and planned",
            "QUBIQOIN Roadmap: Implemented, In Progress and Planned",
-           "Every part of QUBIQOIN with one of three labels, implemented, in progress or planned, and the conditions that must "
-           "be met before the mainnet genesis is frozen.",
+           "Review the mainnet launch, implemented QCoin features, network expansion plans, test coverage and known limits.",
            "No dates. Each item carries a label and the evidence or the missing step."),
      ]},
     visual_guides.collection(D),
@@ -267,8 +270,8 @@ COLLECTIONS = [
            "Every command on this page was run; the outputs are what the program printed."),
          D("wallet-handbook", "/docs/wallet-handbook/", "wallet/handbook.md", "Wallet handbook", "Wallet handbook",
            "QUBIQOIN Wallet Handbook",
-           "Back up the wallet, check balances, receive, send and mine QBQ. Learn about Q-ID, Talks, Chrome and public QBQ/BTC requests."),
-         D("echange-price", "/docs/wallets/echange-price/", "@repo:docs/spec/echange-price.md", "Exchange reference price", "Exchange reference price",
+           "Back up QCoin, receive, send and mine QBQ. Explore Q-ID, Chrome and QBQ/BTC requests in Exchanger. Use Talks on the website."),
+         D("echange-price", "/docs/wallets/echange-price/", "@repo:docs/spec/echange-price.md", "Exchanger reference price", "Exchanger reference price",
            "QBQ and Bitcoin Reference Price",
            "How the experimental QBQ and Bitcoin price estimator checks settlement evidence, limits quote influence and reports insufficient data."),
      ]},

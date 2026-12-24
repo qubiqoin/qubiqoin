@@ -41,7 +41,7 @@
 .talk-name time { font-size:12px; }
 .talk-members .talk-name { gap:5px; font-size:12px; }
 .talk-avatar { display:grid; place-items:center; border:1px solid var(--accent-line); border-radius:50%; width:32px; height:32px; background:var(--accent-soft); overflow:hidden; font-weight:700; font-size:11px; color:var(--accent-text); }
-.talk-avatar:has(img) { background:#8dffe9; }
+.talk-avatar:has(img) { background:#ffe4e8; }
 .talk-avatar img { object-fit:cover; width:100%; height:100%; mix-blend-mode:multiply; }
 .talk-members .talk-avatar { width:24px; height:24px; font-size:10px; }
 .talk-badge { font-weight:600; font-size:11px; padding:2px 7px; border-radius:6px; color:var(--accent-text); background:var(--accent-soft); }
@@ -81,7 +81,7 @@ button.talk-excerpt:hover { color:var(--accent-text); border-color:currentColor;
 .talk-quote,.talk-excerpt { font-size:13px; color:var(--text-secondary); border-left:2px solid var(--accent); padding-left:9px; margin:4px 0 10px; overflow-wrap:anywhere; }
 .talk-excerpt { margin-left:41px; }
 .talk-panel { background:var(--bg-card); color:var(--text-primary); border:1px solid var(--line-mid); width:min(440px,94vw); max-width:94vw; max-height:90dvh; padding:clamp(16px,3vw,26px); margin:auto; border-radius:var(--radius-lg); box-shadow:var(--shadow-pop); overflow:auto; }
-.talk-panel::backdrop { background:#021411a6; backdrop-filter:blur(5px); }
+.talk-panel::backdrop { background:#08080ba6; backdrop-filter:blur(5px); }
 [data-theme="dark"] .talk-panel::backdrop { background:var(--scrim); }
 [data-theme="dark"] .talk-feed { background:var(--bg-app); }
 [data-theme="dark"] .talk-mine { background:var(--bg-card-2); box-shadow:inset 3px 0 var(--accent); }

@@ -2,7 +2,9 @@
   <header class="page-head">
     <p class="eyebrow">PQ-DUAL-v1</p>
     <h1 class="t-h1">Post-quantum security: ML-DSA and SLH-DSA on every spend</h1>
-    <p class="t-lead">QUBIQOIN is a post-quantum cryptocurrency by rule, not by option. To spend QBQ you need two signatures from two different families of quantum-safe crypto, and every DNA refuses a spend that carries only one. DNA is what QUBIQOIN Network calls a node.</p>
+    <p class="t-lead">Each signer authorizes a payment with two different signature schemes. A node checks both against the same payment details. DNA is what QUBIQOIN Network calls a node.</p>
+    <a href="{{org}}/docs/whitepaper/">Read the QCoin whitepaper {{ic:arrow}}</a>
+    <figure class="qubit-art">{{coin}}<figcaption>A Bloch sphere represents one quantum bit. In QCoin, a qubit is the smallest unit of account. Each QBQ contains 100 million qubits.</figcaption></figure>
   </header>
 
   <article class="prose">
@@ -10,6 +12,7 @@
     <p>Most cryptocurrencies authorise spending with elliptic-curve signatures. A large enough quantum computer running Shor's algorithm could compute a private key from a public key, and so spend coins it does not own. Nobody has built such a machine. Nobody can say when one will exist either, and coins are meant to be held for a long time.</p>
     <p>Hash functions are affected far less: Grover's algorithm gives at most a quadratic speed-up, which a 256-bit hash absorbs. Proof-of-work mining adjusts its difficulty to whatever hardware exists.</p>
 
+    <img src="/s/img/qcoin-signatures.svg" width="960" height="364" loading="lazy" alt="A node checks ML-DSA and SLH-DSA on the same message and rejects a payment if either check fails.">
     <h2 id="rule">The rule: two signatures, both required</h2>
     <p>Every input of every QUBIQOIN transaction is authorised by PQ-DUAL-v1. One participant signs the same 32-byte message twice:</p>
     <ul>

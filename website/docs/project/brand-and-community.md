@@ -12,7 +12,7 @@ The QUBIQOIN mark combines an open hexagonal ring with a diagonal tail. Both sha
 
 ## Colours and themes
 
-Choose the artwork for your background. The dark theme uses a mint ring and an ice-white tail. The light theme uses a teal ring and a blue tail.
+Choose the artwork for your background. On dark surfaces, use the scarlet ring and white tail. On light surfaces, use the crimson ring and ink tail.
 
 {{include:docs/design.md#Colours and contrast}}
 
@@ -32,7 +32,7 @@ DNA is what QUBIQOIN Network calls a node.
 
 The brand kit, with the mark, the wordmark, the lockups, the tiles and a guide, is on the [brand page]({{com}}/brand/) of qubiqoin.com. The files are SVG with PNG copies.
 
-For a circular GitHub profile, open `logos/png` and choose `qubiqoin-github-dark-1024.png`. The wide version adds even more space around the mark. The kit includes dark, wide, light and mint versions at 512 and 1024 pixels.
+For a circular GitHub profile, open `logos/png` and choose `qubiqoin-github-dark-1024.png`. The wide version adds even more space around the mark. The kit includes dark, wide, light and red versions at 512 and 1024 pixels.
 
 ## Using the brand
 

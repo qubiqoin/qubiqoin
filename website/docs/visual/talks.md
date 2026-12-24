@@ -1,8 +1,8 @@
-# Join Talks and link your wallet
+# Join the QCoin community
 
 {{visual:talks}}
 
-Talks opens one full-screen public conversation on the website and in the desktop wallet. Anyone can read along. Sign in on the website to post, reply and react. A one-time code lets you use the same account in the desktop wallet without entering your Talks password there.
+Talks is one public conversation on the QCoin website. You can read it without an account. Sign in on the site to post, reply and react. Keep your wallet recovery words and passwords private.
 
 ## Get ready to post
 
@@ -17,7 +17,7 @@ Choose a public username that you are comfortable associating with these posts. 
 3. Select **Create account**. Check the username shown at the top of the chat. If you already have a Talks account, select **Sign in** and use your existing credentials.
 4. Type a public message and choose **Post** or press **Enter**. Use **Shift + Enter** to start a new line. Messages can contain up to 1,000 characters. The service blocks links.
 
-For a support question, include the software version, operating system and the name of the screen. For example, “On Windows with wallet 1.1.2, where can I check the expiry height of a Q-ID?” Leave out passwords, balances, recovery words and codes. Use [private security reporting]({{doc:sec-report}}) for suspected vulnerabilities.
+For a support question, include the software version, operating system and the name of the screen. For example, “On Windows with QCoin 1.3.0, where can I check the expiry height of a Q-ID?” Leave out passwords, balances, recovery words and codes. Use [private security reporting]({{doc:sec-report}}) for suspected vulnerabilities.
 
 ## Read earlier messages and reply
 
@@ -27,9 +27,9 @@ Choose **Find** to look for text or an **@username** in the messages already loa
 
 ## React, reply or mention someone
 
-[View the conversation]({{org}}/s/img/site-talks-1210.png) · [Open the reaction picker on a phone]({{org}}/s/img/site-talks-mobile-1210.png) · [See a mention in a reply]({{org}}/s/img/site-talks-mention-1210.png)
+[View the conversation]({{org}}/s/img/site-talks.png) · [Open the reaction picker on a phone]({{org}}/s/img/site-talks-mobile.png) · [See a mention in a reply]({{org}}/s/img/site-talks-mention.png)
 
-Sign in on the website or [pair your desktop wallet](#pair-the-desktop-wallet). These controls are shared by the website and Windows 1.2.10.
+Sign in at [Talks]({{com}}/talks/) to participate.
 
 - **Add reaction** opens the emoji choices. Only reactions in use appear under the message. Select a count to add or remove your reaction.
 - **Reply** quotes the original message. **Cancel** removes the quote and keeps your draft. Select a quote in the conversation to jump to the original post when it is loaded.
@@ -47,10 +47,12 @@ The [moderation dashboard]({{com}}/talks/#moderation) requires the reserved `@za
 
 The founder can search members, mute a member for one hour, lift a mute, ban or unban an account and review recent actions. Message controls let the founder pin, unpin or remove a post. A ban revokes open sessions and wallet links. After the founder lifts a ban, the member must sign in again.
 
-## Pair the desktop wallet
+## Previous Windows versions
+
+The current wallet opens News in your browser and has no chat screen. Only use the following steps if you still have an earlier wallet with a Talks page.
 
 1. In your own unlocked desktop wallet, open **Talks** and choose **Pair account**. Find the pairing field before you generate a code.
-2. In the browser, select your **@username** and choose **Link wallet**. The website shows a temporary code and a countdown. Keep this panel out of screenshots and screen shares.
+2. In the browser, select your **@username** and choose **Link an older wallet**. The website shows a temporary code and a countdown. Keep this panel out of screenshots and screen shares.
 3. Enter the code in the **Pairing code** field in the wallet’s Talks screen and select **Pair**. Use the pairing field only. Pasting the code into a public message would give other readers a chance to use it.
 4. Confirm the username at the top of the chat. Type a public message and select **Post**. If the response is delayed, refresh the conversation before sending a duplicate.
 
@@ -61,7 +63,7 @@ Suppose you request a code at 14:00. It expires at 14:03. If you pair at 14:01, 
 | Item | Where it starts | Where it belongs |
 |---|---|---|
 | Talks password | Chosen by you | The Talks registration and sign-in forms on qubiqoin.com |
-| Talks pairing code | Website **Link wallet** | Desktop **Talks**, within three minutes |
+| Talks pairing code | Website **Link an older wallet** | Desktop **Talks**, within three minutes |
 | Chrome pairing code | Desktop **Chrome** | The Chrome wallet’s **Link** tab, within 90 seconds |
 | Wallet recovery words | Wallet creation | Your offline backup and the wallet’s own recovery process |
 
@@ -69,7 +71,7 @@ The [Chrome wallet]({{org}}/chrome/) and Talks use separate connections. Linking
 
 ## End a session or troubleshoot
 
-Select your **@username** in desktop Talks and choose **Disconnect** to stop posting from that wallet. On the website, select your **@username** and choose **Sign out and unlink** to end the browser session and revoke its wallet link. Member sessions last up to eight hours. Closing a browser tab can leave its session active.
+If you have an older linked wallet, select your **@username** in desktop Talks and choose **Disconnect** to stop posting from that wallet. On the website, select your **@username** and choose **Sign out and unlink** to end the browser session and revoke its wallet link. Member sessions last up to eight hours. Closing a browser tab can leave its session active.
 
 | Problem | Next step |
 |---|---|

@@ -1,9 +1,9 @@
-<div class="wrap">
+<div class="wrap qx-wrap">
   <section class="market" aria-labelledby="market-name">
     <header class="market-title">
       <div>
-        <p class="eyebrow">{{ic:swap}}Public market · Mainnet</p>
-        <h1 class="t-h1" id="market-name">QBQ <span>/</span> BTC</h1>
+        <p class="eyebrow">{{ic:swap}}QBQ / BTC · Mainnet</p>
+        <h1 class="t-h1" id="market-name">Exchanger</h1>
       </div>
       <div class="market-source">
         <div>
@@ -18,8 +18,8 @@
     <div id="market-warning" class="market-alert" role="status" hidden></div>
     <dl class="market-stats glass">
       <div><dt><a href="#pricing">Verified price</a></dt><dd id="m-price">—</dd><dd id="m-confidence">sat / QBQ</dd></div>
-      <div><dt>Best bid</dt><dd id="m-bid">—</dd><dd>sat / QBQ</dd></div>
-      <div><dt>Best ask</dt><dd id="m-ask">—</dd><dd>sat / QBQ</dd></div>
+      <div><dt>Funded bid</dt><dd id="m-bid">—</dd><dd>sat / QBQ</dd></div>
+      <div><dt>Funded ask</dt><dd id="m-ask">—</dd><dd>sat / QBQ</dd></div>
       <div><dt>Spread</dt><dd id="m-spread">—</dd><dd>sat / QBQ</dd></div>
       <div><dt>24h volume · BTC</dt><dd id="m-volume">—</dd><dd id="m-quantity">Settled fills</dd></div>
       <div><dt>24h fills</dt><dd id="m-fills">—</dd><dd>Reported by feed</dd></div>
@@ -29,65 +29,56 @@
       <a class="more" href="#wallet-actions">Use a wallet{{ic:arrow}}</a>
     </div>
 
-    <section class="glass quick-swap" aria-labelledby="quick">
-      <div class="quick-controls">
-        <header><h2 id="quick">Quick Swap</h2><span>Read only</span></header>
-        <div class="market-tabs" role="group" aria-label="Your side">
-          <button type="button" data-direction="buy" aria-pressed="true">Buy QBQ</button>
-          <button type="button" data-direction="sell" aria-pressed="false">Sell QBQ</button>
-        </div>
-        <label id="quick-label" for="quick-amount">Amount to receive</label>
-        <div class="quick-entry">
-          <input id="quick-amount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0.00" aria-describedby="quick-hint quick-error">
-          <div class="market-tabs" role="group" aria-label="Amount currency">
-            <button type="button" data-unit="amount" aria-pressed="true">QBQ</button>
-            <button type="button" data-unit="sats" aria-pressed="false">BTC</button>
-          </div>
-        </div>
-        <p id="quick-error" role="alert" hidden></p>
-        <div class="quick-interest">
-          <span id="quick-available">Open interest · —</span>
-          <button type="button" id="quick-max" aria-label="Use total open interest" disabled>Max</button>
-        </div>
-        <p id="quick-hint">Your amount stays in this browser. No funds move.</p>
-      </div>
-      <div class="quick-preview">
-        <header><h3>Signed interest</h3><span id="quick-count">Up to 3 whole requests</span></header>
-        <dl class="quick-totals">
-          <div><dt>You pay {{ic:arrow}}</dt><dd id="quick-pay">—</dd></div>
-          <div><dt>You receive</dt><dd id="quick-receive">—</dd></div>
-        </dl>
-        <p id="quick-summary" role="status">Enter an amount to compare whole requests.</p>
-        <div id="quick-matches"></div>
-        <div class="quick-funded"><span id="quick-funded-label">Funded asks available</span><b id="quick-funded">—</b></div>
-      </div>
-    </section>
-
-    <div class="market-grid">
+    <div class="qx-terminal">
+      <div class="qx-graph" id="market-chart"></div>
       <section class="glass market-panel" aria-labelledby="requests-title">
         <header>
-          <h2 id="requests-title">Signed requests <span id="requests-count"></span></h2>
+          <h2 id="requests-title">Order book <span id="requests-count"></span></h2>
           <div class="market-tabs" role="group" aria-label="Filter requests by maker side">
             <button type="button" data-side="all" aria-pressed="true">All</button>
             <button type="button" data-side="buy" aria-pressed="false">Buy</button>
             <button type="button" data-side="sell" aria-pressed="false">Sell</button>
           </div>
         </header>
-        <p>Open requests, newest first. Buy and sell describe the maker.</p>
+        <p>Signed requests · Unfunded</p>
+        <input type="search" id="request-search" placeholder="Find a request by ID" aria-label="Filter signed requests by ID" autocomplete="off" spellcheck="false" maxlength="64">
         <div class="market-list" id="requests">Checking signed requests…</div>
       </section>
-      <section class="glass market-panel" aria-labelledby="book-title">
-        <header>
-          <h2 id="book-title">Funded order book <span id="book-count"></span></h2>
-          <div class="market-tabs" role="group" aria-label="Filter funded orders by maker side">
-            <button type="button" data-side="all" aria-pressed="true">All</button>
-            <button type="button" data-side="buy" aria-pressed="false">Bids</button>
-            <button type="button" data-side="sell" aria-pressed="false">Asks</button>
+      <section class="glass quick-swap" aria-labelledby="quick">
+        <div class="quick-controls">
+          <header><h2 id="quick">Quick Swap</h2><span>Read only</span></header>
+          <div class="market-tabs" role="group" aria-label="Your side">
+            <button type="button" data-direction="buy" aria-pressed="true">Buy QBQ</button>
+            <button type="button" data-direction="sell" aria-pressed="false">Sell QBQ</button>
           </div>
-        </header>
-        <p>Contract-backed offers only. Best price first on each side.</p>
-        <div class="market-list" id="book">Checking funded orders…</div>
+          <label id="quick-label" for="quick-amount">Amount to receive</label>
+          <div class="quick-entry">
+            <input id="quick-amount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0.00" aria-describedby="quick-hint quick-error">
+            <div class="market-tabs" role="group" aria-label="Amount currency">
+              <button type="button" data-unit="amount" aria-pressed="true">QBQ</button>
+              <button type="button" data-unit="sats" aria-pressed="false">BTC</button>
+            </div>
+          </div>
+          <p id="quick-error" role="alert" hidden></p>
+          <div class="quick-interest">
+            <span id="quick-available">Open interest · —</span>
+            <button type="button" id="quick-max" aria-label="Use the largest combination of up to three whole requests" disabled>Max</button>
+          </div>
+          <p id="quick-hint">Your amount stays in this browser. No funds move.</p>
+        </div>
+        <div class="quick-preview">
+          <header><h3>Signed interest</h3><span id="quick-count">Up to 3 whole requests</span></header>
+          <dl class="quick-totals">
+            <div><dt>You pay {{ic:arrow}}</dt><dd id="quick-pay">—</dd></div>
+            <div><dt>You receive</dt><dd id="quick-receive">—</dd></div>
+          </dl>
+          <p id="quick-summary" role="status">Enter an amount to compare whole requests.</p>
+          <div id="quick-matches"></div>
+          <div class="quick-funded"><span id="quick-funded-label">Funded asks available</span><b id="quick-funded">—</b></div>
+        </div>
       </section>
+    </div>
+    <div class="market-grid">
       <section class="glass market-panel" aria-labelledby="fills-title">
         <header><h2 id="fills-title">Recent fills</h2><span class="market-hint">Settled trades</span></header>
         <div class="market-list" id="fills">Checking for settlements…</div>
@@ -107,10 +98,22 @@
         <p>A match records interest only. Cancelling a request cannot refund a separate contract.</p>
       </section>
     </div>
+      <section class="glass market-panel qx-funded-book" aria-labelledby="book-title">
+        <header>
+          <h2 id="book-title">Funded orders <span id="book-count"></span></h2>
+          <div class="market-tabs" role="group" aria-label="Filter funded orders by maker side">
+            <button type="button" data-side="all" aria-pressed="true">All</button>
+            <button type="button" data-side="buy" aria-pressed="false">Bids</button>
+            <button type="button" data-side="sell" aria-pressed="false">Asks</button>
+          </div>
+        </header>
+        <p>Only contract-backed offers appear here.</p>
+        <div class="market-list" id="book">Checking funded orders…</div>
+      </section>
     <section class="market-wallet glass" aria-labelledby="wallet-actions">
       <div>
         <h2 id="wallet-actions">Continue in your wallet</h2>
-        <p>Open a row and copy its ID. In <b>Exchange</b> on desktop or Chrome, check the full ID, side, amounts and expiry before signing a request, matching or cancelling. Public IDs can link your activity.</p>
+        <p>Open a row and copy its ID. In <b>Exchanger</b> on desktop or Chrome, check the full ID, side, amounts and expiry before signing a request, matching or cancelling. Public IDs can link your activity.</p>
         <p>This site cannot sign, accept deposits or issue refunds. Never share recovery words or pay someone to unlock a request.</p>
       </div>
       <a class="btn btn-primary" href="{{org}}/download/">{{ic:wallet}}Desktop wallet</a>
@@ -134,6 +137,7 @@
 
   <section class="market-help" aria-labelledby="pricing">
     <h2 id="pricing">How the market figures work</h2>
+    <p><b>Chart.</b> Depth shows the cumulative QBQ requested at each quoted rate. The time tabs use reported fills to draw opening, high, low and closing prices in satoshis per QBQ, with QBQ volume below. Empty intervals stay blank.</p>
     <div class="grid cols-2">
       <p><b>Verified price.</b> The board displays the feed’s estimate only when one is available. A missing price is unknown. A request, a match or a refund cannot establish a trade price. <a href="{{org}}/docs/wallets/echange-price/">Read the pricing rules</a>.</p>
       <p><b>Market data.</b> The public feed refreshes every 15 seconds while visible. It can be delayed or incomplete. The site never queries your balance. Choose a row for exact amounts and UTC dates. The ≈ symbol marks an approximate price.</p>
@@ -178,14 +182,14 @@
     </details>
     <details>
       <summary>Receive Bitcoin separately in the Windows wallet</summary>
-      <p>Choose <b>Exchange → Add Bitcoin</b> in your Windows wallet. Check the full address and network. <b>Never send funds to a screenshot.</b> Your built-in Bitcoin account displays a fixed address offline. Manual checks and optional live updates share your address and IP with Blockstream. <a href="{{org}}/wallet/#bitcoin">Bitcoin walkthrough</a>.</p>
+      <p>Choose <b>Exchanger → Add Bitcoin</b> in your Windows wallet. Check the full address and network. <b>Never send funds to a screenshot.</b> Your built-in Bitcoin account displays a fixed address offline. Manual checks and optional live updates share your address and IP with Blockstream. <a href="{{org}}/wallet/#bitcoin">Bitcoin walkthrough</a>.</p>
   <div class="grid cols-2 section tight btc-tour" aria-label="Windows Bitcoin wallet">
       <figure class="shot">
-        <a href="/s/img/btc-exchange-127.png"><img src="/s/img/btc-exchange-127.png" width="1500" height="1080" loading="lazy" decoding="async" alt="QUBIQOIN on Windows · Open Exchange"></a>
-        <figcaption class="t-caption"><b>Open Exchange.</b> Choose Add Bitcoin beside the separate QBQ and Bitcoin balances.</figcaption>
+        <a href="/s/img/wallet-exchanger-depth.png"><img width="1600" height="1150" src="/s/img/wallet-exchanger-depth.png" loading="lazy" decoding="async" alt="QCoin on Windows · Open Exchanger"></a>
+        <figcaption class="t-caption"><b>Open Exchanger.</b> The order book uses sample data. Choose Add Bitcoin beside the separate QBQ and Bitcoin balances.</figcaption>
       </figure>
       <figure class="shot">
-        <a href="/s/img/btc-wallet-127.png"><img src="/s/img/btc-wallet-127.png" width="1500" height="1080" loading="lazy" decoding="async" alt="QUBIQOIN on Windows · Watch for arrivals"></a>
+        <a href="/s/img/wallet-bitcoin.png"><img width="1500" height="1060" src="/s/img/wallet-bitcoin.png" loading="lazy" decoding="async" alt="QCoin on Windows · Watch for arrivals"></a>
         <figcaption class="t-caption"><b>Watch for arrivals.</b> Review confirmed and pending balances separately. Check the time of the last successful refresh.</figcaption>
       </figure>
   </div>

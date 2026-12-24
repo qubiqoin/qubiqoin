@@ -187,8 +187,8 @@ a.tag:hover { color: var(--text-primary); border-color: var(--line-mid); }
 .bl-axis { stroke: var(--text-tertiary); stroke-width: .8; opacity: var(--bl-axis); }
 .bl-proj { stroke: var(--text-tertiary); stroke-width: .9; stroke-dasharray: 3.3 2.7; opacity: .75; }
 .bl-vec { stroke: var(--text-primary); stroke-width: 1.7; stroke-linecap: round; }
-.bl-mark { fill: #006d60; }
-[data-theme="dark"] .bl-mark { fill: #5ce8d6; }
+.bl-mark { fill: #d90927; }
+[data-theme="dark"] .bl-mark { fill: #ff3046; }
 .bl-tip { fill: var(--text-primary); }
 .bl-core { fill: var(--brand-white); opacity: .9; }
 .bl-pole { fill: var(--text-tertiary); opacity: .9; }
@@ -480,7 +480,7 @@ html[data-fx="low"] .pm-link, html[data-fx="low"] .pm-svg .map-node .map-halo { 
 .brand-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin: 0 0 var(--space-8); }
 .brand-card { margin: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-card); }
 .brand-art { display: grid; place-items: center; padding: var(--space-6); min-height: 132px; background: var(--brand-white); border-bottom: 1px solid var(--line); color: var(--brand-ink); }
-.brand-art.on-dark { background: #06120f; }
+.brand-art.on-dark { background: #0b0b0d; }
 .brand-art.brand-avatar { background: var(--bg-inset); }
 .brand-art.brand-avatar img { width: 96px; height: 96px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
 [data-theme="dark"] .brand-art.on-dark { background: var(--bg-inset); }
@@ -490,13 +490,13 @@ html[data-fx="low"] .pm-link, html[data-fx="low"] .pm-svg .map-node .map-halo { 
 .swatches li { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: var(--fs-sm); background: var(--bg-card); }
 .swatches i { display: block; height: 56px; }
 .swatches span { display: block; padding: 8px 10px; }
-.sw-jade { background: #009279; }
-.sw-ink { background: #06120f; }
-.sw-teal { background: #006d60; }
-.sw-mint { background: #5ce8d6; }
-.sw-ice { background: #edfff9; }
-.sw-obsidian { background: #0b231e; }
-.sw-frost { background: #f3f9f7; }
+.sw-jade { background: #ed142e; }
+.sw-ink { background: #0b0b0d; }
+.sw-teal { background: #d90927; }
+.sw-mint { background: #ff3046; }
+.sw-ice { background: #ffffff; }
+.sw-obsidian { background: #101013; }
+.sw-frost { background: #f8f8fa; }
 
 /* ------------------------------------------------------------------ search forms */
 .lookup { display: flex; gap: var(--space-2); max-width: 560px; }

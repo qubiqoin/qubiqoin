@@ -417,6 +417,12 @@ class Docs:
                    else f'<b>Rendered word for word</b> from <code>{e(path)}</code> in the repository.')
         notice = ('<div class="notice" role="note">' + ic("info") + f'<div>{how} '
                   'In this text a &ldquo;node&rdquo; is a DNA: DNA is what QUBIQOIN Network calls a node.</div></div>')
+        if path == "docs/whitepaper.md":
+            figure = ('<figure class="paper-figure"><img src="/s/img/qcoin-signatures.svg" '
+                      'width="960" height="364" alt="Both signatures over the same message must verify. '
+                      'Failure of either check invalidates the authorization."></figure>')
+            return out.replace("<p><strong>Technical whitepaper · Edition 1</strong></p>", "").replace(
+                "<h2 ", figure + "<h2 ", 1)
         return notice + out
 
     def render_protocol_index(self, site, page, toc, ids):
@@ -541,6 +547,12 @@ class Docs:
         label, url = docsmap.source_url(self.by_key_map(page))
         foot = (f'<p class="docs-foot"><a href="{e(url)}" rel="noopener">{ic("edit")}{e(label)}</a>'
                 f'<span>Found a mistake? <a href="{P.REPO}/issues" rel="noopener">Open an issue</a>.</span></p>')
+        status = self.status_banner()
+        if page["key"] == "doc-whitepaper":
+            status = ('<div class="docs-status" role="note" aria-label="Whitepaper edition">'
+                      '<a href="/s/QCoin-Whitepaper.pdf" download>Download PDF</a>'
+                      f'<a href="{P.REPO}/blob/main/docs/whitepaper.md">Read on GitHub</a>'
+                      '<span>Internal review only</span></div>')
         return f"""<div class="wrap docs-layout">
   <a class="btn docs-menu-link" href="#docs-side">{ic("list")}Documentation menu</a>
   <aside class="docs-side" id="docs-side">{self.sidebar(site, page)}</aside>
@@ -548,7 +560,7 @@ class Docs:
     {crumbs}
     <h1 class="t-h1">{e(page['h1'])}</h1>
     <p class="t-lead">{e(page['lead'] or '')}</p>
-    {self.status_banner()}
+    {status}
     {body}
     {pn}
     {foot}

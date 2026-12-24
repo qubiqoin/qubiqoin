@@ -1,6 +1,7 @@
 // Resolve fragment IDs from the public feed. Only the explicit signature
 // link visits a per-request URL. The site has no wallet or signing access.
 import { config, get, html, setHTML, isHash, fmtInt, fmtQBQ, fmtBTC, shortHash, utc } from "./api.js";
+import { createMarketChart } from "./exchange-chart.js";
 
 const $ = id => document.getElementById(id);
 const now = () => Math.floor(Date.now() / 1000);
@@ -10,6 +11,8 @@ const states = ["open", "matched", "cancelled", "expired"];
 const filters = { requests: "all", book: "all", activity: "all" };
 const pages = { requests: 0, book: 0, fills: 0, activity: 0 };
 const dialog = $("market-details");
+const chart = createMarketChart();
+$("market-chart").append(chart.root);
 let snapshot = null, records = new Map(), fetching = false, nextPoll = 0;
 let changeAt = Infinity, lastDetail = "", selected = null;
 const set = (id, value) => {
@@ -151,8 +154,9 @@ function previewSwap(useMaximum = false) {
   const available = subtotal(requests, currency);
   set("quick-available", "Open interest · " + (fresh ? asCoins(available, currency) : "—"));
   const max = $("quick-max");
-  max.disabled = !available || available > 2100000000000000n;
-  if (useMaximum && !max.disabled) quickAmount.value = fmtQBQ(available).replaceAll(",", "");
+  const largest = subtotal([...requests].sort((a,b) => a[currency] < b[currency] ? 1 : a[currency] > b[currency] ? -1 : 0).slice(0,3), currency);
+  max.disabled = !largest || largest > 2100000000000000n;
+  if (useMaximum && !max.disabled) quickAmount.value = fmtQBQ(largest).replaceAll(",", "");
   const input = quickAmount.value.trim(), target = targetAmount(input);
   const invalid = !!input && !target;
   quickAmount.setAttribute("aria-invalid", String(invalid));
@@ -193,7 +197,10 @@ $("quick-max").addEventListener("click", () => previewSwap(true));
 for (const button of document.querySelectorAll(".quick-controls .market-tabs button")) {
   button.addEventListener("click", () => {
     if (button.dataset.direction) direction = button.dataset.direction;
-    if (button.dataset.unit) currency = button.dataset.unit;
+    if (button.dataset.unit && currency !== button.dataset.unit) {
+      currency = button.dataset.unit;
+      quickAmount.value = "";
+    }
     for (const choice of button.parentElement.querySelectorAll("button")) {
       choice.setAttribute("aria-pressed", String(choice === button));
     }
@@ -241,7 +248,30 @@ const empty = {
   fills: ["No reported fills", "A matched request does not count as a trade."],
   activity: ["No recent requests", "Request changes appear here when reported."]
 };
+function renderRequests(rows) {
+  const list = $("requests"), text = $("request-search").value.trim().toLowerCase();
+  const active = list.contains(document.activeElement) ? document.activeElement : null;
+  const matches = rows.filter(r => r.id.includes(text)).sort(compare);
+  const sides = filters.requests === "all" ? ["sell","buy"] : [filters.requests];
+  const groups = sides.map(side => {
+    const group = matches.filter(r => r.side === side);
+    const shown = (pages.requests+1) * PAGE;
+    const links = group.slice(0,shown).map(r => html`<a href="#${r.id}" class="qx-level market-${side}" title="${shortHash(r.id)} · ${fmtQBQ(r.amount)} QBQ for ${fmtBTC(r.sats)} BTC">
+      <b>${quote(r)}</b><span>${fmtQBQ(r.amount)}</span><span>${fmtBTC(r.sats)}</span>
+      <span class="sr-only">${capital(side)} request ${shortHash(r.id)}</span>
+    </a>`);
+    return html`<div class="qx-side">
+      <div class="qx-side-title"><b class="market-${side}">${capital(side)} requests · ${group.length}</b><span>${fmtQBQ(subtotal(group,"amount"))} QBQ</span></div>
+      ${links.length ? html`<div class="qx-level qx-head"><span>sat / QBQ</span><span>QBQ</span><span>BTC</span></div>${links}`
+        : html`<p>${text ? "No matching IDs" : "No open " + side + " requests"}</p>`}
+    </div>`;
+  });
+  const more = sides.some(s => matches.filter(r => r.side===s).length > (pages.requests+1)*PAGE);
+  setHTML(list,html`${groups}${more && html`<div class="market-pager"><button type="button" data-page-step="1">Show more</button></div>`}`);
+  if (active) [...list.querySelectorAll("a,button")].find(el => el.href ? el.href===active.href : el.dataset.pageStep===active.dataset.pageStep)?.focus({preventScroll:true});
+}
 function renderList(name, rows) {
+  if (name === "requests") return renderRequests(rows);
   const list = $(name);
   const filter = filters[name] || "all";
   const matches = filter === "all" ? rows : rows.filter(r => (name === "activity" ? r.state : r.side) === filter);
@@ -369,6 +399,8 @@ function unavailable(reason) {
   for (const name of ["requests", "book"]) set(name + "-count", "");
   for (const name of panels) setHTML($(name), html`<div class="market-empty"><b>Data unavailable</b></div>`);
   snapshot = null;
+  $("market-chart").hidden = true;
+  chart.update([],[],0);
   changeAt = Infinity;
   records.clear();
   previewSwap();
@@ -391,6 +423,8 @@ function render() {
   const requests = snapshot.requests.map(current).filter(open).sort((a, b) => b.created - a.created);
   const book = snapshot.book.map(current).filter(open).sort(compare);
   const fills = [...snapshot.fills].sort((a, b) => b.at - a.at);
+  $("market-chart").hidden = false;
+  chart.update(requests, fills, at);
   records = new Map([...requests, ...activity, ...book, ...fills].map(r => [r.id, r]));
   const { price } = snapshot;
   set("market-time", "Updated " + utc(snapshot.time).slice(11));
@@ -431,6 +465,10 @@ for (const name of panels) {
 $("activity-filter").addEventListener("change", e => {
   filters.activity = e.target.value;
   pages.activity = 0;
+  render();
+});
+$("request-search").addEventListener("input", () => {
+  pages.requests=0;
   render();
 });
 

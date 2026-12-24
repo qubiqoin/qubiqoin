@@ -2,7 +2,7 @@
 
 {{visual:swap-claims}}
 
-In Exchange the seller collects Bitcoin first. That transaction makes a secret public. The buyer needs the secret **and** the buyer's own QBQ signatures to collect QBQ on day 49. The buyer must return to finish the swap.
+In Exchanger the seller collects Bitcoin first. That transaction makes a secret public. The buyer needs the secret **and** the buyer's own QBQ signatures to collect QBQ on day 49. The buyer must return to finish the swap.
 
 This walkthrough uses a [funded test offer]({{doc:visual-swap-funding}}) for 1 QBQ and 100,000 satoshis on QBQ devnet and Bitcoin regtest. Only the desktop wallet can approve the claims.
 
@@ -21,7 +21,7 @@ The two chains each measure time from recent blocks. A wall clock is an estimate
 
 ## Select the whole offer
 
-1. Choose **Your swaps → Verify spends**. The Exchange book groups offers by maker and hides them after five minutes without a fresh check. **Quick Swap** shows your side of the contract. If you locked QBQ, choose **Sell QBQ**. If you paid Bitcoin, choose **Buy QBQ**.
+1. Choose **Your swaps → Verify spends**. The Exchanger book groups offers by maker and hides them after five minutes without a fresh check. **Quick Swap** shows your side of the contract. If you locked QBQ, choose **Sell QBQ**. If you paid Bitcoin, choose **Buy QBQ**.
 2. Select the agreed offer. Compare its full ticket, both outpoints and the amounts with your saved copy. A similar price or a shortened identifier cannot identify the correct contract on its own.
 3. After T, choose **Review swap → Check both deposits**. Selection is local to the active wallet. The seller also needs to select the ticket on the seller's desktop. This step does not broadcast a payment.
 

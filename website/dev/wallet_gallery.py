@@ -1,61 +1,52 @@
-"""Export the wallet walkthrough to both sites. Requires Pillow.
+"""Check the reviewed screenshots shared by the README and public sites.
 
-Run apps/qubiqoin-wallet/tests/screenshots.py and the release gallery checks,
-review the captures, then run python website/dev/wallet_gallery.py. The
-walkthrough uses private test or sample screens listed in the manifest.
-Four supplementary figures use the same published captures as the README.
+Run python website/dev/wallet_gallery.py before building the sites. Store
+reviewed PNGs in docs/images or integrations/android/screenshots. The site
+builder copies only the screenshots referenced by each site's own pages.
+The original desktop test manifest, including recovery fixtures, stays private
+to the test workflow. Never publish wallet backups in the walkthrough.
 """
-import json
+from html.parser import HTMLParser
 from pathlib import Path
-
-from PIL import Image
+import struct
+import sys
 
 SITE = Path(__file__).resolve().parents[1]
-SOURCE = SITE.parent / "docs/evidence/wallet"
-OUT = SITE / "shared/img"
-SCREENS = {
-    "overview-light": "03", "overview-dark": "26", "overview": "26",
-    "mining-light": "06", "mining-dark": "29", "mining": "29",
-    "send-light": "09", "review-light": "10", "send-review": "27",
-    "review-dark": "27", "signing-light": "11", "receive-light": "14",
-    "history-light": "15", "qid-light": "34", "command-light": "24",
-    "dna-full-light": "18", "dna-map-light": "19", "dna-light-dark": "32",
-    "dna-switch-dark": "31", "security-light": "22", "security-dark": "30",
-    "welcome-light": "40", "restore-light": "41", "create-light": "42",
-    "phrase-light": "43", "confirm-light": "45", "first-dna-light": "46",
-}
-RELEASE_FIGURES = {
-    "wallet-echange": (1536, 1080),
-    "wallet-console": (1500, 1080),
-    "wallet-card": (1500, 1080),
-    "chrome": (792, 1180),
-}
+sys.path.insert(0, str(SITE))
+from gallery import captures  # noqa: E402
+
+
+def size(path):
+    with path.open("rb") as f:
+        header = f.read(24)
+    if not header.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"):
+        raise ValueError(f"Invalid screenshot format in {path}")
+    return struct.unpack(">II", header[16:])
+
+
+class Gallery(HTMLParser):
+    def __init__(self, images):
+        super().__init__()
+        self.images = images
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        src = attrs.get("src", "")
+        if tag == "img" and src.startswith("/s/img/") and src.endswith(".png"):
+            actual = self.images[src.split("/")[-1]]
+            expected = int(attrs["width"]), int(attrs["height"])
+            if expected != actual or not attrs.get("alt", "").strip():
+                raise ValueError(f"Check image description and dimensions of {src} ({actual})")
 
 
 def main():
-    shots = json.loads((SOURCE / "manifest.json").read_text(encoding="utf-8"))["screenshots"]
-    lookup = {s["file"].split("-", 1)[0]: s for s in shots}
-    for name, index in SCREENS.items():
-        shot = lookup[index]
-        filename = shot["file"]
-        source = "fixture" if int(index) >= 40 else "devnet-run"
-        if Path(filename).name != filename or shot["data_source"] != source:
-            raise ValueError("Unexpected screenshot source for " + name)
-        path = SOURCE / filename
-        if path.stat().st_size != shot["bytes"]:
-            raise ValueError("Capture differs from the manifest for " + name)
-        with Image.open(path) as original:
-            if original.size != (1280, 860):
-                raise ValueError("Unexpected capture size for " + name)
-            scaled = original.convert("RGB").resize((960, 645), Image.Resampling.LANCZOS)
-            scaled.save(OUT / f"wallet-{name}.webp", quality=92, method=6)
-    print(f"Exported {len(SCREENS)} wallet screenshots.")
-    for name, size in RELEASE_FIGURES.items():
-        with Image.open(SITE.parent / "docs/images" / (name + ".png")) as original:
-            if original.size != size:
-                raise ValueError("Update gallery dimensions for " + name)
-            original.convert("RGB").save(OUT / (name + ".webp"), quality=93, method=6)
-    print(f"Exported {len(RELEASE_FIGURES)} release figures.")
+    for site in ("com", "org"):
+        images = {name: size(path) for name, path in captures(site).items()}
+        check = Gallery(images)
+        for page in (SITE / "pages" / site).rglob("*.html"):
+            check.feed(page.read_text(encoding="utf-8"))
+        check.close()
+        print(f"{site} {len(images)} referenced screenshots checked")
 
 
 if __name__ == "__main__":

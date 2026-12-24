@@ -62,7 +62,7 @@ afterward. Separate [adaptive tests](../apps/qubiqoind/src/mempool/adaptive_test
 cover capacity boundaries, concurrent submissions and reorganizations.
 These are local checks. Confirmation time and public adoption can vary.
 
-![Review of a 0.0004 QBQ test payment](images/wallet-small-payment.png)
+![Chrome review of a 0.0004 QBQ test payment](images/chrome-economy.png)
 
 The base fee is `ceil(signed bytes × rate / 1,000)` qubits. A payment
 of 5 QBQ from one 10 QBQ input has the same size as this example. At

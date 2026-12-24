@@ -1,6 +1,6 @@
 # Windows and Android wallet handbook
 
-Windows and Android sign QBQ payments on your device. Read the [Windows 1.2.10 release notes]({{repo}}/blob/v1.2.10/docs/releases/1.2.10.md) or the [Android and Chrome 1.2.9 release notes]({{repo}}/blob/v1.2.9/docs/releases/1.2.9.md). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
+Windows and Android sign QBQ payments on your device. Read the [QCoin 1.3.0 release notes]({{repo}}/releases/tag/v1.3.0). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
 
 ## Install and back up
 
@@ -67,7 +67,7 @@ Read every warning in the transaction review. Confirm only if you recognise the 
 
 ## Choose a network fee
 
-In Windows 1.2.10, **Send** and **Q-Split** start at the lowest available rate. On Android and Chrome, choose a rate and check the total. An older node may offer only the original rate, shown as **Minimum** on Windows. If a lower rate becomes unavailable, review the new cost before choosing another.
+On Windows, **Send** and **Q-Split** start at the lowest available rate. On Android and Chrome, choose a rate and check the total. An older node may offer only the original rate, shown as **Minimum** on Windows. If a lower rate becomes unavailable, review the new cost before choosing another.
 
 Suppose you send 5 QBQ from one confirmed 10 QBQ output. One ordinary input, a payment and a change output take 37,244 signed bytes. Multiply the size by the rate, divide by 1,000 and round up to a whole qubit. There are 100,000,000 qubits in one QBQ.
 
@@ -118,19 +118,21 @@ The [network map]({{com}}/network/) shows country totals when an observer provid
 
 ## Bitcoin
 
-In your Windows mainnet wallet, confirm your backup in **Security**. Choose **Add Bitcoin** directly on **Exchange** or **Bitcoin**. Check the wallet name, network and full address before sharing the QR code. The built-in account displays one fixed address offline. Reuse can link your payments. Never send funds to an address in a screenshot.
+In your Windows mainnet wallet, confirm your backup in **Security**. Choose **Add Bitcoin** directly on **Exchanger** or **Bitcoin**. Check the wallet name, network and full address before sharing the QR code. The built-in account displays one fixed address offline. Reuse can link your payments. Never send funds to an address in a screenshot.
 
-**Refresh balance** checks once. **Enable live balance** saves your choice for this wallet. While **Exchange** or **Bitcoin** is visible, including the deposit window, the wallet checks about every 15 seconds. **Stop live balance** returns to manual checks. Both types of check share your IP and Bitcoin address with Blockstream. A pending amount can disappear. Verify the transaction and its confirmations separately.
+**Refresh balance** checks once. **Enable live balance** saves your choice for this wallet. While **Exchanger** or **Bitcoin** is visible, including the deposit window, the wallet checks about every 15 seconds. **Stop live balance** returns to manual checks. Both types of check share your IP and Bitcoin address with Blockstream. A pending amount can disappear. Verify the transaction and its confirmations separately.
 
 Choose **Bitcoin wallet** to review a payment. The built-in account uses up to eight confirmed inputs. Check the full recipient address, amount, fee, change and total before entering your password. The separate Bitcoin Core option requires its own backup. See [Bitcoin fees, privacy and recovery]({{doc:visual-bitcoin}}).
 
 **Recovering a Bitcoin address from Android 1.2.0?** The Bitcoin screen was removed in 1.2.1. The recovery phrase and funds are unchanged. Restore your original 24 QUBIQOIN tokens in a verified Windows mainnet wallet. Open **Bitcoin → Add Bitcoin** and compare the full address with the old receiving address. Stop if they differ. No transfer from the phone is needed. Never enter recovery words on a website.
 
-## Exchange
+## Exchanger
 
-Read the [public QBQ/BTC market]({{com}}/exchange/) without connecting a wallet. **Buy** and **Sell** describe the maker’s side. Select a request to see its amounts, public IDs, status and expiry. Copy the full request ID and check the same details in **Exchange** on desktop or Chrome. Use your wallet to publish, match or cancel a request.
+Read the [public QBQ/BTC market]({{com}}/exchange/) without connecting a wallet. **Buy** and **Sell** describe the maker’s side. Select a request to see its amounts, public IDs, status and expiry. Copy the full request ID and check the same details in **Exchanger** on desktop or Chrome. Use your wallet to publish, match or cancel a request.
 
-A signature makes your interest public. A match reserves no coins and creates no payment or verified price. Expiration and cancellation move no funds. No refund is owed on a request. **Mainnet swaps are disabled.** Never send a deposit to someone who promises to complete a match.
+Use **Quick Swap** to compare up to three whole requests against the amount you enter. Check the remainder and each request separately. The depth chart adds the amounts requested at each price. Request prices can change or disappear and do not establish a verified settlement price.
+
+Publishing a signed request makes your interest public. A match reserves no coins and creates no payment or verified price. Expiration and cancellation move no funds. No refund is owed on a request. **Mainnet swaps are disabled.** Never send a deposit to someone who promises to complete a match.
 
 ### Recover a test swap
 
@@ -147,11 +149,11 @@ Keep a separate backup for the Bitcoin Core regtest wallet. The [reference price
 
 ## Talks and News
 
-Open **Talks** in the desktop wallet or visit [Talks]({{com}}/talks/) to read the same full-screen public chat. To post, reply or react, register on the website with a unique password. Choose **Link wallet** and enter the single-use code in the wallet’s **Talks** view within three minutes. Signing out on the website ends that session and its linked wallet access. Never post a recovery phrase or linking code.
+Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a separate website account to participate. The wallet’s **News** action opens the project journal in your browser.
 
-On the website or in Windows 1.2.10, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
+On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [Talks announcement]({{com}}/news/#release-1210) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QCoin 1.3.0 announcement]({{com}}/news/#release-130) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 
@@ -166,7 +168,7 @@ Use Tab for suggestions and the Up and Down arrows for command history. Enter `c
 | Which wallet and balance am I viewing? | `getwalletinfo`, `getaddress`, `getbalance` |
 | What are the last ten transactions? | `listtransactions 10` |
 | Which names are registered? | `listnames`, `resolve alex.q` |
-| Which Exchange features are available? | `getmarketinfo`, `getbtcinfo` |
+| Which Exchanger features are available? | `getmarketinfo`, `getbtcinfo` |
 
 Settings lets you change appearance and interface sounds. The wallet offers sounds on opening, navigation, button clicks, payment success and locking or closing. Browser audio may require a first click. The extension has a sound button at the top. Chrome can stop playback when closing its popup. Always use the visible transaction status to confirm a payment.
 

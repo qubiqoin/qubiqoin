@@ -28,8 +28,8 @@ Fields
 import docsmap
 
 SITES = {
-    "com": {"url": "https://qubiqoin.com", "name": "QUBIQOIN", "tagline": "Post-quantum money. Built on qubits."},
-    "org": {"url": "https://qubiqoin.org", "name": "QUBIQOIN Software", "tagline": "Wallet, miner, DNA and documentation."},
+    "com": {"url": "https://qubiqoin.com", "name": "QCoin", "tagline": "You sign. Anyone can verify."},
+    "org": {"url": "https://qubiqoin.org", "name": "QCoin Wallet", "tagline": "Wallet, miner, DNA and documentation."},
 }
 
 REPO = "https://github.com/qubiqoin/qubiqoin"
@@ -48,12 +48,12 @@ def P(site, key, path, src, title, desc, priority="0.5", freq="monthly", ld="Web
 PAGES = [
     # ------------------------------------------------------------------ qubiqoin.com
     P("com", "home", "/", "com/home.html",
-      "QUBIQOIN (QBQ): Mineable Post-Quantum Cryptocurrency",
-      "QUBIQOIN (QBQ) is a transparent, quantum-resistant coin with its own network. Two post-quantum signatures "
-      "on every spend, CPU and GPU mining, fair launch, no premine.",
-      "1.0", "daily", "WebPage", "Home", None, ["coin3d.js", "home.js", "emission3d.js"]),
+      "QCoin (QBQ) | You Sign. Anyone Can Verify.",
+      "QCoin (QBQ) uses two post-quantum signatures per signer. Browse QUBIQOIN blocks, "
+      "download a wallet or start mining QBQ with a CPU or GPU.",
+      "1.0", "daily", "WebPage", "Home", None, ["home.js", "emission3d.js"]),
     P("com", "explorer", "/explorer/", "com/explorer.html",
-      "QUBIQOIN Explorer: Blocks, Transactions, Addresses, Q-ID",
+      "QCoin Explorer | QBQ Blocks, Transactions and Addresses",
       "Search the QUBIQOIN Network by block height, hash, transaction id, address or name.q. Public amounts, "
       "mining payouts, rich list, distribution and network security status.",
       "0.8", "always", "WebPage", "Explorer", "explorer", ["explorer.js"]),
@@ -63,55 +63,55 @@ PAGES = [
       "reorganisations, software versions and a map of DNA (nodes) in 2D, 3D or as a table. No IP addresses.",
       "0.8", "always", "WebPage", "Network", "network", ["network.js"]),
     P("com", "mining", "/mining/", "com/mining.html",
-      "How to Mine QBQ: CPU and GPU Mining Calculator",
+      "How to Mine QCoin | QBQ CPU and GPU Mining Calculator",
       "How to mine QBQ on a CPU or GPU with KryptoHash, without a mandatory pool. A calculator with a stated "
       "uncertainty range, electricity cost and the payout stages: eligibility, queue, maturity.",
       "0.9", "weekly", "WebPage", "Mining", "mining", ["calc-ui.js", "emission3d.js"]),
     P("com", "post-quantum", "/post-quantum/", "com/post-quantum.html",
-      "Post-Quantum Security: ML-DSA and SLH-DSA on Every Spend",
+      "QCoin Security | ML-DSA and SLH-DSA on Every Spend",
       "PQ-DUAL-v1 requires two NIST-standardised signatures on every QUBIQOIN spend: ML-DSA-87 (FIPS 204) and "
       "SLH-DSA-SHAKE-256s (FIPS 205). What that protects, what it costs, what it does not cover.",
-      "0.9", "monthly", "Article", "Post-quantum security", "post-quantum"),
+      "0.9", "monthly", "Article", "Post-quantum security", "post-quantum", ["coin3d.js"]),
     P("com", "why", "/why-qubiqoin/", "com/why-qubiqoin.html",
-      "Why QUBIQOIN: A Quantum-Resistant Coin and Its Trade-Offs",
-      "What QUBIQOIN chooses and what it gives up: quantum-safe crypto signatures as a consensus rule, a "
-      "transparent ledger, a fair launch with no premine, large transactions and modest throughput.",
+      "Why QCoin | Post-Quantum Signatures and Their Trade-Offs",
+      "Learn how QCoin combines two mandatory post-quantum signatures with a "
+      "transparent ledger. Explore its fair launch, transaction sizes and throughput limits.",
       "0.8", "monthly", "Article", "Why QUBIQOIN", "why"),
     P("com", "q-id", "/q-id/", "com/q-id.html",
-      "Q-ID: Readable Names Like alex.q for QUBIQOIN Addresses",
+      "QCoin Q-ID | Readable Names for QBQ Addresses",
       "Q-ID gives a QUBIQOIN address a readable name such as alex.q. Names are consensus records owned by a "
       "key: registered by commit and reveal, renewed, transferred or sold atomically. Look a name up.",
       "0.7", "weekly", "WebPage", "Q-ID", "q-id", ["qid.js"]),
     P("com", "echange", "/exchange/", "com/echange.html",
-      "Exchange | Public QBQ/BTC Market",
-      "Browse signed buy and sell requests, funded orders and settled fills. Check request IDs and expiry times. Mainnet swap settlement is disabled.",
-      "0.8", "weekly", "WebPage", "Exchange", "echange", ["echange.js"]),
+      "QCoin Exchanger | QBQ/BTC Requests and Quick Swap",
+      "Compare signed QBQ/BTC requests and market depth. Plan up to three requests with Quick Swap. Mainnet swap settlement is disabled.",
+      "0.8", "weekly", "WebPage", "Exchanger", "echange", ["echange.js"]),
     # Old wallets share links with the original spelling. Preserve their
     # fragments and full functionality while indexing one public location.
     P("com", "legacy-market", "/echange/", "com/echange.html",
-      "Exchange | Shared QBQ/BTC requests",
+      "Exchanger | Shared QBQ/BTC requests",
       "Follow a public request shared by a QUBIQOIN wallet. Verify its identifier, amounts and expiry before signing a match in your wallet.",
-      "0.1", "weekly", "WebPage", "Exchange", "echange", ["echange.js"], hidden=True),
+      "0.1", "weekly", "WebPage", "Exchanger", "echange", ["echange.js"], hidden=True),
     P("com", "news", "/news/", "com/news.html",
-      "QUBIQOIN News | Releases and Network Updates",
-      "Read about Talks mentions and replies in Windows 1.2.10, payment fees, network milestones and tools for developers.",
+      "QCoin News | Releases and Network Updates",
+      "Explore QCoin 1.3.0, the redesigned wallet and QBQ/BTC Exchanger. Read release notes, network milestones and software update guides.",
       "0.7", "weekly", "CollectionPage", "News", "news"),
     P("com", "talks", "/talks/", "com/talks.html",
-      "QUBIQOIN Talks | Public Community Chat",
-      "Join the full-screen QUBIQOIN community chat. Read the conversation, search recent posts, reply, react or link your desktop wallet.",
+      "QCoin Talks | Public Community Chat",
+      "Read the public QCoin conversation on the web. Sign in with a separate Talks account to reply, mention members or react to messages.",
       "0.7", "daily", "WebPage", "Talks", "talks", ["talks.js"]),
     P("com", "about", "/about/", "com/about.html",
-      "About QUBIQOIN: Founder, Derivation and Licences",
+      "About QCoin | The QUBIQOIN Network, Founder and Licences",
       "Who started QUBIQOIN, what it is derived from, how it is licensed and what nobody controls. Founder: "
       "Zarazi Sokani. Derived from Genoryn Krypton. MIT OR Apache-2.0.",
       "0.6", "monthly", "AboutPage", "About", "about"),
     P("com", "faq", "/faq/", "com/faq.html",
-      "QUBIQOIN FAQ: Signatures, Mining, Supply, Q-ID, Status",
-      "Direct answers about QUBIQOIN (QBQ): launch status, the two post-quantum signatures, what is public on "
+      "QCoin FAQ | Signatures, Mining, Supply and Q-ID",
+      "Find answers about QCoin (QBQ), the QUBIQOIN network, two post-quantum signatures, public data on "
       "chain, how to mine QBQ, supply and halving, Q-ID names and review status.",
       "0.8", "weekly", "FAQPage", "FAQ", "faq"),
     P("com", "brand", "/brand/", "com/brand.html",
-      "QUBIQOIN Brand: Logo Downloads and Usage Rules",
+      "QCoin Brand: Logo Downloads and Usage Rules",
       "Download the QUBIQOIN mark, wordmark and lockups as SVG and PNG, and read the short rules for using "
       "them: colours, clear space, and what the logo must not imply.",
       "0.4", "monthly", "WebPage", "Brand", "brand"),
@@ -122,47 +122,47 @@ PAGES = [
 
     # ------------------------------------------------------------------ qubiqoin.org
     P("org", "home", "/", "org/home.html",
-      "QUBIQOIN Wallet and Software: Download, Mine, Run a DNA",
+      "QCoin Wallet | QBQ Downloads, Mining and Documentation",
       "Software for the QUBIQOIN Network: the desktop wallet with a built-in CPU and GPU miner, the DNA (full "
       "node) and the documentation. Open source under MIT OR Apache-2.0.",
-      "1.0", "daily", "WebPage", "Home", None, ["coin3d.js", "home.js"]),
+      "1.0", "daily", "WebPage", "Home", None, ["home.js"]),
     P("org", "wallet", "/wallet/", "org/wallet.html",
-      "QUBIQOIN Wallet | Windows and Android",
-      "Compare Economy, Standard and Compatible fees, pay several recipients with Q-Split and choose payment sources on Windows and Android.",
+      "QCoin Wallet | Windows and Android",
+      "Explore QCoin 1.3.0 for Windows and Android. Review QBQ payments, compare fees, use Q-Split and choose which address to pay from.",
       "0.9", "weekly", "SoftwareApplication", "Wallet", "wallet"),
     P("org", "download", "/download/", "org/download.html",
-      "Download QUBIQOIN for Windows, Android, Linux and Hive OS",
-      "Get the Windows wallet, Android APK, Chrome ZIP, Linux node and miner or Hive OS package. Verify checksums and signatures before installing.",
+      "Download QCoin | Windows, Android, Chrome and Linux",
+      "Download QCoin 1.3.0 for Windows, Android, Chrome, Linux or Hive OS. Check the file digest and follow the verification steps for your platform.",
       "0.9", "weekly", "SoftwareApplication", "Download", "download"),
     P("org", "start", "/start/", "org/start.html",
-      "Get Started With QUBIQOIN: Wallet, Backup, Mining",
+      "Get Started With QCoin | Wallet, Backup and Mining",
       "A guided start in three steps: download the wallet, create and back up your wallet, start mining. "
       "What each step involves and what to check before you trust it with value.",
       "0.8", "weekly", "WebPage", "Get started", "start"),
     P("org", "docs", "/docs/", "org/docs.html",
-      "QUBIQOIN Documentation: Protocol, Mining, Q-ID, API",
+      "QCoin Documentation | QBQ Whitepaper, Wallet and API",
       "The QUBIQOIN documentation portal: post-quantum security, monetary policy, transactions and contracts, Q-ID, "
       "mining, DNA and network, light clients, the protocol reference, API, releases and security.",
       "0.9", "weekly", "CollectionPage", "Documentation", "docs", ["docs.js"]),
     P("org", "community", "/community/", "org/community.html",
-      "QUBIQOIN Community | Talks, Issues and Security Reports",
+      "QCoin Community | Talks, Issues and Security Reports",
       "Join the public discussion in Talks, read project news, find the source code or report a problem privately.",
       "0.5", "monthly", "WebPage", "Community", "community"),
     P("org", "developers", "/developers/", "org/developers.html",
-      "QUBIQOIN Developer Center | Explore the API and Build",
+      "QCoin Developer Center | Explore the API and Build",
       "Try public API requests in a read-only console, build the software and explore the QBQ integration guides, protocol and test vectors.",
       "0.8", "weekly", "WebPage", "Developer Center", "developers", ["developer.js"]),
     P("org", "chrome", "/chrome/", "org/chrome.html",
-      "QUBIQOIN for Chrome | Create, Receive and Send QBQ",
-      "Create or restore a QBQ wallet in Chrome, receive funds and compare Economy, Standard and Compatible fees before signing locally.",
+      "QCoin for Chrome | Create, Receive and Send QBQ",
+      "Create or restore a QBQ wallet in Chrome, sign payments locally and explore Exchanger. Verify the QCoin 1.3.0 ZIP before installing.",
       "0.7", "weekly", "WebPage", "Chrome wallet", "chrome"),
     P("org", "security", "/security/", "org/security.html",
-      "QUBIQOIN Security: Model, Review Status, How to Report",
+      "QCoin Security | Review Status and Private Reports",
       "The security model of QUBIQOIN, what has and has not been reviewed (internally reviewed, not "
       "independently audited), and how to report a vulnerability privately.",
       "0.6", "monthly", "WebPage", "Security", "security"),
     P("org", "privacy", "/privacy/", "org/privacy.html",
-      "QUBIQOIN Privacy | Android Wallet, Websites and Public Ledger",
+      "QCoin Privacy | Android Wallet, Websites and Public Ledger",
       "Learn how the Android wallet stores keys, uses biometrics and contacts nodes. Review app permissions, data deletion and public payments.",
       "0.4", "monthly", "WebPage", "Privacy", "privacy"),
     P("org", "404", "/404.html", "org/404.html",
@@ -186,7 +186,7 @@ NAV_GROUPS = [
     {"id": "use", "title": "Use", "icon": "wallet", "home": ("org", "/wallet/"), "items": [
         ("Wallet", "org", "/wallet/", "wallet", "wallet", "Desktop wallet with a built-in miner"),
         ("Chrome wallet", "org", "/chrome/", "chrome", "globe", "Create, receive and send QBQ in your browser"),
-        ("Exchange", "com", "/exchange/", "echange", "swap", "Public QBQ/BTC requests and market data"),
+        ("Exchanger", "com", "/exchange/", "echange", "swap", "Public QBQ/BTC requests and market data"),
         ("Download", "org", "/download/", "download", "download", "Signed releases for Windows, Linux, Hive OS"),
         ("Start", "org", "/start/", "start", "flag", "Three steps: download, back up, mine"),
     ]},
@@ -197,6 +197,7 @@ NAV_GROUPS = [
         ("Q-ID", "com", "/q-id/", "q-id", "at", "Readable names such as alex.q"),
     ]},
     {"id": "learn", "title": "Learn", "icon": "book", "home": ("org", "/docs/"), "items": [
+        ("Whitepaper", "org", "/docs/whitepaper/", "doc-whitepaper", "doc", "How QCoin payments and upgrades work"),
         ("Docs", "org", "/docs/", "docs", "book", "The full documentation portal"),
         ("Developer Center", "org", "/developers/", "developers", "terminal", "API console, guides and test vectors"),
         ("Post-quantum security", "com", "/post-quantum/", "post-quantum", "shield", "Two signatures on every spend"),

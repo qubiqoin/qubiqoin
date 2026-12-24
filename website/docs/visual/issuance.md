@@ -12,7 +12,7 @@ The genesis block issues zero QBQ. Starting with block 1, the block subsidy foll
 | 2 | 2,100,001 through 4,200,000 | 2.5 QBQ | 15,750,000 |
 | 3 | 4,200,001 through 6,300,000 | 1.25 QBQ | 18,375,000 |
 
-The first era produces half the maximum of 21 million QBQ. The second adds another quarter. The green line rises more slowly with each step because each new era adds a smaller amount.
+The first era produces half the maximum of 21 million QBQ. The second adds another quarter. The red line rises more slowly with each step because each new era adds a smaller amount.
 
 ## Find the last qubit
 

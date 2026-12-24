@@ -1,8 +1,8 @@
-# QUBIQOIN Wallet 1.2.10
+# QCoin wallet guide
 
-[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.2.10) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
+[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.3.0) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
 
-The Windows wallet and [Talks on the web](https://qubiqoin.com/talks/) now share compact reactions, quoted replies and username suggestions. Android and Chrome remain at 1.2.9. Read the [announcement](https://qubiqoin.com/news/#release-1210) or [see the changes](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/releases/1.2.10.md).
+QCoin is the wallet for QBQ on the QUBIQOIN Network. In version 1.3.0, **News** opens the [project journal](https://qubiqoin.com/news/) in your browser. [Talks](https://qubiqoin.com/talks/) is available on the website. The [1.2.10 notes](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/releases/1.2.10.md) describe the older Windows interface.
 
 ## Update an existing wallet
 
@@ -40,7 +40,7 @@ On Windows and Android, **Available to spend** includes change the wallet can sa
 
 ## Choose a QBQ network fee
 
-Windows 1.2.10, Android 1.2.9 and Chrome 1.2.9 offer three rates for ordinary QBQ payments. Check the final fee, total and change before signing. The Windows **Advanced fee limit** of 1 QBQ is a ceiling. The fee below it depends on signed size and your rate.
+Windows, Android and Chrome 1.3.0 offer three rates for ordinary QBQ payments. Check the final fee, total and change before signing. The Windows **Advanced fee limit** of 1 QBQ is a ceiling. The fee below it depends on signed size and your rate.
 
 | Wallet choice | Qubits per 1,000 bytes | Fee for one 37,244-byte payment | When available |
 | --- | ---: | ---: | --- |
@@ -52,11 +52,11 @@ For example, sending 0.0004 QBQ with one input and change at Economy costs 38 qu
 
 Economy and Standard require upgraded relays and miners with space. A node may accept a payment that another node declines. If your choice becomes unavailable, wait or review a different rate. Windows calls the legacy minimum **Minimum** on older nodes. **Priority** on Windows requires a better estimated block position. Check the extra charge. No fee can guarantee a confirmation time.
 
-Use **Q-Split** on Windows or Android for up to 1,000 distinct recipients in one public transaction. Read the [fee guide](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/q-express.md) for examples and batch savings.
+Use **Q-Split** on Windows or Android for up to 1,000 distinct recipients in one public transaction. Read the [fee guide](https://github.com/qubiqoin/qubiqoin/blob/v1.3.0/docs/q-express.md) for examples and batch savings.
 
 ## Checking a receipt
 
-The experimental [pre-signed channels](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/spec/fast-vouchers.md) require deposits confirmed in advance. They are available only in private tests. An incoming Mainnet payment remains pending until a block includes it.
+The experimental [pre-signed channels](https://github.com/qubiqoin/qubiqoin/blob/v1.3.0/docs/spec/fast-vouchers.md) require deposits confirmed in advance. They are available only in private tests. An incoming Mainnet payment remains pending until a block includes it.
 
 On Windows, **Pending incoming** appears only for live matches and clears automatically. **Receive** shows whether the node is delivering live events or the wallet is checking periodically. A transfer can confirm before your node ever reports it as pending. An empty pending list alone tells you nothing about previous receipts. Check the transaction ID, destination, amount and confirmations in **History**. On mainnet, copy the explorer link or open the transaction in your browser. Only opening the link contacts the explorer. Your browser may record the visit and other apps may read the clipboard. The theme switch is at the top right.
 
@@ -72,11 +72,11 @@ The [desktop payment guide](payment-tools.md) explains partial payments, expiry 
 
 **Recover a Bitcoin address from Android 1.2.0.** The Bitcoin account screen was removed in Android 1.2.1. The upgrade does not change your recovery phrase or move any funds. Keep the original 24 recovery tokens offline. Restore the same phrase in a verified Windows mainnet wallet, choose **Bitcoin → Add Bitcoin** and compare the full address with your old receiving address. Stop if it differs. You do not need to send BTC from the phone. Never enter recovery words on a website.
 
-Choose **Exchange → Add Bitcoin** or **Bitcoin → Add Bitcoin** in a backed-up, unlocked desktop wallet. Compare the address before sharing its QR code. The built-in account derives one fixed native SegWit address from your QUBIQOIN recovery words. Generating an address works offline. Saving the address alone cannot restore the key. Use the same QUBIQOIN phrase in the desktop wallet to restore this account. The derivation is specific to QUBIQOIN. Bitcoin uses conventional signatures, separate from the post-quantum QBQ keys.
+Choose **Exchanger → Add Bitcoin** or **Bitcoin → Add Bitcoin** in a backed-up, unlocked desktop wallet. Compare the address before sharing its QR code. The built-in account derives one fixed native SegWit address from your QUBIQOIN recovery words. Generating an address works offline. Saving the address alone cannot restore the key. Use the same QUBIQOIN phrase in the desktop wallet to restore this account. The derivation is specific to QUBIQOIN. Bitcoin uses conventional signatures, separate from the post-quantum QBQ keys.
 
 The QR contains a Bitcoin payment URI for the displayed address. Check the decoded address on the sending device. Only use your own wallet’s QR. An address in a screenshot belongs to someone else.
 
-**Enable live balance** saves your permission for the selected built-in account. Exchange, Quick Swap, Bitcoin and the deposit display refresh about every 15 seconds while visible and unlocked. **Stop live balance** turns off automatic checks. After an error the wallet slows its retries and marks older data as **Last known**. A pending amount can disappear. Check the transaction and its confirmations before treating a payment as final.
+**Enable live balance** saves your permission for the selected built-in account. Exchanger, Quick Swap, Bitcoin and the deposit display refresh about every 15 seconds while visible and unlocked. **Stop live balance** turns off automatic checks. After an error the wallet slows its retries and marks older data as **Last known**. A pending amount can disappear. Check the transaction and its confirmations before treating a payment as final.
 
 **Refresh balance** asks Blockstream for the unspent outputs and confirmation status. This provider sees your address and IP, can be unavailable and may return incomplete data. Reusing an address links payments. The wallet verifies the amount and script of each selected previous transaction locally. It relies on the provider for chain status.
 
@@ -84,10 +84,10 @@ The QR contains a Bitcoin payment URI for the displayed address. Check the decod
 
 **Use Bitcoin Core** opens the separate local RPC wallet. Existing Core funds remain there. Back it up separately. [Bitcoin setup and recovery](https://qubiqoin.org/docs/visual-guides/bitcoin/) covers both modes.
 
-## Public Exchange on Mainnet
+## Public Exchanger on Mainnet
 
-- Open **Exchange → Requests**. The public feed on [qubiqoin.com](https://qubiqoin.com/exchange/) and the Chrome wallet use the same book. Opening the board contacts the QUBIQOIN relay and reveals your IP to the service. The read request does not include your wallet ID or balances.
-- Choose **Enable USD** for optional dollar estimates. Your computer contacts Bitstamp, Gemini and Kraken. They can see your IP address. They receive no wallet addresses, IDs or balances. Prices refresh about every 30 seconds while Exchange or Quick Swap is visible. Locking or switching wallets disables the option.
+- Open **Exchanger → Requests**. The public feed on [qubiqoin.com](https://qubiqoin.com/exchange/) and the Chrome wallet use the same book. Opening the board contacts the QUBIQOIN relay and reveals your IP to the service. The read request does not include your wallet ID or balances.
+- Choose **Enable USD** for optional dollar estimates. Your computer contacts Bitstamp, Gemini and Kraken. They can see your IP address. They receive no wallet addresses, IDs or balances. Prices refresh about every 30 seconds while Exchanger or Quick Swap is visible. Locking or switching wallets disables the option.
 - Read **Bitcoin / USD** as a conversion rate. Each side of the book shows the asking price or bid per QBQ. Dollar values come from that specific request. A request alone cannot establish a verified QBQ price.
 - Select **Publish request**. Choose a direction and enter the total QBQ and BTC amounts. Review the totals, rate, expiry and public market ID. Confirm with the wallet password. A dedicated signing key is derived locally from the wallet recovery phrase.
 - Select **Quick Swap**. Choose Buy QBQ or Sell QBQ. Enter a QBQ quantity, Bitcoin amount or dollar equivalent, or select a row. USD amounts convert to whole satoshis rounded down. Max finds the largest combination of up to three requests. The planner covers as much of the target as possible, then compares total prices and signature counts. Check the remaining amount and each price. The wallet checks the maker's signatures again before asking you to sign. The first accepted match closes the request to other matches.
@@ -96,12 +96,12 @@ The QR contains a Bitcoin payment URI for the displayed address. Check the decod
 
 A request cannot lock or transfer money. **Do not pay a matching party.** No Mainnet settlement or refund is created by matching. Neither an advertised price nor a match counts as a completed trade. [Verification, privacy and risks](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/public-market.md).
 
-## Windows Exchange on test networks
+## Windows Exchanger on test networks
 
 Follow the [step-by-step contract lab](spec/echange-protocol.md). It sets up a separate local Bitcoin Core regtest wallet and includes the exact PowerShell commands. The example uses a private QBQ chain and Bitcoin regtest. Bitcoin Core owns the BTC keys. Back up both wallets, the public terms, descriptor, funding output references and spending transaction IDs. Keep secrets and authentication cookies private.
 
 - **Bitcoin on devnet** shows the local Core wallet, creates a receiving address and prepares an unsigned withdrawal PSBT. Check every recipient, change output and fee independently in Bitcoin Core before signing.
-- **Publish an offer** builds public terms for an agreed pair of participants. Inspect the terms, import the descriptor, fund the two contracts, and verify both deposits. The local order book requires six confirmations on each chain. Exchange the public ticket with your partner privately. It may reveal the relationship between your addresses.
+- **Publish an offer** builds public terms for an agreed pair of participants. Inspect the terms, import the descriptor, fund the two contracts, and verify both deposits. The local order book requires six confirmations on each chain. Exchanger the public ticket with your partner privately. It may reveal the relationship between your addresses.
 - **Quick Swap** lets you select one whole funded offer. Selecting it records a local decision. Both participants still need to coordinate, monitor their own nodes and approve the required transactions. The wallet has no public order relay, escrow service or automatic claim service.
 - **Your swaps** tracks the two spends. Use **Verify spends** with confirmed spending transaction IDs. **Trade history** includes only swaps with two verified claims. A single ask or bid cannot create a reference price. See the [price rules and limitations](spec/echange-price.md).
 - **Refunds** lists cancelled and expired tickets. Cancelling a listing leaves on-chain deadlines unchanged. Refunds require a valid spend and a fee. Import a lost ticket with **Recover ticket**. Use the separate unfilled QBQ path only if BTC was never received.
@@ -115,13 +115,13 @@ Follow the [step-by-step contract lab](spec/echange-protocol.md). It sets up a s
 
 **A buyer who misses day 49 can lose the payment.** On day 50 a seller who already collected BTC can recover QBQ if the buyer's claim has yet to confirm. An unconfirmed Bitcoin claim can also leak the secret and later disappear, allowing the buyer to claim QBQ and refund BTC. Neither chain enforces settlement on the other. See the [timing experiment](swap-v2.md).
 
-## Chrome wallet and Talks on the web and desktop
+## Chrome wallet and community website
 
 Use the [Chrome wallet page](https://qubiqoin.org/chrome/) and verify the separate ZIP checksum. Open `chrome://extensions` and enable Developer mode. Choose **Load unpacked** and select the extracted extension directory containing `manifest.json`. Create a separate QBQ wallet or restore a supported phrase in the verified extension. Back up all 24 word-number pairs offline before funding. The extension signs locally and uses the public API. Only the first receiving address is supported. Use the desktop to recover other addresses. You can also watch a public address or name. This sends that lookup to the public API. For a private local view, choose **Chrome → Create pairing code** on the desktop and use **Link** in the extension within 90 seconds. The local tab has read access for 15 minutes. Revoke it on the desktop or lock the wallet. See the [Chrome guide](https://qubiqoin.org/chrome/).
 
-[Talks](https://qubiqoin.com/talks/) opens one full-screen public conversation. Anyone can read it. Sign in to post, reply or react. Register with a separate, unique password. Generate a one-use linking code on the site and enter it under **Talks** in the desktop wallet within three minutes. The code is separate from Chrome pairing. Use **Disconnect** and sign out on the site. Never share recovery words, private tickets, login codes or wallet credentials in a post.
+[Talks](https://qubiqoin.com/talks/) opens one full-screen public conversation. Anyone can read it. Sign in to post, reply or react. Register with a separate, unique password. Never share recovery words, private tickets, login codes or wallet credentials in a post.
 
-On the website or in Windows 1.2.10, choose **Add reaction** on a message to see the emoji. Only reactions in use appear with counts. Select yours again to remove it.
+On the website, choose **Add reaction** on a message to see the emoji. Only reactions in use appear with counts. Select yours again to remove it.
 
 Choose **Reply** to quote a post or **Cancel** to remove the quote. To include someone, select **Mention @username**, select the author's name or type a prefix such as `@al` and choose from authors in the loaded conversation. A quoted reply can include a mention. Talks highlights names in public messages. A mention does not guarantee a notification. See the [Talks guide](https://qubiqoin.org/docs/visual-guides/talks/).
 

@@ -15,3 +15,6 @@ LICENSE-MIT -text
 *.ico binary
 *.webp binary
 *.woff2 binary
+
+# PDF cross-reference entries contain byte offsets. Preserve the exact file.
+*.pdf binary

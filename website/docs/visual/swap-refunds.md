@@ -2,7 +2,7 @@
 
 {{visual:swap-refunds}}
 
-**Cancel listing** removes an offer from your local Exchange book. The contract addresses, owners and deadlines stay the same. Tell your partner directly and keep the ticket. The other wallet has its own copy.
+**Cancel listing** removes an offer from your local Exchanger book. The contract addresses, owners and deadlines stay the same. Tell your partner directly and keep the ticket. The other wallet has its own copy.
 
 These instructions apply to QBQ devnet and Bitcoin regtest. A refund requires a separate transaction on the chain that holds the unspent deposit.
 

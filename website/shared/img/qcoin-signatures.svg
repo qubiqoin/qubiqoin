@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="364" viewBox="0 0 960 364" role="img" aria-labelledby="qc-title qc-desc">
+  <title id="qc-title">One payment, two signature checks</title>
+  <desc id="qc-desc">Each participant signs the same authorization message twice. Both checks must pass. The full node then checks the remaining policy and transaction rules.</desc>
+  <rect width="960" height="364" rx="23" fill="#101012"/>
+  <g font-family="Arial, sans-serif" fill="#ffffff">
+    <text x="42" y="56" font-size="18" font-weight="bold" letter-spacing="3" fill="#ff6576">PQ-DUAL-v1</text>
+    <text x="919" y="56" font-size="18" text-anchor="end" fill="#ceced4">Per signer, per input</text>
+    <path d="M228 173H262V123H310M262 173V223H310M624 123H676V223H624M676 173H724" stroke="#ff4258" fill="none" stroke-width="3"/>
+    <g fill="#1f1f22" stroke="#48484d">
+      <rect x="42" y="127" width="187" height="92" rx="13"/>
+      <rect x="310" y="84" width="314" height="78" rx="13"/>
+      <rect x="310" y="184" width="314" height="78" rx="13"/>
+      <rect x="724" y="127" width="195" height="92" rx="13" fill="#38111a" stroke="#ff4258"/>
+    </g>
+    <g font-size="23" font-weight="bold" text-anchor="middle">
+      <text x="135" y="169">Message</text>
+      <text x="467" y="117">ML-DSA-87</text>
+      <text x="467" y="217">SLH-DSA-SHAKE-256s</text>
+      <text x="821" y="169">Both valid</text>
+    </g>
+    <g font-size="19" fill="#c2c2cc" text-anchor="middle">
+      <text x="135" y="197">32 bytes</text><text x="467" y="143">Module lattice</text>
+      <text x="467" y="243">Hash based</text><text x="821" y="197" fill="#ffacb4">Continue checks</text>
+    </g>
+    <circle cx="676" cy="173" r="6" fill="#ff4258"/>
+    <text x="42" y="318" font-size="21" fill="#e5e5ea">If either signature fails, the node rejects the payment.</text>
+  </g>
+</svg>

@@ -13,10 +13,10 @@ DNA is what QUBIQOIN Network calls a node. A Full DNA on your computer checks th
 | Look up a transaction in the public explorer | The API host receives the transaction ID, your IP address and the request time. A server can keep access logs. |
 | Read the public QBQ/BTC market | The API host receives your IP when the board refreshes. Opening an entry uses the loaded feed. Choosing **View signatures** sends the request ID to the API. |
 | Publish, match or cancel a request | Public keys, request IDs, amounts, times and signatures can link activity. Anyone may keep a copy after cancellation or expiry. |
-| Check the built-in Bitcoin balance | Blockstream receives your fixed Bitcoin address and IP. Checks start in manual mode. Optional live checks run about every 15 seconds while Exchange or Bitcoin is visible, including the deposit window. Use **Stop live balance** to return to manual checks. |
+| Check the built-in Bitcoin balance | Blockstream receives your fixed Bitcoin address and IP. Checks start in manual mode. Optional live checks run about every 15 seconds while Exchanger or Bitcoin is visible, including the deposit window. Use **Stop live balance** to return to manual checks. |
 | Review or send built-in Bitcoin | Blockstream sees your Bitcoin address, IP, requested transaction IDs and any signed payment you broadcast. It reports confirmation status. |
 | Sign in Chrome | The encrypted QBQ wallet stays in your browser profile. The public node sees the addresses queried and signed transactions submitted. |
-| Use Exchange in Chrome | The public feed refreshes every 15 seconds while visible. When you match or cancel, Chrome requests the public signatures by ID. Chrome stores the public market ID and any unresolved signed announcement in your profile. |
+| Use Exchanger in Chrome | The public feed refreshes every 15 seconds while visible. When you match or cancel, Chrome requests the public signatures by ID. Chrome stores the public market ID and any unresolved signed announcement in your profile. |
 | Watch a balance in Chrome | The public API receives the address, recent activity requests and any name you ask it to resolve. Chrome stores the watched address, optional name and sound preference in your browser profile. |
 | Check History through your local Full DNA | Local wallet queries stay on your computer. Direct network peers can still see the node’s IP address and connection times. |
 | Switch wallets on Android | Wallet names can appear while locked. Only the selected wallet syncs. A node can associate separate sessions with the same IP address. |
@@ -37,7 +37,7 @@ Windows estimates block position locally from the queue reported by your node. A
 
 ## Share a useful support report
 
-For a map problem, try “Windows, wallet 1.1.2, Network map. The country list is empty but the block height is increasing.” That gives someone enough information to start checking the observer and its country data. There is no reason to include a payment address, pairing code, wallet file or screenshot of your console.
+For a map problem, try “Windows, QCoin 1.3.0, Network map. The country list is empty but the block height is increasing.” That gives someone enough information to start checking the observer and its country data. There is no reason to include a payment address, pairing code, wallet file or screenshot of your console.
 
 Before attaching an image, check its edges for account names, notifications and other tabs. Remove QR codes as well as address text. A readable QR code can expose the same information as the text you covered.
 
@@ -46,6 +46,6 @@ Before attaching an image, check its edges for account names, notifications and 
 - **Android wallets.** If you enabled **Keep wallets unlocked**, use **Lock all** or leave the app to close all unlocked sessions. This keeps your saved wallets on the phone.
 - **Chrome watch list.** Choose **Forget this address** below Activity, or **Stop watching and return to my wallet** if you have a local wallet. This clears the watched entry from the extension. A saved image, a browser history entry or a server log may remain.
 - **Paired tab.** Use **Revoke access** in the desktop Chrome screen or lock the wallet. The read-only session otherwise lasts up to 15 minutes.
-- **Talks.** Choose **Sign out and unlink** on the website to end the browser session and its wallet link. The browser session lasts up to eight hours. Public messages can remain for up to 30 days, and other readers may keep copies longer.
+- **Talks.** Choose **Sign out and unlink** on the website to end the browser session and revoke any link to an older desktop wallet. The browser session lasts up to eight hours. Public messages can remain for up to 30 days, and other readers may keep copies longer.
 
 Confirmed blockchain data remains public after you remove an extension, sign out or change a Q-ID. Read [what peers can see]({{doc:dna-privacy}}) and the [site privacy notice]({{org}}/privacy/) before deciding what to share.

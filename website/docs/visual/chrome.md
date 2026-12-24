@@ -6,15 +6,15 @@ The extension can sign ordinary QBQ mainnet payments with a local key. It can al
 
 ## Install and verify
 
-1. Open the [Chrome download page]({{org}}/chrome/) and download `qubiqoin-chrome-1.2.9.zip`. Compare its SHA-256 with the published digest. Stop if any character differs.
+1. Open the [Chrome download page]({{org}}/chrome/) and download `qubiqoin-chrome-1.3.0.zip`. Compare its SHA-256 with the published digest. Stop if any character differs.
 2. Extract the verified ZIP into a permanent folder. Open `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the folder containing `manifest.json`.
-3. Review the permissions for local storage and `api.qubiqoin.com`. Pin QUBIQOIN in the Extensions menu. Use the expand button to open the wallet in a full tab.
+3. Review the permissions for local storage and `api.qubiqoin.com`. Pin QCoin in the Extensions menu. Use the expand button to open the wallet in a full tab.
 
 The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-The SHA-256 digest for `qubiqoin-chrome-1.2.9.zip` is `784b125ea0adab8efc3f90ac2d1ec0713c05ca3a1b7242658d7607512357fef9`.
+The SHA-256 digest for `qubiqoin-chrome-1.3.0.zip` is `5afe1d57d5bec7b940f8e95db4246a3fc19c72fd912cd2da87eb8f2b5187f3b7`.
 
-Chrome 1.2.9 is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the [v1.2.9 source tag]({{repo}}/tree/v1.2.9/integrations/chrome). The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
+Chrome 1.3.0 is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the [v1.3.0 source tag]({{repo}}/tree/v1.3.0/integrations/chrome). The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
 
 ## Create a local wallet
 
@@ -53,9 +53,9 @@ In a fresh profile, install the verified extension and choose **Restore**. Enter
 
 Chrome uses only the first receive address of account 0, without an additional passphrase. It reuses this address for change. **Use the desktop app for a desktop backup.** Other accounts, change paths and additional passphrases can control funds the extension cannot see. Removing the extension or deleting its Chrome profile can erase the encrypted copy.
 
-## Use Exchange
+## Use Exchanger
 
-Open **Exchange** in the popup or [expand it into a tab]({{org}}/chrome/#exchange). You can browse without loading a wallet. The [public market]({{com}}/exchange/) refreshes every 15 seconds while Exchange is visible. A failed refresh or data older than 90 seconds blocks signing.
+Open **Exchanger** in the popup or [expand it into a tab]({{org}}/chrome/#exchange). You can browse without loading a wallet. The [public market]({{com}}/exchange/) refreshes every 15 seconds while Exchanger is visible. A failed refresh or data older than 90 seconds blocks signing.
 
 1. Choose **Buy QBQ** to see sellers or **Sell QBQ** to see buyers. In **Quick Swap**, select QBQ or BTC and enter the amount under **You pay** or **You receive**. Check funded orders and open requests separately. An exact whole request comes first. Otherwise, the planner suggests up to three whole requests that come closest without exceeding your amount. A larger request appears separately when available. Use **Review match** for each request, or paste an ID or link under **Find a request**.
 2. To make a request, select **Publish**. Choose your side, enter the QBQ amount and total BTC, then check the rate and 24-hour expiry. Publishing makes the terms and your separate market ID public. An older wallet may first ask for its password to derive that ID locally.
@@ -76,4 +76,4 @@ The public API sees your IP address, address and name lookups, and any signed tr
 2. In the extension, open **Link**, paste your new code and choose **Open paired tab** within 90 seconds. Keep the code out of chats and screenshots.
 3. A separate tab opens at the wallet’s local address on `127.0.0.1`. Review the wallet name and the read-only state. This tab can show labels, balances, history, swaps and network details. Sign desktop payments in the desktop app.
 
-The session ends after 15 minutes. A new pairing replaces the previous session. Choose **Revoke access**, lock the desktop wallet or switch wallets to end it early. Use the desktop app for Bitcoin. [Exchange]({{com}}/exchange/) contracts use test networks only.
+The session ends after 15 minutes. A new pairing replaces the previous session. Choose **Revoke access**, lock the desktop wallet or switch wallets to end it early. Use the desktop app for Bitcoin. [Exchanger]({{com}}/exchange/) contracts use test networks only.

@@ -124,3 +124,7 @@
 html.is-searching { overflow: hidden; }
 .cmdk-none a { color: var(--link); }
 @media (pointer: coarse) { .dn-group li a { padding: 10px; } .docs-toc a { padding-top: 9px; padding-bottom: 9px; } }
+
+.paper-figure { margin:22px 0; }
+.paper-figure img { width:100%; height:auto; display:block; }
+.docs-body .docs-status > a { font-weight:600; margin-inline-end:10px; }
