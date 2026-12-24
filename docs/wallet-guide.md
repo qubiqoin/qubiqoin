@@ -1,8 +1,8 @@
 # QCoin wallet guide
 
-[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.3.0) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
+[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.3.1) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
 
-QCoin is the wallet for QBQ on the QUBIQOIN Network. In version 1.3.0, **News** opens the [project journal](https://qubiqoin.com/news/) in your browser. [Talks](https://qubiqoin.com/talks/) is available on the website. The [1.2.10 notes](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/releases/1.2.10.md) describe the older Windows interface.
+QCoin is the wallet for QBQ on the QUBIQOIN Network. In version 1.3.1, **News** opens the [project journal](https://qubiqoin.com/news/) in your browser. [Talks](https://qubiqoin.com/talks/) is available on the website. The [1.2.10 notes](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/releases/1.2.10.md) describe the older Windows interface.
 
 ## Update an existing wallet
 
@@ -40,7 +40,7 @@ On Windows and Android, **Available to spend** includes change the wallet can sa
 
 ## Choose a QBQ network fee
 
-Windows, Android and Chrome 1.3.0 offer three rates for ordinary QBQ payments. Check the final fee, total and change before signing. The Windows **Advanced fee limit** of 1 QBQ is a ceiling. The fee below it depends on signed size and your rate.
+Windows, Android and Chrome 1.3.1 offer three rates for ordinary QBQ payments. Check the final fee, total and change before signing. The Windows **Advanced fee limit** of 1 QBQ is a ceiling. The fee below it depends on signed size and your rate.
 
 | Wallet choice | Qubits per 1,000 bytes | Fee for one 37,244-byte payment | When available |
 | --- | ---: | ---: | --- |
@@ -52,11 +52,11 @@ For example, sending 0.0004 QBQ with one input and change at Economy costs 38 qu
 
 Economy and Standard require upgraded relays and miners with space. A node may accept a payment that another node declines. If your choice becomes unavailable, wait or review a different rate. Windows calls the legacy minimum **Minimum** on older nodes. **Priority** on Windows requires a better estimated block position. Check the extra charge. No fee can guarantee a confirmation time.
 
-Use **Q-Split** on Windows or Android for up to 1,000 distinct recipients in one public transaction. Read the [fee guide](https://github.com/qubiqoin/qubiqoin/blob/v1.3.0/docs/q-express.md) for examples and batch savings.
+Use **Q-Split** on Windows or Android for up to 1,000 distinct recipients in one public transaction. Read the [fee guide](https://github.com/qubiqoin/qubiqoin/blob/v1.3.1/docs/q-express.md) for examples and batch savings.
 
 ## Checking a receipt
 
-The experimental [pre-signed channels](https://github.com/qubiqoin/qubiqoin/blob/v1.3.0/docs/spec/fast-vouchers.md) require deposits confirmed in advance. They are available only in private tests. An incoming Mainnet payment remains pending until a block includes it.
+The experimental [pre-signed channels](https://github.com/qubiqoin/qubiqoin/blob/v1.3.1/docs/spec/fast-vouchers.md) require deposits confirmed in advance. They are available only in private tests. An incoming Mainnet payment remains pending until a block includes it.
 
 On Windows, **Pending incoming** appears only for live matches and clears automatically. **Receive** shows whether the node is delivering live events or the wallet is checking periodically. A transfer can confirm before your node ever reports it as pending. An empty pending list alone tells you nothing about previous receipts. Check the transaction ID, destination, amount and confirmations in **History**. On mainnet, copy the explorer link or open the transaction in your browser. Only opening the link contacts the explorer. Your browser may record the visit and other apps may read the clipboard. The theme switch is at the top right.
 

@@ -280,7 +280,7 @@ notice has to be shipped with every program that contains them (42):
 | `error-code` | 3.4.0 | BSL-1.0 | Windows |
 | `fdeflate` | 0.3.7 | MIT OR Apache-2.0 | both |
 | `fips203` | 0.4.3 | MIT OR Apache-2.0 | both |
-| `fips204` | 0.4.6 | MIT OR Apache-2.0 | both |
+| `fips204` | 0.5.2 | MIT OR Apache-2.0 | both |
 | `fips205` | 0.4.1 | MIT OR Apache-2.0 | both |
 | `flate2` | 1.1.11 | MIT OR Apache-2.0 | both |
 | `fnv` | 1.0.7 | Apache-2.0 / MIT | both |

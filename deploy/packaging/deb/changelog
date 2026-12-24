@@ -1,3 +1,10 @@
+qubiqoin (1.3.1) unstable; urgency=high
+
+  * Use fips204 0.5.2 across signing and verification tools.
+  * Resolve RUSTSEC-2026-0682 and RUSTSEC-2026-0707.
+
+ -- QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>  Thu, 24 Dec 2026 22:41:50 +0000
+
 qubiqoin (1.3.0) unstable; urgency=medium
 
   * Update the QCoin wallet, Exchanger and public documentation.

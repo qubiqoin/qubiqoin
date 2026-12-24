@@ -7,8 +7,8 @@
 
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="docs/releases/1.3.0.md"><img alt="Android 1.3.0" src="https://img.shields.io/badge/Android-1.3.0-bb0628?style=flat-square"></a>
-  <a href="docs/releases/1.3.0.md"><img alt="Wallet 1.3.0" src="https://img.shields.io/badge/wallet-1.3.0-bb0628?style=flat-square"></a>
+  <a href="docs/releases/1.3.1.md"><img alt="Android 1.3.1" src="https://img.shields.io/badge/Android-1.3.1-bb0628?style=flat-square"></a>
+  <a href="docs/releases/1.3.1.md"><img alt="Wallet 1.3.1" src="https://img.shields.io/badge/wallet-1.3.1-bb0628?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-bb0628?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-18181b?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -23,7 +23,7 @@
 
 ![QCoin on Windows in dark mode with an isolated Devnet balance and recent activity](docs/images/wallet-overview.png)
 
-> **[QCoin 1.3.0](docs/releases/1.3.0.md)** uses the same QBQ network, addresses and wallet backups. No conversion is needed. Wallet examples use disposable accounts and test balances. Never pay an address or QR code from these images.
+> **[QCoin 1.3.1](docs/releases/1.3.1.md)** uses the same QBQ network, addresses and wallet backups. No conversion is needed. Wallet examples use disposable accounts and test balances. Never pay an address or QR code from these images.
 
 ## What a QCoin payment verifies
 
@@ -42,7 +42,7 @@
 | Platform | Start here | What runs locally |
 | --- | --- | --- |
 | Windows | [Install and back up](docs/wallet-guide.md) · [Verify updates](https://qubiqoin.org/download/) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
-| Android | [Install and verify](integrations/android/README.md) · [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.0/QUBIQOIN-1.3.0-android.apk) | QBQ light wallet, multiple wallets, biometric approval and payment requests |
+| Android | [Install and verify](integrations/android/README.md) · [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.1/QUBIQOIN-1.3.1-android.apk) | QBQ light wallet, multiple wallets, biometric approval and payment requests |
 | Chrome | [Installation and permissions](integrations/chrome/README.md) · [Extension](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing and market requests |
 
 The installed Windows wallet checks signed updates at startup and periodically while running. Open **Settings → Updates → Check now** to check again. Installation waits for a safe moment to restart. Portable builds require manual installation. An update never needs recovery words.
@@ -423,7 +423,7 @@ object format; a recent Git is required to clone it.
 - [Swap contracts, verification and refunds](docs/spec/echange-protocol.md) · [Reference price specification](docs/spec/echange-price.md)
 - [Talks installation and moderation](deploy/talks/README.md) · [Chrome build and privacy](integrations/chrome/README.md)
 
-The [Chrome 1.3.0 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.0/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
+The [Chrome 1.3.1 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.1/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
 
 | Topic | Document |
 |---|---|

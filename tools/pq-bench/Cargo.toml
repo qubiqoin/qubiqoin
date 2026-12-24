@@ -17,7 +17,7 @@ build = "build.rs"
 # to in its Cargo.lock. `src/main.rs` hard-codes the same numbers and refuses to
 # run if they disagree with this package's Cargo.lock.
 [dependencies]
-fips204 = "=0.4.6"
+fips204 = "=0.5.2"
 fips205 = "=0.4.1"
 sha3 = "=0.10.9"
 # Not called directly. Listed so the version that fips204/fips205 draw their
