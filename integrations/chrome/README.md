@@ -4,7 +4,9 @@ Create a mainnet wallet, recover an existing Chrome backup, receive QBQ, sign pa
 
 ## Install and update
 
-1. Find `qubiqoin-chrome-1.3.0.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) before extracting to a permanent folder. The SHA-256 for 1.3.0 is `5afe1d57d5bec7b940f8e95db4246a3fc19c72fd912cd2da87eb8f2b5187f3b7`.
+Version 1.3.1 bundles `fips204` 0.5.2 in the WebAssembly wallet engine. See the [security update](../../docs/releases/1.3.1.md#security-update).
+
+1. Find `qubiqoin-chrome-1.3.1.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) before extracting to a permanent folder. The SHA-256 for 1.3.1 is `7205b84155ef2f898ab6be54dad8c285c5367c3f89c746072b125e391e5afe34`.
 2. Open `chrome://extensions`. Enable **Developer mode** and choose **Load unpacked**. Select the extracted folder containing `manifest.json`.
 3. Pin QCoin (previously QUBIQOIN in 1.2.9). Open it and use the expand button for a full tab.
 
@@ -84,7 +86,7 @@ cargo build --locked --release -p qubiqoin-market
 python integrations/chrome/test_market.py
 ```
 
-The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.3.0.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
+The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.3.1.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
 
 The Exchanger test launches the local market binary on loopback with disposable storage and two fresh Chrome profiles. It checks signature verification, retry after a lost reply, exact matching and cancellation. Set `QBQ_MARKET_BIN` to override the binary location. The separate `test_market.py --capture` mode takes read-only screenshots of the empty public book with no wallet loaded.
 

@@ -7,7 +7,7 @@ The Linux packages include a Full DNA and a miner for x86_64 with glibc 2.34 or 
 Run the following in the folder containing the verified package. Replace the example filename with the exact filename of your release.
 
 ```sh
-sudo apt install ./qubiqoin_1.3.0_amd64.deb
+sudo apt install ./qubiqoin_1.3.1_amd64.deb
 sudo systemctl enable --now qubiqoind
 journalctl -u qubiqoind -f
 ```

@@ -1,6 +1,6 @@
 # Windows and Android wallet handbook
 
-Windows and Android sign QBQ payments on your device. Read the [QCoin 1.3.0 release notes]({{repo}}/releases/tag/v1.3.0). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
+Windows and Android sign QBQ payments on your device. Read the [QCoin 1.3.1 release notes]({{repo}}/releases/tag/v1.3.1). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
 
 ## Install and back up
 
@@ -153,7 +153,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QCoin 1.3.0 announcement]({{com}}/news/#release-130) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QCoin 1.3.1 announcement]({{com}}/news/#release-131) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 

@@ -11,7 +11,7 @@ Verifies, for both sites:
   * no page references an external host: scripts, styles, images, fonts and manifests are
     same-origin, CSS and JavaScript contain no foreign URL, and ordinary links only go to the
     two sites and to a short list of real destinations (the repository, the upstream project,
-    the two NIST standards);
+    the two NIST standards and the two RustSec advisories cited in the security notes);
   * no inline script (JSON-LD data blocks excepted: they are not executable), no on*=
     attribute, no style= attribute and no <style> element, so the pages run under
     Content-Security-Policy "script-src 'self'; style-src 'self'";
@@ -67,6 +67,10 @@ HOSTS = {"qubiqoin.com": "com", "qubiqoin.org": "org"}
 LINK_ALLOW = ("https://github.com/Blockstream/esplora/blob/master/API.md",
               "https://github.com/qubiqoin/qubiqoin", "https://github.com/genoryn/genoryn", "https://csrc.nist.gov/pubs/fips/204/final",
               "https://csrc.nist.gov/pubs/fips/205/final")
+ADVISORY_LINKS = {
+    "https://rustsec.org/advisories/RUSTSEC-2026-0682.html",
+    "https://rustsec.org/advisories/RUSTSEC-2026-0707.html",
+}
 # URLs that may appear as identifiers inside JSON-LD or as XML namespaces: nothing is loaded from them.
 ID_ALLOW = ("https://schema.org", "https://spdx.org/licenses/", "http://www.w3.org/")
 FORBIDDEN = ["most secure", "number one", "#1 ", "unbreakable", "unhackable", "quantum-proof", "quantum proof", "profitable",
@@ -262,7 +266,7 @@ class Checker:
                 return self.err(where, f"link is not https: {href}")
             if u.netloc in HOSTS:
                 target_site, path = HOSTS[u.netloc], u.path or "/"
-            elif href.startswith(LINK_ALLOW):
+            elif href.startswith(LINK_ALLOW) or href in ADVISORY_LINKS:
                 return
             else:
                 return self.err(where, f"link to a host that is not on the allow list: {href}")

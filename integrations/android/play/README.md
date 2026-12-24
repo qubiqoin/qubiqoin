@@ -1,13 +1,13 @@
 # QCoin for Google Play
 
-This is the publisher guide for QCoin 1.3.0, a non-custodial QBQ wallet. The [stable Android release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.3.0) distributes a standalone APK. The signed Android App Bundle stays private for Play Console. This checklist makes no claim of Play submission, approval or availability.
+This is the publisher guide for QCoin 1.3.1, a non-custodial QBQ wallet. The [stable Android release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.3.1) distributes a standalone APK. The signed Android App Bundle stays private for Play Console. This checklist makes no claim of Play submission, approval or availability.
 
 | Build identifier | Value |
 | --- | --- |
 | Package | `org.qubiqoin.mobile` |
-| Version name / version code | `1.3.0` / `7` |
-| Private signed AAB SHA-256 | `30d07effed3c662b4d7230ea8a55cea4c64d4bffaf596c8f5ae4d42272ea497b` |
-| Standalone APK SHA-256 | `cd87bed079e5072bc5d20b5cd4b3a29e31c2867ec615ca9d690e7c628876cc35` |
+| Version name / version code | `1.3.1` / `8` |
+| Private signed AAB SHA-256 | `9ffe27e52c8c9bb6dbfcbcd143cf7ec98e9d09feaddd88aa1a3c8f0674199586` |
+| Standalone APK SHA-256 | `517921876f84e5036611fc7fc4ce88719a95f829877c689d3c4f2d5139d0360e` |
 
 Check the AAB digest before uploading to Play Console. Never upload the debug APK, private signing key or recovery words. The separate [APK and checksum instructions](../README.md#verify-and-upgrade) apply to direct installation.
 
@@ -46,7 +46,7 @@ Keep a separate private offline copy of each wallet’s recovery words. If you l
 
 **Release notes**
 
-QUBIQOIN Wallet is now QCoin. The new red Q icon opens the same wallet. The Pay tab groups scanning, sending, payment requests, split payments and receipt checks. Open News in your browser from More.
+This update refreshes the ML-DSA signing library. Existing QCoin wallets keep their backup words, addresses and settings when you update the app in place.
 
 Compare the [English captions and images](assets/alt-text.md) with the current [Wallet](../screenshots/android-home.png), [My addresses](../screenshots/android-addresses.png), [Wallets](../screenshots/android-wallets.png) and [Send from](../screenshots/android-source.png) screens. Check all images for real wallet information before upload. Review the [store asset requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en).
 

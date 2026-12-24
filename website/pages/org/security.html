@@ -1,20 +1,28 @@
 <div class="wrap narrow">
   <header class="page-head">
     <p class="eyebrow">Security</p>
-    <h1 class="t-h1">QUBIQOIN security: model, review status, reporting</h1>
+    <h1 class="t-h1">QCoin security and vulnerability reports</h1>
     <p class="t-lead">What the protocol is designed to guarantee, what has and has not been reviewed, and how to report a vulnerability without putting anyone at risk.</p>
   </header>
 
   <div class="notice warn" role="note">{{ic:warn}}<div><b>Internally reviewed, not independently audited.</b> No outside party has audited any part of QUBIQOIN. Internal review reports are published in the repository as they are written, and are labelled as internal.</div></div>
 
   <article class="prose">
+    <h2 id="release-131">Security update for QCoin 1.3.1</h2>
+    <p>QCoin 1.3.1 updates <code>fips204</code>, the ML-DSA library, from 0.4.6 to 0.5.2. The new version addresses two RustSec advisories.</p>
+    <ul>
+      <li><a href="https://rustsec.org/advisories/RUSTSEC-2026-0682.html" rel="noopener">RUSTSEC-2026-0682</a> describes a possible integer overflow during signature verification. The advisory identifies no input known to trigger it.</li>
+      <li><a href="https://rustsec.org/advisories/RUSTSEC-2026-0707.html" rel="noopener">RUSTSEC-2026-0707</a> describes a timing risk on some systems. A compiler could make the path through the code depend on secret key data.</li>
+    </ul>
+    <p>Use the <a href="/download/">1.3.1 downloads and verification steps</a>. The update keeps both signature requirements, existing addresses and recovery words. The installer never needs your recovery words. Check the <a href="{{repo}}/releases/tag/v1.3.1">release notes</a> for platform details.</p>
+
     <h2 id="model">Security model</h2>
     <ul>
       <li><b>Spending.</b> Every input is authorised by PQ-DUAL-v1: an ML-DSA-87 signature (FIPS 204) and an SLH-DSA-SHAKE-256s signature (FIPS 205) over the same message. Consensus requires both. There is no single-signature fallback. Any path that lets a spend succeed with fewer than both is a critical vulnerability.</li>
       <li><b>Ledger.</b> The chain is transparent. DNA is what QUBIQOIN Network calls a node, and every DNA can check that issued coins equal the reward pool plus unpaid mining credits plus unspent outputs, after every block.</li>
       <li><b>Consensus.</b> Proof of work with KryptoHash; the chain with the most verified work wins. Security against rewriting history depends on how much honest work there is and how widely it is spread. Right after launch, and on any small network, work is concentrated in few hands; the <a href="{{com}}/network/">network page</a> shows that instead of hiding it.</li>
       <li><b>No privileged key.</b> No key can mint, freeze, confiscate or reverse, and none can activate a rule change.</li>
-      <li><b>Light clients.</b> A light wallet verifies headers, proof of work, difficulty and proofs itself. It trusts no server for the state of the chain.</li>
+      <li><b>Light clients.</b> Light DNA checks headers and proofs locally. A remote node can still delay or omit data. The Chrome extension relies on the public node for balances and confirmations. Use a synchronized Full DNA for independent verification.</li>
       <li><b>Network links.</b> Connections between DNA are encrypted opportunistically. The encryption does not prove who a peer is, and consensus never depends on a peer's identity.</li>
     </ul>
 
@@ -23,7 +31,7 @@
       <li>The two signature algorithms are NIST standards. Neither is proven secure, and the implementations used are not validated cryptographic modules.</li>
       <li>In a BTC/QBQ atomic swap, which the protocol allows but no released program carries out, bitcoin would be protected by Bitcoin's own rules, not by QUBIQOIN's signatures.</li>
       <li>Two findings about the reward rules, first reported by the upstream project, were measured for QUBIQOIN by simulation. Rewards are proportional when miners follow the reference software. With the upstream {{spec:share_window_upstream}}-block window a miner running modified software could earn about {{spec:measured_timing_upstream_pct}} percent more than its share, and a large miner could empty the pool in one block. The share inclusion window is now {{spec:share_window}} blocks: the best strategy found earns about {{spec:measured_timing_pct}} percent more (a lower bound from simulation, not measured on a live network), and emptying the pool is out of reach. See <a href="/docs/mining/reward-economics/">measured reward economics</a>.</li>
-      <li>The consensus specification is a draft until the genesis block is built.</li>
+      <li>Software updates need testing against the existing consensus rules. A signed package can still contain defects.</li>
       <li>Nothing protects a wallet whose recovery phrase or device is in someone else's hands.</li>
     </ul>
 

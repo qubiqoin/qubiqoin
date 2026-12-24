@@ -6,15 +6,15 @@ The extension can sign ordinary QBQ mainnet payments with a local key. It can al
 
 ## Install and verify
 
-1. Open the [Chrome download page]({{org}}/chrome/) and download `qubiqoin-chrome-1.3.0.zip`. Compare its SHA-256 with the published digest. Stop if any character differs.
+1. Open the [Chrome download page]({{org}}/chrome/) and download `qubiqoin-chrome-1.3.1.zip`. Compare its SHA-256 with the published digest. Stop if any character differs.
 2. Extract the verified ZIP into a permanent folder. Open `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the folder containing `manifest.json`.
 3. Review the permissions for local storage and `api.qubiqoin.com`. Pin QCoin in the Extensions menu. Use the expand button to open the wallet in a full tab.
 
 The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-The SHA-256 digest for `qubiqoin-chrome-1.3.0.zip` is `5afe1d57d5bec7b940f8e95db4246a3fc19c72fd912cd2da87eb8f2b5187f3b7`.
+The SHA-256 digest for `qubiqoin-chrome-1.3.1.zip` is `7205b84155ef2f898ab6be54dad8c285c5367c3f89c746072b125e391e5afe34`.
 
-Chrome 1.3.0 is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the [v1.3.0 source tag]({{repo}}/tree/v1.3.0/integrations/chrome). The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
+Chrome 1.3.1 is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the [v1.3.1 source tag]({{repo}}/tree/v1.3.1/integrations/chrome). The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
 
 ## Create a local wallet
 
