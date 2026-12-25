@@ -60,8 +60,8 @@ pub const PROCESS_NAMES: [&str; 5] = [
     "qubiqoin-wallet-cli",
 ];
 pub const UNINSTALLER: &str = "Uninstall QUBIQOIN Wallet.exe";
-/// Icon file written next to the programs when the installer carries one.
-pub const ICON_FILE: &str = "qubiqoin.ico";
+/// Explorer caches shortcut images by path. Use a fresh name for the red Q.
+pub const ICON_FILE: &str = "qcoin-red.ico";
 /// Every file an install put into the folder (one relative path per line):
 /// uninstalling removes these and nothing else.
 pub const FILE_LIST: &str = "installed-files.txt";
@@ -1271,8 +1271,8 @@ mod tests {
                 "installed-files.txt",
                 "lib/a.dll",
                 "licenses/MIT.txt",
+                "qcoin-red.ico",
                 "qubiqoin-wallet.exe",
-                "qubiqoin.ico",
                 "qubiqoind.exe",
             ]
         );
@@ -1286,7 +1286,7 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(dir.join(FILE_LIST)).unwrap(),
             "qubiqoin-wallet.exe\nqubiqoind.exe\nlib/a.dll\nlicenses/MIT.txt\n\
-             Uninstall QUBIQOIN Wallet.exe\nqubiqoin.ico\n"
+             Uninstall QUBIQOIN Wallet.exe\nqcoin-red.ico\n"
         );
         assert_eq!(p.permille.load(Ordering::Relaxed), 1000);
         assert_eq!(p.step(), "Ready");

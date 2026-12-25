@@ -23,6 +23,7 @@ ICE = "#ffffff"
 SCARLET = "#ff3046"
 CRIMSON = "#d90927"
 RED = "#ed142e"
+ICON_BLACK = "#000000"
 
 # The open lower-right corner lets the detached diagonal remain clear in one colour.
 RING = ("M56 43L44 31V24Q44 23 43 22.4L31 15.6Q30 15 29 15.6L17 22.4Q16 23 16 24V38"
@@ -73,13 +74,35 @@ def ico(images):
 
 
 def tile(bg=INK, ring=SCARLET, tail=ICE, radius=14, scale=.75):
-    edge = 32 * (1 - scale)
+    edge = round(32 * (1 - scale), 6)
     return svg(f'<rect width="64" height="64" rx="{radius}" fill="{bg}"/>' +
                group(mark(ring, tail), edge, edge, scale))
 
 
+def app_icons():
+    # At 16 px the ring needs three solid pixels and the diagonal needs a
+    # black margin. Tighten the corners so the white tip stays on the tile.
+    tiny = tile(ICON_BLACK, radius=10, scale=.92)
+    large = tile(ICON_BLACK, radius=12, scale=.86)
+    (LOGOS / "qubiqoin-tile-small.svg").write_text(tiny, encoding="utf-8", newline="\n")
+    (ICONS / "favicon.svg").write_text(tiny, encoding="utf-8", newline="\n")
+
+    # Render each Windows DPI size from the vector, including 125% and 150%.
+    sizes = (16, 20, 24, 28, 32, 40, 48, 56, 60, 64, 72, 80, 96, 128, 192, 256)
+    windows = {n: png(tiny if n <= 48 else large, n) for n in sizes}
+    (ICONS / "qubiqoin.ico").write_bytes(ico(windows))
+    favicons = {n: windows[n] for n in (16, 32, 48)}
+    (ICONS / "favicon.ico").write_bytes(ico(favicons))
+    for size, payload in favicons.items():
+        (ICONS / f"favicon-{size}.png").write_bytes(payload)
+    for size in (128, 192):
+        (ICONS / f"icon-{size}.png").write_bytes(windows[size])
+    (ICONS / "icon-512.png").write_bytes(png(large, 512))
+    (ICONS / "icon-maskable-512.png").write_bytes(png(tile(ICON_BLACK, radius=0, scale=.58), 512))
+    (ICONS / "apple-touch-icon.png").write_bytes(png(tile(ICON_BLACK, radius=0, scale=.86), 180))
+
+
 def logos():
-    tiny = tile(scale=.86)
     originals = {
         "mark": svg(mark("currentColor")),
         "mark-blue": svg(mark(RED)),
@@ -90,7 +113,6 @@ def logos():
         "tile-dark": tile(),
         "tile-light": tile("#f8f8fa", CRIMSON, INK),
         "tile-blue": tile(RED, "#ffffff", "#141416"),
-        "tile-small": tiny,
     }
     for theme in ("dark", "light"):
         dark = theme == "dark"
@@ -98,7 +120,7 @@ def logos():
         originals["lockup-horizontal-" + theme] = svg(lockup(dark), 226, 64)
     for name, content in originals.items():
         (LOGOS / f"qubiqoin-{name}.svg").write_text(content, encoding="utf-8", newline="\n")
-        if name in ("mark", "tile-small"):
+        if name == "mark":
             continue
         if name in ("mark-blue", "mark-ink", "mark-white"):
             widths = (16, 32, 48, 64, 128, 192, 256, 512, 1024)
@@ -115,16 +137,6 @@ def logos():
             (LOGOS / "png" / f"qubiqoin-{name}-{widths[0]}-on-{suffix}.png").write_bytes(png(framed, widths[0]))
         for width in widths:
             (LOGOS / "png" / f"qubiqoin-{name}-{width}.png").write_bytes(png(content, width))
-    (ICONS / "favicon.svg").write_text(tiny, encoding="utf-8", newline="\n")
-    favicons = {size: png(tiny, size) for size in (16, 32, 48)}
-    for size, payload in favicons.items():
-        (ICONS / f"favicon-{size}.png").write_bytes(payload)
-    (ICONS / "favicon.ico").write_bytes(ico(favicons))
-    (ICONS / "qubiqoin.ico").write_bytes(ico({n: png(tiny if n <= 48 else tile(), n) for n in (16, 24, 32, 48, 64, 128, 256)}))
-    for size in (128, 192, 512):
-        (ICONS / f"icon-{size}.png").write_bytes(png(tile(), size))
-    (ICONS / "icon-maskable-512.png").write_bytes(png(tile(radius=0, scale=.58), 512))
-    (ICONS / "apple-touch-icon.png").write_bytes(png(tile(radius=0), 180))
 
 
 def artwork(w, h, dark=True, avatar=False):
@@ -228,5 +240,6 @@ if __name__ == "__main__":
     for path in (LOGOS / "png", ICONS, CARDS):
         path.mkdir(parents=True, exist_ok=True)
     logos()
+    app_icons()
     social()
     github_profiles()

@@ -1,6 +1,5 @@
 import {referencePrice} from "/ui/price.mjs";
 import { usd } from "/ui/market-math.mjs";
-import { marketPanel } from "/ui/market.mjs";
 import { bitcoinAccount } from "/ui/bitcoin.mjs";
 
 const stamp = t => new Date(t*1000).toLocaleString();
@@ -57,7 +56,7 @@ export function buildEchange(c,openReview){
   // including when this wallet posted the offer in the first place.
   const direction=o=>o.role==="seller"?"buy":"sell";
   const orders=(dir,personal=false)=>current().filter(o=>(personal?direction(o):o.ticket.side)===dir).sort((a,b)=>(rate(a.ticket.terms)-rate(b.ticket.terms))*(dir==="sell"?1:-1));
-  let market=null;
+  let market=null, marketGeneration=0;
   let external=false, account=null, network=null;
   const coreMode=()=>external||!!state()?.app.devnet||paired;
   const balanceText=()=>balance?sats(balance.sats)+" BTC":"Check balance";
@@ -107,6 +106,7 @@ export function buildEchange(c,openReview){
     if(!b)return;
     if(!state().app.devnet){
       document.getElementById("ovPrice").textContent="QBQ and Bitcoin accounts";
+      if(!market)return;
       const funds=()=>h("div",{class:"swap-qbq"},c.emblem("sm"),
         metric("Available QBQ",qbq(b.spendable??b.available)+" QBQ","Mainnet · "+(state().chain.mode==="full"?"Full DNA":"Light DNA")));
       market.accounts.replaceChildren(funds(),account?.exchange || locked());
@@ -315,18 +315,41 @@ export function buildEchange(c,openReview){
           h("details",null,h("summary",null,"Recovery with existing claims or refunds"),field("QBQ spend",qSpend),field("BTC spend",bSpend)),
           group(action("Verify and publish locally",()=>add(false)),button("Recover ticket",{on:()=>add(true)})),text("This bilateral order book exchanges public tickets directly between the named wallets. Cancellation hides a local offer only.")))));
   }
+  // A failure to load an optional market dependency must never block the
+  // wallet's sign-in screen. Discard late results after a lock or switch.
+  async function loadMarket(generation, wallet) {
+    const current=()=>generation===marketGeneration && state()?.unlocked &&
+      state().active===wallet && !state().app.devnet;
+    header.replaceChildren(text("Loading Exchanger…"));
+    quickswap.root.replaceChildren(text("Loading Quick Swap…"));
+    try {
+      const {marketPanel}=await import("/ui/market.mjs");
+      if(!current())return;
+      market=marketPanel(c,wallet,()=>!echange.root.hidden||!quickswap.root.hidden||!btcView.root.hidden,fx=>account?.setFx(fx));
+      quickswap.root.replaceChildren(market.full);
+      render();
+      market.tick();
+    } catch {
+      if(!current())return;
+      market?.dispose();
+      market=null;
+      const unavailable=()=>notice("warn","Exchanger unavailable","Check for a wallet update in Settings. You can still use the rest of your wallet.");
+      header.replaceChildren(unavailable());
+      quickswap.root.replaceChildren(unavailable());
+    }
+  }
   let previous=null;
   c.onState(s=>{
     if(!s.unlocked||s.active!==owner||network!==s.app.network){
+      ++marketGeneration;
       market?.dispose();market=null;
+      header.replaceChildren();quickswap.root.replaceChildren();
+      book.replaceChildren();quick.replaceChildren();
       account?.dispose();account=null;network=s.app.network;
       owner=s.unlocked?s.active:null;deadline=0;data={orders:[],time:0};balance=null;external=false;selected=null;
       pub.root.replaceChildren();btcPanel.replaceChildren();previous=null;
       if(owner){
-        if(!s.app.devnet){
-          market=marketPanel(c,owner,()=>!echange.root.hidden||!quickswap.root.hidden||!btcView.root.hidden,fx=>account?.setFx(fx));
-          quickswap.root.replaceChildren(market.full);
-        }
+        if(!s.app.devnet)void loadMarket(marketGeneration,owner);
         publishing();renderBitcoin();
       }
     }
