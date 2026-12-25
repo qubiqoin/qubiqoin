@@ -115,6 +115,11 @@ def run():
         expect(board.get_by_role("button", name="Refresh", exact=True)).to_have_count(0)
         board.get_by_label("Request ID or public link").fill("QBQ/BTC sell 12.25 QBQ for 0.00012345 BTC 24h")
         board.get_by_role("button", name="Find", exact=True).click()
+        expect(board.get_by_label("Expires in")).to_have_value("24")
+        board.get_by_label("Request ID or public link").fill("QBQ/BTC sell 12.25 QBQ for 0.00012345 BTC 720h")
+        board.get_by_role("button", name="Find", exact=True).click()
+        page.locator("#modalActs").get_by_role("button", name="Replace", exact=True).click()
+        expect(board.get_by_label("Expires in")).to_have_value("720")
         expect(board.get_by_label("Total QBQ")).to_have_value("12.25")
         expect(board.get_by_label("Total BTC")).to_have_value("0.00012345")
         assert not sent, "Draft import must never sign or submit a request"
@@ -143,6 +148,7 @@ def run():
         assert len(data["requests"]) == 1 and data["price"] is None and not data["trades"]
         row = data["requests"][0]
         assert row["qbq_qubits"] == 1225000000 and row["btc_sats"] == 12345
+        assert 30 * 86400 - 2 <= row["expires"] - row["created"] <= 30 * 86400
         page.locator('[data-tab="quickswap"]').click()
         swap = page.locator("#view-quickswap")
         expect(swap).to_contain_text("$100,000.00")

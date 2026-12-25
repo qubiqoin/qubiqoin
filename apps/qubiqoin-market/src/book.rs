@@ -1,3 +1,4 @@
+use crate::history::{History, Sample};
 use qubiqoin_wallet_core::{
     file,
     market::{Signed, is_hex},
@@ -146,6 +147,7 @@ impl Entry {
 pub(super) struct Book {
     root: PathBuf,
     records: BTreeMap<String, Entry>,
+    history: History,
 }
 impl Book {
     pub fn load(root: &Path, t: u64) -> io::Result<Self> {
@@ -153,6 +155,7 @@ impl Book {
         let mut book = Self {
             root: root.to_owned(),
             records: BTreeMap::new(),
+            history: History::load(root),
         };
         for p in fs::read_dir(root)? {
             let f = p?;
@@ -176,7 +179,18 @@ impl Book {
         }
         Ok(book)
     }
-    pub fn index(&self, t: u64) -> Value {
+    fn sample(&self, t: u64, fx: Option<&Value>) -> Sample {
+        let open = self
+            .records
+            .values()
+            .filter(|e| e.record.published <= t && e.state(t) == "open")
+            .map(|e| &e.record.proof.publish.action);
+        Sample::observe(t, open, fx)
+    }
+    pub fn checkpoint(&mut self, t: u64, fx: Option<&Value>) -> Option<History> {
+        self.history.checkpoint(self.sample(t, fx))
+    }
+    pub fn index(&self, t: u64, fx: Option<&Value>) -> Value {
         let mut rows: Vec<_> = self.records.iter().filter(|(_, e)| e.keep(t)).collect();
         rows.sort_by_key(|(_, e)| std::cmp::Reverse(e.update_time(t)));
         let requests: Vec<_> = rows
@@ -187,7 +201,8 @@ impl Book {
         let activity: Vec<_> = rows.iter().map(|(id, e)| e.row(id, t)).collect();
         // Signatures prove intent only. Never convert a match into a fill or price.
         json!({"version":1,"network":"mainnet","pair":"QBQ/BTC","time":t,"settlement":false,
-      "price":null,"orders":[],"trades":[],"requests":requests,"activity":activity})
+      "price":null,"orders":[],"trades":[],"requests":requests,"activity":activity,
+      "history":self.history.snapshot(self.sample(t, fx))})
     }
     pub fn proof(&self, id: &str, t: u64) -> Option<Proof> {
         self.records
@@ -269,6 +284,65 @@ mod tests {
         market::{Action, sign},
     };
     #[test]
+    fn month_terms_survive_restart_and_expire_without_extending_proof_retention() {
+        const DAY: u64 = 86_400;
+        let seller = RecoveryPhrase::generate().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let t = 1_800_000_000;
+        let expires = t + 30 * DAY;
+        let publish = sign(
+            &seller,
+            Action {
+                kind: "publish".into(),
+                id: String::new(),
+                side: "sell".into(),
+                qbq_qubits: 550_000_000,
+                btc_sats: 32_000,
+                created: t,
+                expires,
+                nonce: "ac".repeat(16),
+            },
+        )
+        .unwrap();
+        let id = publish.id();
+        let maker = publish.verify().unwrap();
+        let mut book = Book::load(dir.path(), t).unwrap();
+        book.accept(publish.clone(), maker.clone(), t).unwrap();
+        let observed = book.checkpoint(t, None).unwrap();
+        assert!(observed.persist(dir.path()));
+
+        let mut restored = Book::load(dir.path(), expires - 1).unwrap();
+        let data = restored.index(expires - 1, None);
+        assert_eq!(data["requests"][0]["expires"], expires);
+        assert_eq!(data["history"][0]["ask"]["btc_sats"], 32_000);
+        let expired = restored.index(expires, None);
+        assert_eq!(expired["activity"][0]["state"], "expired");
+        assert!(expired["history"][0]["ask"].is_null());
+        assert!(restored.proof(&id, expires + DAY - 1).is_some());
+        assert!(restored.proof(&id, expires + DAY).is_none());
+
+        let cancel = sign(
+            &seller,
+            Action {
+                kind: "cancel".into(),
+                id: id.clone(),
+                created: t + 12 * DAY,
+                ..publish.action.clone()
+            },
+        )
+        .unwrap();
+        restored
+            .accept(cancel, maker.clone(), t + 12 * DAY)
+            .unwrap();
+        let mut reopened = Book::load(dir.path(), expires - 1).unwrap();
+        reopened.accept(publish, maker, expires - 1).unwrap();
+        let final_data = reopened.index(expires - 1, None);
+        assert_eq!(final_data["activity"][0]["state"], "cancelled");
+        assert!(final_data["history"][0]["ask"].is_null());
+        assert!(final_data["price"].is_null() && final_data["trades"] == json!([]));
+    }
+
+    #[test]
     fn validate_history_reservations_and_replay() {
         let seller = RecoveryPhrase::generate().unwrap();
         let buyer = RecoveryPhrase::generate().unwrap();
@@ -303,6 +377,7 @@ mod tests {
         };
         assert!(do_it(&mut book, &p, t + 200).is_err());
         assert_eq!(do_it(&mut book, &p, t).unwrap()["id"], id);
+        assert_eq!(book.index(t, None)["history"][0]["ask"]["btc_sats"], 20000);
         let m = event(&buyer, "match");
         assert!(do_it(&mut book, &event(&seller, "match"), t + 1).is_err());
         assert!(do_it(&mut book, &event(&other, "cancel"), t + 2).is_err());
@@ -312,10 +387,11 @@ mod tests {
         assert!(do_it(&mut book, &m, t + 4).is_ok());
         assert!(do_it(&mut book, &event(&other, "match"), t + 5).is_err());
         assert!(do_it(&mut book, &m, t + 8).is_ok());
-        assert_eq!(book.index(t + 9)["requests"][0]["state"], "matched");
-        assert_eq!(book.index(t + 601)["activity"][0]["state"], "expired");
+        assert_eq!(book.index(t + 9, None)["requests"][0]["state"], "matched");
+        assert!(book.index(t + 9, None)["history"][0]["ask"].is_null());
+        assert_eq!(book.index(t + 601, None)["activity"][0]["state"], "expired");
         assert!(
-            book.index(t + 601)["requests"]
+            book.index(t + 601, None)["requests"]
                 .as_array()
                 .unwrap()
                 .is_empty()
@@ -323,8 +399,9 @@ mod tests {
         assert!(do_it(&mut book, &event(&buyer, "cancel"), t + 15).is_ok());
         let mut restored = Book::load(d.path(), t + 60).unwrap();
         assert!(do_it(&mut restored, &p, t + 61).is_ok());
-        let data = restored.index(t + 62);
+        let data = restored.index(t + 62, None);
         assert_eq!(data["activity"][0]["state"], "cancelled");
+        assert!(data["history"][0]["ask"].is_null());
         assert!(
             data["price"].is_null()
                 && data["orders"].as_array().unwrap().is_empty()

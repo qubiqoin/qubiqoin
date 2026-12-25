@@ -761,3 +761,26 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
   .qx-desk .qx-book .public-rows { max-height:clamp(116px,15.5vh,151px) }
   .qx-desk .qx-record { padding-block:6px }
 }
+
+
+/* Daily observations and open request proportions. */
+.qx-chart .qx-periods [hidden],.qx-chart .qx-demand[hidden] { display:none }
+.qx-chart .qx-unit { min-width:37px; border-left:1px solid var(--line); color:var(--accent-text) }
+.qx-chart .qx-demand { display:flex; align-items:center; gap:9px; font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap }
+.qx-chart .qx-weight { min-width:24px; flex:1 1 0; height:5px; appearance:none; border:0; overflow:hidden; border-radius:5px; background:var(--qx-sell) }
+.qx-chart .qx-weight::-webkit-progress-bar { background:var(--qx-sell) }
+.qx-chart .qx-weight::-webkit-progress-value { background:var(--qx-buy); border-right:2px solid var(--bg-card) }
+.qx-chart .qx-weight::-moz-progress-bar { background:var(--qx-buy) }
+.qx-chart .qx-info { font-variant-numeric:tabular-nums }
+.qx-until { color:var(--text-secondary); display:block; font-size:12px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+.qx-desk .qx-book h3 { gap:4px; flex-wrap:wrap }
+.qx-book .qx-filters.seg { flex-shrink:0; width:auto; padding:3px; border-radius:10px }
+.qx-book .qx-filters.seg button { min-height:26px; height:auto; font-size:12px; font-weight:600; padding:5px 7px }
+.qx-book .qx-filters.seg button[aria-pressed=true]:nth-child(2) { color:var(--qx-buy); background:color-mix(in srgb,var(--qx-buy) 12%,transparent) }
+.qx-desk .qx-book>.qx-bid,.qx-desk .qx-book>.qx-ask { display:flex; justify-content:space-between; flex-wrap:wrap; align-items:baseline; gap:3px 6px }
+.qx-desk .qx-book>.qx-bid span,.qx-desk .qx-book>.qx-ask span { color:var(--text-secondary); font:500 12px/1.4 var(--font-sans) }
+.qx-desk .qx-book .public-line small { grid-template-columns:1fr minmax(62px,.8fr) 1.2fr }
+.qx-desk .qx-book.qx-filtered { grid-template-rows:auto auto auto minmax(0,1fr) }
+.qx-desk .qx-book.qx-filtered .public-rows { max-height:clamp(240px,46vh,500px) }
+.qx-ticket .qx-until { margin-top:-4px }
+.qx-ticket .qx-post select { min-width:114px }

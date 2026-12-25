@@ -11,7 +11,9 @@ use qubiqoin_crypto::{
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-pub const LIFETIME: u64 = 86_400;
+/// Maximum signed publication interval, independent of relay retention and
+/// settlement. Matches and cancellations must repeat the original expiry.
+pub const LIFETIME: u64 = 30 * 86_400;
 pub const SKEW: u64 = 90;
 const MAX: u64 = 2_100_000_000_000_000;
 const INVALID: &str = "Invalid QBQ/BTC market request.";
@@ -166,6 +168,46 @@ impl Signed {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn publication_lifetime_is_bounded_and_followups_cannot_extend_it() {
+        let created = 1_800_000_000;
+        let mut a = Action {
+            kind: "publish".into(),
+            id: String::new(),
+            side: "buy".into(),
+            qbq_qubits: 100_000_000,
+            btc_sats: 2000,
+            created,
+            expires: created,
+            nonce: "ad".repeat(16),
+        };
+        for span in [0, 1, 599, 2_592_001, 2_592_090, 2_592_091] {
+            a.expires = created + span;
+            assert!(a.fresh(created).is_err());
+        }
+        a.expires = u64::MAX;
+        assert!(a.validate().is_err());
+        for span in [600, 3600, 86400, 604800, 2_592_000] {
+            a.expires = created + span;
+            assert!(a.fresh(created).is_ok());
+        }
+        let publication = sign(&RecoveryPhrase::generate().unwrap(), a.clone()).unwrap();
+        assert!(publication.verify().is_ok());
+        a.id = publication.id();
+        for kind in ["match", "cancel"] {
+            a.kind = kind.into();
+            a.created = created - SKEW;
+            assert!(a.follows(&publication));
+            assert!(a.fresh(created).is_ok());
+            a.created = a.expires - 1;
+            assert!(a.fresh(a.expires - 1).is_ok());
+            assert!(a.fresh(a.expires).is_err());
+            a.expires += 1;
+            assert!(!a.follows(&publication));
+            a.expires -= 1;
+        }
+    }
+
     #[test]
     fn signatures_bind_every_term_and_separate_payments() {
         let words = RecoveryPhrase::generate().unwrap();

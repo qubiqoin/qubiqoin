@@ -2,6 +2,7 @@
 //! contact fields are accepted. Only the wallet's dedicated signing key can
 //! mutate a request. See deploy/market.
 mod book;
+mod history;
 mod quote;
 use axum::{
     Json, Router,
@@ -91,13 +92,43 @@ async fn feed(State(s): State<Shared>, h: HeaderMap) -> Response {
     let path = s.fx.clone();
     read(s, move |b| {
         let t = now();
-        let mut data = b.index(t);
-        if let Some(fx) = path.and_then(|p| quote::read(&p, t)) {
+        let fx = path.as_deref().and_then(|p| quote::read(p, t));
+        let mut data = b.index(t, fx.as_ref());
+        if let Some(fx) = fx {
             data["fx"] = fx;
+        }
+        if let Some(days) = path.as_deref().and_then(|p| quote::days(p, t)) {
+            data["btc_usd_days"] = days;
         }
         ok(data)
     })
     .await
+}
+
+async fn observe(s: Shared, root: std::path::PathBuf) {
+    let mut ticks = tokio::time::interval(Duration::from_secs(300));
+    ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        ticks.tick().await;
+        let relay = s.clone();
+        let path = root.clone();
+        let result = tokio::task::spawn_blocking(move || {
+            let checkpoint = {
+                let Ok(mut book) = relay.book.lock() else {
+                    return false;
+                };
+                let at = now();
+                let fx = relay.fx.as_deref().and_then(|p| quote::read(p, at));
+                book.checkpoint(at, fx.as_ref())
+            };
+            // An optional observation must never hold up the request journal.
+            checkpoint.is_none_or(|history| history.persist(&path))
+        })
+        .await;
+        if !matches!(result, Ok(true)) {
+            eprintln!("Unable to save daily market observations.");
+        }
+    }
 }
 // Disk synchronization holds the write lock. A burst of readers must not
 // occupy the two network workers or queue unlimited copies of a large feed.
@@ -172,6 +203,14 @@ async fn main() -> std::io::Result<()> {
         .parse()
         .map_err(std::io::Error::other)?;
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
+    let relay = Arc::new(Relay {
+        fx: std::env::var_os("QBQ_MARKET_FX").map(Into::into),
+        book: Mutex::new(Book::load(&root, now())?),
+        limits: Mutex::new(Limits::new()),
+        verify: Arc::new(Semaphore::new(4)),
+        reads: Arc::new(Semaphore::new(8)),
+    });
+    let _sampler = tokio::spawn(observe(relay.clone(), root));
     let app = Router::new()
         .route("/v1/market", get(feed).post(submit))
         .route("/v1/market/{id}", get(proof))
@@ -185,13 +224,7 @@ async fn main() -> std::io::Result<()> {
                 response
             },
         ))
-        .with_state(Arc::new(Relay {
-            fx: std::env::var_os("QBQ_MARKET_FX").map(Into::into),
-            book: Mutex::new(Book::load(&root, now())?),
-            limits: Mutex::new(Limits::new()),
-            verify: Arc::new(Semaphore::new(4)),
-            reads: Arc::new(Semaphore::new(8)),
-        }));
+        .with_state(relay);
     axum::serve(listener, app).await
 }
 #[cfg(test)]

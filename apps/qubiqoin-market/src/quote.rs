@@ -1,6 +1,6 @@
 //! Optional display-only BTC/USD. This relay never opens a price-provider
 //! connection. Missing, stale or inconsistent results leave requests in BTC.
-use serde::Deserialize;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::{fs, io::Read, path::Path};
 
@@ -12,21 +12,55 @@ struct Observation {
     at: u64,
 }
 
-pub(super) fn read(path: &Path, now: u64) -> Option<Value> {
+pub(super) fn bounded<T: DeserializeOwned>(path: &Path, limit: u64) -> Option<T> {
     let meta = fs::symlink_metadata(path).ok()?;
-    if !meta.is_file() || meta.len() > 1024 {
+    if !meta.is_file() || meta.len() > limit {
         return None;
     }
-    let mut bytes = Vec::with_capacity(1025);
+    let mut bytes = Vec::new();
     fs::File::open(path)
         .ok()?
-        .take(1025)
+        .take(limit + 1)
         .read_to_end(&mut bytes)
         .ok()?;
-    if bytes.len() > 1024 {
+    if bytes.len() as u64 > limit {
         return None;
     }
-    agree(serde_json::from_slice(&bytes).ok()?, now)
+    serde_json::from_slice(&bytes).ok()
+}
+
+pub(super) fn read(path: &Path, now: u64) -> Option<Value> {
+    agree(bounded(path, 1024)?, now)
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Close {
+    day: u64,
+    cents: u64,
+}
+
+// Public BTC/USD closes are a separate series. They never qualify as either
+// a live FX quote or evidence of a QBQ sale.
+pub(super) fn days(path: &Path, now: u64) -> Option<Value> {
+    const DAY: u64 = 86_400;
+    let today = now / DAY * DAY;
+    let mut rows: Vec<Close> = bounded(&path.with_file_name("daily.json"), 2048)?;
+    if rows.len() > 29
+        || rows.iter().any(|row| {
+            !row.day.is_multiple_of(DAY)
+                || row.day >= today
+                || !(1..100_000_000_000).contains(&row.cents)
+        })
+    {
+        return None;
+    }
+    rows.retain(|row| today - row.day <= 29 * DAY);
+    rows.sort_unstable_by_key(|row| row.day);
+    if rows.is_empty() || rows.windows(2).any(|w| w[0].day == w[1].day) {
+        return None;
+    }
+    Some(json!(rows))
 }
 
 fn agree(mut samples: Vec<Observation>, now: u64) -> Option<Value> {
@@ -64,6 +98,42 @@ fn agree(mut samples: Vec<Observation>, now: u64) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn daily_closes_are_bounded_distinct_completed_days_only() {
+        const DAY: u64 = 86_400;
+        let t = 20_000 * DAY;
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().join("quote.json");
+        let source = dir.path().join("daily.json");
+        let row = |day| json!({"day":day,"cents":123});
+        let test = |data: Value| {
+            fs::write(&source, data.to_string()).unwrap();
+            days(&base, t + 60)
+        };
+        assert!(days(&base, t).is_none());
+        assert_eq!(
+            test(json!([row(t - DAY), row(t - 30 * DAY), row(t - 29 * DAY)])),
+            Some(json!([row(t - 29 * DAY), row(t - DAY)]))
+        );
+        for data in [
+            json!([]),
+            json!([row(t)]),
+            json!([row(t + DAY)]),
+            json!([row(t - 30 * DAY)]),
+            json!([row(t - 1)]),
+            json!([row(t - DAY), row(t - DAY)]),
+            json!([{"day":t-DAY,"cents":0}]),
+            json!([{"day":t-DAY,"cents":100_000_000_000u64}]),
+            json!([{"day":t-DAY,"cents":1,"extra":true}]),
+            json!((1..=30).map(|n| row(t - n * DAY)).collect::<Vec<_>>()),
+        ] {
+            assert!(test(data).is_none());
+        }
+        fs::write(&source, format!("[{}]{}", row(t - DAY), " ".repeat(2048))).unwrap();
+        assert!(days(&base, t).is_none());
+        assert!(read(&base, t).is_none());
+    }
 
     #[test]
     fn quorum_uses_oldest_time_and_rejects_ambiguous_or_duplicate_sources() {

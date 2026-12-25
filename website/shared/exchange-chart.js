@@ -6,6 +6,45 @@ const fmt = n => n.toLocaleString("en-US", {maximumSignificantDigits: 6});
 const price = row => Number(row.sats) / Number(row.amount) * unit;
 const clock = at => new Date(at * 1000).toISOString().slice(5,16).replace("T", " ");
 
+const DAY = 86400, LIMIT = 2100000000000000;
+const quantity = (n, min) => Number.isSafeInteger(n) && n >= min && n <= LIMIT;
+const pair = row => row === null || (quantity(row?.qbq_qubits, 100000) && quantity(row?.btc_sats, 2000));
+
+// These are daily observations of unfunded requests. An unavailable day
+// remains a gap. A malformed optional history cannot invalidate a live book.
+export function requestHistory(rows, asOf, days, dollars = false) {
+  if (!Array.isArray(rows) || rows.length > 30 || ![7,30].includes(days) ||
+      !Number.isSafeInteger(asOf) || asOf < 500000000 || asOf > 4102444800) return [];
+  const end = Math.floor(asOf / DAY) * DAY;
+  let previous = end - 30*DAY;
+  const out = [];
+  for (const r of rows) {
+    if (!Number.isSafeInteger(r?.day) || r.day % DAY || r.day <= previous || r.day > end ||
+        !Number.isSafeInteger(r.at) || r.at < r.day || r.at >= r.day + DAY || r.at > asOf ||
+        !pair(r.ask) || !pair(r.bid)) return [];
+    previous = r.day;
+    if (r.day <= end - days*DAY) continue;
+    // A historical conversion is valid only with that sample's own rate.
+    const fx = Number.isSafeInteger(r.fx_cents) && r.fx_cents > 0 && r.fx_cents < 100000000000 &&
+      Number.isSafeInteger(r.fx_at) && r.fx_at <= r.at && r.at-r.fx_at < 120 ? r.fx_cents : null;
+    const rate = row => !row || (dollars && !fx) ? null :
+      row.btc_sats / row.qbq_qubits * (dollars ? fx/100 : unit);
+    out.push({day:r.day, at:r.at, ask:rate(r.ask), bid:rate(r.bid)});
+  }
+  return out;
+}
+
+// The proportions are calculated with integer qubits. They indicate posted
+// interest, never the probability of filling a trade or a verified price.
+export function requestBalance(rows) {
+  let buy = 0n, sell = 0n;
+  for (const row of rows) {
+    if (row.side === "buy") buy += row.amount;
+    if (row.side === "sell") sell += row.amount;
+  }
+  return buy + sell ? Number((buy*1000n + (buy+sell)/2n) / (buy+sell)) : null;
+}
+
 export function requestDepth(rows, side) {
   const levels = [];
   const sorted = rows.filter(r => r.side === side).sort((a,b) => {
@@ -56,30 +95,51 @@ export function createMarketChart() {
   const title = element("strong", "", "QBQ / BTC");
   const tabs = element("div", "qx-periods");
   tabs.setAttribute("role", "group");
-  tabs.setAttribute("aria-label", "Depth or candle interval");
+  tabs.setAttribute("aria-label", "Depth, daily observations or reported fills");
   const info = element("div", "qx-info");
+  const demand = element("div", "qx-demand");
+  const buy = element("span", "qx-bid"), sell = element("span", "qx-ask");
+  const weight = element("progress", "qx-weight");
+  weight.max = 1000;
+  weight.setAttribute("aria-label", "Buy share of open QBQ requests");
+  demand.append(buy,weight,sell);
+  demand.hidden=true;
   const canvas = element("canvas", "qx-canvas");
   canvas.tabIndex = 0;
   canvas.setAttribute("role", "img");
   const caption = element("div", "qx-caption");
   header.append(title, tabs);
-  root.append(header, info, canvas, caption);
+  root.append(header, info, canvas, demand, caption);
   const ctx = canvas.getContext("2d");
   let interval = 0, bids = [], asks = [], fills = [], asOf = 0, active = -1;
-  let dots = [];
-  for (const [name, value] of [["Depth",0],["15m",900],["1h",3600],["4h",14400],["1D",86400]]) {
+  let dots = [], samples = [], dollars = false;
+  const currency = element("button", "qx-unit", "sat");
+  currency.type = "button";
+  currency.hidden = true;
+  currency.title = "Switch historical rates between satoshis and USD per QBQ";
+  currency.addEventListener("click", () => {
+    dollars = !dollars;
+    currency.textContent = dollars ? "USD" : "sat";
+    currency.setAttribute("aria-pressed",String(dollars));
+    active=-1;
+    paint();
+  });
+  for (const [name, value] of [["Depth",0],["7D",-7],["30D",-30],["15m",900],["1h",3600],["4h",14400],["1D",86400]]) {
     const b = element("button", "", name);
     b.type = "button";
-    b.title = value ? "Reported fills in " + name + " intervals" : "Cumulative signed requests";
+    if (value>0) b.dataset.candle = "true";
+    b.title = value<0 ? "Daily best requested prices over "+(-value)+" UTC days" :
+      value ? "Reported fills in " + name + " intervals" : "Cumulative signed requests";
     b.setAttribute("aria-pressed", String(value === interval));
     b.addEventListener("click", () => {
       interval = value;
       active = -1;
-      for (const key of tabs.children) key.setAttribute("aria-pressed", String(key === b));
+      for (const key of tabs.children) if (key !== currency) key.setAttribute("aria-pressed", String(key === b));
       paint();
     });
     tabs.append(b);
   }
+  tabs.append(currency);
 
   function paint() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -106,17 +166,23 @@ export function createMarketChart() {
       ctx.fillStyle = ink;
       ctx.fillText(text,x,y,limit);
     };
-    const candles = interval ? fillCandles(fills, interval, asOf) : [];
+    const daily = interval < 0;
+    const days = -interval;
+    const history = daily ? requestHistory(samples,asOf,days,dollars) : [];
+    const seen = history.filter(r=>r.bid!==null || r.ask!==null);
+    const points = seen.flatMap(r=>[r.ask,r.bid]).filter(n=>n!==null);
+    currency.hidden = !daily;
+    const candles = interval > 0 ? fillCandles(fills, interval, asOf) : [];
     const levels = [...bids,...asks];
-    const empty = interval ? !candles.length : !levels.length;
+    const empty = daily ? !points.length : interval ? !candles.length : !levels.length;
     const left = 6, right = empty ? w-6 : w - (w < 360 ? 64 : 83), top = 14, bottom = empty ? h-14 : h-32;
     const span = right - left;
     const rates = levels.map(r => r.rate);
-    const min = interval && !empty ? Math.min(...candles.map(c => c.low)) : 0;
-    const max = empty ? 1 : interval ? Math.max(...candles.map(c => c.high)) : Math.max(...levels.map(r => r.quantity));
+    const min = daily && !empty ? Math.min(...points) : interval && !empty ? Math.min(...candles.map(c => c.low)) : 0;
+    const max = empty ? 1 : daily ? Math.max(...points) : interval ? Math.max(...candles.map(c => c.high)) : Math.max(...levels.map(r => r.quantity));
     const pad = interval ? (max-min || max) * 0.07 : 0;
     const low = Math.max(0,min-pad), high = max+pad;
-    const base = interval ? bottom - 43 : bottom;
+    const base = interval > 0 ? bottom - 43 : bottom;
     const y = value => base - (value-low)/(high-low) * (base-top);
     const columns = w < 400 ? 3 : 5;
     const grid = color("--line");
@@ -134,8 +200,10 @@ export function createMarketChart() {
     let readout = "";
     if (empty) {
       ctx.globalAlpha = 1;
-      readout = interval ? "No fills in this interval" : "Waiting for requests";
-      info.textContent = interval ? "Price in sat / QBQ" : "Cumulative depth in QBQ";
+      readout = daily ? dollars ? "No sampled USD prices" : "No recorded requests" :
+        interval ? "No fills in this interval" : "Waiting for requests";
+      info.textContent = daily ? days+" UTC days · Best requested prices" :
+        interval ? "Price in sat / QBQ" : "Cumulative depth in QBQ";
       const cx = w/2, cy = h/2-26;
       const halo = ctx.createRadialGradient(cx,cy,0,cx,cy,105);
       halo.addColorStop(0,color("--accent-soft"));
@@ -159,7 +227,42 @@ export function createMarketChart() {
       ctx.fillText(readout,cx,cy+54,w-12);
       ctx.fillStyle=muted;
       ctx.font="12px Inter, sans-serif";
-      ctx.fillText(interval ? "Only reported settlements make a candle." : "Buy and sell levels will appear here.",cx,cy+75,w-12);
+      ctx.fillText(daily ? dollars ? "Switch to sat to see requests without dollar quotes." : "Daily observations appear as the relay records them." :
+        interval ? "Only reported settlements make a candle." : "Buy and sell levels will appear here.",cx,cy+75,w-12);
+    } else if (daily) {
+      const last = Math.floor(asOf / DAY)*DAY, first = last-(days-1)*DAY;
+      const x = day => left+(day-first)/(last-first)*span;
+      const shown = n=>n===null ? "—" : (dollars?"$"+fmt(n):fmt(n)+" sat");
+      const latest = seen.at(-1);
+      for (const [key,ink] of [["bid",green],["ask",red]]) {
+        let previous = null;
+        ctx.lineWidth = 2;
+        for (const r of seen) {
+          if (r[key] === null) continue;
+          const px=x(r.day), py=y(r[key]);
+          if (previous && r.day-previous.day===DAY) line(x(previous.day),y(previous[key]),px,py,ink);
+          ctx.fillStyle=ink;
+          ctx.beginPath(); ctx.arc(px,py,r===latest?4:2.6,0,2*Math.PI); ctx.fill();
+          if(r===latest){
+            ctx.globalAlpha=.15;
+            ctx.beginPath(); ctx.arc(px,py,8,0,2*Math.PI); ctx.fill();
+            ctx.globalAlpha=1;
+          }
+          previous=r;
+        }
+      }
+      ctx.lineWidth=1;
+      for(const r of seen){
+        dots.push({x:x(r.day),y:y(r.ask??r.bid),label:clock(r.at)+" UTC · Bid "+shown(r.bid)+" · Ask "+shown(r.ask)});
+      }
+      for(const offset of [0, Math.floor((days-1)/2), days-1]){
+        const day=first+offset*DAY;
+        label(clock(day).slice(0,5),x(day),h-9,offset===0?"left":offset===days-1?"right":"center");
+      }
+      const bid="Bid "+shown(latest.bid), ask="Ask "+shown(latest.ask);
+      info.replaceChildren(element("span","qx-bid",bid),element("span","qx-ask",ask));
+      readout=dots.at(-1).label;
+
     } else if (!interval) {
       const lo = Math.min(...rates), hi = Math.max(...rates);
       const margin = (hi-lo || hi) * 0.12;
@@ -224,7 +327,7 @@ export function createMarketChart() {
       ctx.setLineDash([]);
       info.textContent = d.label;
     }
-    caption.textContent = interval ? "Reported fills · sat / QBQ · Volume in QBQ · UTC" : "Signed requests · sat / QBQ · Unfunded";
+    caption.textContent = daily ? seen.length+" of "+days+" days · Unfunded · "+(dollars?"USD":"sat")+" / QBQ · UTC" : interval ? "Reported fills · sat / QBQ · Volume in QBQ · UTC" : "Signed requests · sat / QBQ · Unfunded";
     canvas.setAttribute("aria-label", caption.textContent + ". " + (dots[active]?.label || readout));
   }
 
@@ -250,7 +353,21 @@ export function createMarketChart() {
   theme.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme","class"]});
   return {
     root,
-    update(rows, trades, time) {
+    update(rows, trades, time, history = []) {
+      samples=history;
+      for (const b of tabs.querySelectorAll("[data-candle]")) b.hidden=!trades.length;
+      if (!trades.length && interval>0) {
+        interval=0;
+        for(const b of tabs.children) if(b!==currency)b.setAttribute("aria-pressed",String(b===tabs.firstElementChild));
+      }
+      const share=requestBalance(rows);
+      demand.hidden=share===null;
+      if(share!==null){
+        weight.value=share;
+        buy.textContent="Buy "+(share/10).toFixed(1)+"%";
+        sell.textContent="Sell "+((1000-share)/10).toFixed(1)+"%";
+        demand.title="Share of open requests by QBQ amount · Unfunded";
+      }
       bids = requestDepth(rows,"buy");
       asks = requestDepth(rows,"sell");
       fills = trades;

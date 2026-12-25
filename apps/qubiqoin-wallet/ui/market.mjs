@@ -1,4 +1,4 @@
-import { marketSnapshot, action, allowed, book, decimal, fresh, idOK, link, lookupId, mine, now, parseUnits, sameRow } from "./market-model.mjs";
+import { REQUEST_HOURS, requestLifetime, marketSnapshot, action, allowed, book, decimal, fresh, idOK, link, lookupId, mine, now, parseUnits, sameRow } from "./market-model.mjs";
 import { plan, atRequestRate, unitSats as rate, btc as coins, usd, unitUsd, readFx, usdLimit, usdBudget } from "./market-math.mjs";
 import { createMarketChart } from "./exchange-chart.js";
 
@@ -71,9 +71,10 @@ export function marketPanel(c, wallet, visible, onFx) {
   const find=button("Find",{on:async()=>{
     // Plain text only. Import amounts into an unsigned form, never a URL,
     // recipient, signature or command. Review remains a separate user action.
-    const draft=/^QBQ\/BTC (buy|sell) ([0-9.]{1,17}) QBQ for ([0-9.]{1,17}) BTC (1|6|12|24)h$/.exec(look.value.trim());
+    const draft=/^QBQ\/BTC (buy|sell) ([0-9.]{1,17}) QBQ for ([0-9.]{1,17}) BTC ([1-9][0-9]{0,2})h$/.exec(look.value.trim());
     if(draft&&!paired){
       const qty=parseUnits(draft[2],100000), sats=parseUnits(draft[3],2000);
+      if(!requestLifetime(draft[4]))throw new Error("Choose a supported expiry between 1 hour and 30 days.");
       if(!qty||!sats)throw new Error("Check the two totals in your draft.");
       if(q.value||btc.value){
         if(!await c.confirmModal({title:"Replace this draft?",text:"The current QBQ and BTC amounts will be replaced.",ok:"Replace"}))return;
@@ -93,7 +94,10 @@ export function marketPanel(c, wallet, visible, onFx) {
   for(const node of [q,btc])node.inputMode="decimal";
   let direction="buy", ticketMode=paired?"Quick Swap":"Trade";
   const sides=["buy","sell"].map(dir=>h("button",{type:"button",on:{click:()=>setSide(dir)}},dir==="buy"?"Buy QBQ":"Sell QBQ"));
-  const ttl=h("select",null,[24,12,6,1].map(n=>h("option",{value:n},n+" hour"+(n===1?"":"s"))));
+  const duration=n=>n<=24?n+" hour"+(n===1?"":"s"):n/24+" days";
+  const ttl=h("select",null,REQUEST_HOURS.map(n=>h("option",{value:n},duration(n))));
+  ttl.value="24";
+  const expiresAt=h("small",{class:"qx-until"});
   const quote=note(""), basis=h("strong"), shortcut=button("Use best ask",{small:true,on:()=>{
     const row=bestRate();
     if(!row)return;
@@ -111,11 +115,11 @@ export function marketPanel(c, wallet, visible, onFx) {
     h("div",{class:"seg public-direction",role:"group","aria-label":"Request side"},sides),
     field("Total QBQ",q),field("Total BTC",btc),
     h("div",{class:"qx-ticket-rate"},h("div",null,h("small",null,"Price per QBQ"),basis),shortcut),
-    quote,field("Expires in",ttl),publish,
+    quote,field("Expires in",ttl),expiresAt,publish,
     note("Public, unfunded request. Review the exact amounts before signing."));
   posting.classList.add("qx-post");
   function terms(){
-    return {side:direction,maker:owner,qbq_qubits:parseUnits(q.value,100000),btc_sats:parseUnits(btc.value,2000),expires:now()+Number(ttl.value)*3600};
+    return {side:direction,maker:owner,qbq_qubits:parseUnits(q.value,100000),btc_sats:parseUnits(btc.value,2000),expires:now()+(requestLifetime(ttl.value)||0)};
   }
   function setSide(dir){
     direction=dir;
@@ -130,12 +134,14 @@ export function marketPanel(c, wallet, visible, onFx) {
     shortcut.lastElementChild.textContent=direction==="buy"?"Use best ask":"Use best bid";
     shortcut.disabled=!best;
     shortcut.title=best?"Copy "+rate(best)+" sat / QBQ from an unfunded request. No automatic repricing.":"No opposite requests from other wallets.";
-    publish.disabled=!authorized() || !valid;
+    expiresAt.textContent=requestLifetime(ttl.value)?"If reviewed now · "+new Date(r.expires*1000).toISOString().slice(0,16).replace("T"," ")+" UTC":"Choose an expiry.";
+    publish.disabled=!authorized() || !valid || !requestLifetime(ttl.value);
   }
   for(const node of [q,btc]){
     node.maxLength=17;
     node.addEventListener("input",recalc);
   }
+  ttl.addEventListener("change",recalc);
   setSide(direction);
   function matchOrDetails(row){
     if(busy)return;
@@ -236,12 +242,14 @@ export function marketPanel(c, wallet, visible, onFx) {
     table.append(h("div",{class:"public-line public-legend"},["Per QBQ","QBQ","Total BTC"].map(t=>h("span",null,t))));
     for(const r of rows.slice(0,shown)){
       const price=x?unitUsd(r,x):rate(r,true)+" sat";
+      const remaining=Math.max(0,r.expires-now());
+      const left=remaining>=86400?Math.floor(remaining/86400)+"d":remaining>=3600?Math.floor(remaining/3600)+"h":remaining>=60?Math.floor(remaining/60)+"m":"<1m";
       const actionLabel=direct&&authorized()&&allowed("match",r,owner)?(r.side==="sell"?"Buy":"Sell"):null;
       table.append(h("button",{type:"button",class:"public-line "+r.side,
-        title:brief(r.id)+" · "+(mine(r,owner)?"Yours · ":"")+amount(r),on:{click:()=>select?select(r):details(r)}},
+        title:brief(r.id)+" · "+(mine(r,owner)?"Yours · ":"")+amount(r)+" · Expires "+stamp(r.expires),on:{click:()=>select?select(r):details(r)}},
         h("b",null,price),h("span",null,coins(r.qbq_qubits)),h("span",null,coins(r.btc_sats)),
         h("small",{class:actionLabel?"qx-open":""},h("span",null,x?rate(r,true)+" sat":""),
-          h("span",null,mine(r,owner)?"Yours":actionLabel||r.state),h("span",null,x?"≈ "+usd(r.btc_sats,x):"")),
+          h("span",null,mine(r,owner)?"Yours":actionLabel?actionLabel+" · "+left:r.state),h("span",null,x?"≈ "+usd(r.btc_sats,x):"")),
         h("small",{class:"public-id"},brief(r.id),h("span",null,select&&!direct?"Use amount ↗":mine(r,owner)?"Manage  ›":r.state==="open"?(r.side==="buy"?"Sell QBQ  ›":"Buy QBQ  ›"):"Details  ›"))));
     }
     if(rows.length>shown)table.append(button("Show more",{small:true,on:more||(()=>{limit+=20;paint();})}));
@@ -382,17 +390,32 @@ export function marketPanel(c, wallet, visible, onFx) {
   const disclaimer=h("div",{class:"qx-notice"},icon("security"),
     "Signed requests only. No funds are locked. Mainnet settlement is unavailable.");
   const board=h("div",{class:"stack qx-board"},disclaimer,workspace);
+  let ladderSide="All";
   function orderBook(a,b){
-    return h("div",{class:"card public-card qx-book"},
-      h("h3",null,"Order book",h("small",null,"Unfunded")),search,
-      h("div",{class:"qx-ask"},"Sell requests · "+a.length),list(a,"No requests to sell QBQ.",matchOrDetails),
-      h("div",{class:"qx-bid"},"Buy requests · "+b.length),list(b,"No requests to buy QBQ.",matchOrDetails));
+    const tab=label=>h("button",{type:"button","aria-pressed":String(ladderSide===label),on:{click:()=>{
+      if(ladderSide===label)return;
+      ladderSide=label;limit=20;paint();
+    }}},label);
+    const top=h("h3",null,"Order book",h("div",{class:"seg qx-filters",role:"group","aria-label":"Filter requests by maker side"},
+      ["All","Buy","Sell"].map(tab)));
+    const heading=(side,entries)=>{
+      const qty=entries.reduce((n,row)=>n+BigInt(row.qbq_qubits),0n);
+      const total=(qty/100000000n).toLocaleString("en-US");
+      const tail=(qty%100000000n).toString().padStart(8,"0").replace(/0+$/,"");
+      return h("div",{class:side==="Sell"?"qx-ask":"qx-bid"},side+" requests · "+entries.length,
+        h("span",null,total+(tail?"."+tail:"")+" QBQ"));
+    };
+    return h("div",{class:"card public-card qx-book"+(ladderSide==="All"?"":" qx-filtered")},
+      top,search,
+      ladderSide==="Buy"?null:[heading("Sell",a),list(a,"No requests to sell QBQ.",matchOrDetails)],
+      ladderSide==="Sell"?null:[heading("Buy",b),list(b,"No requests to buy QBQ.",matchOrDetails)]);
   }
   function recent(rows) {
     return h("div",{class:"card public-card qx-records"},
       h("h3",null,"Latest requests",button("See all",{small:true,on:()=>{filter="All";show("Activity");}})),
       rows.length?rows.slice(0,5).map(r=>h("button",{class:"qx-record",type:"button",on:{click:()=>matchOrDetails(r)}},
-        h("time",{title:stamp(r.updated)},new Date(r.updated*1000).toISOString().slice(11,16)+" UTC"),
+        h("time",{title:stamp(r.updated)},Math.floor(r.updated/86400)===Math.floor(now()/86400)?
+          new Date(r.updated*1000).toISOString().slice(11,16)+" UTC":new Date(r.updated*1000).toISOString().slice(5,10)),
         h("b",{class:r.side==="buy"?"qx-bid":"qx-ask"},r.side==="buy"?"Buy":"Sell"),
         h("span",null,coins(r.qbq_qubits)+" QBQ"),h("span",null,r.state))):note("Request activity will appear here."));
   }
@@ -416,18 +439,20 @@ export function marketPanel(c, wallet, visible, onFx) {
     if(page==="Activity"){
       const history=snapshot.activity.filter(r=>filter==="All"||mine(r,owner));
       body.replaceChildren(block("Activity","history",group((paired?["All"]:["All","Mine"]).map(s=>button(s,{small:true,kind:s===filter?"btn-primary":"",on:()=>{filter=s;limit=20;paint();}}))),
-        search,list(history,"No matching records."),note("Public records remain available for 24 hours after expiry.")));
+        search,list(history,"No matching records."),note("The relay keeps public records for 24 hours after the original expiry, including cancelled requests.")));
       return;
     }
     const owned=snapshot.activity.filter(r=>mine(r,owner)&&r.expires>now()&&["matched","open"].includes(r.state));
     const yours=owned.length?block("Your requests · "+owned.length,"history",list(owned.slice(0,3),""),
       button("View all activity",{small:true,on:()=>{filter="Mine";show("Activity");}})):null;
     if(!body.contains(board))body.replaceChildren(board);
-    chart.update([...a,...b].map(r=>({side:r.side,amount:BigInt(r.qbq_qubits),sats:BigInt(r.btc_sats)})),[],snapshot.time);
+    chart.update([...a,...b].map(r=>({side:r.side,amount:BigInt(r.qbq_qubits),sats:BigInt(r.btc_sats)})),[],snapshot.time,snapshot.history);
     displayTicket();
     const activity=[...snapshot.activity].sort((a,b)=>b.updated-a.updated);
     historyRail.replaceChildren(...(yours?[yours]:[]),recent(activity));
+    const previous=[...bookRail.querySelectorAll(".public-rows")].map(el=>el.scrollTop);
     bookRail.replaceChildren(orderBook(a,b));
+    bookRail.querySelectorAll(".public-rows").forEach((el,i)=>{el.scrollTop=previous[i]||0;});
   }
   async function refresh(){
     if(fetching || !alive() || !visible() || document.hidden)return;
