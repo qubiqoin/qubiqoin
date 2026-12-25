@@ -709,3 +709,17 @@ a.qx-level:hover { background:var(--bg-inset) }
   .qx-wrap .market-stats { grid-template-columns:1.35fr 1.1fr 1.1fr 1.2fr 1.12fr .83fr }
   .qx-wrap .market-stats dd:first-of-type { font-size:clamp(16px,1.38vw,23px) }
 }
+
+
+/* Daily observations and open request proportions. */
+.qx-chart .qx-periods [hidden],.qx-chart .qx-demand[hidden] { display:none }
+.qx-chart .qx-unit { min-width:37px; border-left:1px solid var(--line); color:var(--accent-text) }
+.qx-chart .qx-demand { display:flex; align-items:center; gap:9px; font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap }
+.qx-chart .qx-weight { min-width:24px; flex:1 1 0; height:5px; appearance:none; border:0; overflow:hidden; border-radius:5px; background:var(--qx-sell) }
+.qx-chart .qx-weight::-webkit-progress-bar { background:var(--qx-sell) }
+.qx-chart .qx-weight::-webkit-progress-value { background:var(--qx-buy); border-right:2px solid var(--bg-card) }
+.qx-chart .qx-weight::-moz-progress-bar { background:var(--qx-buy) }
+.qx-chart .qx-info { font-variant-numeric:tabular-nums }
+.qx-until { color:var(--text-secondary); display:block; font-size:12px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+.qx-terminal .qx-until { margin-bottom:7px }
+.qx-terminal [data-levels] .qx-level { grid-template-columns:minmax(0,1fr) minmax(65px,.85fr) minmax(0,1.25fr) }

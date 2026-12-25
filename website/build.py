@@ -683,7 +683,8 @@ class Build:
             "description": html.escape(page["desc"], quote=True), "seo": seo.head(page, ctx), "preload": preload,
             "page_scripts": scripts, "site": site, "key": page["key"], "loader": self.loader,
             "page_styles": ('<link rel="stylesheet" href="/s/docs.css">' if page["doc"] or page["key"] == "docs"
-                            else '<link rel="stylesheet" href="/s/talks-room.css">' if page["key"] == "talks" else ""),
+                            else '<link rel="stylesheet" href="/s/talks-room.css">' if page["key"] == "talks"
+                            else '<link rel="stylesheet" href="/s/market-window.css">' if page["key"] == "home" and page["site"] == "com" else ""),
             "header": self.header(site, page), "prelaunch_band": prelaunch_band, "content": content,
             "footer": self.footer(site), "launch_state": "launched" if self.launched else "prelaunch",
         }.items():

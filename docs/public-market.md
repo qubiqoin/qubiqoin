@@ -13,10 +13,23 @@ You pay no network fee to publish, match or cancel a public request. The signatu
 
 1. In **Exchanger → Trade**, choose **Buy QBQ** or **Sell QBQ** and enter both totals. The Bitcoin amount is for the whole request.
 2. To copy a current rate once, choose **Use best ask** when buying or **Use best bid** when selling. The wallet excludes your own requests. Entering a QBQ quantity first scales the total down to a whole satoshi when buying or up when selling. Leaving the quantity empty copies both totals. A market update never reprices your draft.
-3. Select a lifetime of 1, 6, 12 or 24 hours. Choose **Review request**. Check the side, both totals and expiry, then confirm with the wallet password. **Sign and submit** publishes a signed public message.
+3. Select 1, 6, 12 or 24 hours, or 3, 7, 14 or 30 days. The default is 24 hours. Choose **Review request**. Check the side, both totals and expiry, then confirm with the wallet password. **Sign and submit** publishes a signed public message.
 4. To respond to an open request, use its **Buy** or **Sell** action in the order book. The wallet checks the original terms before showing the match review. Check the amounts before signing. **Activity** also provides details, proof verification and cancellation.
 
-The [public page](https://qubiqoin.com/exchange/) accepts the same **Trade** inputs. Choose **Copy draft for wallet** and paste the plain text into **Request ID, link or draft** in the Windows order book. Choose **Find** to import it on Windows 1.3.2 or newer. The page has no wallet identity and may include your own requests. Review every field again, especially if another program may have changed the clipboard. Importing a draft neither signs it nor submits it.
+The [public page](https://qubiqoin.com/exchange/) accepts the same **Trade** inputs. Choose **Copy draft for wallet** and paste the plain text into **Request ID, link or draft** in the Windows order book. Choose **Find** to import it on Windows 1.3.3 or newer. The clipboard keeps the original hour notation. For example, 30 days appears as `720h`. Version 1.3.2 accepts the four original choices through 24 hours. The page has no wallet identity and may include your own requests. Review every field again, especially if another program may have changed the clipboard. Importing a draft neither signs it nor submits it.
+
+## Duration, expiry and cancellation
+
+A request can remain open for at most **30 days** from the signed creation time. The unsigned draft shows an estimated UTC expiry. Review sets the absolute timestamp, so the final review takes priority. Signing later does not extend it. A match or cancellation repeats the original expiry and cannot renew the request. To change the terms, cancel the original and publish a new one.
+
+Existing requests retain their signed expiry. Earlier wallets may display a longer request but reject its proof. Both parties should update to 1.3.3 before matching or cancelling requests longer than one day. A closed request can still appear in activity until 24 hours after the original expiry. Others may archive it indefinitely.
+
+## Read the chart
+
+- **Depth** adds up open requests by rate on each side. The buy and sell percentages below the chart use current QBQ quantities. An unfunded request can change these percentages without any transfer.
+- **7D** and **30D** show the relay’s last observation of the best requested bid and ask on each UTC day. Today can change. Missing dates and missing sides remain gaps. The chart starts with the observations actually recorded by the relay.
+- Switch **sat** to **USD** to use the BTC/USD rate saved with each observation. A missing or stale historical rate leaves a gap in the USD view. Hover or focus the chart and use the left and right arrow keys to inspect values.
+- The order book filters **All**, **Buy** and **Sell** refer to the maker’s side. The action on a row shows your opposite side and approximate time remaining. Use the exact timestamp on the review screen.
 
 ## Read a dollar price
 
@@ -85,12 +98,12 @@ In Windows, open a request in **Activity** and choose **Verify signatures**, or 
 
 | Read-only endpoint | Information |
 | --- | --- |
-| [GET /v1/market](https://api.qubiqoin.com/v1/market) | Mainnet, QBQ/BTC, version, timestamp, requests, activity, funded orders, trades, settlement status and verified price |
+| [GET /v1/market](https://api.qubiqoin.com/v1/market) | Mainnet, QBQ/BTC, version, timestamp, requests, activity, funded orders, trades, settlement status, optional daily observations, BTC/USD estimate and verified price |
 | `GET /v1/market/{request_id}` | Signed publication and any recorded match or cancellation |
 
 The [wallet signing module](../crates/qubiqoin-wallet-core/src/market.rs) derives a dedicated identity from the wallet's recovery material and signs a domain-separated digest with ML-DSA-87 and SLH-DSA-SHAKE-256s. Publication links public amounts, timestamps, keys and signatures to a persistent market ID. Anyone can archive them. The relay can observe IP addresses. No balances, payment keys, private messages or address fields are required. Never paste recovery words into a website.
 
-The feed refreshes roughly every 15 seconds while visible. The relay accepts new requests with a lifetime of 10 minutes to 24 hours. Signed actions have a 90-second clock tolerance. A wallet can participate in up to eight active requests and publish up to 32 per day. The relay serves up to 1,024 records and removes each from public results 24 hours after expiry. Local disk cleanup can occur later. A network error is distinct from an empty feed.
+The feed refreshes roughly every 15 seconds while visible. The relay accepts signed lifetimes from 600 to 2,592,000 seconds, inclusive. The wallet offers a shorter list of presets. Signed actions have a 90-second clock tolerance. A wallet can participate in up to eight active requests and publish up to 32 per day. A maker with 64 publications still retained by the relay must wait for a record to age out before publishing another. Cancelling or matching a request does not remove it from this retained count. These limits do not shorten existing requests. The relay serves up to 1,024 records and removes each from public results 24 hours after expiry. Local disk cleanup can occur later. A network error is distinct from an empty feed.
 
 ## Price and contracts
 

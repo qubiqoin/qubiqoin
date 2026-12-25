@@ -230,13 +230,17 @@
             </div>
             <form id="marketPublish" class="mx-box" hidden autocomplete="off">
               <h2>Publish a request</h2>
-              <p>Share an exact amount and price for up to 24 hours. This request has no proof of funds.</p>
+              <p>List exact QBQ and BTC amounts for up to 30 days. This public request does not lock either asset.</p>
               <div class="mx-side" role="group" aria-label="Request side">
                 <button type="button" data-offer="buy">Buy QBQ</button>
                 <button type="button" data-offer="sell" aria-pressed="true">Sell QBQ</button>
               </div>
               <label>QBQ amount<input required id="marketQbq" inputmode="decimal" maxlength="17" placeholder="Minimum 0.001"></label>
               <label>Total BTC<input required id="marketBtc" inputmode="decimal" maxlength="17" placeholder="Minimum 0.00002000"></label>
+              <label class="mx-expiry">Expires in
+                <select id="marketDuration" required aria-describedby="marketExpiryHint"></select>
+              </label>
+              <p id="marketExpiryHint" class="mx-note">The price stays fixed until expiry. Cancel an open request in My activity.</p>
               <p id="marketRate" class="mx-note">Enter both amounts to see the rate.</p>
               <button class="primary">Review request</button>
             </form>

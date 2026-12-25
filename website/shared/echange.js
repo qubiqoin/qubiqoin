@@ -48,11 +48,12 @@ function parseFeed(data) {
           (r.state === "open" && taker !== null) || (r.state === "matched" && taker === null) ||
           !states.includes(r.state) || !validTime(r.created) || !validTime(r.expires) ||
           !validTime(r.updated) || r.expires <= r.created || r.updated + STALE < r.created) throw Error("offer");
+      if (kind === "Request" && (r.expires-r.created < 600 || r.expires-r.created > 30*86400)) throw Error("lifetime");
       return { ...row, side: r.side, created: r.created, updated: r.updated, expires: r.expires, state: r.state };
     });
   }
   const feed = {
-    time: data.time, price, fx:readFx(data.fx),
+    time: data.time, price, fx:readFx(data.fx), history:data.history,
     requests: read(data.requests, "Request"), book: read(data.orders, "Order"),
     fills: read(data.trades, "Fill"), activity: read(data.activity, "Request")
   };
@@ -122,6 +123,7 @@ function updateDraft(edited = false) {
     set("draft-text", "");
     set("draft-status", draftHelp);
   }
+  set("draft-until", "If reviewed now · " + new Date((now()+Number(ttl.value)*3600)*1000).toISOString().slice(0,16).replace("T"," ") + " UTC");
   $("draft-copy").disabled = !data;
   $("draft-best").disabled = !best;
   $("draft-best").title = best ? "Copy " + quote(best,true) + " sat / QBQ once" : "No opposite requests available";
@@ -343,7 +345,7 @@ function renderRequests(rows) {
     const shown = (pages.requests+1) * PAGE;
     const links = group.slice(0,shown).map(r => html`<a href="#${r.id}" class="qx-level market-${side}" title="${shortHash(r.id)} · ${fmtQBQ(r.amount)} QBQ for ${fmtBTC(r.sats)} BTC">
       <b>${fx() ? estimate(r.sats, r.amount) : quote(r)}</b><span>${fmtQBQ(r.amount)}</span><span>${fmtBTC(r.sats)}</span>
-      <small>${fx() ? quote(r)+" sat" : "sat / QBQ"}</small><em>${side === "buy" ? "Sell" : "Buy"}</em><small>${fx() ? "≈ "+estimate(r.sats) : "Details ›"}</small>
+      <small>${fx() ? quote(r)+" sat" : "sat / QBQ"}</small><em title="${utc(r.expires)}">${side === "buy" ? "Sell" : "Buy"} · ${countdown(r.expires).split(" ")[0]}</em><small>${fx() ? "≈ "+estimate(r.sats) : "Details ›"}</small>
       <span class="sr-only">${capital(side)} request ${shortHash(r.id)}</span>
     </a>`);
     return html`<div class="qx-side">
@@ -514,7 +516,7 @@ function render() {
   const book = snapshot.book.map(current).filter(open).sort(compare);
   const fills = [...snapshot.fills].sort((a, b) => b.at - a.at);
   $("market-chart").hidden = false;
-  chart.update(requests, fills, at);
+  chart.update(requests, fills, snapshot.time, snapshot.history);
   records = new Map([...requests, ...activity, ...book, ...fills].map(r => [r.id, r]));
   const { price } = snapshot;
   const spot = fx(), ranked = [...requests].sort(compare);

@@ -37,7 +37,7 @@ Windows estimates block position locally from the queue reported by your node. A
 
 ## Share a useful support report
 
-For a map problem, try “Windows, QCoin 1.3.2, Network map. The country list is empty but the block height is increasing.” That gives someone enough information to start checking the observer and its country data. There is no reason to include a payment address, pairing code, wallet file or screenshot of your console.
+For a map problem, try “Windows, QCoin 1.3.3, Network map. The country list is empty but the block height is increasing.” That gives someone enough information to start checking the observer and its country data. There is no reason to include a payment address, pairing code, wallet file or screenshot of your console.
 
 Before attaching an image, check its edges for account names, notifications and other tabs. Remove QR codes as well as address text. A readable QR code can expose the same information as the text you covered.
 

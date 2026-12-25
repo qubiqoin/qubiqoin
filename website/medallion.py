@@ -65,7 +65,7 @@ def draw(paths):
   </defs>
   <ellipse cx="336" cy="244" rx="371" ry="289" fill="url(#qc-aura)"/>
   <g class="qc-stars" fill="#ff5a6b">{dust}</g>
-  <g class="qc-filaments" stroke="url(#qc-ripple)" stroke-width=".75" fill="none" opacity=".22">{waves}</g>
+  <g class="qc-filaments" stroke="url(#qc-ripple)" stroke-width=".75" fill="none" opacity=".14">{waves}</g>
   <g transform="translate(336 229) rotate(-26)">
     <g class="qc-plane" stroke="#ff364b" fill="none">
       <ellipse rx="326" ry="101" opacity=".74"/>
@@ -73,8 +73,25 @@ def draw(paths):
       <ellipse rx="296" ry="204" opacity=".24"/>
       <ellipse rx="345" ry="131" opacity=".32"/>
     </g>
+    <defs>
+      <radialGradient id="qc-depth" cx=".41" cy=".35" r=".67">
+        <stop stop-color="#ff1642" stop-opacity=".01"/>
+        <stop offset=".71" stop-color="#ff1233" stop-opacity=".09"/>
+        <stop offset=".94" stop-color="#fd072d" stop-opacity=".27"/>
+        <stop offset="1" stop-color="#fc6c78" stop-opacity=".54"/>
+      </radialGradient>
+    </defs>
+    <g class="qc-shell">
+      <circle r="210" fill="url(#qc-depth)" stroke="#ff4159" stroke-opacity=".58"/>
+      <circle r="216" fill="none" stroke="#ff4159" stroke-opacity=".64" stroke-dasharray="1 8" stroke-width="3"/>
+      <g class="qc-mesh" fill="none" stroke="#ff4056">
+        <path stroke-opacity=".24" stroke-width=".67"/>
+        <path stroke-opacity=".58" stroke-width=".85"/>
+      </g>
+      <g class="qc-pins" fill="url(#qc-flare)"></g>
+    </g>
     <g class="qc-behind"></g>
-    <g class="qc-body">
+    <g class="qc-body" transform="scale(.82)">
     <g class="qc-projection" transform="scale(1 .88)">
       <g class="qc-side">
       <circle cy="21" r="173" fill="url(#qc-rim)" stroke="#ed1533" stroke-width="2"/>
@@ -94,6 +111,7 @@ def draw(paths):
     </g>
     </g>
     <g class="qc-front">
+      <path d="M-296 0A296 204 0 0 0 296 0" stroke="url(#qc-light)" stroke-width="1.1" fill="none"/>
       <path d="M-326 0A326 101 0 0 0 326 0" stroke="url(#qc-light)" stroke-width="1.65" fill="none"/>
       <path d="M-345 0A345 131 0 0 0 345 0" stroke="url(#qc-light)" opacity=".52" fill="none"/>
       <g fill="#fff"><circle cx="-231" cy="71" r="3.8"/><circle cx="283" cy="50" r="2.8"/></g>

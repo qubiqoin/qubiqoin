@@ -1,6 +1,6 @@
 # Windows and Android wallet handbook
 
-Windows and Android sign QBQ payments on your device. Read the [QCoin 1.3.2 release notes]({{repo}}/releases/tag/v1.3.2). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
+Windows and Android sign QBQ payments on your device. Read the [QCoin 1.3.3 release notes]({{repo}}/releases/tag/v1.3.3). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
 
 ## Install and back up
 
@@ -130,7 +130,11 @@ Choose **Bitcoin wallet** to review a payment. The built-in account uses up to e
 
 Read the [public QBQ/BTC market]({{com}}/exchange/) without connecting a wallet. Sell requests come from makers offering QBQ. The **Buy** action opens your response. A **Sell** action answers a buy request. Select a request to see its amounts, public IDs, status and expiry. Copy the full request ID and check the same details in **Exchanger** on desktop or Chrome. Use your wallet to publish, match or cancel a request.
 
-To publish on Windows, open **Trade**, select your side, set the totals and expiry, then choose **Review request**. To copy a rate once, use **Use best ask** or **Use best bid**. The market refreshes without changing either amount. If you prepared a request on the site, choose **Copy draft for wallet**, paste the text into the Windows order book search and choose **Find**. Importing leaves the draft unsigned. Review every field before **Sign and submit**.
+To publish on Windows, open **Trade**, select your side, set the totals and choose 1, 6, 12 or 24 hours, or 3, 7, 14 or 30 days. Then choose **Review request**. To copy a rate once, use **Use best ask** or **Use best bid**. The market refreshes without changing either amount. If you prepared a request on the site, choose **Copy draft for wallet**, paste the text into the Windows order book search and choose **Find**. Importing leaves the draft unsigned. Review every field before **Sign and submit**.
+
+**Depth** shows current signed interest. **7D** and **30D** compare the last observed best bid and ask on each UTC day. Missing observations leave gaps. Switch to **USD** to see the stored conversion at each point. The bar below the chart shows each side’s share of current QBQ requests.
+
+Upgrade to 1.3.3 before signing, matching or cancelling a request longer than 24 hours. The review shows the exact expiry. Existing requests keep their original deadline. The relay can show cancelled requests until 24 hours after their original expiry. Each maker can have up to 64 retained publications. Cancellation does not immediately release a publication slot.
 
 The BTC/USD estimate appears automatically. It uses at least two recent quotes from the relay. Dollar conversions disappear when the estimate expires. The [reference price rules]({{doc:echange-price}}) explain how the two prices differ.
 
@@ -157,7 +161,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QCoin 1.3.2 announcement]({{com}}/news/#release-132) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QCoin 1.3.3 announcement]({{com}}/news/#release-133) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 

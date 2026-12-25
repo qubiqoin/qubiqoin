@@ -67,12 +67,17 @@
           <div class="qx-draft-line">
             <label for="draft-expiry">Expires in</label>
             <select id="draft-expiry">
-              <option value="24">24 hours</option>
-              <option value="12">12 hours</option>
-              <option value="6">6 hours</option>
               <option value="1">1 hour</option>
+              <option value="6">6 hours</option>
+              <option value="12">12 hours</option>
+              <option value="24" selected>24 hours</option>
+              <option value="72">3 days</option>
+              <option value="168">7 days</option>
+              <option value="336">14 days</option>
+              <option value="720">30 days</option>
             </select>
           </div>
+          <small class="qx-until" id="draft-until"></small>
           <button class="btn btn-primary" type="button" id="draft-copy" disabled>{{ic:copy}}Copy draft for wallet</button>
           <p id="draft-status" role="status">Paste into Exchanger’s search box on Windows and choose Find. Review and sign in your wallet.</p>
           <code id="draft-text" hidden></code>
@@ -150,7 +155,7 @@
     <section class="market-wallet glass" aria-labelledby="wallet-actions">
       <div>
         <h2 id="wallet-actions">Continue in your wallet</h2>
-        <p>To publish a new request, use <b>Trade</b> to set the side, totals and lifetime. Copy the draft and paste it into the order book search on Windows 1.3.2 or newer. Choose <b>Find</b>, then check both amounts and the expiry. Only your wallet can sign and publish.</p>
+        <p>To publish a new request, use <b>Trade</b> to set the side, totals and lifetime. Copy the draft and paste it into the order book search on Windows 1.3.3 or newer. Drafts of up to 24 hours also work in 1.3.2. Choose <b>Find</b>, then check both amounts and the expiry. Only your wallet can sign and publish.</p>
         <p>To match an existing request, open a row and copy its ID. In <b>Exchanger</b> on desktop or Chrome, check the full ID, side, amounts and expiry before signing a request, matching or cancelling. Public IDs can link your activity.</p>
         <p>This site cannot sign, accept deposits or issue refunds. Never share recovery words or pay someone to unlock a request.</p>
       </div>
@@ -175,11 +180,13 @@
 
   <section class="market-help" aria-labelledby="pricing">
     <h2 id="pricing">How the market figures work</h2>
-    <p><b>Chart.</b> Depth shows the cumulative QBQ requested at each quoted rate. The time tabs use reported fills to draw opening, high, low and closing prices in satoshis per QBQ, with QBQ volume below. Empty intervals stay blank.</p>
+    <p><b>Home page.</b> On the <a href="/#prices">market chart</a>, QBQ/BTC tracks the last observed lowest ask and highest bid of each UTC day. The separate BTC/USD chart averages completed daily closes from Kraken and Bitstamp if the higher close is within 2% of the lower one. Today uses the live USD reference. Missing observations leave gaps.</p>
+    <p><b>Chart.</b> Depth shows the cumulative QBQ requested at each quoted rate. <b>7D</b> and <b>30D</b> show the best open bid and ask at the last observation on each UTC day. The USD view uses only rates recorded with each sample. Gaps mean data was unavailable. The bar shows each side’s share of current QBQ requests. Candle intervals appear only when the feed has fills.</p>
     <div class="grid cols-2">
       <p><b>Verified price.</b> The board displays the feed’s estimate only when one is available. A missing price is unknown. A request, a match or a refund cannot establish a trade price. <a href="{{org}}/docs/wallets/echange-price/">Read the pricing rules</a>.</p>
       <p><b>Bitcoin / USD.</b> The public relay uses two or three prices from Bitstamp, Gemini and Kraken. The contributing prices must agree within 2% and be less than two minutes old. A dollar estimate never sets the terms of a request. If a quote expires, amounts remain available in QBQ and BTC.</p>
       <p><b>Use best ask or bid.</b> This copies an unfunded request’s rate once. Leaving Total QBQ empty copies its quantity too. The calculator rounds the BTC total down when buying and up when selling, to a whole satoshi. You can change the totals before copying. Your draft stays in the browser until you copy it.</p>
+      <p><b>Expiry.</b> The 24-hour default can be changed to any available preset through 30 days. The draft shows an estimated UTC deadline. The wallet sets the exact expiry at review. Matching cannot extend it. To change a signed request, cancel it and publish a new one.</p>
       <p><b>Market data.</b> The public feed refreshes every 15 seconds while visible. It can be delayed or incomplete. The site never queries your balance. Choose a row for exact amounts and UTC dates. The ≈ symbol marks an approximate price.</p>
       <p><b>Quick Swap.</b> An exact single request comes first. Otherwise, the preview combines up to three whole requests to leave the smallest remainder. Ties favor the lowest price to buy or the highest price to sell. Any larger alternative appears separately. Your own public requests can appear here.</p>
       <p><b>Funded availability.</b> This total covers all open funded orders on the opposite side. The spread is the lowest funded ask minus the highest funded bid. Both prices must exist. Signed interest contributes to neither figure. Mainnet settlement is disabled.</p>

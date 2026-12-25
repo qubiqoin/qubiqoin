@@ -46,3 +46,12 @@ test("buyer rounds down, seller rounds up and USD budgets never round up", () =>
   assert.equal(usdSats("0.00000001",quote),null);
   assert.equal(usdMax(2100000000000000n,quote),"");
 });
+
+test("new day presets round-trip as hours and the legacy clipboard format still parses", () => {
+  for (const hours of ["1","6","12","24","72","168","336","720"]) {
+    assert.equal(unsignedDraft("buy","25","0.00015",hours).text, "QBQ/BTC buy 25 QBQ for 0.00015 BTC "+hours+"h");
+  }
+  for (const invalid of ["0","30","720.0","12d","0720","721","744","1e3",720]) {
+    assert.equal(unsignedDraft("buy","25","0.00015",invalid), null);
+  }
+});

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { action, allowed, book, decimal, fresh, link, lookupId, marketSnapshot, mine, now, parseUnits } from "./market.mjs";
+import { action, allowed, book, decimal, fresh, link, lookupId, marketSnapshot, mine, now, parseUnits, REQUEST_HOURS, requestLifetime, suggest } from "./market.mjs";
 
 const at = now(), maker = "a".repeat(64), taker = "b".repeat(64);
 const row = { id:"1".repeat(64), maker, side:"sell", qbq_qubits:100_000_000, btc_sats:2000, state:"open",
@@ -58,4 +58,38 @@ test("only the maker or matched taker can cancel and the full terms are retained
   const request = action("match", row);
   for (const key of ["side","id","qbq_qubits","btc_sats","expires"]) assert.equal(request[key], row[key]);
   assert.match(request.nonce, /^[a-f0-9]{32}$/);
+});
+
+test("every expiry preset maps to seconds, with no implicit numeric conversions", () => {
+  assert.deepEqual(REQUEST_HOURS, [1, 6, 12, 24, 72, 168, 336, 720]);
+  for (const hours of REQUEST_HOURS) {
+    assert.equal(requestLifetime(hours), hours * 3600);
+    assert.equal(requestLifetime(String(hours)), hours * 3600);
+  }
+  for (const value of [null, true, [], {}, Infinity, 0, 721, "01", "1e0", " 24", "720.0", "721"])
+    assert.equal(requestLifetime(value), null);
+});
+
+test("request lifetime bounds match the signed wire protocol", () => {
+  for (const lifetime of [600, 86400, 30 * 86400, 599, 30 * 86400 + 1, 3600.1, NaN]) {
+    const draft = {...row, expires:at + lifetime};
+    const data = {...feed, requests:[draft], activity:[draft]};
+    const ok = [600, 86400, 30 * 86400].includes(lifetime);
+    assert.equal(allowed("publish", draft, maker, at), ok);
+    assert.equal(allowed("match", draft, taker, at), ok);
+    if (ok) assert.deepEqual(marketSnapshot(data).all.get(draft.id), draft);
+    else assert.throws(() => marketSnapshot(data));
+  }
+  assert.ok(!allowed("publish", {...row, expires:String(row.expires)}, maker, at));
+  assert.ok(!allowed("match", {...row, created:at + 91}, taker, at));
+});
+
+test("long requests expire on the exact second and cannot be extended by a match", () => {
+  const draft = {...row, expires:at + 30 * 86400};
+  assert.equal(action("match", draft).expires, draft.expires);
+  assert.equal(action("cancel", draft).expires, draft.expires);
+  assert.equal(allowed("match", draft, taker, draft.expires - 1), true);
+  assert.equal(allowed("match", draft, taker, draft.expires), false);
+  assert.equal(allowed("cancel", draft, maker, draft.expires), false);
+  assert.equal(suggest([draft], taker, "buy", "QBQ", row.qbq_qubits, draft.expires).available, 0);
 });

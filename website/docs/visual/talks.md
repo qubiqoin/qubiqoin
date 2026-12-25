@@ -22,7 +22,7 @@ trustworthy. Confirm the address, amount and network on your own device.
 3. Select **Create account**. Check the username shown at the top of the chat. If you already have a Talks account, select **Sign in** and use your existing credentials.
 4. Type a public message and choose **Post** or press **Enter**. Use **Shift + Enter** to start a new line. Messages can contain up to 1,000 characters. The service blocks links.
 
-For a support question, include the software version, operating system and the name of the screen. For example, “On Windows with QCoin 1.3.2, where can I check the expiry height of a Q-ID?” Leave out passwords, balances, recovery words and codes. Use [private security reporting]({{doc:sec-report}}) for suspected vulnerabilities.
+For a support question, include the software version, operating system and the name of the screen. For example, “On Windows with QCoin 1.3.3, where can I check the expiry height of a Q-ID?” Leave out passwords, balances, recovery words and codes. Use [private security reporting]({{doc:sec-report}}) for suspected vulnerabilities.
 
 ## Read earlier messages and reply
 

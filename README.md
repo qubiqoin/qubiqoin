@@ -7,8 +7,8 @@
 
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="docs/releases/1.3.2.md"><img alt="Android 1.3.2" src="https://img.shields.io/badge/Android-1.3.2-bb0628?style=flat-square"></a>
-  <a href="docs/releases/1.3.2.md"><img alt="Wallet 1.3.2" src="https://img.shields.io/badge/wallet-1.3.2-bb0628?style=flat-square"></a>
+  <a href="docs/releases/1.3.3.md"><img alt="Android 1.3.3" src="https://img.shields.io/badge/Android-1.3.3-bb0628?style=flat-square"></a>
+  <a href="docs/releases/1.3.3.md"><img alt="Wallet 1.3.3" src="https://img.shields.io/badge/wallet-1.3.3-bb0628?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-bb0628?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-18181b?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -23,7 +23,7 @@
 
 ![QCoin on Windows in dark mode with an isolated Devnet balance and recent activity](docs/images/wallet-overview.png)
 
-> **[QCoin 1.3.2](docs/releases/1.3.2.md)** uses the same QBQ network, addresses and wallet backups. No conversion is needed. Wallet examples use disposable accounts and test balances. Never pay an address or QR code from these images.
+> **[QCoin 1.3.3](docs/releases/1.3.3.md)** uses the same QBQ network, addresses and wallet backups. No conversion is needed. Wallet examples use disposable accounts and test balances. Never pay an address or QR code from these images.
 
 ## What a QCoin payment verifies
 
@@ -42,7 +42,7 @@
 | Platform | Start here | What runs locally |
 | --- | --- | --- |
 | Windows | [Install and back up](docs/wallet-guide.md) · [Verify updates](https://qubiqoin.org/download/) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
-| Android | [Install and verify](integrations/android/README.md) · [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.2/QUBIQOIN-1.3.2-android.apk) | QBQ light wallet, multiple wallets, biometric approval and payment requests |
+| Android | [Install and verify](integrations/android/README.md) · [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.3/QUBIQOIN-1.3.3-android.apk) | QBQ light wallet, multiple wallets, biometric approval and payment requests |
 | Chrome | [Installation and permissions](integrations/chrome/README.md) · [Extension](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing and market requests |
 
 The header shows network hash rate and spendable QBQ across pages. Use the visibility control to hide balances. Choose light or dark from the top bar.
@@ -70,6 +70,14 @@ Economy and Standard depend on participating relays and miners. A higher fee can
 [Check the calculation](docs/q-express.md) · [Rate selector](docs/images/chrome-fees.png) · [Exact fee](docs/images/chrome-economy.png) · [Live node policy](https://api.qubiqoin.com/v1/fee)
 
 ## Exchanger
+
+[View the 30-day market history](https://qubiqoin.com/#prices) · [Compare active requests](https://qubiqoin.com/exchange/)
+
+Choose **1 hour to 30 days** when publishing. Review the exact UTC expiry in the wallet. The 7D and 30D views separate daily asks and bids from reported trades. BTC/USD has its own chart. Gaps mean there was no usable observation for that date.
+
+| Windows · 30-day request | Website · 30-day history |
+| --- | --- |
+| ![Windows monthly bid and ask view with sample amounts](docs/images/wallet-exchanger-month.png) | ![Public Exchanger monthly chart with sample offers](docs/images/web-exchanger-month.png) |
 
 On Windows, choose **Trade** to publish a signed request or **Quick Swap** to compare up to three matches. Dollar estimates appear automatically when the public feed has a fresh BTC/USD quote. Bitcoin balance checks require permission to share your address with the provider. On the [public board](https://qubiqoin.com/exchange/), compare prices or copy an unsigned Trade draft into the Windows wallet for review. The desktop wallet and Chrome can publish, match and cancel signed requests. A request reserves no funds and cannot set a verified price. A match records interest only.
 
@@ -425,7 +433,7 @@ object format; a recent Git is required to clone it.
 - [Swap contracts, verification and refunds](docs/spec/echange-protocol.md) · [Reference price specification](docs/spec/echange-price.md)
 - [Talks installation and moderation](deploy/talks/README.md) · [Chrome build and privacy](integrations/chrome/README.md)
 
-The [Chrome 1.3.2 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.2/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
+The [Chrome 1.3.3 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.3/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
 
 | Topic | Document |
 |---|---|

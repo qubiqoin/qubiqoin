@@ -2,7 +2,7 @@
 
 For Windows, Linux and Hive OS packages you download yourself, check the release key, the manifest and the file in that order. The Windows updater performs these checks automatically.
 
-For the [standalone Android APK]({{org}}/download/#android), follow the [Android verification guide]({{repo}}/tree/v1.3.2/integrations/android#verify-and-upgrade). Compare the APK’s SHA-256 checksum and verify the signing certificate before installing. The desktop manifest cannot authenticate the APK.
+For the [standalone Android APK]({{org}}/download/#android), follow the [Android verification guide]({{repo}}/tree/v1.3.3/integrations/android#verify-and-upgrade). Compare the APK’s SHA-256 checksum and verify the signing certificate before installing. The desktop manifest cannot authenticate the APK.
 
 For [Chrome]({{org}}/chrome/), compare the SHA-256 hash of the downloaded ZIP with the published value before extraction. The desktop manifest excludes the extension. Chrome updates require a new verified ZIP.
 

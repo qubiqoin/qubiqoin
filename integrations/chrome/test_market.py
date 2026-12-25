@@ -29,6 +29,8 @@ class Relay:
         self.posts, self.errors = [], []
         self.lose, self.corrupt, self.stale = True, False, False
         self.fx_age = 0
+        self.near_expiry = None
+        self.future = False
 
     def api(self, path="market", payload=None):
         assert re.fullmatch(r"market(?:/[0-9a-f]{64})?", path)
@@ -71,6 +73,12 @@ class Relay:
             if path == "market":
                 obj["fx"] = {"version": 1, "pair": "BTC/USD", "at": int(time.time()) - self.fx_age,
                              "cents": 8_000_000, "sources": ["kraken", "bitstamp"]}
+            if self.near_expiry and path == "market":
+                for row in obj["requests"] + obj["activity"]:
+                    # Simulate the final seconds of a valid listing for the UI only.
+                    row.update(created=self.near_expiry - 600, expires=self.near_expiry)
+            if self.future and path == "market":
+                obj["time"] += 86400
             if self.stale and path == "market":
                 obj["time"] -= 150
             return route.fulfill(json=obj)
@@ -136,9 +144,14 @@ def exercise(browser, work, relay):
     a.click("#quickResults .primary")
     expect(a.locator("#marketQbq")).to_have_value("1.00000001")
     expect(a.locator("[data-offer=sell]")).to_have_attribute("aria-pressed", "true")
+    expect(a.locator("#marketDuration")).to_have_value("24")
+    expect(a.locator("#marketDuration option")).to_have_count(8)
+    a.select_option("#marketDuration", "720")
     a.fill("#marketBtc", "0.0001")
     a.click("#marketPublish .primary")
     expect(a.locator("#marketReview")).to_contain_text("1.00000001 QBQ")
+    expect(a.locator("#marketReview")).to_contain_text("30 days")
+    deadline = a.locator("#marketReview .mx-expiry-line").inner_text()
     assert fits(a)
     sign(a, first + "wrong")
     assert not relay.posts
@@ -151,6 +164,9 @@ def exercise(browser, work, relay):
     assert len(relay.posts) == 2 and relay.posts[0] == relay.posts[1]
     row = relay.api()["requests"][0]
     assert row["qbq_qubits"] == 100000001 and row["btc_sats"] == 10000
+    assert 30 * 86400 - 120 <= row["expires"] - row["created"] <= 30 * 86400
+    assert deadline == time.strftime("Expires %Y-%m-%d %H:%M:%S UTC", time.gmtime(row["expires"]))
+    assert json.loads(relay.posts[0])["action"]["expires"] == row["expires"]
     a.click("#marketMine .mx-item")
     expect(a.locator("#marketReview a")).to_have_attribute("href", "https://qubiqoin.com/exchange/#" + row["id"])
     expect(a.locator("#marketProceed")).to_have_text("Review cancellation")
@@ -210,6 +226,8 @@ def exercise(browser, work, relay):
     sign(b, second)
     expect(b.locator("#marketNotice")).to_contain_text("Request cancelled")
     assert len(relay.posts) == 4
+    for publication in relay.posts:
+        assert json.loads(publication)["action"]["expires"] == row["expires"]
     assert not any(secret in body for body in relay.posts for secret in (first, second))
     # Updating an older encrypted profile derives only the missing public ID.
     original = a.evaluate("chrome.storage.local.get('vault')")
@@ -230,14 +248,19 @@ def exercise(browser, work, relay):
     expect(a.locator("#marketReview")).to_contain_text("cancelled")
     expect(a.locator("#marketProceed")).to_have_count(0)
     # Two separate signed buy requests produce an exact suggestion on the sell side.
-    for quantity in ("1", "2"):
+    for quantity, duration in (("1", "1"), ("2", "336")):
         b.click("[data-market=publish]")
         b.click("[data-offer=buy]")
+        expect(b.locator("#marketDuration")).to_have_value("24")
+        b.select_option("#marketDuration", duration)
         b.fill("#marketQbq", quantity)
         b.fill("#marketBtc", "0.0001")
         b.click("#marketPublish .primary")
         sign(b, second)
         expect(b.locator("#marketNotice")).to_contain_text("Request published")
+        published = json.loads(relay.posts[-1])["action"]
+        seconds = int(duration) * 3600
+        assert seconds - 120 <= published["expires"] - published["created"] <= seconds
     assert len(relay.posts) == 6
     a.click("[data-market=book]")
     a.click("[data-side=sell]")
@@ -255,6 +278,20 @@ def exercise(browser, work, relay):
     a.locator("#quickResults .mx-match button").first.click()
     expect(a.locator("#marketReview")).to_contain_text("1.00000000 QBQ")
     assert len(relay.posts) == 6
+    # A malformed response must not poison the clock for the next valid feed.
+    relay.future = True
+    a.click("[data-market=book]")
+    a.click("#marketRefresh")
+    expect(a.locator("#marketStatus")).to_contain_text("Stale")
+    expect(a.locator("#marketRequests .mx-item")).to_have_count(0)
+    relay.future = False
+    relay.near_expiry = int(time.time()) + 3
+    a.click("[data-market=book]")
+    a.click("#marketRefresh")
+    expect(a.locator("#marketRequests .mx-deadline.soon")).to_have_count(2)
+    expect(a.locator("#quickAvailable")).to_have_text("0 QBQ")
+    expect(a.locator("#quickResults .mx-match")).to_have_count(0)
+    relay.near_expiry = None
     relay.stale = True
     a.click("[data-market=publish]")
     a.click("#marketRefresh")
@@ -264,6 +301,8 @@ def exercise(browser, work, relay):
     expect(a.locator("#quickFunded")).to_have_text("—")
     expect(a.locator("#quickAvailable")).to_have_text("—")
     expect(a.locator("#quickResults")).to_be_empty()
+    expect(a.locator("#marketRequests .mx-item")).to_have_count(0)
+    expect(a.locator("#marketFx")).to_be_hidden()
     assert fits(a) and fits(b)
     assert not relay.errors, relay.errors
     b.context.close()

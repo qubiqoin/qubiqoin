@@ -31,6 +31,33 @@ signed terms. A request may show a dollar value even when there is no
 verified QBQ price. A misleading or unavailable relay can affect the
 display, so review both exact asset amounts independently.
 
+## Indicative bid and ask history
+
+The optional `history` array in `GET /v1/market` covers at most 30 UTC
+days including today, in ascending order. Each row stores the UTC midnight
+`day` and observation time `at` in Unix seconds. The nullable `bid` and
+`ask` objects contain exact `qbq_qubits` and `btc_sats` totals from the
+highest open buy request and lowest open sell request respectively.
+The latest observation for a given day replaces the previous one. A daily
+observation can outlive the underlying request and cannot be matched.
+
+The 7D and 30D chart periods include today and six or 29 preceding calendar
+days. Lines connect only adjacent observed dates. Dollar charts use only
+the sampled `fx_cents` and `fx_at` if that quote was current at `at`.
+They never substitute a later price. The proportion bar reports each
+side’s share of the current total open QBQ quantity. The displayed buy
+share is rounded to a tenth of a percent, with the sell share as its
+complement. An empty book has no ratio. Neither history nor the
+proportions enter the verified price calculation below.
+
+## Signed request lifetime
+
+For a version 1 publication, `600 ≤ expires − created ≤ 2,592,000` in
+Unix seconds. All times are signed. Matches and cancellations repeat
+the maker’s exact expiry and both amounts. A 90-second clock tolerance
+on action creation does not extend expiry. Existing one-day requests
+remain unchanged. No contract or payment rule depends on this interval.
+
 ## Evidence
 
 The caller of `referencePrice(trades, offers, nowSeconds)` must first verify

@@ -1,10 +1,12 @@
 import {
   action, allowed, book, decimal, fresh, idOK, link, lookupId, marketSnapshot,
-  mine, now, open, parseUnits, rate, sameRow, suggest,
+  mine, now, open, parseUnits, rate, sameRow, suggest, REQUEST_HOURS, requestLifetime,
 } from "./market.mjs";
 import { readFx, usd, unitUsd } from "./market-math.mjs";
 
 const stamp = seconds => new Date(seconds * 1000).toLocaleString();
+const deadline = seconds => new Date(seconds * 1000).toISOString().slice(0, 19).replace("T"," ") + " UTC";
+const durationLabel = hours => hours > 24 ? (hours / 24) + " days" : hours + (hours === 1 ? " hour" : " hours");
 const short = id => id.slice(0, 9) + "…" + id.slice(-7);
 const label = side => side === "buy" ? "Buy QBQ" : "Sell QBQ";
 const opposite = side => side === "buy" ? "sell" : "buy";
@@ -13,16 +15,33 @@ const titles = { publish:"Publish request", match:"Match request", cancel:"Cance
 
 export function exchange({ $, el, api, announce, local, go }) {
   const storage = chrome.storage.local;
+  const duration = $("marketDuration");
+  for (const h of REQUEST_HOURS) {
+    const option = el("option", durationLabel(h));
+    option.value = String(h);
+    option.defaultSelected = h === 24;
+    duration.append(option);
+  }
   let active = false, current = "book", side = "buy", offer = "sell";
   let snapshot = null, failed = false, refreshing = null, timer, epoch = 0, busy = false;
   let detail = null, pendingRecord = null, secretTimer;
-  let unit = "QBQ", quoteExpiry;
+  let unit = "QBQ", expiryTimer;
   const entered = { QBQ:"", BTC:"" };
   const pages = {};
   const account = () => local.marketAccount();
   const identity = () => account()?.id;
   const visible = () => active && !document.hidden;
   const ready = () => !failed && fresh(snapshot);
+  const marketTime = () => Math.max(now(), snapshot?.time || 0);
+  function expiryLine(row) {
+    const soon = row.expires - marketTime() <= 3600;
+    const date = new Date(row.expires * 1000);
+    const line = el("small", "Expires " + date.toLocaleString(undefined, {
+      day:"numeric", month:"short", hour:"2-digit", minute:"2-digit",
+    }), soon ? "mx-deadline soon" : "mx-deadline");
+    line.title = deadline(row.expires);
+    return line;
+  }
   // The optional reference quote is display only. Never convert a signed
   // amount back from USD, or treat an open request as the market price.
   const quote = () => ready() ? readFx(snapshot.fx) : null;
@@ -79,7 +98,7 @@ export function exchange({ $, el, api, announce, local, go }) {
     $("marketRefresh").disabled = !!refreshing || busy;
     const price = ready() && snapshot.price;
     const fx = quote(), strip = $("marketFx");
-    clearTimeout(quoteExpiry);
+    clearTimeout(expiryTimer);
     strip.hidden = !fx;
     strip.replaceChildren();
     if (fx) {
@@ -87,10 +106,17 @@ export function exchange({ $, el, api, announce, local, go }) {
         el("small", "USD estimate · " + fx.sources.length + " sources · " +
           new Date(fx.at * 1000).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"})));
       strip.title = fx.sources.join(", ");
-      // A response may already be near expiry. Do not wait for the next poll.
-      const expires = Math.min(fx.at + 120, snapshot.time + 91);
-      quoteExpiry = setTimeout(() => { if (visible()) render(); }, Math.max(1, expires * 1000 - Date.now() + 10));
     } else strip.removeAttribute("title");
+    // A public quote, open request or the feed itself may expire between
+    // polls. Remove the relevant estimate or action at the first deadline.
+    if (ready()) {
+      const at = marketTime();
+      let next = Math.min(fx ? fx.at + 120 : Infinity, snapshot.time + 91);
+      for (const row of [...snapshot.all.values(), ...snapshot.orders]) {
+        if (row.expires > at && ["open", "matched"].includes(row.state)) next = Math.min(next, row.expires);
+      }
+      expiryTimer = setTimeout(() => { if (visible()) render(); }, Math.max(1, next * 1000 - Date.now() + 10));
+    }
     $("marketPrice").textContent = price ? price.satsPerQbq.toLocaleString("en-US", { maximumFractionDigits:8 }) + " sat/QBQ" : "—";
     $("marketConfidence").textContent = price ? "Confidence " + price.confidence + "%" : "No verified price";
   }
@@ -101,7 +127,9 @@ export function exchange({ $, el, api, announce, local, go }) {
       try {
         const result = marketSnapshot(await api("market"));
         if (!visible()) return;
-        if (snapshot && result.time < snapshot.time) throw new Error();
+        // Never cache a future-dated snapshot. Otherwise an invalid high
+        // timestamp could block recovery on every subsequent refresh.
+        if (!fresh(result) || (snapshot && fresh(snapshot) && result.time < snapshot.time)) throw new Error();
         snapshot = result;
         failed = false;
       } catch { failed = true; }
@@ -131,7 +159,8 @@ export function exchange({ $, el, api, announce, local, go }) {
     const group = box(
       el("h2", "Maker wants to " + row.side + " QBQ"),
       el("strong", decimal(row.qbq_qubits) + " QBQ · " + decimal(row.btc_sats) + " BTC"),
-      field(rate(row) + " sat/QBQ · Expires " + stamp(row.expires)),
+      field(rate(row) + " sat/QBQ"),
+      field("Expires " + deadline(row.expires), "mx-expiry-line"),
       field("Maker’s public market ID"), el("code", row.maker),
     );
     const indicative = field(reference(row).replace(/^ · /,""));
@@ -159,9 +188,12 @@ export function exchange({ $, el, api, announce, local, go }) {
         field("Your wallet derives a separate public ID locally. This step never sends a message to the market."));
     } else {
       if (kind) panel.append(el("h2", titles[kind]));
+      if (kind === "publish") panel.append(field(durationLabel(row.hours) + " · Fixed terms. The expiry below stays fixed during review."));
       panel.append(terms(row, kind !== "publish"));
       if (!kind) {
-        panel.append(field("Status · " + (row.state === "open" && !open(row) ? "expired" : row.state)));
+        const state = field("");
+        state.id = "marketDetailState";
+        panel.append(state);
         for (const op of ["match", "cancel"]) if (allowed(op, row, identity())) {
           const next = button(op === "match" ? "Review exact match" : "Review cancellation",
             () => show(row, op), "primary", !ready());
@@ -170,6 +202,7 @@ export function exchange({ $, el, api, announce, local, go }) {
         }
         if (!identity()) panel.append(access());
         panel.append(share(row));
+        paintReview();
         return;
       }
       panel.append(field(kind === "match"
@@ -217,11 +250,19 @@ export function exchange({ $, el, api, announce, local, go }) {
   function validDetail(d) {
     if (!d || d.owner?.address !== account()?.address || d.owner?.id !== identity()) return false;
     if (d.kind === "identity") return !!d.owner && !d.owner.id;
-    return ready() && performance.now() - d.began < 120000 && allowed(d.kind, d.row, identity()) &&
+    return ready() && d.row.expires > marketTime() && performance.now() - d.began < 120000 &&
+      allowed(d.kind, d.row, identity()) &&
       (d.kind === "publish" || sameRow(d.row, snapshot.all.get(d.row.id)));
   }
   function paintReview() {
     if (!detail) return;
+    const state = $("marketDetailState");
+    if (state) {
+      const r = detail.row;
+      const expired = ["open", "matched"].includes(r.state) && r.expires <= marketTime();
+      state.textContent = "Status · " + (expired ? "expired" :
+        !ready() || !sameRow(r, snapshot.all.get(r.id)) ? "refresh needed" : r.state);
+    }
     const indicative = $("marketDetailFx");
     if (indicative && detail.row) {
       indicative.textContent = reference(detail.row).replace(/^ · /,"");
@@ -230,7 +271,7 @@ export function exchange({ $, el, api, announce, local, go }) {
     const submit = $("marketApprove");
     if (submit) submit.disabled = busy || !validDetail(detail) || hasPending();
     const proceed = $("marketProceed");
-    if (proceed) proceed.disabled = busy || !ready() || !sameRow(detail.row, snapshot.all.get(detail.row.id)) ||
+    if (proceed) proceed.disabled = busy || !ready() || detail.row.expires <= marketTime() || !sameRow(detail.row, snapshot.all.get(detail.row.id)) ||
       !allowed(mine(detail.row, identity()) ? "cancel" : "match", detail.row, identity());
     if (!busy && ((submit && !validDetail(detail)) || proceed?.disabled)) {
       note("Stale or changed request. Refresh the market and check the current terms.", true);
@@ -300,7 +341,8 @@ export function exchange({ $, el, api, announce, local, go }) {
     const message = envelope.signed;
     const id = message.action.id || envelope.id;
     if (!visible() || identity() !== record.owner || record.id !== envelope.id ||
-        JSON.stringify(message) !== record.message || message.action.expires <= now()) throw new Error();
+        JSON.stringify(message) !== record.message || !ready() || message.action.expires <= marketTime() ||
+        Math.abs(now() - message.action.created) > 90) throw new Error();
     const result = await announce(message);
     if (result?.ok !== true || result.id !== envelope.id || (result.request_id && result.request_id !== id))
       throw new Error();
@@ -328,15 +370,22 @@ export function exchange({ $, el, api, announce, local, go }) {
     const id = parsed?.id || record.id;
     root.append(el("b", "Unconfirmed market announcement"));
     if (idOK(id) && Object.hasOwn(titles, parsed?.kind) && Number.isSafeInteger(parsed.qbq_qubits) &&
+        Number.isSafeInteger(parsed.expires) && parsed.expires > 0 && parsed.expires <= 4102444800 &&
         Number.isSafeInteger(parsed.btc_sats) && ["buy","sell"].includes(parsed.side)) {
       root.append(field(titles[parsed.kind] + " · Maker " + parsed.side + " · " + decimal(parsed.qbq_qubits) +
         " QBQ for " + decimal(parsed.btc_sats) + " BTC"), el("code", id));
       root.append(button("Check request ID", () => lookup(id), "secondary", busy));
+      root.append(field("Expires " + deadline(parsed.expires)));
+      const retryable = Number.isSafeInteger(parsed.created) && Math.abs(now() - parsed.created) <= 90 &&
+        parsed.expires > marketTime();
+      if (!retryable) root.append(field("Retry window closed. Check the request ID before dismissing this reminder."));
       root.append(button("Retry identical message", () => run(async () => {
         if (!hasPending() || pendingRecord.id !== record.id) throw new Error();
+        await refresh();
+        if (!visible() || !ready() || !hasPending() || pendingRecord.id !== record.id) throw new Error();
         const envelope = await local.marketWork("verify", account(), record.message);
         await post(record, envelope);
-      }), "secondary", busy || !ready() || parsed.expires <= now()));
+      }), "secondary", busy || !ready() || !retryable));
     }
     root.append(button("Dismiss local reminder", () => run(async () => {
       if (pendingRecord?.id !== record.id) throw new Error();
@@ -368,7 +417,7 @@ export function exchange({ $, el, api, announce, local, go }) {
       }
       if (type === "trade") left.append(el("small", stamp(row.at)));
       else {
-        const state = row.state === "open" && !open(row) ? "expired" : row.state;
+        const state = ["open","matched"].includes(row.state) && row.expires <= marketTime() ? "expired" : row.state;
         left.append(el("small", (mine(row, identity()) ? "Yours · " : "") +
           (row.side === "buy" ? "Buy" : "Sell") + " · " + state));
       }
@@ -381,6 +430,7 @@ export function exchange({ $, el, api, announce, local, go }) {
         item.append(quantity);
       }
       item.append(left, right);
+      if (type === "request" && ["open","matched"].includes(row.state) && row.expires > marketTime()) item.append(expiryLine(row));
       node.append(item);
     }
     if (rows.length > size) {
@@ -394,6 +444,7 @@ export function exchange({ $, el, api, announce, local, go }) {
   }
   function lookup(id) {
     if (!id) return note("Enter a 64-character request ID or public request link.", true);
+    if (!ready()) return note("Refresh the market before looking up requests.", true);
     const row = snapshot?.all.get(id);
     if (!row) return note("No matching request in the current feed or recent history.", true);
     show(row);
@@ -424,7 +475,7 @@ export function exchange({ $, el, api, announce, local, go }) {
       summary.append(field("No current availability. Refresh the market."));
       return;
     }
-    const owner = identity(), at = now();
+    const owner = identity(), at = marketTime();
     const found = suggest(snapshot.requests, owner, side, unit, target, at);
     const funded = suggest(snapshot.orders, owner, side, unit, null, at);
     const amount = (n, asset = unit) => Number.isSafeInteger(n)
@@ -440,7 +491,7 @@ export function exchange({ $, el, api, announce, local, go }) {
       const group = el("div", undefined, "mx-match");
       if (above) group.append(el("small", "Nearest whole request above your amount", "mx-over"));
       group.append(el("b", amount(row.qbq_qubits, "QBQ") + " for " + amount(row.btc_sats, "BTC")),
-        field(rate(row) + " sat/QBQ" + reference(row) + " · " + short(row.maker)),
+        field(rate(row) + " sat/QBQ" + reference(row) + " · " + short(row.maker)), expiryLine(row),
         button(owner ? "Review match" : "View request", () => show(row, owner ? "match" : ""),
           above ? "secondary" : "primary", busy || hasPending()));
       results.append(group);
@@ -490,9 +541,10 @@ export function exchange({ $, el, api, announce, local, go }) {
     }
     if (detail) { paintReview(); return; }
     if (current === "publish") updateRate();
-    const requests = book(snapshot?.requests || [], side);
-    const orders = book(snapshot?.orders || [], side);
-    const all = [...(snapshot?.all.values() || [])].sort((a, b) => b.updated - a.updated);
+    const at = marketTime(), live = ready();
+    const requests = live ? book(snapshot.requests, side, at) : [];
+    const orders = live ? book(snapshot.orders, side, at) : [];
+    const all = live ? [...snapshot.all.values()].sort((a, b) => b.updated - a.updated) : [];
     const owner = identity();
     for (const [key, tab] of Object.entries({ marketBook:"book", marketPublish:"publish", marketMine:"mine", marketHistory:"history" }))
       $(key).hidden = tab !== current;
@@ -513,11 +565,11 @@ export function exchange({ $, el, api, announce, local, go }) {
         "No recent requests for this market ID.") : access());
       $("marketIdentity").hidden = !owner;
     } else if (current === "history") {
-      const history = all.filter(r => !open(r));
+      const history = all.filter(r => !open(r, at));
       const refunds = box(el("h2", "Refunds"), field("Requests never lock funds, so there is nothing to refund here. Check any existing desktop contracts in their original wallet."),
         button("Link desktop wallet", () => go("link")));
       $("marketHistory").replaceChildren(
-        list("trades", "Settled trades", snapshot?.trades || [], "No reported trades.", "trade"),
+        list("trades", "Settled trades", live ? snapshot.trades : [], "No reported trades.", "trade"),
         list("history", "Request history", history, "No recent matches or closed requests."), refunds);
     }
     $("marketIdentity").hidden = current === "mine" && !owner;
@@ -528,7 +580,7 @@ export function exchange({ $, el, api, announce, local, go }) {
   }
   function updateRate() {
     const row = values();
-    $("marketRate").textContent = row.qbq_qubits && row.btc_sats ? rate(row) + " sat/QBQ" + reference(row) + " · Valid for 24 hours" :
+    $("marketRate").textContent = row.qbq_qubits && row.btc_sats ? rate(row) + " sat/QBQ" + reference(row) :
       "Minimum 0.001 QBQ and 0.00002000 BTC. Use up to eight decimal places.";
   }
   function pending(value) {
@@ -543,7 +595,7 @@ export function exchange({ $, el, api, announce, local, go }) {
   }
   function navigate(showMarket) {
     clearInterval(timer);
-    clearTimeout(quoteExpiry);
+    clearTimeout(expiryTimer);
     resetReview();
     active = showMarket;
     if (!active) return;
@@ -574,7 +626,10 @@ export function exchange({ $, el, api, announce, local, go }) {
     const amounts = values();
     if (!amounts.qbq_qubits || !amounts.btc_sats) { updateRate(); return; }
     if (!ready() || !identity() || busy || hasPending()) return;
-    show({ ...amounts, side:offer, maker:identity(), taker:null, expires:now() + 86400 }, "publish");
+    const lifetime = requestLifetime(duration.value);
+    if (!lifetime) return note("Choose an expiry between 1 hour and 30 days.", true);
+    show({ ...amounts, side:offer, maker:identity(), taker:null, hours:lifetime / 3600,
+      expires:now() + lifetime }, "publish");
   };
   document.addEventListener("visibilitychange", () => {
     if (!active) return;

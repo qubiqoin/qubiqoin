@@ -3,6 +3,14 @@
 // price can populate the price strip.
 const MAX = 2_100_000_000_000_000;
 const SCALE = 100_000_000;
+// The picker is deliberately narrower than the protocol. Older clients
+// can still publish any valid interval between ten minutes and thirty days.
+export const REQUEST_HOURS = Object.freeze([1, 6, 12, 24, 72, 168, 336, 720]);
+const validInterval = n => Number.isSafeInteger(n) && n >= 600 && n <= 30 * 86400;
+export function requestLifetime(hours) {
+  const match = REQUEST_HOURS.find(h => h === hours || String(h) === hours);
+  return match === undefined ? null : match * 3600;
+}
 const STATES = ["open", "matched", "expired", "cancelled"];
 export const idOK = id => typeof id === "string" && /^[0-9a-f]{64}$/.test(id);
 export const link = id => "https://qubiqoin.com/exchange/#" + id;
@@ -39,7 +47,7 @@ export function sameRow(a, b) {
 
 function validRow(row) {
   return amounts(row) && idOK(row.id) && idOK(row.maker) && ["buy", "sell"].includes(row.side) &&
-    time(row.created) && time(row.expires) && row.expires > row.created && time(row.updated) &&
+    time(row.created) && time(row.expires) && validInterval(row.expires - row.created) && time(row.updated) &&
     STATES.includes(row.state) && (row.taker === null || (idOK(row.taker) && row.taker !== row.maker)) &&
     (row.state !== "open" || row.taker === null) && (row.state !== "matched" || idOK(row.taker));
 }
@@ -78,8 +86,10 @@ export function book(rows, side, at = now()) {
 }
 
 export function allowed(kind, row, owner, at = now()) {
-  if (!idOK(owner) || !amounts(row) || row.expires <= at) return false;
-  if (kind === "publish") return row.maker === owner && row.expires - at >= 600;
+  if (!idOK(owner) || !amounts(row) || !["buy","sell"].includes(row.side) ||
+      !time(at) || !time(row.expires) || row.expires <= at) return false;
+  if (kind === "publish") return row.maker === owner && validInterval(row.expires - at);
+  if (!validRow(row) || row.created > at + 90) return false;
   if (kind === "match") return open(row, at) && !mine(row, owner);
   return kind === "cancel" && ["open", "matched"].includes(row.state) && mine(row, owner);
 }

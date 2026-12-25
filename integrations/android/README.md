@@ -2,7 +2,7 @@
 
 This QBQ light wallet signs payments on your phone. It opens on mainnet and requires no online account. You can keep several wallets on one device, choose a receiving address for each and decide which address funds a payment and its fee. The four tabs are **Wallet**, **Pay**, **Network** and **More**. The wallet was called QUBIQOIN in 1.2.9 and is now called QCoin. The ticker remains QBQ. See [Android privacy](https://qubiqoin.org/privacy/#android) for permissions, network requests and storage.
 
-[Download the Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.2/QUBIQOIN-1.3.2-android.apk) · [Verify and upgrade](#verify-and-upgrade) · [Release notes](../../docs/releases/1.3.2.md)
+[Download the Android APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.3/QUBIQOIN-1.3.3-android.apk) · [Verify and upgrade](#verify-and-upgrade) · [Release notes](../../docs/releases/1.3.3.md)
 
 The app runs on Android 9 or newer (API 28+) on `arm64-v8a` and `x86_64`. Kotlin and Jetpack Compose call the [native Rust engine](engine/src/lib.rs) through [NativeWallet.kt](app/src/main/java/org/qubiqoin/mobile/NativeWallet.kt). The software has no independent audit. Never use a real recovery phrase in an emulator or test harness.
 
@@ -69,23 +69,23 @@ The theme control is in the top right. Dark mode uses charcoal panels with mint 
 
 ## Verify and upgrade
 
-Version 1.3.2 retains the ML-DSA library `fips204` 0.5.2 in both native Android builds. The package name and signing certificate stay the same.
+Android 1.3.3 remains a QBQ-only wallet. Market requests are available on desktop and Chrome. This release retains the ML-DSA library `fips204` 0.5.2 in both native Android builds. The package name and signing certificate stay the same.
 
-The stable [release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.3.2) provides the [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.2/QUBIQOIN-1.3.2-android.apk) and [SHA256SUMS](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.2/SHA256SUMS). The desktop update signature covers separate files.
+The stable [release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.3.3) provides the [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.3/QUBIQOIN-1.3.3-android.apk) and [SHA256SUMS](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.3/SHA256SUMS). The desktop update signature covers separate files.
 
 | Identifier | Expected value |
 | --- | --- |
 | Package | `org.qubiqoin.mobile` |
-| Version | `1.3.2` (version code `9`) |
-| APK SHA-256 | `0b35dc701f33cf87950a9f868f8cffa4cf8fe47b057305e9dac30cae773d00c7` |
+| Version | `1.3.3` (version code `10`) |
+| APK SHA-256 | `0bc9de2f6c9b4cddb417fc3623623d7eb672054639318b52639d28761d6f7b59` |
 | Signing certificate SHA-256 | `0e86279ac55c8b7806df83460cddf1bbc52c9827d6c7888ffeaaa1cc1ce96029` |
 
 Before installing, compare the complete APK digest with the checksum file and the table above. Verify the signing certificate with the Android SDK build tools. Stop if verification fails or either value is missing, incomplete or different.
 
 ```powershell
-Get-FileHash .\QUBIQOIN-1.3.2-android.apk -Algorithm SHA256
+Get-FileHash .\QUBIQOIN-1.3.3-android.apk -Algorithm SHA256
 Get-Content .\SHA256SUMS
-& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs .\QUBIQOIN-1.3.2-android.apk
+& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs .\QUBIQOIN-1.3.3-android.apk
 ```
 
 **Updating an existing phone.** Check your offline backup first. Install the verified APK over the previous standalone release and choose **Update**. Keep the app installed and its storage intact. The existing wallet appears as **Main wallet** with its original network, settings and biometric enrollment. Unlock and sync it before paying. If Android refuses the update or the app reports a missing file, preserve the existing installation and check the package and signing identity before proceeding.

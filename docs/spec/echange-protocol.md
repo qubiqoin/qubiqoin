@@ -3,7 +3,10 @@
 **Experimental, test coins only.** This guide runs a bilateral swap on one
 Windows computer. The seller offers 1 QBQ. The buyer deposits 0.001 BTC
 (100,000 satoshis). The wallets agree on both participants before funding.
-There is no public order relay, matching service or automatic settlement.
+This lab uses no public order relay or automatic settlement.
+The separate [mainnet request board](../public-market.md) accepts signed
+interest lasting up to 30 days. That expiry cannot fund a swap, extend
+a test ticket or change either chain’s refund conditions.
 Mainnet swaps are disabled. Use the desktop for funding, signing and recovery.
 
 **The buyer must come back on day 49.** Claiming BTC reveals a secret that

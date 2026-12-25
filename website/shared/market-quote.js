@@ -35,7 +35,7 @@ export function targetAmount(input) {
 export function unsignedDraft(side, quantity, bitcoin, hours) {
   const amount = targetAmount(quantity), sats = targetAmount(bitcoin);
   if (!amount || !sats || amount < 100000n || sats < 2000n ||
-      !["24","12","6","1"].includes(hours) || !["buy","sell"].includes(side)) return null;
+      !["1","6","12","24","72","168","336","720"].includes(hours) || !["buy","sell"].includes(side)) return null;
   return {amount, sats, text:"QBQ/BTC " + side + " " + rawAmount(amount) + " QBQ for " + rawAmount(sats) + " BTC " + hours + "h"};
 }
 
