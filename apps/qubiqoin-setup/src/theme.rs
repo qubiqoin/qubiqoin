@@ -1,9 +1,5 @@
-//! The installer's colours: the QUBIQOIN palette.
-//!
-//! The values are read from `design/assets/tokens.css` when the installer is
-//! built (see `build.rs`). If that file is not there, the build falls back to
-//! a mirror of the same values in `build/tokens.rs`. LIGHT is the default
-//! theme, as everywhere else in QUBIQOIN; `--dark` selects the dark one.
+//! The installer uses the shared QCoin palette from design/assets/tokens.css.
+//! Dark is the default. Pass --light to opt into the light window.
 
 /// One theme. Each field is the token of the same name (`--bg-app` and so
 /// on) as red, green, blue.
@@ -156,7 +152,7 @@ mod tests {
             }
         }
         assert_eq!(tokens::TOKENS.len(), 15);
-        assert!(!LIGHT.is_dark(), "light is the default theme");
+        assert!(!LIGHT.is_dark());
         assert!(DARK.is_dark());
         assert_ne!(LIGHT, DARK);
     }

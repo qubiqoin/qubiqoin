@@ -207,7 +207,11 @@ fn main() {
             (None, true) => target_dir(&args),
             (None, false) => window_default_dir(registered.as_deref(), local_app_data()),
         },
-        palette: if args.dark { theme::DARK } else { theme::LIGHT },
+        palette: if args.light {
+            theme::LIGHT
+        } else {
+            theme::DARK
+        },
         payload: PAYLOAD,
         icon_file: ICON_FILE,
         icon_png: ICON_PNG,

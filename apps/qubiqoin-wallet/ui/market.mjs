@@ -1,5 +1,5 @@
 import { marketSnapshot, action, allowed, book, decimal, fresh, idOK, link, lookupId, mine, now, parseUnits, sameRow } from "./market-model.mjs";
-import { plan, unitSats as rate, btc as coins, usd, unitUsd, readFx, usdLimit, usdBudget } from "./market-math.mjs";
+import { plan, atRequestRate, unitSats as rate, btc as coins, usd, unitUsd, readFx, usdLimit, usdBudget } from "./market-math.mjs";
 import { createMarketChart } from "./exchange-chart.js";
 
 const stamp = t => new Date(t * 1000).toLocaleString();
@@ -33,52 +33,27 @@ export function marketPanel(c, wallet, visible, onFx) {
     if(!alive()) throw new Error("The active wallet changed.");
     return result;
   };
-  let fx=null, enabled=false, fxNext=0, fxBusy=false, fxGeneration=0;
+  let fx=null;
   const quoteNow=()=>readFx(fx);
   function estimates(row){
     const x=quoteNow();
     return !x?"":" · ≈ "+unitUsd(row,x)+" / QBQ · ≈ "+usd(row.btc_sats,x)+" total at "+new Date(x.at*1000).toLocaleTimeString();
   }
   const fullSummary=ui("public-tape"),fullStatus=ui("cluster");
-  function toggleFx(afterEnable){
-    if(!alive()||paired)return;
-    if(enabled){
-      ++fxGeneration; enabled=false; fx=null; fxBusy=false; fxNext=0; onFx(null); paint();return;
-    }
-    openModal({title:"Enable USD estimates?",body:[
-      note("The wallet asks Bitstamp, Gemini and Kraken for public BTC/USD prices every 30 seconds while Exchanger or Quick Swap is visible. They see your IP address. No wallet ID, address or balance is sent to them."),
-      note("At least two recent prices must agree within 2%. Dollar amounts are estimates only. Signatures always use the exact QBQ and BTC amounts."),
-      note("Enabled until you turn it off, lock or switch wallets.")
-    ],actions:[button("Cancel",{on:closeModal}),primary("Enable estimates",()=>{
-      closeModal();if(!alive())return;enabled=true;if(typeof afterEnable==="function")afterEnable();updateFx();
-    },"btc")]});
-  }
-  async function updateFx(){
-    if(!enabled||fxBusy||!alive()||paired||!visible()||document.hidden)return;
-    const gen=++fxGeneration;
-    fxBusy=true;
-    if(!fx)paint();
-    let value=null;
-    try{value=readFx(await call("fx"));}catch{ /* An unavailable source is never represented as zero. */ }
-    if(!alive()||gen!==fxGeneration)return;
-    fxBusy=false;fxNext=Date.now()+30000;fx=value;onFx(fx);paint();
-  }
   function ticker(target,actions,good,asks,bids){
     const x=quoteNow();
-    const top=(label,list)=>metric(label,list.length?(x?unitUsd(list[0],x,true):rate(list[0],true)+" sat"):"—",
+    const top=(label,list)=>metric(label,list.length?(x?unitUsd(list[0],x):rate(list[0],true)+" sat"):"—",
       list.length?(x?rate(list[0],true)+" sat / QBQ":"per QBQ"):good?"No open requests":"Awaiting data");
     const stamp=x?new Date(x.at*1000).toLocaleTimeString():"";
-    const bitcoin=metric("Bitcoin / USD",x?usd(100000000,x):!enabled?"—":fxBusy?"Checking…":"Unavailable",
-      x?x.sources.length+" sources · "+stamp:paired?"Desktop only":enabled?"Fresh prices required":"Optional estimate");
-    if(x)bitcoin.title=x.sources.join(" · ")+" · "+stamp;
+    const bitcoin=metric("Bitcoin / USD",x?usd(100000000,x):"—",
+      x?x.sources.length+" sources · "+stamp:"Awaiting fresh rates");
+    bitcoin.title=x?"Estimate via the market relay · "+x.sources.join(" · ")+" · "+stamp:
+      "The relay needs two current BTC/USD prices within 2%. Signed amounts always use QBQ and BTC.";
     target.replaceChildren(metric("QBQ / BTC","—",good?"No verified trades":"Awaiting data"),
       top("Best sell request",asks),top("Best buy request",bids),bitcoin);
-    actions.replaceChildren(c.pill(good?"ok":offline?"warn":"",good?"Updated "+new Date(snapshot.time*1000).toLocaleTimeString():offline?"Unavailable":"Connecting"),
-      ...(!paired?[button(enabled?"Turn off USD":"Enable USD",{small:true,kind:enabled?"":"btn-primary",on:toggleFx})]:[]),
-      button("Refresh",{small:true,icon:"refresh",on:refresh}));
+    actions.replaceChildren(c.pill(good?"ok":offline?"warn":"",good?"Live · "+new Date(snapshot.time*1000).toLocaleTimeString():offline?"Reconnecting":"Connecting"));
   }
-  const tabs = paired ? ["Requests","Activity","Settlement & refunds"] :
-    ["Requests","Publish request","Activity","Settlement & refunds"];
+  const tabs = ["Requests","Activity","Settlement & refunds"];
   function show(name) {
     page=name;
     limit=20;
@@ -89,39 +64,91 @@ export function marketPanel(c, wallet, visible, onFx) {
     }));
     paint(true);
   }
-  const look=input("Request ID or public link");
+  const look=input("Request ID, link or draft");
+  look.title="Find a public request or paste a QBQ/BTC draft from Exchanger.";
+  look.maxLength=180;
   look.setAttribute("aria-label","Request ID or public link");
-  const find=button("Find",{on:()=>{
+  const find=button("Find",{on:async()=>{
+    // Plain text only. Import amounts into an unsigned form, never a URL,
+    // recipient, signature or command. Review remains a separate user action.
+    const draft=/^QBQ\/BTC (buy|sell) ([0-9.]{1,17}) QBQ for ([0-9.]{1,17}) BTC (1|6|12|24)h$/.exec(look.value.trim());
+    if(draft&&!paired){
+      const qty=parseUnits(draft[2],100000), sats=parseUnits(draft[3],2000);
+      if(!qty||!sats)throw new Error("Check the two totals in your draft.");
+      if(q.value||btc.value){
+        if(!await c.confirmModal({title:"Replace this draft?",text:"The current QBQ and BTC amounts will be replaced.",ok:"Replace"}))return;
+      }
+      if(!alive())return;
+      q.value=coins(qty); btc.value=coins(sats); ttl.value=draft[4];
+      setSide(draft[1]); look.value=""; ticketMode="Trade"; show("Requests"); q.focus();
+      c.toast("Draft loaded. Check the side, amounts and expiry before signing.");
+      return;
+    }
     const row=snapshot?.all.get(lookupId(look.value));
-    if(!row || !live())throw new Error("No current record. Refresh and check the request ID.");
+    if(!row || !live())throw new Error("No current record. Check the request ID or wait for the next update.");
     details(row);
   }});
   const search=h("div",{class:"public-search"},look,find);
   const q=input("0.00000000"), btc=input("0.00000000");
   for(const node of [q,btc])node.inputMode="decimal";
-  const side=h("select",null,h("option",{value:"sell"},"Sell QBQ"),h("option",{value:"buy"},"Buy QBQ"));
-  const ttl=h("select",null,[1,6,12,24].map(n=>h("option",{value:n},n+" hour"+(n===1?"":"s"))));
-  const quote=note("Enter both totals to see your requested rate.");
+  let direction="buy", ticketMode=paired?"Quick Swap":"Trade";
+  const sides=["buy","sell"].map(dir=>h("button",{type:"button",on:{click:()=>setSide(dir)}},dir==="buy"?"Buy QBQ":"Sell QBQ"));
+  const ttl=h("select",null,[24,12,6,1].map(n=>h("option",{value:n},n+" hour"+(n===1?"":"s"))));
+  const quote=note(""), basis=h("strong"), shortcut=button("Use best ask",{small:true,on:()=>{
+    const row=bestRate();
+    if(!row)return;
+    const quantity=parseUnits(q.value,100000);
+    if(!quantity && q.value.trim())throw new Error("Check the QBQ amount first.");
+    const sats=atRequestRate(direction,quantity||row.qbq_qubits,row);
+    if(!sats||sats<2000)throw new Error("This rate gives a total outside the allowed BTC range.");
+    if(!quantity)q.value=coins(row.qbq_qubits);
+    btc.value=coins(sats);
+    recalc();
+  }});
+  const bestRate=()=>live()?book(snapshot.requests,direction).find(r=>!mine(r,owner)):null;
+  const publish=primary("Review request",()=>review("publish",terms()),"plus");
+  const posting=block("Publish request","plus",
+    h("div",{class:"seg public-direction",role:"group","aria-label":"Request side"},sides),
+    field("Total QBQ",q),field("Total BTC",btc),
+    h("div",{class:"qx-ticket-rate"},h("div",null,h("small",null,"Price per QBQ"),basis),shortcut),
+    quote,field("Expires in",ttl),publish,
+    note("Public, unfunded request. Review the exact amounts before signing."));
+  posting.classList.add("qx-post");
   function terms(){
-    return {side:side.value,maker:owner,qbq_qubits:parseUnits(q.value,100000),btc_sats:parseUnits(btc.value,2000),expires:now()+Number(ttl.value)*3600};
+    return {side:direction,maker:owner,qbq_qubits:parseUnits(q.value,100000),btc_sats:parseUnits(btc.value,2000),expires:now()+Number(ttl.value)*3600};
+  }
+  function setSide(dir){
+    direction=dir;
+    sides.forEach((b,i)=>b.setAttribute("aria-pressed",String((i===0)===(dir==="buy"))));
+    recalc();
   }
   function recalc(){
-    const r=terms();
-    quote.textContent=r.qbq_qubits && r.btc_sats ? "Requested rate · "+rate(r)+" sat / QBQ"+estimates(r) : "Minimum 0.001 QBQ and 0.00002000 BTC. Up to eight decimals.";
+    const r=terms(), valid=r.qbq_qubits && r.btc_sats, x=quoteNow(), best=bestRate();
+    basis.textContent=valid?rate(r)+" sat":"—";
+    quote.textContent=valid?(x?"≈ "+unitUsd(r,x)+" per QBQ · ≈ "+usd(r.btc_sats,x)+" total":"Exact terms in QBQ and BTC"):
+      "Minimum 0.001 QBQ and 0.00002000 BTC.";
+    shortcut.lastElementChild.textContent=direction==="buy"?"Use best ask":"Use best bid";
+    shortcut.disabled=!best;
+    shortcut.title=best?"Copy "+rate(best)+" sat / QBQ from an unfunded request. No automatic repricing.":"No opposite requests from other wallets.";
+    publish.disabled=!authorized() || !valid;
   }
-  for(const node of [q,btc])node.addEventListener("input",recalc);
-  const publish=primary("Review request",()=>review("publish",terms()),"plus");
-  const posting=block("Publish request","plus",h("div",{class:"grid-2"},field("I want to",side),field("Expires in",ttl),
-    field("Total QBQ",q),field("Total BTC",btc)),quote,
-    note("Your terms, persistent market ID and signatures will be public. Anyone can save them. This request cannot transfer coins or reserve a balance."),group(publish));
-  recalc();
+  for(const node of [q,btc]){
+    node.maxLength=17;
+    node.addEventListener("input",recalc);
+  }
+  setSide(direction);
+  function matchOrDetails(row){
+    if(busy)return;
+    if(!authorized()||!allowed("match",row,owner)){details(row);return;}
+    review("match",row).catch(c.fail);
+  }
   function details(row){
     const actions=[button("Close",{on:closeModal})];
     const proof=ui("stack-sm");
     if(!paired)actions.push(button("Verify signatures",{on:async()=>{
       const verified=await call("verify",{id:row.id});
       if(!verified.verified_signatures || !sameRow({...verified,updated:row.updated},row)){
-        proof.replaceChildren(notice("warn","Record changed","Refresh the board before continuing."));
+        proof.replaceChildren(notice("warn","Record changed","Wait for the next update before continuing."));
         return;
       }
       proof.replaceChildren(notice("ok","Signatures verified","The supplied events match these terms. This does not prove balances or settlement."));
@@ -138,7 +165,7 @@ export function marketPanel(c, wallet, visible, onFx) {
   function retry(){
     if(!pending || !alive())return;
     const late=now()-pending.action.created>90 || pending.action.expires<=now();
-    receipt.replaceChildren(notice("warn","Receipt not confirmed",late?"The signature expired. Refresh Activity before posting again.":"Check Activity or retry the same signed event. No payment was sent.",
+    receipt.replaceChildren(notice("warn","Receipt not confirmed",late?"The signature expired. Check Activity before posting again.":"Check Activity or retry the same signed event. No payment was sent.",
       group(late?null:button("Retry",{on:()=>submit(pending)}),button("Dismiss",{on:()=>{pending=null;receipt.replaceChildren();paint();}}))));
   }
   async function submit(event){
@@ -159,9 +186,9 @@ export function marketPanel(c, wallet, visible, onFx) {
     finally{busy=false;if(alive())paint();}
   }
   async function review(kind,row){
-    if(!authorized())throw new Error("Refresh the board and unlock your wallet before reviewing.");
+    if(!authorized())throw new Error("Wait for the live order book and unlock your wallet before reviewing.");
     if(!allowed(kind,row,owner))throw new Error("Check the totals, wallet and expiry.");
-    if(kind!=="publish"&&!sameRow(row,snapshot.all.get(row.id)))throw new Error("The request changed. Refresh and try again.");
+    if(kind!=="publish"&&!sameRow(row,snapshot.all.get(row.id)))throw new Error("The request changed. Check the latest terms and try again.");
     const a=action(kind,row);
     busy=true;
     try{
@@ -190,9 +217,10 @@ export function marketPanel(c, wallet, visible, onFx) {
       },"security");
       openModal({title:labels[kind],body:[
         h("strong",null,(kind==="cancel"?"Withdraw request · ":role==="buy"?"Buy ":"Sell ")+amount(a)),
-        note(rate(a)+" sat / QBQ"+estimates(a)+" · Expires "+stamp(a.expires)),a.id?hashbox(a.id,"Copy ID"):null,
-        note("Your public market ID"),hashbox(owner),
-        notice("info","Public signature only","No funds are locked or transferred. Your ID, the terms and signatures can be copied by anyone."),
+        note(rate(a)+" sat / QBQ"+estimates(a)+" · Expires "+stamp(a.expires)),
+        h("details",{class:"qx-identities"},h("summary",null,"Your market ID · "+brief(owner)),
+          hashbox(owner),a.id?hashbox(a.id,"Copy request ID"):null,a.id?hashbox(row.maker,"Copy maker ID"):null),
+        notice("info","Public signature only","Your ID, terms and signature are public. No funds are locked or transferred."),
         field("Confirm with your wallet password",password)],actions:[button("Back",{on:closeModal}),sign],
         onClose:()=>{password.value="";if(!approved && alive())call("discard",{token:r.token}).catch(()=>{});}});
     }finally{busy=false;}
@@ -200,19 +228,21 @@ export function marketPanel(c, wallet, visible, onFx) {
 
   const formatted=(n,u)=>coins(n)+" "+u;
   function list(rows,empty,select=null,shown=limit,more=null){
-    const table=ui("public-rows"),x=quoteNow();
+    const table=ui("public-rows"),x=quoteNow(),direct=select===matchOrDetails;
     if(!rows.length){
       table.append(h("div",{class:"public-blank"},icon("swap"),note(empty)));
       return table;
     }
     table.append(h("div",{class:"public-line public-legend"},["Per QBQ","QBQ","Total BTC"].map(t=>h("span",null,t))));
     for(const r of rows.slice(0,shown)){
-      const price=x?unitUsd(r,x,true):rate(r,true)+" sat";
+      const price=x?unitUsd(r,x):rate(r,true)+" sat";
+      const actionLabel=direct&&authorized()&&allowed("match",r,owner)?(r.side==="sell"?"Buy":"Sell"):null;
       table.append(h("button",{type:"button",class:"public-line "+r.side,
         title:brief(r.id)+" · "+(mine(r,owner)?"Yours · ":"")+amount(r),on:{click:()=>select?select(r):details(r)}},
         h("b",null,price),h("span",null,coins(r.qbq_qubits)),h("span",null,coins(r.btc_sats)),
-        h("small",{class:!x&&!mine(r,owner)&&r.state==="open"?"qx-open":""},h("span",null,x?rate(r,true)+" sat":""),h("span",null,mine(r,owner)?"Yours":r.state),h("span",null,x?"≈ "+usd(r.btc_sats,x):"")),
-        h("small",{class:"public-id"},brief(r.id),h("span",null,select?"Use amount ↗":mine(r,owner)?"Manage  ›":r.state==="open"?(r.side==="buy"?"Sell QBQ  ›":"Buy QBQ  ›"):"Details  ›"))));
+        h("small",{class:actionLabel?"qx-open":""},h("span",null,x?rate(r,true)+" sat":""),
+          h("span",null,mine(r,owner)?"Yours":actionLabel||r.state),h("span",null,x?"≈ "+usd(r.btc_sats,x):"")),
+        h("small",{class:"public-id"},brief(r.id),h("span",null,select&&!direct?"Use amount ↗":mine(r,owner)?"Manage  ›":r.state==="open"?(r.side==="buy"?"Sell QBQ  ›":"Buy QBQ  ›"):"Details  ›"))));
     }
     if(rows.length>shown)table.append(button("Show more",{small:true,on:more||(()=>{limit+=20;paint();})}));
     return table;
@@ -227,8 +257,8 @@ export function marketPanel(c, wallet, visible, onFx) {
       if(currency!==value){currency=value;qty.value="";}
       calculate();qty.focus({preventScroll:true});
     }
-    const unitKeys=(paired?["BTC","QBQ"]:["USD","BTC","QBQ"]).map(key=>h("button",{type:"button",
-      on:{click:()=>key==="USD"&&!enabled?toggleFx(()=>choose(key)):choose(key)}},key));
+    const unitKeys=["USD","BTC","QBQ"].map(key=>h("button",{type:"button",
+      on:{click:()=>choose(key)}},key));
     const units=h("div",{class:"seg swap-currency",role:"group","aria-label":"Quick Swap currency"},unitKeys);
     const tag=h("strong",{class:"swap-tag"});
     const direction=ui("seg public-direction"), feed=ui("stack");
@@ -257,11 +287,14 @@ export function marketPanel(c, wallet, visible, onFx) {
       calculate();qty.focus();
     }
     function calculate(rebuild=false){
-      if(currency==="USD"&&!enabled){currency="BTC";qty.value="";}
+      if(currency==="USD"&&!quoteNow()){currency="BTC";qty.value="";}
       const good=live(), inUsd=currency==="USD", unit=inUsd?"BTC":currency, other=unit==="QBQ"?"BTC":"QBQ", x=quoteNow();
       const entered=!!qty.value.trim(), target=entered?(inUsd?usdLimit(qty.value,x):parseUnits(qty.value,1)):null;
       tag.textContent=currency==="USD"?"$":currency;
-      unitKeys.forEach(b=>b.setAttribute("aria-pressed",String(b.textContent===currency)));
+      unitKeys.forEach(b=>{
+        b.disabled=b.textContent==="USD"&&!x;
+        b.setAttribute("aria-pressed",String(b.textContent===currency));
+      });
       const paying=unit===(side==="buy"?"BTC":"QBQ");
       options.forEach((b,i)=>b.setAttribute("aria-pressed",String((i===0)===(side==="buy"))));
       hint.textContent=paying?"You pay":"You receive";
@@ -302,23 +335,23 @@ export function marketPanel(c, wallet, visible, onFx) {
       if(ready)matches.append(h("div",{class:"swap-avg"},h("b",null,rate(avg,true)+" sat / QBQ"), x?note("≈ "+unitUsd(avg,x,true)+" per QBQ · "+usd(sat,x)+" total"):null));
       if(total<target)matches.append(note((total?"Remaining · ":"Unmatched · ")+formatted(target-total,unit)));
       for(const r of items){
-        matches.append(h("button",{type:"button",class:"public-choice"+(items.length===1?" single-match":""),on:{click:()=>details(r)}},
+        matches.append(h("button",{type:"button",class:"public-choice"+(items.length===1?" single-match":""),on:{click:()=>matchOrDetails(r)}},
           h("b",null,formatted(r.qbq_qubits,"QBQ")+" · "+formatted(r.btc_sats,"BTC")),
           h("small",null,"Review match · "+rate(r,true)+" sat / QBQ"+(x?" · "+usd(r.btc_sats,x):"")),icon("swap")));
       }
       if(!exact&&closest){
         matches.append(note("Next larger request · outside your amount"),
-          button(amount(closest),{small:true,on:()=>details(closest)}));
+          button(amount(closest),{small:true,on:()=>matchOrDetails(closest)}));
       }
       if(!exact&&!paired){
         const leftover=target-total;
         const propose=button("Request "+formatted(leftover,unit),{small:true,icon:"plus",on:()=>{
           if(!compact)c.go("echange");
-          posting.querySelector("select").value=side;
+          setSide(side);
           q.value=unit==="QBQ"?decimal(leftover):"";
           btc.value=unit==="BTC"?decimal(leftover):"";
           recalc();
-          show("Publish request");
+          ticketMode="Trade";show("Requests");
           (unit==="QBQ"?btc:q).focus();
         }});
         if(leftover>=(unit==="QBQ"?100000:2000))matches.append(propose);
@@ -334,6 +367,16 @@ export function marketPanel(c, wallet, visible, onFx) {
     h("div",{class:"swap-desk"},standalone.root,h("div",{class:"stack"},shortcuts,standalone.feed)));
   const chart = createMarketChart();
   const historyRail=ui("stack qx-recent"), bookRail=ui("stack qx-ladder"), ticket=ui("qx-ticket");
+  const modes=["Trade","Quick Swap"].map(mode=>h("button",{type:"button",on:{click:()=>{
+    ticketMode=mode;displayTicket();if(mode==="Quick Swap")quick.focus();
+  }}},mode));
+  const modeBar=h("div",{class:"seg qx-modes",role:"group","aria-label":"Order entry"},modes);
+  function displayTicket(){
+    const active=ticketMode==="Trade"?posting:quick.root;
+    if(ticket.contains(active))return;
+    modes.forEach(b=>b.setAttribute("aria-pressed",String(b.textContent===ticketMode)));
+    ticket.replaceChildren(...(paired?[]:[modeBar]),active);
+  }
   const workspace=h("div",{class:"public-workspace qx-desk"},
     h("div",{class:"stack qx-chart-col"},chart.root,historyRail),bookRail,ticket);
   const disclaimer=h("div",{class:"qx-notice"},icon("security"),
@@ -342,13 +385,13 @@ export function marketPanel(c, wallet, visible, onFx) {
   function orderBook(a,b){
     return h("div",{class:"card public-card qx-book"},
       h("h3",null,"Order book",h("small",null,"Unfunded")),search,
-      h("div",{class:"qx-ask"},"Sell requests · "+a.length),list(a,"No requests to sell QBQ."),
-      h("div",{class:"qx-bid"},"Buy requests · "+b.length),list(b,"No requests to buy QBQ."));
+      h("div",{class:"qx-ask"},"Sell requests · "+a.length),list(a,"No requests to sell QBQ.",matchOrDetails),
+      h("div",{class:"qx-bid"},"Buy requests · "+b.length),list(b,"No requests to buy QBQ.",matchOrDetails));
   }
   function recent(rows) {
     return h("div",{class:"card public-card qx-records"},
       h("h3",null,"Latest requests",button("See all",{small:true,on:()=>{filter="All";show("Activity");}})),
-      rows.length?rows.slice(0,5).map(r=>h("button",{class:"qx-record",type:"button",on:{click:()=>details(r)}},
+      rows.length?rows.slice(0,5).map(r=>h("button",{class:"qx-record",type:"button",on:{click:()=>matchOrDetails(r)}},
         h("time",{title:stamp(r.updated)},new Date(r.updated*1000).toISOString().slice(11,16)+" UTC"),
         h("b",{class:r.side==="buy"?"qx-bid":"qx-ask"},r.side==="buy"?"Buy":"Sell"),
         h("span",null,coins(r.qbq_qubits)+" QBQ"),h("span",null,r.state))):note("Request activity will appear here."));
@@ -359,7 +402,6 @@ export function marketPanel(c, wallet, visible, onFx) {
     ticker(summary,status,good,a,b);
     ticker(fullSummary,fullStatus,good,a,b);
     quick.calculate();standalone.calculate(true);recalc();
-    publish.disabled=!authorized();
     if(page==="Settlement & refunds"){
       if(force)body.replaceChildren(block("Settlement & refunds","refund",
         note("Requests are free to cancel before expiry. No deposit is taken, so there is nothing to refund. Open Activity, select your request and choose Cancel request."),
@@ -368,7 +410,7 @@ export function marketPanel(c, wallet, visible, onFx) {
       return;
     }
     if(!good){
-      body.replaceChildren(offline?notice("warn","No fresh market data","Check your connection and clock, then refresh."):note("Reading public requests…"));
+      body.replaceChildren(offline?notice("warn","No fresh market data","Check your connection and clock. Retrying automatically."):note("Reading public requests…"));
       return;
     }
     if(page==="Activity"){
@@ -382,8 +424,7 @@ export function marketPanel(c, wallet, visible, onFx) {
       button("View all activity",{small:true,on:()=>{filter="Mine";show("Activity");}})):null;
     if(!body.contains(board))body.replaceChildren(board);
     chart.update([...a,...b].map(r=>({side:r.side,amount:BigInt(r.qbq_qubits),sats:BigInt(r.btc_sats)})),[],snapshot.time);
-    const activePanel = page==="Publish request" ? posting : quick.root;
-    if(!ticket.contains(activePanel))ticket.replaceChildren(activePanel);
+    displayTicket();
     const activity=[...snapshot.activity].sort((a,b)=>b.updated-a.updated);
     historyRail.replaceChildren(...(yours?[yours]:[]),recent(activity));
     bookRail.replaceChildren(orderBook(a,b));
@@ -400,23 +441,29 @@ export function marketPanel(c, wallet, visible, onFx) {
         if(!idOK(who.owner))throw new Error("Invalid market ID.");
         owner=who.owner;
       }
-      offline=false;snapshot=current;
-    }catch{offline=true;snapshot=null;}
+      offline=false;snapshot=current;fx=readFx(current.fx);
+    }catch{offline=true;snapshot=null;fx=null;}
     finally{
       next=Date.now()+15000;
       fetching=false;
-      if(alive() && visible() && (look!==document.activeElement || offline))paint();
+      if(alive())onFx(fx);
+      if(alive() && visible()){
+        if(look!==document.activeElement || offline)paint();
+        else {
+          const focus=look.selectionStart, end=look.selectionEnd;
+          paint();look.focus({preventScroll:true});look.setSelectionRange(focus,end);
+        }
+      }
     }
   }
   function tick(){
     if(!alive()||!visible()||document.hidden)return;
     if(fx&&!quoteNow()){fx=null;onFx(null);paint();}
-    if(enabled && Date.now()>=fxNext)updateFx();
     if(Date.now()>next)refresh();
     if(snapshot&&!live()){snapshot=null;offline=true;paint();}
     if(pending&&!busy&&now()-pending.action.created>90)retry();
   }
   document.addEventListener("visibilitychange",tick);
   show(page);
-  return {root,full,tick,accounts,quickAccounts,shortcuts,quoteNow,focus:standalone.focus,dispose(){document.removeEventListener("visibilitychange",tick);chart.dispose();disposed=true;fx=null;enabled=false;fxGeneration++;pending=null;snapshot=null;owner=null;root.replaceChildren();full.replaceChildren();}};
+  return {root,full,tick,accounts,quickAccounts,shortcuts,quoteNow,focus:standalone.focus,dispose(){document.removeEventListener("visibilitychange",tick);chart.dispose();disposed=true;fx=null;pending=null;snapshot=null;owner=null;root.replaceChildren();full.replaceChildren();}};
 }

@@ -24,7 +24,8 @@ Unattended (for automation and in-app updates):
   --launch          start the wallet after a successful install
   --log FILE        where --silent writes its one-line result
                     (default %TEMP%\\qubiqoin-setup.log)
-  --dark            dark setup window (the default is light)
+  --dark            dark setup window (default)
+  --light           light setup window
 
 Exit status of --silent: 0 done, 1 failed, 2 this build has no payload or the
 arguments are wrong. Wallet data in %APPDATA%\\QUBIQOIN is never removed.
@@ -38,7 +39,7 @@ pub struct Args {
     pub no_shortcuts: bool,
     pub launch: bool,
     pub log: Option<PathBuf>,
-    pub dark: bool,
+    pub light: bool,
     pub help: bool,
 }
 
@@ -58,7 +59,8 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Args, String> {
             "--uninstall" => out.uninstall = true,
             "--no-shortcuts" => out.no_shortcuts = true,
             "--launch" => out.launch = true,
-            "--dark" => out.dark = true,
+            "--dark" => out.light = false,
+            "--light" => out.light = true,
             "--help" | "-h" | "/?" => out.help = true,
             "--dir" => {
                 if out.dir.is_some() {
@@ -113,7 +115,9 @@ mod tests {
             }
         );
         assert!(p(&["--uninstall"]).unwrap().uninstall);
-        assert!(p(&["--dark"]).unwrap().dark);
+        assert!(!p(&[]).unwrap().light);
+        assert!(!p(&["--dark"]).unwrap().light);
+        assert!(p(&["--light"]).unwrap().light);
         assert!(p(&["--help"]).unwrap().help);
         assert_eq!(
             p(&["--silent", "--log", "C:\\x.log"]).unwrap().log,

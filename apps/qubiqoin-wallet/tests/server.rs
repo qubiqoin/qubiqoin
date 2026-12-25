@@ -199,6 +199,30 @@ fn dechunk(body: &str) -> String {
 }
 
 #[test]
+fn desktop_theme_is_applied_before_paint_and_does_not_override_the_companion() {
+    let w = Wallet::start(Network::Devnet, false);
+    let host = w.host();
+    for (light, theme) in [(true, "light"), (false, "dark")] {
+        let reply = w.post(
+            "/api/settings",
+            json!({"light_theme": light, "hide_header_balance": light}),
+        );
+        assert_eq!(reply.status, 200);
+        let r = w.raw("GET", "/", &[("Host", &host)], None);
+        assert!(r.body.contains(&format!(
+            r#"data-wallet-theme="{theme}" data-theme="{theme}""#
+        )));
+        let chrome = w.raw("GET", "/chrome", &[("Host", &host)], None);
+        assert_eq!(chrome.status, 200);
+        assert!(!chrome.body.contains("data-wallet-theme="));
+        assert_eq!(
+            w.get("/api/state").json()["settings"]["hide_header_balance"],
+            light
+        );
+    }
+}
+
+#[test]
 fn the_page_is_served_under_a_strict_policy_and_without_cors() {
     let w = Wallet::start(Network::Devnet, false);
     let host = w.host();
@@ -224,6 +248,10 @@ fn the_page_is_served_under_a_strict_policy_and_without_cors() {
     assert_eq!(r.header("referrer-policy"), Some("no-referrer"));
     assert_eq!(r.header("cache-control"), Some("no-store"));
     assert!(r.body.contains("QCoin Wallet"));
+    assert!(r.body.contains(r#"<html lang="en" data-theme="dark">"#));
+    assert!(
+        r.body.find("/assets/theme-init.js").unwrap() < r.body.find("/assets/tokens.css").unwrap()
+    );
     assert!(
         !r.body.contains(&w.token),
         "the page does not carry the token"

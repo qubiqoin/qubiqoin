@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  MAX_UNITS as MAX, MAX_ROWS, readFx, usd, usdLimit, usdBudget, unitUsd, unitSats, btc, plan,
+  MAX_UNITS as MAX, MAX_ROWS, atRequestRate, readFx, usd, usdLimit, usdBudget, unitUsd, unitSats, btc, plan,
 } from "../ui/market-math.mjs";
 
 const now = 1_800_000_000;
@@ -199,4 +199,15 @@ test("Both currencies and sides agree with exhaustive selection under both aggre
     assert.equal(preview.maxAvailable, got.maxAvailable);
     assert.ok(preview.total <= MAX && preview.other <= MAX && preview.items.length <= 3);
   }
+});
+
+test("The inline best-rate shortcut preserves the maker's limit across rounding", () => {
+  const ask = make(1, 300000000, 5000), bid = { ...ask, side:"buy" };
+  assert.equal(atRequestRate("buy", 200000000, ask), 3333);
+  assert.equal(atRequestRate("sell", 200000000, bid), 3334);
+  assert.equal(atRequestRate("buy", 300000000, ask), 5000);
+  assert.equal(atRequestRate("sell", MAX, bid), 35000000000);
+  assert.equal(atRequestRate("buy", MAX, make(2, 100000, MAX)), null);
+  assert.equal(atRequestRate("sell", 1, ask), null);
+  assert.equal(atRequestRate("buy", 0, ask), null);
 });

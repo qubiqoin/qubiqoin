@@ -8,6 +8,16 @@ const now = () => Math.floor(Date.now() / 1000);
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const units = (n, min = 0) => Number.isSafeInteger(n) && n >= min && n <= MAX_UNITS;
 
+// Use the selected indicative rate once, with integer arithmetic. Round in
+// the maker's favour and never reprice a draft on a background refresh.
+export function atRequestRate(side, quantity, row) {
+  if (!["buy", "sell"].includes(side) || !units(quantity, 1) || row?.side === side ||
+      !["buy", "sell"].includes(row?.side) || !units(row.qbq_qubits, 1) || !units(row.btc_sats, 1)) return null;
+  const d = BigInt(row.qbq_qubits);
+  const value = (BigInt(quantity) * BigInt(row.btc_sats) + (side === "sell" ? d - 1n : 0n)) / d;
+  return value > 0n && value <= BigInt(MAX_UNITS) ? Number(value) : null;
+}
+
 function quote(raw) {
   if (!raw || Array.isArray(raw) || raw.version !== 1 || raw.pair !== "BTC/USD" ||
       !positive(raw.cents) || !positive(raw.at) || !Array.isArray(raw.sources) ||

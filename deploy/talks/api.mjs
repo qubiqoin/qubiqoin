@@ -36,6 +36,66 @@ class Budgets {
   }
 }
 
+// Approximate active readers from visible browser tabs. Each page creates
+// a random identifier in memory. No IP, user agent, cookie value, persistent
+// visitor ID or page history enters this counter, the database or a response.
+class Presence {
+  #tabs = new Map();
+  #members = new Map();
+  #guests = 0;
+  #buckets = new Map();
+  #window = 75000;
+  #step = 300000;
+
+  #drop(id, username) {
+    this.#tabs.delete(id);
+    if (!username) { this.#guests--; return; }
+    const remaining = this.#members.get(username) - 1;
+    if (remaining) this.#members.set(username, remaining);
+    else this.#members.delete(username);
+  }
+  forget(username) {
+    for (const [id, tab] of this.#tabs) {
+      if (tab.username === username) this.#drop(id, username);
+    }
+  }
+  prune(now) {
+    // Refreshes move a tab to the end, so pruning is normally constant time.
+    for (const [id, tab] of this.#tabs) {
+      if (tab.until > now) break;
+      this.#drop(id, tab.username);
+    }
+    const oldest = Math.floor(now / this.#step) - 11;
+    for (const slot of this.#buckets.keys()) if (slot < oldest) this.#buckets.delete(slot);
+  }
+  touch(id, user, now) {
+    if (!/^[a-f0-9]{32}$/.test(id || '')) return;
+    this.prune(now);
+    const previous = this.#tabs.get(id);
+    if (previous) this.#drop(id, previous.username);
+    if (this.#tabs.size >= 8192) return;
+    const username = user?.username;
+    this.#tabs.set(id, {username, until:now + this.#window});
+    if (username) this.#members.set(username, (this.#members.get(username) || 0) + 1);
+    else this.#guests++;
+    const slot = Math.floor(now / this.#step);
+    const peak = this.#buckets.get(slot) ?? {guests:0, members:0};
+    peak.guests = Math.max(peak.guests, this.#guests);
+    peak.members = Math.max(peak.members, this.#members.size);
+    this.#buckets.set(slot, peak);
+  }
+  snapshot(now) {
+    this.prune(now);
+    const current = Math.floor(now / this.#step);
+    const peaks = Array.from({length:12}, (_, index) => {
+      const slot = current - 11 + index;
+      const peak = this.#buckets.get(slot);
+      return {start:new Date(slot*this.#step).toISOString(), guests:peak?.guests ?? null, members:peak?.members ?? null};
+    });
+    return {guests:this.#guests, members:this.#members.size, windowSeconds:this.#window / 1000, peaks};
+  }
+}
+
 async function bodyOf(req) {
   if (req.headers['content-encoding'] ||
       !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] || '')) {
@@ -86,9 +146,11 @@ export function talksServer({ database, preview = null, now = Date.now }) {
   const host = new URL(origin).host;
   const db = new Store(preview ? ':memory:' : database, now);
   const budgets = new Budgets(now);
+  const presence = new Presence();
   let hashing = 0;
   const cleanup = setInterval(() => {
     budgets.prune();
+    presence.prune(now());
     db.prune();
   }, 60_000).unref();
   const cookie = preview ? 'qbq-dev-talks' : '__Host-qbq-talks';
@@ -107,7 +169,7 @@ export function talksServer({ database, preview = null, now = Date.now }) {
     const [pathname, query] = req.url.split('?', 2);
     const args = new URLSearchParams(query);
     const route = `${req.method} ${pathname.slice(prefix.length)}`;
-    const keys = route === 'GET /admin' ? ['search','offset'] : route === 'GET /messages' ? ['channel','before'] : [];
+    const keys = route === 'GET /admin' ? ['search','offset','status'] : route === 'GET /messages' ? ['channel','before'] : [];
     if (req.url.indexOf('?')!==req.url.lastIndexOf('?') ||
         [...args.keys()].some(key=>!keys.includes(key) || args.getAll(key).length!==1)) {
       throw new ApiError(404,'Unknown endpoint.');
@@ -140,6 +202,9 @@ export function talksServer({ database, preview = null, now = Date.now }) {
       auth.sid = sessionCookie(h.cookie, cookie);
     }
 
+    const checkIn = user => {
+      if (h['sec-fetch-site'] === 'same-origin') presence.touch(h['x-qbq-talks-view'], user, now());
+    };
     if (route === 'GET /messages') {
       const raw = args.get('before');
       if (raw !== null && (!/^[1-9]\d{0,15}$/.test(raw) || !Number.isSafeInteger(Number(raw)))) {
@@ -149,9 +214,16 @@ export function talksServer({ database, preview = null, now = Date.now }) {
     }
     if (route === 'GET /admin') {
       budgets.take('admin:' + client, 40);
-      return send(res, 200, db.admin(auth, args.get('search') ?? '', Number(args.get('offset') || 0)));
+      const raw = args.get('offset') ?? '0';
+      if (!/^(?:0|[1-9][0-9]{0,9})$/.test(raw)) throw new ApiError(400,'Invalid member offset.');
+      const admin = db.admin(auth, args.get('search') ?? '', Number(raw), args.get('status') ?? 'all');
+      return send(res, 200, {...admin, presence:presence.snapshot(now())});
     }
-    if (route === 'GET /session') return send(res, 200, { user: db.user(auth) });
+    if (route === 'GET /session') {
+      const user = db.user(auth);
+      checkIn(user);
+      return send(res, 200, {user});
+    }
     const body = await bodyOf(req);
     if (route === 'POST /pair') {
       budgets.take('pair:' + client, 10);
@@ -171,6 +243,7 @@ export function talksServer({ database, preview = null, now = Date.now }) {
       try {
         const { sid, user } = await db.authenticate(name, body.password, register, body.founderCode);
         db.logout(auth);
+        checkIn(user);
         setCookie(res, sid, user.founder ? 3600 : sessionSeconds);
         return send(res, 200, { user });
       } finally { hashing--; }
@@ -178,7 +251,7 @@ export function talksServer({ database, preview = null, now = Date.now }) {
     if (route === 'POST /logout') {
       fields(body);
       db.logout(auth);
-      if (!native) setCookie(res);
+      if (!native) { checkIn(null); setCookie(res); }
       return send(res, 200, { user: null });
     }
     const user = db.user(auth);
@@ -192,6 +265,7 @@ export function talksServer({ database, preview = null, now = Date.now }) {
       fields(body, 'action', Object.hasOwn(body, 'username') ? 'username' : 'id');
       budgets.take('mod:' + client, 30);
       db.moderate(auth, body);
+      if (['ban','signout'].includes(body.action)) presence.forget(usernameOf(body.username));
       return send(res, 200, {ok:true});
     }
     if (route === 'POST /react') {

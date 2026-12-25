@@ -24,8 +24,16 @@ def run():
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
         api = f"http://127.0.0.1:{port}/v1/market"
+        fx_path = root / "quote.json"
+
+        def set_quote(age=0):
+            fx_path.write_text(json.dumps([dict(at=int(time.time()) - age, cents=10000000, source=source)
+                                           for source in ("bitstamp", "kraken")]), encoding="utf-8")
+
+        set_quote()
         relay = subprocess.Popen([os.getenv("QBQ_MARKET_TEST_BIN") or exe("qubiqoin-market")],
-                                 env=dict(os.environ, QBQ_MARKET_PORT=str(port), QBQ_MARKET_DATA=str(root / "book")),
+                                 env=dict(os.environ, QBQ_MARKET_PORT=str(port), QBQ_MARKET_FX=str(fx_path),
+                                          QBQ_MARKET_DATA=str(root / "book")),
                                  creationflags=NO_WINDOW)
         stack.callback(relay.wait, 8)
         stack.callback(relay.terminate)
@@ -38,6 +46,7 @@ def run():
         for _ in range(60):
             try:
                 assert get()["requests"] == []
+                assert get()["fx"]["cents"] == 10000000
                 break
             except OSError:
                 time.sleep(0.1)
@@ -76,9 +85,7 @@ def run():
                 route.fulfill(json=payload)
             elif op == "fx":
                 fx_reads.append(time.time())
-                assert set(data) == {"wallet"}
-                route.fulfill(json={"version": 1, "pair": "BTC/USD", "cents": 10000000,
-                                    "at": int(time.time()), "sources": ["bitstamp", "kraken"]})
+                route.abort()
             elif op == "post":
                 # Never call the production submission path, even on retry.
                 assert set(data) == {"event", "wallet"}
@@ -103,15 +110,23 @@ def run():
         board = page.locator("#view-echange")
         expect(board).to_contain_text("No requests to sell QBQ", timeout=20000)
         assert not fx_reads
-        board.get_by_role("button", name="Enable USD").click()
-        expect(page.locator("#modalBody")).to_contain_text("IP address")
-        assert not fx_reads
-        page.locator("#modalActs").get_by_role("button", name="Enable estimates").click()
         expect(board).to_contain_text("$100,000.00")
-        board.get_by_role("button", name="Publish request").click()
+        expect(board.get_by_role("button", name="Enable USD")).to_have_count(0)
+        expect(board.get_by_role("button", name="Refresh", exact=True)).to_have_count(0)
+        board.get_by_label("Request ID or public link").fill("QBQ/BTC sell 12.25 QBQ for 0.00012345 BTC 24h")
+        board.get_by_role("button", name="Find", exact=True).click()
+        expect(board.get_by_label("Total QBQ")).to_have_value("12.25")
+        expect(board.get_by_label("Total BTC")).to_have_value("0.00012345")
+        assert not sent, "Draft import must never sign or submit a request"
+        board.get_by_role("button", name="Sell QBQ", exact=True).click()
+        expect(board.get_by_role("button", name="Use best bid")).to_be_disabled()
         board.get_by_label("Total QBQ").fill("12.25")
         board.get_by_label("Total BTC").fill("0.00012345")
         expect(board).to_contain_text("$12.35 total")
+        board.get_by_role("button", name="Quick Swap", exact=True).click()
+        expect(board.get_by_label("Quick Swap amount")).to_be_visible()
+        board.get_by_role("button", name="Trade", exact=True).click()
+        expect(board.get_by_label("Total QBQ")).to_have_value("12.25")
         board.get_by_role("button", name="Review request").click()
         expect(page.locator("#modalBody")).to_contain_text("12.25000000 QBQ for 0.00012345 BTC")
         page.locator("#modalActs").get_by_role("button", name="Back").click()
@@ -134,7 +149,8 @@ def run():
         swap.get_by_role("button", name="USD", exact=True).click()
         swap.get_by_label("Quick Swap amount").fill("12.345")
         expect(swap).to_contain_text("Unmatched · 0.00012345 BTC")
-        swap.get_by_role("button", name="Turn off USD").click()
+        set_quote(120)
+        expect(swap.get_by_role("button", name="USD", exact=True)).to_be_disabled(timeout=25000)
         expect(swap.get_by_label("Quick Swap amount")).to_have_value("")
         swap.get_by_role("button", name="QBQ", exact=True).click()
         expect(swap).not_to_contain_text("$100,000.00")
@@ -160,7 +176,8 @@ def run():
             extra_rows.append(dict(row, id=f"{index:064x}", maker=f"{index + 10:064x}",
                                    qbq_qubits=quantity * 100000000, btc_sats=sats))
         page.locator('[data-tab="quickswap"]').click()
-        swap.get_by_role("button", name="Refresh", exact=True).click()
+        set_quote()
+        expect(swap).to_contain_text("$100,000.00", timeout=25000)
         swap.get_by_role("button", name="Buy QBQ", exact=True).click()
         swap.get_by_role("button", name="QBQ", exact=True).click()
         swap.get_by_label("Quick Swap amount").fill("10")
@@ -172,6 +189,12 @@ def run():
         swap.locator("button.public-line").first.click()
         expect(swap.locator(".public-choice")).to_have_count(1)
         assert len(sent) == 2
+        page.locator('[data-tab="echange"]').click()
+        board.get_by_role("button", name="Buy QBQ", exact=True).click()
+        board.get_by_label("Total QBQ").fill("5.5")
+        board.get_by_role("button", name="Use best ask").click()
+        expect(board.get_by_label("Total BTC")).to_have_value("0.000055")
+        assert not fx_reads, "Unexpected direct price lookup"
         assert not errors, errors
         print("Desktop local signature, cancelled review, receipt retry, owner filtering and lookup passed.")
 

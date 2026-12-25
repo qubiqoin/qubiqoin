@@ -2,7 +2,7 @@
 // They run each script in a bare sandbox with a small fake DOM and a fake clock, so the
 // rules that matter can be checked without a browser:
 //
-//   theme-init   light by default; the operating system preference is ignored; a stored
+//   theme-init   dark by default; the operating system preference is ignored; a stored
 //                choice wins; qbqToggleTheme flips and stores; bad stored values are ignored.
 //   qbq-loader   the overlay is removed at DOMContentLoaded; it is removed by the hard
 //                timeout when that event never comes; a script loaded late does nothing;
@@ -104,14 +104,14 @@ function sandbox({ stored = {}, osDark = false, readyState = "loading", storageT
 {
   const s = sandbox();
   s.run(themeInit);
-  expect(s.root.getAttribute("data-theme") === "light", "light is the default theme");
+  expect(s.root.getAttribute("data-theme") === "dark", "dark is the default theme");
   expect(s.root.getAttribute("data-fx") === "high", "a capable device gets data-fx=high");
   expect(typeof s.window.qbqToggleTheme === "function", "qbqToggleTheme is exposed on window");
 }
 {
   const s = sandbox({ osDark: true });
   s.run(themeInit);
-  expect(s.root.getAttribute("data-theme") === "light", "an operating system set to dark still gets the light theme");
+  expect(s.root.getAttribute("data-theme") === "dark", "an operating system set to dark also gets the dark theme");
 }
 {
   const s = sandbox({ stored: { "qbq-theme": "dark" } });
@@ -119,28 +119,39 @@ function sandbox({ stored = {}, osDark = false, readyState = "loading", storageT
   expect(s.root.getAttribute("data-theme") === "dark", "a stored choice of dark is used");
 }
 {
+  const s = sandbox({ stored: { "qbq-theme": "light" } });
+  s.run(themeInit);
+  expect(s.root.getAttribute("data-theme") === "light", "a saved light preference takes priority over default dark");
+}
+{
+  const s = sandbox({ stored: { "qbq-theme": "dark" } });
+  s.root.setAttribute("data-wallet-theme", "light");
+  s.run(themeInit);
+  expect(s.root.getAttribute("data-theme") === "light", "native wallet settings take priority on first paint");
+}
+{
   const s = sandbox({ stored: { "qbq-theme": "purple" } });
   s.run(themeInit);
-  expect(s.root.getAttribute("data-theme") === "light", "an unknown stored value falls back to light");
+  expect(s.root.getAttribute("data-theme") === "dark", "an unknown stored value falls back to dark");
 }
 {
   const s = sandbox();
   s.run(themeInit);
   let heard = null;
   s.window.addEventListener("qbq-theme", (e) => { heard = e.detail; });
-  expect(s.window.qbqToggleTheme() === "dark", "the toggle returns the new theme");
-  expect(s.root.getAttribute("data-theme") === "dark" && s.stored["qbq-theme"] === "dark", "the toggle sets and stores dark");
-  expect(heard === "dark", "the toggle announces the change with a qbq-theme event");
+  expect(s.window.qbqToggleTheme() === "light", "the toggle returns the new theme");
+  expect(s.root.getAttribute("data-theme") === "light" && s.stored["qbq-theme"] === "light", "the toggle sets and stores light");
+  expect(heard === "light", "the toggle announces the change with a qbq-theme event");
   s.window.qbqToggleTheme();
-  expect(s.root.getAttribute("data-theme") === "light" && s.stored["qbq-theme"] === "light", "a second toggle sets and stores light");
-  s.fire("window", "storage", { key: "qbq-theme", newValue: "dark" });
-  expect(s.root.getAttribute("data-theme") === "dark", "a change made in another tab is followed");
+  expect(s.root.getAttribute("data-theme") === "dark" && s.stored["qbq-theme"] === "dark", "a second toggle sets and stores dark");
+  s.fire("window", "storage", { key: "qbq-theme", newValue: "light" });
+  expect(s.root.getAttribute("data-theme") === "light", "a change made in another tab is followed");
 }
 {
   const s = sandbox({ storageThrows: true });
   s.run(themeInit);
-  expect(s.root.getAttribute("data-theme") === "light", "blocked storage does not break the page");
-  expect(s.window.qbqToggleTheme() === "dark" && s.root.getAttribute("data-theme") === "dark", "the toggle still works for this page without storage");
+  expect(s.root.getAttribute("data-theme") === "dark", "blocked storage does not break the page");
+  expect(s.window.qbqToggleTheme() === "light" && s.root.getAttribute("data-theme") === "light", "the toggle still works for this page without storage");
 }
 {
   const s = sandbox({ stored: { "qbq-fx": "low" } });

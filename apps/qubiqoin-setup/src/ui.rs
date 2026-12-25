@@ -1,7 +1,7 @@
 // Derived from Genoryn Krypton (apps/krypton-setup/src/main.rs, the eframe window); see NOTICE.
 
 //! The setup window: upstream's simple eframe window in the QUBIQOIN palette,
-//! light by default.
+//! dark by default.
 
 use crate::install::{self, Options, PRODUCT_NAME, Progress, System};
 use crate::theme::Palette;

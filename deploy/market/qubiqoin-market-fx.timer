@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh public QCoin BTC/USD observations
+
+[Timer]
+OnBootSec=5s
+OnUnitActiveSec=30s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

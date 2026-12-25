@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark light">
 <meta name="referrer" content="no-referrer">
 <title>QCoin Wallet</title>
 <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png">
+<script src="/assets/theme-init.js"></script>
 <link rel="stylesheet" href="/assets/tokens.css">
 <link rel="stylesheet" href="/assets/fx.css">
 <link rel="stylesheet" href="/assets/loader/qbq-loader.css">
@@ -17,7 +18,6 @@
 <link rel="stylesheet" href="/ui/studio.css">
 <link rel="stylesheet" href="/ui/plans.css">
 <link rel="stylesheet" href="/ui/payments.css">
-<script src="/assets/theme-init.js"></script>
 <script src="/assets/loader/qbq-loader.js"></script>
 </head>
 <body>
@@ -184,6 +184,16 @@
     <button class="tag chip-btn" id="walletChip" type="button" hidden aria-haspopup="dialog" title="Switch wallet">
       <svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><b id="walletChipName"></b><svg class="ic caret" aria-hidden="true"><use href="#i-chevron"/></svg>
     </button>
+    <div id="headerStats" hidden>
+      <button type="button" id="headerFunds" aria-controls="headerBalance">
+        <svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg>
+        <span id="headerBalance"></span>
+      </button>
+      <button type="button" id="headerHash" title="Estimated network hashrate from your node">
+        <svg class="ic" aria-hidden="true"><use href="#i-mining"/></svg>
+        <span id="headerHashrate"></span>
+      </button>
+    </div>
     <span class="spacer"></span>
     <button class="pill sync-pill" id="syncPill" type="button" hidden title="Open the DNA tab"><span class="dot"></span><span class="sync-orbit" aria-hidden="true"></span><span id="syncText"></span></button>
     <button class="nav-search" id="cmdBtn" type="button" hidden aria-label="Search and commands" aria-keyshortcuts="Control+K">

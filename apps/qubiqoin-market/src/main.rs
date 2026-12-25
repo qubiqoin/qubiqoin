@@ -2,6 +2,7 @@
 //! contact fields are accepted. Only the wallet's dedicated signing key can
 //! mutate a request. See deploy/market.
 mod book;
+mod quote;
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Path, State},
@@ -50,6 +51,7 @@ impl Limits {
     }
 }
 struct Relay {
+    fx: Option<std::path::PathBuf>,
     book: Mutex<Book>,
     limits: Mutex<Limits>,
     verify: Arc<Semaphore>,
@@ -86,7 +88,16 @@ async fn feed(State(s): State<Shared>, h: HeaderMap) -> Response {
     if !allow(&s, &h, 1) {
         return denied();
     }
-    read(s, |b| ok(b.index(now()))).await
+    let path = s.fx.clone();
+    read(s, move |b| {
+        let t = now();
+        let mut data = b.index(t);
+        if let Some(fx) = path.and_then(|p| quote::read(&p, t)) {
+            data["fx"] = fx;
+        }
+        ok(data)
+    })
+    .await
 }
 // Disk synchronization holds the write lock. A burst of readers must not
 // occupy the two network workers or queue unlimited copies of a large feed.
@@ -175,6 +186,7 @@ async fn main() -> std::io::Result<()> {
             },
         ))
         .with_state(Arc::new(Relay {
+            fx: std::env::var_os("QBQ_MARKET_FX").map(Into::into),
             book: Mutex::new(Book::load(&root, now())?),
             limits: Mutex::new(Limits::new()),
             verify: Arc::new(Semaphore::new(4)),

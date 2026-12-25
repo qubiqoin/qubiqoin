@@ -319,6 +319,8 @@ export async function refreshNow() {
 
 function showFatal(text) {
   sessionEnded = true;
+  updateHeaderStats(false);
+  views?.console?.reset?.();
   clearTimeout(pollTimer);
   $("splash").hidden = false;
   $("splash").classList.remove("is-leaving");
@@ -498,6 +500,67 @@ function showTab() {
 
 // ------------------------------------------------------------------ top bar and banners
 
+// The native server binds a fresh local port on every launch. Persist
+// explicit changes through its authenticated settings endpoint as well as
+// the page's theme switch. A browser companion only changes its own tab.
+let themeWrite = Promise.resolve();
+window.addEventListener("qbq-theme", ({detail}) => {
+  if (paired || !S || (detail !== "dark" && detail !== "light")) return;
+  themeWrite = themeWrite.then(() => api("/api/settings", { light_theme: detail === "light" })).catch(fail);
+});
+
+// This strip consumes the existing node snapshot and any Bitcoin balance
+// already requested by the active wallet. It never queries a provider.
+let headerBitcoin = null, headerHidden = null;
+function updateHeaderStats(show) {
+  const stats = $("headerStats"), funds = $("headerFunds"), balance = $("headerBalance");
+  if (!show || !S?.unlocked || !S.wallet || offline || sessionEnded) {
+    stats.hidden = true;
+    put(balance, null, () => []);
+    setText($("headerHashrate"), "");
+    headerBitcoin = null;
+    return;
+  }
+  if (headerBitcoin?.wallet !== S.active || Date.now() - headerBitcoin?.at > 45000) headerBitcoin = null;
+  const hidden = headerHidden ?? S.settings.hide_header_balance;
+  const qb = S.wallet.balance, available = qb.spendable ?? qb.available;
+  const text = hidden ? "•••• QBQ" : Number.isSafeInteger(available) ? qbq(available) + " QBQ" : "— QBQ";
+  const btc = !hidden && headerBitcoin ? qbq(headerBitcoin.sats) + " BTC" : "";
+  // Never put masked values into accessible labels, tooltips or attributes.
+  const action = hidden ? "Show header balance" : "Hide header balance";
+  funds.setAttribute("aria-label", action);
+  funds.title = action + " · Active wallet, available to spend";
+  funds.classList.toggle("masked", !!hidden);
+  put(balance, [text, btc], () => [h("b", {text}), btc ? h("span", {text:btc}) : null]);
+  const rate = S.chain.hashrate;
+  const current = S.chain.stage === "ready" && S.chain.reachable && Number.isFinite(rate) && rate >= 0;
+  setText($("headerHashrate"), current ? hashrate(rate) : "— H/s");
+  $("headerHash").title = current ? "Estimated network hashrate · Open node details" : "No current network estimate · Open node details";
+  stats.hidden = false;
+}
+window.addEventListener("wallet-bitcoin-balance", ({detail}) => {
+  if (!S?.unlocked || S.active !== detail?.wallet || !S.wallet) return;
+  headerBitcoin = Number.isSafeInteger(detail.sats) && detail.sats >= 0
+    ? {wallet: S.active, sats: detail.sats, at: Date.now()} : null;
+  if (!$("headerStats").hidden) updateHeaderStats(true);
+});
+$("headerHash").addEventListener("click", () => { if (S?.unlocked) go("dna"); });
+$("headerFunds").addEventListener("click", async () => {
+  if (!S?.unlocked || $("headerFunds").disabled) return;
+  const hide = !(headerHidden ?? S.settings.hide_header_balance);
+  headerHidden = hide;
+  updateHeaderStats(true);
+  if (paired) return;
+  $("headerFunds").disabled = true;
+  try {
+    await api("/api/settings", {hide_header_balance:hide});
+    await refreshNow();
+    if (S.settings.hide_header_balance === hide) headerHidden = null;
+  } catch {
+    toast("The header preference applies to this session only.");
+  } finally { $("headerFunds").disabled = false; }
+});
+
 function renderTop() {
   setText($("walletVersion"), S.app.version);
   const a = S.app;
@@ -575,6 +638,7 @@ function render() {
   else if (!has || adding) screen = "onboard";
   else if (!S.unlocked) screen = "unlock";
   else screen = "app";
+  updateHeaderStats(screen === "app");
   for (const id of ["prelaunch", "dnaSetup", "onboard", "backup", "unlock", "app"]) $(id).hidden = id !== screen;
   if (screen === "prelaunch") renderPrelaunch();
   else if (screen === "dnaSetup") renderDnaSetup();

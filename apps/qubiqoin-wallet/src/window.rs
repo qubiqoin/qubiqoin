@@ -33,13 +33,21 @@ pub fn show(url: &str, app: Option<Arc<App>>, server: Option<Server>) {
 
     let event_loop = EventLoopBuilder::<User>::with_user_event().build();
     let icon = decode_icon().and_then(|(rgba, w, h)| Icon::from_rgba(rgba, w, h).ok());
-    // The page's own light background, before the page has drawn.
+    // Match both native surfaces to the first HTML frame.
+    let background = if app
+        .as_ref()
+        .is_some_and(|a| a.settings.lock().light_theme == Some(true))
+    {
+        (248, 248, 250, 255)
+    } else {
+        (11, 11, 13, 255)
+    };
     let Ok(window) = WindowBuilder::new()
         .with_title("QCoin Wallet")
         .with_inner_size(LogicalSize::new(1280.0, 860.0))
         .with_min_inner_size(LogicalSize::new(420.0, 600.0))
         .with_window_icon(icon)
-        .with_background_color((247, 249, 252, 255))
+        .with_background_color(background)
         .build(&event_loop)
     else {
         return fallback(url, server);
@@ -53,7 +61,7 @@ pub fn show(url: &str, app: Option<Arc<App>>, server: Option<Server>) {
     let nav_origin = origin.clone();
     let built = wry::WebViewBuilder::new()
         .with_url(url)
-        .with_background_color((247, 249, 252, 255))
+        .with_background_color(background)
         .with_devtools(false)
         // The page reads the clipboard back after copying an address, to say
         // that it holds exactly that address.

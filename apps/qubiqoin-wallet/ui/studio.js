@@ -22,7 +22,7 @@ export const studioTabs = {
   tools:[
     {group:"Tools"},
     tab("developers","Developer Center","code","Documentation, network tools and integration guides"),
-    tab("console","Console","term","Local, read-only commands. Press Tab to complete a command."),
+    tab("console","Console","term",""),
     tab("chrome","Chrome","box","Connect your browser without sharing keys."),
   ]
 };
@@ -46,10 +46,10 @@ export async function showCard(c,name,address) {
 }
 
 function consoleView(c, view) {
-  const {h,api,state,button,paired}=c;
-  const output=h("div",{class:"term-out",role:"log"});
-  const input=h("input",{id:"terminal",autocomplete:"off",spellcheck:"false",maxlength:128,placeholder:"Type a command or select one","aria-label":"Console command"});
-  const hint=h("div",{class:"term-hints cluster"});
+  const {h,api,state,button,paired,icon}=c;
+  const output=h("div",{class:"term-out",role:"log","aria-label":"Command results",tabindex:0});
+  const input=h("input",{id:"terminal",autocomplete:"off",spellcheck:"false",maxlength:128,autocapitalize:"none",placeholder:"Type a command or choose one","aria-label":"Console command"});
+  const hint=h("div",{class:"term-hints"});
   const methods=new Map();
   const wallet=()=>state().wallet, chain=()=>state().chain;
   const pick=(obj,...fields)=>Object.fromEntries(fields.map(k=>[k,obj[k]??null]));
@@ -68,6 +68,9 @@ function consoleView(c, view) {
   add("Session","getversion","Wallet and node versions",()=>({wallet:state().app.version,node:chain().node_version,network:state().app.network}));
   add("Network","getblockchaininfo","Network, height and verification",chain);
   add("Network","getblockcount","Local chain height",()=>chain().height);
+  add("Network","getverification","Verification mode and trust assumptions",()=>chain().verification);
+  net("getblocktiming","Block time in seconds and measurement window","block_time_avg","block_time_window");
+  net("getblocksubsidy","Current block subsidy and reward pool in qubits","subsidy","pool");
   net("getsyncstatus","Local and peer progress","stage","progress","height","node_height","best_peer_height","synced","verification");
   net("getnodestatus","DNA mode and connection","mode","connection","reachable","attempts","node_version");
   add("Network","getconnectioncount","Connected peers",()=>chain().peers);
@@ -78,6 +81,8 @@ function consoleView(c, view) {
   net("getsupply","Issued units, subsidy and mining pool","issued","subsidy","pool");
   net("getstorageinfo","Disk space and node storage in bytes","storage_bytes","free_disk","low_disk");
   add("Wallet","getwalletinfo","Balances in integer qubits",()=>wallet().balance);
+  add("Wallet","getscaninfo","Wallet scan height and next block",()=>pick(wallet(),"birthday","height","next_height"));
+  add("Wallet","getwalletwarnings","Current backup and wallet warnings",()=>wallet().warnings);
   add("Wallet","getbalance","Spendable QBQ",()=>c.qbq(wallet().balance.spendable??wallet().balance.available)+" QBQ");
   add("Wallet","getchangeinfo","Eligible change and unconfirmed amounts",()=>pick(wallet().balance,"eligible_change","unconfirmed","unconfirmed_untrusted"));
   add("Wallet","getlockedbalance","Contracts, names and immature rewards",()=>pick(wallet().balance,"contracts","names","immature"));
@@ -89,9 +94,9 @@ function consoleView(c, view) {
   recent("listtransactions","Recent wallet transactions",()=>wallet().history);
   recent("listreceived","Incoming wallet entries including rewards",()=>wallet().history.filter(t=>t.direction==="in"));
   recent("listsent","Outgoing wallet entries including internal moves",()=>wallet().history.filter(t=>t.direction==="out"));
-  recent("listpending","Wallet transactions awaiting confirmation",()=>wallet().history.filter(t=>!t.confirmations&&t.state!=="reorged"));
+  recent("listpending","Wallet transactions awaiting confirmation",()=>wallet().history.filter(t=>t.state==="pending"));
   add("Payments","gettransaction","Wallet transaction by ID",tx=>api("/api/history/detail?id="+encodeURIComponent(tx)),"<txid>",id,"0".repeat(64));
-  add("Payments","getincoming","Check the node for unconfirmed receipts",()=>api("/api/payments/incoming"));
+  if(!paired) add("Payments","getincoming","Check the node for unconfirmed receipts",()=>api("/api/payments/incoming"));
   add("Payments","getfeeinfo","Wallet fee ceiling and current send options",async()=>({ceiling:wallet().fee_ceiling,options:await api("/api/send/options?rate=0")}));
   add("Payments","validateaddress","Check a public address or Q-ID with the node",arg=>api("/api/send/check",{recipient:arg}),"<address or name>",/^(?:[a-z0-9-]{3,32}(?:\.q)?|[dt]?qbq1[a-z0-9]{59})$/,"example.q");
   add("Payments","toqubits","Convert QBQ to integer qubits",arg=>{
@@ -104,6 +109,7 @@ function consoleView(c, view) {
   add("Q-ID","getqidinfo","Registration period and grace blocks",()=>wallet().qid);
   add("Q-ID","resolve","Ask the node to resolve a public Q-ID",arg=>api("/api/qid/lookup?name="+encodeURIComponent(arg)),"<name>",name,"example.q");
   add("Mining","getmininginfo","Miner status",()=>state().miner);
+  add("Mining","getminingaddress","Current payout address",()=>wallet().mining.address);
   add("Mining","getminingrewards","Mined, immature and spendable rewards",()=>pick(wallet().mining,"mined_total","immature_total","spendable","payouts"));
   add("Mining","getminingrules","Reward maturity and share window",()=>pick(wallet().mining,"maturity","payout_interval","share_window"));
   recent("listimmature","Rewards and their maturity heights",()=>wallet().mining.immature,"Mining");
@@ -113,77 +119,209 @@ function consoleView(c, view) {
     add("Exchanger","getbtcinfo","Shares your Bitcoin address and IP with Blockstream on Mainnet. Uses local Core on Regtest.",()=>state().app.devnet?api("/api/bitcoin/status",{}):api("/api/bitcoin/account-status",{wallet:state().active}));
   }
   add("Session","clear","Erase this session’s output and history",()=>reset());
-  let history=[],pointer=0,generation=0,group="All",last="";
-  const search=h("input",{type:"search",placeholder:"Find a command",autocomplete:"off",maxlength:64,"aria-label":"Find a command"});
-  const categories=h("select",{"aria-label":"Command category"},["All",...new Set([...methods.values()].map(m=>m.group))].map(k=>h("option",{value:k},k)));
-  const catalog=h("div",{class:"cmd-catalog"}),count=h("small"),detail=h("div",{class:"cmd-detail"});
-  function choose(m){
-    input.value=m.key+(m.syntax?" ":"");input.focus();suggest();
+  // A session owns its history, pending reads and output. No command is
+  // evaluated as code. Only validated method arguments reach the handlers.
+  let history=[],pointer=0,draft="",generation=0,last="",busy=false,recall=false;
+  let owner=state().active,unlocked=state().unlocked;
+  const groups=[...new Set([...methods.values()].map(m=>m.group))];
+  const symbols={Session:"term",Network:"globe",Wallet:"wallet",Payments:"coins","Q-ID":"qid",Mining:"mining",Exchanger:"swap"};
+  const search=h("input",{type:"search",placeholder:"Search commands",autocomplete:"off",spellcheck:"false",maxlength:64,
+    "aria-label":"Find a command","aria-keyshortcuts":"Control+/"});
+  const categories=h("select",{"aria-label":"Command category"},
+    ["All",...groups].map(k=>h("option",{value:k},k==="All"?"All groups":k)));
+  const catalog=h("div",{class:"cmd-catalog"}),count=h("small");
+  const commandTab=h("button",{type:"button",on:{click:()=>mode(false)}},"Commands",count);
+  const historyCount=h("small");
+  const historyTab=h("button",{type:"button",on:{click:()=>mode(true)}},"History",historyCount);
+  const detail=h("div",{class:"cmd-detail"});
+  const panel=h("div",{class:"cmd-search"},
+    h("label",null,icon("search"),search),categories);
+  const copy=button("Copy result",{small:true,icon:"copy",disabled:true,on:btn=>last&&c.copyChecked(last,btn)});
+  const clear=button("Clear",{small:true,icon:"trash",title:"Clear output and history (Ctrl+L)",on:reset});
+  const submit=h("button",{class:"btn btn-primary",type:"button",on:{click:run}},icon("play"),h("span",null,"Run"));
+  const version=h("span",{class:"term-version",text:"v"+state().app.version});
+  const top=h("header",{class:"term-toolbar"},
+    h("div",{class:"term-session"},icon("term"),h("strong",{text:state().app.devnet?"Devnet":"Mainnet"}),version),
+    c.pill("ok","Read only","lock"),h("span",{class:"spacer"}),copy,clear);
+  const shortcuts=h("div",{class:"term-shortcuts"},[
+    ["Enter","Run"],["Tab","Complete"],["↑ ↓","History"],["Ctrl /","Find"],["Ctrl L","Clear"]
+  ].map(([key,caption])=>h("span",null,h("kbd",null,key),caption)));
+  function prepare(value){
+    if(!state()?.unlocked)return;
+    input.value=value;pointer=history.length;draft="";suggest();input.focus();
+  }
+  function choose(m){prepare(m.key+(m.syntax?" ":""));}
+  function mode(hist){
+    recall=hist;
+    commandTab.setAttribute("aria-pressed",String(!hist));
+    historyTab.setAttribute("aria-pressed",String(hist));
+    panel.hidden=hist;
+    browse();
   }
   function browse(){
-    const find=search.value.toLowerCase().trim();
-    const rows=[...methods.values()].filter(m=>(group==="All"||m.group===group)&&[m.key,m.desc,m.group].join(" ").toLowerCase().includes(find));
-    count.textContent=rows.length+" / "+methods.size;
-    catalog.replaceChildren(...rows.map(m=>h("button",{type:"button",class:"cmd-row",on:{click:()=>choose(m)}},
-      h("code",null,m.key),h("small",null,m.group),h("span",null,m.desc))));
-    if(!rows.length)catalog.append(h("p",{class:"muted"},"No matching commands."));
-    catalog.scrollTop=0;
+    historyCount.textContent=String(history.length);
+    catalog.replaceChildren();catalog.scrollTop=0;
+    if(recall){
+      if(!history.length) catalog.append(h("p",{class:"term-empty-note"},"Commands you run will appear here until the wallet locks or you clear this session."));
+      for(const entry of [...history].reverse()){
+        catalog.append(h("button",{type:"button",class:"cmd-row recall",on:{click:()=>prepare(entry.text)}},
+          h("code",null,entry.text),h("small",null,entry.time),h("span",null,"Load for review")));
+      }
+      return;
+    }
+    const words=search.value.toLowerCase().trim().split(/\s+/);
+    let matches=0;
+    for(const group of groups) {
+      if(categories.value!=="All"&&categories.value!==group)continue;
+      const rows=[...methods.values()].filter(m=>m.group===group&&
+        words.every(w=>[m.key,m.desc,m.group].join(" ").toLowerCase().includes(w)));
+      if(!rows.length)continue;
+      matches+=rows.length;
+      catalog.append(h("div",{class:"cmd-section"},icon(symbols[group]),group,h("small",null,String(rows.length))));
+      for(const m of rows) catalog.append(h("button",{type:"button",class:"cmd-row",data:{method:m.key},on:{click:()=>choose(m)}},
+        h("code",null,m.key),icon("plus"),h("span",null,m.desc)));
+    }
+    count.textContent=String(matches);
+    if(!matches)catalog.append(h("p",{class:"term-empty-note"},"No matches in this group."),
+      button("Reset filters",{small:true,on:()=>{categories.value="All";search.value="";browse();search.focus();}}));
   }
   search.addEventListener("input",browse);
-  categories.addEventListener("change",()=>{group=categories.value;browse();});
-  const copy=button("Copy result",{small:true,disabled:true,on:btn=>last&&c.copyChecked(last,btn)});
-  function line(text,cls="") {
-    output.append(h("pre",{class:cls,text}));
-    while(output.children.length>120)output.firstChild.remove();
-    output.scrollTop=output.scrollHeight;
-  }
+  categories.addEventListener("change",browse);
+  search.addEventListener("keydown",e=>{
+    if(e.key==="Enter"&&catalog.querySelectorAll(".cmd-row").length===1){e.preventDefault();catalog.querySelector(".cmd-row").click();}
+    if(e.key==="ArrowDown"){e.preventDefault();catalog.querySelector(".cmd-row")?.focus();}
+    if(e.key==="Escape"){search.value="";browse();input.focus();}
+  });
+  catalog.addEventListener("keydown",e=>{
+    if(!["ArrowUp","ArrowDown"].includes(e.key))return;
+    const rows=[...catalog.querySelectorAll(".cmd-row")];
+    const next=rows.indexOf(e.target)+(e.key==="ArrowUp"?-1:1);
+    e.preventDefault();
+    if(next<0&&!recall)search.focus();else rows[next]?.focus();
+  });
   function reset(){
-    generation++;history=[];pointer=0;input.value="";last="";copy.disabled=true;
-    search.value="";categories.value=group="All";output.replaceChildren();
-    line("QCoin   /   "+(state()?.app.network||"").toUpperCase()+"   ·   LOCAL SESSION","term-title");
-    line("Never enter passwords, recovery words or private keys. Use help for available commands.");
-    suggest();browse();
+    generation++;busy=false;history=[];pointer=0;draft="";input.value="";last="";
+    copy.disabled=true;submit.disabled=false;submit.lastChild.textContent="Run";
+    search.value="";categories.value="All";mode(false);
+    output.replaceChildren(h("div",{class:"term-welcome"},
+      h("div",{class:"term-mark"},icon("term")),
+      h("h3",null,"Start with a query"),
+      h("p",null,"Choose a command to review it before running. Results stay in this wallet session."),
+      h("div",{class:"term-starters"},["getblockchaininfo","getbalance","listtransactions"].map(key=>{
+        const m=methods.get(key);
+        return h("button",{type:"button",on:{click:()=>choose(m)}},icon(symbols[m.group]),
+          h("div",null,h("code",null,key),h("span",null,m.desc)),icon("plus"));
+      }))));
+    suggest();
   }
   function suggest(){
-    const word=input.value.toLowerCase().trim().split(/\s+/)[0];
-    const keys=[...methods.keys()].filter(k=>k.startsWith(word));
-    const m=methods.get(word);
-    detail.textContent=m?describe(m):"Enter to run  ·  Tab to complete  ·  ↑ ↓ for history";
-    hint.replaceChildren(...(word?keys.slice(0,6):["help","getblockchaininfo","getbalance","listtransactions"]).map(key=>button(key,{small:true,on:()=>choose(methods.get(key))})));
-    return keys;
+    const word=input.value.trimStart().split(/\s+/)[0];
+    const found=word?[...methods.values()].filter(m=>m.key.startsWith(word)):[],m=methods.get(word);
+    detail.replaceChildren();
+    if(m){
+      detail.append(h("code",null,[m.key,m.syntax].filter(Boolean).join(" ")),h("span",null,m.desc));
+      if(m.example&&m.example!=="0".repeat(64))detail.append(h("button",{type:"button",on:{click:()=>prepare(m.key+" "+m.example)}},
+        "Use example ",h("code",null,m.example)));
+    }
+    hint.replaceChildren(...(m?[]:found.slice(0,4)).map(x=>button(x.key,{small:true,on:()=>choose(x)})));
+    for(const row of catalog.querySelectorAll("[data-method]"))row.classList.toggle("chosen",row.dataset.method===word);
+    submit.disabled=busy||!input.value.trim();
+    return found;
+  }
+  // Format only JSON produced by JSON.stringify. Everything, including
+  // strings received from nodes, stays text. Bound both history and DOM.
+  function format(pre,text,json){
+    if(!json||text.length>15000){pre.textContent=text;return;}
+    const tokens=/"(?:\\.|[^"\\])*"(?::)?|true|false|null|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g;
+    let pos=0;
+    for(const part of text.matchAll(tokens)){
+      const atom=part[0],kind=atom.endsWith(":")?"key":atom.startsWith('"')?"str":atom==="null"?"dim":"num";
+      pre.append(text.slice(pos,part.index),h("span",{class:"tok-"+kind,text:atom}));
+      pos=part.index+atom.length;
+    }
+    pre.append(text.slice(pos));
+  }
+  function showResult(entry,data,json,error=false) {
+    output.querySelector(".term-welcome")?.remove();
+    const pre=h("pre",{class:error?"term-error":""});
+    format(pre,data,json);
+    const item=h("details",{open:true,class:"term-result"+(error?" failed":"")},
+      h("summary",null,icon(error?"alert":"check"),h("code",null,entry.text),h("time",null,entry.time),icon("chevron")),pre);
+    output.append(item);
+    while(output.children.length>25)output.firstChild.remove();
+    output.scrollTop+=item.getBoundingClientRect().top-output.getBoundingClientRect().top-12;
+  }
+  function invalid(){
+    input.value="";draft="";pointer=history.length;last="";copy.disabled=true;suggest();
+    showResult({text:"Invalid command",time:new Date().toTimeString().slice(0,8)},
+      "Unknown command or invalid argument. Input discarded. Use help for valid commands.",false,true);
   }
   async function run(){
+    if(busy||!input.value.trim()||!state()?.unlocked)return;
     const text=input.value.trim(),[cmd,arg="",...rest]=text.split(/\s+/),method=methods.get(cmd);
-    input.value="";suggest();
-    last="";copy.disabled=true;
-    if(!state()?.unlocked||!method||rest.length||!method.valid.test(arg)||(cmd==="help"&&arg&&!methods.has(arg))){
-      line("Unknown command or invalid argument. Input discarded.","term-error");return;
-    }
-    const gen=generation;history.push(text);history=history.slice(-50);pointer=history.length;line("› "+text,"term-title");
+    if(!method||rest.length||!method.valid.test(arg)||(cmd==="help"&&arg&&!methods.has(arg))){invalid();return;}
+    if(cmd==="clear"){reset();input.focus();return;}
+    const gen=generation, id=state().active;
+    const current=()=>gen===generation&&state()?.unlocked&&state().active===id;
+    busy=true;submit.disabled=true;submit.lastChild.textContent="Running";
+    const entry={text:cmd+(arg?" "+arg:""),time:new Date().toTimeString().slice(0,8)};
     try{
+      if(cmd==="getbtcinfo"&&!state().app.devnet){
+        const ok=await c.confirmModal({title:"Check Bitcoin balance?",text:"Blockstream will receive your public Bitcoin address and IP address for this request.",ok:"Check once"});
+        if(!ok||!current())return;
+      }
+      input.value="";draft="";last="";copy.disabled=true;suggest();
+      history.push(entry);if(history.length>50)history.shift();pointer=history.length;
+      historyCount.textContent=String(history.length);
+      if(recall)browse();
       const result=await method.exec(arg);
-      if(gen!==generation||result===undefined)return;
-      const data=typeof result==="string"?result:JSON.stringify(result,null,2);
+      if(!current())return;
+      const json=typeof result!=="string";
+      const data=json?JSON.stringify(result??null,null,2):result;
       last=data.length>30000?data.slice(0,30000)+"\n… Output truncated at 30,000 characters.":data;
-      copy.disabled=false;line(last);
-    }catch(e){if(gen===generation)line(e.message,"term-error");}
+      copy.disabled=false;showResult(entry,last,json);
+    }catch(e){
+      if(current())showResult(entry,e.message||"The request failed.",false,true);
+    }finally{
+      if(gen===generation){busy=false;submit.lastChild.textContent="Run";suggest();}
+    }
   }
-  input.addEventListener("input",suggest);
+  input.addEventListener("paste",e=>{
+    const text=e.clipboardData?.getData("text/plain")||"";
+    if(/[\r\n]/.test(text)||text.length>128){e.preventDefault();invalid();}
+  });
+  input.addEventListener("input",()=>{pointer=history.length;draft="";suggest();});
   input.addEventListener("keydown",e=>{
-    if(e.key==="Tab"&&/^[a-z]+$/.test(input.value)&&suggest().length===1){e.preventDefault();choose(methods.get(suggest()[0]));}
+    if(e.isComposing)return;
+    if(e.key==="Tab"&&!e.shiftKey&&/^[a-z]+$/.test(input.value)){
+      const matches=suggest();
+      if(matches.length===1&&matches[0].key!==input.value){e.preventDefault();choose(matches[0]);}
+    }
     if(e.key==="Enter"){e.preventDefault();run();}
+    if(e.key==="Escape"){input.value="";pointer=history.length;draft="";suggest();}
     if(["ArrowUp","ArrowDown"].includes(e.key)){
-      e.preventDefault();pointer=Math.max(0,Math.min(history.length,pointer+(e.key==="ArrowUp"?-1:1)));input.value=history[pointer]||"";suggest();
+      e.preventDefault();
+      if(pointer===history.length)draft=input.value;
+      pointer=Math.max(0,Math.min(history.length,pointer+(e.key==="ArrowUp"?-1:1)));
+      input.value=history[pointer]?.text??draft;suggest();
     }
   });
   const v=view("console",h("div",{class:"cmd-desk"},
-    h("div",{class:"stack-sm"},h("div",{class:"cluster"},c.pill("ok","Read only"),h("span",{class:"spacer"}),copy,button("Clear",{small:true,on:reset})),
-      h("div",{class:"terminal"},output,h("div",{class:"term-entry"},h("b",null,"›"),input,button("Run",{kind:"btn-primary",on:run}))),detail,hint),
-    h("div",{class:"card cmd-reference"},h("div",{class:"public-heading"},h("b",null,"Commands"),count),
-      h("div",{class:"cmd-search"},search,categories),catalog)));
-  reset();v.shown=()=>input.focus({preventScroll:true});
-  let owner=state().active,locked=!state().unlocked;
-  c.onState(s=>{if(s.active!==owner||locked===s.unlocked){owner=s.active;locked=!s.unlocked;reset();}});
+    h("section",{class:"terminal","aria-label":"Read-only console"},top,output,
+      h("div",{class:"term-bottom"},hint,detail,
+        h("div",{class:"term-entry"},icon("term"),input,submit),shortcuts),
+      h("p",{class:"term-safety"},icon("security"),"Never enter passwords, recovery words or private keys.")),
+    h("aside",{class:"card cmd-reference","aria-label":"Command reference"},
+      h("div",{class:"cmd-tabs"},commandTab,historyTab),panel,catalog)));
+  v.root.addEventListener("keydown",e=>{
+    if(!e.ctrlKey&&!e.metaKey)return;
+    if(e.key==="/"){e.preventDefault();mode(false);search.focus();search.select();}
+    if(e.key.toLowerCase()==="l"){e.preventDefault();reset();input.focus();}
+  });
+  reset();v.reset=reset;v.shown=()=>input.focus({preventScroll:true});
+  c.onState(s=>{
+    if(s.active!==owner||unlocked!==s.unlocked){owner=s.active;unlocked=s.unlocked;reset();}
+  });
   return v;
 }
 

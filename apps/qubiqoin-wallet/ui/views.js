@@ -1158,7 +1158,7 @@ export function buildViews(c) {
     h("div", { class: "grid-2" },
       card("Appearance", "theme",
         h("label",{class:"switch"},soundSwitch,h("span",null,h("b",null,"Wallet sounds"),h("small",null,"Opening, clicks, navigation, successful sends and locking."))),
-        h("div", { class: "field" }, h("span", { class: "field-label", text: "Theme" }), themeSeg, h("div", { class: "field-hint", text: "Light is the default. Your choice is remembered on this computer." })),
+        h("div", { class: "field" }, h("span", { class: "field-label", text: "Theme" }), themeSeg, h("div", { class: "field-hint", text: "Dark is the default. You can switch at any time." })),
         h("div", { class: "field" }, h("span", { class: "field-label", text: "Effects" }), fxSeg, h("div", { class: "field-hint", text: "Reduced turns off blur, the moving background and every animation, including the turning 3D coin, which is then a still picture. The system's reduced-motion setting does the same." }))),
       card("Locking", "lock",
         h("div", { class: "field" }, h("label", { for: "lockSel", text: "Lock a wallet after" }), lockSel, h("div", { class: "field-hint", text: "Every unlocked wallet counts on its own: the active one from your last click or key press in this window, another one from when you last switched away from it. Locking removes its keys from memory; mining continues." })),

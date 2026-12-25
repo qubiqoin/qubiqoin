@@ -1,4 +1,5 @@
 import {referencePrice} from "/ui/price.mjs";
+import { usd } from "/ui/market-math.mjs";
 import { marketPanel } from "/ui/market.mjs";
 import { bitcoinAccount } from "/ui/bitcoin.mjs";
 
@@ -236,12 +237,19 @@ export function buildEchange(c,openReview){
       if(!submitted)bitcoin("account-discard",request).catch(()=>{});
     }});
   }
+  function announceBitcoin(){
+    if(!owner||paired||network!=="mainnet")return;
+    const sats=balance&&!balance.stale?balance.sats:null, fx=market?.quoteNow();
+    window.dispatchEvent(new CustomEvent("wallet-bitcoin-balance",{
+      detail:{wallet:owner,sats,usd:fx&&sats!==null?usd(sats,fx):null}
+    }));
+  }
   function renderBitcoin(){
     account?.dispose();
     account=bitcoinAccount(c,btcPanel,{
       core:coreMode(),wallet:owner,network,
-      onBalance(result){balance=result;if(state().app.devnet)render();},
-      toggle(){external=!external;balance=null;renderBitcoin();render();account.tick();},
+      onBalance(result){balance=result;announceBitcoin();if(state().app.devnet)render();},
+      toggle(){external=!external;balance=null;announceBitcoin();renderBitcoin();render();account.tick();},
       showBitcoinReview,psbt
     });
     account.setFx(market?.quoteNow()??null);
@@ -316,7 +324,7 @@ export function buildEchange(c,openReview){
       pub.root.replaceChildren();btcPanel.replaceChildren();previous=null;
       if(owner){
         if(!s.app.devnet){
-          market=marketPanel(c,owner,()=>!echange.root.hidden||!quickswap.root.hidden,fx=>account?.setFx(fx));
+          market=marketPanel(c,owner,()=>!echange.root.hidden||!quickswap.root.hidden||!btcView.root.hidden,fx=>{account?.setFx(fx);announceBitcoin();});
           quickswap.root.replaceChildren(market.full);
         }
         publishing();renderBitcoin();

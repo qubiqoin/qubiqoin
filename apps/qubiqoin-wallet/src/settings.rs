@@ -158,6 +158,11 @@ pub struct Settings {
     /// without a release key.
     pub auto_update: bool,
     pub sounds: bool,
+    /// The desktop origin changes on restart. Persist explicit appearance
+    /// choices here independently of browser storage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub light_theme: Option<bool>,
+    pub hide_header_balance: bool,
     /// Wallet IDs with explicit consent for automatic Bitcoin provider
     /// queries. Never store addresses, API responses or balances here.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
@@ -188,6 +193,8 @@ impl Default for Settings {
             mining: MiningSettings::default(),
             auto_update: true,
             sounds: true,
+            light_theme: None,
+            hide_header_balance: false,
             bitcoin_live: Default::default(),
             update_check_minutes: 15,
             auto_lock_minutes: AUTO_LOCK_DEFAULT,

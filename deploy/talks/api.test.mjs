@@ -374,3 +374,142 @@ test('rolling duplicate and burst limits persist across restarts', async t => {
     assert.equal(reopened.post('reader','Welcome to Talks').id,4);
   } finally { reopened.close(); }
 });
+
+test('founder badges persist, affect history and never confer administrative access', async t => {
+  const dir = mkdtempSync(join(tmpdir(),'talks-badges-'));
+  const file = join(dir,'room.db');
+  const {call,advance}=await app(t,file);
+  const operator=new Store(file);
+  t.after(()=>operator.close());
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const password=randomUUID();
+  operator.activateFounder(await credential(password));
+  const manager={cookie:(await call('login',{username:'zarazi',password,founderCode:operator.founderCode()})).cookie};
+  const username='comet';
+  const member={cookie:(await call('register',{username,password:randomUUID()})).cookie};
+  const code=(await call('code',{},manager)).body.code;
+  const wallet={native:true,token:(await call('pair',{code},{native:true})).body.token};
+  const mod=(action,auth=manager,name=username)=>call('moderate',{action,username:name},auth);
+  const original=(await call('messages',{text:'Hello!'},member)).body.message;
+  await call('moderate',{action:'pin',id:original.id},manager);
+  const before=(await call('messages')).body;
+  assert.equal(before.messages[0].verified,undefined);
+  assert.equal((await call('register',{username:'fake',password:randomUUID(),verified:true})).status,400);
+  assert.equal((await call('messages',{text:'Hi',verified:true},member)).status,400);
+  assert.equal((await mod('verify',{})).status,401);
+  assert.equal((await mod('verify',member)).status,403);
+  assert.equal((await mod('verify',wallet)).status,403);
+  assert.equal((await mod('verify',manager,'ZARAZI')).status,403);
+  assert.equal((await mod('verify',manager,'nobody')).status,404);
+  assert.equal((await mod('verify')).status,200);
+  assert.equal((await mod('verify')).status,409);
+  assert.equal((await call('session',undefined,member)).body.user.verified,true);
+  assert.equal((await call('admin',undefined,member)).status,403);
+  assert.equal((await call('admin',undefined,wallet)).status,403);
+  assert.equal((await mod('unverify',member)).status,403);
+  const feed=(await call('messages')).body;
+  assert.notEqual(before.badgeRevision,feed.badgeRevision);
+  assert.equal(feed.pinned.verified,true);
+  assert.equal(feed.members[0].verified,true);
+  assert.equal(feed.messages[0].verified,true);
+  assert.equal(feed.messages[0].founder,false);
+  const post=await call('messages',{text:'Another post'},member);
+  assert.equal(post.body.message.verified,true);
+  const reopened=new Store(file);
+  assert.equal(reopened.room().messages[0].verified,true);
+  reopened.close();
+  const list=await call('admin?search=com&status=verified',undefined,manager);
+  assert.equal(list.status,200);
+  assert.equal(list.body.total,1);
+  assert.equal(list.body.stats.verified,1);
+  assert.equal(list.body.stats.messages24h,2);
+  assert.equal(list.body.users[0].posts,2);
+  assert.equal(list.body.audit[0].action,'verify');
+  assert.equal((await call('admin?status=all&status=banned',undefined,manager)).status,404);
+  assert.equal((await call('admin?status=__proto__',undefined,manager)).status,400);
+  assert.equal((await call('admin?offset=1e2',undefined,manager)).status,400);
+  assert.equal((await mod('unverify')).status,200);
+  assert.equal((await call('messages')).body.pinned.verified,undefined);
+  assert.equal((await mod('verify')).status,200);
+  assert.equal((await mod('ban')).status,200);
+  assert.equal((await call('messages')).body.messages[0].verified,undefined);
+  assert.equal((await mod('verify')).status,409);
+  assert.equal((await mod('unban')).status,200);
+  assert.equal((await call('admin?status=eligible',undefined,manager)).body.total,1);
+  advance(3601);
+  assert.equal((await call('admin',undefined,manager)).status,403);
+  assert.equal((await mod('verify')).status,401);
+});
+
+test('private visitor totals separate guest tabs and unique accounts, expire and expose no identifiers',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'talks-presence-'));
+  const file=join(dir,'room.db');
+  const {call,advance}=await app(t,file);
+  const isolated=await app(t,file);
+  const operator=new Store(file);
+  t.after(()=>operator.close());
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const password=randomUUID();
+  operator.activateFounder(await credential(password));
+  const manager={cookie:(await call('login',{username:'zarazi',password,founderCode:operator.founderCode()})).cookie};
+  const member={cookie:(await call('register',{username:'aurora',password:randomUUID()})).cookie};
+  const inspect=async()=> (await call('admin',undefined,manager)).body.presence;
+  const view=(id,cookie)=>call('session',undefined,{headers:{'x-qbq-talks-view':id},cookie});
+  const [a,b,c]=['a','b','c'].map(x=>x.repeat(32));
+  assert.equal((await call('admin')).status,403);
+  await view(a);
+  await view(a);
+  await view('invalid');
+  await view(b);
+  assert.equal((await inspect()).guests,2);
+  assert.equal((await view(a)).body.presence,undefined);
+  assert.equal((await call('messages')).body.presence,undefined);
+  await view(a,member.cookie);
+  await view(c,member.cookie);
+  const online=await inspect();
+  assert.equal(online.members,1);
+  assert.equal(online.guests,1);
+  assert.equal(online.peaks.length,12);
+  assert.equal(online.peaks.at(-1).guests,2);
+  for(const secret of [a,b,c,'aurora','192.0.2.1',member.cookie]) assert(!JSON.stringify(online).includes(secret));
+  assert.equal((await call('moderate',{action:'signout',username:'aurora'},manager)).status,200);
+  assert.equal((await inspect()).members,0);
+  assert.equal((await call('session',undefined,member)).body.user,null);
+  advance(76);
+  assert.equal((await inspect()).guests,0);
+  assert.equal((await isolated.call('admin',undefined,manager)).body.presence.guests,0);
+  const raw=new DatabaseSync(file,{readOnly:true});
+  for(const row of raw.prepare('SELECT name FROM sqlite_schema WHERE type=\'table\'').all()){
+    if(row.name.startsWith('sqlite_'))continue;
+    const data=JSON.stringify(raw.prepare('SELECT * FROM '+row.name).all());
+    assert(!data.includes(a) && !data.includes(b) && !data.includes(c));
+  }
+  raw.close();
+});
+
+test('additive migration leaves historical members unverified and preserves posts, pins and reactions',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'talks-upgrade-'));
+  const file=join(dir,'room.db');
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const legacy=new DatabaseSync(file);
+  legacy.exec(`CREATE TABLE users(username TEXT PRIMARY KEY,salt BLOB,verifier BLOB,
+    disabled INTEGER NOT NULL DEFAULT 0,muted_until INTEGER NOT NULL DEFAULT 0) STRICT;
+    INSERT INTO users VALUES('early',randomblob(16),randomblob(32),0,0);
+    CREATE TABLE messages(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT NOT NULL REFERENCES users,
+      created INTEGER NOT NULL,text TEXT NOT NULL,pinned INTEGER NOT NULL DEFAULT 0) STRICT;
+    CREATE TABLE reactions(message INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+      username TEXT NOT NULL REFERENCES users,emoji TEXT NOT NULL,PRIMARY KEY(message,username,emoji)) STRICT;`);
+  legacy.prepare("INSERT INTO messages VALUES(5,'early',?,'Old post',1)").run(Date.now());
+  legacy.exec("INSERT INTO reactions VALUES(5,'early','👍')");
+  legacy.close();
+  for(let i=0;i<2;i++){
+    const store=new Store(file);
+    try {
+      const data=store.room();
+      assert.equal(data.pinned.id,5);
+      assert.equal(data.pinned.text,'Old post');
+      assert.equal(data.pinned.verified,undefined);
+      assert.deepEqual(data.pinned.reactions,{'👍':1});
+    }finally{store.close();}
+  }
+});

@@ -1,9 +1,9 @@
 /* QUBIQOIN theme-init: load it synchronously in <head>, before any stylesheet paints.
    It sets data-theme and data-fx on <html> and nothing else.
 
-   Theme: LIGHT is the default for everyone. The operating system preference is NOT
-   followed. Only an explicit choice stored under localStorage "qbq-theme" ("light" or
-   "dark") changes it. window.qbqToggleTheme() flips and stores the choice.
+   Theme: DARK is the default for everyone. The operating system preference is NOT
+   followed. The native wallet can supply its saved preference on the root element.
+   Other pages read localStorage "qbq-theme" ("light" or "dark"). window.qbqToggleTheme() flips and stores the choice.
 
    Effects: data-fx is "low" on weak devices (2 cores or fewer, 2 GB or less, Save-Data,
    reduced transparency) and "high" otherwise; localStorage "qbq-fx" overrides it.
@@ -26,8 +26,9 @@
   }
   function valid(theme) { return theme === "dark" || theme === "light"; }
 
-  var stored = read(THEME_KEY);
-  root.setAttribute("data-theme", valid(stored) ? stored : "light");
+  var nativeChoice = root.getAttribute("data-wallet-theme");
+  var stored = valid(nativeChoice) ? nativeChoice : read(THEME_KEY);
+  root.setAttribute("data-theme", valid(stored) ? stored : "dark");
 
   var fx = read(FX_KEY);
   if (fx !== "low" && fx !== "high") {

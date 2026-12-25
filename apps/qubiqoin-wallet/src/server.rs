@@ -207,7 +207,7 @@ async fn guard(State(app): S, req: Request, next: Next) -> Response {
 /// directory, so they can be edited without building again. A release build
 /// serves the embedded files and nothing else.
 #[cfg(debug_assertions)]
-fn dev_file(path: &str) -> Option<Response> {
+fn dev_file(path: &str) -> Option<Vec<u8>> {
     let dir = std::env::var_os("QUBIQOIN_WALLET_DEV_UI_DIR")?;
     let name = path.strip_prefix("ui/")?;
     if !name
@@ -216,18 +216,35 @@ fn dev_file(path: &str) -> Option<Response> {
     {
         return None;
     }
-    let bytes = std::fs::read(std::path::Path::new(&dir).join(name)).ok()?;
-    Some(([(header::CONTENT_TYPE, assets::content_type(name))], bytes).into_response())
+    std::fs::read(std::path::Path::new(&dir).join(name)).ok()
 }
 
-async fn index() -> Response {
+async fn index(State(app): S, uri: axum::http::Uri) -> Response {
     #[cfg(debug_assertions)]
-    if let Some(r) = dev_file("ui/index.html") {
-        return r;
+    let dev = dev_file("ui/index.html");
+    #[cfg(not(debug_assertions))]
+    let dev: Option<Vec<u8>> = None;
+    let bytes = dev.as_deref().unwrap_or_else(|| assets::index());
+    let content_type = [(header::CONTENT_TYPE, "text/html; charset=utf-8")];
+    // Only fixed theme literals reach the HTML. The read-only browser
+    // companion has its own preference and never writes desktop settings.
+    if uri.path() == "/"
+        && let Some(light) = app.settings.lock().light_theme
+    {
+        let attribute = if light {
+            r#"data-wallet-theme="light" data-theme="light""#
+        } else {
+            r#"data-wallet-theme="dark" data-theme="dark""#
+        };
+        let page = String::from_utf8_lossy(bytes).replacen(r#"data-theme="dark""#, attribute, 1);
+        return (content_type, page).into_response();
     }
     (
-        [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
-        assets::index(),
+        content_type,
+        dev.map_or_else(
+            || axum::body::Body::from(assets::index()),
+            axum::body::Body::from,
+        ),
     )
         .into_response()
 }
@@ -235,8 +252,8 @@ async fn index() -> Response {
 async fn asset(req: Request) -> Response {
     let path = req.uri().path().trim_start_matches('/');
     #[cfg(debug_assertions)]
-    if let Some(r) = dev_file(path) {
-        return r;
+    if let Some(bytes) = dev_file(path) {
+        return ([(header::CONTENT_TYPE, assets::content_type(path))], bytes).into_response();
     }
     match assets::get(path) {
         Some((bytes, ct)) => ([(header::CONTENT_TYPE, ct)], bytes).into_response(),
@@ -503,6 +520,7 @@ fn settings_json(app: &App) -> Value {
         },
         "auto_update": s.auto_update,
         "sounds": s.sounds,
+        "hide_header_balance": s.hide_header_balance,
         "update_check_minutes": s.update_check_minutes,
         "update_check_choices": settings::UPDATE_CHECK_CHOICES,
         "auto_lock_minutes": s.auto_lock_minutes,
@@ -2517,6 +2535,8 @@ async fn dna_peer(State(app): S, Json(r): Json<PeerReq>) -> Response {
 #[derive(Deserialize)]
 struct SettingsReq {
     sounds: Option<bool>,
+    light_theme: Option<bool>,
+    hide_header_balance: Option<bool>,
     auto_lock_minutes: Option<u32>,
     auto_update: Option<bool>,
     update_check_minutes: Option<u32>,
@@ -2538,6 +2558,12 @@ async fn save_settings(State(app): S, Json(r): Json<SettingsReq>) -> Response {
             );
         }
         s.auto_lock_minutes = m;
+    }
+    if let Some(v) = r.light_theme {
+        s.light_theme = Some(v);
+    }
+    if let Some(v) = r.hide_header_balance {
+        s.hide_header_balance = v;
     }
     if let Some(v) = r.sounds {
         s.sounds = v;

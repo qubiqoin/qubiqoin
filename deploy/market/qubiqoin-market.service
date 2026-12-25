@@ -8,6 +8,7 @@ ExecStart=/usr/local/bin/qubiqoin-market
 DynamicUser=yes
 StateDirectory=qubiqoin-market
 Environment=QBQ_MARKET_DATA=/var/lib/qubiqoin-market
+Environment=QBQ_MARKET_FX=/run/qubiqoin-market-fx/quote.json
 Restart=on-failure
 RestartSec=5
 UMask=0077

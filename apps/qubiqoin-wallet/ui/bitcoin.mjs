@@ -85,7 +85,7 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
     const element = compact ? h("div", { class:"btc-summary btc-inline-bar" },
       h("div", { class:"btc-inline-content" },
         h("div", { class:"btc-totals" }, confirmed, pending),
-        h("div", { class:"btc-controls" }, freshness, liveButton, refresh),
+        h("div", { class:"btc-controls" }, freshness, liveButton),
         privacyLine, details),
       paired ? null : h("div", { class:"btc-inline-actions" }, add, send))
       : h("div", { class:"btc-summary" },
@@ -96,9 +96,9 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
         : privacy }));
     function paint(now) {
       const quote = readFx(fx);
-      usdValue.hidden = !(quote && balance);
+      usdValue.hidden = !quote || (compact && !balance);
       setText(usdValue, quote && balance ? (compact ? "" : core ? "Trusted " : "Confirmed ") + "≈ " + usd(balance.sats,quote) +
-        (compact ? " USD" : " USD at " + new Date(quote.at * 1000).toLocaleTimeString()) : "");
+        (compact ? " USD" : " USD at " + new Date(quote.at * 1000).toLocaleTimeString()) : quote ? "Bitcoin · ≈ " + usd(100000000,quote) + " USD / BTC" : "");
       setText(amountValue, balance ? btc(balance.sats) : compact ? "— BTC" : "—");
       pending.hidden = compact && !balance?.pending;
       setText(pending.lastElementChild, pending.hidden ? "" : balance ? btc(balance.pending) : "—");
@@ -112,6 +112,7 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
       setText(freshness, message + (checking ? "" : next || (live() ? " · Live" : " · Manual")));
       if (compact) {
         freshness.title = balance ? new Date(balance.checked).toLocaleString() : message;
+        privacyLine.hidden = live() && !core;
         setText(privacyLine, !backedUp() ? "Confirm your recovery backup in Security to use Bitcoin."
           : core ? "Bitcoin Core · Local checks every 10s while visible."
           : "Checks share your address and IP with Blockstream · Live every 15s");
@@ -185,6 +186,7 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
       if (!current()) return;
       if (enabled() !== desired) throw new Error();
       paused = false;
+      if (!desired) onBalance(null);
       failures = due = 0;
     } catch {
       // A failed Stop must halt this view even if disk persistence failed.
@@ -214,7 +216,7 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
       if (!current()) return;
       failures++;
       error = e.message || "Could not check the Bitcoin balance.";
-      if (balance) onBalance({ ...balance, stale:true });
+      onBalance(balance ? { ...balance, stale:true } : null);
     } finally {
       checking = false;
       due = Date.now() + refreshDelay(core, failures);

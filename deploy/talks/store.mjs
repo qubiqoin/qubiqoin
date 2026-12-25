@@ -64,12 +64,14 @@ export async function credential(value) {
   return { salt, verifier: await passwordHash(password, salt, 32, options) };
 }
 
-function publicUser(name) {
-  return { username: name, founder: name === founder };
+// Keep unverified accounts wire-compatible with older clients. A verified
+// badge conveys no authority and is read from the current account on each page.
+function publicUser(name, verified = 0) {
+  return { username: name, founder: name === founder, ...(verified === 1 ? { verified:true } : {}) };
 }
 
 function publicMessage(row) {
-  return { id: row.id, ...publicUser(row.username), text: row.text, createdAt: new Date(row.created).toISOString(),
+  return { id: row.id, ...publicUser(row.username,row.verified), text: row.text, createdAt: new Date(row.created).toISOString(),
     replyTo: row.reply_to, reactions: {}, pinned: Boolean(row.pinned) };
 }
 
@@ -157,6 +159,16 @@ export class Store {
         this.#db.exec('ALTER TABLE '+table+' ADD COLUMN '+name+' '+spec);
         return true;
       };
+      add('users','verified','INTEGER NOT NULL DEFAULT 0 CHECK(verified IN (0,1))');
+      add('users','joined_at','INTEGER');
+      this.#db.exec(`CREATE TABLE IF NOT EXISTS badge_state (
+        slot INTEGER PRIMARY KEY CHECK(slot=1), revision TEXT NOT NULL
+      ) STRICT;
+      INSERT OR IGNORE INTO badge_state VALUES(1,hex(randomblob(8)));
+      CREATE TRIGGER IF NOT EXISTS badge_changed AFTER UPDATE OF verified ON users
+        WHEN old.verified <> new.verified BEGIN
+        UPDATE badge_state SET revision=hex(randomblob(8)) WHERE slot=1;
+      END;`);
       add('users','muted_until','INTEGER NOT NULL DEFAULT 0');
       add('messages','channel',"TEXT NOT NULL DEFAULT 'general'");
       add('messages','reply_to','INTEGER REFERENCES messages(id) ON DELETE SET NULL');
@@ -229,7 +241,7 @@ export class Store {
   disable(name) {
     this.#db.exec('BEGIN IMMEDIATE');
     try {
-      if (!this.#db.prepare('UPDATE users SET disabled=1 WHERE username=?').run(name).changes) {
+      if (!this.#db.prepare('UPDATE users SET disabled=1,verified=0 WHERE username=?').run(name).changes) {
         throw new Error('Unknown account.');
       }
       this.#db.prepare('DELETE FROM sessions WHERE username=?').run(name);
@@ -251,8 +263,8 @@ export class Store {
     if (register) {
       if (reserved(name)) throw new ApiError(409, 'This username is unavailable.');
       const fresh = await credential(value);
-      const inserted = this.#db.prepare('INSERT OR IGNORE INTO users(username,salt,verifier) VALUES(?,?,?)')
-        .run(name, fresh.salt, fresh.verifier);
+      const inserted = this.#db.prepare('INSERT OR IGNORE INTO users(username,salt,verifier,joined_at) VALUES(?,?,?,?)')
+        .run(name, fresh.salt, fresh.verifier, this.#now());
       if (!inserted.changes) throw new ApiError(409, 'This username is unavailable.');
       verifier = fresh.verifier;
     } else {
@@ -278,14 +290,14 @@ export class Store {
         .run(hash(sid), this.#now() + (name===founder ? 3600 : sessionSeconds)*1000, Number(name===founder), name, verifier);
       if (!created.changes) throw new ApiError(401, 'Incorrect username or password.');
     });
-    return { sid, user: publicUser(name) };
+    return { sid, user: this.user({sid}) };
   }
 
   user({ sid, wallet }) {
     if (!sid && !wallet) return null;
-    const row = this.#db.prepare(`SELECT username FROM sessions
-      WHERE ${wallet ? 'wallet' : 'sid'}=? AND expires>?`).get(hash(wallet || sid), this.#now());
-    return row ? publicUser(row.username) : null;
+    const row = this.#db.prepare(`SELECT username,verified FROM sessions JOIN users USING(username)
+      WHERE disabled=0 AND ${wallet ? 'wallet' : 'sid'}=? AND expires>?`).get(hash(wallet || sid), this.#now());
+    return row ? publicUser(row.username,row.verified) : null;
   }
 
   logout({ sid, wallet }) {
@@ -312,19 +324,20 @@ export class Store {
       WHERE code=? AND code_expires>? AND expires>? RETURNING username,expires`)
       .get(hash(wallet), hash(raw), now, now);
     if (!row) throw new ApiError(401, 'Invalid or expired linking code.');
-    return { token: wallet, user: publicUser(row.username), expiresAt: new Date(row.expires).toISOString() };
+    return { token: wallet, user: this.user({wallet}), expiresAt: new Date(row.expires).toISOString() };
   }
 
   #speaker(username) {
-    const row = this.#db.prepare('SELECT muted_until FROM users WHERE username=? AND disabled=0').get(username);
+    const row = this.#db.prepare('SELECT muted_until,verified FROM users WHERE username=? AND disabled=0').get(username);
     if (!row || row.muted_until > this.#now()) throw new ApiError(403, 'This account cannot post right now.');
+    return row;
   }
 
   post(username, value, channel = 'general', replyTo = null) {
     checkAlias(channel);
     if (channel==='announcements' && username!==founder) throw new ApiError(403,'Only the founder can post announcements.');
     return this.#transaction(() => {
-      this.#speaker(username);
+      const speaker=this.#speaker(username);
       const text = messageOf(value);
       const now = this.#now();
       if (replyTo !== null && !this.#db.prepare('SELECT id FROM messages WHERE id=? AND created>?')
@@ -339,7 +352,7 @@ export class Store {
       }
       const row = this.#db.prepare('INSERT INTO messages(username,text,created,reply_to,fingerprint) VALUES(?,?,?,?,?) RETURNING *')
         .get(username, text, now, replyTo, fp);
-      return publicMessage(row);
+      return publicMessage({...row,verified:speaker.verified});
     });
   }
 
@@ -366,14 +379,14 @@ export class Store {
     const through = before === null ? Number.MAX_SAFE_INTEGER : idOf(before) - 1;
     // The feed cursor is based only on the chronological page. An older pin
     // must never skip intervening messages or shrink the newest page.
-    const messages = this.#db.prepare('SELECT * FROM messages WHERE id<=? AND created>? ORDER BY id DESC LIMIT ?')
+    const messages = this.#db.prepare('SELECT messages.*,users.verified FROM messages JOIN users USING(username) WHERE id<=? AND created>? ORDER BY id DESC LIMIT ?')
       .all(through, now-lifetime, pageSize+1).map(publicMessage);
     const more = messages.length > pageSize;
     if (more) messages.pop();
     messages.reverse();
     const nextBefore = more ? messages[0].id : null;
     const map = new Map(messages.map(m=>[m.id,m]));
-    const pin = this.#db.prepare('SELECT * FROM messages WHERE pinned=1 AND created>? LIMIT 1').get(now-lifetime);
+    const pin = this.#db.prepare('SELECT messages.*,users.verified FROM messages JOIN users USING(username) WHERE pinned=1 AND created>? LIMIT 1').get(now-lifetime);
     const pinned = pin ? map.get(pin.id) ?? publicMessage(pin) : null;
     if (pinned && !map.has(pinned.id)) {
       map.set(pinned.id, pinned);
@@ -385,10 +398,11 @@ export class Store {
         if(reactions.has(r.emoji)) map.get(r.message).reactions[r.emoji]=r.n;
       }
     }
-    const members=[...new Set(messages.map(m=>m.username))].map(publicUser);
+    const members=[...new Map(messages.map(m=>[m.username,publicUser(m.username,Number(m.verified))])).values()];
+    const revision=messages.length ? this.#db.prepare('SELECT revision AS badgeRevision FROM badge_state WHERE slot=1').get() : {};
     const online=this.#db.prepare('SELECT count(distinct username) AS n FROM messages WHERE created>?')
       .get(now-300000).n;
-    return {messages,members,online,nextBefore,pinned};
+    return {messages,members,online,nextBefore,pinned,...revision};
   }
 
   #founder(auth) {
@@ -396,31 +410,70 @@ export class Store {
       .get(founder,hash(auth.sid),this.#now())) throw new ApiError(403,'Founder sign-in required.');
   }
 
-  admin(auth, search='', offset=0) {
+  admin(auth, search='', offset=0, status='all') {
     this.#founder(auth);
-    if (!/^[a-z0-9_]{0,24}$/i.test(search) || !Number.isSafeInteger(offset) || offset<0) throw new ApiError(400,'Invalid member search.');
-    const match = search.toLowerCase();
-    const users = this.#db.prepare('SELECT username,disabled,muted_until,(SELECT count(*) FROM messages WHERE username=users.username) AS posts FROM users WHERE instr(username,?)>0 ORDER BY username LIMIT 50 OFFSET ?')
-      .all(match,offset).map(row=>({...publicUser(row.username),banned:Boolean(row.disabled),posts:row.posts,
-        mutedUntil:row.muted_until>this.#now()?new Date(row.muted_until).toISOString():null}));
-    const total=this.#db.prepare('SELECT count(*) AS n FROM users WHERE instr(username,?)>0').get(match).n;
+    const filters = {
+      all:'1', verified:'verified=1', muted:'disabled=0 AND muted_until>$now',
+      banned:'disabled=1', eligible:'disabled=0 AND verified=0 AND username<>$founder',
+    };
+    if (typeof search!=='string' || !/^[a-z0-9_]{0,24}$/i.test(search) ||
+        !Number.isSafeInteger(offset) || offset<0 || !Object.hasOwn(filters,status)) {
+      throw new ApiError(400,'Invalid member search.');
+    }
+    const now = this.#now();
+    const args = {$search:search.toLowerCase()};
+    if(status==='muted') args.$now=now;
+    if(status==='eligible') args.$founder=founder;
+    // Only the fixed predicates above become SQL. All user values are bound.
+    const where = ' WHERE instr(username,$search)>0 AND ' + filters[status];
+    const users = this.#db.prepare(`SELECT username,disabled,verified,muted_until,joined_at,
+        (SELECT count(*) FROM messages WHERE username=users.username AND created>$since) AS posts,
+        (SELECT max(created) FROM messages WHERE username=users.username AND created>$since) AS last_post
+      FROM users`+where+' ORDER BY username LIMIT 50 OFFSET $offset')
+      .all({...args,$offset:offset,$since:now-lifetime}).map(row=>({
+        ...publicUser(row.username,row.verified),banned:Boolean(row.disabled),posts:row.posts,
+        joinedAt:row.joined_at===null?null:new Date(row.joined_at).toISOString(),
+        lastPost:row.last_post===null?null:new Date(row.last_post).toISOString(),
+        mutedUntil:row.muted_until>now ? new Date(row.muted_until).toISOString():null,
+      }));
+    const total=this.#db.prepare('SELECT count(*) AS n FROM users'+where).get(args).n;
+    const stats={
+      ...this.#db.prepare(`SELECT count(*) AS members,
+          count(*) FILTER (WHERE disabled=1) AS banned,
+          count(*) FILTER (WHERE disabled=0 AND muted_until>?) AS muted,
+          count(*) FILTER (WHERE verified=1) AS verified,
+          count(*) FILTER (WHERE joined_at>?) AS joined24h FROM users`).get(now,now-86400000),
+      ...this.#db.prepare(`SELECT count(*) AS messages24h,count(DISTINCT username) AS authors24h
+          FROM messages WHERE created>?`).get(now-86400000)
+    };
     const audit=this.#db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 30').all()
       .map(row=>({action:row.action,target:row.target,createdAt:new Date(row.created).toISOString()}));
-    return {users,total,audit};
+    return {users,total,audit,stats};
   }
 
   moderate(auth, {action,id,username}) {
     this.#transaction(()=>{
       this.#founder(auth);
       let target;
-      if (['ban','unban','mute','unmute'].includes(action)) {
+      if (['ban','unban','mute','unmute','verify','unverify','signout'].includes(action)) {
         target=usernameOf(username);
         if (target===founder) throw new ApiError(403,'Cannot moderate the founder.');
-        const changed=(action==='ban'||action==='unban')
-          ?this.#db.prepare('UPDATE users SET disabled=? WHERE username=?').run(Number(action==='ban'),target)
-          :this.#db.prepare('UPDATE users SET muted_until=? WHERE username=?').run(action==='mute'?this.#now()+3600000:0,target);
-        if (!changed.changes) throw new ApiError(404,'Member unavailable.');
-        if(action==='ban') this.#db.prepare('DELETE FROM sessions WHERE username=?').run(target);
+        const member=this.#db.prepare('SELECT disabled,verified FROM users WHERE username=?').get(target);
+        if (!member) throw new ApiError(404,'Member unavailable.');
+        if (action==='verify' || action==='unverify') {
+          const desired=Number(action==='verify');
+          if (desired && member.disabled) throw new ApiError(409,'Unban the member before granting a badge.');
+          if (member.verified===desired) throw new ApiError(409,'Badge already changed. Refresh the member list.');
+          this.#db.prepare('UPDATE users SET verified=? WHERE username=?').run(desired,target);
+        } else if (action==='ban') {
+          this.#db.prepare('UPDATE users SET disabled=1,verified=0,muted_until=0 WHERE username=?').run(target);
+        } else if (action==='unban') {
+          this.#db.prepare('UPDATE users SET disabled=0 WHERE username=?').run(target);
+        } else if (action!=='signout') {
+          if (member.disabled) throw new ApiError(409,'Unban this member first.');
+          this.#db.prepare('UPDATE users SET muted_until=? WHERE username=?').run(action==='mute'?this.#now()+3600000:0,target);
+        }
+        if(action==='ban' || action==='signout') this.#db.prepare('DELETE FROM sessions WHERE username=?').run(target);
       } else if (['remove','pin','unpin'].includes(action)) {
         target=String(idOf(id));
         const row=this.#db.prepare('SELECT id FROM messages WHERE id=? AND created>?').get(id,this.#now()-lifetime);
