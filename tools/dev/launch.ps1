@@ -640,6 +640,16 @@ $Step['wait'] = {
 $Step['verify'] = {
     Need @('Genesis')
     $rel = Join-Path $TargetWin 'release'
+    # Static source checks cannot detect an older shared JS module embedded in
+    # a binary. Exercise the actual portable payload before signing the release.
+    $priorBin = $env:QUBIQOIN_WALLET_TEST_BIN_DIR
+    try {
+        $env:QUBIQOIN_WALLET_TEST_BIN_DIR = Join-Path $W 'payload'
+        Run -Exe python -Arguments @('-B', 'apps\qubiqoin-wallet\tests\packaged_startup.py') -Dir $Src | Out-Null
+        Say '  packaged desktop startup and Exchanger module check passed'
+    } finally {
+        $env:QUBIQOIN_WALLET_TEST_BIN_DIR = $priorBin
+    }
     # D.2.2: both key bundles are inside the programs, byte for byte.
     $bin = Join-Path $W 'check\linux-bin'
     if (Test-Path $bin) { Remove-Item -Recurse -Force $bin }

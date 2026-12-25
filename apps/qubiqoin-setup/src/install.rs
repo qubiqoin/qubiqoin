@@ -1096,7 +1096,7 @@ pub(crate) mod testing {
         pub unregistered: Mutex<u32>,
         pub stopped: Mutex<Vec<PathBuf>>,
         pub removal_requested: Mutex<Vec<PathBuf>>,
-        pub shortcuts: Mutex<Vec<(PathBuf, PathBuf)>>,
+        pub shortcuts: Mutex<Vec<(PathBuf, PathBuf, PathBuf)>>,
     }
 
     impl FakeSystem {
@@ -1144,15 +1144,16 @@ pub(crate) mod testing {
         fn create_shortcut(
             &self,
             target: &Path,
-            _icon: &Path,
+            icon: &Path,
             _working_dir: &Path,
             link: &Path,
         ) -> Result<()> {
             std::fs::write(link, target.display().to_string())?;
-            self.shortcuts
-                .lock()
-                .unwrap()
-                .push((link.to_path_buf(), target.to_path_buf()));
+            self.shortcuts.lock().unwrap().push((
+                link.to_path_buf(),
+                target.to_path_buf(),
+                icon.to_path_buf(),
+            ));
             Ok(())
         }
 
@@ -1304,6 +1305,11 @@ mod tests {
                 "QUBIQOIN Wallet/Uninstall QUBIQOIN Wallet.lnk",
             ]
         );
+        let shortcuts = sys.shortcuts.lock().unwrap();
+        assert_eq!(shortcuts.len(), 3);
+        for (_, _, icon) in shortcuts.iter() {
+            assert_eq!(icon, &dir.join(ICON_FILE));
+        }
         // The uninstall entry.
         let entry = sys.registered.lock().unwrap().clone().unwrap();
         assert_eq!(entry.display_name, "QUBIQOIN Wallet");

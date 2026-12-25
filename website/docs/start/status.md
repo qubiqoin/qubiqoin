@@ -2,7 +2,9 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-[QCoin 1.3.3]({{com}}/news/#release-133) supports signed requests for up to 30 days and adds an interactive market chart. It includes the earlier [two ML-DSA security fixes]({{org}}/security/#release-131) and the redesigned wallet for Windows, Android and Chrome. The automatic updater never offered 1.3.0. You can update directly to 1.3.3. The network remains QUBIQOIN and the ticker remains QBQ.
+[QCoin 1.3.4]({{com}}/news/#release-134) fixes a Windows startup problem in 1.3.3. You can update directly to 1.3.4, which includes the earlier [two ML-DSA security fixes]({{org}}/security/#release-131). If the wallet stays on the loading screen, [follow the manual update steps]({{doc:visual-updates}}). Linux and Hive OS packages are also at 1.3.4. Android and Chrome remain on 1.3.3.
+
+The [30-day requests and market chart]({{com}}/news/#release-133) introduced in 1.3.3 are still available. The network remains QUBIQOIN and the ticker remains QBQ.
 
 Use [Talks]({{com}}/talks/) in a browser for replies, reactions and mentions. The current wallet opens the [News page]({{com}}/news/) in your browser. [Windows 1.2.10]({{repo}}/blob/main/docs/releases/1.2.10.md) included an older chat interface. [See how to use Talks]({{doc:visual-talks}}).
 

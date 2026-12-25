@@ -2,7 +2,13 @@
 
 If version 1.0.2 says **This is the newest release**, it has checked for an eligible signed release. A GitHub tag by itself cannot trigger an update. The wallet needs a valid manifest for its network, a matching signature and a package for its platform.
 
-The automatic updater never offered 1.3.0. You can go directly to [QCoin 1.3.3]({{com}}/news/#release-133), which includes [two security fixes]({{org}}/security/#release-131). You do not need to move coins or enter recovery words to install the update.
+The automatic updater never offered 1.3.0. You can go directly to [QCoin 1.3.4]({{com}}/news/#release-134), which includes [two security fixes]({{org}}/security/#release-131). You do not need to move coins or enter recovery words to install the update.
+
+## If Windows 1.3.3 stays on the loading screen
+
+1. Close the wallet. Leave the wallet data folder intact.
+2. Download the [Windows installer]({{org}}/download/) and [verify the file]({{doc:rel-verify}}). Run it over the existing installation. If you use a portable wallet, download and verify the portable ZIP and extract it into a fresh folder.
+3. Start QCoin and unlock your existing wallet. You can skip the steps below for checking updates inside the app.
 
 {{visual:updates}}
 

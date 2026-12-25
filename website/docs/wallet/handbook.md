@@ -1,8 +1,12 @@
 # Windows and Android wallet handbook
 
-Windows and Android sign QBQ payments on your device. Read the [QCoin 1.3.3 release notes]({{repo}}/releases/tag/v1.3.3). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
+Windows and Android sign QBQ payments on your device. Read the release notes for [Windows 1.3.4]({{repo}}/releases/tag/v1.3.4) and [Android 1.3.3]({{repo}}/releases/tag/v1.3.3). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
 
 ## Install and back up
+
+**Already have a wallet?** If Windows 1.3.3 stays on the loading screen, [update it manually]({{doc:visual-updates}}). Keep your existing wallet data. An update never requires your recovery words.
+
+For a first installation, follow these steps.
 
 1. Check the version, file name and checksum before running the Windows installer. See [verify a download]({{doc:rel-verify}}).
 2. Create a new wallet or restore an existing one. For a new wallet, write the 24 recovery words in order on paper and complete the wallet’s backup check. Keep the paper separate from your computer.
@@ -134,7 +138,7 @@ To publish on Windows, open **Trade**, select your side, set the totals and choo
 
 **Depth** shows current signed interest. **7D** and **30D** compare the last observed best bid and ask on each UTC day. Missing observations leave gaps. Switch to **USD** to see the stored conversion at each point. The bar below the chart shows each side’s share of current QBQ requests.
 
-Upgrade to 1.3.3 before signing, matching or cancelling a request longer than 24 hours. The review shows the exact expiry. Existing requests keep their original deadline. The relay can show cancelled requests until 24 hours after their original expiry. Each maker can have up to 64 retained publications. Cancellation does not immediately release a publication slot.
+Use Windows 1.3.4 or Chrome 1.3.3 or later to sign, match or cancel a request longer than 24 hours. The review shows the exact expiry. Existing requests keep their original deadline. The relay can show cancelled requests until 24 hours after their original expiry. Each maker can have up to 64 retained publications. Cancellation does not immediately release a publication slot.
 
 The BTC/USD estimate appears automatically. It uses at least two recent quotes from the relay. Dollar conversions disappear when the estimate expires. The [reference price rules]({{doc:echange-price}}) explain how the two prices differ.
 
@@ -161,7 +165,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QCoin 1.3.3 announcement]({{com}}/news/#release-133) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QCoin 1.3.4 announcement]({{com}}/news/#release-134) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 

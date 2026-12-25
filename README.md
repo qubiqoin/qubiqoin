@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="docs/releases/1.3.3.md"><img alt="Android 1.3.3" src="https://img.shields.io/badge/Android-1.3.3-bb0628?style=flat-square"></a>
-  <a href="docs/releases/1.3.3.md"><img alt="Wallet 1.3.3" src="https://img.shields.io/badge/wallet-1.3.3-bb0628?style=flat-square"></a>
+  <a href="docs/releases/1.3.4.md"><img alt="Windows wallet 1.3.4" src="https://img.shields.io/badge/Windows-1.3.4-bb0628?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-bb0628?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-18181b?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -23,7 +23,9 @@
 
 ![QCoin on Windows in dark mode with an isolated Devnet balance and recent activity](docs/images/wallet-overview.png)
 
-> **[QCoin 1.3.3](docs/releases/1.3.3.md)** uses the same QBQ network, addresses and wallet backups. No conversion is needed. Wallet examples use disposable accounts and test balances. Never pay an address or QR code from these images.
+> **[QCoin 1.3.4 fixes Windows startup](docs/releases/1.3.4.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome remain on 1.3.3.
+>
+> Wallet examples use disposable accounts and test balances. Never pay an address or QR code from these images.
 
 ## What a QCoin payment verifies
 
@@ -41,7 +43,7 @@
 
 | Platform | Start here | What runs locally |
 | --- | --- | --- |
-| Windows | [Install and back up](docs/wallet-guide.md) · [Verify updates](https://qubiqoin.org/download/) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
+| Windows | [Download and verify 1.3.4](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
 | Android | [Install and verify](integrations/android/README.md) · [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.3/QUBIQOIN-1.3.3-android.apk) | QBQ light wallet, multiple wallets, biometric approval and payment requests |
 | Chrome | [Installation and permissions](integrations/chrome/README.md) · [Extension](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing and market requests |
 

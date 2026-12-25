@@ -318,8 +318,8 @@ The generator in `tools/design/build_brand.py` defines both shapes and letters.
 | `qubiqoin-mark.svg` | A single colour inherited from the surrounding SVG. |
 | `qubiqoin-mark-ink.svg`, `-white.svg`, `-blue.svg` | Fixed ink, white and red versions. |
 | `qubiqoin-mark-on-light.svg`, `-on-dark.svg` | The two-colour Q on a transparent background. |
-| `qubiqoin-tile-dark.svg`, `-light.svg`, `-blue.svg` | Rounded dark, light and red tiles at three-quarter scale. The wallet window uses the dark tile. |
-| `qubiqoin-tile-small.svg` | A larger Q on an ink tile for browser tabs and small icons. |
+| `qubiqoin-tile-dark.svg`, `-light.svg`, `-blue.svg` | Rounded dark, light and red tiles at three-quarter scale. |
+| `qubiqoin-tile-small.svg` | A larger scarlet and white Q on black for browser tabs and icons up to 48 px. |
 | `qubiqoin-wordmark-light.svg`, `-dark.svg` | QCoin lettering, 148 × 54. |
 | `qubiqoin-lockup-horizontal-light.svg`, `-dark.svg` | Mark with lettering, 226 × 64. |
 
@@ -336,7 +336,7 @@ The full usage statement is in `USAGE.txt` inside the brand kit.
 | Folder | Files |
 |---|---|
 | `design/assets/brand/png/` | Single-colour marks from 16 to 1024 px, two-colour marks at 256 and 1024 px, tiles at 256, 512 and 1024 px, transparent and solid-background lettering and lockups. |
-| `design/assets/icons/` | SVG, PNG and ICO favicons, native Windows icons at 16, 24, 32, 48, 64, 128 and 256 px, Apple touch icon, 128, 192 and 512 px app icons and a maskable 512 px icon. |
+| `design/assets/icons/` | SVG, PNG and ICO favicons, 16 native Windows sizes from 16 to 256 px, Apple touch icon, 128, 192 and 512 px app icons and a maskable 512 px icon. The wallet and setup windows share `icon-192.png`. |
 | `design/assets/icons/` | Social cards at 1200 × 630 and 1200 × 600, GitHub social preview at 1280 × 640, avatar at 1024 × 1024 and both README banners at 1280 × 320. |
 
 The generator rasterises SVG with resvg. It outlines the social headline and
