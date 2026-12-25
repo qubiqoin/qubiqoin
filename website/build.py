@@ -593,8 +593,10 @@ class Build:
                       f'<figcaption><span>{e(words(f.stem).capitalize())}</span>'
                       f'<a href="/assets/brand/{e(f.name)}" download>Download SVG<span class="sr-only"> of the {e(words(f.stem))}</span></a></figcaption></figure>')
         rows = "".join(f'<li><a href="/assets/brand/png/{e(f.name)}" download>{e(f.name)}</a></li>' for f in pngs)
-        file_size = size_text((self.out / "com" / "brand" / BRAND_KIT).stat().st_size)
-        kit = (f'<p><a class="btn btn-primary" href="/brand/{BRAND_KIT}" download>{ic("download")}'
+        kit_path = self.out / "com" / "brand" / BRAND_KIT
+        file_size = size_text(kit_path.stat().st_size)
+        kit_version = hashlib.sha256(kit_path.read_bytes()).hexdigest()[:10]
+        kit = (f'<p><a class="btn btn-primary" href="/brand/{BRAND_KIT}?v={kit_version}" download>{ic("download")}'
                f'Download the brand kit (ZIP, {file_size})</a></p>')
         png_block = f'<h3 class="t-h3">PNG files</h3><ul class="file-list">{rows}</ul>' if rows else ""
         profiles = ""
