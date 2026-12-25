@@ -30,7 +30,7 @@
     <div class="wl-dl">
       {{wallet_downloads}}
     </div>
-    <p class="t-small wl-dl-foot">The <a href="/download/">download page</a> lists the signed release packages and their checksums. <a href="#verify">Verify a download</a> before running it. The <a href="/chrome/">Chrome wallet</a> has a separate ZIP and SHA-256 checksum. Windows is the desktop platform. Explore the <a href="#android">Android wallet</a> and read about its <a href="{{repo}}/tree/v1.3.1/integrations/android#tests">tests and limits</a>.</p>
+    <p class="t-small wl-dl-foot">The <a href="/download/">download page</a> lists the signed release packages and their checksums. <a href="#verify">Verify a download</a> before running it. The <a href="/chrome/">Chrome wallet</a> has a separate ZIP and SHA-256 checksum. Windows is the desktop platform. Explore the <a href="#android">Android wallet</a> and read about its <a href="{{repo}}/tree/v1.3.2/integrations/android#tests">tests and limits</a>.</p>
   </div>
 </section>
 
@@ -384,7 +384,7 @@ sha256sum -c SHA256SUMS
   </section>
   <section class="section" aria-labelledby="payments">
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}QCoin 1.3.1 · Windows and Android</p>
+      <p class="eyebrow">{{ic:wallet}}QCoin 1.3.2 · Windows and Android</p>
       <h2 class="t-h2" id="payments">Send again or pay several people at once</h2>
       <p>After a payment, the wallet can reuse eligible change once it checks the previous transaction with your node. Incoming transfers from other people still need confirmation. The incoming panel clears once payments confirm. Open History to check a receipt. On Windows, Receive shows whether the wallet is listening for node events or checking periodically.</p>
     </div>
@@ -430,6 +430,8 @@ sha256sum -c SHA256SUMS
       <p class="eyebrow">{{ic:wallet}}Windows wallet</p>
       <h2 class="t-h2" id="bitcoin">Compare requests and receive Bitcoin in Exchanger</h2>
       <p>Compare the price and size of each signed QBQ/BTC request. Enter an amount in <b>Quick Swap</b> to compare up to three whole requests. A match records interest. It cannot secure a price or reserve coins. <a href="{{com}}/exchange/">Browse Exchanger without a wallet</a>.</p>
+      <p>In <b>Trade</b>, choose Buy or Sell, enter your QBQ and BTC totals and select an expiry. <b>Use best ask</b> or <b>Use best bid</b> copies a requested rate once. To answer a listing, choose its Buy or Sell action. Review the exact amounts in the wallet before signing.</p>
+      <p>To bring a draft from the public site into Windows 1.3.2 or newer, choose <b>Copy draft for wallet</b>. Paste it into the order book search box and choose <b>Find</b>. The wallet fills in the unsigned terms. Check the side and expiry before you publish.</p>
       <p>Choose <b>Exchanger → Add Bitcoin</b> for your Bitcoin mainnet address and QR code. Check the wallet name, network and full address. <b>Never send funds to an address or QR code in a screenshot.</b> QBQ and BTC transfers stay separate. Mainnet swaps are disabled.</p>
       <p>The built-in account displays one fixed address offline. Reusing it links payments. <b>Refresh balance</b> checks once. <b>Enable live balance</b> checks about every 15 seconds while Exchanger, Quick Swap or Bitcoin is visible, including the deposit window. Both options share your IP and Bitcoin address with Blockstream.</p>
       <p>Only confirmed BTC can fund a built-in payment. Choose <b>Send Bitcoin</b> to check the recipient, fee and total before signing. <a href="/docs/visual-guides/bitcoin/">See payment limits, recovery and the separate Bitcoin Core option</a>.</p>
@@ -437,7 +439,7 @@ sha256sum -c SHA256SUMS
     <div class="wl-tour btc-tour">
       <figure class="shot">
         <a href="/s/img/wallet-exchanger-depth.png"><img width="1600" height="1150" src="/s/img/wallet-exchanger-depth.png" loading="lazy" decoding="async" alt="QCoin on Windows · Open Exchanger"></a>
-        <figcaption class="t-caption"><b>Open Exchanger.</b> The order book uses sample data. Use Add Bitcoin for a deposit, or Enable USD for estimates from public price providers.</figcaption>
+        <figcaption class="t-caption"><b>Open Exchanger.</b> The order book uses sample data. Use Add Bitcoin for a deposit, or use Trade to review a request. Dollar estimates appear with a current BTC/USD rate.</figcaption>
       </figure>
       <figure class="shot">
         <a href="/s/img/wallet-bitcoin-qr.png"><img width="1500" height="1060" src="/s/img/wallet-bitcoin-qr.png" loading="lazy" decoding="async" alt="QCoin on Windows · Check your deposit QR"></a>

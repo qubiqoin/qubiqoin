@@ -6,7 +6,7 @@ Keep the network name in protocol identifiers, existing filenames and links.
 
 [Open the logo files](../design/assets/brand/) · [Choose a GitHub avatar](#github-profile-pictures) · [Preview locally](#preview)
 
-![QCoin. You sign. Anyone can verify.](../design/assets/icons/readme-banner-dark.png)
+![QCoin. Open to the world. Yours to move.](../design/assets/icons/readme-banner-dark.png)
 
 ## Files
 
@@ -41,13 +41,13 @@ exactly that policy, so a violation would show up there first.
 
 ## Themes
 
-The shared web theme defaults to light. The toggle stores the reader’s choice.
+The site and wallet default to dark. The desktop wallet supplies its saved theme before the first paint. The toggle stores the reader’s choice.
 
 * `:root` and `[data-theme="light"]` define the light theme; `[data-theme="dark"]` defines
   dark. A `data-theme` attribute on any element re-themes its subtree, which the preview uses
   to show the logo on both backgrounds at once.
 * `theme-init.js` runs synchronously in `<head>`. It reads `localStorage["qbq-theme"]`
-  (`light` or `dark`); anything else, including nothing, gives light. **The operating system
+  (`light` or `dark`); anything else, including nothing, gives dark. **The operating system
   preference is not followed.** `window.qbqToggleTheme()` flips and stores the choice,
   `window.qbqSetTheme(name)` sets it, `window.qbqGetTheme()` reads it, and a `qbq-theme`
   event is dispatched on `window` after every change. A change made in another tab is
@@ -436,7 +436,7 @@ canvas leaves the viewport or the tab becomes hidden.
 ## Landing pages
 
 The [network homepage](../website/pages/com/home.html) opens with the QCoin medallion
-and the line “You sign. Anyone can verify.” The first two actions lead to the wallet
+and the line “Open to the world. Yours to move.” The first two actions lead to the wallet
 and the whitepaper. Navigation links to Exchanger, Chrome, Q-ID, Explorer, News and
 Developer Center. The chain search sits beside live country counts.
 

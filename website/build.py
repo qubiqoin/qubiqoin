@@ -72,6 +72,7 @@ import build_brand_kit  # noqa: E402
 import bloch         # noqa: E402
 import orbit         # noqa: E402
 import medallion     # noqa: E402
+import section_art   # noqa: E402
 import diagrams      # noqa: E402
 import docsite       # noqa: E402
 import faq as F      # noqa: E402
@@ -550,7 +551,7 @@ class Build:
       <div class="foot-brand">
         <img class="only-light" src="/assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QCoin" width="113" height="32" loading="lazy">
         <img class="only-dark" src="/assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QCoin" width="113" height="32" loading="lazy">
-        <p>You sign. Anyone can verify.</p>
+        <p>Open to the world. Yours to move.</p>
         {state}
         <p><a class="foot-src" href="{P.REPO}" rel="noopener">{ic("code")}<span>Source code on GitHub</span></a></p>
       </div>
@@ -668,7 +669,7 @@ class Build:
                "faq_pairs": self.faq_pairs(site), "plain": lambda a: html.unescape(re.sub(r"<[^>]+>", "", a))}
         names = list(page["scripts"]) + (["docs.js"] if site == "org" and "docs.js" not in page["scripts"] else [])
         scripts = "\n".join(f'<script type="module" src="/s/{s}"></script>' for s in names)
-        content = self.content(site, page)
+        content = section_art.illustrate(self.content(site, page), page["key"])
         self.texts[(site, page["key"])] = htmltext.to_text(content)
         preload = "\n".join(f'<link rel="preload" href="/assets/fonts/{f}" as="font" type="font/woff2" crossorigin>'
                             for f in ("space-grotesk-700.woff2", "inter-400.woff2") if (DESIGN / "fonts" / f).is_file())

@@ -1,16 +1,25 @@
-# QUBIQOIN Talks
+# QCoin Talks
 
-[Talks](https://qubiqoin.com/talks/) is one full-screen public chat shared
-by the website and the desktop wallet. Anyone can read recent and earlier
+[Talks](https://qubiqoin.com/talks/) is one full-screen public chat on the website. Anyone can read recent and earlier
 messages. A separate Talks account allows posting, replying and reacting.
 One server stores the conversation in SQLite. It has no access to the
 wallet's signing keys, blockchain database, miner or Q-ID. Readers can
 copy messages. Operators can remove posts or disable accounts.
 
-Version 1.1.2 shows retained messages from older versions together in the
-same conversation. Existing accounts, replies and reactions are preserved.
-Operators should back up the SQLite database before upgrading and confirm
-that the oldest available posts, replies and the active pin are visible.
+## Upgrading to 1.3.2
+
+Create a private consistent backup using SQLite's online backup facility. A
+copy of the live database file alone may miss committed WAL transactions.
+Install `api.mjs` and `store.mjs` together, restart `qubiqoin-talks`, then
+publish the matching web bundle. No new environment variables are required.
+
+Startup adds `users.verified`, a nullable `users.joined_at`, and a one-row
+`badge_state` table and trigger in a single SQLite transaction. Existing
+accounts start without manual badges. Their signup times remain unknown.
+The upgrade keeps credentials, sessions, replies, pins and reactions. Open
+the public room, then check the private panel from a founder session.
+Restarting the service clears only the in-memory traffic dashboard and
+short-lived request budgets. The existing database retention policy still applies.
 
 ## Preview and tests
 
@@ -19,13 +28,14 @@ From the repository root, build the site as usual and run
 
 ```sh
 node --test deploy/talks/api.test.mjs
+python deploy/talks/test_browser.py website/dist/com
 node deploy/talks/dev.mjs website/dist/com
 ```
 
 Open `http://127.0.0.1:40921/talks/`. Preview accounts, messages and
 sessions disappear when the process stops. Use test credentials only.
 The preview has its own non-secure HTTP cookie and never opens the production
-database. The automated tests use production cookie and host checks.
+database. The automated tests use production cookie and host checks. The optional browser test uses Python Playwright and Chromium with synthetic accounts, blocked external traffic and a temporary SQLite database.
 
 ## Production
 
@@ -126,29 +136,51 @@ Paste the single-use code into **Founder code** and select **Sign in** within tw
 
 If the password is lost, use `.\tools\dev\talks-founder.ps1 -ResetPassword` with Node.js 22.18+ or 24 on the trusted computer. Enter a new password twice at the hidden prompts. The helper pipes a locally computed salted verifier over SSH and invalidates all founder sessions, wallet links and pending codes. Password rotation requires an already activated account. No website endpoint can reset it.
 
-Choose **Moderation** to search by username and review bans, mutes and recent actions. A ban ends all active sessions and revokes linked wallets. A mute blocks messages and reactions for one hour. Use the message controls to pin, unpin or remove a post. The server keeps the audit log for up to 90 days. It checks the founder role and the elevated browser session on every moderation request. The URL fragment grants no privileges. The linked wallet cannot use moderation routes.
+Choose **Admin** beside your account name or **Admin panel** inside the account dialog.
+The browser loads member records and visitor statistics only after the service checks
+the elevated founder session. A URL fragment, blue check or linked wallet grants no access.
+
+* **Members** supports partial usernames and filters for verified, unverified, muted or
+  banned accounts. **Grant badge** and **Revoke badge** change the blue check on current
+  and retained posts. Badges require a manual decision. They grant no administrative
+  rights, payment guarantees or Q-ID ownership.
+* **Mute** blocks posting and reactions for an hour. **End sessions** signs the account
+  out everywhere and invalidates linked wallets. **Ban** also clears its badge and mute.
+  Unbanning does not restore previous sessions or a badge. Only the founder account has
+  a permanent Founder label.
+* **Visitors** estimates current guest tabs and distinct signed-in accounts. The browser
+  sends a fresh random identifier for each page load in `X-QBQ-Talks-View` during visible
+  session checks. Entries expire after 75 seconds. Guest tabs can overcount people.
+  The chart contains 12 five-minute intervals, recording the two peaks independently.
+  Missing samples are unknown. The current interval is incomplete. No tab identifier,
+  visitor IP, session, or individual browsing history is returned in the dashboard.
+  Presence runs only in memory with a cap of 8,192 active tabs and resets on restart.
+* **Activity** lists the most recent 30 moderation actions retained for up to 90 days.
+  Use the controls on a message in Talks to pin, unpin or remove it.
 
 ## HTTP contract
 
 Every route lives under `/api/talks`. Responses use JSON and `no-store`.
-Errors carry `{error}`. A user contains `{username,founder}`. A message
+Errors carry `{error}`. A user contains `{username,founder}` and an optional `verified:true` for a granted badge. A message
 contains `{id,username,founder,text,createdAt,replyTo,reactions,pinned}`
-with a UTC ISO timestamp, optional reply ID and reaction counts by emoji.
+with the same optional badge, a UTC ISO timestamp, optional reply ID and reaction counts by emoji.
 Render user content as text nodes and never auto-link it. Do not display
 the founder badge based on message text.
 
 | Method and path | Request | Success |
 | --- | --- | --- |
-| GET /messages | Public, optional `before` cursor | `{messages,members,online,nextBefore,pinned}`, oldest first |
+| GET /messages | Public, optional `before` cursor | `{messages,members,online,nextBefore,pinned}`, oldest first, with optional opaque `badgeRevision` for cache invalidation |
 | GET /session | Browser cookie if present | `{user}` or `{user:null}` |
 | POST /register or /login | `{username,password}` and `founderCode` on founder login | `{user}` and fresh browser cookie |
 | POST /code | Browser session and `{}` | `{code,expiresIn:180}` |
 | POST /pair | Native wallet and `{code}` | `{token,user,expiresAt}` |
 | POST /messages | Session or wallet token and `{text}`, optional `replyTo` ID | `{message}` |
 | POST /react | Session or wallet token and `{id,emoji}` | Toggles reaction |
-| GET /admin?search=&offset=0 | Elevated founder browser session | `{users,total,audit}` |
+| GET /admin?search=&offset=0&status=all | Elevated founder browser session | `{users,total,audit,stats,presence}` |
 | POST /moderate | Founder session, `action` and `username` or message `id` | `{ok:true}` |
 | POST /logout | Session or wallet token and `{}` | `{user:null}` |
+
+Member filters accept `all`, `verified`, `eligible`, `muted` or `banned`. Member actions accept `verify`, `unverify`, `mute`, `unmute`, `signout`, `ban` and `unban`. Use `pin`, `unpin` or `remove` with a message ID.
 
 Fetch the newest 50 messages with `GET /api/talks/messages`. To request
 earlier history, pass the positive integer `nextBefore` from the response

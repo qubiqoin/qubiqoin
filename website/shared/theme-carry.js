@@ -9,13 +9,6 @@
    Only the two literal values are accepted; nothing from the query reaches the page. */
 (function () {
   "use strict";
-  // Set the website default only. Saved wallet and website choices take priority.
-  try {
-    var saved = window.localStorage.getItem("qbq-theme");
-    if (saved !== "light" && saved !== "dark") {
-      document.documentElement.setAttribute("data-theme", "dark");
-    }
-  } catch (_) { /* Theme controls still work when storage is blocked. */ }
   // Match mobile browser chrome on first paint, toggles and cross-tab changes.
   var toolbar = document.querySelector('meta[name="theme-color"]');
   if (toolbar) {

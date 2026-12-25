@@ -17,6 +17,10 @@
 .mx-strip>div:last-child,.mx-item>div:last-child {text-align:right}
 #exchange strong {font-size:16px;letter-spacing:0}
 .mx-boundary {color:var(--body);text-align:center}
+.mx-fx {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 9px;margin:7px 1px;color:var(--body);font-size:12px}
+.mx-fx small {font-size:11px;color:var(--muted)}
+.mx-item .mx-dollars {font-variant-numeric:tabular-nums;color:var(--body)}
+#exchange.mx-reviewing .mx-fx,.mx-fx[hidden] {display:none}
 .mx-tabs,.mx-side {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:4px;background:var(--panel);border-radius:13px;gap:3px}
 .mx-tabs {margin:12px 0}
 .mx-tabs button,.mx-side button {height:34px;font-size:12px;border-radius:10px;padding:0}

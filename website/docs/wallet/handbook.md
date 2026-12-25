@@ -1,6 +1,6 @@
 # Windows and Android wallet handbook
 
-Windows and Android sign QBQ payments on your device. Read the [QCoin 1.3.1 release notes]({{repo}}/releases/tag/v1.3.1). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
+Windows and Android sign QBQ payments on your device. Read the [QCoin 1.3.2 release notes]({{repo}}/releases/tag/v1.3.2). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
 
 ## Install and back up
 
@@ -120,7 +120,7 @@ The [network map]({{com}}/network/) shows country totals when an observer provid
 
 In your Windows mainnet wallet, confirm your backup in **Security**. Choose **Add Bitcoin** directly on **Exchanger** or **Bitcoin**. Check the wallet name, network and full address before sharing the QR code. The built-in account displays one fixed address offline. Reuse can link your payments. Never send funds to an address in a screenshot.
 
-**Refresh balance** checks once. **Enable live balance** saves your choice for this wallet. While **Exchanger** or **Bitcoin** is visible, including the deposit window, the wallet checks about every 15 seconds. **Stop live balance** returns to manual checks. Both types of check share your IP and Bitcoin address with Blockstream. A pending amount can disappear. Verify the transaction and its confirmations separately.
+**Refresh balance** checks once. **Enable live balance** saves your choice for this wallet. While **Exchanger**, **Quick Swap** or **Bitcoin** is visible, including the deposit window, the wallet checks about every 15 seconds. **Stop live balance** returns to manual checks. Both types of check share your IP and Bitcoin address with Blockstream. A pending amount can disappear. Verify the transaction and its confirmations separately.
 
 Choose **Bitcoin wallet** to review a payment. The built-in account uses up to eight confirmed inputs. Check the full recipient address, amount, fee, change and total before entering your password. The separate Bitcoin Core option requires its own backup. See [Bitcoin fees, privacy and recovery]({{doc:visual-bitcoin}}).
 
@@ -128,7 +128,11 @@ Choose **Bitcoin wallet** to review a payment. The built-in account uses up to e
 
 ## Exchanger
 
-Read the [public QBQ/BTC market]({{com}}/exchange/) without connecting a wallet. **Buy** and **Sell** describe the maker’s side. Select a request to see its amounts, public IDs, status and expiry. Copy the full request ID and check the same details in **Exchanger** on desktop or Chrome. Use your wallet to publish, match or cancel a request.
+Read the [public QBQ/BTC market]({{com}}/exchange/) without connecting a wallet. Sell requests come from makers offering QBQ. The **Buy** action opens your response. A **Sell** action answers a buy request. Select a request to see its amounts, public IDs, status and expiry. Copy the full request ID and check the same details in **Exchanger** on desktop or Chrome. Use your wallet to publish, match or cancel a request.
+
+To publish on Windows, open **Trade**, select your side, set the totals and expiry, then choose **Review request**. To copy a rate once, use **Use best ask** or **Use best bid**. The market refreshes without changing either amount. If you prepared a request on the site, choose **Copy draft for wallet**, paste the text into the Windows order book search and choose **Find**. Importing leaves the draft unsigned. Review every field before **Sign and submit**.
+
+The BTC/USD estimate appears automatically. It uses at least two recent quotes from the relay. Dollar conversions disappear when the estimate expires. The [reference price rules]({{doc:echange-price}}) explain how the two prices differ.
 
 Use **Quick Swap** to compare up to three whole requests against the amount you enter. Check the remainder and each request separately. The depth chart adds the amounts requested at each price. Request prices can change or disappear and do not establish a verified settlement price.
 
@@ -153,7 +157,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QCoin 1.3.1 announcement]({{com}}/news/#release-131) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QCoin 1.3.2 announcement]({{com}}/news/#release-132) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 

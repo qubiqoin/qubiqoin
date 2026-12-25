@@ -95,6 +95,9 @@ def exercise(browser, site, auth, shots):
         assert page.evaluate("""() => [...document.querySelectorAll(
           '.talk-head,.talk-feed,.talk-row,.talk-compose,.talk-admin-main,#adminUsers,.talk-member,.talk-analytics'
         )].every(el => !el.clientWidth || el.scrollWidth <= el.clientWidth + 1)"""), name
+        if page.locator("#adminSearch").is_visible():
+            assert page.locator("#adminSearch").bounding_box()["width"] >= (240 if width >= 701 else 155), name
+            assert page.locator("#adminFilter").bounding_box()["width"] >= 180, name
         if shots:
             shots.mkdir(exist_ok=True, parents=True)
             page.screenshot(path=shots / (name + ".png"), animations="disabled")
@@ -113,6 +116,8 @@ def exercise(browser, site, auth, shots):
     moderator.click("#adminReload")
     expect(moderator.locator("#adminStats strong").first).to_have_text("1")
     capture(moderator, "talks-admin", 1440, 940)
+    capture(moderator, "talks-admin-tablet", 768, 924)
+    capture(moderator, "talks-admin-compact", 320, 740)
     capture(moderator, "talks-admin-phone", 390, 844)
     moderator.click('[data-admin="visitors"]')
     moderator.click("#adminRange summary")

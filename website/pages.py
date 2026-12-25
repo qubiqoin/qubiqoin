@@ -28,7 +28,7 @@ Fields
 import docsmap
 
 SITES = {
-    "com": {"url": "https://qubiqoin.com", "name": "QCoin", "tagline": "You sign. Anyone can verify."},
+    "com": {"url": "https://qubiqoin.com", "name": "QCoin", "tagline": "Open to the world. Yours to move."},
     "org": {"url": "https://qubiqoin.org", "name": "QCoin Wallet", "tagline": "Wallet, miner, DNA and documentation."},
 }
 
@@ -48,10 +48,10 @@ def P(site, key, path, src, title, desc, priority="0.5", freq="monthly", ld="Web
 PAGES = [
     # ------------------------------------------------------------------ qubiqoin.com
     P("com", "home", "/", "com/home.html",
-      "QCoin (QBQ) | You Sign. Anyone Can Verify.",
+      "QCoin (QBQ) | Open to the World. Yours to Move.",
       "QCoin (QBQ) uses two post-quantum signatures per signer. Browse QUBIQOIN blocks, "
       "download a wallet or start mining QBQ with a CPU or GPU.",
-      "1.0", "daily", "WebPage", "Home", None, ["home.js", "emission3d.js"]),
+      "1.0", "daily", "WebPage", "Home", None, ["home.js", "medallion.js", "emission3d.js"]),
     P("com", "explorer", "/explorer/", "com/explorer.html",
       "QCoin Explorer | QBQ Blocks, Transactions and Addresses",
       "Search the QUBIQOIN Network by block height, hash, transaction id, address or name.q. Public amounts, "
@@ -94,7 +94,7 @@ PAGES = [
       "0.1", "weekly", "WebPage", "Exchanger", "echange", ["echange.js"], hidden=True),
     P("com", "news", "/news/", "com/news.html",
       "QCoin News | Releases and Network Updates",
-      "Read the QCoin 1.3.1 security update, two ML-DSA fixes and wallet upgrade steps. Explore the redesigned QBQ/BTC Exchanger and project news.",
+      "Read the QCoin 1.3.2 release notes. Explore BTC/USD estimates, the QBQ/BTC Exchanger, the new wallet console and verified profiles in Talks.",
       "0.7", "weekly", "CollectionPage", "News", "news"),
     P("com", "talks", "/talks/", "com/talks.html",
       "QCoin Talks | Public Community Chat",
@@ -128,11 +128,11 @@ PAGES = [
       "1.0", "daily", "WebPage", "Home", None, ["home.js"]),
     P("org", "wallet", "/wallet/", "org/wallet.html",
       "QCoin Wallet | Windows and Android",
-      "Explore QCoin 1.3.1 for Windows and Android. Review QBQ payments, compare fees, use Q-Split and choose which address to pay from.",
+      "Explore QCoin 1.3.2 for Windows and Android. Review QBQ payments, compare fees, use Q-Split and choose which address to pay from.",
       "0.9", "weekly", "SoftwareApplication", "Wallet", "wallet"),
     P("org", "download", "/download/", "org/download.html",
       "Download QCoin | Windows, Android, Chrome and Linux",
-      "Download QCoin 1.3.1 for Windows, Android, Chrome, Linux or Hive OS. Check the file digest and follow the verification steps for your platform.",
+      "Download QCoin 1.3.2 for Windows, Android, Chrome, Linux or Hive OS. Check the file digest and follow the verification steps for your platform.",
       "0.9", "weekly", "SoftwareApplication", "Download", "download"),
     P("org", "start", "/start/", "org/start.html",
       "Get Started With QCoin | Wallet, Backup and Mining",
@@ -154,7 +154,7 @@ PAGES = [
       "0.8", "weekly", "WebPage", "Developer Center", "developers", ["developer.js"]),
     P("org", "chrome", "/chrome/", "org/chrome.html",
       "QCoin for Chrome | Create, Receive and Send QBQ",
-      "Create or restore a QBQ wallet in Chrome, sign payments locally and explore Exchanger. Verify the QCoin 1.3.1 ZIP before installing.",
+      "Create or restore a QBQ wallet in Chrome, sign payments locally and explore Exchanger. Verify the QCoin 1.3.2 ZIP before installing.",
       "0.7", "weekly", "WebPage", "Chrome wallet", "chrome"),
     P("org", "security", "/security/", "org/security.html",
       "QCoin Security | ML-DSA Updates and Private Reports",

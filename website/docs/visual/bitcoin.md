@@ -13,12 +13,16 @@ The Windows desktop wallet has two ways to hold BTC. **Built-in** is the default
 
 The built-in account has a single address per wallet. Repeated use and change can link your payments. Restoring the original QUBIQOIN words in the desktop wallet restores this address. The key derivation is specific to QUBIQOIN. A generic Bitcoin wallet will normally derive different keys. The built-in account has no access to BTC held in a previous Bitcoin Core wallet.
 
+## Read the Bitcoin price
+
+A BTC/USD estimate appears automatically in Exchanger, Quick Swap and Bitcoin when the public market relay has at least two fresh, consistent prices. A dollar estimate can appear before any balance check. A missing estimate means no fresh conversion is available. It tells you nothing about the amount of BTC held at your address.
+
 ## Check a deposit
 
-Balance checks share your public Bitcoin address and IP with Blockstream. The built-in account starts in manual mode. The same controls appear on **Exchanger**, **Bitcoin** and in the deposit window.
+Balance checks share your public Bitcoin address and IP with Blockstream. The built-in account starts in manual mode. Choose **Enable live balance** on **Exchanger**, **Quick Swap**, **Bitcoin** or in the deposit window.
 
-- **Refresh balance** requests an update once.
-- **Enable live balance** saves your choice for this wallet. It checks about every 15 seconds while **Exchanger** or **Bitcoin** is visible, including when the QR code is open.
+- **Refresh balance** on the Bitcoin page or in the deposit window requests an update once.
+- **Enable live balance** saves your choice for this wallet. It checks about every 15 seconds while **Exchanger**, **Quick Swap** or **Bitcoin** is visible, including when the QR code is open.
 - **Stop live balance** returns to manual checks. You can still refresh when needed.
 
 Check the time beside the balance. If a request fails, **Last known balance** shows the previous result and automatic retries slow down. **Balance unavailable** means the wallet has no result to display. The totals cover the whole account. Check the transaction ID, amount and confirmations for the specific deposit. Pending BTC can disappear and cannot fund a built-in payment.

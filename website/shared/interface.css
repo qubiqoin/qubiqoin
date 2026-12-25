@@ -34,7 +34,12 @@
 .nav { margin-left:18px; }
 .nav-list { gap:4px; }
 .nav-top { padding:10px 12px; }
-.nav-top .ic:first-child { display:none; }
+.nav-top .ic:first-child { display:block; width:18px; height:18px; flex:none; color:var(--accent-text); }
+@media(min-width:1120px) and (max-width:1260px) {
+  .site-head-in .nav { margin-left:0; }
+  .site-head-in .nav-top { padding-inline:7px; gap:6px; }
+  .site-head .head-tools { gap:6px; }
+}
 .nav-top .nav-caret { margin-left:0; }
 .nav-group.is-active .nav-top { background:var(--accent-soft); color:var(--accent-text); border-radius:12px; box-shadow:none; }
 .nav-panel { border-radius:20px; padding:14px; }
@@ -94,7 +99,7 @@ html { scroll-padding-top:105px; }
 .hero + .home-live { margin-top:0; }
 .hero .band-bg { opacity:.19; }
 .qcoin-art { position:relative; min-width:0; width:100%; align-self:center; pointer-events:none; }
-.qcoin-art svg { display:block; width:100%; overflow:visible; }
+.qcoin-art .qc-scene { display:block; width:100%; overflow:visible; }
 .hero .hero-cta .btn { border-radius:9px; }
 .hero .launch-rail { border:0; background:transparent; box-shadow:none; padding:0; gap:10px; }
 .hero .launch-rail .ic { background:none; width:22px; height:22px; padding:0; border-radius:0; }
@@ -113,7 +118,7 @@ html { scroll-padding-top:105px; }
   .qubit-art { grid-template-columns:1fr; }
 }
 @media(min-width:760px) {
-  .qcoin-art svg { transform:scale(1.10); }
+  .qcoin-art .qc-scene { transform:scale(1.10); }
   .hero-top { min-height:355px; }
   .hero .hero-cta { display:flex; flex-wrap:wrap; }
   .hero .hero-cta .btn { padding-inline:21px; }
@@ -122,7 +127,7 @@ html { scroll-padding-top:105px; }
   .hero .hero-cta .btn { padding:12px 15px; font-size:14px; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  .qcoin-art svg > g:first-of-type { animation:qc-shimmer 4s ease-in-out infinite alternate; }
+  html:not([data-fx="low"]) .qcoin-art.qc-running .qc-scene > .qc-stars { animation:qc-shimmer 4s ease-in-out infinite alternate; }
 }
 @keyframes qc-shimmer { from { opacity:.56; } to { opacity:1; } }
 .hero > .wrap { gap:21px; }
@@ -242,16 +247,9 @@ html { scroll-padding-top:105px; }
 .device-window img,.device-phone img { width:100%; height:auto; border-radius:inherit; }
 .device-phone { right:0; bottom:6%; width:26%; padding:.85%; border-radius:16% / 7.6%; }
 .device-stage figcaption { position:absolute; bottom:2%; left:1%; color:var(--text-tertiary); font-size:12px; }
-.qc-sparks { display:none; }
-@supports (offset-path:path("M0 0L1 1")) {
-  @media (prefers-reduced-motion:no-preference) {
-    .qc-sparks { display:block; }
-    .qc-sparks circle { offset-path:path("M-326 0 A326 101 0 0 0 326 0 A326 101 0 0 0 -326 0"); animation:qc-orbit 12s linear infinite; }
-    .qc-sparks circle + circle { animation-delay:-6s; }
-    @keyframes qc-orbit { 0%{offset-distance:0%} 48%,52%,100%{opacity:0} 2%,43%,57%,95%{opacity:1} 100%{offset-distance:100%} }
+@media (prefers-reduced-motion:no-preference) {
     .hero .launch-rail a { transition:transform .18s,background-color .18s,border-color .18s; }
     .hero .launch-rail a:hover { transform:translateY(-3px); }
-  }
 }
 @media(min-width:760px) and (max-width:1020px) {
   .device-stage figcaption { font-size:10px; }
@@ -631,4 +629,83 @@ a.qx-level:hover { background:var(--bg-inset) }
   .qx-wrap .market-stats div { padding:10px 12px }
   .qx-wrap .market-stats dd:first-of-type { font-size:16px }
   .qx-terminal .market-tabs button { min-height:34px }
+}
+
+/* The animation controls sit outside the accessible static illustration. */
+.qc-motion {
+  position:absolute; z-index:2; inset:auto 1.8% 5% auto; pointer-events:auto;
+  display:grid; place-items:center; width:36px; height:36px; padding:0; border-radius:50%;
+  border:1px solid var(--line-mid); color:var(--text-secondary); background:var(--bg-float); cursor:pointer;
+}
+.qc-motion[hidden],.qc-play,.qc-paused .qc-pause {display:none}
+.qc-paused .qc-play {display:inline}
+.qc-motion:hover,.qc-motion:focus-visible {color:var(--accent-text); border-color:var(--accent-text)}
+.menu-group h2 .ic {color:var(--accent-text)}
+.nav-top,.menu-panel .nav-item {border-radius:10px}
+.nav-top:hover .ic:first-child,.nav-group.is-active .nav-top .ic:first-child {color:currentColor}
+.section-art {color:var(--accent-text); position:absolute; width:clamp(210px,29%,355px); right:0; top:51%; transform:translateY(-50%); pointer-events:none}
+.page-head.illustrated {position:relative; padding-block:clamp(45px,5vw,72px) clamp(28px,3vw,44px); padding-right:32%; border-bottom:1px solid var(--head-line); margin-bottom:12px}
+.page-head.illustrated .t-h1 {font-size:clamp(36px,4.25vw,60px);text-wrap:balance}
+.page-head.illustrated .t-lead {font-size:clamp(16px,1.26vw,19px)}
+.narrow .page-head.illustrated .t-h1 {font-size:clamp(35px,3.7vw,48px)}
+.page-head.illustrated .eyebrow {color:var(--accent-text)}
+.page-head.illustrated .btn-row {align-items:center}
+@media(min-width:980px) {
+  .wrap.narrow:has(> .illustrated) {max-width:1016px}
+  .wrap.narrow:has(> .illustrated) > section:not(.journal) {max-width:890px;margin-inline:auto}
+}
+@media(max-width:735px) {
+  .page-head.illustrated {padding:32px 0 23px;gap:14px}
+  .section-art {display:none}
+  .page-head.illustrated .t-h1,.narrow .page-head.illustrated .t-h1 {font-size:clamp(31px,7.6vw,40px)}
+  .page-head.illustrated .eyebrow {max-width:calc(100% - 52px);min-height:26px}
+  .page-head.illustrated .section-art {display:block;width:64px;top:45px;right:-4px}
+}
+@media(prefers-reduced-motion:reduce) {.qc-motion {display:none}}
+
+
+/* The public desk uses the same unsigned trade vocabulary as the Windows app. */
+.qx-terminal .qx-modes { margin:14px 14px 0; flex:none }
+.qx-terminal .qx-modes button { flex:1; font-size:13px; min-height:32px }
+.qx-terminal .market-tabs [data-maker="buy"][aria-pressed=true] { color:var(--qx-buy); background:color-mix(in srgb,var(--qx-buy) 14%,transparent) }
+.qx-terminal .market-tabs [data-maker="sell"][aria-pressed=true] { color:var(--qx-sell); background:var(--accent-soft) }
+.qx-terminal .market-tabs [disabled] { opacity:.5; cursor:default }
+.qx-terminal .qx-draft { padding:14px; min-width:0 }
+.qx-terminal [hidden] { display:none!important }
+.qx-terminal .qx-draft h2 { font-size:16px }
+.qx-terminal .qx-draft>.market-tabs { margin:10px 0 }
+.qx-terminal .qx-draft label { display:block; font-size:12px }
+.qx-terminal .qx-draft>input,.qx-terminal .qx-draft select {
+  font:550 14px/1.5 var(--font-sans); color:var(--text-primary); font-variant-numeric:tabular-nums;
+  background:var(--bg-inset); border:1px solid var(--line-mid); border-radius:10px; padding:9px 11px;
+}
+.qx-terminal .qx-draft select { padding:6px 28px 6px 10px; width:auto; min-width:108px }
+.qx-terminal .qx-draft>input { width:100%; margin:4px 0 10px }
+.qx-terminal .qx-draft-line { display:flex; gap:8px; justify-content:space-between; align-items:center; margin-block:8px }
+.qx-terminal .qx-draft-line small,.qx-terminal .qx-draft-line strong { display:block; overflow-wrap:anywhere }
+.qx-terminal .qx-draft-line small { font-size:12px; color:var(--text-secondary) }
+.qx-terminal .qx-draft-line strong { font-size:14px; font-variant-numeric:tabular-nums }
+.qx-terminal .qx-draft-line .btn { font-size:12px; border-radius:9px; padding:6px 9px; min-height:32px; flex:none }
+.qx-terminal #draft-copy { width:100%; margin:5px 0 10px; min-height:41px; border-radius:10px; font-size:14px }
+.qx-terminal #draft-text { margin-top:8px; font-size:12px; overflow-wrap:anywhere; user-select:all }
+.qx-terminal #quick-estimate { color:var(--accent-text); font-variant-numeric:tabular-nums }
+.qx-terminal .quick-entry .market-tabs button { min-width:37px; padding:6px }
+.qx-terminal .quick-entry input { font-size:18px; width:100% }
+.qx-terminal #requests { max-height:434px }
+.qx-terminal #requests .qx-side { flex-shrink:0 }
+.qx-terminal #requests [data-levels] { overflow:auto; max-height:294px; scrollbar-width:thin }
+.qx-terminal #requests:has(.qx-side + .qx-side) [data-levels] { max-height:136px }
+.qx-terminal [data-levels] .qx-level { margin:0; padding:4px 3px }
+.qx-terminal [data-levels] .qx-level:focus-visible { outline-offset:-2px }
+.qx-terminal .qx-level { row-gap:1px; font-size:12px; overflow-wrap:anywhere }
+.qx-terminal .qx-level small { font-size:11px; color:var(--text-secondary) }
+.qx-terminal .qx-level small:first-of-type { text-align:left }
+.qx-terminal .qx-level em { font:650 11px/1.4 var(--font-sans); text-align:center; border-radius:5px; padding:2px 4px; color:var(--qx-sell); background:var(--accent-soft) }
+.qx-terminal .qx-level.market-sell em { color:var(--qx-buy); background:color-mix(in srgb,var(--qx-buy) 12%,transparent) }
+.qx-wrap .qx-funded-book .qx-funded-summary { margin:0 0 12px; font-variant-numeric:tabular-nums }
+.qx-wrap .qx-funded-summary b { color:var(--text-primary) }
+.qx-wrap .market-stats dd:last-child { font-size:12px }
+@media (min-width:1089px) {
+  .qx-wrap .market-stats { grid-template-columns:1.35fr 1.1fr 1.1fr 1.2fr 1.12fr .83fr }
+  .qx-wrap .market-stats dd:first-of-type { font-size:clamp(16px,1.38vw,23px) }
 }

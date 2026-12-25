@@ -20,10 +20,28 @@ function named(tag, id, style) {
   el.id = id;
   return el;
 }
-function author(user, portrait, mention) {
+export function blueCheck(user) {
+  if (!validUser(user) || (!founder(user) && user.verified !== true)) return null;
+  const badge = entry("span", "", "talk-verified");
+  badge.setAttribute("role", "img");
+  badge.setAttribute("aria-label", "Verified Talks account");
+  badge.title = "Verified Talks account";
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  const seal = document.createElementNS(icon.namespaceURI,"path");
+  seal.setAttribute("d","M12 1 15 3.2 18.8 3.1 20 6.7 23 9 21.8 12.5 22.8 16 19.7 18 18.2 21.5 14.6 21.1 12 23 9.4 21.1 5.8 21.5 4.3 18 1.2 16 2.2 12.5 1 9 4 6.7 5.2 3.1 9 3.2Z");
+  const check = document.createElementNS(icon.namespaceURI,"path");
+  check.setAttribute("d", "m7.5 12 3 3 6-6");
+  icon.append(seal,check);
+  badge.append(icon);
+  return badge;
+}
+export function author(user, portrait, mention) {
   const el = entry("div", "", "talk-name");
   const mark = entry("span", user.username.slice(0, 2).toUpperCase(), "talk-avatar");
   mark.setAttribute("aria-hidden", "true");
+  mark.dataset.tone = String([...user.username].reduce((sum,c) => sum + c.charCodeAt(0), 0) % 4);
   if (founder(user)) {
     const image = document.createElement("img");
     image.src = portrait;
@@ -37,6 +55,8 @@ function author(user, portrait, mention) {
     link.append(mark, name);
     el.append(link);
   } else el.append(mark, name);
+  const verified = blueCheck(user);
+  if (verified) el.append(verified);
   if (founder(user)) el.append(entry("span", "Founder", "talk-badge"));
   return el;
 }
@@ -85,7 +105,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
   let missingReply = false;
   const history = new Map();
   const limit = 300;
-  let latestCursor = null, browsing = false;
+  let latestCursor = null, browsing = false, badgeRevision = null;
   const root = entry("section", "", "talk-room");
   root.setAttribute("aria-labelledby", "room-title");
   const main = entry("div", "", "talk-main");
@@ -106,14 +126,16 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
   status.setAttribute("role", "status");
   status.textContent = "Loading messages…";
   about.append(title, status);
-  const reload = action("↻", () => refresh());
+  const reload = tool("Refresh", "M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4", () => refresh());
+  const theme = tool("Switch theme", "M20 14a8.5 8.5 0 0 1-10-10A9 9 0 1 0 20 14Z", () => window.qbqToggleTheme?.());
+  theme.id = "talkTheme";
   reload.id = "refreshRoom";
   reload.setAttribute("aria-label", "Refresh");
   reload.title = "Refresh";
   const account = action(accountLabel, openAccount, "talk-button talk-primary");
   account.id = "talkAccount";
   account.setAttribute("aria-haspopup", "dialog");
-  const admin = action("Moderation", () => { location.hash = "moderation"; });
+  const admin = action("Admin", () => { location.hash = "moderation"; });
   admin.hidden = true;
   admin.id = "openModeration";
   const findBar = entry("div", "", "talk-find");
@@ -136,7 +158,8 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
   query.oninput = () => { closePicker(); filter(); };
   query.onkeydown = e => { if (e.key === "Escape") find.click(); };
   findBar.append(query, matches, action("Clear", () => { query.value = ""; filter(); query.focus(); }));
-  head.append(about, reload, find, members, admin, account);
+  find.id = "findTalks";
+  head.append(about, theme, reload, find, members, admin, account);
   const pin = entry("div", "", "talk-pin");
   pin.hidden = true;
   const older = action("Load earlier messages", () => refresh(false, nextBefore));
@@ -159,7 +182,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
   input.autocomplete = "off";
   input.spellcheck = false;
   input.rows = 1;
-  input.placeholder = "Write a message or @mention…";
+  input.placeholder = "Write a message…";
   input.setAttribute("aria-label", "Public message");
   const quote = entry("div", "", "talk-quote");
   const hint = entry("div", "", "talk-read");
@@ -537,6 +560,17 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     const pinned = valid(data.pinned) ? data.pinned : null;
     const people = (Array.isArray(data.members) ? data.members : []).filter(validUser).slice(0, 100);
     const online = Number.isSafeInteger(data.online) ? data.online + " active in 5m" : "Public chat";
+    // A revoked badge must not survive in cached pages or on an old pin.
+    // Forget only cached status, never drafts, scroll history or loaded posts.
+    if (data.badgeRevision !== badgeRevision) {
+      badgeRevision = data.badgeRevision;
+      for (const message of history.values()) delete message.verified;
+    }
+    const badges = new Map([...people, ...page].map(person => [person.username, person.verified === true]));
+    for (const message of history.values()) {
+      if (badges.has(message.username)) message.verified = badges.get(message.username);
+    }
+    status.dataset.fresh = "yes";
     status.textContent = online + " · " + new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
     // Reconcile the refreshed page, including any removals, while keeping
     // the older pages the reader has explicitly loaded.
@@ -587,7 +621,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     const rows = batch.map(renderRow);
     if (!rows.length) {
       const empty = entry("li", "", "talk-empty");
-      empty.append(entry("strong", "Welcome to Talks"), entry("span", "Start the public conversation."));
+      empty.append(entry("strong", "Welcome to Talks"), entry("span", viewer ? "Write the first message for the community." : "Join the QCoin community in one public conversation."));
       rows.push(empty);
     }
     older.hidden = !nextBefore;
@@ -610,6 +644,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     }
     if (preferred && document.activeElement === input) suggest(preferred);
     count.textContent = "Members · " + people.length;
+    count.title = "Authors on this page";
     list.replaceChildren(...people.map(p => author(p, portrait, viewer && mention)));
     if (!people.length) list.append(entry("div", "No recent members", "talk-caption"));
     last = signature;
@@ -635,6 +670,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
       onSession(result.user);
       render(result.data, before);
     } catch (e) {
+      if (revision === current) delete status.dataset.fresh;
       if (revision === current) status.textContent = (last ? "Showing earlier posts. " : "") + e.message;
     } finally {
       if (revision === current) {
@@ -662,6 +698,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     count.textContent = "Members";
     list.replaceChildren();
     error.textContent = "";
+    delete status.dataset.fresh;
     status.textContent = "Loading messages…";
   }
   reply(null);

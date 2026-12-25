@@ -31,7 +31,7 @@
   </form>
   <div class="stack" id="signedIn" hidden>
     <p id="accountName" class="mono"></p>
-    <a class="btn" id="adminLink" hidden href="#moderation">Moderation</a>
+    <a class="btn" id="adminLink" hidden href="#moderation">Admin panel</a>
     <button type="button" class="btn btn-primary" id="createCode">{{ic:wallet}}Link an older wallet</button>
     <div class="stack" id="linkInfo" hidden>
       <output id="linkCode" class="mono"></output>
@@ -46,34 +46,73 @@
   <p class="t-caption">Talks uses a separate password. Sessions last eight hours for members and one hour for the founder. <a href="{{org}}/privacy/#talks">Privacy</a></p>
   <div class="stack talk-founder">
     <div class="author-row"><span class="portrait"><img width="52" height="52" src="/s/img/zarazi.webp" alt=""></span><div><p class="t-label">Founder</p><a href="/about/#founder">{{founder}}</a></div></div>
-    <p class="t-small">Only the reserved <b>@zarazi</b> account carries the founder badge. Never post wallet passwords, keys, recovery words or pairing codes.</p>
+    <p class="t-small">Only <b>@zarazi</b> has the Founder label. A blue check means the founder verified a Talks account. Always verify payment details independently.</p>
     <a class="more" href="{{org}}/security/">{{ic:lock}}Report a security issue</a>
   </div>
 </dialog>
 <dialog id="moderation" class="talk-panel" aria-labelledby="moderationTitle">
-  <div class="talk-dialog-title">
-    <h2 id="moderationTitle">Moderation</h2>
-    <button type="button" id="closeModeration" class="talk-button">Back to Talks</button>
-  </div>
-  <p class="talk-caption">Find a member to mute or ban. Use the controls beside a message in Talks to pin or remove it.</p>
-  <form id="adminQuery" class="talk-query">
-    <label for="adminSearch" class="sr-only">Find a member</label>
-    <input id="adminSearch" type="search" maxlength="24" pattern="[a-zA-Z0-9_]{0,24}" placeholder="Find a member" autocomplete="off">
-    <button class="btn" type="submit">Search</button>
-  </form>
-  <p id="adminError" role="alert"></p>
-  <div class="talk-admin-grid">
+  <div class="talk-admin-top">
     <div>
+      <span class="talk-kicker">Talks · Private</span>
+      <h2 id="moderationTitle">Admin panel</h2>
+    </div>
+    <button type="button" id="adminReload" class="talk-button">Refresh</button>
+    <button type="button" id="closeModeration" class="talk-button talk-primary">Back to Talks</button>
+  </div>
+  <div class="talk-admin-main">
+    <p id="adminError" role="alert"></p>
+    <div id="adminStats" class="talk-stats" aria-label="Current totals"></div>
+    <div class="talk-tabbar">
+      <nav class="talk-admin-tabs" aria-label="Administration">
+        <button type="button" data-admin="members" aria-controls="adminMembers" aria-pressed="true">Members</button>
+        <button type="button" data-admin="visitors" aria-controls="adminVisitors" aria-pressed="false">Visitors</button>
+        <button type="button" data-admin="actions" aria-controls="adminActions" aria-pressed="false">Activity</button>
+      </nav>
+      <span class="talk-caption" id="adminUpdated"></span>
+    </div>
+    <section id="adminMembers" aria-label="Member management">
+      <form id="adminQuery" class="talk-query">
+        <label for="adminSearch" class="sr-only">Find a member</label>
+        <input id="adminSearch" type="search" maxlength="24" pattern="[a-zA-Z0-9_]{0,24}" placeholder="Find a member" autocomplete="off">
+        <button class="talk-button" type="submit">Search</button>
+        <label class="sr-only" for="adminFilter">Filter members</label>
+        <select id="adminFilter">
+          <option value="all">All members</option>
+          <option value="eligible">Without a badge</option>
+          <option value="verified">Verified</option>
+          <option value="muted">Muted</option>
+          <option value="banned">Banned</option>
+        </select>
+      </form>
+      <p class="talk-caption talk-policy">The blue check is public. It grants no permissions. Banning a member signs them out and removes their check.</p>
       <div id="adminUsers"></div>
-      <div class="talk-query">
+      <div class="talk-pages">
         <button type="button" id="adminPrev" disabled class="talk-button">Previous</button>
         <span class="talk-caption" id="adminCount" role="status"></span>
         <button type="button" id="adminNext" disabled class="talk-button">Next</button>
       </div>
-    </div>
-    <aside>
-      <h3 class="t-h3">Recent actions</h3>
+    </section>
+    <section id="adminVisitors" aria-label="Visitor overview" hidden>
+      <div class="talk-analytics">
+        <div>
+          <h3>Recent visitors</h3>
+          <p class="talk-caption">Each column shows the peak in a five-minute interval. A dash means no samples.</p>
+          <div class="talk-legend"><span>Guest tabs</span><span>Member accounts</span></div>
+          <div id="adminChart"></div>
+          <div class="talk-caption" id="adminRange"></div>
+        </div>
+        <div>
+          <h3>Community</h3>
+          <dl id="adminInsights"></dl>
+        </div>
+      </div>
+      <p class="talk-caption talk-policy">Visitors are estimated from visible chat tabs that checked in within 75 seconds. Several guest tabs can belong to one person. Signed-in readers count once per account. History clears on restart. No visitor identifiers are shown.</p>
+    </section>
+    <section id="adminActions" aria-label="Moderation history" hidden>
+      <h3>Recent actions</h3>
+      <p class="talk-caption">The latest 30 actions from the last 90 days. Pin or remove posts directly in the conversation.</p>
       <ol id="adminAudit"></ol>
-    </aside>
+    </section>
+    <p class="sr-only" id="adminActionResult" role="status"></p>
   </div>
 </dialog>

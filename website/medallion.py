@@ -19,8 +19,8 @@ def draw(paths):
                    for _ in range(126))
     waves = ''.join(f'<path d="M-66 {367+i*3}C135 {400-i*6} 480 {163+i*14} 767 {50+i*3}"/>'
                     for i in range(21))
-    return f"""<div class="qcoin-art" aria-hidden="true">
-<svg viewBox="0 0 650 480" xmlns="http://www.w3.org/2000/svg">
+    return f"""<div class="qcoin-art">
+<svg class="qc-scene" aria-hidden="true" viewBox="0 0 650 480" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <radialGradient id="qc-aura">
       <stop stop-color="#ff0528" stop-opacity=".55"/>
@@ -52,42 +52,58 @@ def draw(paths):
       <stop stop-color="#ff3555" stop-opacity="0"/><stop offset=".5" stop-color="#ffe3e0"/>
       <stop offset=".68" stop-color="#ff163b"/><stop offset="1" stop-color="#ff163b" stop-opacity="0"/>
     </linearGradient>
+    <clipPath id="qc-disc"><circle r="165"/></clipPath>
+    <linearGradient id="qc-polish" x2="1" y2="0">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".42" stop-color="#fff" stop-opacity=".11"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity=".34"/><stop offset=".56" stop-color="#fff" stop-opacity=".075"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="qc-flare"><stop stop-color="white"/><stop offset=".18" stop-color="#ff6d73"/>
+      <stop offset="1" stop-color="#ff0c2b" stop-opacity="0"/></radialGradient>
     <path id="qc-ring" d="{ring}"/>
     <path id="qc-tail" d="{tail}"/>
   </defs>
   <ellipse cx="336" cy="244" rx="371" ry="289" fill="url(#qc-aura)"/>
-  <g fill="#ff5a6b">{dust}</g>
-  <g stroke="url(#qc-ripple)" stroke-width=".75" fill="none" opacity=".22">{waves}</g>
+  <g class="qc-stars" fill="#ff5a6b">{dust}</g>
+  <g class="qc-filaments" stroke="url(#qc-ripple)" stroke-width=".75" fill="none" opacity=".22">{waves}</g>
   <g transform="translate(336 229) rotate(-26)">
-    <g stroke="#ff364b" fill="none">
+    <g class="qc-plane" stroke="#ff364b" fill="none">
       <ellipse rx="326" ry="101" opacity=".74"/>
-      <ellipse rx="283" ry="234" opacity=".27" stroke-dasharray="1 6"/>
+      <ellipse class="qc-ticks" rx="283" ry="234" opacity=".27" stroke-dasharray="1 6"/>
       <ellipse rx="296" ry="204" opacity=".24"/>
       <ellipse rx="345" ry="131" opacity=".32"/>
     </g>
-    <g transform="scale(1 .88)">
+    <g class="qc-behind"></g>
+    <g class="qc-body">
+    <g class="qc-projection" transform="scale(1 .88)">
+      <g class="qc-side">
       <circle cy="21" r="173" fill="url(#qc-rim)" stroke="#ed1533" stroke-width="2"/>
       <path d="{''.join(edge)}" stroke="#35010a" stroke-width="2.5" opacity=".77"/>
+      </g>
       <circle r="173" fill="url(#qc-rim)" stroke="url(#qc-light)" stroke-width="1.8"/>
       <circle r="166" fill="url(#qc-face)" stroke="#720518" stroke-width="2"/>
       <circle r="159" fill="none" stroke="url(#qc-rim)" stroke-width="1.5"/>
-      <circle r="151" fill="none" stroke="url(#qc-rim)" stroke-dasharray="1 5" stroke-width="6"/>
+      <circle class="qc-dial" r="151" fill="none" stroke="url(#qc-rim)" stroke-dasharray="1 5" stroke-width="6"/>
       <circle r="141" fill="none" stroke="#ff5066" opacity=".46"/>
-      <g transform="rotate(11) scale(3.3) translate(-32 -32)">
+      <g class="qc-symbol" transform="rotate(11) scale(3.3) translate(-32 -32)">
         <use href="#qc-ring" y="2" fill="#800219"/><use href="#qc-tail" y="2" fill="#8b6265"/>
         <use href="#qc-ring" fill="url(#qc-mark)" stroke="#ff9499" stroke-width=".35"/>
         <use href="#qc-tail" fill="white"/>
       </g>
+      <g clip-path="url(#qc-disc)"><rect class="qc-glint" transform="rotate(18) translate(-320 0)" x="-85" y="-184" width="170" height="368" fill="url(#qc-polish)"/></g>
     </g>
-    <path d="M-326 0A326 101 0 0 0 326 0" stroke="url(#qc-light)" stroke-width="1.4" fill="none"/>
-    <path d="M-345 0A345 131 0 0 0 345 0" stroke="url(#qc-light)" opacity=".52" fill="none"/>
-    <g class="qc-sparks" fill="#fff">
-      <circle cx="0" cy="0" r="4.4" fill="#ff5163"/>
-      <circle cx="0" cy="0" r="3.6"/>
     </g>
-    <g fill="#fff">
-      <circle cx="-231" cy="71" r="3.8"/><circle cx="283" cy="50" r="2.8"/>
-      <circle cx="118" cy="-187" r="2.5"/>
+    <g class="qc-front">
+      <path d="M-326 0A326 101 0 0 0 326 0" stroke="url(#qc-light)" stroke-width="1.65" fill="none"/>
+      <path d="M-345 0A345 131 0 0 0 345 0" stroke="url(#qc-light)" opacity=".52" fill="none"/>
+      <g fill="#fff"><circle cx="-231" cy="71" r="3.8"/><circle cx="283" cy="50" r="2.8"/></g>
     </g>
+    <g class="qc-ahead"></g>
   </g>
-</svg></div>"""
+</svg>
+<button type="button" hidden class="qc-motion" aria-label="Pause coin animation" title="Pause coin animation">
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+    <path class="qc-pause" d="M4 3h3v10H4zm5 0h3v10H9z"/>
+    <path class="qc-play" d="M4 2l9 6-9 6z"/>
+  </svg>
+</button></div>"""

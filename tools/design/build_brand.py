@@ -188,11 +188,11 @@ def artwork(w, h, dark=True, avatar=False):
     pieces.append(group(mark(accent, ink if dark else INK), x - r * .31, y - r * .31, r * .62 / 64))
     if compact:
         pieces.append(group(lockup(dark), 64, 68, 1.80))
-        pieces.append(text("QBQ   /   You sign. Anyone can verify.", "display-600", 32, 72, 243, accent, -.022))
+        pieces.append(text("QBQ   /   Open to the world. Yours to move.", "display-600", 32, 72, 243, accent, -.022))
     else:
         pieces.append(group(lockup(dark), 72, 70, 1.12))
-        pieces.append(text("You sign.", "display-700", w * .053, 71, h / 2 - 6, ink, -.045))
-        pieces.append(text("Anyone can verify.", "display-700", w * .053, 71, h / 2 + 72, accent, -.05))
+        pieces.append(text("Open to the world.", "display-700", w * .053, 71, h / 2 - 6, ink, -.045))
+        pieces.append(text("Yours to move.", "display-700", w * .053, 71, h / 2 + 72, accent, -.05))
         pieces.append(text("QBQ   /   POST-QUANTUM SIGNATURES", "mono-400", 20, 76, h - 72, ink, .06))
     return svg("".join(pieces), w, h)
 

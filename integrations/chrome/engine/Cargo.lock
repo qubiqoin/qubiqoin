@@ -523,7 +523,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-chrome"
-version = "1.3.1"
+version = "1.3.2"
 dependencies = [
  "getrandom",
  "hex",
@@ -538,7 +538,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-core"
-version = "1.3.1"
+version = "1.3.2"
 dependencies = [
  "hex",
  "qubiqoin-crypto",
@@ -550,7 +550,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-crypto"
-version = "1.3.1"
+version = "1.3.2"
 dependencies = [
  "argon2",
  "blake3",
@@ -570,14 +570,14 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-owner-only"
-version = "1.3.1"
+version = "1.3.2"
 dependencies = [
  "windows-sys",
 ]
 
 [[package]]
 name = "qubiqoin-pow"
-version = "1.3.1"
+version = "1.3.2"
 dependencies = [
  "num_cpus",
  "parking_lot",
@@ -589,7 +589,7 @@ dependencies = [
 
 [[package]]
 name = "qubiqoin-wallet-core"
-version = "1.3.1"
+version = "1.3.2"
 dependencies = [
  "bip39",
  "hex",

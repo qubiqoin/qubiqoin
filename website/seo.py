@@ -13,7 +13,7 @@ import pages as P
 
 ORG_ID = P.SITES["com"]["url"] + "/#org"
 WALLET_ID = P.SITES["org"]["url"] + "/#wallet"
-OG_ALT = "QCoin (QBQ). You sign. Anyone can verify."
+OG_ALT = "QCoin (QBQ). Open to the world. Yours to move."
 
 
 def esc(s):

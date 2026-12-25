@@ -18,9 +18,9 @@
     <div id="market-warning" class="market-alert" role="status" hidden></div>
     <dl class="market-stats glass">
       <div><dt><a href="#pricing">Verified price</a></dt><dd id="m-price">—</dd><dd id="m-confidence">sat / QBQ</dd></div>
-      <div><dt>Funded bid</dt><dd id="m-bid">—</dd><dd>sat / QBQ</dd></div>
-      <div><dt>Funded ask</dt><dd id="m-ask">—</dd><dd>sat / QBQ</dd></div>
-      <div><dt>Spread</dt><dd id="m-spread">—</dd><dd>sat / QBQ</dd></div>
+      <div><dt>Best sell request</dt><dd id="m-sell">—</dd><dd id="m-sell-rate">sat / QBQ</dd></div>
+      <div><dt>Best buy request</dt><dd id="m-buy">—</dd><dd id="m-buy-rate">sat / QBQ</dd></div>
+      <div><dt><a href="#pricing">Bitcoin / USD</a></dt><dd id="m-fx">—</dd><dd id="m-fx-time">Awaiting a quote</dd></div>
       <div><dt>24h volume · BTC</dt><dd id="m-volume">—</dd><dd id="m-quantity">Settled fills</dd></div>
       <div><dt>24h fills</dt><dd id="m-fills">—</dd><dd>Reported by feed</dd></div>
     </dl>
@@ -44,7 +44,40 @@
         <input type="search" id="request-search" placeholder="Find a request by ID" aria-label="Filter signed requests by ID" autocomplete="off" spellcheck="false" maxlength="64">
         <div class="market-list" id="requests">Checking signed requests…</div>
       </section>
-      <section class="glass quick-swap" aria-labelledby="quick">
+      <section class="glass quick-swap" aria-label="Prepare a request or compare matches">
+        <div class="market-tabs qx-modes" role="group" aria-label="Order entry">
+          <button type="button" id="trade-mode" aria-controls="draft-panel" aria-pressed="true">Trade</button>
+          <button type="button" id="swap-mode" aria-controls="swap-panel" aria-pressed="false">Quick Swap</button>
+        </div>
+        <div class="quick-controls qx-draft" id="draft-panel">
+          <header><h2>Prepare a request</h2><span>Unsigned</span></header>
+          <div class="market-tabs" role="group" aria-label="Request side">
+            <button type="button" data-maker="buy" aria-pressed="true">Buy QBQ</button>
+            <button type="button" data-maker="sell" aria-pressed="false">Sell QBQ</button>
+          </div>
+          <label for="draft-amount">Total QBQ</label>
+          <input id="draft-amount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="17" placeholder="0.00000000">
+          <label for="draft-btc">Total BTC</label>
+          <input id="draft-btc" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="17" placeholder="0.00000000">
+          <div class="qx-draft-line">
+            <div><small>Price per QBQ</small><strong id="draft-rate">—</strong></div>
+            <button class="btn" type="button" id="draft-best" disabled>Use best ask</button>
+          </div>
+          <p id="draft-value" role="status">Minimum 0.001 QBQ and 0.00002000 BTC.</p>
+          <div class="qx-draft-line">
+            <label for="draft-expiry">Expires in</label>
+            <select id="draft-expiry">
+              <option value="24">24 hours</option>
+              <option value="12">12 hours</option>
+              <option value="6">6 hours</option>
+              <option value="1">1 hour</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" type="button" id="draft-copy" disabled>{{ic:copy}}Copy draft for wallet</button>
+          <p id="draft-status" role="status">Paste into Exchanger’s search box on Windows and choose Find. Review and sign in your wallet.</p>
+          <code id="draft-text" hidden></code>
+        </div>
+        <div id="swap-panel" hidden>
         <div class="quick-controls">
           <header><h2 id="quick">Quick Swap</h2><span>Read only</span></header>
           <div class="market-tabs" role="group" aria-label="Your side">
@@ -56,6 +89,7 @@
             <input id="quick-amount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0.00" aria-describedby="quick-hint quick-error">
             <div class="market-tabs" role="group" aria-label="Amount currency">
               <button type="button" data-unit="amount" aria-pressed="true">QBQ</button>
+              <button type="button" data-unit="usd" aria-pressed="false" disabled>USD</button>
               <button type="button" data-unit="sats" aria-pressed="false">BTC</button>
             </div>
           </div>
@@ -72,9 +106,11 @@
             <div><dt>You pay {{ic:arrow}}</dt><dd id="quick-pay">—</dd></div>
             <div><dt>You receive</dt><dd id="quick-receive">—</dd></div>
           </dl>
+          <p id="quick-estimate" hidden></p>
           <p id="quick-summary" role="status">Enter an amount to compare whole requests.</p>
           <div id="quick-matches"></div>
           <div class="quick-funded"><span id="quick-funded-label">Funded asks available</span><b id="quick-funded">—</b></div>
+        </div>
         </div>
       </section>
     </div>
@@ -107,13 +143,15 @@
             <button type="button" data-side="sell" aria-pressed="false">Asks</button>
           </div>
         </header>
-        <p>Only contract-backed offers appear here.</p>
+        <p>Only contract-backed offers appear here. Prices use satoshis per QBQ.</p>
+        <p class="qx-funded-summary">Best bid <b id="m-bid">—</b> · Best ask <b id="m-ask">—</b> · Spread <b id="m-spread">—</b></p>
         <div class="market-list" id="book">Checking funded orders…</div>
       </section>
     <section class="market-wallet glass" aria-labelledby="wallet-actions">
       <div>
         <h2 id="wallet-actions">Continue in your wallet</h2>
-        <p>Open a row and copy its ID. In <b>Exchanger</b> on desktop or Chrome, check the full ID, side, amounts and expiry before signing a request, matching or cancelling. Public IDs can link your activity.</p>
+        <p>To publish a new request, use <b>Trade</b> to set the side, totals and lifetime. Copy the draft and paste it into the order book search on Windows 1.3.2 or newer. Choose <b>Find</b>, then check both amounts and the expiry. Only your wallet can sign and publish.</p>
+        <p>To match an existing request, open a row and copy its ID. In <b>Exchanger</b> on desktop or Chrome, check the full ID, side, amounts and expiry before signing a request, matching or cancelling. Public IDs can link your activity.</p>
         <p>This site cannot sign, accept deposits or issue refunds. Never share recovery words or pay someone to unlock a request.</p>
       </div>
       <a class="btn btn-primary" href="{{org}}/download/">{{ic:wallet}}Desktop wallet</a>
@@ -140,6 +178,8 @@
     <p><b>Chart.</b> Depth shows the cumulative QBQ requested at each quoted rate. The time tabs use reported fills to draw opening, high, low and closing prices in satoshis per QBQ, with QBQ volume below. Empty intervals stay blank.</p>
     <div class="grid cols-2">
       <p><b>Verified price.</b> The board displays the feed’s estimate only when one is available. A missing price is unknown. A request, a match or a refund cannot establish a trade price. <a href="{{org}}/docs/wallets/echange-price/">Read the pricing rules</a>.</p>
+      <p><b>Bitcoin / USD.</b> The public relay uses two or three prices from Bitstamp, Gemini and Kraken. The contributing prices must agree within 2% and be less than two minutes old. A dollar estimate never sets the terms of a request. If a quote expires, amounts remain available in QBQ and BTC.</p>
+      <p><b>Use best ask or bid.</b> This copies an unfunded request’s rate once. Leaving Total QBQ empty copies its quantity too. The calculator rounds the BTC total down when buying and up when selling, to a whole satoshi. You can change the totals before copying. Your draft stays in the browser until you copy it.</p>
       <p><b>Market data.</b> The public feed refreshes every 15 seconds while visible. It can be delayed or incomplete. The site never queries your balance. Choose a row for exact amounts and UTC dates. The ≈ symbol marks an approximate price.</p>
       <p><b>Quick Swap.</b> An exact single request comes first. Otherwise, the preview combines up to three whole requests to leave the smallest remainder. Ties favor the lowest price to buy or the highest price to sell. Any larger alternative appears separately. Your own public requests can appear here.</p>
       <p><b>Funded availability.</b> This total covers all open funded orders on the opposite side. The spread is the lowest funded ask minus the highest funded bid. Both prices must exist. Signed interest contributes to neither figure. Mainnet settlement is disabled.</p>

@@ -67,7 +67,7 @@ The upstream source was taken at commit `fe3748300b4f80e9ab0d369c65218b70843aac4
 | Static site build | Adapt | Split over qubiqoin.com and qubiqoin.org. Every claim about private payments removed |
 | Explorer | Replace | The upstream explorer hides amounts and parties by design. This one shows everything |
 | Mining calculator | Adapt | Live data kept. Speculative price models are not carried over. Device figures only from measurements |
-| Design tokens | Adapt | Structure kept. New palette of blue, white and black. Light is the default |
+| Design tokens | Adapt | Structure kept. Red, black and white palette. Dark is the default |
 | Logo and artwork | Replace | Original work. No upstream mark is reused |
 | Deployment scripts | Replace | Rewritten. Upstream scripts are never executed |
 

@@ -10,6 +10,11 @@ Open [Talks]({{com}}/talks/) and check the address bar for `https://qubiqoin.com
 
 Choose a public username that you are comfortable associating with these posts. Your Talks name does not reserve a Q-ID. A user with a familiar name may have no connection to the address or business you recognise. The founder badge is reserved for the verified `@zarazi` account.
 
+A blue check means the founder marked the account as verified in Talks. Only
+the founder can grant or remove a badge. Activity alone never earns one.
+A blue check does not establish ownership of a wallet or make payment advice
+trustworthy. Confirm the address, amount and network on your own device.
+
 ## Create an account on the website
 
 1. Select **Sign in** and then **Register**. Enter a username of 3 to 24 English letters, digits or underscores. Uppercase and lowercase versions refer to the same account.
@@ -17,7 +22,7 @@ Choose a public username that you are comfortable associating with these posts. 
 3. Select **Create account**. Check the username shown at the top of the chat. If you already have a Talks account, select **Sign in** and use your existing credentials.
 4. Type a public message and choose **Post** or press **Enter**. Use **Shift + Enter** to start a new line. Messages can contain up to 1,000 characters. The service blocks links.
 
-For a support question, include the software version, operating system and the name of the screen. For example, “On Windows with QCoin 1.3.1, where can I check the expiry height of a Q-ID?” Leave out passwords, balances, recovery words and codes. Use [private security reporting]({{doc:sec-report}}) for suspected vulnerabilities.
+For a support question, include the software version, operating system and the name of the screen. For example, “On Windows with QCoin 1.3.2, where can I check the expiry height of a Q-ID?” Leave out passwords, balances, recovery words and codes. Use [private security reporting]({{doc:sec-report}}) for suspected vulnerabilities.
 
 ## Read earlier messages and reply
 
@@ -45,7 +50,11 @@ Avoid repeated messages and rapid posts. Rate limits, duplicate checks and secre
 
 The [moderation dashboard]({{com}}/talks/#moderation) requires the reserved `@zarazi` account, its Talks password and a single-use founder code valid for two minutes. Opening the link alone grants no privileges. The authorized browser session expires after one hour. A linked wallet cannot administer users.
 
-The founder can search members, mute a member for one hour, lift a mute, ban or unban an account and review recent actions. Message controls let the founder pin, unpin or remove a post. A ban revokes open sessions and wallet links. After the founder lifts a ban, the member must sign in again.
+Choose **Admin** to open the private dashboard after signing in as the founder.
+
+- **Members** lets the founder search usernames, filter by status, grant or revoke a blue check, mute someone for an hour, lift a mute, end sessions, ban or unban. Banning removes the badge, clears a mute and revokes sessions and older wallet links. Unbanning requires a new sign-in. The founder must grant a badge again if appropriate.
+- **Visitors** estimates guest tabs and distinct signed-in accounts seen in the past 75 seconds. One guest can open several tabs. The chart shows peak counts over 12 five-minute intervals. Visitor IPs and individual reading histories are unavailable in this panel.
+- **Activity** lists up to 30 recent moderation actions. Use controls in the conversation to pin, unpin or remove a post.
 
 ## Previous Windows versions
 

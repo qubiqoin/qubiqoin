@@ -359,7 +359,7 @@ def check(browser, gallery):
                     assert tab.is_visible(".head-talks")
                     assert tab.locator(".head-talks").evaluate("a => a.href") == origin("com") + "/talks/"
                     assert tab.locator(".site-head-in").evaluate("el => el.scrollWidth <= el.clientWidth")
-                    expected = "You sign. Anyone can verify." if site == "com" else "Your wallet. Your keys."
+                    expected = "Open to the world. Yours to move." if site == "com" else "Your wallet. Your keys."
                     assert " ".join(tab.inner_text("#hero-h").split()) == expected
                     assert tab.is_visible(".qcoin-art" if site == "com" else ".device-stage")
                     assert tab.locator('.hero a[href$="/docs/whitepaper/"]').first.is_visible()

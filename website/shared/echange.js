@@ -1,6 +1,7 @@
 // Resolve fragment IDs from the public feed. Only the explicit signature
 // link visits a per-request URL. The site has no wallet or signing access.
 import { config, get, html, setHTML, isHash, fmtInt, fmtQBQ, fmtBTC, shortHash, utc } from "./api.js";
+import { readFx, dollarEstimate, rawAmount, targetAmount, unsignedDraft, requestedTotal, usdSats, usdMax } from "./market-quote.js";
 import { createMarketChart } from "./exchange-chart.js";
 
 const $ = id => document.getElementById(id);
@@ -51,7 +52,7 @@ function parseFeed(data) {
     });
   }
   const feed = {
-    time: data.time, price,
+    time: data.time, price, fx:readFx(data.fx),
     requests: read(data.requests, "Request"), book: read(data.orders, "Order"),
     fills: read(data.trades, "Fill"), activity: read(data.activity, "Request")
   };
@@ -63,6 +64,9 @@ function parseFeed(data) {
   }
   return feed;
 }
+
+const fx = () => readFx(snapshot?.fx);
+const estimate = (sats, denominator) => dollarEstimate(fx(), sats, denominator);
 
 // Ratios may repeat. Never round an actual payment or sort by a displayed quote.
 function quote(r, full = false) {
@@ -89,12 +93,80 @@ function spread(bid, ask) {
   });
 }
 
-function targetAmount(input) {
-  if (!/^(?:[0-9]{1,8}(?:\.[0-9]{0,8})?|\.[0-9]{1,8})$/.test(input)) return null;
-  const [whole, fraction = ""] = input.split(".");
-  const n = BigInt(whole || "0") * 100000000n + BigInt(fraction.padEnd(8, "0"));
-  return n > 0n && n <= 2100000000000000n ? n : null;
+// Drafts are plain text and never use API requests or deeplinks. The desktop
+// imports only the two exact totals, side and lifetime into an unsigned form.
+const tradeAmount = $("draft-amount"), tradeBtc = $("draft-btc"), ttl = $("draft-expiry");
+const draftHelp = $("draft-status").textContent;
+let maker = "buy";
+function showMode(trade) {
+  $("draft-panel").hidden = !trade;
+  $("swap-panel").hidden = trade;
+  $("trade-mode").setAttribute("aria-pressed", String(trade));
+  $("swap-mode").setAttribute("aria-pressed", String(!trade));
+  if (!trade) previewSwap();
 }
+$("trade-mode").addEventListener("click", () => showMode(true));
+$("swap-mode").addEventListener("click", () => showMode(false));
+function opposingRate() {
+  if (!snapshot || Math.abs(now() - snapshot.time) >= STALE) return null;
+  const at = Math.max(now(), snapshot.time);
+  return snapshot.requests.filter(r => r.side !== maker && r.state === "open" && r.expires > at).sort(compare)[0];
+}
+function draft() {
+  return unsignedDraft(maker, tradeAmount.value.trim(), tradeBtc.value.trim(), ttl.value);
+}
+function updateDraft(edited = false) {
+  const data = draft(), best = opposingRate();
+  if (edited) {
+    $("draft-text").hidden = true;
+    set("draft-text", "");
+    set("draft-status", draftHelp);
+  }
+  $("draft-copy").disabled = !data;
+  $("draft-best").disabled = !best;
+  $("draft-best").title = best ? "Copy " + quote(best,true) + " sat / QBQ once" : "No opposite requests available";
+  set("draft-best", maker === "buy" ? "Use best ask" : "Use best bid");
+  set("draft-rate", data ? quote(data,true) + " sat" : "—");
+  set("draft-value", data ? fx() ? "≈ " + estimate(data.sats,data.amount) + " per QBQ · ≈ " + estimate(data.sats) + " total"
+    : "Exact amounts in QBQ and BTC." : "Minimum 0.001 QBQ and 0.00002000 BTC. Up to eight decimals.");
+}
+const sides = document.querySelectorAll(".qx-draft [data-maker]");
+for (const b of sides) b.addEventListener("click", () => {
+  maker = b.dataset.maker;
+  for (const other of sides) other.setAttribute("aria-pressed", String(b === other));
+  updateDraft(true);
+});
+for (const input of [tradeAmount, tradeBtc, ttl]) input.addEventListener("input", () => updateDraft(true));
+$("draft-best").addEventListener("click", () => {
+  const row = opposingRate();
+  if (!row) { updateDraft(); return; }
+  const value = tradeAmount.value.trim();
+  const qty = value ? targetAmount(value) : row.amount;
+  if (!qty || qty < 100000n) return set("draft-status", "Check Total QBQ before using this rate.");
+  const sats = requestedTotal(maker, qty, row);
+  if (!sats) return set("draft-status", "This rate gives a BTC total outside the allowed range.");
+  tradeAmount.value = rawAmount(qty);
+  tradeBtc.value = rawAmount(sats);
+  updateDraft(true);
+});
+$("draft-copy").addEventListener("click", async () => {
+  const data = draft();
+  if (!data) return;
+  try {
+    await navigator.clipboard.writeText(data.text);
+    if (data.text === draft()?.text) set("draft-status", "Copied. " + draftHelp);
+  } catch {
+    if (data.text !== draft()?.text) return;
+    const node = $("draft-text"), range = document.createRange();
+    node.hidden = false;
+    set("draft-text", data.text);
+    range.selectNodeContents(node);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    set("draft-status", "Copy the selected text. " + draftHelp);
+  }
+});
 
 // Ascending size, best unit price first for duplicate sizes. For each
 // optional first request, sweep the remaining two with monotone pointers.
@@ -137,10 +209,19 @@ function bundle(rows, target, key, buying) {
 }
 
 const quickAmount = $("quick-amount");
-let direction = "buy", currency = "amount";
+let direction = "buy", unit = "amount";
 const asCoins = (n, key) => key === "amount" ? fmtQBQ(n) + " QBQ" : fmtBTC(n) + " BTC";
 const subtotal = (rows, key) => rows.reduce((n, r) => n + r[key], 0n);
 function previewSwap(useMaximum = false) {
+  const usd = document.querySelector("[data-unit=usd]"), rate = fx();
+  usd.disabled = !rate;
+  if (!rate && unit === "usd") {
+    unit = "sats";
+    quickAmount.value = "";
+    usd.setAttribute("aria-pressed","false");
+    document.querySelector("[data-unit=sats]").setAttribute("aria-pressed","true");
+  }
+  const currency = unit === "usd" ? "sats" : unit;
   const buying = direction === "buy";
   const side = buying ? "sell" : "buy";
   const pay = buying ? "sats" : "amount", receive = buying ? "amount" : "sats";
@@ -155,13 +236,14 @@ function previewSwap(useMaximum = false) {
   set("quick-available", "Open interest · " + (fresh ? asCoins(available, currency) : "—"));
   const max = $("quick-max");
   const largest = subtotal([...requests].sort((a,b) => a[currency] < b[currency] ? 1 : a[currency] > b[currency] ? -1 : 0).slice(0,3), currency);
-  max.disabled = !largest || largest > 2100000000000000n;
-  if (useMaximum && !max.disabled) quickAmount.value = fmtQBQ(largest).replaceAll(",", "");
-  const input = quickAmount.value.trim(), target = targetAmount(input);
+  const maximum = unit === "usd" ? usdMax(largest, rate) : rawAmount(largest);
+  max.disabled = !largest || largest > 2100000000000000n || !maximum;
+  if (useMaximum && !max.disabled) quickAmount.value = maximum;
+  const input = quickAmount.value.trim(), target = unit === "usd" ? usdSats(input, rate) : targetAmount(input);
   const invalid = !!input && !target;
   quickAmount.setAttribute("aria-invalid", String(invalid));
   $("quick-error").hidden = !invalid;
-  set("quick-error", invalid ? "Enter a positive amount up to 21,000,000 with at most 8 decimal places. Use a decimal point." : "");
+  set("quick-error", invalid && unit === "usd" ? "Enter a dollar amount worth at least one satoshi, up to $21,000,000." : invalid ? "Enter a positive amount up to 21,000,000 with at most 8 decimal places. Use a decimal point." : "");
   const result = target ? bundle(requests, target, currency, buying) : { chosen: [], above: null };
   const { chosen, above } = result;
   set("quick-funded", fresh
@@ -178,6 +260,8 @@ function previewSwap(useMaximum = false) {
     : !chosen.length ? "No whole request fits. " + asCoins(target, currency) + " remaining."
     : remainder ? "Partial amount · " + asCoins(remainder, currency) + " remaining."
     : "Exact amount · Check each request in your wallet.";
+  $("quick-estimate").hidden = !rate || !chosen.length;
+  set("quick-estimate", rate && chosen.length ? "≈ " + estimate(subtotal(chosen,"sats")) + " total at " + estimate(100000000n) + " / BTC" : "");
   set("quick-summary", summary);
   const entry = r => html`<a href="#${r.id}" title="Request ${r.id}">
     <span>${r.id.slice(0, 6)}…${r.id.slice(-6)}</span>
@@ -194,11 +278,11 @@ function previewSwap(useMaximum = false) {
 }
 quickAmount.addEventListener("input", () => previewSwap());
 $("quick-max").addEventListener("click", () => previewSwap(true));
-for (const button of document.querySelectorAll(".quick-controls .market-tabs button")) {
+for (const button of document.querySelectorAll("#swap-panel .quick-controls .market-tabs button")) {
   button.addEventListener("click", () => {
     if (button.dataset.direction) direction = button.dataset.direction;
-    if (button.dataset.unit && currency !== button.dataset.unit) {
-      currency = button.dataset.unit;
+    if (button.dataset.unit && unit !== button.dataset.unit) {
+      unit = button.dataset.unit;
       quickAmount.value = "";
     }
     for (const choice of button.parentElement.querySelectorAll("button")) {
@@ -251,23 +335,26 @@ const empty = {
 function renderRequests(rows) {
   const list = $("requests"), text = $("request-search").value.trim().toLowerCase();
   const active = list.contains(document.activeElement) ? document.activeElement : null;
+  const scroll = new Map([...list.querySelectorAll("[data-levels]")].map(el => [el.dataset.levels, el.scrollTop]));
   const matches = rows.filter(r => r.id.includes(text)).sort(compare);
   const sides = filters.requests === "all" ? ["sell","buy"] : [filters.requests];
   const groups = sides.map(side => {
     const group = matches.filter(r => r.side === side);
     const shown = (pages.requests+1) * PAGE;
     const links = group.slice(0,shown).map(r => html`<a href="#${r.id}" class="qx-level market-${side}" title="${shortHash(r.id)} · ${fmtQBQ(r.amount)} QBQ for ${fmtBTC(r.sats)} BTC">
-      <b>${quote(r)}</b><span>${fmtQBQ(r.amount)}</span><span>${fmtBTC(r.sats)}</span>
+      <b>${fx() ? estimate(r.sats, r.amount) : quote(r)}</b><span>${fmtQBQ(r.amount)}</span><span>${fmtBTC(r.sats)}</span>
+      <small>${fx() ? quote(r)+" sat" : "sat / QBQ"}</small><em>${side === "buy" ? "Sell" : "Buy"}</em><small>${fx() ? "≈ "+estimate(r.sats) : "Details ›"}</small>
       <span class="sr-only">${capital(side)} request ${shortHash(r.id)}</span>
     </a>`);
     return html`<div class="qx-side">
       <div class="qx-side-title"><b class="market-${side}">${capital(side)} requests · ${group.length}</b><span>${fmtQBQ(subtotal(group,"amount"))} QBQ</span></div>
-      ${links.length ? html`<div class="qx-level qx-head"><span>sat / QBQ</span><span>QBQ</span><span>BTC</span></div>${links}`
+      ${links.length ? html`<div class="qx-level qx-head"><span>${fx() ? "USD / QBQ" : "sat / QBQ"}</span><span>QBQ</span><span>BTC</span></div><div data-levels="${side}">${links}</div>`
         : html`<p>${text ? "No matching IDs" : "No open " + side + " requests"}</p>`}
     </div>`;
   });
   const more = sides.some(s => matches.filter(r => r.side===s).length > (pages.requests+1)*PAGE);
   setHTML(list,html`${groups}${more && html`<div class="market-pager"><button type="button" data-page-step="1">Show more</button></div>`}`);
+  for (const group of list.querySelectorAll("[data-levels]")) group.scrollTop = scroll.get(group.dataset.levels)||0;
   if (active) [...list.querySelectorAll("a,button")].find(el => el.href ? el.href===active.href : el.dataset.pageStep===active.dataset.pageStep)?.focus({preventScroll:true});
 }
 function renderList(name, rows) {
@@ -320,7 +407,7 @@ function showDetails() {
   } else {
     const { kind, amount, sats, maker, taker, side } = row;
     const state = kind === "Fill" ? "Settled" : capital(row.state);
-    const detail = [kind, id, state, maker, taker, amount, sats, side, row.created, row.updated, row.expires, row.at].join("/");
+    const detail = [kind, id, state, maker, taker, amount, sats, side, row.created, row.updated, row.expires, row.at, fx()?.cents].join("/");
     if (detail !== lastDetail) {
       set("detail-title", kind === "Fill" ? "Settled fill" : kind + " to " + side + " QBQ");
       set("detail-state", (changed ? "Status changed · " : "") + state + (kind === "Request"
@@ -328,7 +415,7 @@ function showDetails() {
       const field = (key, val) => html`<div><dt>${key}</dt><dd>${val}</dd></div>`;
       setHTML(content, html`<dl>
         ${field("Amount", fmtQBQ(amount) + " QBQ")}
-        ${field("Total", fmtBTC(sats) + " BTC")}
+        ${field("Total", fmtBTC(sats) + " BTC" + (fx() ? " · ≈ " + estimate(sats) : ""))}
         ${field("Price", quote(row, true) + " sat / QBQ")}
         ${kind === "Fill" ? field("Settled", utc(row.at)) : [
           field("Created", utc(row.created)), field("Updated", utc(row.updated)), field("Expiry", utc(row.expires))]}
@@ -374,6 +461,7 @@ async function copyEntry(link) {
 $("copy-market-id").addEventListener("click", () => copyEntry(false));
 $("market-link").addEventListener("click", () => copyEntry(true));
 function followLink() {
+  if (location.hash === "#quick") showMode(false);
   if (location.hash === "#recovery") $("recovery").open = true;
   showDetails();
 }
@@ -393,7 +481,8 @@ function unavailable(reason) {
     : reason === "invalid" ? "The response could not be verified as a current QBQ/BTC mainnet feed. Check your device clock."
     : "The market service did not respond. No prices or listings can be confirmed. Retrying while this page is visible.");
   set("market-time", "Retrying every 15 seconds");
-  for (const id of ["price", "bid", "ask", "spread", "volume", "fills"]) set("m-" + id, "—");
+  for (const id of ["price", "bid", "ask", "spread", "volume", "fills", "sell", "buy", "fx", "sell-rate", "buy-rate", "fx-time"]) set("m-" + id, "—");
+  $("m-fx").title = "";
   set("m-confidence", "sat / QBQ");
   set("m-quantity", "Settled fills");
   for (const name of ["requests", "book"]) set(name + "-count", "");
@@ -403,6 +492,7 @@ function unavailable(reason) {
   chart.update([],[],0);
   changeAt = Infinity;
   records.clear();
+  updateDraft();
   previewSwap();
   showDetails();
 }
@@ -427,6 +517,17 @@ function render() {
   chart.update(requests, fills, at);
   records = new Map([...requests, ...activity, ...book, ...fills].map(r => [r.id, r]));
   const { price } = snapshot;
+  const spot = fx(), ranked = [...requests].sort(compare);
+  if (spot) changeAt = Math.min(changeAt, spot.at + 120);
+  set("m-fx", spot ? estimate(100000000n) : "—");
+  set("m-fx-time", spot ? spot.sources.length + " sources · " + utc(spot.at).slice(11) : "Awaiting fresh rates");
+  $("m-fx").title = spot ? "Estimate via the market relay · " + spot.sources.join(" · ") : "Two current sources required";
+  for (const side of ["buy","sell"]) {
+    const r = ranked.find(order => order.side === side);
+    set("m-"+side, !r ? "—" : spot ? estimate(r.sats,r.amount) : quote(r));
+    set("m-"+side+"-rate", !r ? "No open requests" : (spot ? quote(r) + " " : "") + "sat / QBQ");
+  }
+  updateDraft();
   set("market-time", "Updated " + utc(snapshot.time).slice(11));
   set("m-price", price ? price.satsPerQbq.toLocaleString("en-US", { maximumSignificantDigits: 12 }) : "No price yet");
   set("m-confidence", price ? "sat / QBQ · " + price.confidence + "/100 confidence" : "Insufficient evidence");

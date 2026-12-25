@@ -28,6 +28,7 @@ class Relay:
                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.posts, self.errors = [], []
         self.lose, self.corrupt, self.stale = True, False, False
+        self.fx_age = 0
 
     def api(self, path="market", payload=None):
         assert re.fullmatch(r"market(?:/[0-9a-f]{64})?", path)
@@ -67,6 +68,9 @@ class Relay:
             if self.corrupt and path.startswith("market/"):
                 ml = obj["publish"]["ml"]
                 obj["publish"]["ml"] = ("a" if ml[0] != "a" else "b") + ml[1:]
+            if path == "market":
+                obj["fx"] = {"version": 1, "pair": "BTC/USD", "at": int(time.time()) - self.fx_age,
+                             "cents": 8_000_000, "sources": ["kraken", "bitstamp"]}
             if self.stale and path == "market":
                 obj["time"] -= 150
             return route.fulfill(json=obj)
@@ -168,6 +172,20 @@ def exercise(browser, work, relay):
     expect(b.locator("#quickSummary")).to_contain_text("Exact match")
     expect(b.locator("#quickFrom")).to_have_text("You receive")
     expect(b.locator("#quickOther")).to_have_text("0.0001 BTC")
+    expect(b.locator("#marketFx")).to_contain_text("$80,000.00")
+    expect(b.locator("#quickSummary")).to_contain_text("≈ $8.00")
+    expect(b.locator("#marketRequests")).to_contain_text("$8.00 total")
+    # A stale reference must disappear without changing the BTC terms.
+    relay.fx_age = 121
+    b.click("#marketRefresh")
+    expect(b.locator("#marketFx")).to_be_hidden()
+    expect(b.locator("#quickSummary")).not_to_contain_text("$")
+    expect(b.locator("#marketRequests")).not_to_contain_text("$")
+    expect(b.locator("#quickOther")).to_have_text("0.0001 BTC")
+    expect(b.locator("#marketStatus")).to_contain_text("Live")
+    relay.fx_age = 0
+    b.click("#marketRefresh")
+    expect(b.locator("#marketFx")).to_be_visible()
     b.click("[data-unit=BTC]")
     expect(b.locator("#quickAmount")).to_have_value("")
     expect(b.locator("#quickAvailable")).to_have_text("0.0001 BTC")
@@ -178,6 +196,7 @@ def exercise(browser, work, relay):
     assert len(relay.posts) == 2 and fits(b)
     b.get_by_text("Review match", exact=True).click()
     expect(b.locator("#marketReview")).to_contain_text(row["maker"])
+    expect(b.locator("#marketDetailFx")).to_contain_text("$8.00 total")
     relay.corrupt = True
     sign(b, second)
     assert len(relay.posts) == 2
