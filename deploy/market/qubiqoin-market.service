@@ -1,6 +1,7 @@
 [Unit]
 Description=QUBIQOIN public market request relay
-After=network.target
+Wants=qubiqoin-market-fx.service
+After=network.target qubiqoin-market-fx.service
 
 [Service]
 Type=simple
@@ -8,7 +9,9 @@ ExecStart=/usr/local/bin/qubiqoin-market
 DynamicUser=yes
 StateDirectory=qubiqoin-market
 Environment=QBQ_MARKET_DATA=/var/lib/qubiqoin-market
-Environment=QBQ_MARKET_FX=/run/qubiqoin-market-fx/quote.json
+# Mount only public observations, never the parent of a private runtime directory.
+BindReadOnlyPaths=-/run/qubiqoin-market-fx:/run/qcoin-public-fx
+Environment=QBQ_MARKET_FX=/run/qcoin-public-fx/quote.json
 Restart=on-failure
 RestartSec=5
 UMask=0077

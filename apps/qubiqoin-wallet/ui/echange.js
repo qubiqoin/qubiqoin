@@ -324,7 +324,7 @@ export function buildEchange(c,openReview){
       pub.root.replaceChildren();btcPanel.replaceChildren();previous=null;
       if(owner){
         if(!s.app.devnet){
-          market=marketPanel(c,owner,()=>!echange.root.hidden||!quickswap.root.hidden||!btcView.root.hidden,fx=>{account?.setFx(fx);announceBitcoin();});
+          market=marketPanel(c,owner,()=>!echange.root.hidden||!quickswap.root.hidden||!btcView.root.hidden,fx=>account?.setFx(fx));
           quickswap.root.replaceChildren(market.full);
         }
         publishing();renderBitcoin();

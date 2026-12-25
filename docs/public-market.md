@@ -1,17 +1,26 @@
 # QBQ / BTC · Public requests and Quick Swap
 
-[Open Exchange](https://qubiqoin.com/exchange/) · [Quick Swap](https://qubiqoin.com/exchange/#quick) · [Read the feed](https://api.qubiqoin.com/v1/market) · [V3 tests and remaining risks](swap-v3.md)
+[Open Exchanger](https://qubiqoin.com/exchange/) · [Quick Swap](https://qubiqoin.com/exchange/#quick) · [Read the feed](https://api.qubiqoin.com/v1/market) · [V3 tests and remaining risks](swap-v3.md)
 
-Anyone can compare public requests. Windows and Chrome 1.2.9 can publish, match or cancel them. Only the wallet holder can sign for their market ID. The relay is a centralized communication service. It holds no deposits and can be unavailable or hide messages.
+Anyone can compare public requests. The Windows and Chrome wallets can publish, match or cancel them. Only the wallet holder can sign for their market ID. The relay is a centralized communication service. It holds no deposits and can be unavailable or hide messages.
 
 > [!WARNING]
 > **Mainnet atomic settlement is unavailable.** A request records interest. A match reserves neither asset. Neither operation proves a balance or creates a contract. Never pay someone directly on the strength of a request, screenshot or chat message.
 
-You pay no network fee to publish, match or cancel a public request. The signature authorizes a message to the market relay. It neither spends QBQ nor broadcasts a Bitcoin transaction. The [QBQ payment rates](q-express.md) in version 1.2.9 apply when sending coins. They leave settlement and the terms of existing contracts unchanged.
+You pay no network fee to publish, match or cancel a public request. The signature authorizes a message to the market relay. It neither spends QBQ nor broadcasts a Bitcoin transaction. The [QBQ payment rates](q-express.md) apply when sending coins. They leave settlement and the terms of existing contracts unchanged.
 
-## Read a dollar price on Windows
+## Publish from Windows
 
-Choose **Enable USD** in Exchange, or select **USD** in Quick Swap. This setting lasts until you turn it off, switch wallets or lock. If the BTC/USD quote goes stale, switch to BTC or QBQ. Changing currency clears the input to prevent reinterpreting a dollar amount as bitcoin.
+1. In **Exchanger → Trade**, choose **Buy QBQ** or **Sell QBQ** and enter both totals. The Bitcoin amount is for the whole request.
+2. To copy a current rate once, choose **Use best ask** when buying or **Use best bid** when selling. The wallet excludes your own requests. Entering a QBQ quantity first scales the total down to a whole satoshi when buying or up when selling. Leaving the quantity empty copies both totals. A market update never reprices your draft.
+3. Select a lifetime of 1, 6, 12 or 24 hours. Choose **Review request**. Check the side, both totals and expiry, then confirm with the wallet password. **Sign and submit** publishes a signed public message.
+4. To respond to an open request, use its **Buy** or **Sell** action in the order book. The wallet checks the original terms before showing the match review. Check the amounts before signing. **Activity** also provides details, proof verification and cancellation.
+
+The [public page](https://qubiqoin.com/exchange/) accepts the same **Trade** inputs. Choose **Copy draft for wallet** and paste the plain text into **Request ID, link or draft** in the Windows order book. Choose **Find** to import it on Windows 1.3.2 or newer. The page has no wallet identity and may include your own requests. Review every field again, especially if another program may have changed the clipboard. Importing a draft neither signs it nor submits it.
+
+## Read a dollar price
+
+The market feed includes an automatic BTC/USD estimate when enough sources agree. Hover over the Bitcoin price for the source names. **Quick Swap** accepts dollar amounts when that estimate is current. An expired quote hides dollar conversions and clears the dollar input so it cannot be read as BTC.
 
 | Display | What it means |
 | --- | --- |
@@ -21,14 +30,16 @@ Choose **Enable USD** in Exchange, or select **USD** in Quick Swap. This setting
 | Total BTC | The entire Bitcoin amount in that signed request |
 | QBQ / BTC | A verified reference that stays blank without sufficient settled trades |
 
-The wallet checks recent [Bitstamp](https://www.bitstamp.net/api/), [Kraken](https://docs.kraken.com/api-reference/market-data/get-recent-trades) and [Gemini](https://developer.gemini.com/trading/rest-api/market-data/list-trades) public prices directly. Providers see your IP address. No wallet address, ID or amount is sent. At least two distinct fresh sources must agree within 2%. A source timestamp must be less than 120 seconds old. Ambiguous pairs are discarded.
+The [market relay](../deploy/market/README.md) uses an isolated collector to check [Bitstamp](https://www.bitstamp.net/api/), [Kraken](https://docs.kraken.com/api-reference/market-data/get-recent-trades) and [Gemini](https://developer.gemini.com/trading/rest-api/market-data/list-trades) every 30 seconds. The relay receives your IP address when you read the market. The price sources see the collector’s IP. The wallet sends them no address, ID, balance or amount. At least two distinct sources must agree within 2%. Every contributing timestamp must be less than 120 seconds old. Ambiguous pairs are discarded.
+
+Checking your own Bitcoin balance is separate. **Enable live balance** saves consent for the selected wallet to share its public Bitcoin address and IP with Blockstream, then checks automatically while the relevant view is open. **Stop live balance** stops those checks.
 
 For example, a request for 5 QBQ against 0.0001 BTC at an illustrative BTC/USD price of $60,000 would show $6 total and $1.20 per QBQ. The signed amount remains 10,000 satoshis. Dollar budgets round down to whole satoshis. Prices may change between selection and review. Recheck the actual BTC and QBQ amounts before signing.
 
 ## Find an amount
 
 1. Choose **Buy QBQ** to compare sell requests, or **Sell QBQ** to compare buy requests.
-2. Enter an amount in QBQ or BTC. For example, buying with a BTC amount sets a spending limit. Buying with a QBQ amount sets a target quantity. The calculation stays on the device.
+2. Enter an amount in QBQ, BTC or, when available, USD. For example, buying with a BTC amount sets a spending limit. Buying with a QBQ amount sets a target quantity. The calculation stays on the device.
 3. Check both totals. **Open interest** is the sum of eligible requests. **Funded** measures eligible contract liquidity. In this release that value is zero on the public market, even when requests are present. An unavailable feed does not establish zero liquidity.
 4. Compare each component price and expiry. The wallets exclude their own ID, previously matched requests and expired or cancelled entries. The public page has no wallet identity and can include your requests.
 5. Select a component to see its full terms. Each match is independent. One participant may withdraw before another request is matched. After any change, read the board again.
@@ -70,7 +81,7 @@ flowchart LR
 
 ## Verification and privacy
 
-In Windows, open a request and choose **Verify signatures**, or use **Console** and run `verifyrequest` followed by the 64-character request ID. Use `getmarketinfo` for the current public feed. The client checks the publication ID, both signature schemes, participant roles, totals and expiry. A valid proof cannot establish that the relay returned every later event.
+In Windows, open a request in **Activity** and choose **Verify signatures**, or use **Console** and run `verifyrequest` followed by the 64-character request ID. Use `getmarketinfo` for the current public feed. The client checks the publication ID, both signature schemes, participant roles, totals and expiry. A valid proof cannot establish that the relay returned every later event.
 
 | Read-only endpoint | Information |
 | --- | --- |

@@ -140,7 +140,8 @@ def run():
             console.press("Enter")
             expect(log.locator("pre")).to_have_count(count + 1)
             expect(log.locator("pre").last).to_contain_text("Input discarded")
-            assert invalid not in log.text_content()
+            # A sibling timestamp can complete a prefix (e.g. '5' and '13:00').
+            assert all(invalid not in entry for entry in log.locator("summary code,pre").all_text_contents())
             expect(console).to_have_value("")
         console.press("ArrowUp")
         expect(console).to_have_value("toqubits 1.25")

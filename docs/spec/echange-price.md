@@ -6,6 +6,31 @@ swap. A user reviews the actual amounts of the chosen offer. The public
 mainnet board has no settlements and no verified price. Requests, matches
 and Quick Swap combinations provide no evidence for this calculation.
 
+## Displaying Bitcoin in dollars
+
+The optional BTC/USD estimate is independent of the QBQ reference price.
+A separate collector reads spot observations from Bitstamp, Gemini and Kraken
+about every 30 seconds. The relay accepts only distinct sources and positive
+integer prices in cents. Each timestamp must be no later than the relay clock
+and less than 120 seconds old.
+
+For a pair, the higher price must be at most 1.02 times the lower. Use their
+mean, rounded half up to a cent. For three prices, discard an outlier more
+than 2% away from the median using that same ratio test. Use the median only
+if the entire remaining triple meets the ratio test. Otherwise use an
+agreeing pair if one outlier was discarded. An ambiguous triple or a lone
+source yields no estimate. The oldest contributing timestamp determines
+expiry. A cached quote cannot gain time when served again.
+
+The optional `fx` field of `GET /v1/market` carries `version` 1,
+`pair` BTC/USD, `cents` per BTC, `at` in Unix seconds and a list of `sources`.
+Clients check the timestamp again. The displayed total in dollars is
+`btc_sats × cents ÷ 10,000,000,000`. The per-QBQ display uses
+`btc_sats × cents ÷ (100 × qbq_qubits)`. An estimate never enters the
+signed terms. A request may show a dollar value even when there is no
+verified QBQ price. A misleading or unavailable relay can affect the
+display, so review both exact asset amounts independently.
+
 ## Evidence
 
 The caller of `referencePrice(trades, offers, nowSeconds)` must first verify

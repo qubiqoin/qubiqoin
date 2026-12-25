@@ -34,8 +34,12 @@ Only the collector needs DNS and outbound HTTPS to www.bitstamp.net, api.kraken.
 and api.gemini.com. It follows no redirects. Check its logs with
 `journalctl -u qubiqoin-market-fx.service`. The public observations in
 `/run/qubiqoin-market-fx/quote.json` are replaced atomically. Do not serve this file
-or expose a separate port. A host with custom units can instead set
-`QBQ_MARKET_FX=/run/qubiqoin-market-fx/quote.json` on the relay.
+or expose a separate port. The supplied relay unit sets up
+a read-only mount of the collector's runtime directory at `/run/qcoin-public-fx`
+and `QBQ_MARKET_FX=/run/qcoin-public-fx/quote.json` on the relay. The collector
+starts first to provision the mount on boot. This keeps the parent of its
+private runtime directory inaccessible to the relay. Check the `fx` field of
+`/v1/market` after at least two refreshes.
 
 ## Feed contract and fallback
 
@@ -49,5 +53,5 @@ contributing observation must be less than 120 seconds old. The oldest timestamp
 determines expiry and is never renewed by repeating a cached value.
 
 Check that `settlement` stays false and requests remain readable even when `fx` is missing.
-To disable conversion, stop and disable the timer, remove the relay's `QBQ_MARKET_FX`
-setting and reload and restart the relay. Existing requests need no migration.
+To disable conversion, stop and disable the timer and remove the collector dependency, its read-only mount
+and `QBQ_MARKET_FX` from the relay unit. Reload systemd and restart the relay. Existing requests need no migration.
