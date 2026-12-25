@@ -15,6 +15,7 @@ const RETAIN: u64 = 86_400;
 const MAX_RECORDS: usize = 1_024;
 const MAX_ACTIVE: usize = 8;
 const MAX_PER_DAY: usize = 32;
+const MAX_RETAINED_PER_MAKER: usize = 64;
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
@@ -239,11 +240,20 @@ impl Book {
             self.records.retain(|i, e| {
                 e.keep(t) || fs::remove_file(self.root.join(format!("{i}.json"))).is_err()
             });
+            // A maker could otherwise cycle through cancelled month-long
+            // publications and consume almost the entire journal by itself.
+            let publications = self
+                .records
+                .values()
+                .filter(|e| e.maker == who && e.keep(t));
+            if publications.clone().count() >= MAX_RETAINED_PER_MAKER {
+                return Err(
+                    "64 retained publications. A slot opens 24 hours after the original expiry.",
+                );
+            }
             if self.records.len() >= MAX_RECORDS
-                || self
-                    .records
-                    .values()
-                    .filter(|e| e.maker == who && t.saturating_sub(e.record.published) < 86_400)
+                || publications
+                    .filter(|e| t.saturating_sub(e.record.published) < 86_400)
                     .count()
                     >= MAX_PER_DAY
             {
@@ -283,6 +293,90 @@ mod tests {
         RecoveryPhrase,
         market::{Action, sign},
     };
+    #[test]
+    fn retained_limit_is_maker_scoped_and_does_not_block_cancellation() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = 1_800_000_000;
+        let mut book = Book::load(dir.path(), t).unwrap();
+        let seller = RecoveryPhrase::generate().unwrap();
+        let action = Action {
+            kind: "publish".into(),
+            id: String::new(),
+            side: "buy".into(),
+            qbq_qubits: 200_000_000,
+            btc_sats: 5000,
+            created: t,
+            expires: t + 30 * 86_400,
+            nonce: "de".repeat(16),
+        };
+        let publish = sign(&seller, action.clone()).unwrap();
+        let maker = publish.verify().unwrap();
+        // Seed prior cancelled entries directly to avoid signing 63 pairs.
+        // None count against the active or rolling 24-hour limits.
+        let mut old = Entry::read(Record {
+            published: t,
+            matched: None,
+            cancelled: None,
+            proof: Proof {
+                publish: publish.clone(),
+                matching: None,
+                cancel: None,
+            },
+        })
+        .unwrap();
+        old.record.published = t - 2 * 86_400;
+        old.record.cancelled = Some(t - 86_400);
+        for i in 1..MAX_RETAINED_PER_MAKER {
+            book.records.insert(format!("{i:064x}"), old.clone());
+        }
+        let id = publish.id();
+        book.accept(publish.clone(), maker.clone(), t).unwrap();
+        // Repeated delivery of the last publication is idempotent.
+        book.accept(publish, maker.clone(), t).unwrap();
+        let cancel = sign(
+            &seller,
+            Action {
+                kind: "cancel".into(),
+                id: id.clone(),
+                created: t + 1,
+                ..action.clone()
+            },
+        )
+        .unwrap();
+        book.accept(cancel, maker.clone(), t + 1).unwrap();
+        assert!(book.proof(&id, t + 2).unwrap().cancel.is_some());
+        let next = sign(
+            &seller,
+            Action {
+                nonce: "ea".repeat(16),
+                ..action.clone()
+            },
+        )
+        .unwrap();
+        assert!(
+            book.accept(next.clone(), maker.clone(), t + 2)
+                .unwrap_err()
+                .contains("retained")
+        );
+        let other = sign(&RecoveryPhrase::generate().unwrap(), action).unwrap();
+        let owner = other.verify().unwrap();
+        book.accept(other, owner, t + 2).unwrap();
+        assert_eq!(book.records.len(), MAX_RETAINED_PER_MAKER + 1);
+        // The original expiry, plus retention, frees a slot.
+        let key = format!("{:064x}", 1);
+        book.records
+            .get_mut(&key)
+            .unwrap()
+            .record
+            .proof
+            .publish
+            .action
+            .expires = t + 3 - RETAIN;
+        fs::write(dir.path().join(format!("{key}.json")), b"").unwrap();
+        book.accept(next, maker, t + 3).unwrap();
+        assert!(!book.records.contains_key(&key));
+    }
+
     #[test]
     fn month_terms_survive_restart_and_expire_without_extending_proof_retention() {
         const DAY: u64 = 86_400;
