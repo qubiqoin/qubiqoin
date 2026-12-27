@@ -665,18 +665,7 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
 .qx-desk>* { min-width:0 }
 .qx-desk .card { border-radius:16px; padding:16px; background:var(--bg-card); gap:12px }
 .qx-desk .card h3 { font-size:17px; line-height:1.3; letter-spacing:-.025em; display:flex; gap:8px; align-items:center }
-.qx-ladder h3,.qx-records h3 { justify-content:space-between }
-.qx-ladder h3 small { font:500 12px var(--font-sans); color:var(--text-secondary); letter-spacing:0 }
-.qx-book .public-search input,.qx-book .public-search .btn { font-size:12px; min-height:34px; padding:7px 9px; border-radius:9px }
-.qx-book>.qx-ask,.qx-book>.qx-bid { font-size:13px; border-top:1px solid var(--line); padding-top:13px }
-.qx-book .public-rows { gap:2px; max-height:242px; overflow-y:auto; scrollbar-width:thin; align-content:start }
-.qx-book .public-line { grid-template-columns:1.08fr .76fr 1.16fr; gap:3px 6px; padding:7px 6px; border-radius:8px; font-size:12px; background:none; border-color:transparent }
-.qx-book button.public-line { background:var(--bg-inset); text-align:right }
-.qx-book button.public-line:hover,.qx-book button.public-line:focus-visible { border-color:var(--accent-line); background:var(--accent-soft) }
-.qx-book .public-legend { padding-block:0 6px; color:var(--text-secondary) }
-.qx-book .public-id,.qx-book .public-line small.qx-open { display:none }
-.qx-book .public-line small { gap:3px; grid-template-columns:1.1fr .65fr 1.25fr; font-size:11px }
-.qx-book .public-blank { min-height:55px; padding:8px 0; font-size:12px }
+.qx-records h3 { justify-content:space-between }
 .qx-ticket>.public-card { align-items:stretch }
 .qx-ticket .grid-2 { grid-template-columns:minmax(0,1fr) }
 .qx-ticket .public-value,.qx-ticket .public-output { border-radius:12px; padding-inline:12px }
@@ -725,15 +714,10 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
 .qx-ticket .qx-post .field label { font-size:12px }
 .qx-post .field:has(select) { display:flex; align-items:center; justify-content:space-between }
 .qx-post .field select { width:auto; padding-right:30px }
-.qx-book .public-line small.qx-open { display:grid; align-items:center }
-.qx-book small.qx-open span:nth-child(2) { padding:2px 4px; border-radius:5px; font-weight:650; background:var(--accent-soft); color:var(--qx-sell); text-align:center }
-.qx-book .sell small.qx-open span:nth-child(2) { color:var(--qx-buy); background:color-mix(in srgb,var(--qx-buy) 11%,transparent) }
 .qx-identities summary { cursor:pointer; font-size:13px; color:var(--text-secondary) }
 .qx-identities[open]>* { margin-bottom:8px }
 @container qxBoard (min-width:952px) {
   .qx-desk { align-items:stretch }
-  .qx-ladder .qx-book { height:100%; align-content:start; grid-template-rows:auto auto auto minmax(0,1fr) auto minmax(0,1fr) }
-  .qx-ladder .qx-book .public-rows { max-height:clamp(130px,18vh,226px) }
   .qx-desk .qx-canvas { height:clamp(170px,22vh,300px) }
 }
 
@@ -744,7 +728,6 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
   .public-market .exchange-accounts .btc-inline-content { flex:1 1 244px }
   .public-market .exchange-accounts .btc-inline-actions .btn { padding:6px 10px; min-height:31px; font-size:12px }
   .public-market .public-tape { padding-block:8px }
-  .qx-desk .qx-book .public-line { grid-template-columns:minmax(0,1.2fr) minmax(0,.7fr) minmax(0,1.1fr) }
 }
 @media (min-width:1210px) and (max-height:940px) {
   .public-market.stack,.public-market .qx-board.stack { gap:7px }
@@ -757,8 +740,6 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
   .qx-desk .qx-ticket .qx-post .field { gap:3px }
   .qx-desk .qx-ticket .qx-post input,.qx-desk .qx-ticket .qx-post select { min-height:33px; height:33px; padding-block:5px }
   .qx-desk .qx-ticket .qx-post .btn-primary { min-height:35px; padding-block:6px }
-  .qx-desk .qx-book .public-line { padding-block:5px }
-  .qx-desk .qx-book .public-rows { max-height:clamp(116px,15.5vh,151px) }
   .qx-desk .qx-record { padding-block:6px }
 }
 
@@ -773,23 +754,235 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
 .qx-chart .qx-weight::-moz-progress-bar { background:var(--qx-buy) }
 .qx-chart .qx-info { font-variant-numeric:tabular-nums }
 .qx-until { color:var(--text-secondary); display:block; font-size:12px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
-.qx-desk .qx-book h3 { gap:4px; flex-wrap:wrap }
-.qx-book .qx-filters.seg { flex-shrink:0; width:auto; padding:3px; border-radius:10px }
-.qx-book .qx-filters.seg button { min-height:26px; height:auto; font-size:12px; font-weight:600; padding:5px 7px }
-.qx-book .qx-filters.seg button[aria-pressed=true]:nth-child(2) { color:var(--qx-buy); background:color-mix(in srgb,var(--qx-buy) 12%,transparent) }
-.qx-desk .qx-book>.qx-bid,.qx-desk .qx-book>.qx-ask { display:flex; justify-content:space-between; flex-wrap:wrap; align-items:baseline; gap:3px 6px }
-.qx-desk .qx-book>.qx-bid span,.qx-desk .qx-book>.qx-ask span { color:var(--text-secondary); font:500 12px/1.4 var(--font-sans) }
-.qx-desk .qx-book .public-line small { grid-template-columns:1fr minmax(62px,.8fr) 1.2fr }
-.qx-desk .qx-book.qx-filtered { grid-template-rows:auto auto auto minmax(0,1fr) }
-.qx-desk .qx-book.qx-filtered .public-rows { max-height:clamp(240px,46vh,500px) }
 .qx-ticket .qx-until { margin-top:-4px }
 .qx-ticket .qx-post select { min-width:114px }
 
-.qx-size-bar { display:grid; gap:6px; font-size:12px; font-variant-numeric:tabular-nums }
-.qx-size-bar>div { display:grid; grid-template-columns:repeat(3,1fr); gap:5px }
 .qx-check { display:flex; align-items:center; gap:7px; font-size:12px; cursor:pointer }
 .qx-check input[type=checkbox] { width:15px; height:15px; min-height:0; margin:0; flex:none; accent-color:#e73346 }
-.qx-desk .qx-book .public-line .qx-presence { display:block; font-size:11px; margin:2px 0; opacity:.82 }
-.qx-desk .qx-book .qx-presence.online { color:var(--green,#1ba37e) }
-.qx-presence::before { content:"●"; margin-right:5px }
-.qx-book .public-line span, .qx-ticket-rate { overflow-wrap:anywhere }
+.qx-ticket-rate { overflow-wrap:anywhere }
+
+/* Desktop order book. Each side uses its own content height and scrolls
+   independently once there are enough levels to fill the visible list. */
+.qx-desk .qx-ladder {
+  align-self:start;
+  container:orderRail / inline-size;
+}
+.qx-desk .qx-book {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-auto-rows:max-content;
+  gap:0;
+  padding:15px;
+  font-variant-numeric:tabular-nums;
+}
+.qx-desk .qx-book h3 {
+  flex-wrap:wrap;
+  justify-content:space-between;
+  margin:0 0 12px;
+}
+.qx-book h3 .qx-check {
+  color:var(--text-secondary);
+  font:500 12px/1.4 var(--font-sans);
+  letter-spacing:0;
+  text-transform:none;
+}
+.qx-book .qx-check:has(:checked) { color:var(--text-primary) }
+.qx-book .qx-filters.seg {
+  width:100%;
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  padding:3px;
+  gap:3px;
+  border-radius:10px;
+}
+.qx-book .qx-filters.seg button {
+  min-width:0;
+  min-height:29px;
+  padding:5px 8px;
+  justify-content:center;
+  font:600 13px/1.25 var(--font-sans);
+}
+.qx-book .qx-filters button[aria-pressed=true]:nth-child(2) {
+  color:var(--qx-buy);
+  background:color-mix(in srgb,var(--qx-buy) 12%,transparent);
+}
+.qx-book .public-search { margin:10px 0 2px; gap:7px }
+.qx-book .public-search :is(input,.btn) {
+  font-size:13px;
+  min-height:35px;
+  padding:7px 10px;
+  border-radius:9px;
+}
+.qx-book > :is(.qx-ask,.qx-bid) {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:3px 8px;
+  margin-top:14px;
+  border-top:1px solid var(--line);
+  padding:13px 0 7px;
+  font-size:14px;
+  line-height:1.3;
+}
+.qx-book > :is(.qx-ask,.qx-bid) span {
+  color:var(--text-secondary);
+  font-size:12px;
+  font-weight:550;
+}
+.qx-book .public-rows {
+  grid-template-columns:minmax(0,1fr);
+  align-content:start;
+  gap:4px;
+  overflow-y:auto;
+  scrollbar-width:thin;
+  scrollbar-color:var(--line-mid) transparent;
+  scroll-padding-block-start:28px;
+}
+.qx-book .public-rows:has(> button.public-line:nth-of-type(4)) {
+  max-height:clamp(210px,23vh,300px);
+}
+.qx-book.qx-filtered .public-rows:has(> button.public-line:nth-of-type(4)) {
+  max-height:clamp(345px,49vh,600px);
+}
+.qx-book .public-blank {
+  min-height:60px;
+  border-radius:9px;
+  background:var(--bg-inset);
+  color:var(--text-secondary);
+}
+.qx-book .public-blank p { margin:0; font-size:13px }
+.qx-book .public-line {
+  grid-template-columns:minmax(0,1.16fr) minmax(0,.83fr) minmax(0,1.11fr);
+  gap:3px 6px;
+  padding:8px 9px;
+  font-size:13px;
+  line-height:1.3;
+  font-weight:600;
+}
+.qx-book .public-legend {
+  position:sticky;
+  top:0;
+  z-index:1;
+  background:var(--bg-card);
+  padding-block:2px 5px;
+  color:var(--text-secondary);
+  font-weight:500;
+  font-size:12px;
+}
+.qx-book .public-line.sell { --side:var(--qx-sell); --action:var(--qx-buy) }
+.qx-book .public-line.buy { --side:var(--qx-buy); --action:var(--qx-sell) }
+.qx-book button.public-line {
+  --depth:color-mix(in srgb,var(--side) 9%,transparent);
+  border:0;
+  border-radius:9px;
+  background:
+    linear-gradient(to left,var(--depth) var(--level,0%),transparent var(--level,0%)),
+    var(--bg-inset);
+}
+.qx-book button.public-line:is(:hover,:focus-visible) {
+  --depth:color-mix(in srgb,var(--side) 15%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--side) 45%,transparent);
+  outline-offset:-2px;
+}
+.qx-book .public-line b { font-weight:700 }
+.qx-book .public-line .public-id { display:none }
+.qx-book .public-line small:first-of-type {
+  display:contents;
+  font-size:12px;
+  font-variant-numeric:tabular-nums;
+  color:var(--text-secondary);
+}
+.qx-book .public-line small:first-of-type span:empty { display:none }
+.qx-book .public-line small:first-of-type span:first-child { grid-area:2 / 1 / 3 / 3 }
+.qx-book .public-line small:first-of-type span:last-child { grid-area:2 / 3 / 3 / 4 }
+.qx-book .public-line small:first-of-type span:nth-child(2) {
+  grid-area:3 / 3 / 4 / 4;
+  justify-self:end;
+  font-weight:600;
+}
+.qx-book .public-line .qx-open span:nth-child(2) {
+  color:var(--action);
+  background:color-mix(in srgb,var(--action) 12%,var(--bg-card));
+  padding:2px 7px;
+  border-radius:6px;
+  white-space:nowrap;
+}
+.public-market .public-line small.qx-presence {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-size:12px;
+  line-height:1.35;
+  font-weight:500;
+}
+.public-market .public-line .qx-presence.online { color:var(--qx-buy) }
+.public-market .public-line .qx-presence::before {
+  content:"";
+  flex:none;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:currentColor;
+}
+.qx-book .public-line .qx-presence { grid-area:3 / 1 / 4 / 3 }
+/* Without FX the precise BTC ratio moves onto the first line. Let the
+   currency unit wrap before breaking the number itself. */
+.qx-book .public-rows:has(small:first-of-type > span:first-child:empty) .public-line {
+  grid-template-columns:minmax(0,1.53fr) minmax(0,.58fr) minmax(0,.99fr);
+}
+.qx-book .public-line:has(small:first-of-type > span:first-child:empty) b {
+  letter-spacing:-.015em;
+}
+@container orderRail (max-width:319px) {
+  .qx-desk .qx-book { padding:11px }
+  .qx-book .public-line { font-size:12px; padding-inline:6px; column-gap:4px }
+  .qx-book .public-line small:first-of-type { font-size:11.5px }
+  .qx-book .public-search :is(input,.btn) { font-size:12px; padding-inline:8px }
+  .qx-book .public-line .qx-open span:nth-child(2) { padding-inline:4px }
+}
+
+/* Trade and Quick Swap use the same amount and allocation controls. */
+.qx-desk .qx-ticket { align-self:start; min-width:0 }
+.qt-balance,.qt-cap,.qt-entry,.qt-scale>div { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.qt-balance,.qt-cap,.qt-counter,.qt-scale { font-size:12px; color:var(--text-secondary); font-variant-numeric:tabular-nums }
+.qt-balance { font-weight:550; margin:2px 1px; overflow-wrap:anywhere }
+.qt-inputs { display:grid; min-width:0; gap:9px; grid-template-columns:minmax(0,1fr) }
+.qt-amount { padding:9px 12px; border-radius:13px; border:1px solid var(--line); background:var(--bg-inset); min-width:0; transition:background .18s, border-color .18s, box-shadow .18s }
+.qt-amount:focus-within { border-color:var(--accent-text); box-shadow:0 0 0 3px var(--accent-soft) }
+.qt-amount:has([aria-invalid=true]) { border-color:var(--status-error) }
+.qt-cap { min-height:23px; font-weight:600; margin-bottom:3px }
+.qt-cap label { cursor:text; color:var(--text-secondary); font-size:12px }
+.qt-cap strong { color:var(--text-primary); font-weight:650; padding-right:4px }
+.qt-cap .qt-units.seg { display:inline-flex; width:auto; gap:2px; padding:2px; border-radius:8px }
+.qt-cap .qt-units.seg button { font:650 11px/1 var(--font-sans); padding:5px 10px; min-height:22px; height:auto; border-radius:6px }
+.qt-cap .qt-units.seg button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent-text); border-color:var(--accent-line) }
+.qt-counter { display:block; margin-top:4px; overflow-wrap:anywhere }
+.qx-desk .qx-ticket .qx-post .qt-entry input { padding:0; margin:0; height:34px; min-height:34px; min-width:0; flex:1 1 0%; width:0; font:620 22px/1.15 var(--font-sans); font-variant-numeric:tabular-nums; letter-spacing:-.03em; background:none; border:0; box-shadow:none; outline:0 }
+.qt-max { flex:none; min-width:46px; height:29px; padding:0 9px; border:1px solid var(--accent-line); color:var(--accent-text); background:var(--accent-soft); border-radius:8px; font:650 12px var(--font-sans); cursor:pointer }
+.qt-scale { padding:0 2px }
+.qt-scale>div:first-child { position:relative; height:24px; gap:11px }
+.qt-scale>div:first-child::before,.qt-scale>div:first-child::after { content:""; pointer-events:none; position:absolute; left:0; right:60px; height:4px; border-radius:8px; background:var(--line-mid) }
+.qt-scale>div:first-child::after { background:var(--accent-text); transform-origin:left; transform:scaleX(var(--share,0)); transition:transform .18s ease-out }
+.qt-scale>div:first-child:has(input:active)::after { transition:none }
+.qt-scale output { width:49px; flex:none; text-align:right; color:var(--text-primary); font:650 12px var(--font-sans); font-variant-numeric:tabular-nums }
+.public-market .qt-scale input[type=range] { flex:1; min-width:0; margin:0; padding:0; min-height:24px; height:24px; width:100%; appearance:none; position:relative; z-index:1; background:none; cursor:pointer; border:none; box-shadow:none }
+.public-market .qt-scale input[type=range]::-webkit-slider-thumb { appearance:none; box-sizing:border-box; width:15px; height:15px; border-radius:50%; border:3px solid var(--accent-text); background:var(--bg-card); box-shadow:0 0 0 3px var(--accent-soft); transition:transform .15s }
+.public-market .qt-scale input[type=range]:enabled:active::-webkit-slider-thumb { transform:scale(1.24) }
+.public-market .qt-scale input[type=range]:focus-visible { outline:2px solid var(--accent-text); outline-offset:2px }
+.public-market .qt-max:disabled,.qt-scale button:disabled,.public-market .qt-scale input[type=range]:disabled { opacity:.48; cursor:default }
+.qt-scale .qt-steps { gap:4px; margin-top:3px }
+.qt-steps button { flex:1; cursor:pointer; padding:5px 0; border:1px solid transparent; background:var(--bg-inset); color:var(--text-secondary); border-radius:7px; font:600 11px/1.2 var(--font-sans); transition:color .18s, background .18s, transform .18s }
+.qt-steps button:enabled:hover,.qt-steps button[aria-pressed=true],.qt-max:enabled:hover { background:var(--accent-soft); border-color:var(--accent-line); color:var(--accent-text) }
+.qt-steps button:enabled:active,.qt-max:enabled:active { transform:scale(.95) }
+.public-value .qt-scale { margin-block:7px 13px }
+.public-market .swap-entry input { min-width:0; width:0; font-variant-numeric:tabular-nums }
+.qx-ticket .qt-amount .btn { margin-top:6px }
+.qx-ticket .qx-post .qx-check { padding-block:3px }
+@media(max-width:460px){ .qx-desk .qx-ticket .qx-post .qt-entry input { font-size:18px } .qt-amount { padding-inline:9px } }
+@media(prefers-reduced-motion:reduce){ .qt-amount,.qt-scale *,.qt-scale>div:first-child::after { transition:none } }
+
+/* Focus rings the whole input shell. Avoid a second ring around the text. */
+.qt-amount .qt-entry input:focus-visible { outline:none!important; box-shadow:none!important }
+.qt-amount:has(.qt-entry input:focus-visible) { outline:2px solid var(--accent-text); outline-offset:1px }
+.qt-amount .qt-entry input:focus-visible::placeholder { opacity:.7 }

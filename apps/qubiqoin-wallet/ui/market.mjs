@@ -2,7 +2,7 @@ import { REQUEST_HOURS, requestLifetime, marketSnapshot, action, allowed, book, 
 import { plan, atRequestRate, btc as coins, usd, unitUsd, readFx, usdLimit, usdBudget } from "./market-math.mjs";
 import { createMarketChart } from "./exchange-chart.js";
 
-import { bitcoinRate, shareOf, splitLots, availability } from "./order-tools.js";
+import { bitcoinRate, percentOf, bitcoinToUsd, usdToBitcoin, splitLots, availability } from "./order-tools.js";
 const rate = r => bitcoinRate(r.btc_sats,r.qbq_qubits);
 const stamp = t => new Date(t * 1000).toLocaleString();
 const brief = id => id.slice(0, 7) + "…" + id.slice(-6);
@@ -88,7 +88,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       }
       if(!alive())return;
       q.value=coins(qty); btc.value=coins(sats); ttl.value=draft[4]; lots.value=draft[5]||"1";
-      setSide(draft[1]); look.value=""; ticketMode="Trade"; show("Requests"); q.focus();
+      resetEntry();setSide(draft[1]); look.value=""; ticketMode="Trade"; show("Requests"); q.focus();
       c.toast("Draft loaded. Check the side, amounts and expiry before signing.");
       return;
     }
@@ -97,9 +97,74 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     details(row);
   }});
   const search=h("div",{class:"public-search"},look,find);
-  const q=input("0.00000000"), btc=input("0.00000000");
-  for(const node of [q,btc])node.inputMode="decimal";
+  // A range and presets share the same integer sizing path. A moving
+  // balance can update the meter but never changes a draft in the background.
+  function sizing(label,apply){
+    const range=h("input",{type:"range",min:0,max:100,step:1,value:0,"aria-label":label});
+    const readout=h("output",null,"0%");
+    const max=h("button",{type:"button",class:"qt-max",title:label+" · 100%",on:{click:()=>apply(100)}},"Max");
+    const steps=[10,30,50,75,100];
+    const presets=steps.map(p=>h("button",{type:"button",on:{click:()=>apply(p)}},p+"%"));
+    range.addEventListener("input",()=>apply(Number(range.value)));
+    const root=h("div",{class:"qt-scale"},h("div",null,range,readout),h("div",{class:"qt-steps"},presets));
+    function update(cap,value){
+      const enabled=!!percentOf(cap,100);
+      const percent=!enabled||!value?0:Math.min(100,Number((BigInt(value)*100n+BigInt(cap)/2n)/BigInt(cap)));
+      range.disabled=max.disabled=!enabled;
+      range.value=String(percent);
+      readout.textContent=enabled&&value>cap?">100%":percent+"%";
+      range.setAttribute("aria-valuetext",readout.textContent);
+      range.parentElement.style.setProperty("--share",String(percent/100));
+      presets.forEach((b,i)=>{
+        const n=steps[i];
+        b.disabled=!percentOf(cap,n);
+        b.setAttribute("aria-pressed",String(enabled&&value===percentOf(cap,n)));
+      });
+    }
+    return {root,max,update};
+  }
+  const q=input("0.00000000"), btc=input("0.00000000"), dollars=input("0.00");
+  for(const node of [q,btc,dollars])node.inputMode="decimal";
   let direction="buy", ticketMode=paired?"Quick Swap":"Trade";
+  let inDollars=false, conversion=null, sizeBasis=null;
+  // BTC is always the source of truth. Switching display units must keep all
+  // eight BTC decimals, including Max values worth fractional US cents.
+  const priceLabel=h("label",{for:"qt-btc"},"Total BTC");
+  const totalNote=h("small",{class:"qt-counter"});
+  const refreshDollars=button("Use current rate",{small:true,on:()=>convertEntry()});
+  const currencyKeys=["BTC","USD"].map(unit=>h("button",{type:"button",on:{click:()=>{
+    const want=unit==="USD";
+    if(want===inDollars || (want&&!quoteNow()))return;
+    inDollars=want;
+    syncUnits();recalc();
+    (want?dollars:btc).focus({preventScroll:true});
+  }}},unit));
+  function syncUnits(){
+    const fx=quoteNow();
+    if(inDollars&&!fx)inDollars=false;
+    btc.hidden=inDollars;
+    dollars.hidden=!inDollars;
+    priceLabel.htmlFor=inDollars?"qt-usd":"qt-btc";
+    priceLabel.textContent=inDollars?"Total USD":"Total BTC";
+    const n=parseUnits(btc.value,1);
+    dollars.value=n&&fx?bitcoinToUsd(n,fx.cents):"";
+    conversion=inDollars&&n?{fx,typed:false}:null;
+    currencyKeys.forEach((b,i)=>b.setAttribute("aria-pressed",String((i===1)===inDollars)));
+  }
+  function convertEntry(){
+    const x=quoteNow();
+    if(!x)return recalc();
+    const n=usdToBitcoin(dollars.value,x.cents);
+    btc.value=n?coins(n):"";
+    conversion=n?{fx:x,typed:true}:null;
+    sizeBasis=null;recalc();
+  }
+  function resetEntry(){
+    inDollars=false;sizeBasis=null;syncUnits();
+  }
+  function staleEntry(){
+    return inDollars && (!quoteNow() || (conversion?.typed && !readFx(conversion.fx)));
+  }
   const sides=["buy","sell"].map(dir=>h("button",{type:"button",on:{click:()=>setSide(dir)}},dir==="buy"?"Buy QBQ":"Sell QBQ"));
   const duration=n=>n<=24?n+" hour"+(n===1?"":"s"):n/24+" days";
   const ttl=h("select",null,REQUEST_HOURS.map(n=>h("option",{value:n},duration(n))));
@@ -110,11 +175,20 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     if(!row)return;
     const quantity=parseUnits(q.value,100000);
     if(!quantity && q.value.trim())throw new Error("Check the QBQ amount first.");
+    const budget=parseUnits(btc.value,2000);
+    if(!quantity&&budget){
+      const numerator=BigInt(budget)*BigInt(row.qbq_qubits);
+      const d=BigInt(row.btc_sats);
+      const value=(numerator+(direction==="buy"?d-1n:0n))/d;
+      if(value<100000n||value>2100000000000000n)throw new Error("This rate gives a quantity outside the allowed QBQ range.");
+      q.value=coins(Number(value));sizeBasis=row;recalc();
+      return;
+    }
     const sats=atRequestRate(direction,quantity||row.qbq_qubits,row);
     if(!sats||sats<2000)throw new Error("This rate gives a total outside the allowed BTC range.");
     if(!quantity)q.value=coins(row.qbq_qubits);
     btc.value=coins(sats);
-    recalc();
+    sizeBasis=null;syncUnits();recalc();
   }});
   const bestRate=()=>live()?book(actionable(),direction).find(r=>!mine(r,owner)):null;
   const lots=h("select",null,[1,2,3,4].map(n=>h("option",{value:n},n===1?"Whole request":n+" separate lots")));
@@ -122,39 +196,53 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
   lots.addEventListener("change",recalc);
   const shareInput=h("input",{type:"checkbox"});
   const sharingField=h("label",{class:"qx-check"},shareInput, "Show me online while my wallet is unlocked");
-  const sizeHelp=note("");
+  const sizeHelp=h("div",{class:"qt-balance"});
   function spendable(){
     const b=state()?.wallet?.balance;
     const n=direction==="buy"?btcBalance():b?.spendable??b?.available;
     return Number.isSafeInteger(n)&&n>=0?n:null;
   }
-  const sizes=[30,50,100].map(percent=>button(percent===100?"Max":percent+"%",{small:true,on:()=>{
-    const n=shareOf(spendable(),percent);
-    if(!n)return;
-    const buy=direction==="buy", old=terms(), row=old.qbq_qubits&&old.btc_sats?old:bestRate();
-    (buy?btc:q).value=coins(n);
+  function applySize(percent){
+    const n=percentOf(spendable(),percent);
+    if(percent && !n){balances();return;}
+    // Preserve the original ratio while dragging instead of compounding
+    // rounding error at every slider step.
+    if(!sizeBasis){
+      const old=terms();
+      sizeBasis=old.qbq_qubits&&old.btc_sats?old:bestRate();
+    }
+    const buy=direction==="buy", row=sizeBasis;
+    (buy?btc:q).value=n?coins(n):"";
     const other=buy?q:btc;
     other.value="";
-    if(row){
+    if(n&&row){
       const den=BigInt(buy?row.btc_sats:row.qbq_qubits);
       const total=(BigInt(n)*BigInt(buy?row.qbq_qubits:row.btc_sats)+den-1n)/den;
       if(total<=2100000000000000n)other.value=coins(Number(total));
     }
-    recalc();
-  }}));
-  const sizeBar=h("div",{class:"qx-size-bar"},sizeHelp,h("div",null,sizes));
+    syncUnits();recalc();
+  }
+  const size=sizing("Percentage of available balance",applySize);
+  q.id="qt-qbq";btc.id="qt-btc";dollars.id="qt-usd";
+  const qBox=h("div",{class:"qt-amount"},
+    h("div",{class:"qt-cap"},h("label",{for:q.id},"Total QBQ"),h("strong",null,"QBQ")),
+    h("div",{class:"qt-entry"},q));
+  const priceBox=h("div",{class:"qt-amount"},
+    h("div",{class:"qt-cap"},priceLabel,h("div",{class:"seg qt-units",role:"group","aria-label":"Trade currency"},currencyKeys)),
+    h("div",{class:"qt-entry"},btc,dollars),totalNote,refreshDollars);
+  const inputs=ui("qt-inputs");
   function balances(){
-    const n=spendable(),buy=direction==="buy";
-    sizeHelp.textContent=n===null?(buy?"Check your Bitcoin balance to use shortcuts.":"Balance unavailable"):
-      "Available · "+coins(n)+(buy?" BTC":" QBQ");
-    sizes.forEach((node,i)=>{node.disabled=!shareOf(n,[30,50,100][i]);});
+    const n=spendable(),buy=direction==="buy",x=quoteNow();
+    sizeHelp.textContent=n===null?(buy?"Check Bitcoin balance for Max and percentages.":"Balance unavailable"):
+      "Available · "+coins(n)+(buy?" BTC":" QBQ")+(buy&&x?"  ≈ "+usd(n,x):"");
+    size.update(n,parseUnits((buy?btc:q).value,1));
   }
   const publish=primary("Review request",()=>review("publish",terms()),"plus");
   const stopSharing=button("Stop sharing",{small:true,on:stop});
   stopSharing.hidden=true;
   const posting=block("Publish request","plus",
     h("div",{class:"seg public-direction",role:"group","aria-label":"Request side"},sides),
-    sizeBar,field("Total QBQ",q),field("Total BTC",btc),
+    sizeHelp,inputs,
     h("div",{class:"qx-ticket-rate"},h("div",null,h("small",null,"Price per QBQ"),basis),shortcut),
     quote,lotsField,lotsNote,field("Expires in",ttl),expiresAt,sharingField,stopSharing,publish,
     note("Public, unfunded request. Review the exact amounts before signing."));
@@ -163,13 +251,29 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     return {side:direction,maker:owner,qbq_qubits:parseUnits(q.value,100000),btc_sats:parseUnits(btc.value,2000),expires:now()+(requestLifetime(ttl.value)||0)};
   }
   function setSide(dir){
-    direction=dir;
+    direction=dir;sizeBasis=null;
+    const pay=dir==="buy"?priceBox:qBox, receive=dir==="buy"?qBox:priceBox;
+    pay.querySelector(".qt-entry").append(size.max);
+    inputs.replaceChildren(pay,size.root,receive);
     sides.forEach((b,i)=>b.setAttribute("aria-pressed",String((i===0)===(dir==="buy"))));
     recalc();
   }
   function recalc(){
     const r=terms(), valid=r.qbq_qubits && r.btc_sats, x=quoteNow(), best=bestRate();
     balances();
+    const n=parseUnits(btc.value,1);
+    const stale=staleEntry();
+    currencyKeys[1].disabled=!x;
+    currencyKeys[1].title=x?"Enter a dollar amount":"Waiting for a current BTC/USD quote";
+    dollars.disabled=!x;
+    refreshDollars.hidden=!(inDollars&&x&&dollars.value&&conversion?.typed&&(stale||conversion.fx.cents!==x.cents));
+    dollars.setAttribute("aria-invalid",String(!!dollars.value&&!n));
+    totalNote.textContent=inDollars?(
+      !x?(n?coins(n)+" BTC · ":"")+"USD quote expired. Switch to BTC.":
+      n?coins(n)+" BTC"+(stale?" · Quote expired":conversion?.typed?" at "+usd(100000000,conversion.fx)+" / BTC":" · Exact total"):
+      dollars.value?"Enter a positive USD amount with up to two decimals.":"At "+usd(100000000,x)+" / BTC"
+    ):n&&x?"≈ "+usd(n,x)+" USD":x?"1 BTC ≈ "+usd(100000000,x):"";
+    totalNote.hidden=!totalNote.textContent;
     lotsField.hidden=direction!=="sell";
     if(lotsField.hidden)lots.value="1";
     const count=Number(lots.value),parts=splitLots(r.qbq_qubits,r.btc_sats,count);
@@ -182,12 +286,15 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     shortcut.disabled=!best;
     shortcut.title=best?"Copy "+rate(best)+" BTC / QBQ from an unfunded request. No automatic repricing.":"No opposite requests from other wallets.";
     expiresAt.textContent=requestLifetime(ttl.value)?"If reviewed now · "+new Date(r.expires*1000).toISOString().slice(0,16).replace("T"," ")+" UTC":"Choose an expiry.";
-    publish.disabled=!authorized() || !valid || !parts || !requestLifetime(ttl.value);
+    publish.disabled=!authorized() || stale || !valid || !parts || !requestLifetime(ttl.value);
   }
   for(const node of [q,btc]){
     node.maxLength=17;
-    node.addEventListener("input",recalc);
+    node.addEventListener("input",()=>{sizeBasis=null;recalc();});
   }
+  dollars.maxLength=19;
+  dollars.addEventListener("input",convertEntry);
+  syncUnits();
   ttl.addEventListener("change",recalc);
   setSide(direction);
   function matchOrDetails(row){
@@ -262,7 +369,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     const response=await call("post",{event});
     receiptId=response.request_id;
     pending=null;
-    if(event.action.kind==="publish"){q.value=btc.value="";lots.value="1";recalc();}
+    if(event.action.kind==="publish"){q.value=btc.value="";lots.value="1";resetEntry();recalc();}
   }
   async function recorded(msg){
     receipt.replaceChildren(notice("ok","Request recorded",msg+"No funds moved.",hashbox(link(receiptId),"Copy link")));
@@ -273,6 +380,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     await refresh();
   }
   async function review(kind,row){
+    if(kind==="publish"&&staleEntry())throw new Error("Review the BTC total or use the current dollar rate.");
     if(!authorized())throw new Error("Wait for the live order book and unlock your wallet before reviewing.");
     if(!allowed(kind,row,owner))throw new Error("Check the totals, wallet and expiry.");
     if(kind!=="publish"&&!sameRow(row,snapshot.all.get(row.id)))throw new Error("The request changed. Check the latest terms and try again.");
@@ -348,6 +456,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       return table;
     }
     table.append(h("div",{class:"public-line public-legend"},["Per QBQ","QBQ","Total BTC"].map(t=>h("span",null,t))));
+    const largest=direct?rows.reduce((m,r)=>Math.max(m,r.qbq_qubits),1):1;
     for(const r of rows.slice(0,shown)){
       const price=x?unitUsd(r,x):rate(r)+" BTC";
       const remaining=Math.max(0,r.expires-now());
@@ -357,9 +466,10 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
         title:brief(r.id)+" · "+(mine(r,owner)?"Yours · ":"")+amount(r)+" · Expires "+stamp(r.expires),on:{click:()=>select?select(r):details(r)}},
         h("b",null,price),h("span",null,coins(r.qbq_qubits)),h("span",null,coins(r.btc_sats)),
         h("small",{class:actionLabel?"qx-open":""},h("span",null,x?rate(r)+" BTC":""),
-          h("span",null,mine(r,owner)?"Yours":actionLabel?actionLabel+" · "+left:r.state),h("span",null,x?"≈ "+usd(r.btc_sats,x):"")),
+          h("span",null,mine(r,owner)?"Yours":actionLabel?actionLabel+" · "+left:r.state==="open"&&presence(r)==="Offline"?"Details":r.state),h("span",null,x?"≈ "+usd(r.btc_sats,x):"")),
         r.state==="open"?h("small",{class:"qx-presence "+presence(r).toLowerCase(),title:"A recent signed check-in. Unknown means no availability signal."},presence(r)==="Unknown"?"Availability unknown":presence(r)):null,
         h("small",{class:"public-id"},brief(r.id),h("span",null,select&&!direct?"Use amount ↗":mine(r,owner)?"Manage  ›":r.state==="open"&&available(r)?(r.side==="buy"?"Sell QBQ  ›":"Buy QBQ  ›"):"Details  ›"))));
+      if(direct)table.lastElementChild.style.setProperty("--level",(100*r.qbq_qubits/largest).toFixed(2)+"%");
     }
     if(rows.length>shown)table.append(button("Show more",{small:true,on:more||(()=>{limit+=20;paint();})}));
     return table;
@@ -383,10 +493,11 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     output.setAttribute("aria-live","polite");
     const hint=note(""), availability=note("");
     let max=0;
-    const picks=[30,50,100].map(p=>button(p===100?"Max":p+"%",{title:"Share of the largest combination of up to three requests",small:true,on:()=>{
-      const n=shareOf(max,p);
-      if(n){qty.value=currency==="USD"?usdBudget(n,quoteNow()):coins(n);calculate();}
-    }}));
+    const picks=sizing("Percentage of up to three requests",p=>{
+      const n=percentOf(max,p);
+      qty.value=n?(currency==="USD"?usdBudget(n,quoteNow()):coins(n)):"";
+      calculate();
+    });
     function change(dir){
       side=dir;depth=10;calculate(true);
     }
@@ -395,7 +506,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     const flip=h("button",{class:"swap-reverse",type:"button",title:"Reverse direction","aria-label":"Reverse direction",on:{click:()=>change(opposite(side))}},icon("swap"));
     const root=block("Quick Swap","bolt",direction,
       h("div",{class:"swap-fields"},
-        h("div",{class:"public-value"},h("div",{class:"public-caption"},hint,units),h("div",{class:"swap-entry"},tag,qty),group(...picks),approx,flip),output),
+        h("div",{class:"public-value"},h("div",{class:"public-caption"},hint,units),h("div",{class:"swap-entry"},tag,qty,picks.max),picks.root,approx,flip),output),
       availability,matches,
       note("Up to three whole requests. Review and sign each match separately. Matching transfers no coins."));
     root.classList.add("public-planner");
@@ -419,7 +530,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       const rows=actionable();
       const result=plan(rows,owner,side,unit,target||null), {available,items,closest,exact,total}=result;
       max=result.maxAvailable;
-      picks.forEach(b=>{b.disabled=!good || !max || (inUsd&&!x);});
+      picks.update(good&&(!inUsd||x)?max:null,target);
       availability.textContent=good?(side==="buy"?"For sale · ":"Wanted · ")+(available===null?"Above display limit":formatted(available,unit))+"  ·  Funded · 0 "+unit:"Waiting for fresh market data";
       if(rebuild&&!compact){
         const eligible=book(rows,side).filter(r=>!mine(r,owner));
@@ -468,7 +579,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
           setSide(side);
           q.value=unit==="QBQ"?decimal(leftover):"";
           btc.value=unit==="BTC"?decimal(leftover):"";
-          recalc();
+          resetEntry();recalc();
           ticketMode="Trade";show("Requests");
           (unit==="QBQ"?btc:q).focus();
         }});
@@ -506,17 +617,19 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       if(ladderSide===label)return;
       ladderSide=label;limit=20;paint();
     }}},label);
-    const top=h("h3",null,"Order book",h("div",{class:"seg qx-filters",role:"group","aria-label":"Filter requests by maker side"},
-      ["All","Buy","Sell"].map(tab)));
+    const top=h("h3",null,"Order book",h("label",{class:"qx-check"},
+      h("input",{type:"checkbox",checked:onlineOnly,on:{change:e=>{onlineOnly=e.target.checked;paint();}}}),"Online only"));
+    const filters=h("div",{class:"seg qx-filters",role:"group","aria-label":"Filter requests by maker side"},
+      ["All","Buy","Sell"].map(tab));
     const heading=(side,entries)=>{
       const qty=entries.reduce((n,row)=>n+BigInt(row.qbq_qubits),0n);
       const total=(qty/100000000n).toLocaleString("en-US");
       const tail=(qty%100000000n).toString().padStart(8,"0").replace(/0+$/,"");
-      return h("div",{class:side==="Sell"?"qx-ask":"qx-bid"},side+" requests · "+entries.length,
+      return h("div",{class:side==="Sell"?"qx-ask":"qx-bid"},side+(entries.length===1?" request · ":" requests · ")+entries.length,
         h("span",null,total+(tail?"."+tail:"")+" QBQ"));
     };
     return h("div",{class:"card public-card qx-book"+(ladderSide==="All"?"":" qx-filtered")},
-      top,h("label",{class:"qx-check"},h("input",{type:"checkbox",checked:onlineOnly,on:{change:e=>{onlineOnly=e.target.checked;paint();}}}),"Online only"),search,
+      top,filters,search,
       ladderSide==="Buy"?null:[heading("Sell",a),list(a,"No requests to sell QBQ.",matchOrDetails)],
       ladderSide==="Sell"?null:[heading("Buy",b),list(b,"No requests to buy QBQ.",matchOrDetails)]);
   }
@@ -607,6 +720,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     if(!visible()||document.hidden)return;
     if(now()>=expiresOnline){expiresOnline=Infinity;next=0;paint();}
     balances();
+    if(staleEntry()&&!publish.disabled)recalc();
     if(fx&&!quoteNow()){fx=null;onFx(null);paint();}
     if(Date.now()>next)refresh();
     if(snapshot&&!live()){snapshot=null;offline=true;paint();}
