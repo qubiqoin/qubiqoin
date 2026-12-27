@@ -893,11 +893,20 @@ mod tests {
     fn the_embedded_icon_decodes_when_the_design_assets_exist() {
         let icon: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icon.png"));
         let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../design/assets/icons/icon-192.png");
+            .join("../../design/assets/icons/qbq-coin-192.png");
         if source.is_file() {
             let (rgba, w, h) = decode_png(icon).expect("the design icon is a PNG");
             assert_eq!((w, h), (192, 192));
             assert_eq!(rgba.len(), 192 * 192 * 4);
+            // A tile with rounded corners still covers (20,20). A circular
+            // silhouette leaves all four inset diagonals transparent.
+            let alpha = |x: usize, y: usize| rgba[4 * (y * 192 + x) + 3];
+            for pos in [20, 171] {
+                assert_eq!(alpha(pos, 20), 0);
+                assert_eq!(alpha(pos, 171), 0);
+                assert_eq!(alpha(pos, 96), 255);
+                assert_eq!(alpha(96, pos), 255);
+            }
         } else {
             assert!(icon.is_empty());
         }

@@ -119,7 +119,7 @@ fn main() {
     let ico = design.join("icons").join("qubiqoin.ico");
     let has_ico = copy_or_empty(&ico, &out.join("qubiqoin.ico"));
     copy_or_empty(
-        &design.join("icons").join("icon-192.png"),
+        &design.join("icons").join("qbq-coin-192.png"),
         &out.join("icon.png"),
     );
 

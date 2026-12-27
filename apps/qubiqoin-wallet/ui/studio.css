@@ -927,6 +927,26 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
   background:currentColor;
 }
 .qx-book .public-line .qx-presence { grid-area:3 / 1 / 4 / 3 }
+.public-market .qx-my-signal {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px 12px;
+  padding:10px 12px;
+  background:var(--bg-inset);
+  border:1px solid var(--line);
+  border-radius:11px;
+  font-size:13px;
+}
+.qx-my-signal > div { flex:1 1 175px; min-width:0 }
+.qx-my-signal strong { display:flex; gap:7px; align-items:center; font-weight:650 }
+.qx-my-signal strong::before {
+  content:""; width:7px; height:7px; border-radius:50%; background:var(--text-tertiary);
+}
+.qx-my-signal[data-online=true] strong::before { background:var(--qx-buy) }
+.qx-my-signal p.muted { margin:3px 0 0; line-height:1.4; font-size:12px }
+.qx-my-signal .btn { width:auto; min-height:32px }
 /* Without FX the precise BTC ratio moves onto the first line. Let the
    currency unit wrap before breaking the number itself. */
 .qx-book .public-rows:has(small:first-of-type > span:first-child:empty) .public-line {

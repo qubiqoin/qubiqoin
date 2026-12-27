@@ -76,6 +76,7 @@ def run():
         extra_rows = []
         sharing_choices = []
         check_ins = []
+        resumed = []
         stops = []
         page.on("pageerror", lambda error: errors.append(type(error).__name__))
 
@@ -117,9 +118,15 @@ def run():
                 assert set(data) == {"wallet", "stop"}
                 stops.append(time.time())
                 route.continue_()  # Local revocation does not contact the public relay.
+            elif op == "presence" and data.get("confirmed") is True:
+                assert set(data) == {"wallet", "id", "password", "confirmed"}
+                assert len(stops) == 1 and data["password"] == PASSWORD_A and data["id"] in sent
+                resumed.append(data["id"])
+                check_ins.append(int(time.time()))
+                route.fulfill(json={"ok": True, "enabled": True})
             elif op == "presence":
                 assert set(data) == {"wallet"}
-                assert sharing_choices[-1] is True and len(sent) == 5 and not stops
+                assert sharing_choices[-1] is True and len(sent) == 5 and len(stops) == len(resumed)
                 check_ins.append(int(time.time()))
                 route.fulfill(json={"ok": True, "enabled": True})
             elif op in ("identity", "discard") or (op == "review" and data["action"]["kind"] == "publish"):
@@ -184,6 +191,12 @@ def run():
         board.get_by_role("button", name="Retry", exact=True).click()
         expect(board).to_contain_text("Request recorded", timeout=20000)
         expect(board).to_contain_text("Yours", timeout=10000)
+        board.get_by_role("button", name="Settlement & refunds").click()
+        expect(board).to_contain_text("Your active requests · 1")
+        board.locator("button.public-line").first.click()
+        expect(page.locator("#modalActs")).to_contain_text("Cancel request")
+        page.locator("#modalActs").get_by_role("button", name="Close").click()
+        board.get_by_role("button", name="Requests", exact=True).click()
         assert len(sent) == 2 and sent[0] == sent[1]
         data = get()
         assert len(data["requests"]) == 1 and data["price"] is None and not data["trades"]
@@ -303,10 +316,38 @@ def run():
         expect(share).to_be_enabled()
         expect(share).not_to_be_checked()
         assert len(stops) == 1 and len(sent) == 5
+        # Reopen a wallet with an expired public signal and funds unchanged.
+        # An explicit confirmation resumes the signal without reposting.
+        check_ins[-1] -= 100
+        before = list(check_ins)
+        page.goto(wallet.page_url)
+        page.locator('[data-tab="echange"]').click(timeout=30000)
+        signal = board.locator(".qx-my-signal")
+        expect(signal).to_contain_text("Your last check-in expired", timeout=20000)
+        expect(signal).to_contain_text("regardless of balance")
+        expect(ladder.get_by_role("checkbox", name="Online only")).to_be_checked()
+        expect(ladder.locator("button.public-line")).to_have_count(0)
+        expect(share).not_to_be_checked()
+        signal.get_by_role("button", name="Show online").click()
+        expect(modal).to_contain_text("No coins move")
+        page.locator("#modalActs").get_by_role("button", name="Back").click()
+        assert not resumed and check_ins == before
+        signal.get_by_role("button", name="Show online").click()
+        modal.locator('input[type="password"]').fill(PASSWORD_A)
+        page.locator("#modalActs").get_by_role("button", name="Show online").click()
+        expect(signal).to_contain_text("Online", timeout=20000)
+        expect(share).to_be_checked()
+        expect(ladder.locator("button.public-line")).to_have_count(4)
+        assert len(resumed) == 1 and len(sent) == 5
+        board.get_by_role("button", name="Stop sharing", exact=True).click()
+        expect(signal).to_contain_text("Sharing off")
+        expect(share).not_to_be_checked()
+        assert len(stops) == 2
         assert not fx_reads, "Unexpected direct price lookup"
         assert not errors, errors
         print("Desktop local signature, cancelled review, receipt retry, owner filtering and lookup passed.")
         print("Seller split, independent signed lots, presence opt-in, online filter and stop passed.")
+        print("Expired check-in, explicit resumption, cancellation, no deposit or republication passed.")
 
 
 if __name__ == "__main__":

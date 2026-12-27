@@ -6,7 +6,7 @@ Keep the network name in protocol identifiers, existing filenames and links.
 
 [Open the logo files](../design/assets/brand/) · [Choose a GitHub avatar](#github-profile-pictures) · [Preview locally](#preview)
 
-![QBQ. Open to the world. Yours to move.](../design/assets/icons/readme-banner-dark.png)
+![QBQ. Built for today. Aiming for 1,000 years.](../design/assets/icons/readme-banner-dark.png)
 
 ## Files
 
@@ -436,7 +436,7 @@ canvas leaves the viewport or the tab becomes hidden.
 ## Landing pages
 
 The [network homepage](../website/pages/com/home.html) opens with the QBQ medallion
-and the line “Open to the world. Yours to move.” The first two actions lead to the wallet
+and the line “Built for today. Aiming for 1,000 years.” The first two actions lead to the wallet
 and the whitepaper. Navigation links to Exchanger, Chrome, Q-ID, Explorer, News and
 Developer Center. The chain search sits beside live country counts.
 

@@ -41,6 +41,7 @@ struct Sharing {
     maker: String,
     expires: u64,
     last_attempt: Option<Instant>,
+    rejected: u8,
 }
 
 /// The wallet ID alone survives lock/unlock and switching away and back.
@@ -72,11 +73,13 @@ impl MarketSession {
     fn share(&mut self, maker: String, expires: u64) {
         if let Some(s) = self.sharing.as_mut() {
             s.expires = s.expires.max(expires);
+            s.rejected = 0;
         } else {
             self.sharing = Some(Sharing {
                 maker,
                 expires,
                 last_attempt: None,
+                rejected: 0,
             });
         }
     }
@@ -283,6 +286,41 @@ fn submit_approved(
     Ok(reply)
 }
 
+// The WebView can suspend all page timers while minimized. Run the same
+// rate-limited, session-bound check here. Never synthesize a user interaction
+// and never hold an app lock on an async thread during signing or transport.
+pub(crate) async fn maintain_presence(app: Arc<App>) {
+    if app.network != Network::Mainnet || app.opts.fixture {
+        return;
+    }
+    loop {
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        if app.quitting.load(Ordering::SeqCst) {
+            return;
+        }
+        if !app
+            .market_session
+            .try_lock()
+            .is_some_and(|s| s.sharing_enabled())
+        {
+            continue;
+        }
+        let worker = app.clone();
+        let _ = tokio::task::spawn_blocking(move || {
+            renew_if_due(&worker, |p| remote("", Some(Message::Presence(p)), 4096))
+        })
+        .await;
+    }
+}
+
+fn renew_if_due(app: &App, submit: impl FnOnce(&Presence) -> Result<Value>) -> Result<()> {
+    if let Some(id) = app.active_id() {
+        let generation = current(app, &id, None)?.generation;
+        heartbeat(app, &id, generation, submit)?;
+    }
+    Ok(())
+}
+
 // Only the native clock and the current wallet determine what gets signed.
 // Polling cannot opt in, supply a message, change a listing, or defer idle lock.
 fn heartbeat(
@@ -293,6 +331,8 @@ fn heartbeat(
 ) -> Result<Value> {
     let session = || current(app, id, Some(generation));
     let status = |enabled: bool| json!({"ok":true,"enabled":enabled});
+    // After system sleep the lock deadline may pass before the first UI tick.
+    ensure!(app.locks_in() != Some(0), CHANGED);
     let (maker, epoch) = {
         let mut state = session()?;
         let Some(s) = state.sharing.as_mut().filter(|s| s.expires > now()) else {
@@ -321,13 +361,21 @@ fn heartbeat(
             CHANGED
         );
     }
+    ensure!(app.locks_in() != Some(0), CHANGED);
     let receipt = submit(&pulse)?;
     let mut state = session()?;
     ensure!(state.sharing_epoch == epoch, CHANGED);
     if receipt.is_null() {
-        // An older relay, stale clock or no remaining active publication.
-        state.stop_sharing();
-        bail!("Presence unavailable. Check your clock and active requests.");
+        // A first check-in can predate the relay's publication timestamp by
+        // a second. Retry under the same consent and throttle. Bound retries
+        // if the last request was cancelled, or the clock is out of sync.
+        let sharing = state.sharing.as_mut().context(CHANGED)?;
+        sharing.rejected += 1;
+        if sharing.rejected >= 3 {
+            state.stop_sharing();
+            bail!("Presence unavailable. Check your clock and active requests.");
+        }
+        bail!("Check-in delayed. Retrying while the wallet is unlocked.");
     }
     ensure!(
         receipt["ok"] == true
@@ -335,6 +383,7 @@ fn heartbeat(
             && receipt["maker_online_until"] == deadline,
         OFFLINE
     );
+    state.sharing.as_mut().context(CHANGED)?.rejected = 0;
     Ok(status(state.sharing_enabled()))
 }
 
@@ -604,13 +653,46 @@ mod tests {
         disabled();
         assert!(submit_approved(&app, &id, epoch, &event, |_| Ok(Value::Null)).is_ok());
         let maker = event.owner().unwrap();
-        let beat = heartbeat(&app, &id, epoch, |pulse| {
+        // A single stale receipt does not revoke sharing. A native tick can
+        // renew without the UI, even if the first WebView check-in failed.
+        assert!(renew_if_due(&app, |_| Ok(Value::Null)).is_err());
+        let due = || {
+            let mut state = current(&app, &id, Some(epoch)).unwrap();
+            let sharing = state.sharing.as_mut().unwrap();
+            sharing.last_attempt = Some(Instant::now() - Duration::from_secs(31));
+        };
+        renew_if_due(&app, no_pulse).unwrap();
+        due();
+        let idle_before = app.idle();
+        renew_if_due(&app, |pulse| {
             assert_eq!(pulse.verify().unwrap(), maker);
             let until = pulse.deadline(now()).unwrap();
             Ok(json!({"ok":true,"maker":maker,"maker_online_until":until}))
         })
         .unwrap();
-        assert_eq!(beat["enabled"], true);
+        assert!(app.idle() >= idle_before);
+        assert_eq!(
+            app.market_session.lock().sharing.as_ref().unwrap().rejected,
+            0
+        );
+        due();
+        app.pretend_idle_for(Duration::from_secs(60 * 60 * 24));
+        assert!(renew_if_due(&app, no_pulse).is_err());
+        app.touch();
+        for _ in 0..3 {
+            due();
+            assert!(renew_if_due(&app, |_| Ok(Value::Null)).is_err());
+        }
+        disabled();
+        current(&app, &id, Some(epoch))
+            .unwrap()
+            .share(maker.clone(), event.action.expires);
+        app.market_session
+            .lock()
+            .sharing
+            .as_mut()
+            .unwrap()
+            .last_attempt = Some(Instant::now());
         assert_eq!(
             heartbeat(&app, &id, epoch, no_pulse).unwrap()["enabled"],
             true

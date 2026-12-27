@@ -92,6 +92,7 @@ pub async fn serve(app: Arc<App>, ready: std::sync::mpsc::Sender<Result<String>>
         tokio::task::spawn_blocking(move || a.apply_dna_mode()).await?;
     }
     let background = app::spawn_background(app.clone());
+    let presence = tokio::spawn(market::maintain_presence(app.clone()));
     let _ = ready.send(Ok(url));
     let router = server::router(app.clone());
     let q = app.clone();
@@ -103,6 +104,7 @@ pub async fn serve(app: Arc<App>, ready: std::sync::mpsc::Sender<Result<String>>
             }
         })
         .await;
+    presence.abort();
     let _ = std::fs::remove_file(&instance_file);
     // The miner and the DNA are asked to end, waited for, and killed only
     // as the last resort.

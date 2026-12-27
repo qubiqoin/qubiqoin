@@ -79,24 +79,43 @@ def tile(bg=INK, ring=SCARLET, tail=ICE, radius=14, scale=.75):
                group(mark(ring, tail), edge, edge, scale))
 
 
+def desktop_coin(small=False):
+    # The shell adds its own arrow at bottom left. Keep the Q and its tail
+    # entirely inside the coin. At small sizes a rim costs too much contrast.
+    face = ('<circle cx="32" cy="32" r="31.75" fill="#ed1430"/>' if small else
+            '<defs><linearGradient id="scarlet" x1="15%" x2="85%" y1="0%" y2="100%">'
+            '<stop stop-color="#ff394b"/><stop offset="1" stop-color="#e40623"/>'
+            '</linearGradient></defs>\n'
+            '<circle cx="32" cy="32" r="31.75" fill="#c60021"/>\n'
+            '<circle cx="32" cy="31.45" r="31.25" fill="#ff4755"/>\n'
+            '<circle cx="32" cy="32" r="30.4" fill="url(#scarlet)"/>')
+    return svg(face + "\n" + group(mark(ICE), 11, 10.4, .67))
+
+
+def desktop_icons():
+    # Include native Explorer and taskbar sizes at intermediate DPI settings.
+    sizes = (16, 20, 24, 28, 32, 40, 48, 56, 60, 64, 72, 80, 96, 128, 192, 256)
+    small, large = desktop_coin(small=True), desktop_coin()
+    windows = {n: png(small if n <= 32 else large, n) for n in sizes}
+    (ICONS / "qubiqoin.ico").write_bytes(ico(windows))
+    (ICONS / "qbq-coin-192.png").write_bytes(windows[192])
+    (ICONS / "qbq-coin.svg").write_text(large, encoding="utf-8", newline="\n")
+
+
 def app_icons():
-    # At 16 px the ring needs three solid pixels and the diagonal needs a
-    # black margin. Tighten the corners so the white tip stays on the tile.
+    desktop_icons()
+    # Browsers and installed web apps use their own tile and maskable assets.
     tiny = tile(ICON_BLACK, radius=10, scale=.92)
     large = tile(ICON_BLACK, radius=12, scale=.86)
     (LOGOS / "qubiqoin-tile-small.svg").write_text(tiny, encoding="utf-8", newline="\n")
     (ICONS / "favicon.svg").write_text(tiny, encoding="utf-8", newline="\n")
 
-    # Render each Windows DPI size from the vector, including 125% and 150%.
-    sizes = (16, 20, 24, 28, 32, 40, 48, 56, 60, 64, 72, 80, 96, 128, 192, 256)
-    windows = {n: png(tiny if n <= 48 else large, n) for n in sizes}
-    (ICONS / "qubiqoin.ico").write_bytes(ico(windows))
-    favicons = {n: windows[n] for n in (16, 32, 48)}
+    favicons = {n: png(tiny, n) for n in (16, 32, 48)}
     (ICONS / "favicon.ico").write_bytes(ico(favicons))
     for size, payload in favicons.items():
         (ICONS / f"favicon-{size}.png").write_bytes(payload)
     for size in (128, 192):
-        (ICONS / f"icon-{size}.png").write_bytes(windows[size])
+        (ICONS / f"icon-{size}.png").write_bytes(png(large, size))
     (ICONS / "icon-512.png").write_bytes(png(large, 512))
     (ICONS / "icon-maskable-512.png").write_bytes(png(tile(ICON_BLACK, radius=0, scale=.58), 512))
     (ICONS / "apple-touch-icon.png").write_bytes(png(tile(ICON_BLACK, radius=0, scale=.86), 180))
@@ -200,11 +219,11 @@ def artwork(w, h, dark=True, avatar=False):
     pieces.append(group(mark(accent, ink if dark else INK), x - r * .31, y - r * .31, r * .62 / 64))
     if compact:
         pieces.append(group(lockup(dark), 64, 68, 1.80))
-        pieces.append(text("QBQ   /   Open to the world. Yours to move.", "display-600", 32, 72, 243, accent, -.022))
+        pieces.append(text("QBQ   /   Built for today. Aiming for 1,000 years.", "display-600", 32, 72, 243, accent, -.022))
     else:
         pieces.append(group(lockup(dark), 72, 70, 1.12))
-        pieces.append(text("Open to the world.", "display-700", w * .053, 71, h / 2 - 6, ink, -.045))
-        pieces.append(text("Yours to move.", "display-700", w * .053, 71, h / 2 + 72, accent, -.05))
+        pieces.append(text("Built for today.", "display-700", w * .045, 71, h / 2 - 6, ink, -.045))
+        pieces.append(text("Aiming for 1,000 years.", "display-700", w * .045, 71, h / 2 + 72, accent, -.05))
         pieces.append(text("QBQ   /   POST-QUANTUM SIGNATURES", "mono-400", 20, 76, h - 72, ink, .06))
     return svg("".join(pieces), w, h)
 

@@ -138,7 +138,7 @@ pub fn show(url: &str, app: Option<Arc<App>>, server: Option<Server>) {
 #[cfg(windows)]
 fn decode_icon() -> Option<(Vec<u8>, u32, u32)> {
     let mut dec =
-        png::Decoder::new(&include_bytes!("../../../design/assets/icons/icon-192.png")[..]);
+        png::Decoder::new(&include_bytes!("../../../design/assets/icons/qbq-coin-192.png")[..]);
     dec.set_transformations(png::Transformations::EXPAND | png::Transformations::ALPHA);
     let mut r = dec.read_info().ok()?;
     let mut buf = vec![0; r.output_buffer_size()];

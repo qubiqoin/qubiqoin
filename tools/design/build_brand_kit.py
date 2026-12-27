@@ -77,7 +77,7 @@ USAGE = """QBQ BRAND KIT
 ==================
 
 QBQ runs on the QUBIQOIN Network. The base unit is the qubit.
-Primary line:     Open to the world. Yours to move.
+Primary line:     Built for today. Aiming for 1,000 years.
 Supporting line:  Two post-quantum signatures per signer. Full nodes verify both.
 
 This file is a usage guideline, not a licence. See the LICENSE files of the
@@ -102,6 +102,7 @@ logos/png/   Transparent marks and wordmarks, plus ready-to-use square tiles.
              zoom. The wide version adds extra margin. Light and red versions
              and smaller 512 px exports are also included.
 icons/       favicon.ico (16, 32, 48), qubiqoin.ico for Windows (16 to 256),
+             qbq-coin.svg and qbq-coin-192.png for the desktop app,
              favicon.svg, apple-touch-icon.png (180), icon-128.png, icon-192.png,
              icon-512.png,
              icon-maskable-512.png.
@@ -212,7 +213,7 @@ def guide_markdown(themes, table) -> str:
         "",
         "QBQ on the QUBIQOIN Network. Base unit: qubit.",
         "",
-        "> Open to the world. Yours to move.",
+        "> Built for today. Aiming for 1,000 years.",
         ">",
         "> Two post-quantum signatures per signer. Full nodes verify both.",
         "",
@@ -299,7 +300,7 @@ def guide_html(themes, table) -> str:
     body = f"""<main>
 <img src="logos/svg/qubiqoin-lockup-horizontal-light.svg" alt="QBQ" width="296" height="64">
 <h1>Brand guide</h1>
-<p class="lead">QBQ on the QUBIQOIN Network. Open to the world. Yours to move. Two post-quantum signatures per signer. Full nodes verify both.</p>
+<p class="lead">QBQ on the QUBIQOIN Network. Built for today. Aiming for 1,000 years. Two post-quantum signatures per signer. Full nodes verify both.</p>
 
 <h2>Logo</h2>
 <p>The Q has an open hexagonal ring and a separate diagonal on a 64-unit grid. Clear space, minimum sizes and the rules for using the marks are in USAGE.txt.</p>
@@ -320,7 +321,7 @@ def guide_html(themes, table) -> str:
 <table><thead><tr><th>Pairing</th><th class="n">Light</th><th class="n">Dark</th><th class="n">Minimum</th></tr></thead><tbody>{''.join(contrast_rows_html)}</tbody></table>
 
 <h2>Typography</h2>
-<p class="d1">Open to the world. Yours to move.</p>
+<p class="d1">Built for today. Aiming for 1,000 years.</p>
 <p class="d2">Two post-quantum signatures per signer. Full nodes verify both.</p>
 <p class="d3">Inter carries the interface: body text, labels and controls, in regular and semibold.</p>
 <p class="d4">0123456789  1,284,019.5274 QBQ  9f2c4a7de1b05863</p>

@@ -300,6 +300,12 @@ impl Book {
             }
         } else {
             let mut e = self.records.get(&id).ok_or("Request not found.")?.clone();
+            // A maker's last signed signal can expire while the taker
+            // reviews the request. Check again under the book lock. Never
+            // block a cancellation, replay a match or change signed expiry.
+            if s.action.kind == "match" && e.maker_online_until.is_some_and(|until| t >= until) {
+                return Err("Maker went offline. Refresh the request before matching.");
+            }
             e.apply(s, who, t)?;
             e
         };
@@ -459,6 +465,71 @@ mod tests {
         assert_eq!(final_data["activity"][0]["state"], "cancelled");
         assert!(final_data["history"][0]["ask"].is_null());
         assert!(final_data["price"].is_null() && final_data["trades"] == json!([]));
+    }
+
+    #[test]
+    fn offline_maker_cannot_be_matched_but_either_party_can_exit_after_interruption() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = 1_800_000_000;
+        let seller = RecoveryPhrase::generate().unwrap();
+        let buyer = RecoveryPhrase::generate().unwrap();
+        let mut book = Book::load(dir.path(), t).unwrap();
+        let send = |b: &mut Book, e: &Signed, at| b.accept(e.clone(), e.verify().unwrap(), at);
+        let pulse = |b: &mut Book, at| {
+            let p = Presence::sign(&seller, at).unwrap();
+            b.presence(&p, &p.verify().unwrap(), at).unwrap();
+            p.deadline(at).unwrap()
+        };
+        for i in 0..3 {
+            let start = t + i * 1000;
+            let a = Action {
+                kind: "publish".into(),
+                id: String::new(),
+                side: "sell".into(),
+                qbq_qubits: 100_000_000,
+                btc_sats: 20000,
+                created: start,
+                expires: start + 3600,
+                nonce: "ae".repeat(16),
+            };
+            let offer = sign(&seller, a.clone()).unwrap();
+            send(&mut book, &offer, start).unwrap();
+            let id = offer.id();
+            let event = |words: &RecoveryPhrase, kind: &str, at| {
+                sign(
+                    words,
+                    Action {
+                        kind: kind.into(),
+                        id: id.clone(),
+                        created: at,
+                        ..a.clone()
+                    },
+                )
+                .unwrap()
+            };
+            let until = pulse(&mut book, start);
+            let taking = event(&buyer, "match", until - 1);
+            assert!(send(&mut book, &taking, until).is_err());
+            assert_eq!(book.records[&id].state(until), "open");
+            if i == 0 {
+                let cancel = event(&seller, "cancel", until);
+                send(&mut book, &cancel, until).unwrap();
+                continue;
+            }
+            let next = pulse(&mut book, until + 1);
+            let taking = event(&buyer, "match", until + 2);
+            let receipt = send(&mut book, &taking, until + 2).unwrap();
+            assert_eq!(send(&mut book, &taking, next + 1).unwrap(), receipt);
+            book = Book::load(dir.path(), next + 2).unwrap();
+            assert_eq!(book.records[&id].state(next + 2), "matched");
+            let who = if i == 1 { &buyer } else { &seller };
+            let cancel = event(who, "cancel", next + 3);
+            send(&mut book, &cancel, next + 3).unwrap();
+            book = Book::load(dir.path(), next + 4).unwrap();
+            assert_eq!(book.records[&id].state(next + 4), "cancelled");
+            assert_eq!(send(&mut book, &taking, next + 5).unwrap(), receipt);
+            assert_eq!(book.records[&id].state(next + 5), "cancelled");
+        }
     }
 
     #[test]
