@@ -8,6 +8,11 @@
   <div class="notice warn" role="note">{{ic:warn}}<div><b>Internally reviewed, not independently audited.</b> No outside party has audited any part of QUBIQOIN. Internal review reports are published in the repository as they are written, and are labelled as internal.</div></div>
 
   <article class="prose">
+    <h2 id="release-1310">Exchanger checks in QBQ 1.3.10</h2>
+    <p>Windows checks the amount you can still offer before signing and again before posting. It counts open and matched requests even when the other wallet is offline. A Bitcoin payment review expires if you lock the wallet or switch accounts. Start a new review after you return.</p>
+    <p>The Windows wallet and Chrome extension reject inconsistent lists of active requests and activity. The relay requires a current maker check-in for a new match. A check-in only shows recent activity. The relay can omit information, and a balance can change independently.</p>
+    <p><b>Mainnet requests have no deposit.</b> A wallet limit cannot prevent an independent spend or prove another person's funds. Never send a separate payment based on a match. Read the <a href="{{repo}}/blob/v1.3.10/docs/security/market-review-1.3.10.md">internal market review and its limits</a>.</p>
+
     <h2 id="release-131">Security update for QBQ 1.3.1</h2>
     <p>QBQ 1.3.1 updates <code>fips204</code>, the ML-DSA library, from 0.4.6 to 0.5.2. The new version addresses two RustSec advisories.</p>
     <ul>

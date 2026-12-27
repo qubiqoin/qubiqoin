@@ -4,9 +4,9 @@ Create a mainnet wallet, recover an existing Chrome backup, receive QBQ, sign pa
 
 ## Install and update
 
-Version 1.3.8 bundles `fips204` 0.5.2 in the WebAssembly wallet engine. See the [security update in 1.3.1](../../docs/releases/1.3.1.md#security-update).
+Version 1.3.10 bundles `fips204` 0.5.2 in the WebAssembly wallet engine. See the [security update in 1.3.1](../../docs/releases/1.3.1.md#security-update).
 
-1. Find `qubiqoin-chrome-1.3.8.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) before extracting to a permanent folder. The SHA-256 for 1.3.8 is `7ef363bd73969a6fe0d0415d945f2e713fd57d6d1f7027415e1372a874452fe3`.
+1. Find `qubiqoin-chrome-1.3.10.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) before extracting to a permanent folder. The SHA-256 for 1.3.10 is `cd26dac0ada700ee12ffc12ca239378b672a93559765ef432b74a469390de176`.
 2. Open `chrome://extensions`. Enable **Developer mode** and choose **Load unpacked**. Select the extracted folder containing `manifest.json`.
 3. Pin QBQ (previously QUBIQOIN in 1.2.9). Open it and use the expand button for a full tab.
 
@@ -102,7 +102,7 @@ cargo build --locked --release -p qubiqoin-market
 python integrations/chrome/test_market.py
 ```
 
-The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.3.8.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
+The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.3.10.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
 
 The Exchanger test launches the local market binary on loopback with disposable storage and two fresh Chrome profiles. It checks 30-day publication, exact signed deadlines, stale quotes, removal of expired requests, recovery from a future-dated feed, signature verification, retry after a lost reply, exact matching, cancellation and changes in spendable funds between signing and submission. Set `QBQ_MARKET_BIN` to override the binary location. The separate `test_market.py --capture` mode takes read-only screenshots of the current public book with no wallet loaded.
 

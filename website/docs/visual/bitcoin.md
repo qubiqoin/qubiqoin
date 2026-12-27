@@ -33,7 +33,7 @@ Under **Send Bitcoin**, enter a Bitcoin mainnet destination and an amount in BTC
 
 Choose **Review payment**. Compare the complete address, amount, actual network fee, change and total with what you intend to pay. For example, a payment of 0.00100000 BTC with a fee of 0.00000300 BTC costs 0.00100300 BTC in all. Very small change can be included in the fee. The wallet refuses fees above either 0.00100000 BTC or a quarter of the payment.
 
-Cancel to discard the review. To proceed, confirm with the desktop wallet password within two minutes. Signing happens on your computer. Save the transaction ID. A successful broadcast still needs confirmations. **If the result is uncertain, check the transaction ID before retrying.** Sending again could pay twice.
+Cancel to discard the review. To proceed, confirm with the desktop wallet password within two minutes. If you lock the wallet or switch accounts, review the payment again after you return. Signing happens on your computer. Save the transaction ID. A successful broadcast still needs confirmations. **If the result is uncertain, check the transaction ID before retrying.** Sending again could pay twice.
 
 ## Trust and recovery
 

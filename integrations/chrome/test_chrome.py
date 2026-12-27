@@ -293,9 +293,11 @@ def check_wallet(page, fixtures, requests, broadcasts):
     fixtures["fee"] = adaptive_fee()
     field("#signPassword").fill(password)
     field("#sign").click()
-    expect(field("#transaction")).not_to_have_text(txid, timeout=60000)
-    expect(field("#outcomeTitle")).to_have_text("Payment submitted")
+    # A cleared result is different from the previous txid too. Wait for the
+    # mocked submission receipt before validating that a new ID was produced.
+    expect(field("#outcomeTitle")).to_have_text("Payment submitted", timeout=60000)
     paid = field("#transaction").text_content()
+    assert paid != txid and len(paid) == 64 and all(c in "0123456789abcdef" for c in paid)
     assert broadcasts == [37244, 37244]
     fixtures["tx/" + paid] = {"txid": paid, "status": "confirmed", "in_main_chain": True, "confirmations": 1}
     field("#outcome button").click()

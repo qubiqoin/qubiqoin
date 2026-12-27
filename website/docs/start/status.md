@@ -2,7 +2,9 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-[QBQ 1.3.9]({{com}}/news/#release-139) keeps the Windows order book visible beside Activity. The balance strip separates confirmed BTC, active requests and capacity for new requests. Chrome remains on 1.3.8 and Android on 1.3.5. Mainnet requests are unfunded.
+[QBQ 1.3.10]({{com}}/news/#release-1310) checks request limits before signing and again before submission in Windows. New matches require a current maker check-in. Mainnet requests cannot lock coins or settle trades. The signed release covers Windows, Linux and Hive OS. [Chrome 1.3.10]({{org}}/chrome/) installs separately. Android remains on 1.3.5. Read the [internal review]({{repo}}/blob/v1.3.10/docs/security/market-review-1.3.10.md).
+
+[QBQ 1.3.9]({{com}}/news/#release-139) introduced the Windows Activity side panel and a balance strip separating confirmed BTC, active requests and capacity for new requests.
 
 [QBQ 1.3.8]({{com}}/news/#release-138) checks outstanding request amounts and resumes Windows maker status automatically. Chrome 1.3.8 checks QBQ and directs BTC-paying requests to Windows. Android remains on 1.3.5. Mainnet requests remain unfunded.
 
@@ -22,7 +24,7 @@ Starting with [version 1.2.9]({{repo}}/blob/main/docs/releases/1.2.9.md), Window
 
 The [Windows wallet]({{org}}/wallet/) uses Full DNA by default and offers Light DNA. Windows offers **Priority** only when a full queue and reliable data indicate a higher fee could improve the estimated block position. Choose **Exchanger → Add Bitcoin** to display your Bitcoin address and QR code. The built-in account offers manual checks or optional [live balance updates]({{doc:visual-bitcoin}}) through Blockstream.
 
-The [Android wallet]({{org}}/download/#android) is a standalone QBQ-only app. It includes a wallet selector, a searchable address book and the option to pay from one address. Only the selected wallet syncs. The app signs on the phone. See the [Android 1.3.3 source]({{repo}}/tree/v1.3.3/integrations/android).
+The [Android wallet]({{org}}/download/#android) is a standalone QBQ-only app. It includes a wallet selector, a searchable address book and the option to pay from one address. Only the selected wallet syncs. The app signs on the phone. See the [Android 1.3.5 source]({{repo}}/tree/v1.3.5/integrations/android).
 
 Windows and Android support Q-Split batches of up to 1,000 recipients. Eligible change from your own pending QBQ payments can fund another send. Incoming transfers stay separate from the available balance until confirmation. See the [wallet handbook]({{doc:wallet-handbook}}) for the checks and limits.
 

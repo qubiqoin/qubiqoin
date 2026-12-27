@@ -1,18 +1,13 @@
 // Supply-chain audit of 2026-12-04 (docs/audit/2026-12-04-supply-chain.md): the explorer and the
 // shared data layer against a malicious or compromised API.
 //
-//   node --test "website/tests/*.test.mjs"                       properties that hold; findings are skipped
-//   QBQ_AUDIT_DEFECTS=1 node --test website/tests/audit_api_robustness.test.mjs
-//                                                                also runs the findings, which fail today
+//   node --test "website/tests/*.test.mjs"
 //
 // The explorer is loaded as it is, against a stand-in for the few browser objects it touches
 // (no DOM library: the page writes markup through one sink, setHTML, and the tests read the
 // string it wrote). fetch is replaced by a table of answers; nothing leaves this process.
 import test from "node:test";
 import assert from "node:assert/strict";
-
-const DEFECTS = process.env.QBQ_AUDIT_DEFECTS === "1";
-const finding = (id, text) => (DEFECTS ? {} : { skip: `${id}: ${text}` });
 
 // ---- the browser, as far as explorer.js and api.js use it
 const view = { innerHTML: "", addEventListener() {}, scrollIntoView() {} };
@@ -138,10 +133,8 @@ test("audit: a route taken from the address bar is validated before it reaches t
   assert.deepEqual(asked.slice(before), [], "no request was made for an identifier that is not valid");
 });
 
-// QBQ-S-15 (a): the request timer is cleared as soon as the response headers arrive, so a
-// server that sends headers and then stalls the body holds the request, and every later
-// request for the same path, for ever. api.js promises "Never throws, never hangs".
-test("audit: a response whose body never arrives ends as 'unavailable'", finding("QBQ-S-15", "the 8 s timeout covers the headers only; a stalled body hangs the view for ever"), async () => {
+// QBQ-S-15 regression. The timeout also covers an incomplete body.
+test("audit: a response whose body never arrives ends as 'unavailable'", async () => {
   answers.set("/v1/audit-stalled-body", (options) => ({
     status: 200,
     json: () => new Promise((resolve, reject) => options.signal.addEventListener("abort", () => reject(new Error("aborted")))),
@@ -153,11 +146,8 @@ test("audit: a response whose body never arrives ends as 'unavailable'", finding
   assert.equal(result.state, "unavailable");
 });
 
-// QBQ-S-15 (b): answers that are valid JSON but not what the views expect throw inside the
-// view (a BigInt division by zero, a property of null, a date out of range). The exception is
-// not caught, so the view keeps its loading skeleton and never reaches one of the four states
-// the explorer promises.
-test("audit: a malformed answer leaves the loading state", finding("QBQ-S-15", "a crafted answer makes a view throw and stay on its loading skeleton"), async () => {
+// QBQ-S-15 regression. Invalid values must not leave an explorer view loading indefinitely.
+test("audit: a malformed answer leaves the loading state", async () => {
   const crashes = [];
   const onRejection = (e) => crashes.push(String(e));
   process.on("unhandledRejection", onRejection);

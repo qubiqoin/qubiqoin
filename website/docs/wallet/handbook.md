@@ -154,7 +154,7 @@ On Windows, publishing a request starts automatic signed check-ins. The active u
 
 - **Online** means the relay received a recent signed check-in. It expires within 90 seconds unless renewed.
 - **Offline** means a previous signal expired. The planner skips these requests when making recommendations.
-- **Unknown** means there is no usable signal, including after a relay restart. **Online only** starts checked. Clear it to see offline makers and those with no signal. Quick Swap still skips offline makers.
+- **Unknown** means there is no usable signal, including after a relay restart. **Online only** starts checked. Clear it to inspect offline makers and those with no signal. Quick Swap and new matches still require a current check-in.
 
 Open **Exchanger** once to pick up a request made on another installation or in an earlier version. On later unlocks the wallet rechecks the original signed publication. It never republishes the request. Check-ins stop when you lock, switch wallets or quit.
 
@@ -168,6 +168,8 @@ On Windows open **Activity** next to the live indicator. Choose **Mine**, filter
 
 ### Calculate the remaining amount
 
+The Windows wallet checks the amount before signing and again before submitting. For QBQ, wait until the wallet has scanned the verified chain tip. For Bitcoin, use a confirmed balance checked less than 30 seconds ago. If the balance is stale, refresh it in the built-in account. If the market lists disagree, wait for a fresh feed and check **Activity** before retrying. Cancelling a request needs no balance check.
+
 With 0.001 BTC confirmed and 0.0008 BTC in active buy requests, **For new requests** shows 0.0002 BTC before fees. **0 BTC locked by requests** means the wallet has no market deposit to recover. The available limit requires a fresh built-in account balance. Bitcoin Core is a separate account.
 
 ![Sample request capacity with an existing buy request](/s/img/wallet-exchanger-balance.png)
@@ -178,7 +180,7 @@ With 0.001 BTC confirmed and 0.0008 BTC in active buy requests, **For new reques
 
 **Depth** shows current signed interest. **7D** and **30D** compare the last observed best bid and ask on each UTC day. Missing observations leave gaps. Switch to **USD** to see the stored conversion at each point. The bar below the chart shows each side’s share of current QBQ requests.
 
-Use Windows 1.3.4 or Chrome 1.3.3 or later to sign, match or cancel a request longer than 24 hours. The review shows the exact expiry. Existing requests keep their original deadline. The relay can show cancelled requests until 24 hours after their original expiry. Each maker can have up to 64 retained publications. Cancellation does not immediately release a publication slot.
+Use Windows or Chrome 1.3.10 for the [latest request checks]({{org}}/security/#release-1310). The review shows the exact expiry. Existing requests keep their original deadline. The relay can show cancelled requests until 24 hours after their original expiry. Each maker can have up to 64 retained publications. Cancellation does not immediately release a publication slot.
 
 The [homepage market panel]({{com}}/#prices) shows the lowest ask and highest bid per QBQ. Each price includes the underlying BTC amount and, when a fresh conversion is available, a USD estimate. Changes in the dollar estimate leave the signed terms unchanged. The [chart guide]({{doc:visual-swap-price}}) explains daily observations and the [test-network reference price]({{doc:echange-price}}).
 
@@ -205,7 +207,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QBQ 1.3.9 announcement]({{com}}/news/#release-139) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QBQ 1.3.10 announcement]({{com}}/news/#release-1310) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 
