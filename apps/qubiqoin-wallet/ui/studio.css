@@ -1070,3 +1070,30 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
 .qt-amount .qt-entry input:focus-visible { outline:none!important; box-shadow:none!important }
 .qt-amount:has(.qt-entry input:focus-visible) { outline:2px solid var(--accent-text); outline-offset:1px }
 .qt-amount .qt-entry input:focus-visible::placeholder { opacity:.7 }
+
+/* Mainnet account summary and cancellation archive. */
+#market-archive { gap:16px; container-type:inline-size }
+.archive-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(284px,31%); gap:16px; min-width:0 }
+.archive-layout .stack { min-width:0; align-self:start }
+.archive-layout .card { padding:clamp(14px,2cqw,24px); gap:16px }
+.archive-layout .archive-card { min-width:0; align-content:start; display:grid }
+.archive-card .card-head h2 { display:flex; align-items:center; gap:9px; font-size:20px; letter-spacing:-.03em }
+.archive-card .card-head h2 .ic { color:var(--accent-text) }
+.archive-card small { font-size:12px; color:var(--text-secondary); line-height:1.45 }
+.archive-guide { background:linear-gradient(135deg,var(--accent-soft),transparent 75%),var(--bg-card) }
+.archive-guide p { font-size:14px; line-height:1.55; margin:0 }
+.archive-filters { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+.archive-filters input { min-width:0; flex:1 1 170px; padding:8px 12px; font-size:14px }
+.archive-filters .seg button { min-width:64px; min-height:30px }
+.archive-rows { min-width:0; max-height:55vh; overflow-y:auto; overscroll-behavior:contain; padding-right:3px }
+.archive-empty { padding:46px 16px; border:1px dashed var(--line-mid); border-radius:14px; background:var(--bg-inset) }
+.archive-empty .ic { color:var(--accent-text); padding:12px; width:48px; height:48px; border-radius:50%; background:var(--accent-soft); margin-bottom:5px }
+.archive-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; border-top:1px solid var(--line); padding:14px 0 }
+.archive-row>div:first-child { display:grid; gap:4px; margin-right:auto }
+.archive-row b { font:600 14px/1.4 var(--font-mono) }
+.archive-label { background:var(--bg-inset); border:1px solid var(--line); border-radius:20px; font:600 12px/1.5 var(--font-sans); color:var(--text-secondary); padding:3px 9px }
+@container (max-width:810px) {
+  .archive-layout { grid-template-columns:minmax(0,1fr) }
+  .archive-layout .archive-guide { grid-row:1 }
+  .archive-rows { max-height:45vh }
+}

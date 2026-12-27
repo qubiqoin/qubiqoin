@@ -161,6 +161,8 @@ export function payments({ $, el, api, target, validName, mainnet, amount, forma
         return id;
       }
       require(owner.id && ["sign", "verify"].includes(op), "Open the local market identity first.");
+      require((op === "sign" ? value : JSON.parse(value))?.action?.kind === "cancel",
+        "Only cancellation of an existing request is available.");
       const data = op === "sign"
         ? await work("market_sign", [JSON.stringify(value), Math.floor(Date.now()/1000), ...credentials, owner.id], ticket)
         : await work("market_verify", [value, owner.id], ticket);

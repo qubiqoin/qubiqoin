@@ -1,8 +1,7 @@
-//! Public Mainnet v1 carries signed *requests* only. Reject inconsistent
-//! indexes before using them for capacity, presence or display. Consistency
-//! cannot establish completeness, ownership or funding.
+//! Accept only the cancellation archive. Neither legacy nor closed rows
+//! are active offers, execution records or proof of funds.
 use super::{Value, market};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 fn hash(value: &Value) -> Option<&str> {
     value.as_str().filter(|s| market::is_hex(s, 64))
@@ -14,24 +13,25 @@ pub(super) fn valid(data: &Value, now: u64) -> bool {
 
 fn validate(data: &Value, now: u64) -> Option<()> {
     let time = data["time"].as_u64()?;
-    let requests = data["requests"].as_array()?;
+    let legacy = data["legacy_requests"].as_array()?;
     let activity = data["activity"].as_array()?;
     if data["version"] != 1
         || data["network"] != "mainnet"
         || data["pair"] != "QBQ/BTC"
+        || data["mode"] != "cancel_only"
         || data["settlement"] != false
+        || !data["requests"].as_array()?.is_empty()
+        || !data["history"].as_array()?.is_empty()
         || !data.get("price")?.is_null()
         || !data["orders"].as_array()?.is_empty()
         || !data["trades"].as_array()?.is_empty()
         || time.abs_diff(now) >= market::SKEW
-        || activity.len() > 1024
-        || requests.len() > activity.len()
+        || activity.len() + legacy.len() > 1024
     {
         return None;
     }
-    let mut active = BTreeMap::new();
     let mut seen = BTreeSet::new();
-    for row in activity {
+    for (i, row) in legacy.iter().chain(activity).enumerate() {
         let id = hash(&row["id"])?;
         let maker = hash(&row["maker"])?;
         let taker = row.get("taker")?;
@@ -48,72 +48,59 @@ fn validate(data: &Value, now: u64) -> Option<()> {
             || updated.saturating_add(market::SKEW) < created
             || updated > time
             || updated > expires
-            || (!row["maker_online_until"].is_null()
-                && row["maker_online_until"].as_u64()? > time.saturating_add(market::PRESENCE_TTL))
+            || !row.get("maker_online_until")?.is_null()
         {
             return None;
         }
-        match row["state"].as_str()? {
-            "open" | "matched" if expires > time && (row["state"] == "open") == taker.is_null() => {
-                active.insert(id, row);
-            }
-            "cancelled" => {}
-            "expired" if expires <= time => {}
+        match (i < legacy.len(), row["state"].as_str()?) {
+            (true, "open") if expires > time && taker.is_null() => {}
+            (true, "matched") if expires > time && !taker.is_null() => {}
+            (false, "cancelled") => {}
+            (false, "expired") if expires <= time => {}
             _ => return None,
         }
     }
-    // Removing by ID enforces exact membership independently of list order.
-    for row in requests {
-        if active.remove(hash(&row["id"])?)? != row {
-            return None;
-        }
-    }
-    active.is_empty().then_some(())
+    Some(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
-
     const NOW: u64 = 1_800_000_000;
-    fn sample() -> Value {
+    #[test]
+    fn mainnet_accepts_only_an_archive_without_prices_or_trading() {
         let row = json!({"id":"a".repeat(64),"maker":"b".repeat(64),"taker":null,
             "side":"buy","state":"open","created":NOW-60,"updated":NOW-58,
-            "expires":NOW+3500,"qbq_qubits":100000,"btc_sats":2000});
-        json!({"version":1,"network":"mainnet","pair":"QBQ/BTC","settlement":false,
-            "time":NOW,"orders":[],"trades":[],"price":null,"requests":[row],"activity":[row]})
-    }
-
-    #[test]
-    fn request_only_feed_rejects_claimed_fills_and_inconsistent_indexes() {
-        let data = sample();
+            "expires":NOW+3500,"qbq_qubits":100000,"btc_sats":2000,"maker_online_until":null});
+        let data = json!({"version":1,"mode":"cancel_only","network":"mainnet","pair":"QBQ/BTC",
+            "time":NOW,"settlement":false,"price":null,"orders":[],"trades":[],"requests":[],
+            "history":[],"legacy_requests":[row],"activity":[]});
         assert!(valid(&data, NOW));
         assert!(!valid(&data, NOW + market::SKEW));
-        for (key, value) in [
-            ("settlement", json!(true)),
-            ("orders", json!([{}])),
+        for (field, value) in [
+            ("mode", json!("live")),
+            ("price", json!(0)),
+            ("orders", json!([row])),
+            ("requests", json!([row])),
+            ("activity", json!([row])),
             ("trades", json!([{}])),
-            ("price", json!({"confidence":100})),
-            ("activity", json!([])),
-            ("requests", json!([])),
+            ("history", json!([{}])),
+            ("settlement", json!(true)),
+            ("legacy_requests", json!([row, row])),
         ] {
             let mut changed = data.clone();
-            changed[key] = value;
-            assert!(!valid(&changed, NOW), "{key}");
+            changed[field] = value;
+            assert!(!valid(&changed, NOW), "{field}");
         }
         let mut changed = data.clone();
-        changed["requests"][0]["btc_sats"] = json!(2001);
+        changed["legacy_requests"][0]["maker_online_until"] = json!(NOW + 30);
         assert!(!valid(&changed, NOW));
-        let mut duplicate = data.clone();
-        duplicate["activity"]
-            .as_array_mut()
-            .unwrap()
-            .push(data["activity"][0].clone());
-        assert!(!valid(&duplicate, NOW));
-        let mut cancelled = data;
-        cancelled["activity"][0]["state"] = json!("cancelled");
-        cancelled["requests"] = json!([]);
-        assert!(valid(&cancelled, NOW));
+        let mut closed = data;
+        closed["legacy_requests"] = json!([]);
+        closed["activity"] = json!([row]);
+        assert!(!valid(&closed, NOW));
+        closed["activity"][0]["state"] = json!("cancelled");
+        assert!(valid(&closed, NOW));
     }
 }

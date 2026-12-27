@@ -442,21 +442,14 @@ struct Intent {
 }
 
 const CHANGED: &str = "The request or its signatures changed. Check the live market again.";
+const CANCEL_ONLY: &str = "Only cancellation of an existing request is available.";
 
 impl Intent {
     fn check(&self, owner: &str, now: u64) -> Checked<()> {
-        self.action.fresh(now)?;
-        if self.action.kind == "publish" {
-            return if self.proof.is_none()
-                && self.maker == owner
-                && self.taker.is_none()
-                && self.issued == 0
-            {
-                Ok(())
-            } else {
-                Err(CHANGED)
-            };
+        if self.action.kind != "cancel" {
+            return Err(CANCEL_ONLY);
         }
+        self.action.fresh(now)?;
         let proof = self.proof.as_ref().ok_or(CHANGED)?;
         let original = &proof.publish;
         if proof.cancel.is_some()
@@ -481,15 +474,18 @@ impl Intent {
         if self.taker != matched || matched.as_ref() == Some(&self.maker) {
             return Err(CHANGED);
         }
-        match self.action.kind.as_str() {
-            "match" if owner != self.maker && matched.is_none() => Ok(()),
-            "cancel" if owner == self.maker || matched.as_deref() == Some(owner) => Ok(()),
-            _ => Err(CHANGED),
+        if owner == self.maker || matched.as_deref() == Some(owner) {
+            Ok(())
+        } else {
+            Err(CHANGED)
         }
     }
 }
 
 fn checked_envelope(signed: &Signed, owner: &str) -> Checked<String> {
+    if signed.action.kind != "cancel" {
+        return Err(CANCEL_ONLY);
+    }
     if signed.verify()? != owner {
         return Err(CHANGED);
     }
@@ -518,7 +514,7 @@ pub fn market_sign(
     Ok(checked_envelope(&signed, identity)?)
 }
 
-/// An explicit retry can reuse only the original signed public message.
+/// An explicit retry can reuse only a previously signed cancellation.
 #[wasm_bindgen]
 pub fn market_verify(request: &str, identity: &str) -> Result<String, String> {
     if request.len() > 100_000 {
@@ -526,4 +522,67 @@ pub fn market_verify(request: &str, identity: &str) -> Result<String, String> {
     }
     let signed: Signed = serde_json::from_str(request).map_err(|_| CHANGED)?;
     Ok(checked_envelope(&signed, identity)?)
+}
+
+#[cfg(test)]
+mod market_tests {
+    use super::*;
+
+    #[test]
+    fn only_participant_cancellations_can_be_signed_or_retried() {
+        let maker = RecoveryPhrase::generate().unwrap();
+        let taker = RecoveryPhrase::generate().unwrap();
+        let maker_id = market::identity(&maker);
+        let taker_id = market::identity(&taker);
+        let t = 1_800_000_000;
+        let publication = Action {
+            kind: "publish".into(),
+            side: "sell".into(),
+            id: String::new(),
+            qbq_qubits: 100_000_000,
+            btc_sats: 10_000,
+            nonce: "1".repeat(32),
+            created: t,
+            expires: t + 3600,
+        };
+        let original = market::sign(&maker, publication.clone()).unwrap();
+        let mut intent = Intent {
+            action: publication.clone(),
+            maker: maker_id.clone(),
+            issued: 0,
+            taker: None,
+            proof: None,
+        };
+        assert_eq!(intent.check(&maker_id, t), Err(CANCEL_ONLY));
+        assert_eq!(checked_envelope(&original, &maker_id), Err(CANCEL_ONLY));
+        intent.action = Action {
+            kind: "match".into(),
+            id: original.id(),
+            created: t + 1,
+            ..publication
+        };
+        intent.issued = t;
+        intent.proof = Some(Proof {
+            publish: original,
+            matching: None,
+            cancel: None,
+        });
+        assert_eq!(intent.check(&taker_id, t + 1), Err(CANCEL_ONLY));
+        let matched = market::sign(&taker, intent.action.clone()).unwrap();
+        assert_eq!(checked_envelope(&matched, &taker_id), Err(CANCEL_ONLY));
+
+        intent.action.kind = "cancel".into();
+        assert!(intent.check(&maker_id, t + 2).is_ok());
+        assert!(intent.check(&taker_id, t + 2).is_err());
+        intent.proof.as_mut().unwrap().matching = Some(matched);
+        intent.taker = Some(taker_id.clone());
+        assert!(intent.check(&taker_id, t + 2).is_ok());
+        assert!(intent.check(&"0".repeat(64), t + 2).is_err());
+        assert!(intent.check(&maker_id, t + 3600).is_err());
+        let cancellation = market::sign(&taker, intent.action.clone()).unwrap();
+        assert!(checked_envelope(&cancellation, &taker_id).is_ok());
+        assert!(checked_envelope(&cancellation, &maker_id).is_err());
+        intent.action.btc_sats += 1;
+        assert!(intent.check(&maker_id, t + 2).is_err());
+    }
 }

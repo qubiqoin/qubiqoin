@@ -253,7 +253,7 @@ export function buildViews(c) {
         h("p", { class: "figure lg" }, h("span", { id: "ovAvail", text: "0.00" }), h("span", { class: "unit", text: "QBQ" })),
         h("p", { class: "faint", id: "ovConfirming", hidden: true }),
         h("div", { class: "pending-incoming", hidden: true, id: "ovPending", role: "status" }),
-        h("div", { class: "hero-sub" }, h("button", {type:"button", class:"linkbtn", id:"ovPrice", text:"QBQ / BTC   ·   No verified price", on:{click:()=>go("echange")}})),
+        h("div", { class: "hero-sub" }, h("button", {type:"button", class:"linkbtn", id:"ovPrice", text:"QBQ and Bitcoin accounts", on:{click:()=>go("echange")}})),
         h("div", { class: "hero-acts" }, c.paired ? null : button("Send", { kind: "btn-primary", icon: "send", on: () => go("send") }), button("Receive", { icon: "receive", on: () => go("receive") }), button("Invoices", { icon: "qpay", on: () => go("qpay") }))),
       c.emblem("lg"))),
     h("div", { class: "card ov-activity" },

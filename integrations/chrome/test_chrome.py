@@ -387,7 +387,8 @@ def run(live, desktop):
                     return route.fulfill(json=fixtures["_quotes"].pop(0))
                 if name == "market":
                     return route.fulfill(json=dict(version=1, network="mainnet", pair="QBQ/BTC", time=int(time.time()),
-                                                   settlement=False, price=None, orders=[], trades=[], requests=[], activity=[]))
+                                                   mode="cancel_only", settlement=False, price=None, orders=[], trades=[],
+                                                   requests=[], history=[], activity=[], legacy_requests=[]))
                 if name == "tx":
                     assert route.request.method == "POST"
                     headers = route.request.all_headers()
@@ -457,7 +458,7 @@ def run(live, desktop):
             assert image.startswith(b"\x89PNG") and int.from_bytes(image[16:20], "big") == 1200
             assert int.from_bytes(image[20:24], "big") == 700
             page.locator('[data-tab="exchange"]').click()
-            expect(page.locator("#exchange")).to_contain_text("Public requests only")
+            expect(page.locator("#exchange")).to_contain_text("Cancellation only")
             expect(page.locator("#marketStatus")).to_contain_text("Live")
             page.screenshot(path=OUT / "chrome-exchange.png")
             page.locator('[data-tab="network"]').click()

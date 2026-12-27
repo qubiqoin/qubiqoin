@@ -204,102 +204,26 @@
         <div class="mx-strip">
           <div class="row left"><img src="qubiqoin-mark-on-dark.svg" alt="" width="23" height="23"><span class="btc">₿</span>
             <b>QBQ / BTC</b></div>
-          <div><strong id="marketPrice">—</strong><small id="marketConfidence">No verified price</small></div>
+          <div><b>Archive</b><small>Cancellation only</small></div>
         </div>
-        <p class="mx-fx" id="marketFx" hidden></p>
-        <p class="mx-boundary">Public requests only. No settlement, payment or deposit.</p>
+        <p class="mx-boundary">Review earlier requests or cancel your own. No funds were locked. Never send a payment for an archived request.</p>
         <div id="marketNotice" role="status" hidden></div>
         <div id="marketPending" hidden></div>
-        <div class="mx-tabs" role="group" aria-label="Exchanger views">
-          <button data-market="book" aria-pressed="true">Market</button>
-          <button data-market="publish">Trade</button>
-          <button data-market="mine">My activity</button>
-          <button data-market="history">History</button>
-        </div>
         <div id="marketReview" hidden></div>
         <div id="marketBody">
           <div>
-            <div id="marketBook">
-              <div class="row mx-book-header">
-                <h2>Order book</h2>
-                <label class="mx-check"><input type="checkbox" id="marketOnlineOnly" checked autocomplete="off"
-                  aria-controls="marketRequests marketOrders marketQuick" aria-describedby="marketPresence">Online only</label>
-              </div>
-              <div class="mx-side" role="group" aria-label="Your side">
-                <button data-side="buy" aria-pressed="true">Buy QBQ</button>
-                <button data-side="sell">Sell QBQ</button>
-              </div>
-              <div id="marketRequests"></div>
-              <div id="marketOrders"></div>
-              <p class="mx-note" id="marketPresence">Quick Swap and new matches require a recent signed check-in. Clear Online only to view offline and unknown makers.</p>
+            <div class="mx-tabs" role="group" aria-label="Archive views">
+              <button data-market="mine" aria-pressed="true">My requests</button>
+              <button data-market="archive" aria-pressed="false">Archive</button>
+              <button data-market="history" aria-pressed="false">History</button>
             </div>
-            <form id="marketPublish" class="mx-box" hidden autocomplete="off">
-              <h2>Trade request</h2>
-              <p class="mx-note">Review fixed QBQ and BTC amounts before publishing. No funds are locked.</p>
-              <div class="mx-side" role="group" aria-label="Request side">
-                <button type="button" data-offer="buy">Buy QBQ</button>
-                <button type="button" data-offer="sell" aria-pressed="true">Sell QBQ</button>
-              </div>
-              <label for="marketQbq" id="offerQuantity">You pay · QBQ</label>
-              <div class="mx-entry">
-                <input required id="marketQbq" inputmode="decimal" maxlength="17" placeholder="Minimum 0.001">
-                <button id="publishMax" type="button" hidden class="mx-share">Max</button>
-              </div>
-              <div id="publishSizing" class="mx-sizing" hidden></div>
-              <div class="row">
-                <label id="offerTotal" for="marketBtc">You receive · BTC</label>
-                <div class="mx-units" role="group" aria-label="Trade total currency">
-                  <button type="button" id="totalBtc" aria-pressed="true">BTC</button>
-                  <button type="button" id="totalUsd" aria-pressed="false" disabled>USD</button>
-                </div>
-              </div>
-              <input required id="marketBtc" inputmode="decimal" maxlength="17" placeholder="Minimum 0.00002000" aria-describedby="tradeConversion">
-              <input hidden disabled id="marketUsd" inputmode="decimal" maxlength="19" placeholder="0.00" aria-describedby="tradeConversion">
-              <p id="tradeConversion" class="mx-note" role="status"></p>
-              <label class="mx-expiry">Expires in
-                <select id="marketDuration" required aria-describedby="marketExpiryHint"></select>
-              </label>
-              <p id="marketExpiryHint" class="mx-note">Cancel an open request in My activity.</p>
-              <p id="marketRate" class="mx-note">Enter both amounts to see the rate.</p>
-              <button class="primary">Review request</button>
-            </form>
-            <div id="marketMine" hidden></div>
-            <div id="marketHistory" hidden></div>
+            <div id="marketList"></div>
+          </div>
+          <div>
             <form id="marketLookup" class="mx-box" autocomplete="off">
               <label>Find a request<input required id="marketId" maxlength="110" spellcheck="false" placeholder="Request ID or public link"></label>
               <button class="secondary">Look up ID</button>
             </form>
-          </div>
-          <div class="mx-aside">
-            <div id="marketQuick" class="mx-box">
-              <div class="row">
-                <h2>Quick Swap</h2>
-                <div class="mx-units" role="group" aria-label="Amount currency">
-                  <button data-unit="QBQ" aria-pressed="true">QBQ</button>
-                  <button data-unit="BTC" aria-pressed="false">BTC</button>
-                </div>
-              </div>
-              <div class="mx-directions">
-                <label for="quickAmount" id="quickFrom">You receive</label>
-                <div class="mx-entry">
-                  <div class="mx-amount">
-                    <input id="quickAmount" inputmode="decimal" autocomplete="off" maxlength="17" aria-label="QBQ to buy"
-                      placeholder="0.00" aria-describedby="quickSummary">
-                    <span id="quickUnit">QBQ</span>
-                  </div>
-                  <button type="button" id="quickMax" hidden class="mx-share">Max</button>
-                </div>
-                <span id="quickTo">You pay</span>
-                <output id="quickOther" for="quickAmount" aria-labelledby="quickTo">— BTC</output>
-              </div>
-              <div id="quickSizing" class="mx-sizing" hidden></div>
-              <div class="mx-totals">
-                <div><span>Funded orders</span><b id="quickFunded">—</b></div>
-                <div><span>Online requests</span><b id="quickAvailable">—</b></div>
-              </div>
-              <div id="quickSummary" aria-live="polite"></div>
-              <div id="quickResults"></div>
-            </div>
             <div id="marketIdentity"></div>
           </div>
         </div>

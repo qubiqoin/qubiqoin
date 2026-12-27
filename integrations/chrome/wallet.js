@@ -85,7 +85,8 @@ async function api(path, hex) {
 }
 async function announce(signed) {
   const body = JSON.stringify(signed);
-  if (!signed?.action || !signed.key || !signed.ml || !signed.slh || body.length > 100000) throw new Error();
+  if (signed?.action?.kind !== "cancel" || !/^[0-9a-f]{64}$/.test(signed.action.id) ||
+      !signed.key || !signed.ml || !signed.slh || body.length > 100000) throw new Error();
   return walletRequest("market", body);
 }
 async function walletRequest(path, body) {
