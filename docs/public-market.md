@@ -11,15 +11,32 @@ You pay no network fee to publish, match or cancel a public request. The signatu
 
 ## Size and availability
 
-**Trade** on Windows uses the spendable QBQ balance for sales and a recently checked BTC balance for purchases. Use the percentage slider, shortcuts such as 30% and 50%, or Max beside the amount you pay. Choose USD to enter a dollar total with up to two decimal places. Conversion rounds down to eight BTC decimal places. A refresh never reprices the draft. Check the BTC amount in review. When an entered quote expires, explicitly convert again or switch to BTC. A new amount can change the other field. Check both amounts before signing. Chrome can size a QBQ sale. The site uses your local budget. Quick Swap percentages use the largest combination of up to three eligible whole requests.
+**Trade** on Windows uses the spendable QBQ balance for sales and a recently checked BTC balance for purchases. Use the percentage slider, shortcuts such as 30% and 50%, or Max beside the amount you pay. Choose USD to enter a dollar total with up to two decimal places. Conversion rounds down to eight BTC decimal places. A refresh never reprices the draft. Check the BTC amount in review. When an entered quote expires, explicitly convert again or switch to BTC. A new amount can change the other field. Check both amounts before signing. Chrome can size a QBQ sale. The website accepts an optional local budget. If you set one, correct any invalid or excessive amount before copying the draft. Quick Swap percentages use the largest combination of up to three eligible whole requests.
 
 Windows 1.3.5 sellers can opt into two, three or four separately signed lots. A draft ending in `720h x3` proposes three 30-day lots. A sale of 12 QBQ for 0.00012000 BTC can become three requests for 4 QBQ against 0.00004000 BTC each. Any indivisible remainder goes to the first lots. Each request must meet the minimums. Each can be matched or cancelled independently. Publication is sequential. Earlier lots stay active if a later one fails. Check Activity before retrying.
 
 Publishing on Windows starts automatic signed check-ins for the active, unlocked wallet. A check-in covers that market ID’s open and matched requests, including while minimized. Switching wallets, locking, idle lock and exit stop renewal. An observed signal expires within 90 seconds. **Unknown** means the relay has no usable signal, including after a relay restart. **Online only** starts checked in Windows, Chrome and the public order book. Clear it to see all requests. Quick Swap and best-price suggestions skip offline makers. Chrome sends no check-ins. A signal can reveal when the wallet is active. It proves neither a balance nor a future response.
 
+## Read the balance strip
+
+On Windows, the chart, order book and ticket stay in place. Use **Activity** to filter by request ID or select **Mine**. Open **Settlement & refunds** to review active requests. Press **Esc** or select the close button to return to your draft. A request ID identifies a message on the relay. It cannot be used as a Bitcoin transaction ID.
+
+![Sample BTC request budget on Windows](images/wallet-exchanger-balance.png)
+
+| Example field | Amount | Meaning |
+| --- | ---: | --- |
+| Bitcoin · Confirmed balance | 0.00100000 BTC | Last confirmed balance of the built-in account |
+| Buy requests | 0.00080000 BTC | What this wallet has already offered, counting each active request once |
+| For new requests | 0.00020000 BTC | The amount Max can put in the next buy request before fees |
+| Locked by requests | 0 BTC | No Mainnet contract was funded |
+
+The example assumes a fresh balance, no other commitments and a BTC/USD quote of $49,870. The newly available amount is worth about $9.97. If the request expires or is cancelled, that amount returns to the request budget without a blockchain refund. The BTC wallet balance changes only when chain activity changes it.
+
+A dash indicates that a value cannot be calculated. Refresh the built-in account or enable its live checks to use the BTC limit. Those checks share your public Bitcoin address and IP with Blockstream. A Bitcoin Core balance belongs to a separate account and cannot size a public buy request. A separate payment can reduce the amount available to cover your requests. Check **Activity** before sending.
+
 ### How much can I request?
 
-Windows 1.3.8 subtracts every unexpired open or matched amount you owe on the paying side from your confirmed spendable balance. A maker buying QBQ and a taker matching a QBQ sale both owe BTC. The reverse side owes QBQ. Each lot counts once even when it also appears in Activity. Offline lots still count. Cancellation or expiry removes that request from the calculation. Max sizes the new request before network fees.
+Windows 1.3.8 and later subtract every unexpired open or matched amount you owe on the paying side from your confirmed spendable balance. A maker buying QBQ and a taker matching a QBQ sale both owe BTC. The reverse side owes QBQ. Each lot counts once even when it also appears in Activity. Offline lots still count. Cancellation or expiry removes that request from the calculation. Max sizes the new request before network fees.
 
 For example, at $50,000 per BTC, a $50 buy uses 0.001 BTC of the request budget. With 0.002 BTC confirmed, Max for another buy becomes 0.001 BTC. The original 0.002 BTC remains in your wallet. The comparison uses integer asset amounts, so a change in the USD quote cannot free room.
 

@@ -2,7 +2,7 @@
 
 If version 1.0.2 says **This is the newest release**, it has checked for an eligible signed release. A GitHub tag by itself cannot trigger an update. The wallet needs a valid manifest for its network, a matching signature and a package for its platform.
 
-The automatic updater never offered 1.3.0. You can go directly to [QBQ 1.3.8]({{com}}/news/#release-138), which includes [two security fixes]({{org}}/security/#release-131). You do not need to move coins or enter recovery words to install the update.
+The automatic updater never offered 1.3.0. You can go directly to [QBQ 1.3.9]({{com}}/news/#release-139), which includes [two security fixes]({{org}}/security/#release-131). You do not need to move coins or enter recovery words to install the update.
 
 ## If Windows 1.3.3 stays on the loading screen
 

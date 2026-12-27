@@ -2,6 +2,8 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
+[QBQ 1.3.9]({{com}}/news/#release-139) keeps the Windows order book visible beside Activity. The balance strip separates confirmed BTC, active requests and capacity for new requests. Chrome remains on 1.3.8 and Android on 1.3.5. Mainnet requests are unfunded.
+
 [QBQ 1.3.8]({{com}}/news/#release-138) checks outstanding request amounts and resumes Windows maker status automatically. Chrome 1.3.8 checks QBQ and directs BTC-paying requests to Windows. Android remains on 1.3.5. Mainnet requests remain unfunded.
 
 [QBQ 1.3.6]({{com}}/news/#release-136) updates the Exchanger order book and adds USD total entry, inline Max and a percentage slider. Android remains on 1.3.5.

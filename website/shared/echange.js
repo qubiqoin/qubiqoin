@@ -166,6 +166,19 @@ function draft() {
   if(!splitLots(Number(data.amount),Number(data.sats),Number(lots.value)))return null;
   return {...data,text:data.text+" x"+lots.value};
 }
+// Compare exact payment units before splitting lots or rounding the USD
+// display. Keep the original price available for resizing an oversized draft.
+function budgetError() {
+  if (!budget.value) return "";
+  const buy = maker === "buy", unit = buy ? "BTC" : "QBQ";
+  const limit = targetAmount(budget.value.trim());
+  if (!limit) return "Enter a positive " + unit + " budget up to 21,000,000 with at most 8 decimals, or clear the field.";
+  const payment = targetAmount((buy ? tradeBtc : tradeAmount).value.trim());
+  return payment && payment > limit
+    ? "Over budget by " + rawAmount(payment - limit) + " " + unit + ". Reduce the amount or adjust your limit."
+    : "";
+}
+const copyableDraft = () => budgetError() ? null : draft();
 function refreshSizes(){
   const total=targetAmount(budget.value.trim());
   const usable = inUSD && !fx() ? null : total;
@@ -173,7 +186,7 @@ function refreshSizes(){
   for(const btn of sizing)btn.disabled=!percentOf(Number(usable),Number(btn.dataset.size));
   syncRange("draft",targetAmount((maker==="buy"?tradeBtc:tradeAmount).value.trim()),usable);
 }
-budget.addEventListener("input",()=>{sizeBasis=null;refreshSizes();});
+budget.addEventListener("input",()=>{sizeBasis=null;updateDraft(true);});
 function applySize(percent){
   if (draftMax.disabled || (inUSD && !fx())) return;
   const n=percentOf(Number(targetAmount(budget.value.trim())),percent);
@@ -199,7 +212,7 @@ function budgetControls(){
   const buy=maker==="buy", currency=buy?"BTC":"QBQ", payment=$(buy?"btc-entry":"qbq-entry");
   $("lots-field").hidden=buy;
   if(draftMax.parentElement!==payment)payment.insertBefore(draftMax,payment.querySelector("span,.market-tabs"));
-  set("budget-label","My "+currency+" budget");
+  set("budget-label","You pay · "+currency+" budget");
   set("budget-unit",currency);
   set("qbq-flow",buy?"You receive":"You pay");
   set("btc-flow",buy?"You pay":"You receive");
@@ -228,14 +241,17 @@ function updateDraft(edited = false) {
   set("draft-conversion", !rate ? "Quote expired. Switch to BTC to review the exact total." :
     tradeUsd.value && !exact ? "Enter a positive USD amount with up to two decimals." :
     (exact?fmtBTC(exact)+" BTC at ":"")+dollarEstimate(rate,100000000n)+" / BTC");
-  const data = draft(), best = opposingRate();
-  if (edited || (inUSD && !rate)) {
+  const data = draft(), best = opposingRate(), error = budgetError();
+  set("budget-error", error);
+  $("budget-error").hidden = !error;
+  budget.setAttribute("aria-invalid", String(!!error));
+  if (edited || error || (inUSD && !rate)) {
     $("draft-text").hidden = true;
     set("draft-text", "");
     set("draft-status", draftHelp);
   }
   set("draft-until", "If reviewed now · " + new Date((now()+Number(ttl.value)*3600)*1000).toISOString().slice(0,16).replace("T"," ") + " UTC");
-  $("draft-copy").disabled = !data;
+  $("draft-copy").disabled = !data || !!error;
   $("draft-best").disabled = !best || (inUSD && !live);
   $("draft-best").title = best ? "Copy " + quote(best,true) + " BTC / QBQ once" : "No opposite requests available";
   set("draft-best", maker === "buy" ? "Use best ask" : "Use best bid");
@@ -282,13 +298,13 @@ $("draft-best").addEventListener("click", () => {
   updateDraft(true);
 });
 $("draft-copy").addEventListener("click", async () => {
-  const data = draft();
-  if (!data) return;
+  const data = copyableDraft();
+  if (!data) return updateDraft(true);
   try {
     await navigator.clipboard.writeText(data.text);
-    if (data.text === draft()?.text) set("draft-status", "Copied. " + draftHelp);
+    if (data.text === copyableDraft()?.text) set("draft-status", "Copied. " + draftHelp);
   } catch {
-    if (data.text !== draft()?.text) return;
+    if (data.text !== copyableDraft()?.text) return;
     const node = $("draft-text"), range = document.createRange();
     node.hidden = false;
     set("draft-text", data.text);

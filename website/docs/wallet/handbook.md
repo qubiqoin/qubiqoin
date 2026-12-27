@@ -160,7 +160,17 @@ Open **Exchanger** once to pick up a request made on another installation or in 
 
 After a disconnect, check **Settlement & refunds** before sending another request. Either side can cancel a match before expiry once the relay is reachable. No deposit is collected. Separate Bitcoin and QBQ payments cannot be reversed this way.
 
+### Keep the order book in view
+
+On Windows open **Activity** next to the live indicator. Choose **Mine**, filter by a request ID, then press **Esc** to return to the same chart and ticket. **Settlement & refunds** opens in the same side panel. A request alone cannot create a refund.
+
+![Windows Activity panel with sample requests](/s/img/wallet-exchanger-activity.png)
+
 ### Calculate the remaining amount
+
+With 0.001 BTC confirmed and 0.0008 BTC in active buy requests, **For new requests** shows 0.0002 BTC before fees. **0 BTC locked by requests** means the wallet has no market deposit to recover. The available limit requires a fresh built-in account balance. Bitcoin Core is a separate account.
+
+![Sample request capacity with an existing buy request](/s/img/wallet-exchanger-balance.png)
 
 **For new requests** subtracts open and matched amounts, including offline lots, from the confirmed spendable balance on the paying side. Max, percentage buttons and Quick Swap use the remaining budget. If your BTC is worth $100 and you already requested $50 of QBQ, you can request about $50 more at the same price. No BTC leaves your wallet. Check the exact amount in BTC before signing. Cancellation and expiry free request capacity. An ordinary payment can change your balance independently. These checks do not guarantee another wallet holds the advertised amount.
 
@@ -195,7 +205,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QBQ 1.3.8 announcement]({{com}}/news/#release-138) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QBQ 1.3.9 announcement]({{com}}/news/#release-139) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 

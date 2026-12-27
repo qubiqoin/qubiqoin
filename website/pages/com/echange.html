@@ -59,13 +59,14 @@
             <button type="button" data-maker="sell" aria-pressed="false">Sell QBQ</button>
           </div>
           <div class="qx-line-label">
-            <label for="draft-budget" id="budget-label">My BTC budget</label>
-            <small id="budget-help">Optional · Local only</small>
+            <label for="draft-budget" id="budget-label">You pay · BTC budget</label>
+            <small id="budget-help">Optional · This browser only</small>
           </div>
           <div class="qx-entry">
-            <input id="draft-budget" type="text" inputmode="decimal" autocomplete="off" maxlength="17" placeholder="Enter available balance" aria-describedby="budget-help">
+            <input id="draft-budget" type="text" inputmode="decimal" autocomplete="off" maxlength="17" placeholder="Set a spending limit" aria-describedby="budget-help budget-error">
             <span id="budget-unit">BTC</span>
           </div>
+          <p id="budget-error" role="status" hidden></p>
           <div class="qx-allocation">
             <div class="qx-range">
               <input id="draft-percent" type="range" min="0" max="100" value="0" step="1" aria-label="Percentage of my budget" disabled>

@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="docs/releases/1.3.5.md"><img alt="Android 1.3.5" src="https://img.shields.io/badge/Android-1.3.5-bb0628?style=flat-square"></a>
-  <a href="docs/releases/1.3.8.md"><img alt="Windows wallet 1.3.8" src="https://img.shields.io/badge/Windows-1.3.8-bb0628?style=flat-square"></a>
+  <a href="docs/releases/1.3.9.md"><img alt="Windows wallet 1.3.9" src="https://img.shields.io/badge/Windows-1.3.9-bb0628?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-bb0628?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-18181b?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -25,9 +25,9 @@ Each QBQ payment requires two different post-quantum signatures per signer. Veri
 
 ![QBQ on Windows in dark mode with an isolated Devnet balance and recent activity](docs/images/wallet-overview.png)
 
-**New in 1.3.8** · The Windows wallet checks how much you already offered before publishing or matching a new [QBQ/BTC request](docs/public-market.md). Max uses the amount left for new requests. The active, unlocked wallet automatically renews maker status. Chrome checks available QBQ and directs BTC-paying requests to Windows. **Mainnet requests are unfunded.** Matching never moves money. See the [test-network contract work](docs/swap-v3.md).
+**New in 1.3.9** · Keep the chart, order book and draft in view while checking Activity or Settlement & refunds. Windows shows your wallet balance, existing requests and remaining capacity separately. [See the walkthrough](docs/public-market.md#read-the-balance-strip). **Public requests remain unfunded on Mainnet.**
 
-> **[QBQ 1.3.8 includes the Windows startup fix](docs/releases/1.3.8.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome use separate downloads.
+> **[QBQ 1.3.9 includes the Windows startup fix](docs/releases/1.3.9.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome use separate downloads.
 >
 > Wallet examples use disposable accounts and test balances. Never pay an address or QR code from these images.
 
@@ -47,7 +47,7 @@ Each QBQ payment requires two different post-quantum signatures per signer. Veri
 
 | Platform | Start here | What runs locally |
 | --- | --- | --- |
-| Windows | [Download and verify 1.3.8](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
+| Windows | [Download and verify 1.3.9](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
 | Android | [Install and verify](integrations/android/README.md) · [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.5/QUBIQOIN-1.3.5-android.apk) | QBQ light wallet, multiple wallets, biometric approval and payment requests |
 | Chrome | [Installation and permissions](integrations/chrome/README.md) · [Extension](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing and market requests |
 
@@ -80,6 +80,10 @@ Economy and Standard depend on participating relays and miners. A higher fee can
 [View the 30-day market history](https://qubiqoin.com/#prices) · [Compare active requests](https://qubiqoin.com/exchange/)
 
 Choose **1 hour to 30 days** when publishing. Review the exact UTC expiry in the wallet. The 7D and 30D views separate daily asks and bids from reported trades. BTC/USD has its own chart. Gaps mean there was no usable observation for that date.
+
+| Windows · Request budget | Windows · Activity panel |
+| --- | --- |
+| [![Sample BTC total, open amount and remaining request budget](docs/images/wallet-exchanger-balance.png)](docs/images/wallet-exchanger-balance.png) | [![Activity alongside the unchanged order book and draft](docs/images/wallet-exchanger-activity.png)](docs/images/wallet-exchanger-activity.png) |
 
 | Windows · 30-day request | Website · 30-day history |
 | --- | --- |
