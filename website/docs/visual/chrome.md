@@ -12,9 +12,9 @@ The extension can sign ordinary QBQ mainnet payments with a local key. It can al
 
 The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-For `qubiqoin-chrome-1.3.6.zip` only, the SHA-256 digest is `a8bb967ad54a04701bc339a79a86bfeb7fc20cb48092c2612472fe2942415272`.
+For `qubiqoin-chrome-1.3.8.zip` only, the SHA-256 digest is `7ef363bd73969a6fe0d0415d945f2e713fd57d6d1f7027415e1372a874452fe3`.
 
-The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.6 source tag]({{repo}}/tree/v1.3.6/integrations/chrome) for version 1.3.6. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
+The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.8 source tag]({{repo}}/tree/v1.3.8/integrations/chrome) for version 1.3.8. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
 
 ## Create a local wallet
 
@@ -62,7 +62,9 @@ Open **Exchanger** in the popup or [expand it into a tab]({{org}}/chrome/#exchan
 3. Review the terms, public IDs and expiry. Chrome checks the original signature before matching. Publishing, matching and cancellation each require the wallet password. A match cannot prove funds or move coins. Never send a payment based on a match.
 4. Check **My activity** for recent requests. Select one to copy a public link or cancel. Either participant can cancel a match. If the reply was lost, check the ID first. An explicit retry resends the same signed message.
 
-The planner skips **Offline** makers. **Online** means a signed check-in is still valid for up to 90 seconds. **Unknown** includes makers who never opted in. A check-in gives no assurance of funds or a response. A seller using the [Windows wallet]({{doc:wallet-handbook}}) can publish up to four separately signed lots. Review each ID and both amounts before matching.
+Chrome checks how much QBQ you can offer through the public node. The node sees your address and IP. Open and matched QBQ amounts reduce Max, including requests hidden by the online filter. Use Windows to sign a request that pays BTC. Chrome can compare prices on either side and cancel previous requests.
+
+The planner skips **Offline** makers. **Online** means a signed check-in is still valid for up to 90 seconds. **Unknown** includes makers publishing only from Chrome. A check-in gives no assurance of funds or a response. A seller using the [Windows wallet]({{doc:wallet-handbook}}) can publish up to four separately signed lots. Review each ID and both amounts before matching.
 
 **History** separates closed requests from settled trades. Requests require no deposit, so there is nothing to refund. Manage any test swap and refund in the original desktop wallet.
 

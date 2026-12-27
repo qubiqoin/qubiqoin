@@ -127,6 +127,41 @@ export function exchange({ $, el, api, announce, local, go }) {
     return total > 0 && total <= confirmed ? total : null;
   }
 
+  const desktopOnly = "Use QBQ desktop to buy QBQ. Chrome can compare BTC and USD amounts but cannot verify a Bitcoin balance.";
+  const addressNotice = "Signing and retrying check your public address and spendable QBQ with the public node. Active sales and matches count toward your limit. No coins are locked.";
+  const paysBtc = (kind, row) => (kind === "publish" && row.side === "buy") ||
+    (kind === "match" && row.side === "sell");
+  class BudgetError extends Error {}
+
+  function remainingQbq(balance, owner, retryId) {
+    if (!ready() || !owner || owner !== identity() || !Number.isSafeInteger(balance) || balance < 0) return null;
+    const at = marketTime();
+    let remaining = balance;
+    // One record per ID even if the feed repeats it in activity. The
+    // counterparty of a buy request owes QBQ once that request is matched.
+    for (const row of snapshot.all.values()) {
+      if (row.id === retryId || row.expires <= at || !["open", "matched"].includes(row.state)) continue;
+      if ((row.maker === owner && row.side === "sell") || (row.taker === owner && row.side === "buy")) {
+        remaining -= row.qbq_qubits;
+        if (remaining <= 0) return 0;
+      }
+    }
+    return remaining;
+  }
+  async function checkBudget(kind, row, owner, retryId) {
+    if (kind === "cancel") return;
+    if (paysBtc(kind, row)) throw new BudgetError(desktopOnly);
+    if (!visible() || !ready() || !owner?.id || owner.id !== identity()) throw new Error();
+    const unavailable = "Cannot verify available QBQ. Check your balance and pending activity, then try again.";
+    if (local.pendingId()) throw new BudgetError(unavailable);
+    const balance = await availableQbq(owner.address).catch(() => null);
+    const left = remainingQbq(balance, owner.id, retryId);
+    if (!visible() || owner.address !== account()?.address || local.pendingId() || left === null)
+      throw new BudgetError(unavailable);
+    if (row.qbq_qubits > left) throw new BudgetError("Only " + decimal(left) +
+      " QBQ available after active requests and matches. Reduce the amount or cancel another request.");
+  }
+
   // Perform an address lookup only after a deliberate action. Coalesce a drag
   // into one lookup and discard stale results after an edit or wallet switch.
   function shareButtons(prefix, inputId) {
@@ -158,7 +193,7 @@ export function exchange({ $, el, api, announce, local, go }) {
       sequence++;
       group.removeAttribute("aria-busy");
       if (prefix === "quick") $("quickResults").inert = false;
-      caption.textContent = "Available QBQ · before fees";
+      caption.textContent = "Sizing checks your address with the public node.";
       display(0);
     }
     function fill(percent, drag = false) {
@@ -181,12 +216,14 @@ export function exchange({ $, el, api, announce, local, go }) {
         if (!valid()) return;
         const balance = await availableQbq(address).catch(() => null);
         if (!valid()) return;
-        const amount = percentOf(balance, percent);
+        const left = remainingQbq(balance, identity());
+        const amount = percentOf(left, percent);
         group.removeAttribute("aria-busy");
         if (local.pendingId() || !amount) {
           reset();
           if (prefix === "publish") updateRate();
-          note("No available QBQ for this shortcut. Check your balance and pending activity.", true);
+          note(left === 0 ? "Active requests and matches already use your available QBQ." :
+            "No available QBQ for this shortcut. Check your balance and pending activity.", true);
           return;
         }
         input.value = decimal(amount);
@@ -195,7 +232,7 @@ export function exchange({ $, el, api, announce, local, go }) {
           entered.QBQ = input.value;
           paintQuick();
         } else updateRate();
-        caption.textContent = decimal(balance) + " QBQ before fees";
+        caption.textContent = decimal(left) + " QBQ for new requests · before fees";
         note();
       }, drag ? 140 : 0);
     }
@@ -359,6 +396,13 @@ export function exchange({ $, el, api, announce, local, go }) {
         paintReview();
         return;
       }
+      if (paysBtc(kind, row)) {
+        panel.append(field(desktopOnly, "mx-boundary"));
+        if (kind === "match") panel.append(share(row));
+        paintReview();
+        return;
+      }
+      if (kind !== "cancel") panel.append(field(addressNotice));
       panel.append(field(kind === "match"
         ? "You want to " + label(opposite(row.side)).replace("QBQ", "the full quantity").toLowerCase() + ". Matching only records mutual interest."
         : kind === "cancel" ? "Cancel the public request. The signed history remains visible."
@@ -404,7 +448,7 @@ export function exchange({ $, el, api, announce, local, go }) {
   function validDetail(d) {
     if (!d || d.owner?.address !== account()?.address || d.owner?.id !== identity()) return false;
     if (d.kind === "identity") return !!d.owner && !d.owner.id;
-    return ready() && d.row.expires > marketTime() && performance.now() - d.began < 120000 &&
+    return !paysBtc(d.kind, d.row) && ready() && d.row.expires > marketTime() && performance.now() - d.began < 120000 &&
       allowed(d.kind, d.row, identity()) &&
       (d.kind !== "publish" || !inUsd || !!quote()) &&
       (d.kind !== "match" || matchable(snapshot.all.get(d.row.id))) &&
@@ -473,7 +517,7 @@ export function exchange({ $, el, api, announce, local, go }) {
         await handler();
       });
     } catch (error) {
-      if (active && ticket === epoch) note(hasPending() ? "No confirmation. Check the request ID before retrying." :
+      if (active && ticket === epoch) note(error instanceof BudgetError ? error.message : hasPending() ? "No confirmation. Check the request ID before retrying." :
         local.marketError(error) || "Could not verify the market or wallet. Refresh and review again.", true);
     } finally {
       busy = false;
@@ -491,6 +535,8 @@ export function exchange({ $, el, api, announce, local, go }) {
     if (detail !== d || !visible() || !validDetail(d)) throw new Error();
     const { kind, row, owner } = d;
     const proof = kind === "publish" ? null : await api("market/" + row.id);
+    if (detail !== d || !visible() || !validDetail(d)) throw new Error();
+    await checkBudget(kind, row, owner);
     if (!visible() || detail !== d || !validDetail(d) || (proof &&
       (!Object.hasOwn(proof, "matching") || !Object.hasOwn(proof, "cancel")))) throw new Error();
     const intent = { action:action(kind, row), maker:row.maker, taker:row.taker,
@@ -507,9 +553,31 @@ export function exchange({ $, el, api, announce, local, go }) {
   async function post(record, envelope) {
     const message = envelope.signed;
     const id = message.action.id || envelope.id;
+    const ticket = epoch;
+    if (!visible() || identity() !== record.owner || record.id !== envelope.id ||
+        JSON.stringify(message) !== record.message) throw new Error();
+    let confirmedMatch = false;
+    if (message.action.kind !== "cancel") {
+      // Signing can take seconds. Re-read the journal and spendable outputs
+      // before announcement, even on an identical retry after a lost reply.
+      await refresh();
+      if (!visible() || ticket !== epoch || !ready()) throw new Error();
+      const row = snapshot.all.get(id);
+      if (message.action.kind === "match" && row?.state === "matched" && row.taker === record.owner) {
+        // A lost receipt may leave the maker unavailable for a new match.
+        // Only the identical, locally verified signature can be retried.
+        const proof = await api("market/" + id);
+        if (!visible() || ticket !== epoch || !proof?.matching) throw new Error();
+        const verified = await local.marketWork("verify", account(), JSON.stringify(proof.matching));
+        if (verified.id !== record.id || !visible() || ticket !== epoch) throw new Error();
+        confirmedMatch = true;
+      }
+      await checkBudget(message.action.kind, message.action, account(), id);
+      if (ticket !== epoch || !hasPending() || pendingRecord.id !== record.id) throw new Error();
+    }
     if (!visible() || identity() !== record.owner || record.id !== envelope.id ||
         JSON.stringify(message) !== record.message || !ready() || message.action.expires <= marketTime() ||
-        (message.action.kind === "match" && !matchable(snapshot.all.get(id))) ||
+        (message.action.kind === "match" && !confirmedMatch && !matchable(snapshot.all.get(id))) ||
         Math.abs(now() - message.action.created) > 90) throw new Error();
     const result = await announce(message);
     if (result?.ok !== true || result.id !== envelope.id || (result.request_id && result.request_id !== id))
@@ -543,6 +611,8 @@ export function exchange({ $, el, api, announce, local, go }) {
       root.append(field(titles[parsed.kind] + " · Maker " + parsed.side + " · " + decimal(parsed.qbq_qubits) +
         " QBQ for " + decimal(parsed.btc_sats) + " BTC"), el("code", id));
       root.append(button("Check request ID", () => lookup(id), "secondary", busy));
+      const needsDesktop = paysBtc(parsed.kind, parsed);
+      if (parsed.kind !== "cancel") root.append(field(needsDesktop ? desktopOnly : addressNotice));
       root.append(field("Expires " + deadline(parsed.expires)));
       const retryable = Number.isSafeInteger(parsed.created) && Math.abs(now() - parsed.created) <= 90 &&
         parsed.expires > marketTime();
@@ -553,7 +623,7 @@ export function exchange({ $, el, api, announce, local, go }) {
         if (!visible() || !ready() || !hasPending() || pendingRecord.id !== record.id) throw new Error();
         const envelope = await local.marketWork("verify", account(), record.message);
         await post(record, envelope);
-      }), "secondary", busy || !ready() || !retryable));
+      }), "secondary", busy || !ready() || !retryable || needsDesktop));
     }
     root.append(button("Dismiss local reminder", () => run(async () => {
       if (pendingRecord?.id !== record.id) throw new Error();
@@ -784,8 +854,9 @@ export function exchange({ $, el, api, announce, local, go }) {
       : !fx ? "USD entry needs a fresh BTC/USD quote." : amount ? "≈ " + usd(amount, fx) + " USD" : "";
     $("marketPublish").querySelector(".primary").disabled = !ready() || busy || !identity() ||
       hasPending() || $("publishSizing").hasAttribute("aria-busy") || (inUsd && (!fx || !row.btc_sats));
-    $("marketRate").textContent = row.qbq_qubits && row.btc_sats ? pricing(row) :
-      "Minimum 0.001 QBQ and 0.00002000 BTC. Use up to eight decimal places.";
+    $("marketRate").textContent = (row.qbq_qubits && row.btc_sats ? pricing(row) :
+      "Minimum 0.001 QBQ and 0.00002000 BTC. Use up to eight decimal places.") +
+      (offer === "buy" ? " " + desktopOnly : "");
   }
   function pending(value) {
     pendingRecord = value;

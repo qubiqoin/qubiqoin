@@ -14,7 +14,7 @@ DNA is what QUBIQOIN Network calls a node. A Full DNA on your computer checks th
 | Read the public QBQ/BTC market | The API host receives your IP when the board refreshes. Opening an entry uses the loaded feed. Choosing **View signatures** sends the request ID to the API. |
 | Publish, match or cancel a request | Public keys, request IDs, amounts, times and signatures can link activity. Anyone may keep a copy after cancellation or expiry. |
 | Split a desktop sale into lots | Each lot has a public signature and ID. All the requests share the same maker ID. |
-| Choose **Show online** on Windows | The relay receives signed check-ins for your market ID while your wallet is open and unlocked. Observers can link recent activity across all your open requests. **Stop sharing** ends check-ins. The last signal expires within 90 seconds. |
+| Publish or reopen an active Windows request | The relay receives automatic signed check-ins for your market ID while that wallet is active and unlocked. Lock, switch or exit to stop renewal. The last signal expires within 90 seconds. Observers can link activity across your requests. |
 | Check the built-in Bitcoin balance | Blockstream receives your fixed Bitcoin address and IP. Checks start in manual mode. Optional live checks run about every 15 seconds while Exchanger or Bitcoin is visible, including the deposit window. Use **Stop live balance** to return to manual checks. |
 | Review or send built-in Bitcoin | Blockstream sees your Bitcoin address, IP, requested transaction IDs and any signed payment you broadcast. It reports confirmation status. |
 | Sign in Chrome | The encrypted QBQ wallet stays in your browser profile. The public node sees the addresses queried and signed transactions submitted. |

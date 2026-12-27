@@ -113,7 +113,7 @@
     <div class="section-head">
       <p class="eyebrow">{{os:windows}}Windows</p>
       <h2 class="t-h2" id="install-windows">Install on Windows, step by step</h2>
-      <p><b>Updating a stalled 1.3.3 wallet?</b> Close the wallet and run the verified 1.3.7 installer over the existing installation. Leave your wallet data in place and open your existing wallet as usual. No recovery words are needed. <a href="{{com}}/news/#release-134">Read about the startup fix</a>.</p>
+      <p><b>Updating a stalled 1.3.3 wallet?</b> Close the wallet and run the verified 1.3.8 installer over the existing installation. Leave your wallet data in place and open your existing wallet as usual. No recovery words are needed. <a href="{{com}}/news/#release-134">Read about the startup fix</a>.</p>
       <p>The installer puts the wallet, its DNA (<code>qubiqoind</code>), the miner, the command-line wallet and the wallet daemon into one folder of your own user account. It needs no administrator rights.</p>
     </div>
     <ol class="wl-steps">
@@ -385,7 +385,7 @@ sha256sum -c SHA256SUMS
   </section>
   <section class="section" aria-labelledby="payments">
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}Windows 1.3.7 · Android 1.3.5</p>
+      <p class="eyebrow">{{ic:wallet}}Windows 1.3.8 · Android 1.3.5</p>
       <h2 class="t-h2" id="payments">Send again or pay several people at once</h2>
       <p>After a payment, the wallet can reuse eligible change once it checks the previous transaction with your node. Incoming transfers from other people still need confirmation. The incoming panel clears once payments confirm. Open History to check a receipt. On Windows, Receive shows whether the wallet is listening for node events or checking periodically.</p>
     </div>
@@ -435,7 +435,8 @@ sha256sum -c SHA256SUMS
       <p>To bring a draft from the public site into the Windows wallet, choose <b>Copy draft for wallet</b>. Paste it into the order book search box and choose <b>Find</b>. The wallet fills in the unsigned terms. Check the side and expiry before you publish.</p>
       <p><b>7D</b> and <b>30D</b> compare the latest observed bid and ask on each UTC day. Values reflect signed requests. Only completed trades can contribute to a verified price. For requests longer than 24 hours, both participants should use Windows 1.3.6 or Chrome 1.3.6, or a later version.</p>
       <p><b>Size a request.</b> Use the slider, 30%, 50% or Max in Trade. Choose USD to type a dollar total. The wallet converts once and shows the exact BTC total before you sign. A sale uses spendable QBQ. A purchase needs a recent Bitcoin balance check. For a sale, choose up to four lots under Allow partial matches. Review each amount. Each lot can be matched or cancelled separately. Check Activity if posting stops.</p>
-      <p><b>Availability.</b> Choose Your requests → Show online to resume signed check-ins. The Windows wallet can continue while minimized. Locking, switching or quitting ends the session. After 90 seconds without another signal, an observed maker appears offline. Unknown means no signal is available. Online only starts checked and shows recent check-ins. Clear it to see all requests. It cannot guarantee a reply or prove a balance.</p>
+      <p><b>Request budget.</b> Max subtracts your open and matched amounts, including offline requests. Windows checks confirmed spendable QBQ for a sale or a recent Bitcoin balance for a purchase. This limits new requests in the wallet. It does not lock funds or guarantee that another maker has funds.</p>
+      <p><b>Availability.</b> Publishing starts automatic signed check-ins while your Windows wallet is active and unlocked. Open Exchanger once for older requests. Check-ins continue while minimized. Locking, switching wallets or quitting stops renewal. A signal expires within 90 seconds. Online only starts checked. Clear it to see all requests.</p>
       <p>Choose <b>Exchanger → Add Bitcoin</b> for your Bitcoin mainnet address and QR code. Check the wallet name, network and full address. <b>Never send funds to an address or QR code in a screenshot.</b> QBQ and BTC transfers stay separate. Mainnet swaps are disabled.</p>
       <p>The built-in account displays one fixed address offline. Reusing it links payments. <b>Refresh balance</b> checks once. <b>Enable live balance</b> checks about every 15 seconds while Exchanger, Quick Swap or Bitcoin is visible, including the deposit window. Both options share your IP and Bitcoin address with Blockstream.</p>
       <p>Only confirmed BTC can fund a built-in payment. Choose <b>Send Bitcoin</b> to check the recipient, fee and total before signing. <a href="/docs/visual-guides/bitcoin/">See payment limits, recovery and the separate Bitcoin Core option</a>.</p>

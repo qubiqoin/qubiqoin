@@ -34,6 +34,9 @@ class Relay:
         self.future = False
         self.online_until = None
         self.unconfirmed = 0
+        self.balance = 200000001
+        self.reads = 0
+        self.drop_at = None
         self.price = None
 
     def api(self, path="market", payload=None):
@@ -94,12 +97,13 @@ class Relay:
         if path == "info":
             return route.fulfill(json={"network": "mainnet", "chain_id": "qubiqoin-mainnet-1", "height": 1, "synced": True})
         if path.startswith("address/") and "/utxos" in path:
+            self.reads += 1
             coin = {"address": path.split("/")[1], "txid": "a"*64, "index": 0, "kind": "pay",
-                    "value": 200000001, "height": 1, "confirmations": 1, "reward": False, "spendable_height": 1}
+                    "value": 1 if self.drop_at == self.reads else self.balance, "height": 1, "confirmations": 1, "reward": False, "spendable_height": 1}
             return route.fulfill(json={"utxos": [coin, dict(coin, index=1, reward=True)]})
         if path.startswith("address/"):
             return route.fulfill(json={"address": path.split("/")[1], "txs": [],
-                                       "balance": {"confirmed": 200000001, "unconfirmed": self.unconfirmed}})
+                                       "balance": {"confirmed": self.balance, "unconfirmed": self.unconfirmed}})
         return route.abort()
 
 
@@ -149,6 +153,30 @@ def sign(page, password):
     expect(page.locator("#marketNotice")).not_to_contain_text("Verifying", timeout=35000)
 
 
+def buyer_fixture(page, password, quantity, hours, relay):
+    """Create an external buyer for the loopback relay, not a Chrome UI action."""
+    # This temporary test profile has no money. Use the unchanged bundled
+    # verifier and signer so the sell-side UI must verify real signatures.
+    message = page.evaluate("""async ([password, quantity, hours]) => {
+        const {vault} = await chrome.storage.local.get("vault");
+        const {action, now} = await import("./market.mjs");
+        const request = action("publish", {side:"buy", qbq_qubits:quantity*100000000,
+            btc_sats:10000, expires:now()+hours*3600});
+        const intent = {action:request, maker:vault.market, taker:null, issued:0, proof:null};
+        const w = new Worker("signer.js", {type:"module"});
+        return new Promise((resolve, reject) => {
+            w.onmessage = ({data}) => {
+                if (data.error) reject(new Error(data.error));
+                else resolve(JSON.parse(data.value).signed);
+            };
+            w.onerror = () => reject(new Error("Fixture signing failed"));
+            w.postMessage({action:"market_sign", args:[JSON.stringify(intent), now(),
+                vault.vault, password, vault.address, vault.market]});
+        });
+    }""", [password, quantity, hours])
+    assert relay.api(payload=json.dumps(message))["ok"]
+
+
 def exercise(browser, work, relay):
     a, first = onboard(browser, work, relay, "popup")
     expect(a.get_by_role("checkbox", name="Online only")).to_be_checked()
@@ -178,6 +206,15 @@ def exercise(browser, work, relay):
     a.click("[data-offer=buy]")
     expect(a.locator("#publishSizing")).to_be_hidden()
     expect(a.locator("#publishMax")).to_be_hidden()
+    expect(a.locator("#marketRate")).to_contain_text("Use QBQ desktop")
+    a.fill("#marketQbq", "1")
+    a.fill("#marketBtc", "0.0001")
+    before = relay.reads
+    a.click("#marketPublish .primary")
+    expect(a.locator("#marketReview")).to_contain_text("Use QBQ desktop")
+    expect(a.locator("#marketApprove")).to_have_count(0)
+    assert relay.reads == before
+    a.click("#marketReview .mx-back")
     a.click("[data-offer=sell]")
     assert fits(a)
     a.fill("#marketQbq", "1.00000001")
@@ -212,6 +249,12 @@ def exercise(browser, work, relay):
     expect(a.locator("#marketReview")).to_contain_text("30 days")
     deadline = a.locator("#marketReview .mx-expiry-line").inner_text()
     assert fits(a)
+    expect(a.locator("#marketReview")).to_contain_text("public node")
+    relay.balance = 100000000
+    sign(a, first)
+    expect(a.locator("#marketNotice")).to_contain_text("Only 1.00000000 QBQ")
+    assert not relay.posts
+    relay.balance = 200000001
     sign(a, first + "wrong")
     assert not relay.posts
     sign(a, first)
@@ -272,9 +315,9 @@ def exercise(browser, work, relay):
     expect(b.locator("#marketRequests .mx-maker")).to_have_attribute("data-state", "Online")
     expect(b.locator("#quickOther")).to_have_text("0.0001 BTC")
     b.get_by_text("Review match", exact=True).click()
-    expect(b.locator("#marketApprove")).to_be_enabled()
-    expect(b.locator("#marketApprove")).to_be_disabled(timeout=5500)
-    expect(b.locator("#marketMakerState")).to_have_attribute("data-state", "Offline")
+    expect(b.locator("#marketReview")).to_contain_text("Use QBQ desktop")
+    expect(b.locator("#marketApprove")).to_have_count(0)
+    expect(b.locator("#marketMakerState")).to_have_attribute("data-state", "Offline", timeout=5500)
     b.click("[data-market=book]")
     expect(online).to_be_checked()
     expect(b.locator("#marketRequests .mx-item")).to_have_count(0)
@@ -310,19 +353,28 @@ def exercise(browser, work, relay):
     b.get_by_text("Review match", exact=True).click()
     expect(b.locator("#marketReview")).to_contain_text(row["maker"])
     expect(b.locator("#marketDetailFx")).to_contain_text("$8.00 total")
-    relay.corrupt = True
-    sign(b, second)
+    expect(b.locator("#marketApprove")).to_have_count(0)
+    # This maker already listed 1.00000001 QBQ. Count the ID only once
+    # even though it occurs in both the order book and activity.
+    a.click("[data-market=publish]")
+    a.click("[data-offer=sell]")
+    a.click("#publishMax")
+    expect(a.locator("#marketQbq")).to_have_value("1.00000000")
+    a.fill("#marketQbq", "1.00000001")
+    a.fill("#marketBtc", "0.00010000")
+    a.click("#marketPublish .primary")
+    sign(a, first)
+    expect(a.locator("#marketNotice")).to_contain_text("Only 1.00000000 QBQ")
     assert len(relay.posts) == 2
-    relay.corrupt = False
-    sign(b, second)
-    expect(b.locator("#marketNotice")).to_contain_text("Interest matched")
-    expect(b.locator("#marketMine")).to_contain_text("matched")
-    assert len(relay.posts) == 3
-    b.click("#marketMine .mx-item")
-    b.click("#marketProceed")
-    sign(b, second)
-    expect(b.locator("#marketNotice")).to_contain_text("Request cancelled")
-    assert len(relay.posts) == 4
+    a.click("[data-market=mine]")
+    a.click("#marketMine .mx-item")
+    a.click("#marketProceed")
+    relay.unconfirmed = -1
+    before = relay.reads
+    sign(a, first)
+    expect(a.locator("#marketNotice")).to_contain_text("Request cancelled")
+    relay.unconfirmed = 0
+    assert relay.reads == before and len(relay.posts) == 3
     for publication in relay.posts:
         assert json.loads(publication)["action"]["expires"] == row["expires"]
     assert not any(secret in body for body in relay.posts for secret in (first, second))
@@ -335,7 +387,7 @@ def exercise(browser, work, relay):
     a.fill("#marketPassword", first)
     a.click("#marketApprove")
     expect(a.locator("#marketIdentity code")).to_have_text(original["vault"]["market"], timeout=30000)
-    assert a.evaluate("chrome.storage.local.get('vault')") == original and len(relay.posts) == 4
+    assert a.evaluate("chrome.storage.local.get('vault')") == original and len(relay.posts) == 3
     a.click("[data-market=history]")
     a.click("#marketRefresh")
     expect(a.locator("#marketHistory")).to_contain_text("cancelled")
@@ -345,20 +397,9 @@ def exercise(browser, work, relay):
     expect(a.locator("#marketReview")).to_contain_text("cancelled")
     expect(a.locator("#marketProceed")).to_have_count(0)
     # Two separate signed buy requests produce an exact suggestion on the sell side.
-    for quantity, duration in (("1", "1"), ("2", "336")):
-        b.click("[data-market=publish]")
-        b.click("[data-offer=buy]")
-        expect(b.locator("#marketDuration")).to_have_value("24")
-        b.select_option("#marketDuration", duration)
-        b.fill("#marketQbq", quantity)
-        b.fill("#marketBtc", "0.0001")
-        b.click("#marketPublish .primary")
-        sign(b, second)
-        expect(b.locator("#marketNotice")).to_contain_text("Request published")
-        published = json.loads(relay.posts[-1])["action"]
-        seconds = int(duration) * 3600
-        assert seconds - 120 <= published["expires"] - published["created"] <= seconds
-    assert len(relay.posts) == 6
+    for quantity, hours in ((1, 1), (2, 336)):
+        buyer_fixture(b, second, quantity, hours, relay)
+    assert len(relay.posts) == 3
     a.click("[data-market=book]")
     a.click("[data-side=sell]")
     a.click("#marketRefresh")
@@ -377,7 +418,41 @@ def exercise(browser, work, relay):
     assert fits(a)
     a.locator("#quickResults .mx-match button").first.click()
     expect(a.locator("#marketReview")).to_contain_text("1.00000000 QBQ")
+    assert len(relay.posts) == 3
+    relay.corrupt = True
+    sign(a, first)
+    assert len(relay.posts) == 3
+    relay.corrupt = False
+    # A balance change during signing blocks even a valid signature.
+    relay.drop_at = relay.reads + 2
+    sign(a, first)
+    expect(a.locator("#marketNotice")).to_contain_text("Only 0.00000001 QBQ")
+    assert len(relay.posts) == 3
+    relay.drop_at = None
+    relay.lose = True
+    a.get_by_text("Retry identical message", exact=True).click()
+    expect(a.locator("#marketNotice")).to_contain_text("No confirmation", timeout=20000)
+    assert len(relay.posts) == 4
+    # The maker is no longer available for new matches. A verified replay
+    # must recover the receipt, without charging the same match twice.
+    relay.balance = 100000000
+    a.get_by_text("Retry identical message", exact=True).click()
+    expect(a.locator("#marketNotice")).to_contain_text("Interest matched", timeout=20000)
+    expect(a.locator("#marketMine")).to_contain_text("matched")
+    assert len(relay.posts) == 5 and relay.posts[-2] == relay.posts[-1]
+    relay.balance = 200000001
+    a.click("[data-market=publish]")
+    a.click("#publishMax")
+    expect(a.locator("#marketQbq")).to_have_value("1.00000001")
+    a.click("[data-market=mine]")
+    a.locator("#marketMine .mx-item").filter(has_text="matched").click()
+    a.click("#marketProceed")
+    sign(a, first)
+    expect(a.locator("#marketNotice")).to_contain_text("Request cancelled")
     assert len(relay.posts) == 6
+    buyer_fixture(b, second, 1, 1, relay)
+    a.click("[data-market=book]")
+    a.fill("#quickAmount", "3")
     # A malformed response must not poison the clock for the next valid feed.
     relay.future = True
     a.click("[data-market=book]")

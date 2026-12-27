@@ -6,6 +6,12 @@ Existing [V1 tickets](spec/echange-protocol.md) keep their original
 recovery deadlines. V3 funding, signing and claim completion are restricted
 to QBQ devnet and Bitcoin regtest. There is no mainnet swap support.
 
+The [public Exchanger](public-market.md) carries signed requests. A maker
+check-in indicates recent activity. The relay cannot verify wallet balances,
+reserve outputs or settle these requests. The [buyer deposit](#buyer-pre-funding-on-regtest)
+and [reservation journal](#reserving-a-pair-of-outputs) below are separate
+library APIs for isolated tests.
+
 ## Who locks what
 
 The seller first locks **only QBQ** for 49 days. No buyer or BTC destination
@@ -90,6 +96,101 @@ that time. Neither chain enforces the other chain’s deadlines.
    finding no matching BTC deposit. Missing history or ambiguous deposits
    block the helper. The native time lock alone cannot enforce this check.
 
+## Buyer pre-funding on regtest
+
+The [bid module](../crates/qubiqoin-swap/src/bid.rs) supports one full lot per
+order. The buyer can set aside regtest BTC before a seller agrees to trade.
+The buyer alone can spend this output. A seller must wait for the subsequent
+V3 contract payment before disclosing a secret.
+
+For example, the [offline fixture](../crates/qubiqoin-swap/tests/bid.rs)
+requests 1 QBQ (100,000,000 qubits) for 0.001 BTC. The buyer adds 0.00001 BTC
+for fees and creates an earmark worth 0.00101 BTC. Only 0.001 BTC goes into
+the matched contract. Any change goes back to the buyer. The initial
+funding transaction also needs its own fee.
+
+| Stage | Required checks and effect |
+| --- | --- |
+| Prepare | Authenticate the order ID, maker, amounts, keys and times independently. `bid::Earmark::new` accepts a `bid::Listing` valid for 10 minutes to 30 days. The price must be at least 2,000 satoshis and the reserve must be between 500 satoshis and 25% of the price. |
+| Set aside BTC | `fund` signs a one-input transaction from a confirmed buyer P2WPKH output to the order-specific P2WSH output at index zero. Protect the dedicated buyer key. It controls change, cancellation and the matched BTC refund. |
+| Check availability | `verify_funding` requires the expected script, value, unique outpoint, six confirmations, an active order and a fresh local view. Remove an offer from consideration as soon as a pending or confirmed spend appears. |
+| Withdraw before matching | `cancel` signs a return to the buyer using the exact confirmed unspent earmark. It works after expiry and with the QBQ node unavailable. Closing a listing leaves the coins on chain. |
+| Move into V3 | `rollover` accepts `bid::Matched` with the authenticated agreement, buyer wallet and signed recovery packet. It checks the full amount, buyer keys, timing and protected V3 funding rules. The seller’s confirmed QBQ rollover must already exist. |
+
+These methods never broadcast. Serialize funding, cancellation and rollover
+decisions for each input. A previously signed transaction can remain valid
+after the listing expires. Before any rollover, persist the agreement,
+buyer packet and recovery keys separately. One synchronized view must
+cover **both** the earmark and the matched Bitcoin script histories, including
+spent outputs and mempool entries. A single-script adapter must return an
+error when the other history is unavailable. After rollover, use the
+matched contract’s claim and refund paths.
+
+## Checking both deposits
+
+Use [`escrow::assess`](../crates/qubiqoin-swap/src/escrow.rs) after agreement.
+Supply the locally selected network pair, a new validated `v3::View`, the
+agreement, both **matched** outpoints, the buyer packet, authenticated
+`OrderStatus` and all other reservations. An outpoint identifies a specific
+transaction output by its transaction ID and index.
+
+The returned `Report` contains `qbq`, `btc` and `state`. The table uses
+the serialized state names.
+
+| State | Interpretation |
+| --- | --- |
+| `missing`, `confirming`, `claim_required` | At least one output or the verified buyer recovery packet still needs attention. |
+| `both_locked` | Both exact outputs have six or more confirmations and remain unspent. The prelock history, buyer packet, deposit uniqueness and timing checks passed for the supplied snapshot and reservations. |
+| `cancelled`, `expired` | Stop new admission. The cutoff is the earlier of the authenticated expiry and S + 12 hours. The on-chain refund deadlines still apply. |
+| `spending`, `recovery_required` | Check both legs again. A confirmed seller BTC claim can require immediate buyer recovery even after order cancellation. |
+| `bitcoin_refund_window`, `qbq_refund_window`, `refund_pending` | Check each spend and chain clock. A deadline alone proves no refund. |
+| `refunded`, `settled` | Both refund spends or both claim spends, respectively, reached the confirmation threshold on the observed chains. Recheck after a reorganisation. |
+
+Recovery states take precedence over listing status. Wrong networks,
+ambiguous histories, mismatched outputs and conflicting reservations can
+return errors. Discard cached eligibility on error. Keep recovery available
+independently, especially the Bitcoin-only refund during a QBQ outage.
+
+## Reserving a pair of outputs
+
+The [local journal](../crates/qubiqoin-swap/src/escrow/journal.rs) prevents
+cooperating writers from reserving the same authenticated order ID or
+either deposit twice. Initialize it once with
+`ReservationJournal::create(directory)` in an existing private directory.
+On subsequent starts use `open`. All writers must use the same directory
+on a local filesystem supporting OS locks and atomic replacement.
+
+This Rust example assumes an existing journal. The application supplies
+`read_order_and_chains`, which checks the authenticated order against
+the agreement and returns its current status and a fresh validated view.
+
+```rust
+use qubiqoin_swap::escrow::{ReservationJournal, State};
+
+let journal = ReservationJournal::open(directory)?;
+let report = journal.reserve(order_id, &agreement, &ids, &buyer_claim, || {
+    read_order_and_chains(order_id, &agreement)
+})?;
+assert_eq!(report.state, State::BothLocked);
+```
+
+The callback runs inside the exclusive lock. Avoid re-entering the journal
+there. The transaction reloads all records, rejects duplicate order IDs
+and outpoints, calls `assess` and accepts only `State::BothLocked`. Both
+outpoints are committed together by atomic replacement. A reservation gives
+no spend authority. Repeat the chain, order and timing checks before each
+action.
+
+After a crash or uncertain write, inspect `reservations()` before retrying.
+An exact retry of a committed reservation fails. Records survive cancellation,
+expiry, refund and settlement. The limit is 4,096 lifetime records. The
+file holds only order IDs and outpoints. Back up the agreement and buyer
+packet independently. Stop new reservations if the journal is missing,
+corrupt or full. Reconcile the original records before continuing. A checksum
+can detect corruption but cannot detect an older valid copy restored over
+the file. Separate devices and cloud-synced directories cannot provide
+this local uniqueness guarantee.
+
 ## Buyer authorization and recovery
 
 `claim_plan` fixes one confirmed rollover input, one payment to the
@@ -144,6 +245,28 @@ when available. Only two confirmed claims yield `settled: true`.
 Bitcoin-only mode reconstructs the QBQ outpoint but makes no assertion
 about QBQ inclusion, settlement or readiness to claim.
 
+With both nodes and a matching deposit pair, the
+[desktop observer](../apps/qubiqoin-wallet/src/echange/v3.rs) adds
+`collateral`. A ticket with confirmed deposits and no supplied buyer packet
+can produce this fragment while the reveal window is open.
+
+```json
+{
+  "collateral": {
+    "scope": "standalone_ticket",
+    "other_reservations_checked": false,
+    "spend_authority": false,
+    "observation": { "qbq": "locked", "btc": "locked", "state": "claim_required" }
+  }
+}
+```
+
+This inspection uses the reveal deadline as its local upper bound. It has
+no signed order expiry, cancellation history or cross-order journal.
+Even `both_locked` here cannot establish market-wide exclusivity. A failed
+supplemental assessment yields `observation: null` and leaves the separate
+recovery checks available. Bitcoin-only replies omit `collateral`.
+
 `buyer_claim_verified` covers the supplied packet. A successful recovery
 also returns `recovery.txid`, `recovery.hex`, `recovery.buyer_qubits` and
 `recovery.submitted` set to false. The bytes include the already disclosed
@@ -160,11 +283,13 @@ reorganisation-aware index before this diagnostic can serve it.
 
 ## Remaining risks
 
-Signing the Bitcoin claim can reveal the secret even if the transaction is
-never mined. A buyer who learns it can take QBQ and later recover BTC.
-Conversely, a buyer who misses the QBQ refund window can lose both assets.
-The tests demonstrate that the buyer claim and seller refund are each
-valid against the same unspent QBQ output after the deadline. Only one wins.
+Sharing a signed Bitcoin claim can reveal the secret even if the transaction
+never confirms. A buyer who learns it can take QBQ and later recover BTC.
+If the seller has already claimed BTC, the buyer must get the QBQ claim
+confirmed before the seller can win a refund race. From S + 72 hours on
+the QBQ chain, both the buyer claim and seller refund can spend the same
+unspent output. Only one can confirm. A buyer who loses this race can lose
+the entire payment.
 
 The caller must supply a trustworthy `View` from synchronized, validated
 chains. Check previous outputs, witnesses, inclusion, unspent status and
@@ -177,38 +302,26 @@ reorganisation. Reliable spend discovery, fee replacement, recovery after
 outages, duplicate funding protection across devices, independent review
 and adversarial testing remain necessary before considering live funds.
 
-## Reproduce the checks
+## Reproduce the offline checks
 
-Run from the repository root. The default test uses disposable QBQ
-wallets, mined devnet blocks with accelerated timestamps and Bitcoin script
-verification. The optional test also starts two separate Bitcoin Core
-regtest histories, with temporary data directories, isolated loopback RPC
-ports and peer connections disabled.
+Run the following from the repository root with dependencies already cached.
+These targets use disposable keys, temporary files and synthetic observations.
+They start no node, mine no blocks and broadcast no transactions.
 
 ```powershell
-cargo test --release --locked -p qubiqoin-swap --test v3
-$env:QBQ_REGTEST_BIN = 'C:\Bitcoin\bin'
-cargo test --release --locked -p qubiqoin-swap --test v3 -- --include-ignored
-cargo test --release --locked -p qubiqoin-wallet --lib -- v3:: --include-ignored
+cargo test --offline --locked -p qubiqoin-swap --lib escrow::
+cargo test --offline --locked -p qubiqoin-swap --test bid
+cargo test --offline --locked -p qubiqoin-swap --test v3 -- canonical_version_and_chain_ids bitcoin_refund_after_restart_without_qbq_rechecks_the_current_tip --exact
+cargo test --offline --locked -p qubiqoin-wallet-core --lib file::tests::an_interrupted_write_leaves_the_old_file_intact -- --exact
+cargo test --offline --locked -p qubiqoin-wallet --lib -- echange::v3::tests::strict_observer_input observer::v3::tests::incomplete_history_and_expired_snapshots_are_unusable --exact
 ```
 
-Point `QBQ_REGTEST_BIN` at a local directory containing `bitcoind` and
-`bitcoin-cli`. The swap fixture supplies observations to the library.
-Separate desktop tests exercise the actual regtest observer, including a
-pending refund, a mined refund and duplicate funding. An in-memory devnet
-test checks spender discovery, rejects tampered filters and witnesses, and
-detects a changed tip. A separate headless desktop check with both local
-nodes verified the empty regtest response without creating a wallet and
-rejected an unknown prelock, mixed networks and a missing authorization.
-This does not cover a funded V3 trade through the complete desktop API or
-an unattended monitoring service.
+The bid fixture checks Bitcoin signatures and scripts, a protected full-lot
+rollover, journal reopening and recovery from a saved buyer packet after
+expiry. The escrow tests cover confirmation changes, refund boundaries,
+duplicate reservations, concurrent writers and corrupted records. The
+wallet tests cover invalid inputs, stale snapshots and interrupted writes.
 
-On Windows with Bitcoin Core 32.1.0, all three V3 tests passed. Core mined
-the seller claim and buyer refund in separate histories. The devnet mined
-the corresponding buyer claim and seller refund. The buyer wallet shut
-down before BTC funding. A watcher completed the saved authorization and
-a restored wallet recognized the payout. Negative checks covered
-immature deposits, wrong chains and keys, changed amounts, incomplete
-history, duplicate funding, shallow confirmations and expired windows.
-The full crate run with `--include-ignored` passed all ten V1, V2 and V3
-tests. Those results use accelerated chain times and disposable test coins.
+Keep the exact filters above. Other [V3 integration tests](../crates/qubiqoin-swap/tests/v3.rs)
+build chains or use Bitcoin Core. The offline checks cannot establish real
+network propagation, unattended recovery or end-to-end desktop settlement.

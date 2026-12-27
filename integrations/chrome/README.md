@@ -4,9 +4,9 @@ Create a mainnet wallet, recover an existing Chrome backup, receive QBQ, sign pa
 
 ## Install and update
 
-Version 1.3.6 bundles `fips204` 0.5.2 in the WebAssembly wallet engine. See the [security update in 1.3.1](../../docs/releases/1.3.1.md#security-update).
+Version 1.3.8 bundles `fips204` 0.5.2 in the WebAssembly wallet engine. See the [security update in 1.3.1](../../docs/releases/1.3.1.md#security-update).
 
-1. Find `qubiqoin-chrome-1.3.6.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) before extracting to a permanent folder. The SHA-256 for 1.3.6 is `a8bb967ad54a04701bc339a79a86bfeb7fc20cb48092c2612472fe2942415272`.
+1. Find `qubiqoin-chrome-1.3.8.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) before extracting to a permanent folder. The SHA-256 for 1.3.8 is `7ef363bd73969a6fe0d0415d945f2e713fd57d6d1f7027415e1372a874452fe3`.
 2. Open `chrome://extensions`. Enable **Developer mode** and choose **Load unpacked**. Select the extracted folder containing `manifest.json`.
 3. Pin QBQ (previously QUBIQOIN in 1.2.9). Open it and use the expand button for a full tab.
 
@@ -55,7 +55,11 @@ The [visual guide](https://qubiqoin.org/docs/visual-guides/chrome/) covers each 
 
 **Online only** is checked by default. The order book and Quick Swap include only makers with a current signed check-in reported by the relay. Clear the checkbox above the book to show all open requests, including makers with unknown status. Quick Swap and matching always exclude explicitly offline makers. Chrome does not send check-ins, so Chrome requests can have unknown status.
 
-For QBQ sales in **Trade** or **Quick Swap**, use **Max** or the percentage slider to check available QBQ before fees. This queries the public node for your address and counts up to eight mature, unspent payment outputs, following the Chrome payment planner. Chrome has no BTC balance to size purchases.
+**Chrome can publish sell requests and match buy requests.** To spend BTC, use QBQ desktop. Chrome can compare BTC and USD prices and draft a purchase, but it has no Bitcoin balance to verify.
+
+For sales, **Max** and the percentage slider in **Trade** or **Quick Swap** use the QBQ available for new requests before fees. The extension checks your public address with the node and counts up to eight mature payment outputs among the first 100 records. It subtracts your active sales, including requests you matched as the seller. Online filters do not affect the limit. For example, 10 spendable QBQ and 4 QBQ in open sales leave room to request another 6 QBQ. All 10 QBQ remain spendable.
+
+Chrome checks your address again before signing a sale, submitting it and retrying it. A pending payment, a stale market feed or an unverifiable balance can block new requests. Cancelling an existing request needs no balance check. The calculation limits requests made by this wallet. It cannot guarantee another participant’s funds or stop coins being spent separately.
 
 When the public feed includes a recent BTC/USD quote from at least two distinct supported sources, Chrome shows dollar estimates for Bitcoin, the price per QBQ in each request, and the requested total. Quick Swap also shows the estimated dollar value of the suggested BTC total. These estimates disappear if the feed is stale or the quote reaches two minutes old. No extra host permission is required. The signed amounts stay in QBQ and BTC.
 
@@ -68,7 +72,7 @@ When the public feed includes a recent BTC/USD quote from at least two distinct 
 
 The book shows local expiry times. Matching and cancellation keep the original signed expiry. Expired requests drop out of Quick Swap. To change the amount or deadline of an open request, cancel it and check the result before publishing a new one.
 
-If a reply is lost, check the request ID. During the 90-second freshness window, an explicit retry resends the identical signed announcement. Clearing a local reminder cannot cancel a published request. Expired and cancelled announcements can remain visible in public history.
+If a reply is lost, check the request ID. During the 90-second freshness window, an explicit retry rechecks the request and can resend the identical signed announcement. A request already in the book counts only once. Clearing a local reminder cannot cancel a published request. Expired and cancelled announcements can remain visible in public history.
 
 ## Data and permissions
 
@@ -96,9 +100,9 @@ cargo build --locked --release -p qubiqoin-market
 python integrations/chrome/test_market.py
 ```
 
-The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.3.6.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
+The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.3.8.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
 
-The Exchanger test launches the local market binary on loopback with disposable storage and two fresh Chrome profiles. It checks 30-day publication, exact signed deadlines, stale quotes, removal of expired requests, recovery from a future-dated feed, signature verification, retry after a lost reply, exact matching and cancellation. Set `QBQ_MARKET_BIN` to override the binary location. The separate `test_market.py --capture` mode takes read-only screenshots of the current public book with no wallet loaded.
+The Exchanger test launches the local market binary on loopback with disposable storage and two fresh Chrome profiles. It checks 30-day publication, exact signed deadlines, stale quotes, removal of expired requests, recovery from a future-dated feed, signature verification, retry after a lost reply, exact matching, cancellation and changes in spendable funds between signing and submission. Set `QBQ_MARKET_BIN` to override the binary location. The separate `test_market.py --capture` mode takes read-only screenshots of the current public book with no wallet loaded.
 
 The default test loads the ZIP into a temporary Chrome profile. It checks signed output values for all three rates, rejects a changed queue before relay and simulates a lost submission reply. It also tests backup, restore, wrong passwords, moved names, confirmation, offline mode, QR card export, sound, country rendering and pairing navigation. It never submits test transactions to a public node.
 

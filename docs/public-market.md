@@ -2,7 +2,7 @@
 
 [Open Exchanger](https://qubiqoin.com/exchange/) · [Quick Swap](https://qubiqoin.com/exchange/#quick) · [Read the feed](https://api.qubiqoin.com/v1/market) · [V3 tests and remaining risks](swap-v3.md)
 
-Anyone can compare public requests. The Windows and Chrome wallets can publish, match or cancel them. Only the wallet holder can sign for their market ID. The relay is a centralized communication service. It holds no deposits and can be unavailable or hide messages.
+Anyone can compare public requests. Windows can publish, match or cancel requests. Chrome can sign requests that offer QBQ and cancel existing requests. Use Windows for the BTC-paying side. Only the wallet holder can sign for their market ID. The relay is a centralized communication service. It holds no deposits and can be unavailable or hide messages.
 
 > [!WARNING]
 > **Mainnet atomic settlement is unavailable.** A request records interest. A match reserves neither asset. Neither operation proves a balance or creates a contract. Never pay someone directly on the strength of a request, screenshot or chat message.
@@ -15,7 +15,17 @@ You pay no network fee to publish, match or cancel a public request. The signatu
 
 Windows 1.3.5 sellers can opt into two, three or four separately signed lots. A draft ending in `720h x3` proposes three 30-day lots. A sale of 12 QBQ for 0.00012000 BTC can become three requests for 4 QBQ against 0.00004000 BTC each. Any indivisible remainder goes to the first lots. Each request must meet the minimums. Each can be matched or cancelled independently. Publication is sequential. Earlier lots stay active if a later one fails. Check Activity before retrying.
 
-A maker can opt in to public, signed check-ins from an unlocked Windows wallet. One check-in covers all open requests from that market ID. Stop in Trade. After 90 seconds without another check-in an observed maker appears offline. A maker with no signal has unknown availability, including after a relay restart. **Online only** starts checked in the wallet, Chrome and the public order book. Clear it to see both statuses. Offline makers stay out of Quick Swap and best-price suggestions. Chrome does not send check-ins. Its requests can appear as unknown. Clear the filter to see them. A signal alone cannot prove that someone will reply or that funds are available.
+Publishing on Windows starts automatic signed check-ins for the active, unlocked wallet. A check-in covers that market ID’s open and matched requests, including while minimized. Switching wallets, locking, idle lock and exit stop renewal. An observed signal expires within 90 seconds. **Unknown** means the relay has no usable signal, including after a relay restart. **Online only** starts checked in Windows, Chrome and the public order book. Clear it to see all requests. Quick Swap and best-price suggestions skip offline makers. Chrome sends no check-ins. A signal can reveal when the wallet is active. It proves neither a balance nor a future response.
+
+### How much can I request?
+
+Windows 1.3.8 subtracts every unexpired open or matched amount you owe on the paying side from your confirmed spendable balance. A maker buying QBQ and a taker matching a QBQ sale both owe BTC. The reverse side owes QBQ. Each lot counts once even when it also appears in Activity. Offline lots still count. Cancellation or expiry removes that request from the calculation. Max sizes the new request before network fees.
+
+For example, at $50,000 per BTC, a $50 buy uses 0.001 BTC of the request budget. With 0.002 BTC confirmed, Max for another buy becomes 0.001 BTC. The original 0.002 BTC remains in your wallet. The comparison uses integer asset amounts, so a change in the USD quote cannot free room.
+
+Windows checks the public book again on submission. The BTC check must be less than 30 seconds old. For QBQ, immature rewards, pending change, reserved inputs and contract outputs are excluded. Chrome checks eligible QBQ through the public node, which can see your address and IP. It has no Bitcoin balance and cannot sign new BTC-paying requests. Cancellations work without a balance check.
+
+These are wallet checks. Concurrent devices, other clients, later spends and an incomplete relay feed can invalidate the estimate. The relay does not independently check coins. No request can count as a funded order or a settled trade. The [test-network V3 flow](swap-v3.md) checks actual deposit outputs separately.
 
 ## Publish from Windows
 
@@ -88,7 +98,7 @@ The first two requests total 10 QBQ for 10,400 sat. If the second request expire
 | Situation | What to do |
 | --- | --- |
 | Windows wallet minimized | Leave the active wallet unlocked if you want its authorized check-ins to continue. The idle lock still applies. |
-| You switched, locked or restarted | Open the original wallet. Choose **Your requests → Show online** to consent again. Confirm the same ID appears. Do not republish. |
+| You switched, locked or restarted | Activate and unlock the original wallet. Open Exchanger once to discover older requests. The wallet verifies the maker signature before resuming check-ins. Do not republish. |
 | Submission interrupted | Check **Activity** for the original ID. Retry the identical signed message only while valid. A repeated receipt cannot reopen a cancelled request. |
 | Counterparty disappeared after matching | Open **Settlement & refunds** and select the match. Either participant can cancel before expiry without the other party. The relay must be reachable. |
 | Missing or expired check-in | The default filter hides the row. **Your requests** and **Settlement & refunds** still list active requests for their participants. A missing feed is distinct from an empty list. |

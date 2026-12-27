@@ -62,8 +62,10 @@ For a fresh feed, show an active maker as online only if the deadline is
 later than both the feed timestamp and the current clock and no more than
 90 seconds beyond the feed timestamp. An elapsed deadline means offline.
 Ignore invalid values and stale feeds. The deadline comes from the signed
-time, so a replay never adds time. Availability does not affect request
-terms, matching, funding, settlement or the journal.
+time, so a replay never adds time. An expired observed signal blocks a new match. The relay can still
+accept a cancellation. Availability does not affect request terms, funding,
+settlement or the journal. Windows 1.3.8 renews signals automatically for
+verified maker requests while the active wallet is unlocked.
 
 The relay keeps presence in memory. The public feed contains no IP addresses,
 and the signed heartbeat is never attached to a public proof. As with any
