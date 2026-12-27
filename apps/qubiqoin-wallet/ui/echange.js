@@ -122,7 +122,7 @@ export function buildEchange(c,openReview){
     document.getElementById("ovPrice").textContent="QBQ / BTC   ·   "+display+(value===null?"":"   ·   ≈ "+sats(Math.floor(value*b.available/1e8))+" BTC");
     header.replaceChildren(warn(),
       h("div",{class:"card assets-strip"},
-        h("div",{class:"asset-unit"},h("img",{src:"/assets/brand/qubiqoin-tile-dark.svg",alt:"",width:40,height:40}),metric("Available QBQ",qbq(b.available),"QCoin")),
+        h("div",{class:"asset-unit"},h("img",{src:"/assets/brand/qubiqoin-tile-dark.svg",alt:"",width:40,height:40}),metric("Available QBQ",qbq(b.available),"QBQ")),
         h("div",{class:"asset-unit"},h("span",{class:"btc-coin"},icon("btc")),metric("Bitcoin balance",balanceText(),balanceNote())),
         button("Bitcoin wallet",{icon:"btc",on:()=>go("bitcoin")})),
       h("div",{class:"card ticker"},
@@ -248,7 +248,7 @@ export function buildEchange(c,openReview){
     account?.dispose();
     account=bitcoinAccount(c,btcPanel,{
       core:coreMode(),wallet:owner,network,
-      onBalance(result){balance=result;announceBitcoin();if(state().app.devnet)render();},
+      onBalance(result){balance=result;market?.balances();announceBitcoin();if(state().app.devnet)render();},
       toggle(){external=!external;balance=null;announceBitcoin();renderBitcoin();render();account.tick();},
       showBitcoinReview,psbt
     });
@@ -325,7 +325,8 @@ export function buildEchange(c,openReview){
     try {
       const {marketPanel}=await import("/ui/market.mjs");
       if(!current())return;
-      market=marketPanel(c,wallet,()=>!echange.root.hidden||!quickswap.root.hidden||!btcView.root.hidden,fx=>account?.setFx(fx));
+      market=marketPanel(c,wallet,()=>!echange.root.hidden||!quickswap.root.hidden||!btcView.root.hidden,fx=>account?.setFx(fx),
+        ()=>balance&&!balance.stale&&Date.now()-balance.checked<30000?balance.sats:null);
       quickswap.root.replaceChildren(market.full);
       render();
       market.tick();

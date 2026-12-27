@@ -149,8 +149,8 @@ fn main() {
         if has_ico {
             res.set_icon(&ico.display().to_string());
         }
-        res.set("FileDescription", "QCoin Wallet Setup")
-            .set("ProductName", "QCoin (QUBIQOIN)")
+        res.set("FileDescription", "QBQ Wallet Setup")
+            .set("ProductName", "QBQ (QUBIQOIN)")
             .set("CompanyName", "QUBIQOIN contributors")
             .set("LegalCopyright", "MIT OR Apache-2.0");
         if let Err(e) = res.compile() {

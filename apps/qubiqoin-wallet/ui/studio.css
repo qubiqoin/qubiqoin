@@ -784,3 +784,12 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
 .qx-desk .qx-book.qx-filtered .public-rows { max-height:clamp(240px,46vh,500px) }
 .qx-ticket .qx-until { margin-top:-4px }
 .qx-ticket .qx-post select { min-width:114px }
+
+.qx-size-bar { display:grid; gap:6px; font-size:12px; font-variant-numeric:tabular-nums }
+.qx-size-bar>div { display:grid; grid-template-columns:repeat(3,1fr); gap:5px }
+.qx-check { display:flex; align-items:center; gap:7px; font-size:12px; cursor:pointer }
+.qx-check input[type=checkbox] { width:15px; height:15px; min-height:0; margin:0; flex:none; accent-color:#e73346 }
+.qx-desk .qx-book .public-line .qx-presence { display:block; font-size:11px; margin:2px 0; opacity:.82 }
+.qx-desk .qx-book .qx-presence.online { color:var(--green,#1ba37e) }
+.qx-presence::before { content:"●"; margin-right:5px }
+.qx-book .public-line span, .qx-ticket-rate { overflow-wrap:anywhere }

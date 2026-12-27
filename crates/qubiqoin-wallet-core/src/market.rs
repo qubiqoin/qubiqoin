@@ -15,6 +15,7 @@ use zeroize::Zeroizing;
 /// settlement. Matches and cancellations must repeat the original expiry.
 pub const LIFETIME: u64 = 30 * 86_400;
 pub const SKEW: u64 = 90;
+pub const PRESENCE_TTL: u64 = 90;
 const MAX: u64 = 2_100_000_000_000_000;
 const INVALID: &str = "Invalid QBQ/BTC market request.";
 const AUTH: &str = "Invalid market signature.";
@@ -39,6 +40,17 @@ pub struct Signed {
     pub key: String,
     pub ml: String,
     pub slh: String,
+}
+
+/// Volatile maker availability. This is a separate message, never a request,
+/// proof, match, cancellation or journal entry.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Presence {
+    pub presence: u64,
+    key: String,
+    ml: String,
+    slh: String,
 }
 
 fn key(phrase: &RecoveryPhrase) -> SecretBundle {
@@ -138,30 +150,79 @@ impl Signed {
     pub fn id(&self) -> String {
         hex::encode(self.action.digest(&self.key))
     }
-    fn bundle(&self) -> Result<KeyBundle, &'static str> {
-        if !is_hex(&self.key, qubiqoin_crypto::pqdual::KEY_BUNDLE_LEN * 2) {
-            return Err(AUTH);
-        }
-        KeyBundle::from_bytes(&hex::decode(&self.key).map_err(|_| AUTH)?).map_err(|_| AUTH)
-    }
     pub fn owner(&self) -> Result<String, &'static str> {
-        Ok(hex::encode(self.bundle()?.key_id()))
+        Ok(hex::encode(bundle(&self.key)?.key_id()))
     }
     pub fn verify(&self) -> Result<String, &'static str> {
         self.action.validate()?;
-        let k = self.bundle()?;
-        if !is_hex(&self.ml, qubiqoin_crypto::pqdual::ML_SIG_LEN * 2)
-            || !is_hex(&self.slh, qubiqoin_crypto::pqdual::SLH_SIG_LEN * 2)
-            || !verify_auth(
-                &k,
-                &self.action.digest(&self.key),
-                &hex::decode(&self.ml).map_err(|_| AUTH)?,
-                &hex::decode(&self.slh).map_err(|_| AUTH)?,
-            )
-        {
-            return Err(AUTH);
-        }
-        Ok(hex::encode(k.key_id()))
+        verify(&self.key, &self.ml, &self.slh, || {
+            self.action.digest(&self.key)
+        })
+    }
+}
+
+fn bundle(key: &str) -> Result<KeyBundle, &'static str> {
+    if !is_hex(key, qubiqoin_crypto::pqdual::KEY_BUNDLE_LEN * 2) {
+        return Err(AUTH);
+    }
+    KeyBundle::from_bytes(&hex::decode(key).map_err(|_| AUTH)?).map_err(|_| AUTH)
+}
+
+fn verify(
+    key: &str,
+    ml: &str,
+    slh: &str,
+    digest: impl FnOnce() -> [u8; 32],
+) -> Result<String, &'static str> {
+    let k = bundle(key)?;
+    if !is_hex(ml, qubiqoin_crypto::pqdual::ML_SIG_LEN * 2)
+        || !is_hex(slh, qubiqoin_crypto::pqdual::SLH_SIG_LEN * 2)
+        || !verify_auth(
+            &k,
+            &digest(),
+            &hex::decode(ml).map_err(|_| AUTH)?,
+            &hex::decode(slh).map_err(|_| AUTH)?,
+        )
+    {
+        return Err(AUTH);
+    }
+    Ok(hex::encode(k.key_id()))
+}
+
+impl Presence {
+    fn digest(key: &str, at: u64) -> [u8; 32] {
+        tagged_parts(
+            "QUBIQOIN/MARKET/v1/QBQ-BTC/presence",
+            &[
+                &Network::Mainnet.params().genesis_hash(),
+                key.as_bytes(),
+                &at.to_be_bytes(),
+            ],
+        )
+    }
+
+    pub fn sign(phrase: &RecoveryPhrase, at: u64) -> Result<Self, &'static str> {
+        let keys = key(phrase);
+        let key = hex::encode(keys.public().to_bytes());
+        let sig = keys.sign_auth(&Self::digest(&key, at)).map_err(|_| AUTH)?;
+        Ok(Self {
+            presence: at,
+            key,
+            ml: hex::encode(&sig.ml_sig[..]),
+            slh: hex::encode(&sig.slh_sig[..]),
+        })
+    }
+
+    pub fn verify(&self) -> Result<String, &'static str> {
+        verify(&self.key, &self.ml, &self.slh, || {
+            Self::digest(&self.key, self.presence)
+        })
+    }
+
+    /// Replays cannot move the deadline. Future timestamps are never live.
+    pub fn deadline(&self, now: u64) -> Option<u64> {
+        let until = self.presence.checked_add(PRESENCE_TTL)?;
+        (self.presence <= now && now < until).then_some(until)
     }
 }
 
@@ -223,6 +284,21 @@ mod tests {
         };
         let mut proof = sign(&words, action.clone()).unwrap();
         assert_eq!(proof.verify().unwrap(), identity(&words));
+        let mut forged = Presence {
+            presence: action.created,
+            key: proof.key.clone(),
+            ml: proof.ml.clone(),
+            slh: proof.slh.clone(),
+        };
+        assert!(forged.verify().is_err());
+        assert_eq!(forged.deadline(action.created - 1), None);
+        assert_eq!(
+            forged.deadline(action.created),
+            Some(action.created + PRESENCE_TTL)
+        );
+        assert_eq!(forged.deadline(action.created + PRESENCE_TTL), None);
+        forged.presence = u64::MAX;
+        assert_eq!(forged.deadline(u64::MAX), None);
         assert_ne!(
             identity(&words),
             hex::encode(

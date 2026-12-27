@@ -80,8 +80,8 @@ class Paper:
         self.c.setTitle(self.intro[0].lstrip("# "))
         self.c.setAuthor("QUBIQOIN")
         self.c.setSubject(self.intro[1].strip("*"))
-        self.c.setKeywords("QCoin, QBQ, QUBIQOIN, digital cash, post-quantum signatures")
-        self.c.setCreator("QCoin whitepaper print edition")
+        self.c.setKeywords("QBQ, QUBIQOIN, digital cash, post-quantum signatures")
+        self.c.setCreator("QBQ whitepaper print edition")
         self.page = 0
 
     def rect(self, x, t, w, h, color):
@@ -116,12 +116,12 @@ class Paper:
         self.c.addOutlineEntry(name, key)
         if page > 1:
             self.rect(M, 31, 6, 6, RED)
-            self.label(M+13, 38, "QCoin", 11, "Title")
+            self.label(M+13, 38, "QBQ", 11, "Title")
             self.label(M+51, 38, "/  QBQ", 9, "Mono", RED)
             self.label(WIDTH-M, 38, "QUBIQOIN    /    TECHNICAL WHITEPAPER", 8.5, "Mono", MUTE, "right")
             self.rect(M, 51, W, .6, RULE)
         self.rect(M, HEIGHT-50, W, .6, RULE)
-        self.label(M, HEIGHT-31, f"QCOIN    /    EDITION {EDITION:02}", 8.1, "Mono", MUTE)
+        self.label(M, HEIGHT-31, f"QBQ    /    EDITION {EDITION:02}", 8.1, "Mono", MUTE)
         self.label(WIDTH-M, HEIGHT-31, f"{page:02}   /   06", 9, "Mono", RED, "right")
         self.c.linkRect("", "p1", (M, 23, M+130, 48), relative=0, thickness=0)
 
@@ -167,10 +167,10 @@ class Paper:
         return y
 
     def cover(self):
-        self.begin("QCoin technical whitepaper")
+        self.begin("QBQ technical whitepaper")
         self.c.drawImage(str(ASSETS/"icons/readme-banner-dark.png"), 0, HEIGHT-WIDTH/4, WIDTH, WIDTH/4)
         self.label(M, 190, self.intro[1].strip("*").upper(), 10, "Mono", RED)
-        self.label(M, 238, "How QCoin verifies a payment", 32, "Title", limit=W)
+        self.label(M, 238, "How QBQ verifies a payment", 32, "Title", limit=W)
         y = self.paragraph(262, self.intro[2], size=11.6, leading=17.7)
         y = self.paragraph(y+12, self.intro[3], size=11.6, leading=17.7)
         y += 46

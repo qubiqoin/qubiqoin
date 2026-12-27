@@ -106,6 +106,10 @@ const FILES: &[(&str, &[u8])] = &[
     ui!("market.mjs"),
     ui!("market-math.mjs"),
     (
+        "ui/order-tools.js",
+        include_bytes!("../../../website/shared/order-tools.js").as_slice(),
+    ),
+    (
         "ui/exchange-chart.js",
         include_bytes!("../../../website/shared/exchange-chart.js").as_slice(),
     ),

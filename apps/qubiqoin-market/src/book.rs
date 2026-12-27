@@ -1,7 +1,7 @@
 use crate::history::{History, Sample};
 use qubiqoin_wallet_core::{
     file,
-    market::{Signed, is_hex},
+    market::{Presence, Signed, is_hex},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -39,6 +39,8 @@ struct Entry {
     record: Record,
     maker: String,
     taker: Option<String>,
+    // Never serialized to the journal, proof, or daily observations.
+    maker_online_until: Option<u64>,
 }
 
 impl Entry {
@@ -52,6 +54,7 @@ impl Entry {
         let mut e = Self {
             maker,
             taker: None,
+            maker_online_until: None,
             record: Record {
                 proof: Proof {
                     publish: p.publish.clone(),
@@ -112,7 +115,9 @@ impl Entry {
     }
     fn row(&self, id: &str, t: u64) -> Value {
         let a = &self.record.proof.publish.action;
+        let online_until = self.maker_online_until.filter(|_| self.active(t));
         json!({"id":id,"maker":self.maker,"taker":self.taker,"side":a.side,
+          "maker_online_until":online_until,
           "qbq_qubits":a.qbq_qubits,"btc_sats":a.btc_sats,"created":a.created,
           "expires":a.expires,"state":self.state(t),"updated":self.update_time(t)})
     }
@@ -211,6 +216,25 @@ impl Book {
             .filter(|e| e.keep(t))
             .map(|e| e.record.proof.clone())
     }
+    pub fn presence(
+        &mut self,
+        pulse: &Presence,
+        maker: &str,
+        t: u64,
+    ) -> Result<Value, &'static str> {
+        let until = pulse.deadline(t).ok_or("Stale presence.")?;
+        let mut found = false;
+        for e in self.records.values_mut() {
+            if e.maker == maker && e.active(t) && e.record.published <= pulse.presence {
+                e.maker_online_until = e.maker_online_until.max(Some(until));
+                found = true;
+            }
+        }
+        if !found {
+            return Err("No active maker request.");
+        }
+        Ok(json!({"ok":true,"maker":maker,"maker_online_until":until}))
+    }
     pub fn accept(&mut self, s: Signed, who: String, t: u64) -> Result<Value, &'static str> {
         let ev = s.id();
         let is_publish = s.action.kind == "publish";
@@ -262,6 +286,7 @@ impl Book {
             Entry {
                 maker: who,
                 taker: None,
+                maker_online_until: None,
                 record: Record {
                     published: t,
                     matched: None,

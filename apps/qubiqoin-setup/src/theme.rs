@@ -1,4 +1,4 @@
-//! The installer uses the shared QCoin palette from design/assets/tokens.css.
+//! The installer uses the shared QBQ palette from design/assets/tokens.css.
 //! Dark is the default. Pass --light to opt into the light window.
 
 /// One theme. Each field is the token of the same name (`--bg-app` and so

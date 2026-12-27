@@ -32,7 +32,7 @@ RING = ("M56 43L44 31V24Q44 23 43 22.4L31 15.6Q30 15 29 15.6L17 22.4Q16 23 16 24
         "V37.8Q58 41 56 43Z")
 TAIL = "M25 25H33L62 54V62H54L25 33Z"
 
-def svg(body, w=64, h=64, title="QCoin"):
+def svg(body, w=64, h=64, title="QBQ"):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
             f'role="img" aria-label="{title}">\n<title>{title}</title>\n{body}\n</svg>\n')
 
@@ -42,7 +42,7 @@ def mark(ring, tail=None):
 
 
 def lettering(color):
-    return text("QCoin", "display-700", 56, 0, 42, color, -.054)
+    return text("QBQ", "display-700", 56, 0, 42, color, -.054)
 
 
 def lockup(dark):
@@ -116,8 +116,8 @@ def logos():
     }
     for theme in ("dark", "light"):
         dark = theme == "dark"
-        originals["wordmark-" + theme] = svg(lettering(ICE if dark else "#101013"), 148, 54)
-        originals["lockup-horizontal-" + theme] = svg(lockup(dark), 226, 64)
+        originals["wordmark-" + theme] = svg(lettering(ICE if dark else "#101013"), 118, 54)
+        originals["lockup-horizontal-" + theme] = svg(lockup(dark), 196, 64)
     for name, content in originals.items():
         (LOGOS / f"qubiqoin-{name}.svg").write_text(content, encoding="utf-8", newline="\n")
         if name == "mark":
@@ -131,7 +131,7 @@ def logos():
         else:
             widths = (1200,) if name.startswith("wordmark") else (1600,)
             bg, suffix = (INK, "black") if name.endswith("dark") else ("#ffffff", "white")
-            w, h = (148, 54) if name.startswith("wordmark") else (226, 64)
+            w, h = (118, 54) if name.startswith("wordmark") else (196, 64)
             framed = svg(f'<rect width="{w+48}" height="{h+48}" fill="{bg}"/>' +
                          group(content[content.index("</title>")+8:content.rindex("</svg>")], 24, 24), w+48, h+48)
             (LOGOS / "png" / f"qubiqoin-{name}-{widths[0]}-on-{suffix}.png").write_bytes(png(framed, widths[0]))

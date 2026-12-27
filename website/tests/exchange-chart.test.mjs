@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fillCandles, requestDepth, requestHistory, requestBalance } from "../shared/exchange-chart.js";
+import { createMarketChart, fillCandles, requestDepth, requestHistory, requestBalance } from "../shared/exchange-chart.js";
 
 const row = (side, price, quantity, at) => ({
   side, amount: BigInt(quantity) * 100000000n, sats: BigInt(price) * BigInt(quantity), at
@@ -63,4 +63,68 @@ test("reject inconsistent history independently of the order book", () => {
   assert.equal(requestBalance([]),null);
   assert.equal(requestBalance([row("sell",10,2),row("buy",12,1)]),333);
   assert.equal(requestBalance([row("buy",10,20000000)]),1000);
+});
+
+test("chart displays live depth in USD, uses each day's own rate, and falls back to BTC", t => {
+  // Exercise the shared chart's actual labels, units and keyboard readouts.
+  const labels = [];
+  const ctx = {
+    setTransform(){}, clearRect(){ labels.length=0; }, beginPath(){}, arc(){}, moveTo(){},
+    lineTo(){}, stroke(){}, fill(){}, fillRect(){}, setLineDash(){},
+    fillText(value){ labels.push(value); }, createLinearGradient(){ return {addColorStop(){}}; }
+  };
+  class Element {
+    children=[]; dataset={}; events={}; attrs={}; clientWidth=480; clientHeight=240;
+    append(...children){ this.children.push(...children); }
+    replaceChildren(...children){ this.children=children; }
+    setAttribute(key,value){ this.attrs[key]=value; }
+    addEventListener(key,callback){ this.events[key]=callback; }
+    querySelectorAll(){ return this.children.filter(el=>el.dataset.candle); }
+    getContext(){ return ctx; }
+  }
+  class Observer { observe(){} disconnect(){} }
+  const env = {
+    document:{createElement:()=>new Element()}, window:{devicePixelRatio:1},
+    getComputedStyle:()=>({getPropertyValue:()=>"#000"}),
+    ResizeObserver:Observer, MutationObserver:Observer,
+    Path2D:class { moveTo(){} lineTo(){} closePath(){} }
+  };
+  for(const [key,value] of Object.entries(env)){
+    const original = Object.getOwnPropertyDescriptor(globalThis,key);
+    t.after(()=>{ if(original) Object.defineProperty(globalThis,key,original); else delete globalThis[key]; });
+    globalThis[key]=value;
+  }
+  const chart=createMarketChart();
+  t.after(()=>chart.dispose());
+  const [header,info,canvas,,caption]=chart.root.children;
+  const tabs=header.children[1].children;
+  const currency=tabs.at(-1);
+  const focus=()=>canvas.events.keydown({key:"ArrowRight",preventDefault(){}});
+  const update=(fx,history=[sample(0)])=>chart.update([row("buy",200,10)],
+    [row(null,200,10,asOf)],asOf,history,fx);
+  update(6000000);
+  assert.match(caption.textContent,/USD \/ QBQ/);
+  assert.ok(labels.includes("$0.12"));
+  focus();
+  assert.match(info.textContent,/\$0\.12 \/ QBQ/);
+  currency.events.click();
+  focus();
+  assert.match(info.textContent,/0\.000002 BTC \/ QBQ/);
+  update(6000000);
+  assert.equal(currency.textContent,"BTC");
+  currency.events.click();
+  for(const fx of [undefined,0,-1,Infinity,100000000000]){
+    update(fx);
+    assert.equal(currency.hidden,true);
+    assert.match(caption.textContent,/BTC \/ QBQ/);
+    assert.ok(labels.includes("0.000002"));
+  }
+  update(6000000);
+  tabs.find(el=>el.textContent==="7D").events.click();
+  assert.equal(info.children[0].textContent,"Bid $0.17");
+  update(6000000,[{...sample(0),fx_at:asOf-120}]);
+  assert.equal(info.children[0].textContent,"Bid 0.000002 BTC");
+  tabs.find(el=>el.textContent==="15m").events.click();
+  assert.equal(currency.hidden,true);
+  assert.match(canvas.attrs["aria-label"],/C 0\.000002 BTC/);
 });

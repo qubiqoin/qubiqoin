@@ -44,6 +44,32 @@ private runtime directory inaccessible to the relay. Check the `fx` field of
 
 ## Feed contract and fallback
 
+### Optional maker availability
+
+Deploy the updated relay before enabling presence in wallets. No journal
+migration, extra ports, Caddy rules or background service are required.
+The existing `POST /v1/market` endpoint accepts a separate signed heartbeat
+under the same 80 KiB body limit, verifier concurrency and request quotas.
+It uses the dedicated market identity and a separate signature domain.
+Only an active maker can update their own requests. A browser reading the
+feed, a publication, a match or a duplicate delivery cannot renew presence.
+
+In `requests` and `activity`, `maker_online_until` is a Unix timestamp in
+seconds. Null or absent means unknown, including after a relay restart.
+For a fresh feed, show an active maker as online only if the deadline is
+later than both the feed timestamp and the current clock and no more than
+90 seconds beyond the feed timestamp. An elapsed deadline means offline.
+Ignore invalid values and stale feeds. The deadline comes from the signed
+time, so a replay never adds time. Availability does not affect request
+terms, matching, funding, settlement or the journal.
+
+The relay keeps presence in memory. The public feed contains no IP addresses,
+and the signed heartbeat is never attached to a public proof. As with any
+request the network front end sees the sender's IP. Avoid logging request
+bodies. The public status can reveal when a market ID is active.
+
+### Optional exchange estimates
+
 GET /v1/market can include an optional `fx` object with `version` 1, `pair` BTC/USD,
 integer `cents` per BTC, `at` in UTC seconds and two or three distinct `sources`.
 The relay uses the median of three values when all are within 2% of each other.

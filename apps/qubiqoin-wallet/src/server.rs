@@ -193,6 +193,7 @@ async fn guard(State(app): S, req: Request, next: Next) -> Response {
                         | "/api/market/feed"
                         | "/api/market/fx"
                         | "/api/market/identity"
+                        | "/api/market/presence"
                 )
                 && (path != "/api/activity" || headers.contains_key("x-qbq-input"))
             {
@@ -641,7 +642,7 @@ pub fn state_json(app: &App) -> Value {
         .or_else(|| app.signing.summary());
     json!({
         "app": {
-            "name": "QCoin Wallet",
+            "name": "QBQ Wallet",
             "version": env!("CARGO_PKG_VERSION"),
             "network": app.network.as_str(),
             "network_name": params.name,

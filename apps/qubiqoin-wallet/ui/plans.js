@@ -286,7 +286,6 @@ export function buildPlans(c, openReview) {
         group(height, button("Refresh", { icon: "refresh", small: true, on: load })), feed);
       root.replaceChildren(
         h("div", { class: "plan-intro" }, tag(s.app.devnet ? "Devnet · test QBQ" : "Mainnet · real QBQ"), note(t.intro)),
-        ...(s.app.devnet ? [] : [notice("warn", "Mainnet uses real funds", "Practice on devnet first. Check each key and keep a separate descriptor backup. Fees can change. A lost signing quorum can lock funds permanently.")]),
         h("div", { class: "plan-layout" }, builder(),
           h("div", { class: "stack" }, saved,
             panel("How it works", "info", steps(t), note("Use Full DNA on the same chain for all signatures and deposits.")))));

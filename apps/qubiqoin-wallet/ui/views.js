@@ -488,6 +488,16 @@ export function buildViews(c) {
     useMax = true;
     await loadOpts();
   } });
+  const shareButtons = [30, 50].map(p => button(p + "%", { small:true, on:() => {
+    if (sendAmt.readOnly) return;
+    const wallet = S()?.wallet;
+    const available = pickedCoins.size ? (wallet?.coins || []).filter(x => x.spendable && pickedCoins.has(x.outpoint))
+      .reduce((n,x) => n+x.value,0) : (wallet?.balance?.spendable ?? wallet?.balance?.available);
+    if (!Number.isSafeInteger(available) || available <= 0) throw new Error("No spendable balance.");
+    const amount = Number(BigInt(available)*BigInt(p)/100n);
+    sendAmt.value = amount ? qbq(amount) : "";
+    sendAmt.dispatchEvent(new Event("input"));
+  } }));
   let requestExpires = 0;
   function liveCheck() {
     clearTimeout(checkTimer);
@@ -497,6 +507,7 @@ export function buildViews(c) {
       requestExpires = 0;
       sendAmt.value = "";
       sendAmt.readOnly = maxButton.disabled = false;
+      shareButtons.forEach(b => b.disabled = false);
       requestInfo.hidden = true;
       requestInfo.replaceChildren();
       sizeChanged();
@@ -504,6 +515,7 @@ export function buildViews(c) {
     if (/^qubiqoin:/i.test(text)) {
       useMax = false;
       sendAmt.readOnly = maxButton.disabled = true;
+      shareButtons.forEach(b => b.disabled = true);
       sendAmt.value = "";
       setText(maxNote, "");
       sendResolved.replaceChildren();
@@ -559,6 +571,7 @@ export function buildViews(c) {
         h("div", { class: "field" }, h("label", { for: "sendAmt", text: "Amount" }),
           h("div", { class: "field-row" }, h("div", { class: "input-suffix" }, sendAmt, h("span", { text: "QBQ" })),
             maxButton),
+          h("div",{class:"cluster"},shareButtons),
           h("div", { class: "field-hint", id: "sendAvail" }), amtHint, maxNote),
         h("div", { class: "field" }, fee.root),
         coinCtl.root,
@@ -1275,8 +1288,8 @@ export function buildViews(c) {
   about.update = (s) => {
     put(aboutBody, [s.app.version, s.app.network, s.chain.node_version], () => [
       h("div", { class: "card lift" }, h("div", { class: "prelaunch-top" }, c.emblem("sm"),
-        h("div", null, h("h2", { class: "t-h2", text: "QCoin Wallet" }), h("p", { class: "muted", text: "Version " + s.app.version + " \u00b7 " + (s.app.devnet ? "Devnet" : s.app.network_name) + (s.chain.node_version ? " \u00b7 node " + s.chain.node_version : "") }),
-          h("p", { class: "muted", text: "QCoin (QBQ) runs on the QUBIQOIN proof-of-work network. Each signer provides two post-quantum signatures. Choose Full DNA for local block validation or Light DNA for header and proof checks." })))),
+        h("div", null, h("h2", { class: "t-h2", text: "QBQ Wallet" }), h("p", { class: "muted", text: "Version " + s.app.version + " \u00b7 " + (s.app.devnet ? "Devnet" : s.app.network_name) + (s.chain.node_version ? " \u00b7 node " + s.chain.node_version : "") }),
+          h("p", { class: "muted", text: "QBQ runs on the QUBIQOIN proof-of-work network. Each signer provides two post-quantum signatures. Choose Full DNA for local block validation or Light DNA for header and proof checks." })))),
       card("Origin", "info",
         h("p", { class: "muted", text: "QUBIQOIN is derived from the open-source project Genoryn Krypton. The structure of this wallet (a native window on a local server, one page, the node and miner as supervised child processes) and parts of its code come from Genoryn Krypton's wallet, by the Genoryn Krypton contributors, used under the MIT and Apache 2.0 licences. QUBIQOIN is a separate network with its own rules; it is not affiliated with or endorsed by Genoryn Krypton." })),
       card("Licences", "about",

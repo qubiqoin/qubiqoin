@@ -43,7 +43,7 @@ pub fn show(url: &str, app: Option<Arc<App>>, server: Option<Server>) {
         (11, 11, 13, 255)
     };
     let Ok(window) = WindowBuilder::new()
-        .with_title("QCoin Wallet")
+        .with_title("QBQ Wallet")
         .with_inner_size(LogicalSize::new(1280.0, 860.0))
         .with_min_inner_size(LogicalSize::new(420.0, 600.0))
         .with_window_icon(icon)

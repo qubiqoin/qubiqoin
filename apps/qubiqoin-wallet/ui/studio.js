@@ -486,7 +486,7 @@ export function buildStudio(c){
     h("div",{class:"cluster"},button("Create pairing code",{kind:"btn-primary",on:async()=>{
       const result=await api("/api/chrome/issue",{});
       let timer=setTimeout(()=>c.closeModal(),90000);
-      openModal({title:"Connect on this computer",body:[text("One use within 90 seconds. Paste only in the QCoin extension."),hashbox(result.code,"Copy code")],actions:[button("Close",{on:()=>c.closeModal()})],onClose:()=>clearTimeout(timer)});
+      openModal({title:"Connect on this computer",body:[text("One use within 90 seconds. Paste only in the QBQ extension."),hashbox(result.code,"Copy code")],actions:[button("Close",{on:()=>c.closeModal()})],onClose:()=>clearTimeout(timer)});
     }}),button("Revoke access",{on:async()=>{await api("/api/chrome/revoke",{});toast("Chrome access revoked.");}}))));
   return {map:mapView,developers,console:consoleView(c,view),chrome,...buildPayments(c,view,card)};
 }

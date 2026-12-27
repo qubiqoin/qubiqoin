@@ -247,7 +247,7 @@ fn the_page_is_served_under_a_strict_policy_and_without_cors() {
     assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
     assert_eq!(r.header("referrer-policy"), Some("no-referrer"));
     assert_eq!(r.header("cache-control"), Some("no-store"));
-    assert!(r.body.contains("QCoin Wallet"));
+    assert!(r.body.contains("QBQ Wallet"));
     assert!(r.body.contains(r#"<html lang="en" data-theme="dark">"#));
     assert!(
         r.body.find("/assets/theme-init.js").unwrap() < r.body.find("/assets/tokens.css").unwrap()
@@ -563,6 +563,7 @@ fn chrome_pairing_is_single_use_read_only_and_revoked_by_locking() {
         "/api/send/execute",
         "/api/bitcoin/psbt",
         "/api/echange/keys",
+        "/api/market/presence",
         "/api/chrome/issue",
         "/api/quit",
     ] {

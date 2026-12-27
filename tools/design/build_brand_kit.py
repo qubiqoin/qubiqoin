@@ -73,10 +73,10 @@ TYPE = [
     ("Numbers", "JetBrains Mono 400", "Amounts in tables, hashes, addresses", "14 / 12.5 px, tabular"),
 ]
 
-USAGE = """QCOIN BRAND KIT
+USAGE = """QBQ BRAND KIT
 ==================
 
-QCoin (ticker QBQ) runs on the QUBIQOIN Network. The base unit is the qubit.
+QBQ runs on the QUBIQOIN Network. The base unit is the qubit.
 Primary line:     Open to the world. Yours to move.
 Supporting line:  Two post-quantum signatures per signer. Full nodes verify both.
 
@@ -95,8 +95,8 @@ logos/svg/   Vector originals. Prefer these.
                qubiqoin-tile-blue.svg            app tile on red (48 px and larger)
                qubiqoin-tile-small.svg           small tile for 16 to 32 px (favicons, small icons)
                qubiqoin-tile-light.svg / -dark   tile on white / on near-black
-               qubiqoin-wordmark-light / -dark   QCoin, for light / dark backgrounds
-               qubiqoin-lockup-horizontal-*      mark + QCoin
+               qubiqoin-wordmark-light / -dark   QBQ, for light / dark backgrounds
+               qubiqoin-lockup-horizontal-*      mark + QBQ
 logos/png/   Transparent marks and wordmarks, plus ready-to-use square tiles.
              For a round profile, use qubiqoin-github-dark-1024.png at minimum
              zoom. The wide version adds extra margin. Light and red versions
@@ -144,7 +144,7 @@ DO
 - Use crimson and ink on light backgrounds and scarlet and white on dark backgrounds.
 - Use the one-colour mark (ink or white) where colour is not available.
 - Keep at least 3:1 contrast between the mark and what is behind it.
-- Write QCoin for the currency, QBQ for its ticker and QUBIQOIN for the network.
+- Write QBQ for both the currency and its ticker and QUBIQOIN for the network.
 
 
 DO NOT
@@ -208,9 +208,9 @@ def contrast_rows():
 def guide_markdown(themes, table) -> str:
     light, dark = themes["light"], themes["dark"]
     out = [
-        "# QCoin brand guide",
+        "# QBQ brand guide",
         "",
-        "QCoin (QBQ) on the QUBIQOIN Network. Base unit: qubit.",
+        "QBQ on the QUBIQOIN Network. Base unit: qubit.",
         "",
         "> Open to the world. Yours to move.",
         ">",
@@ -297,15 +297,15 @@ def guide_html(themes, table) -> str:
     ]
     type_rows = [f"<tr><td>{e(r)}</td><td>{e(f)}</td><td>{e(u)}</td><td>{e(s)}</td></tr>" for r, f, u, s in TYPE]
     body = f"""<main>
-<img src="logos/svg/qubiqoin-lockup-horizontal-light.svg" alt="QCoin" width="296" height="64">
+<img src="logos/svg/qubiqoin-lockup-horizontal-light.svg" alt="QBQ" width="296" height="64">
 <h1>Brand guide</h1>
-<p class="lead">QCoin (QBQ) on the QUBIQOIN Network. Open to the world. Yours to move. Two post-quantum signatures per signer. Full nodes verify both.</p>
+<p class="lead">QBQ on the QUBIQOIN Network. Open to the world. Yours to move. Two post-quantum signatures per signer. Full nodes verify both.</p>
 
 <h2>Logo</h2>
 <p>The Q has an open hexagonal ring and a separate diagonal on a 64-unit grid. Clear space, minimum sizes and the rules for using the marks are in USAGE.txt.</p>
 <div class="logos">
-<div class="panel light"><div class="row"><img src="logos/svg/qubiqoin-mark-blue.svg" alt="" width="96" height="96"><img src="logos/svg/qubiqoin-mark-on-light.svg" alt="" width="48" height="48"><img src="logos/svg/qubiqoin-tile-blue.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-light.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="32" height="32"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="16" height="16"></div><img src="logos/svg/qubiqoin-lockup-horizontal-light.svg" alt="QCoin lockup for light backgrounds" width="296" height="64"></div>
-<div class="panel dark"><div class="row"><img src="logos/svg/qubiqoin-mark-blue.svg" alt="" width="96" height="96"><img src="logos/svg/qubiqoin-mark-on-dark.svg" alt="" width="48" height="48"><img src="logos/svg/qubiqoin-tile-blue.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-dark.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="32" height="32"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="16" height="16"></div><img src="logos/svg/qubiqoin-lockup-horizontal-dark.svg" alt="QCoin lockup for dark backgrounds" width="296" height="64"></div>
+<div class="panel light"><div class="row"><img src="logos/svg/qubiqoin-mark-blue.svg" alt="" width="96" height="96"><img src="logos/svg/qubiqoin-mark-on-light.svg" alt="" width="48" height="48"><img src="logos/svg/qubiqoin-tile-blue.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-light.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="32" height="32"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="16" height="16"></div><img src="logos/svg/qubiqoin-lockup-horizontal-light.svg" alt="QBQ lockup for light backgrounds" width="296" height="64"></div>
+<div class="panel dark"><div class="row"><img src="logos/svg/qubiqoin-mark-blue.svg" alt="" width="96" height="96"><img src="logos/svg/qubiqoin-mark-on-dark.svg" alt="" width="48" height="48"><img src="logos/svg/qubiqoin-tile-blue.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-dark.svg" alt="" width="64" height="64"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="32" height="32"><img src="logos/svg/qubiqoin-tile-small.svg" alt="" width="16" height="16"></div><img src="logos/svg/qubiqoin-lockup-horizontal-dark.svg" alt="QBQ lockup for dark backgrounds" width="296" height="64"></div>
 </div>
 
 <h2>Brand colours</h2>
@@ -330,7 +330,7 @@ def guide_html(themes, table) -> str:
     style = "\n".join(css + swatch_css)
     return ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            "<title>QCoin brand guide</title>\n<style>\n" + style + "\n</style>\n</head>\n<body>\n" + body + "\n</body>\n</html>\n")
+            "<title>QBQ brand guide</title>\n<style>\n" + style + "\n</style>\n</head>\n<body>\n" + body + "\n</body>\n</html>\n")
 
 
 def collect() -> dict[str, bytes]:

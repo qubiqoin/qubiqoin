@@ -112,15 +112,12 @@ export function createMarketChart() {
   root.append(header, info, canvas, demand, caption);
   const ctx = canvas.getContext("2d");
   let interval = 0, bids = [], asks = [], fills = [], asOf = 0, active = -1;
-  let dots = [], samples = [], dollars = false;
-  const currency = element("button", "qx-unit", "sat");
+  let dots = [], samples = [], preferDollars = true, spotCents = null;
+  const currency = element("button", "qx-unit", "BTC");
   currency.type = "button";
   currency.hidden = true;
-  currency.title = "Switch historical rates between satoshis and USD per QBQ";
   currency.addEventListener("click", () => {
-    dollars = !dollars;
-    currency.textContent = dollars ? "USD" : "sat";
-    currency.setAttribute("aria-pressed",String(dollars));
+    preferDollars = !preferDollars;
     active=-1;
     paint();
   });
@@ -168,10 +165,24 @@ export function createMarketChart() {
     };
     const daily = interval < 0;
     const days = -interval;
-    const history = daily ? requestHistory(samples,asOf,days,dollars) : [];
+    // Keep the book, candle and history APIs in their original units. Only
+    // displayed labels change. A live estimate never reprices an older day.
+    const historicalUsd = daily ? requestHistory(samples,asOf,days,true) : [];
+    const canConvert = daily ? historicalUsd.some(r=>r.bid!==null || r.ask!==null) :
+      interval === 0 && spotCents !== null;
+    const dollars = preferDollars && canConvert;
+    const currencyName = dollars ? "USD" : "BTC";
+    currency.hidden = !canConvert;
+    currency.textContent = currencyName;
+    currency.title = "Show " + (dollars ? "BTC" : "USD") + " per QBQ";
+    currency.setAttribute("aria-label", "Display rates in USD per QBQ");
+    currency.setAttribute("aria-pressed", String(dollars));
+    const history = !daily ? [] : dollars ? historicalUsd : requestHistory(samples,asOf,days);
+    const rate = value => dollars ? "$" + fmt(daily ? value : value / unit * spotCents / 100) :
+      fmt(value / unit);
+    const shown = value => value === null ? "—" : rate(value) + (dollars ? "" : " BTC");
     const seen = history.filter(r=>r.bid!==null || r.ask!==null);
     const points = seen.flatMap(r=>[r.ask,r.bid]).filter(n=>n!==null);
-    currency.hidden = !daily;
     const candles = interval > 0 ? fillCandles(fills, interval, asOf) : [];
     const levels = [...bids,...asks];
     const empty = daily ? !points.length : interval ? !candles.length : !levels.length;
@@ -190,7 +201,7 @@ export function createMarketChart() {
     for (let i=0; i<=4; i++) {
       const value = low + (high-low) * i/4;
       line(left,y(value),right,y(value),grid);
-      if (!empty) label(fmt(value),right+7,y(value)+4,"left",muted,w-right-9);
+      if (!empty) label(interval ? rate(value) : fmt(value),right+7,y(value)+4,"left",muted,w-right-9);
     }
     for (let i=0; i<=columns; i++) {
       const x = left + i * span / columns;
@@ -200,10 +211,10 @@ export function createMarketChart() {
     let readout = "";
     if (empty) {
       ctx.globalAlpha = 1;
-      readout = daily ? dollars ? "No sampled USD prices" : "No recorded requests" :
+      readout = daily ? "No recorded requests" :
         interval ? "No fills in this interval" : "Waiting for requests";
       info.textContent = daily ? days+" UTC days · Best requested prices" :
-        interval ? "Price in sat / QBQ" : "Cumulative depth in QBQ";
+        interval ? "Price in BTC / QBQ" : "Cumulative depth in QBQ";
       const cx = w/2, cy = h/2-26;
       const halo = ctx.createRadialGradient(cx,cy,0,cx,cy,105);
       halo.addColorStop(0,color("--accent-soft"));
@@ -227,12 +238,11 @@ export function createMarketChart() {
       ctx.fillText(readout,cx,cy+54,w-12);
       ctx.fillStyle=muted;
       ctx.font="12px Inter, sans-serif";
-      ctx.fillText(daily ? dollars ? "Switch to sat to see requests without dollar quotes." : "Daily observations appear as the relay records them." :
+      ctx.fillText(daily ? "Daily observations appear as the relay records them." :
         interval ? "Only reported settlements make a candle." : "Buy and sell levels will appear here.",cx,cy+75,w-12);
     } else if (daily) {
       const last = Math.floor(asOf / DAY)*DAY, first = last-(days-1)*DAY;
       const x = day => left+(day-first)/(last-first)*span;
-      const shown = n=>n===null ? "—" : (dollars?"$"+fmt(n):fmt(n)+" sat");
       const latest = seen.at(-1);
       for (const [key,ink] of [["bid",green],["ask",red]]) {
         let previous = null;
@@ -278,7 +288,7 @@ export function createMarketChart() {
           const px = x(r.rate), py = y(r.quantity);
           path.lineTo(px, prev); path.lineTo(px,py);
           prev = py;
-          dots.push({x:px,y:py,label:(r.side === "buy" ? "Buy" : "Sell")+" · "+fmt(r.rate)+" sat / QBQ · "+fmt(r.quantity)+" QBQ cumulative"});
+          dots.push({x:px,y:py,label:(r.side === "buy" ? "Buy" : "Sell")+" · "+shown(r.rate)+" / QBQ · "+fmt(r.quantity)+" QBQ cumulative"});
         }
         const edge = group === bids ? left : right;
         path.lineTo(edge,prev);
@@ -292,7 +302,7 @@ export function createMarketChart() {
           ctx.beginPath();ctx.arc(x(r.rate),y(r.quantity),3,0,2*Math.PI);ctx.fill();
         }
       }
-      for (let i=0; i<=2; i++) label(fmt(start+(end-start)*i/2),left+span*i/2,h-9,["left","center","right"][i],muted,span/3-2);
+      for (let i=0; i<=2; i++) label(rate(start+(end-start)*i/2),left+span*i/2,h-9,["left","center","right"][i],muted,span/3-2);
       dots.sort((a,b)=>a.x-b.x);
       readout = "Buy "+fmt(bids.at(-1)?.quantity || 0)+" QBQ · Sell "+fmt(asks.at(-1)?.quantity || 0)+" QBQ";
       info.replaceChildren(element("span","qx-bid","Buy "+fmt(bids.at(-1)?.quantity || 0)+" QBQ"),
@@ -310,7 +320,7 @@ export function createMarketChart() {
         ctx.globalAlpha = .54;
         ctx.fillRect(x-body/2,bottom,body,-Math.max(1,Number(c.volume)/volume*32));
         ctx.globalAlpha = 1;
-        dots.push({x,y:y(c.close),label:clock(c.at)+" UTC · O "+fmt(c.open)+" H "+fmt(c.high)+" L "+fmt(c.low)+" C "+fmt(c.close)+" · "+fmt(Number(c.volume)/unit)+" QBQ"});
+        dots.push({x,y:y(c.close),label:clock(c.at)+" UTC · O "+rate(c.open)+" H "+rate(c.high)+" L "+rate(c.low)+" C "+rate(c.close)+" BTC · "+fmt(Number(c.volume)/unit)+" QBQ"});
       }
       for (let i=0; i<=2; i++) {
         const at = first+interval*24*i;
@@ -327,7 +337,9 @@ export function createMarketChart() {
       ctx.setLineDash([]);
       info.textContent = d.label;
     }
-    caption.textContent = daily ? seen.length+" of "+days+" days · Unfunded · "+(dollars?"USD":"sat")+" / QBQ · UTC" : interval ? "Reported fills · sat / QBQ · Volume in QBQ · UTC" : "Signed requests · sat / QBQ · Unfunded";
+    caption.textContent = daily ? seen.length+" of "+days+" days · Unfunded · "+currencyName+" / QBQ · UTC" :
+      interval ? "Reported fills · BTC / QBQ · Volume in QBQ · UTC" :
+      "Signed requests · "+currencyName+" / QBQ · Unfunded";
     canvas.setAttribute("aria-label", caption.textContent + ". " + (dots[active]?.label || readout));
   }
 
@@ -353,8 +365,10 @@ export function createMarketChart() {
   theme.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme","class"]});
   return {
     root,
-    update(rows, trades, time, history = []) {
+    update(rows, trades, time, history = [], fxCents = null) {
       samples=history;
+      // Callers pass the current validated quote and clear it at expiry.
+      spotCents = Number.isSafeInteger(fxCents) && fxCents > 0 && fxCents < 100000000000 ? fxCents : null;
       for (const b of tabs.querySelectorAll("[data-candle]")) b.hidden=!trades.length;
       if (!trades.length && interval>0) {
         interval=0;

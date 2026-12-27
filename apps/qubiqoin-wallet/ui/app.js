@@ -296,7 +296,7 @@ async function refresh() {
         token = ""; sessionStorage.removeItem(TOKEN_KEY);
         closeModal(); $("views").replaceChildren(); S = null;
       }
-      showFatal(paired ? "This read-only session has ended. Pair again from the desktop wallet." : "This window is not the wallet's own window. Close it and start QCoin Wallet again."); return;
+      showFatal(paired ? "This read-only session has ended. Pair again from the desktop wallet." : "This window is not the wallet's own window. Close it and start QBQ Wallet again."); return;
     }
     offline = true;
   }
@@ -859,7 +859,7 @@ function renderOnboard() {
       h("div", { class: "prelaunch-top" }, emblem(""),
         h("div", null,
           h("span", { class: "t-label", text: S.app.devnet ? "Devnet: test coins without value" : S.app.network_name }),
-          h("h1", { class: "t-h2", text: has ? "Add a wallet" : "Welcome to QCoin" }),
+          h("h1", { class: "t-h2", text: has ? "Add a wallet" : "Welcome to QBQ" }),
           h("p", { class: "muted", text: "A wallet for a public, post-quantum ledger. Your keys are made and kept on this computer; every spend is signed with two post-quantum signatures." }))),
       h("div", { class: "choice" },
         h("button", { class: "choice-btn", type: "button", id: "chooseCreate", on: { click: () => { onboardMode = "create"; render(); } } },
@@ -1014,7 +1014,7 @@ function maybeFirstRun() {
 export async function lockNow() { try { await api("/api/lock", {}); await refreshNow(); } catch (e) { fail(e); } }
 export async function quitApp() {
   const mining = S && S.miner.phase !== "stopped";
-  if (!(await confirmModal({ title: "Quit QCoin Wallet?", text: (mining ? "Mining stops. " : "") + "Your wallet will lock and wait for the miner and node to stop.", ok: "Quit" }))) return;
+  if (!(await confirmModal({ title: "Quit QBQ Wallet?", text: (mining ? "Mining stops. " : "") + "Your wallet will lock and wait for the miner and node to stop.", ok: "Quit" }))) return;
   tone("close");
   await new Promise(done => setTimeout(done, 300));
   openModal({ title: "Stopping", locked: true, body: h("p", { class: "muted", text: "Stopping the miner and the DNA in order. This window can be closed when the wallet has ended." }) });
