@@ -121,7 +121,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
   const lotsField=field("Allow partial matches",lots), lotsNote=note("");
   lots.addEventListener("change",recalc);
   const shareInput=h("input",{type:"checkbox"});
-  const sharingField=h("label",{class:"qx-check"},shareInput, "Show me online while my wallet is open");
+  const sharingField=h("label",{class:"qx-check"},shareInput, "Show me online while my wallet is unlocked");
   const sizeHelp=note("");
   function spendable(){
     const b=state()?.wallet?.balance;
@@ -242,7 +242,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
         finally{data.password="";}
       },"security")],onClose:()=>{password.value="";}});
   }
-  let progress="";
+  let progress="", pendingShare=false;
   function retry(){
     if(!pending || !alive())return;
     const late=now()-pending.action.created>90 || pending.action.expires<=now();
@@ -252,7 +252,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
   async function submit(event){
     if(busy || !alive() || !event || pending!==event)return;
     busy=true;
-    try{await post(event);await recorded(progress+"Retry confirmed. ");}
+    try{await post(event);if(pendingShare)syncSharing(true);await recorded(progress+"Retry confirmed. ");}
     catch(error){retry();throw error;}
     finally{busy=false;if(alive())paint();}
   }
@@ -297,7 +297,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       const role=kind==="match"?opposite(a.side):a.side;
       const sign=primary("Sign and submit",async()=>{
         if(!password.value)throw new Error("Enter your wallet password.");
-        if(!alive() || !live() || !allowed(kind,row,owner) || (kind!=="publish" && !sameRow(row,snapshot.all.get(row.id))))throw new Error("The request expired or the board went offline.");
+        if(!alive() || !live() || (share && !shareInput.checked) || !allowed(kind,row,owner) || (kind!=="publish" && !sameRow(row,snapshot.all.get(row.id))))throw new Error("The request expired or the board went offline.");
         if(kind==="match"&&!matchable(row))throw new Error("Maker is offline.");
         if(approved||busy||pending)return;
         approved=true;
@@ -314,6 +314,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
             if(sent)credentials.token=(await check(part)).token;
             const result=await call("sign",credentials);
             progress=count>1?sent+" of "+count+" confirmed. Later lots were not sent. ":"";
+            pendingShare=!!result.enabled;
             await post(result.event);
             sent++;
             if(result.enabled)syncSharing(true);

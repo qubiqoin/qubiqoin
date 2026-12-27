@@ -80,7 +80,7 @@ export function drawQidCard(canvas, {name = "", address, network, matrix}) {
     ctx.stroke();
   }
   mark(53, 42, 1.1, scarlet);
-  label("QCoin", 136, 94, 40, white, 450);
+  label("QBQ", 136, 94, 40, white, 450);
   ctx.textAlign = "right";
   label((chain === "mainnet" ? "" : "TEST COINS   /   ") + chain.toUpperCase(), 1140, 89, 26,
         chain === "mainnet" ? scarlet : "#ffcb72", 570, true);

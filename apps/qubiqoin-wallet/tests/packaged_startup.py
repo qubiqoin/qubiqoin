@@ -28,6 +28,14 @@ def check_ui(browser, wallet):
             page.locator("#splash").wait_for(state="hidden")
             # Keep checking the dependency graph even if the exchange becomes lazy-loaded.
             page.evaluate("async () => { await import('/ui/market.mjs'); }")
+            # Cards and market tools come from website/shared, outside the wallet tree.
+            shared = Path(__file__).resolve().parents[3] / "website" / "shared"
+            for url, name in (("/assets/qid-card.js", "qid-card.js"),
+                              ("/ui/order-tools.js", "order-tools.js"),
+                              ("/ui/exchange-chart.js", "exchange-chart.js")):
+                actual = page.evaluate("url => fetch(url).then(r => r.text())", url)
+                if actual.replace("\r\n", "\n") != (shared / name).read_text(encoding="utf-8"):
+                    raise AssertionError("Stale or missing packaged asset " + name)
     except Error as exc:
         # A navigation failure can include the original URL with its session fragment.
         errors.append(str(exc).replace(wallet.token, "[redacted]"))

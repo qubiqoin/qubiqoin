@@ -74,6 +74,9 @@ def run():
         sent = []
         fx_reads = []
         extra_rows = []
+        sharing_choices = []
+        check_ins = []
+        stops = []
         page.on("pageerror", lambda error: errors.append(type(error).__name__))
 
         def intercept(route):
@@ -81,6 +84,14 @@ def run():
             data = route.request.post_data_json
             if op == "feed":
                 payload = get()
+                # Browser-only presence fixture. Signed publications really go to
+                # the local relay, but intercepting /post bypasses the native
+                # receipt that activates heartbeats. The Rust tests exercise
+                # real signed pulses. Never forward a check-in to production.
+                if check_ins:
+                    for section in ("requests", "activity"):
+                        for entry in payload[section]:
+                            entry["maker_online_until"] = check_ins[-1] + 90
                 payload["requests"].extend(extra_rows)
                 route.fulfill(json=payload)
             elif op == "fx":
@@ -99,7 +110,19 @@ def run():
                     route.fulfill(status=503, json={"error": "Lost receipt"})
                 else:
                     route.fulfill(json=receipt)
-            elif op in ("identity", "discard", "sign") or (op == "review" and data["action"]["kind"] == "publish"):
+            elif op == "sign":
+                sharing_choices.append(data.get("presence", False))
+                route.continue_()
+            elif op == "presence" and data.get("stop") is True:
+                assert set(data) == {"wallet", "stop"}
+                stops.append(time.time())
+                route.continue_()  # Local revocation does not contact the public relay.
+            elif op == "presence":
+                assert set(data) == {"wallet"}
+                assert sharing_choices[-1] is True and len(sent) == 5 and not stops
+                check_ins.append(int(time.time()))
+                route.fulfill(json={"ok": True, "enabled": True})
+            elif op in ("identity", "discard") or (op == "review" and data["action"]["kind"] == "publish"):
                 route.continue_()
             else:
                 errors.append("unexpected operation")
@@ -200,9 +223,64 @@ def run():
         board.get_by_label("Total QBQ").fill("5.5")
         board.get_by_role("button", name="Use best ask").click()
         expect(board.get_by_label("Total BTC")).to_have_value("0.000055")
+
+        # Only a seller can split. Remainders stay in the first lots. Each
+        # resulting request must pass the loopback relay's signature checks.
+        assert sharing_choices == [False] and not check_ins
+        lots = board.get_by_label("Allow partial matches")
+        expect(lots).to_be_hidden()
+        board.get_by_role("button", name="Sell QBQ", exact=True).click()
+        expect(lots).to_have_value("1")
+        lots.select_option("3")
+        board.get_by_label("Total QBQ").fill("4.00000001")
+        board.get_by_label("Total BTC").fill("0.00005999")
+        review = board.get_by_role("button", name="Review request")
+        expect(review).to_be_disabled()
+        board.get_by_label("Total BTC").fill("0.00009001")
+        share = board.get_by_role("checkbox", name="Show me online")
+        expect(share).not_to_be_checked()
+        share.check()
+        review.click()
+        modal = page.locator("#modalBody")
+        expect(modal).to_contain_text("Lot 1 · 1.33333334 QBQ for 0.00003001 BTC")
+        expect(modal).to_contain_text("Lot 2 · 1.33333334 QBQ for 0.00003000 BTC")
+        expect(modal).to_contain_text("Lot 3 · 1.33333333 QBQ for 0.00003000 BTC")
+        expect(modal).to_contain_text("public availability check-ins")
+        assert len(sent) == 2 and not check_ins
+        modal.locator('input[type="password"]').fill(PASSWORD_A)
+        page.locator("#modalActs").get_by_role("button", name="Sign and submit").click()
+        expect(board).to_contain_text("3 independent lots listed", timeout=90000)
+        expect(board.locator(".qx-presence.online")).to_have_count(4, timeout=25000)
+        assert sharing_choices == [False, True, True, True] and check_ins
+        assert len(sent) == 5 and len(set(sent)) == 4
+        actual = get()
+        assert actual["settlement"] is False and not actual["trades"] and not actual["orders"]
+        assert len(actual["requests"]) == 4
+        by_id = {r["id"]: r for r in actual["requests"]}
+        parts = [by_id[key] for key in sent[2:]]
+        assert all(r["state"] == "open" and r["side"] == "sell" and r["maker"] == row["maker"]
+                   and r.get("maker_online_until") is None for r in parts)
+        assert len({r["expires"] for r in parts}) == 1
+        assert [(r["qbq_qubits"], r["btc_sats"]) for r in parts] == [
+            (133333334, 3001), (133333334, 3000), (133333333, 3000)]
+
+        board.get_by_role("button", name="Requests", exact=True).click()
+        expect(share).to_be_checked()
+        expect(share).to_be_disabled()
+        expect(lots).to_have_value("1")
+        ladder = board.locator(".qx-book")
+        expect(ladder.locator("button.public-line")).to_have_count(7)
+        ladder.get_by_role("checkbox", name="Online only").click()
+        expect(ladder.locator("button.public-line")).to_have_count(4)
+        board.get_by_role("button", name="Stop sharing", exact=True).click()
+        expect(board).to_contain_text("Check-ins stopped")
+        expect(share).to_be_enabled()
+        expect(share).not_to_be_checked()
+        assert len(stops) == 1 and len(sent) == 5
         assert not fx_reads, "Unexpected direct price lookup"
         assert not errors, errors
         print("Desktop local signature, cancelled review, receipt retry, owner filtering and lookup passed.")
+        print("Seller split, independent signed lots, presence opt-in, online filter and stop passed.")
 
 
 if __name__ == "__main__":
