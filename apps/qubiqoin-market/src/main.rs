@@ -1,8 +1,6 @@
-//! Loopback-only public request relay. No money, credentials, addresses or
-//! contact fields are accepted. Only the wallet's dedicated signing key can
-//! mutate a request. See deploy/market.
+//! Loopback-only archive for signed Mainnet v1 requests. The only write
+//! is cancellation of a retained legacy request by a verified participant.
 mod book;
-mod history;
 mod quote;
 use axum::{
     Json, Router,
@@ -11,9 +9,8 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use book::Book;
+use book::{Book, CANCEL_ONLY, Verified};
 use qubiqoin_wallet_core::market::{Presence, Signed, is_hex};
-use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -94,7 +91,7 @@ async fn feed(State(s): State<Shared>, h: HeaderMap) -> Response {
     read(s, move |b| {
         let t = now();
         let fx = path.as_deref().and_then(|p| quote::read(p, t));
-        let mut data = b.index(t, fx.as_ref());
+        let mut data = b.index(t);
         if let Some(fx) = fx {
             data["fx"] = fx;
         }
@@ -106,31 +103,6 @@ async fn feed(State(s): State<Shared>, h: HeaderMap) -> Response {
     .await
 }
 
-async fn observe(s: Shared, root: std::path::PathBuf) {
-    let mut ticks = tokio::time::interval(Duration::from_secs(300));
-    ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    loop {
-        ticks.tick().await;
-        let relay = s.clone();
-        let path = root.clone();
-        let result = tokio::task::spawn_blocking(move || {
-            let checkpoint = {
-                let Ok(mut book) = relay.book.lock() else {
-                    return false;
-                };
-                let at = now();
-                let fx = relay.fx.as_deref().and_then(|p| quote::read(p, at));
-                book.checkpoint(at, fx.as_ref())
-            };
-            // An optional observation must never hold up the request journal.
-            checkpoint.is_none_or(|history| history.persist(&path))
-        })
-        .await;
-        if !matches!(result, Ok(true)) {
-            eprintln!("Unable to save daily market observations.");
-        }
-    }
-}
 // Disk synchronization holds the write lock. A burst of readers must not
 // occupy the two network workers or queue unlimited copies of a large feed.
 async fn read(s: Shared, job: impl FnOnce(&Book) -> Response + Send + 'static) -> Response {
@@ -161,15 +133,6 @@ async fn proof(State(s): State<Shared>, Path(id): Path<String>, h: HeaderMap) ->
     })
     .await
 }
-// Both message types reject unknown fields. The existing 80 KiB route,
-// rate budgets and verifier concurrency bound apply to both.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Submission {
-    Request(Signed),
-    Presence(Presence),
-}
-
 async fn submit(State(s): State<Shared>, h: HeaderMap, body: axum::body::Bytes) -> Response {
     if !matches!(
         h.get("x-qbq-wallet").and_then(|v| v.to_str().ok()),
@@ -186,29 +149,24 @@ async fn submit(State(s): State<Shared>, h: HeaderMap, body: axum::body::Bytes) 
     };
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        let Ok(event) = serde_json::from_slice::<Submission>(&body) else {
-            return fail(StatusCode::BAD_REQUEST, "Malformed signed request.");
-        };
-        let signature = match &event {
-            Submission::Request(request) => request.verify(),
-            Submission::Presence(pulse) => {
-                if pulse.deadline(now()).is_none() {
-                    return fail(StatusCode::CONFLICT, "Stale presence.");
-                }
-                pulse.verify()
+        // Preserve the v1 cancellation encoding. Reject legacy publication,
+        // matching and presence traffic before expensive verification.
+        let Ok(request) = serde_json::from_slice::<Signed>(&body) else {
+            if serde_json::from_slice::<Presence>(&body).is_ok() {
+                return fail(StatusCode::CONFLICT, CANCEL_ONLY);
             }
+            return fail(StatusCode::BAD_REQUEST, "Malformed signed cancellation.");
         };
-        let Ok(owner) = signature else {
+        if request.action.kind != "cancel" {
+            return fail(StatusCode::CONFLICT, CANCEL_ONLY);
+        }
+        let Ok(verified) = Verified::verify(request) else {
             return fail(StatusCode::BAD_REQUEST, "Signature or terms rejected.");
         };
         let Ok(mut b) = s.book.lock() else {
             return denied();
         };
-        let result = match event {
-            Submission::Request(request) => b.accept(request, owner, now()),
-            Submission::Presence(pulse) => b.presence(&pulse, &owner, now()),
-        };
-        match result {
+        match b.accept(verified, now()) {
             Ok(v) => ok(v),
             Err(msg) => fail(StatusCode::CONFLICT, msg),
         }
@@ -233,7 +191,6 @@ async fn main() -> std::io::Result<()> {
         verify: Arc::new(Semaphore::new(4)),
         reads: Arc::new(Semaphore::new(8)),
     });
-    let _sampler = tokio::spawn(observe(relay.clone(), root));
     let app = Router::new()
         .route("/v1/market", get(feed).post(submit))
         .route("/v1/market/{id}", get(proof))
@@ -253,14 +210,18 @@ async fn main() -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use qubiqoin_wallet_core::{
-        RecoveryPhrase,
-        market::{self, Action, PRESENCE_TTL},
-    };
+    use book::fixture::{follow, legacy};
+    use qubiqoin_wallet_core::RecoveryPhrase;
 
     #[tokio::test]
-    async fn only_a_recent_maker_pulse_shows_presence_and_leaves_no_journal_trace() {
+    async fn http_only_accepts_legacy_cancellation_and_its_exact_retry() {
         let dir = tempfile::tempdir().unwrap();
+        let maker = RecoveryPhrase::generate().unwrap();
+        let taker = RecoveryPhrase::generate().unwrap();
+        let t = now();
+        let record = legacy(dir.path(), &maker, Some(&taker), t);
+        let path = dir.path().join(format!("{}.json", record.publish.id()));
+        let original = std::fs::read(&path).unwrap();
         let relay = Arc::new(Relay {
             fx: None,
             book: Mutex::new(Book::load(dir.path(), now()).unwrap()),
@@ -268,66 +229,49 @@ mod tests {
             verify: Arc::new(Semaphore::new(1)),
             reads: Arc::new(Semaphore::new(1)),
         });
-        let mut headers = HeaderMap::new();
-        headers.insert("x-qbq-wallet", "native-v1".parse().unwrap());
-        headers.insert(header::CONTENT_TYPE, "application/json".parse().unwrap());
-        let post = |body: Value| {
+        let post = |body: Value, client: &'static str| {
+            let mut headers = HeaderMap::new();
+            headers.insert("x-qbq-wallet", client.parse().unwrap());
+            headers.insert(header::CONTENT_TYPE, "application/json".parse().unwrap());
             let bytes = serde_json::to_vec(&body).unwrap();
             assert!(bytes.len() < 80 * 1024);
-            submit(State(relay.clone()), headers.clone(), bytes.into())
+            submit(State(relay.clone()), headers, bytes.into())
         };
-        let seller = RecoveryPhrase::generate().unwrap();
-        let t = now();
-        let event = market::sign(
-            &seller,
-            Action {
-                kind: "publish".into(),
-                side: "sell".into(),
-                id: String::new(),
-                qbq_qubits: 100_000_000,
-                btc_sats: 2000,
-                created: t,
-                expires: t + 3600,
-                nonce: "aa".repeat(16),
-            },
-        )
-        .unwrap();
-        assert_eq!(post(json!(event)).await.status(), StatusCode::OK);
-        let path = dir.path().join(format!("{}.json", event.id()));
-        let original = std::fs::read(&path).unwrap();
-        let index = |at| relay.book.lock().unwrap().index(at, None);
-        let outsider = Presence::sign(&RecoveryPhrase::generate().unwrap(), now()).unwrap();
-        assert_eq!(post(json!(outsider)).await.status(), StatusCode::CONFLICT);
-        let pulse = Presence::sign(&seller, now()).unwrap();
-        let until = pulse.presence + PRESENCE_TTL;
-        let mut changed = json!(pulse);
-        changed["presence"] = json!(pulse.presence - 1);
-        assert_eq!(post(changed).await.status(), StatusCode::BAD_REQUEST);
-        let mut hybrid = json!(event);
-        hybrid["presence"] = json!(pulse.presence);
-        assert_eq!(post(hybrid).await.status(), StatusCode::BAD_REQUEST);
-        assert!(index(now())["requests"][0]["maker_online_until"].is_null());
-        for _ in 0..2 {
-            assert_eq!(post(json!(pulse)).await.status(), StatusCode::OK);
-            for section in ["requests", "activity"] {
-                assert_eq!(index(now())[section][0]["maker_online_until"], until);
+        let pulse = Presence::sign(&maker, now()).unwrap();
+        let mut new_terms = record.publish.action.clone();
+        new_terms.nonce = "cd".repeat(16);
+        let new_request = qubiqoin_wallet_core::market::sign(&maker, new_terms).unwrap();
+        for denied in [
+            json!(new_request),
+            json!(record.publish),
+            json!(record.matching),
+            json!(pulse),
+        ] {
+            for client in ["native-v1", "chrome-v1"] {
+                assert_eq!(
+                    post(denied.clone(), client).await.status(),
+                    StatusCode::CONFLICT
+                );
             }
         }
-        // Replay at the deadline cannot extend availability.
-        let maker = pulse.verify().unwrap();
-        assert!(
-            relay
-                .book
-                .lock()
-                .unwrap()
-                .presence(&pulse, &maker, until)
-                .is_err()
+        let cancel = follow(&record.publish, &taker, "cancel", now());
+        let mut invalid = json!(cancel);
+        invalid["action"]["btc_sats"] = json!(30000);
+        assert_eq!(
+            post(invalid, "native-v1").await.status(),
+            StatusCode::BAD_REQUEST
         );
-        assert_eq!(index(until)["requests"][0]["maker_online_until"], until);
-        assert!(index(t + 3600)["activity"][0]["maker_online_until"].is_null());
-        assert_eq!(std::fs::read(path).unwrap(), original);
+        assert_eq!(std::fs::read(&path).unwrap(), original);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+        assert_eq!(
+            relay.book.lock().unwrap().index(now())["legacy_requests"][0]["state"],
+            "matched"
+        );
+        for client in ["native-v1", "chrome-v1"] {
+            assert_eq!(post(json!(cancel), client).await.status(), StatusCode::OK);
+        }
         let restarted = Book::load(dir.path(), now()).unwrap();
-        assert!(restarted.index(now(), None)["requests"][0]["maker_online_until"].is_null());
+        assert_eq!(restarted.index(now())["activity"][0]["state"], "cancelled");
     }
 
     #[test]
