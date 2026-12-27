@@ -886,6 +886,7 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
   outline-offset:-2px;
 }
 .qx-book .public-line b { font-weight:700 }
+.qx-book button.public-line:has(.qx-presence.offline) { filter:grayscale(1); background:var(--bg-inset) }
 .qx-book .public-line .public-id { display:none }
 .qx-book .public-line small:first-of-type {
   display:contents;

@@ -25,7 +25,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
   const root = h("div",{class:"stack public-market"},accounts,summary,
     h("div",{class:"public-heading"},nav,status),receipt,body);
   let page="Requests",disposed=false,owner=null,busy=false,snapshot=null,offline=false,next=0,fetching=false;
-  let pending=null, filter="All", limit=20, onlineOnly=false;
+  let pending=null, filter="All", limit=20, onlineOnly=true;
   let sharing=false, pulseDue=0, pulseBusy=false, expiresOnline=Infinity;
   const presence=r=>availability(r,snapshot?.time);
   const available=r=>presence(r)!=="Offline"&&(!onlineOnly||presence(r)==="Online");
@@ -474,6 +474,14 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     if(rows.length>shown)table.append(button("Show more",{small:true,on:more||(()=>{limit+=20;paint();})}));
     return table;
   }
+  function onlineFilter(){
+    const input=h("input",{type:"checkbox",checked:onlineOnly,on:{change:e=>{
+      onlineOnly=e.target.checked;limit=20;paint();
+      (body.contains(board)&&body.getClientRects().length?bookRail:standalone.feed)
+        .querySelector(".qx-check input")?.focus({preventScroll:true});
+    }}});
+    return h("label",{class:"qx-check",title:"Show makers with a signed check-in in the last 90 seconds."},input,"Online only");
+  }
   function planner(compact){
     let side="buy",depth=10,currency="QBQ";
     const qty=input("0.00");
@@ -537,7 +545,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
         const offers=list(eligible,good?"No other wallets are offering to "+opposite(side)+" QBQ.":"Waiting for current requests.",fill,depth,()=>{depth+=10;calculate(true);});
         const alt=good&&!eligible.length&&book(rows,opposite(side)).some(r=>!mine(r,owner));
         feed.replaceChildren(block((side==="buy"?"Sellers":"Buyers")+" · "+eligible.length,side==="buy"?"receive":"send",
-          eligible.length?note("Select an amount to compare combinations at the best available rate."):null,offers,
+          onlineFilter(),eligible.length?note("Select an amount to compare combinations at the best available rate."):null,offers,
           alt?button("Switch to "+opposite(side)+" QBQ",{on:()=>change(opposite(side))}):null),
           note("Only open requests from other wallets appear here. No funds are locked. Mainnet settlement is unavailable."));
       }
@@ -617,8 +625,8 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       if(ladderSide===label)return;
       ladderSide=label;limit=20;paint();
     }}},label);
-    const top=h("h3",null,"Order book",h("label",{class:"qx-check"},
-      h("input",{type:"checkbox",checked:onlineOnly,on:{change:e=>{onlineOnly=e.target.checked;paint();}}}),"Online only"));
+    const top=h("h3",null,"Order book",onlineFilter());
+    const hidden=onlineOnly?snapshot.requests.filter(r=>presence(r)!=="Online").length:0;
     const filters=h("div",{class:"seg qx-filters",role:"group","aria-label":"Filter requests by maker side"},
       ["All","Buy","Sell"].map(tab));
     const heading=(side,entries)=>{
@@ -630,6 +638,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     };
     return h("div",{class:"card public-card qx-book"+(ladderSide==="All"?"":" qx-filtered")},
       top,filters,search,
+      hidden?note(hidden+(hidden===1?" request hidden":" requests hidden")+" · Turn off Online only to see all."):null,
       ladderSide==="Buy"?null:[heading("Sell",a),list(a,"No requests to sell QBQ.",matchOrDetails)],
       ladderSide==="Sell"?null:[heading("Buy",b),list(b,"No requests to buy QBQ.",matchOrDetails)]);
   }
