@@ -79,7 +79,7 @@ Economy and Standard depend on participating relays and miners. A higher fee can
 
 [View the 30-day market history](https://qubiqoin.com/#prices) · [Compare active requests](https://qubiqoin.com/exchange/)
 
-Choose **1 hour to 30 days** when publishing. Review the exact UTC expiry in the wallet. The 7D and 30D views separate daily asks and bids from reported trades. BTC/USD has its own chart. Gaps mean there was no usable observation for that date.
+Choose **1 hour to 30 days** when publishing. Review the exact UTC expiry in the wallet. The 7D and 30D views separate daily asks and bids from reported trades. Gaps mean there was no usable observation for that date.
 
 | Windows · Request budget | Windows · Activity panel |
 | --- | --- |

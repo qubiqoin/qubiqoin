@@ -30,6 +30,7 @@
 .mw-caption a {display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .mw-link:hover,.mw-caption a:hover {text-decoration:underline}
 .mw-caption .ic {width:14px;height:14px}
+.mw-switches h3 {margin:0;font-size:16px;letter-spacing:-.025em}
 .mw-switches [role=group] {display:flex;gap:2px;align-items:center; padding:3px;background:var(--bg-raised);border:1px solid var(--head-line);border-radius:11px}
 .mw-switches button {border:0;cursor:pointer;border-radius:8px;min-height:29px;line-height:1.2;color:var(--text-secondary);
   font-size:12px;font-weight:650;background:none;padding:5px 12px;white-space:nowrap}
@@ -38,14 +39,11 @@
 .mw-legend {justify-content:flex-start;gap:14px;flex-wrap:wrap;margin:12px 0 4px}
 .mw-legend strong {font-size:clamp(16px,1.6vw,22px);line-height:1.3;letter-spacing:-.04em;overflow-wrap:anywhere;text-wrap:balance}
 .mw-legend {margin-bottom:12px}
-.mw-legend #mw-change {margin-left:auto;color:var(--accent-text);background:var(--accent-soft);border-radius:6px;font-weight:600;padding:3px 7px;font-size:11px}
-.mw-legend #mw-change.rise {color:#067951;background:#13b9791f}
-[data-theme=dark] .mw-legend #mw-change.rise {color:#48dbac}
 .mw-plot text.mw-extreme {font-size:10px;letter-spacing:-.025em}
 .mw-plot {height:144px;cursor:crosshair;touch-action:pan-y;outline-offset:4px; border-radius:6px}
 .mw-plot svg {width:100%;height:100%;overflow:visible;display:block;pointer-events:none}
 .mw-plot text {fill:var(--text-secondary);font:11px var(--font-mono)}
-.mw-btc,.mw-ask {color:var(--accent-text)}
+.mw-ask {color:var(--accent-text)}
 .mw-bid {color:#0a936b}
 [data-theme=dark] .mw-bid {color:#30d5a4}
 .mw-grid {stroke:var(--line-mid); stroke-opacity:.7;stroke-dasharray:3 4}

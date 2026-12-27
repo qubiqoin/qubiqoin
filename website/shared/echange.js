@@ -230,7 +230,7 @@ function updateDraft(edited = false) {
   tradeUsd.hidden=!inUSD;
   tradeUsd.readOnly=!live;
   $("draft-unit-usd").disabled=!live;
-  $("draft-unit-usd").title=live?"Enter a dollar amount":"Waiting for a fresh BTC/USD quote";
+  $("draft-unit-usd").title=live?"Enter a dollar amount":"Waiting for a fresh dollar estimate";
   $("draft-unit-usd").setAttribute("aria-pressed",String(inUSD));
   $("draft-unit-btc").setAttribute("aria-pressed",String(!inUSD));
   $("draft-total-label").htmlFor=inUSD?"draft-usd":"draft-btc";
@@ -240,7 +240,7 @@ function updateDraft(edited = false) {
   tradeUsd.setAttribute("aria-invalid",String(!!tradeUsd.value&&!exact));
   set("draft-conversion", !rate ? "Quote expired. Switch to BTC to review the exact total." :
     tradeUsd.value && !exact ? "Enter a positive USD amount with up to two decimals." :
-    (exact?fmtBTC(exact)+" BTC at ":"")+dollarEstimate(rate,100000000n)+" / BTC");
+    exact ? fmtBTC(exact)+" BTC total" : "Enter a dollar amount to see the BTC total.");
   const data = draft(), best = opposingRate(), error = budgetError();
   set("budget-error", error);
   $("budget-error").hidden = !error;
@@ -416,7 +416,7 @@ function previewSwap(useMaximum = false) {
     : remainder ? "Partial amount · " + asCoins(remainder, currency) + " remaining."
     : "Exact amount · Check each request in your wallet.";
   $("quick-estimate").hidden = !rate || !chosen.length;
-  set("quick-estimate", rate && chosen.length ? "≈ " + dollarEstimate(rate,subtotal(chosen,"sats")) + " total at " + dollarEstimate(rate,100000000n) + " / BTC" : "");
+  set("quick-estimate", rate && chosen.length ? "≈ " + dollarEstimate(rate,subtotal(chosen,"sats")) + " total" : "");
   set("quick-summary", summary);
   const entry = r => html`<a href="#${r.id}" title="Request ${r.id}">
     <span>${r.id.slice(0, 6)}…${r.id.slice(-6)}</span>
@@ -657,8 +657,7 @@ function unavailable(reason) {
     : reason === "invalid" ? "The response could not be verified as a current QBQ/BTC mainnet feed. Check your device clock."
     : "The market service did not respond. No prices or listings can be confirmed. Retrying while this page is visible.");
   set("market-time", "Retrying every 15 seconds");
-  for (const id of ["price", "bid", "ask", "spread", "volume", "fills", "sell", "buy", "fx", "sell-rate", "buy-rate", "fx-time"]) set("m-" + id, "—");
-  $("m-fx").title = "";
+  for (const id of ["price", "bid", "ask", "spread", "volume", "fills", "sell", "buy", "sell-rate", "buy-rate"]) set("m-" + id, "—");
   set("m-confidence", "BTC / QBQ");
   set("m-quantity", "Settled fills");
   for (const name of ["requests", "book"]) set(name + "-count", "");
@@ -695,9 +694,6 @@ function render() {
   const { price } = snapshot;
   const spot = fx(), ranked = requests.filter(selectable).sort(compare);
   if (spot) changeAt = Math.min(changeAt, spot.at + 120);
-  set("m-fx", spot ? estimate(100000000n) : "—");
-  set("m-fx-time", spot ? spot.sources.length + " sources · " + utc(spot.at).slice(11) : "Awaiting fresh rates");
-  $("m-fx").title = spot ? "Estimate via the market relay · " + spot.sources.join(" · ") : "Two current sources required";
   for (const side of ["buy","sell"]) {
     const r = ranked.find(order => order.side === side);
     set("m-"+side, !r ? "—" : spot ? estimate(r.sats,r.amount) : quote(r));

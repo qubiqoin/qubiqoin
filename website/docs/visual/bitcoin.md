@@ -15,7 +15,7 @@ The built-in account has a single address per wallet. Repeated use and change ca
 
 ## Read the Bitcoin price
 
-A BTC/USD estimate appears automatically in Exchanger, Quick Swap and Bitcoin when the public market relay has at least two fresh, consistent prices. A dollar estimate can appear before any balance check. A missing estimate means no fresh conversion is available. It tells you nothing about the amount of BTC held at your address.
+A dollar estimate appears automatically in Exchanger, Quick Swap and Bitcoin when the public market relay has at least two fresh, consistent prices. A dollar estimate can appear before any balance check. A missing estimate means no fresh conversion is available. It tells you nothing about the amount of BTC held at your address.
 
 ## Check a deposit
 

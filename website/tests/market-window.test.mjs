@@ -21,38 +21,47 @@ test("QBQ unit prices show eight BTC decimals, with sub-unit and rounding cases"
   assert.equal(bitcoinPerQBQ({...ask, btc_sats:0}), "—");
 });
 
-test("the request chart uses each day's observed FX while Bitcoin has its own closes", () => {
+test("the QBQ chart uses each day’s observed conversion and ignores Bitcoin closes", () => {
   const model = readMarketWindow(data, now);
   for (const period of [7,30]) {
-    const {rows,unit} = chartWindow(model,period,true);
+    const {rows,unit} = chartWindow(model,period);
     assert.equal(unit, "USD");
     assert.equal(rows.length, period);
     assert.equal(rows.at(-3).ask, null);
     assert.equal(rows.at(-2).askLabel, "$0.18");
     assert.equal(rows.at(-1).askLabel, "$0.15");
     assert.equal(rows.at(-1).bidLabel, "$0.10");
-    const btc = chartWindow(model,period,false).rows;
-    assert.equal(btc.at(-2).btc, 55000);
-    assert.equal(btc.at(-1).btc, 50000);
+    assert.ok(rows.every(row => !("btc" in row)));
+    assert.deepEqual(rows, chartWindow(readMarketWindow({...data, btc_usd_days:[]},now),period).rows);
+  }
+});
+
+test("a thin or empty QBQ market never falls back to the Bitcoin chart", () => {
+  for (const requests of [[], [request]]) {
+    const model=readMarketWindow({...data, history:[], requests},now);
+    const {rows}=chartWindow(model,30);
+    assert.equal(rows.filter(row=>row.ask!==null).length,requests.length);
+    assert.ok(rows.every(row=>row.bid===null && !("btc" in row)));
+    assert.equal(rows.at(-1).askLabel,requests.length ? "$0.15" : undefined);
   }
 });
 
 test("an expired, absent or future quote changes the entire selected window to BTC", () => {
   for(const invalid of [{fx_at:sample.at-120}, {fx_at:null}, {fx_at:sample.at+1}, {fx_cents:0}]) {
     const model = readMarketWindow({...data,history:[{...sample,...invalid}]}, now);
-    const {unit,rows} = chartWindow(model,7,true);
+    const {unit,rows} = chartWindow(model,7);
     assert.equal(unit, "BTC");
     assert.equal(rows.at(-1).askLabel, "0.00000300 BTC");
     assert.equal(rows.at(-2).bidLabel, "0.00000200 BTC");
   }
   const model = readMarketWindow({...data,fx:{...fx,at:now-120}},now);
   assert.equal(model.fx, null);
-  assert.equal(chartWindow(model,30,true).unit, "BTC");
-  assert.equal(chartWindow(model,30,false).rows.at(-1).btc, null);
+  assert.equal(chartWindow(model,30).unit, "BTC");
+  assert.equal(chartWindow(model,30).rows.at(-1).askLabel, "0.00000300 BTC");
   const old = { ...sample, day:today-10*DAY, at:today-10*DAY+10, fx_at:null };
   const mixed = readMarketWindow({...data,history:[old,sample]},now);
-  assert.equal(chartWindow(mixed,7,true).unit,"USD");
-  assert.equal(chartWindow(mixed,30,true).unit,"BTC");
+  assert.equal(chartWindow(mixed,7).unit,"USD");
+  assert.equal(chartWindow(mixed,30).unit,"BTC");
 });
 
 test("only active public requests compete for best ask and bid, stale feeds disappear", () => {

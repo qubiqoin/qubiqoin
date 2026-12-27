@@ -8,10 +8,9 @@ The [public market]({{com}}/exchange/) lists signed requests to buy or sell QBQ 
 
 Open [Prices]({{com}}/#prices). The lowest ask is the smallest amount a seller requests for one QBQ. The highest bid is the largest amount a buyer offers. An empty side means there is no open request on that side.
 
-The panel shows USD estimates above BTC prices when a fresh BTC/USD quote is available. For example, a seller requesting 0.00036000 BTC for 120 QBQ asks **0.00000300 BTC per QBQ**. At an illustrative $50,000 per BTC, that works out to **$0.15 per QBQ**. The signed QBQ and BTC amounts stay fixed when the dollar estimate changes.
+The panel shows USD estimates above BTC prices when a fresh conversion rate is available. For example, a seller requesting 0.00036000 BTC for 120 QBQ asks **0.00000300 BTC per QBQ**. At an illustrative $50,000 per BTC, that works out to **$0.15 per QBQ**. The signed QBQ and BTC amounts stay fixed when the dollar estimate changes.
 
-- **QBQ / BTC** shows each day’s last observed ask and bid. Each USD conversion uses the quote recorded with that observation. If any displayed request lacks a valid quote, the entire selected period uses BTC per QBQ. Days without observations remain blank.
-- **BTC / USD** shows completed daily Bitcoin closes. Today’s point requires a fresh live quote. A current conversion needs at least two consistent sources and expires after two minutes.
+The **QBQ / BTC** chart shows each day’s last observed ask and bid. Each USD conversion uses the quote recorded with that observation. If any displayed request lacks a valid quote, the entire selected period uses BTC per QBQ. Days without observations remain blank. A current conversion needs at least two consistent sources and expires after two minutes.
 
 Choose **7D** or **30D**. Move the pointer across the chart, touch a date or focus the chart and press the left and right arrow keys to inspect daily observations. Dates use UTC.
 

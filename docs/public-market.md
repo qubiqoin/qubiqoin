@@ -68,11 +68,10 @@ Existing requests retain their signed expiry. Earlier wallets may display a long
 
 ## Read a dollar price
 
-The market feed includes an automatic BTC/USD estimate when enough sources agree. Hover over the Bitcoin price for the source names. **Quick Swap** accepts dollar amounts when that estimate is current. An expired quote hides dollar conversions and clears the dollar input so it cannot be read as BTC.
+The market feed includes an automatic BTC/USD estimate when enough sources agree. **Quick Swap** accepts dollar amounts when that estimate is current. An expired quote hides dollar conversions and clears the dollar input so it cannot be read as BTC.
 
 | Display | What it means |
 | --- | --- |
-| Bitcoin / USD | A recent estimate of dollars for one BTC |
 | Best sell request | Lowest asking rate for one QBQ |
 | Best buy request | Highest bid for one QBQ |
 | Total BTC | The entire Bitcoin amount in that signed request |

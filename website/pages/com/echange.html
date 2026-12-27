@@ -20,7 +20,6 @@
       <div><dt><a href="#pricing">Verified price</a></dt><dd id="m-price">—</dd><dd id="m-confidence">BTC / QBQ</dd></div>
       <div><dt>Best sell request</dt><dd id="m-sell">—</dd><dd id="m-sell-rate">BTC / QBQ</dd></div>
       <div><dt>Best buy request</dt><dd id="m-buy">—</dd><dd id="m-buy-rate">BTC / QBQ</dd></div>
-      <div><dt><a href="#pricing">Bitcoin / USD</a></dt><dd id="m-fx">—</dd><dd id="m-fx-time">Awaiting a quote</dd></div>
       <div><dt>24h volume · BTC</dt><dd id="m-volume">—</dd><dd id="m-quantity">Settled fills</dd></div>
       <div><dt>24h fills</dt><dd id="m-fills">—</dd><dd>Reported by feed</dd></div>
     </dl>
@@ -235,11 +234,11 @@
 
   <section class="market-help" aria-labelledby="pricing">
     <h2 id="pricing">How the market figures work</h2>
-    <p><b>Home page.</b> On the <a href="/#prices">market chart</a>, QBQ/BTC tracks the last observed lowest ask and highest bid of each UTC day. The separate BTC/USD chart averages completed daily closes from Kraken and Bitstamp if the higher close is within 2% of the lower one. Today uses the live USD reference. Missing observations leave gaps.</p>
+    <p><b>Home page.</b> On the <a href="/#prices">market chart</a>, compare the lowest ask and highest bid per QBQ at the last observation of each UTC day. If a conversion is missing, the whole period uses BTC per QBQ. Days without observations remain blank.</p>
     <p><b>Chart.</b> Depth shows the cumulative QBQ requested at each quoted rate. <b>7D</b> and <b>30D</b> show the best open bid and ask at the last observation on each UTC day. The USD view uses only rates recorded with each sample. Gaps mean data was unavailable. The bar shows each side’s share of current QBQ requests. Candle intervals appear only when the feed has fills.</p>
     <div class="grid cols-2">
       <p><b>Verified price.</b> The board displays the feed’s estimate only when one is available. A missing price is unknown. A request, a match or a refund cannot establish a trade price. <a href="{{org}}/docs/wallets/echange-price/">Read the pricing rules</a>.</p>
-      <p><b>Bitcoin / USD.</b> The public relay uses two or three prices from Bitstamp, Gemini and Kraken. The contributing prices must agree within 2% and be less than two minutes old. Refreshing the quote never changes the BTC total in your draft. If a quote expires, amounts remain available in QBQ and BTC.</p>
+      <p><b>Dollar estimates.</b> The public relay uses two or three prices from Bitstamp, Gemini and Kraken. The contributing prices must agree within 2% and be less than two minutes old. Refreshing the quote never changes the BTC total in your draft. If a quote expires, amounts remain available in QBQ and BTC.</p>
       <p><b>Use best ask or bid.</b> This copies an unfunded request’s rate once. With only a BTC or USD total, this fills in the QBQ quantity. Leave both inputs empty to copy both totals. The calculator rounds the BTC total down when buying and up when selling, to eight decimal places. You can change the totals before copying. Your draft stays in the browser until you copy it.</p>
       <p><b>Availability.</b> Online only starts checked. It shows makers whose wallets sent a signed check-in within 90 seconds. Clear it to include unknown availability and expired signals. Best prices and Quick Swap always skip offline makers. A check-in cannot confirm funds or a reply.</p>
       <p><b>Budget.</b> Enter a local BTC budget to buy QBQ or a QBQ budget to sell. Drag the slider or choose a percentage. Max uses the full budget. Quick Swap percentages use the largest combination of up to three requests. This page cannot read your wallet.</p>
