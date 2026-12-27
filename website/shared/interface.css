@@ -223,8 +223,9 @@ html { scroll-padding-top:105px; }
 }
 
 /* The two campaigns share the same grid. The wallet page shows actual devices. */
-.hero .sign-line { font-size:clamp(30px,12cqw,83px); }
-.hero .sign-line .accent { letter-spacing:-.067em; }
+.hero .sign-line { font-size:clamp(27px,10cqw,74px); }
+.hero .sign-line .accent { display:inline-block; text-wrap:balance; letter-spacing:-.067em; }
+.hero .sign-line + .t-lead a { color:var(--accent-text); text-underline-offset:.2em; }
 .hero .sign-line + .t-lead { max-width:46ch; }
 .hero .hero-cards > section {
   background:linear-gradient(128deg,var(--bg-float),var(--bg-card));

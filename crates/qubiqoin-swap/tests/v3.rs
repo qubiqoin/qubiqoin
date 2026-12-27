@@ -227,6 +227,113 @@ fn canonical_version_and_chain_ids() {
     }
 }
 
+/// After restoring the public agreement and outpoints, the buyer can use
+/// their refund key to recover BTC even if the QBQ node and relay are down.
+/// This fixture uses no wallet, node, blocks or network connections.
+#[test]
+fn bitcoin_refund_after_restart_without_qbq_rechecks_the_current_tip() {
+    let pair = NetworkPair::DevnetRegtest;
+    let start = 1_800_000_000;
+    let opens = start + HOLD;
+    let key = SecretKey::from_slice(&[2; 32]).unwrap();
+    let seller = SecretKey::from_slice(&[1; 32]).unwrap();
+    let secp = Secp256k1::signing_only();
+    let agreement = Agreement {
+        listing: Listing::devnet([3; 32], start, 2_000_000),
+        prelock_txid: "04".repeat(32),
+        prelock_index: 1,
+        swap: Terms {
+            listed_at: opens,
+            qbq_qubits: 1_950_000,
+            btc_sats: 100_000,
+            seller_qbq: "05".repeat(32),
+            buyer_qbq: "06".repeat(32),
+            hashlock: "07".repeat(32),
+            seller_btc: seller.public_key(&secp).to_string(),
+            buyer_btc: key.public_key(&secp).to_string(),
+        },
+    };
+    let point = Trade::for_pair(pair, &agreement)
+        .unwrap()
+        .expected_rollover();
+    let ids = Deposits {
+        qbq_txid: hex::encode(point.txid),
+        qbq_index: point.index,
+        btc_txid: "08".repeat(32),
+        btc_index: 2,
+    };
+    let saved = serde_json::to_vec(&(agreement, ids)).unwrap();
+    let (agreement, ids): (Agreement, Deposits) = serde_json::from_slice(&saved).unwrap();
+    let trade = Trade::for_pair(pair, &agreement).unwrap();
+    let output = trade.observation_output(ids.qbq_point().unwrap()).unwrap();
+    let btc = ids.btc_point().unwrap();
+    let deadline = opens + DAY;
+    let mut view = Snapshot {
+        height: 0,
+        now: deadline + DAY,
+        q: 0,
+        b: deadline,
+        genesis: [0; 32],
+        bitcoin: pair.btc_genesis(),
+        admitted: 0,
+        hold: (
+            OutPoint {
+                txid: [4; 32],
+                index: agreement.prelock_index,
+            },
+            Observation::Missing,
+        ),
+        swap: None,
+        history: None,
+        btc: Some((
+            btc,
+            Observation::Unspent {
+                output: output.clone(),
+                confirmations: 6,
+            },
+        )),
+    };
+    let fee = FeeRate::from_sat_per_vb(2).unwrap();
+    let recover = |snapshot: &Snapshot| trade.refund_btc(snapshot, &ids, &key, fee);
+    assert!(recover(&view).is_err()); // Wall time alone cannot open a refund.
+    view.b += 1;
+    assert!(trade.refund_btc(&view, &ids, &seller, fee).is_err());
+    let refund = recover(&view).unwrap();
+    assert_eq!(u64::from(refund.lock_time.to_consensus_u32()), deadline);
+    assert_eq!(refund.input.len(), 1);
+    assert!(refund.input[0].enables_lock_time());
+    assert_eq!(refund.input[0].previous_output, btc);
+    let buyer = bitcoin::CompressedPublicKey(key.public_key(&secp));
+    assert_eq!(refund.output.len(), 1);
+    assert_eq!(
+        refund.output[0].script_pubkey,
+        Address::p2wpkh(&buyer, Bitcoin::Regtest).script_pubkey()
+    );
+    refund
+        .verify(|p| (*p == btc).then(|| output.clone()))
+        .unwrap();
+
+    // A successful earlier preview cannot authorize a retry after a change
+    // of chain, a reorg or a competing pending spend.
+    view.bitcoin = NetworkPair::MainnetBitcoin.btc_genesis();
+    assert!(recover(&view).is_err());
+    view.bitcoin = pair.btc_genesis();
+    view.b = deadline;
+    assert!(recover(&view).is_err());
+    view.b += 1;
+    view.btc = None;
+    assert!(recover(&view).is_err());
+    view.btc = Some((
+        btc,
+        Observation::Spent {
+            output,
+            spend: refund,
+            confirmations: 0,
+        },
+    ));
+    assert!(recover(&view).is_err());
+}
+
 #[test]
 fn v3_devnet_stranger_completes_presigned_claim_after_buyer_shutdown() {
     exercise(None);

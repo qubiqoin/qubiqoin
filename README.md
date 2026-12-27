@@ -1,14 +1,14 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="design/assets/icons/readme-banner-dark.png">
-    <img src="design/assets/icons/readme-banner-light.png" alt="QBQ · Open to the world. Yours to move." width="100%">
+    <img src="design/assets/icons/readme-banner-light.png" alt="QBQ · Built for today. Aiming for 1,000 years." width="100%">
   </picture>
 </p>
 
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="docs/releases/1.3.5.md"><img alt="Android 1.3.5" src="https://img.shields.io/badge/Android-1.3.5-bb0628?style=flat-square"></a>
-  <a href="docs/releases/1.3.6.md"><img alt="Windows wallet 1.3.6" src="https://img.shields.io/badge/Windows-1.3.6-bb0628?style=flat-square"></a>
+  <a href="docs/releases/1.3.7.md"><img alt="Windows wallet 1.3.7" src="https://img.shields.io/badge/Windows-1.3.7-bb0628?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-bb0628?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-18181b?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -17,15 +17,17 @@
 
 # QBQ · QUBIQOIN
 
-**Open to the world. Yours to move.** Each QBQ payment requires two different post-quantum signatures per signer. Verify both on your own node. QBQ stands for Qubit Coin. One QBQ divides into 100 million qubits, the smallest units of account on the QUBIQOIN network.
+**Built for today. Aiming for 1,000 years.** Our long-term goal is to keep payments independently verifiable across generations. Public rules, test vectors and signed updates give future maintainers a way to check compatibility. A thousand years is a design goal. It carries no guarantee of uptime or future security.
+
+Each QBQ payment requires two different post-quantum signatures per signer. Verify both on your own node. QBQ stands for Qubit Coin. One QBQ divides into 100 million qubits, the smallest units of account on the QUBIQOIN network.
 
 [Whitepaper](docs/whitepaper.md) · [PDF](docs/QCoin-Whitepaper.pdf) · [Wallet downloads](https://qubiqoin.org/download/) · [Explorer](https://qubiqoin.com/explorer/) · [Exchanger](https://qubiqoin.com/exchange/) · [Documentation](https://qubiqoin.org/docs/) · [Developer Center](https://qubiqoin.org/developers/)
 
 ![QBQ on Windows in dark mode with an isolated Devnet balance and recent activity](docs/images/wallet-overview.png)
 
-**New in 1.3.6** · Enter a USD total, see the exact BTC amount and size your request with the slider or Max. Read [QBQ and Bitcoin quotes](https://qubiqoin.com/exchange/) in USD and BTC. Split a Windows sell request into up to four separately signed lots. See [recent block producers](https://qubiqoin.com/explorer/) and [who is online](https://qubiqoin.com/talks/). Matching a request moves no funds.
+**New in 1.3.7** · Resume public availability from **Your requests → Show online**. The Windows wallet renews check-ins in the background while unlocked. **Settlement & refunds** lists active requests even when a maker is offline. Read [QBQ and Bitcoin quotes](https://qubiqoin.com/exchange/) in USD and BTC. Split a Windows sell request into up to four separately signed lots. See [recent block producers](https://qubiqoin.com/explorer/) and [who is online](https://qubiqoin.com/talks/). Matching a request moves no funds.
 
-> **[QBQ 1.3.6 includes the Windows startup fix](docs/releases/1.3.6.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome use separate downloads.
+> **[QBQ 1.3.7 includes the Windows startup fix](docs/releases/1.3.7.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome use separate downloads.
 >
 > Wallet examples use disposable accounts and test balances. Never pay an address or QR code from these images.
 
@@ -45,7 +47,7 @@
 
 | Platform | Start here | What runs locally |
 | --- | --- | --- |
-| Windows | [Download and verify 1.3.6](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
+| Windows | [Download and verify 1.3.7](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
 | Android | [Install and verify](integrations/android/README.md) · [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.5/QUBIQOIN-1.3.5-android.apk) | QBQ light wallet, multiple wallets, biometric approval and payment requests |
 | Chrome | [Installation and permissions](integrations/chrome/README.md) · [Extension](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing and market requests |
 

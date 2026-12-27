@@ -70,6 +70,61 @@ fn canonical_public_terms_and_lock_schedule() {
     assert!(serde_json::from_value::<Terms>(json).is_err());
 }
 
+/// Exercise the refund gate directly with the parent block's median time past.
+#[test]
+fn bitcoin_refund_requires_exact_unspent_output_depth_and_strict_mtp() {
+    let t = terms();
+    let contract = Contract::new(&t).unwrap();
+    let deadline = t.listed_at + DAY;
+    let output = BtcOutput {
+        script_pubkey: bitcoin::ScriptBuf::from_hex(&contract.preview().btc_script)
+            .unwrap()
+            .to_p2wsh(),
+        value: Amount::from_sat(t.btc_sats),
+    };
+    let unspent = |confirmations| Observation::Unspent {
+        output: output.clone(),
+        confirmations,
+    };
+    let ready = unspent(6);
+    for mtp in [deadline - 1, deadline] {
+        assert!(contract.check_btc_refund(&ready, mtp).is_err());
+    }
+    let after = deadline + 1;
+    contract.check_btc_refund(&ready, after).unwrap();
+    // Losing a confirmation or the output itself must revoke eligibility.
+    for stale in [unspent(0), unspent(5), Observation::Missing] {
+        assert!(contract.check_btc_refund(&stale, after).is_err());
+    }
+    let mut wrong_amount = output.clone();
+    wrong_amount.value -= Amount::ONE_SAT;
+    let mut wrong_script = output.clone();
+    wrong_script.script_pubkey = bitcoin::ScriptBuf::new();
+    for output in [wrong_amount, wrong_script] {
+        let other = Observation::Unspent {
+            output,
+            confirmations: 6,
+        };
+        assert!(matches!(
+            contract.check_btc_refund(&other, after),
+            Err(Error::Funding(_))
+        ));
+    }
+    let point = BtcPoint::new(bitcoin::Txid::from_byte_array([7; 32]), 1);
+    let key = SecretKey::from_slice(&[2; 32]).unwrap();
+    let refund = contract
+        .refund_btc(point, &key, FeeRate::from_sat_per_vb(2).unwrap())
+        .unwrap();
+    for confirmations in [0, 1, 6] {
+        let spent = Observation::Spent {
+            output: output.clone(),
+            spend: refund.clone(),
+            confirmations,
+        };
+        assert!(contract.check_btc_refund(&spent, after).is_err());
+    }
+}
+
 struct View {
     now: u64,
     qtime: u64,

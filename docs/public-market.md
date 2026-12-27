@@ -81,6 +81,20 @@ Chrome and the website still prefer an exact single request. Otherwise the calcu
 
 The first two requests total 10 QBQ for 10,400 sat. If the second request expires, 6 QBQ remain within the target and 4 QBQ are unmatched. This hypothetical calculation excludes fees and is not a market quote.
 
+## After a disconnection
+
+**Online** reports a signed check-in. It reveals no balance and proves no payment. The relay rejects a new match if an observed signal expires before acceptance. After the relay restarts, availability is unknown until a fresh check-in. Unknown requests can still be viewed and matched after clearing **Online only**. A match records interest only.
+
+| Situation | What to do |
+| --- | --- |
+| Windows wallet minimized | Leave the active wallet unlocked if you want its authorized check-ins to continue. The idle lock still applies. |
+| You switched, locked or restarted | Open the original wallet. Choose **Your requests → Show online** to consent again. Confirm the same ID appears. Do not republish. |
+| Submission interrupted | Check **Activity** for the original ID. Retry the identical signed message only while valid. A repeated receipt cannot reopen a cancelled request. |
+| Counterparty disappeared after matching | Open **Settlement & refunds** and select the match. Either participant can cancel before expiry without the other party. The relay must be reachable. |
+| Missing or expired check-in | The default filter hides the row. **Your requests** and **Settlement & refunds** still list active requests for their participants. A missing feed is distinct from an empty list. |
+
+No public request takes a deposit. A separate payment cannot be reversed by cancellation. Test-only swap tickets have different rules. Save the ticket, transaction identifiers and recovery data, then recheck both chains after reconnecting. A deadline alone does not broadcast a refund. The [V3 recovery observer](swap-v3.md) has no unattended broadcaster.
+
 ## Follow one request
 
 ```mermaid

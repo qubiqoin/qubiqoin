@@ -112,6 +112,7 @@ class Page(HTMLParser):
         self.h1 = 0
         self.titles, self.descriptions, self.canonicals = [], [], []
         self.lang = None
+        self.theme, self.meta = None, {}
         self.robots = ""
         self.text, self.main_text = [], []
         self.stack = []
@@ -133,6 +134,7 @@ class Page(HTMLParser):
                 self.errors.append(f"style= attribute on <{tag}> (blocked by style-src 'self')")
         if tag == "html":
             self.lang = a.get("lang")
+            self.theme = a.get("data-theme")
         elif tag == "h1":
             self.h1 += 1
         elif tag == "title" and "svg" not in self.stack:     # a <title> inside an SVG names a drawing, not the page
@@ -141,6 +143,7 @@ class Page(HTMLParser):
         elif tag == "style":
             self.errors.append("<style> element (blocked by style-src 'self')")
         elif tag == "meta":
+            self.meta[a.get("property") or a.get("name")] = a.get("content", "")
             if a.get("name") == "description":
                 self.descriptions.append(a.get("content", ""))
             if a.get("name") == "robots":
@@ -321,10 +324,16 @@ class Checker:
             self.err(where, "title differs from the page map")
         if len(p.descriptions) != 1 or not p.descriptions[0].strip():
             self.err(where, "needs exactly one non-empty meta description")
-        want = P.SITES[site]["url"] + path
+        want = P.SITES[site]["url"] + P.canonical_path(page)
+        if p.theme != "dark" or p.meta.get("color-scheme") != "dark" or p.meta.get("theme-color") != "#0b0b0d":
+            self.err(where, "the page must render dark before scripts load")
+        if p.meta.get("og:url") != want or any(p.meta.get(k + ":title") != page["title"]
+                                               or p.meta.get(k + ":description") != page["desc"]
+                                               or not p.meta.get(k + ":image:alt") for k in ("og", "twitter")):
+            self.err(where, "social metadata must use the primary URL, title, description and a picture with alt text")
         if p.canonicals != [want]:
             self.err(where, f"canonical is {p.canonicals}, expected exactly [{want}]")
-        if (page["stub"] or page["hidden"]) != ("noindex" in p.robots):
+        if (page["stub"] or (page["hidden"] and page["key"] != "legacy-market")) != ("noindex" in p.robots):
             self.err(where, f"robots is {p.robots!r}: stubs and the 404 page are noindex, real pages are not")
         if page["stub"] and P.STUB_NOTE not in " ".join(p.text):
             self.err(where, "a stub must say: " + P.STUB_NOTE)
@@ -334,12 +343,24 @@ class Checker:
             self.check_link(where, site, path, href)
         for kind, ref, absolute_ok in p.resources:
             self.check_resource(where, site, kind, ref, absolute_ok)
+        if len(p.ld) != 1:
+            self.err(where, "expected one connected JSON-LD graph")
         for block in p.ld:
             try:
                 data = json.loads(block)
             except ValueError as e:
                 self.err(where, f"JSON-LD is not valid JSON: {e}")
                 continue
+            nodes = {n.get("@id"): n for n in data.get("@graph", [])}
+            record = nodes.get(want + "#page", {})
+            image = nodes.get(record.get("primaryImageOfPage", {}).get("@id"), {})
+            if record.get("url") != want or image.get("url") != p.meta.get("og:image"):
+                self.err(where, "structured page and preview must match the canonical and social card")
+            if not page["hidden"] and page["key"] != "home":
+                crumbs = nodes.get(record.get("breadcrumb", {}).get("@id"), {}).get("itemListElement", [])
+                if (len(crumbs) < 2 or crumbs[-1].get("item") != want or
+                        any(i.get("position") != pos for pos, i in enumerate(crumbs, 1))):
+                    self.err(where, "structured breadcrumbs must end at the current page in reading order")
             for url in re.findall(r"https?://[^\s\"'<>\\]+", json.dumps(data)):
                 host = urlparse(url).netloc
                 if host not in HOSTS and not url.startswith(LINK_ALLOW + ID_ALLOW):
@@ -689,6 +710,13 @@ class Checker:
                 self.err(f"{site}/sitemap.xml", f"a stub or hidden page is listed: {p['path']}")
         if sorted(locs) != sorted(want):
             self.err(f"{site}/sitemap.xml", "entries differ from the real pages of the page map")
+        if sm.is_file():
+            sources = re.findall(r"<image:loc>([^<]+)</image:loc>", sm.read_text(encoding="utf-8"))
+            if not sources:
+                self.err(site, "no walkthrough images in sitemap")
+            for src in sources:
+                if not src.startswith(base + "/s/img/") or self.file_for(site, src[len(base):]) is None:
+                    self.err(f"{site}/sitemap.xml", f"missing walkthrough image: {src}")
         robots = (root / "robots.txt").read_text(encoding="utf-8") if (root / "robots.txt").is_file() else ""
         if f"Sitemap: {base}/sitemap.xml" not in robots or "Allow: /" not in robots:
             self.err(f"{site}/robots.txt", "must allow everything and point to the sitemap")

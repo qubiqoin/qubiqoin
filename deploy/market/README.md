@@ -46,6 +46,8 @@ private runtime directory inaccessible to the relay. Check the `fx` field of
 
 ### Optional maker availability
 
+The relay checks availability again under the same lock used to accept a new match. If a previously observed maker signal has expired, it refuses the match. It still accepts a valid participant cancellation or an exact retry of a recorded event. It never reopens the order on a retry. Availability remains ephemeral and resets to unknown on a service restart. Both parties can manage matches through the active request list during the original term.
+
 Deploy the updated relay before enabling presence in wallets. No journal
 migration, extra ports, Caddy rules or background service are required.
 The existing `POST /v1/market` endpoint accepts a separate signed heartbeat

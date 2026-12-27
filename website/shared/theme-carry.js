@@ -12,9 +12,11 @@
   // Match mobile browser chrome on first paint, toggles and cross-tab changes.
   var toolbar = document.querySelector('meta[name="theme-color"]');
   if (toolbar) {
-    var lightColor = toolbar.content;
+    var scheme = document.querySelector('meta[name="color-scheme"]');
     function syncToolbar() {
-      toolbar.content = document.documentElement.getAttribute("data-theme") === "dark" ? "#0b0b0d" : lightColor;
+      var light = document.documentElement.getAttribute("data-theme") === "light";
+      toolbar.content = light ? "#f8f8fa" : "#0b0b0d";
+      if (scheme) scheme.content = light ? "light" : "dark";
     }
     syncToolbar();
     window.addEventListener("qbq-theme", syncToolbar);

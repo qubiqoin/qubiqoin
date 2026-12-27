@@ -7,13 +7,50 @@ claimed in metadata that is not visible on a page.
 import datetime
 import html
 import json
+from html.parser import HTMLParser
+import re
 
 import docsmap
 import pages as P
 
 ORG_ID = P.SITES["com"]["url"] + "/#org"
 WALLET_ID = P.SITES["org"]["url"] + "/#wallet"
-OG_ALT = "QBQ. Open to the world. Yours to move."
+OG_ALT = "QBQ. " + P.SLOGAN
+
+
+class PageMedia(HTMLParser):
+    """Keep only public walkthrough images that are visible in a page's main copy."""
+    def __init__(self):
+        super().__init__()
+        self.images = {}
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "img":
+            return
+        a = dict(attrs)
+        src = a.get("src") or ""
+        if not re.fullmatch(r"/s/img/[a-z0-9-]+\.png", src) or not a.get("alt"):
+            return
+        width, height = a.get("width") or "", a.get("height") or ""
+        if width.isdecimal() and height.isdecimal():
+            self.images[src] = {"width": int(width), "height": int(height), "alt": a["alt"]}
+
+
+def page_images(content):
+    parser = PageMedia()
+    parser.feed(content)
+    parser.close()
+    return parser.images
+
+
+def preview(page, images):
+    # Use a screenshot on walkthroughs where a visitor can also see it on the page.
+    # Home pages keep their brand artwork. Portrait screenshots remain in the sitemap.
+    if page["key"] != "home":
+        for src, image in images.items():
+            if image["width"] >= 900 and image["width"] > image["height"] and "-light." not in src:
+                return {"og_image": src, "twitter_image": src, **image}
+    return None
 
 
 def esc(s):
@@ -21,13 +58,13 @@ def esc(s):
 
 
 def url(page):
-    return P.SITES[page["site"]]["url"] + page["path"]
+    return P.SITES[page["site"]]["url"] + P.canonical_path(page)
 
 
 def organization():
     com = P.SITES["com"]["url"]
     return {"@type": "Organization", "@id": ORG_ID, "name": "QUBIQOIN", "alternateName": ["QBQ", "QUBIQOIN Network"],
-            "url": com + "/", "founder": {"@type": "Person", "name": P.FOUNDER},
+            "url": com + "/", "slogan": P.SLOGAN, "founder": {"@type": "Person", "name": P.FOUNDER},
             "logo": {"@type": "ImageObject", "url": com + "/assets/icons/icon-512.png", "width": 512, "height": 512},
             "sameAs": [P.SITES["org"]["url"] + "/", P.REPO],
             "knowsAbout": ["post-quantum cryptography", "ML-DSA", "SLH-DSA", "proof of work", "CPU and GPU mining", "UTXO"],
@@ -58,7 +95,8 @@ def wallet_app(release):
     app = {"@type": "SoftwareApplication", "@id": WALLET_ID, "name": "QBQ Wallet",
            "applicationCategory": "FinanceApplication", "applicationSubCategory": "Cryptocurrency wallet and miner",
            "operatingSystem": "Windows", "url": org + "/wallet/",
-           "license": "https://spdx.org/licenses/MIT.html", "isAccessibleForFree": True,
+           "license": ["https://spdx.org/licenses/MIT.html", "https://spdx.org/licenses/Apache-2.0.html"],
+           "isAccessibleForFree": True,
            "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
            "publisher": {"@id": ORG_ID}}
     if release:
@@ -80,7 +118,7 @@ def crumbs(page):
         items.append((col["title"], site["url"] + "/docs/#" + col["id"]))
     if page["key"] != "home":
         items.append((page["crumb"], url(page)))
-    return {"@type": "BreadcrumbList", "itemListElement": [
+    return {"@type": "BreadcrumbList", "@id": url(page) + "#breadcrumb", "itemListElement": [
         {"@type": "ListItem", "position": i + 1, "name": name, "item": href} for i, (name, href) in enumerate(items)]}
 
 
@@ -90,27 +128,42 @@ def graph(page, ctx):
     og = site["url"] + ctx["og_image"]
     items = [organization(), *websites(page["site"])]
     kind = page["ld"]
-    base = {"@id": u + "#page", "url": u, "name": page["title"], "description": page["desc"], "inLanguage": "en",
-            "isPartOf": {"@id": site["url"] + "/#website"}, "dateModified": ctx["lastmod"](page)}
+    image = {"@type": "ImageObject", "@id": u + "#image", "url": og,
+             "width": ctx["width"], "height": ctx["height"], "caption": ctx["alt"]}
+    items.append(image)
+    modified = ctx["lastmod"](page)
+    base = {"@type": kind, "@id": u + "#page", "url": u, "name": page["title"], "description": page["desc"],
+            "inLanguage": "en", "isPartOf": {"@id": site["url"] + "/#website"},
+            "publisher": {"@id": ORG_ID}, "primaryImageOfPage": {"@id": image["@id"]},
+            "dateModified": modified}
+    if page["key"] != "home" and not page["hidden"]:
+        breadcrumb = crumbs(page)
+        items.append(breadcrumb)
+        base["breadcrumb"] = {"@id": breadcrumb["@id"]}
     if kind == "FAQPage":
-        items.append({"@type": "FAQPage", **base, "mainEntity": [
+        base["mainEntity"] = [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": ctx["plain"](a)}}
-            for q, a in ctx["faq_pairs"]]})
+            for q, a in ctx["faq_pairs"]]
     elif kind in ("TechArticle", "Article"):
-        article = {"@type": kind, **base, "headline": page["h1"] or page["crumb"], "image": og,
-                   "author": {"@id": ORG_ID}, "publisher": {"@id": ORG_ID}, "mainEntityOfPage": u}
+        # The article is the main entity of a page, rather than its own parent.
+        base["@type"] = "WebPage"
+        base["mainEntity"] = {"@id": u + "#article"}
+        article = {"@type": kind, "@id": u + "#article", "url": u, "headline": page["h1"] or page["crumb"],
+                   "description": page["desc"], "dateModified": modified, "inLanguage": "en",
+                   "image": {"@id": image["@id"]}, "author": {"@id": ORG_ID},
+                   "publisher": {"@id": ORG_ID}, "mainEntityOfPage": {"@id": base["@id"]}}
         if page.get("doc"):
             article["articleSection"] = docsmap.collection_of(page["key"])["title"]
         items.append(article)
     elif kind == "SoftwareApplication":
-        items.append({"@type": "WebPage", **base, "about": {"@id": WALLET_ID}})
+        base["@type"] = "WebPage"
+        base["mainEntity"] = {"@id": WALLET_ID}
         items.append(wallet_app(ctx["release"]))
-    else:
-        items.append({"@type": kind, **base})
-        if page["site"] == "org" and page["key"] == "home":
+    elif page["key"] == "home":
+        base["about"] = {"@id": WALLET_ID if page["site"] == "org" else ORG_ID}
+        if page["site"] == "org":
             items.append(wallet_app(ctx["release"]))
-    if page["key"] != "home" and not page["hidden"]:
-        items.append(crumbs(page))
+    items.append(base)
     return json.dumps({"@context": "https://schema.org", "@graph": items}, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -120,7 +173,7 @@ def head(page, ctx):
     u = url(page)
     og = site["url"] + ctx["og_image"]
     tw = site["url"] + ctx["twitter_image"]
-    index = not (page["stub"] or page["hidden"])
+    index = not (page["stub"] or (page["hidden"] and page["path"] == P.canonical_path(page)))
     kind = "article" if page["ld"] in ("TechArticle", "Article") else "website"
     tags = [
         f'<link rel="canonical" href="{esc(u)}">',
@@ -142,14 +195,15 @@ def head(page, ctx):
         f'<meta property="og:title" content="{esc(page["title"])}">',
         f'<meta property="og:description" content="{esc(page["desc"])}">',
         f'<meta property="og:image" content="{esc(og)}">',
-        '<meta property="og:image:width" content="1200">',
-        '<meta property="og:image:height" content="630">',
-        f'<meta property="og:image:alt" content="{esc(OG_ALT)}">',
+        '<meta property="og:image:type" content="image/png">',
+        f'<meta property="og:image:width" content="{ctx["width"]}">',
+        f'<meta property="og:image:height" content="{ctx["height"]}">',
+        f'<meta property="og:image:alt" content="{esc(ctx["alt"])}">',
         '<meta name="twitter:card" content="summary_large_image">',
         f'<meta name="twitter:title" content="{esc(page["title"])}">',
         f'<meta name="twitter:description" content="{esc(page["desc"])}">',
         f'<meta name="twitter:image" content="{esc(tw)}">',
-        f'<meta name="twitter:image:alt" content="{esc(OG_ALT)}">',
+        f'<meta name="twitter:image:alt" content="{esc(ctx["alt"])}">',
         # A JSON-LD data block: not executable, so it is not an inline script under the site's CSP.
         f'<script type="application/ld+json">{graph(page, ctx).replace("</", "<\\/")}</script>',
     ]
@@ -160,10 +214,12 @@ def sitemap(site, ctx):
     """Only real, indexable pages: no stubs and no 404."""
     urls = ""
     for p in P.public(site):
+        images = "".join(f"<image:image><image:loc>{esc(P.SITES[site]['url'] + src)}</image:loc></image:image>"
+                         for src in ctx["images"].get(p["key"], ()))
         urls += (f"<url><loc>{esc(url(p))}</loc><lastmod>{ctx['lastmod'](p)}</lastmod>"
-                 f"<changefreq>{p['freq']}</changefreq><priority>{p['priority']}</priority></url>\n")
+                 f"<changefreq>{p['freq']}</changefreq><priority>{p['priority']}</priority>{images}</url>\n")
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
-            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n")
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' + urls + "</urlset>\n")
 
 
 def robots(site):
@@ -218,6 +274,9 @@ def llms(site, launched, release):
         f"- {status}",
         f"- {software}",
         "- Review: internally reviewed, not independently audited.",
+        "- QBQ aims to keep payments independently verifiable for 1,000 years. This depends on ongoing "
+        "network maintenance, preservation of blocks and upgrades when necessary. "
+        "See https://qubiqoin.com/why-qubiqoin/#long-term.",
         "- Technical whitepaper: https://qubiqoin.org/docs/whitepaper/.",
         "",
         "## Facts",

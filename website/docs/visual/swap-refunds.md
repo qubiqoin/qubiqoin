@@ -2,6 +2,10 @@
 
 {{visual:swap-refunds}}
 
+**Using the public mainnet Exchanger?** After a restart, open **Settlement & refunds** in the original wallet. Select an active request to review or cancel it, even if the other participant is offline. Check **Activity** if a receipt is missing. A signed request or match holds no coins. Never make a separate payment to recover it.
+
+## Legacy test tickets
+
 **Cancel listing** removes an offer from your local Exchanger book. The contract addresses, owners and deadlines stay the same. Tell your partner directly and keep the ticket. The other wallet has its own copy.
 
 These instructions apply to QBQ devnet and Bitcoin regtest. A refund requires a separate transaction on the chain that holds the unspent deposit.

@@ -2,6 +2,8 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
+[QBQ 1.3.7]({{com}}/news/#release-137) renews optional public check-ins while the Windows wallet is minimized. The Exchanger can recover open and matched requests after a restart. Chrome remains on 1.3.6 and Android on 1.3.5.
+
 [QBQ 1.3.6]({{com}}/news/#release-136) updates the Exchanger order book and adds USD total entry, inline Max and a percentage slider. Android remains on 1.3.5.
 
 [QBQ 1.3.5]({{com}}/news/#release-135) adds independent sell lots on Windows, BTC and USD prices, optional maker availability and the online list in Talks.

@@ -156,6 +156,10 @@ On Windows, select **Show me online while my wallet is open** when publishing, o
 - **Offline** means a previous signal expired. The planner skips these requests when making recommendations.
 - **Unknown** means there is no usable signal, including when someone has never opted in. **Online only** starts checked. Clear it to see offline makers and those with no signal. Quick Swap still skips offline makers.
 
+On Windows, choose **Exchanger → Your requests → Show online**. Confirm in the original unlocked wallet. A check-in does not publish another order. The active wallet keeps sending check-ins when minimized until you lock, switch, stop sharing or exit. A check-in is independent of wallet balance.
+
+After a disconnect, check **Settlement & refunds** before sending another request. Either side can cancel a match before expiry once the relay is reachable. No deposit is collected. Separate Bitcoin and QBQ payments cannot be reversed this way.
+
 Choose **Stop sharing** in Trade to end check-ins. The last signal can remain visible for up to 90 seconds. A status cannot establish that the maker has funds or will respond.
 
 ### Read prices and history
@@ -189,7 +193,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QBQ 1.3.6 announcement]({{com}}/news/#release-136) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QBQ 1.3.7 announcement]({{com}}/news/#release-137) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 

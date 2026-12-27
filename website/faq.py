@@ -14,6 +14,11 @@ GROUPS = [
         ("Can I trade QBQ for Bitcoin here?",
          "The public <a href=\"{{com}}/exchange/\">Exchanger</a> shows signed buy and sell requests. A match records mutual interest. "
          "No funds move or become locked. Mainnet settlement is disabled. Never pay someone to unlock a request."),
+        ("What does QBQ’s 1,000-year goal mean?",
+         "The goal is for future generations to be able to verify a payment made today. "
+         "Developers can use the public specification and test cases to check new implementations. "
+         "Continuity depends on people maintaining the network, preserving blocks and coordinating upgrades. "
+         'Read about <a href="{{com}}/why-qubiqoin/#long-term">the long-term plan and its limits</a>.'),
         ("Has QUBIQOIN been audited?",
          "No independent audit has been done. The status is: internally reviewed, not independently audited. "
          "Read the <a href=\"{{org}}/security/\">security page</a> before you trust the software with value."),

@@ -97,7 +97,6 @@ main .section:not(.tight) { padding-block: clamp(40px, 4.6vw, 74px); }
   .hero .hero-copy .eyebrow::after { content: ""; width: 26px; height: 3px; background: var(--accent); }
   .hero .hero-copy .t-lead { text-wrap: balance; font-size: 16px; }
   .hero .hero-copy .world-headline { font-size: clamp(36px, 12.5cqw, 64px); }
-  .hero .hero-copy .sign-line { font-size: clamp(31px, 11.5cqw, 62px); }
   .hero .qcoin-art { width: clamp(202px, 61vw, 278px); }
   .hero .qcoin-art .qc-motion { right: -9%; bottom: 9%; }
   .hero .device-stage { width: min(86%, 360px); margin-bottom: 12px; }

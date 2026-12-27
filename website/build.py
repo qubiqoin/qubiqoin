@@ -135,7 +135,7 @@ def check_design():
 
 
 def design_colors():
-    return {"background": "#f8f8fa", "theme": "#d90927"}
+    return {"background": "#0b0b0d", "theme": "#0b0b0d"}
 
 
 def loader_markup():
@@ -507,7 +507,7 @@ class Build:
                        f'{ic(g["icon"])}{e(g["title"])}</h2><ul>{items}</ul></section>')
         status = "Checking network" if self.launched else "Pre-launch"
         talks_current = ' aria-current="page"' if page["key"] == "talks" else ""
-        theme_btn = ('<button class="btn btn-ghost btn-icon theme-btn head-theme" type="button" data-qbq-theme-toggle aria-pressed="false" '
+        theme_btn = ('<button class="btn btn-ghost btn-icon theme-btn head-theme" type="button" data-qbq-theme-toggle aria-pressed="true" '
                      f'aria-label="Dark theme">{ic("theme")}</button>')
         search = (f'<button class="btn btn-ghost btn-icon head-search" type="button" data-docs-search aria-label="Search the documentation" '
                   f'aria-keyshortcuts="Control+K Meta+K">{ic("search")}</button>' if site == "org" else "")
@@ -528,7 +528,7 @@ class Build:
         <summary class="btn btn-icon" aria-label="Menu">{ic('menu')}</summary>
         <nav class="menu-panel" aria-label="All pages">
           {mobile}
-          <div class="menu-tools"><button class="btn theme-btn menu-theme" type="button" data-qbq-theme-toggle aria-pressed="false">{ic("theme")}<span>Light or dark theme</span></button>
+          <div class="menu-tools"><button class="btn theme-btn menu-theme" type="button" data-qbq-theme-toggle aria-pressed="true">{ic("theme")}<span>Light or dark theme</span></button>
           <a class="btn btn-primary" href="{self.site_base(site, 'org')}/download/">{ic('download')}Download the wallet</a></div>
         </nav>
       </details>
@@ -551,7 +551,7 @@ class Build:
       <div class="foot-brand">
         <img class="only-light" src="/assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QBQ" width="113" height="32" loading="lazy">
         <img class="only-dark" src="/assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QBQ" width="113" height="32" loading="lazy">
-        <p>Open to the world. Yours to move.</p>
+        <p>{e(P.SLOGAN)}</p>
         {state}
         <p><a class="foot-src" href="{P.REPO}" rel="noopener">{ic("code")}<span>Source code on GitHub</span></a></p>
       </div>
@@ -655,7 +655,10 @@ class Build:
         else:
             files = [ROOT / "docs" / src]
         t = max(x.stat().st_mtime for x in files if x.exists())
-        return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).date().isoformat()
+        changed = datetime.datetime.fromtimestamp(t, datetime.timezone.utc).date().isoformat()
+        if self.release and page["site"] == "org" and page["key"] in ("home", "wallet", "download"):
+            changed = max(changed, self.release["date"])
+        return changed
 
     def csp(self, site):
         connect = "'self'" + ("" if self.api_origin in ("",) else " " + self.api_origin)
@@ -667,12 +670,16 @@ class Build:
     def render(self, site, page):
         ctx = {"og_image": "/assets/icons/og-image.png",
                "twitter_image": "/assets/icons/twitter-card.png" if (DESIGN / "icons" / "twitter-card.png").is_file() else "/assets/icons/og-image.png",
+               "width": 1200, "height": 630, "alt": seo.OG_ALT,
                "theme_color": self.colors["background"], "lastmod": self.lastmod, "release": self.release,
                "faq_pairs": self.faq_pairs(site), "plain": lambda a: html.unescape(re.sub(r"<[^>]+>", "", a))}
         names = list(page["scripts"]) + (["docs.js"] if site == "org" and "docs.js" not in page["scripts"] else [])
         scripts = "\n".join(f'<script type="module" src="/s/{s}"></script>' for s in names)
         content = section_art.illustrate(self.content(site, page), page["key"])
         self.texts[(site, page["key"])] = htmltext.to_text(content)
+        images = seo.page_images(content)
+        self.images[page["key"]] = images
+        ctx.update(seo.preview(page, images) or {})
         preload = "\n".join(f'<link rel="preload" href="/assets/fonts/{f}" as="font" type="font/woff2" crossorigin>'
                             for f in ("space-grotesk-700.woff2", "inter-400.woff2") if (DESIGN / "fonts" / f).is_file())
         prelaunch_band = ("" if self.launched or page["hidden"] else
@@ -788,6 +795,7 @@ class Build:
             dest.mkdir(parents=True)
             self.copy_assets(site)
             graph, versions = self.version_site(site)
+            self.images = {}
             for page in P.by_site(site):
                 text = self.add_versions(self.render(site, page), graph, versions)
                 if page["path"].endswith(".html"):
@@ -796,7 +804,7 @@ class Build:
                     target = dest / page["path"].strip("/") / "index.html"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(text, encoding="utf-8", newline="\n")
-            ctx = {"lastmod": self.lastmod}
+            ctx = {"lastmod": self.lastmod, "images": self.images}
             (dest / "sitemap.xml").write_text(seo.sitemap(site, ctx), encoding="utf-8", newline="\n")
             (dest / "robots.txt").write_text(seo.robots(site), encoding="utf-8", newline="\n")
             (dest / "llms.txt").write_text(seo.llms(site, self.launched, self.release), encoding="utf-8", newline="\n")

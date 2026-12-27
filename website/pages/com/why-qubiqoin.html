@@ -6,6 +6,16 @@
   </header>
 
   <article class="prose">
+    <h2 id="long-term">What would it take to last 1,000 years?</h2>
+    <p>Imagine someone checking a payment centuries from now. The computer that signed it is gone, the original wallet no longer runs and the team that wrote it has retired. Could that person still tell if the payment was valid?</p>
+    <p>That question drives QBQ’s 1,000-year goal. Three things have to survive.</p>
+    <ol>
+      <li><strong>The record.</strong> Independent operators need to preserve the blocks and keep the network running. <a href="{{org}}/docs/dna/run-a-full-dna/">Run a full node</a> to verify the chain yourself.</li>
+      <li><strong>The rules.</strong> The <a href="{{org}}/docs/protocol/">protocol specification</a> describes the bytes and checks. Developers can compare new implementations against <a href="{{org}}/docs/protocol/test-vectors/">published test cases</a> long after today’s software changes.</li>
+      <li><strong>A way to adapt.</strong> Each payment requires two different signature schemes. If one needs replacing, participants would have to agree on new rules and coordinate an <a href="{{org}}/docs/post-quantum-security/migration/">upgrade</a>.</li>
+    </ol>
+    <p>No one can promise uninterrupted service or predict the security of today’s algorithms over that period. The network depends on ongoing maintenance, miners and people keeping copies of the chain.</p>
+
     <h2 id="choices">Five choices</h2>
 
     <h3>1. Quantum-safe crypto as a rule of consensus</h3>

@@ -125,7 +125,7 @@ def check_talks_actions(tab, username):
 def check(browser, gallery):
     fx = mock_api.api_for("running").fixture()
     errors = []
-    context = browser.new_context(viewport={"width": 1440, "height": 980}, locale="en-US")
+    context = browser.new_context(viewport={"width": 1440, "height": 980}, locale="en-US", color_scheme="light")
     context.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1:") else r.abort())
     tab = context.new_page()
     tab.set_default_timeout(8000)
@@ -160,6 +160,19 @@ def check(browser, gallery):
         tab.wait_for_timeout(550)
         tab.screenshot(path=gallery / (name + ".png"), animations="disabled")
         print("captured", name, flush=True)
+
+    # A fresh visit starts dark on either origin, including when the OS uses light.
+    for site in ("com", "org"):
+        tab.goto(origin(site) + "/", wait_until="load")
+        expect(tab.locator("html")).to_have_attribute("data-theme", "dark")
+        expect(tab.locator('meta[name="color-scheme"]')).to_have_attribute("content", "dark")
+        tab.locator(".head-theme").click()
+        tab.reload(wait_until="load")
+        expect(tab.locator("html")).to_have_attribute("data-theme", "light")
+        expect(tab.locator('meta[name="theme-color"]')).to_have_attribute("content", "#f8f8fa")
+        tab.locator(".head-theme").click()
+        expect(tab.locator("html")).to_have_attribute("data-theme", "dark")
+    print("Default dark theme and saved light override OK", flush=True)
 
     # The search form must work from either origin with keyboard or pointer input.
     for site, query, route in [
@@ -359,7 +372,7 @@ def check(browser, gallery):
                     assert tab.is_visible(".head-talks")
                     assert tab.locator(".head-talks").evaluate("a => a.href") == origin("com") + "/talks/"
                     assert tab.locator(".site-head-in").evaluate("el => el.scrollWidth <= el.clientWidth")
-                    expected = "Open to the world. Yours to move." if site == "com" else "Your wallet. Your keys."
+                    expected = "Built for today. Aiming for 1,000 years." if site == "com" else "Your wallet. Your keys."
                     assert " ".join(tab.inner_text("#hero-h").split()) == expected
                     assert tab.is_visible(".qcoin-art" if site == "com" else ".device-stage")
                     assert tab.locator('.hero a[href$="/docs/whitepaper/"]').first.is_visible()
