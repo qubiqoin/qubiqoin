@@ -330,7 +330,7 @@ import org.json.JSONObject
         Head("Advanced")
         Hint(if(a.mainnet)"Mainnet · Devnet is available in Settings before creating a separate test wallet."
              else "Devnet · This test wallet is separate from mainnet.")
-        Hint("QCoin · "+a.packageManager.getPackageInfo(a.packageName,0).versionName)
+        Hint("QBQ · "+a.packageManager.getPackageInfo(a.packageName,0).versionName)
         Action("Privacy",false){a.browse("https://qubiqoin.org/privacy/#android")}
     }
 }

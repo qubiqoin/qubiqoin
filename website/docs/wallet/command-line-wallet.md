@@ -1,6 +1,6 @@
 ﻿# The command-line wallet: qubiqoin-wallet-cli
 
-`qubiqoin-wallet-cli` is a complete QUBIQOIN wallet without a window: it creates and restores wallets, hands out addresses, pays, registers Q-ID names, makes backups, and builds and signs partially signed transactions for contracts and offline signing. It is also the program that creates the wallet file the [wallet daemon]({{doc:walletd}}) serves.
+`qubiqoin-wallet-cli` is the command-line QBQ wallet. It creates and restores wallets, generates addresses, sends payments, registers Q-ID names, makes backups, and builds and signs partially signed transactions for contracts and offline signing. It also creates the wallet file the [wallet daemon]({{doc:walletd}}) serves.
 
 **Scope.** This guide records a private development network on one computer. Its coins have no value. Follow [building from source]({{doc:dev-build}}) for the command-line wallet and [the wallet handbook]({{doc:wallet-handbook}}) for the Windows desktop application.
 

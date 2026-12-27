@@ -4,7 +4,7 @@
 
 In Exchanger the seller collects Bitcoin first. That transaction makes a secret public. The buyer needs the secret **and** the buyer's own QBQ signatures to collect QBQ on day 49. The buyer must return to finish the swap.
 
-This walkthrough uses a [funded test offer]({{doc:visual-swap-funding}}) for 1 QBQ and 100,000 satoshis on QBQ devnet and Bitcoin regtest. Only the desktop wallet can approve the claims.
+This walkthrough uses a [funded test offer]({{doc:visual-swap-funding}}) for 1 QBQ and 0.00100000 BTC on QBQ devnet and Bitcoin regtest. Only the desktop wallet can approve the claims.
 
 ## Read the clock before selecting an offer
 
@@ -28,7 +28,7 @@ The two chains each measure time from recent blocks. A wall clock is an estimate
 ## Seller — claim Bitcoin
 
 1. Open **Your swaps**. Check that the intended sale is selected and both deposits remain locked with six or more confirmations. Verify that the connected Bitcoin Core wallet belongs to you.
-2. Choose **Claim Bitcoin**. Review the amount and fee. The transaction pays a new address in your connected Core wallet, with the fee deducted from the 100,000 satoshi deposit.
+2. Choose **Claim Bitcoin**. Review the amount and fee. The transaction pays a new address in your connected Core wallet, with the fee deducted from the 0.00100000 BTC deposit.
 3. Choose **Sign and broadcast** only if you are ready to disclose the secret. Anyone who sees that transaction may learn it, even before a block includes it.
 4. Open **Public ticket and transaction IDs**, copy the **BTC spend** ID and send it to the buyer. Wait for six confirmations. Keep the ID even if the wallet closes.
 

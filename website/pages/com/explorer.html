@@ -1,26 +1,29 @@
-<div class="wrap">
+<div class="wrap explorer">
   <div class="ex-top">
-    <div class="ex-title-row"><h1 class="t-h1">QCoin Explorer</h1><span class="live-ind" data-live-ind hidden><span class="dot" aria-hidden="true"></span><span data-live-text>Live</span></span></div>
-    <p class="t-small">Blocks, transactions, addresses and Q-ID names of the QUBIQOIN Network. QUBIQOIN is a transparent chain: amounts and addresses are public, and everything here can be checked by anyone who runs a DNA. DNA is what QUBIQOIN Network calls a node.</p>
+    <div class="ex-title-row"><h1 class="t-h1"><span>QBQ</span> Explorer</h1><span class="live-ind" data-live-ind hidden><span class="dot" aria-hidden="true"></span><span data-live-text>Live</span></span></div>
     <form class="ex-search" id="exSearch" role="search" action="/explorer/" method="get">
       <label class="sr-only" for="exQ">Search by block height, block hash, transaction id, address or name.q</label>
-      <input id="exQ" name="q" type="search" placeholder="Block, ID, address or name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" aria-keyshortcuts="/">
-      <button class="btn btn-primary" type="submit">{{ic:search}}<span>Search</span></button>
+      <input id="exQ" name="q" type="search" placeholder="Block, ID, address or name.q" title="Search by block height, hash, transaction ID, address or Q-ID name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" aria-keyshortcuts="/" required>
+      <kbd class="kbd" aria-hidden="true">/</kbd>
+      <button class="btn btn-primary" type="submit" aria-label="Search">{{ic:search}}<span>Search</span></button>
     </form>
     <nav class="ex-tabs" id="exTabs" aria-label="Explorer views">
-      <a href="#/" data-route="home">Latest blocks</a>
-      <a href="#/richlist" data-route="richlist">Rich list</a>
-      <a href="#/distribution" data-route="distribution">Distribution</a>
-      <a href="#/mining" data-route="mining">Mining statistics</a>
-      <a href="#/dna" data-route="dna">DNA statistics</a>
-      <a href="#/security" data-route="security">Network security</a>
+      <a href="#/" data-route="home">{{ic:blocks}}Overview</a>
+      <a href="#/blocks" data-route="blocks">{{ic:cube}}Blocks</a>
+      <a href="#/miners" data-route="miners">{{ic:pickaxe}}Top miners</a>
+      <a href="#/mining" data-route="mining">{{ic:chart}}Mining</a>
+      <a href="#/richlist" data-route="richlist">{{ic:wallet}}Rich list</a>
+      <a href="#/distribution" data-route="distribution">{{ic:coins}}Supply</a>
+      <a href="#/dna" data-route="dna">{{ic:node}}Nodes</a>
+      <a href="#/security" data-route="security">{{ic:shield}}Security</a>
     </nav>
   </div>
-  <div id="view">
+  <div id="view" tabindex="-1">
     <div class="state-box" role="status">
       <h2 class="t-h3">Network data unavailable</h2>
       {{#prelaunch}}<p>Pre-launch: the QUBIQOIN Network has not launched, so there are no blocks, transactions or addresses to show yet. When a DNA answers, this page fills in by itself.</p>{{/prelaunch}}
       {{#launched}}<p>The explorer reads live data with JavaScript. If this message stays, the DNA that serves this site did not answer, or scripts are turned off in your browser.</p>{{/launched}}
     </div>
   </div>
+  <p class="t-small ex-disclosure">{{ic:shield}}<span>QBQ addresses and amounts are public. Never enter private keys or recovery words. <a href="/network/">Check the network</a> or verify the chain with <a href="{{org}}/docs/dna/run-a-full-dna/">your own node</a>. DNA is what QUBIQOIN Network calls a node.</span></p>
 </div>

@@ -2,7 +2,7 @@
 
 {{visual:swap-funding}}
 
-The seller wants to exchange **1 QBQ for 0.001 BTC**. The buyer agrees to pay 100,000 satoshis. Before the offer opens, each wallet must be able to find two matching deposits with six confirmations each.
+The seller and buyer agree to exchange **1 QBQ for 0.00100000 BTC**. Before the offer opens, each wallet must be able to find two matching deposits with six confirmations each.
 
 Swap tickets use **QBQ devnet and Bitcoin regtest**. These are test coins. Use the desktop wallet, a synchronized local Full DNA and a [connected Bitcoin Core wallet]({{doc:visual-bitcoin}}). The two participants must already know how to reach each other. Publishing saves a ticket in your own wallet. There is no public trading service to find a buyer for you.
 
@@ -27,7 +27,7 @@ Keep an offline backup of the public terms, the descriptor and the encrypted wal
 | Who | Desktop action | What the other wallet must verify |
 |---|---|---|
 | Seller | Confirm the backup and choose **Review QBQ funding**. Review the address, amount and fee before signing. | A `dqbq1` contract output holds exactly 100,000,000 qubits. |
-| Buyer | Enter the confirmed **QBQ outpoint** and choose **Prepare BTC PSBT**. Inspect the payment and change, then sign and broadcast in Bitcoin Core. | A `bcrt1` contract output holds exactly 100,000 satoshis. |
+| Buyer | Enter the confirmed **QBQ outpoint** and choose **Prepare BTC PSBT**. Inspect the payment and change, then sign and broadcast in Bitcoin Core. | A `bcrt1` contract output holds exactly 0.00100000 BTC. |
 | Both | Wait for six confirmations of each deposit and compare the two outpoints. | Both outputs are still unspent and match the reconstructed contracts. |
 
 An **outpoint** identifies one output of one transaction. Copy the full transaction ID and its zero-based output index as `txid:index`. A payment can have a change output. In this example the QBQ deposit might be output 1 and the BTC deposit output 0. Read the actual indexes from the transactions.

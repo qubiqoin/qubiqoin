@@ -41,7 +41,7 @@ fun networkReport(): JSONObject {
 
 enum class Purpose(val title:String) {
     ENROLL("Enable biometric security"),
-    UNLOCK("Unlock QCoin"),
+    UNLOCK("Unlock QBQ"),
     PAYMENT("Approve QBQ payment"),
     ENABLE_PAYMENTS("Enable biometric payments")
 }

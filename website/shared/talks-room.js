@@ -63,17 +63,21 @@ export function author(user, portrait, mention) {
 const excerpt = m => "@" + m.username + "  " + m.text.slice(0, 90).replace(/\s+/g, " ");
 
 // Static line icons keep the conversation neutral until someone reacts.
+function lineIcon(path) {
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  icon.classList.add("talk-icon");
+  const shape = document.createElementNS(icon.namespaceURI, "path");
+  shape.setAttribute("d", path);
+  icon.append(shape);
+  return icon;
+}
 function tool(label, path, click, text = "") {
   const button = action(text, click, "talk-button talk-tool");
   button.title = label;
   button.setAttribute("aria-label", label);
-  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  icon.setAttribute("viewBox", "0 0 24 24");
-  icon.setAttribute("aria-hidden", "true");
-  const shape = document.createElementNS(icon.namespaceURI, "path");
-  shape.setAttribute("d", path);
-  icon.append(shape);
-  button.prepend(icon);
+  button.prepend(lineIcon(path));
   return button;
 }
 
@@ -98,7 +102,7 @@ function messageBody(message, viewer) {
   return body;
 }
 
-export function createRoom({portrait, load, send, moderate, signIn, onSession, openAccount, accountLabel}) {
+export function createRoom({portrait, load, send, moderate, signIn, onSession, openAccount, accountLabel, resources}) {
   let viewer = null, last = "", replyTo = null, nextBefore = null;
   let revision = 0, pending = false, loading = false;
   let handles = [], activeOption = 0, picker = null, suggestionToken = null;
@@ -109,18 +113,75 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
   const root = entry("section", "", "talk-room");
   root.setAttribute("aria-labelledby", "room-title");
   const main = entry("div", "", "talk-main");
-  const members = entry("details", "", "talk-members");
-  const count = entry("summary", "Members", "talk-button"), list = entry("div");
-  members.append(count, list);
-  members.addEventListener("keydown", e => {
-    if (e.key === "Escape") { members.open = false; count.focus(); }
+  const peopleIcon = "M13 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM2 20v-1a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v1M17 4.5a3.5 3.5 0 0 1 0 6.5M19 14a5 5 0 0 1 3 5v1";
+  const members = entry("aside", "", "talk-members");
+  const drawer = named("dialog", "onlineDrawer");
+  drawer.setAttribute("aria-label", "Online members");
+  const toggle = tool("Online members", peopleIcon, () => {
+    drawer.append(members);
+    drawer.showModal();
   });
-  members.addEventListener("focusout", e => {
-    if (!members.contains(e.relatedTarget)) members.open = false;
+  toggle.id = "showOnline";
+  toggle.setAttribute("aria-haspopup", "dialog");
+  toggle.setAttribute("aria-controls", drawer.id);
+  const mobileCount = entry("span", "–");
+  toggle.append(mobileCount);
+  const close = tool("Close members", "m6 6 12 12M6 18 18 6", () => drawer.close());
+  const heading = entry("div", "", "talk-online-title");
+  const count = entry("span", "–", "talk-count");
+  const titleOnline = named("h3", "onlineTitle");
+  titleOnline.append("Online", count);
+  members.setAttribute("aria-labelledby", titleOnline.id);
+  heading.append(lineIcon(peopleIcon), titleOnline, close);
+  const list = entry("div", "", "talk-online-list");
+  const note = entry("p", "Checking who’s online…", "talk-caption");
+  members.append(heading, list, note);
+  if (resources) {
+    members.append(resources);
+    resources.hidden = false;
+  }
+  drawer.addEventListener("close", () => root.append(members));
+  drawer.addEventListener("click", e => {
+    if (e.target === drawer) drawer.close();
   });
+  new ResizeObserver(() => {
+    if (drawer.open && !toggle.getClientRects().length) drawer.close();
+  }).observe(root);
+  let rosterKey = "", onlineHandles = [];
+  function updateRoster(roster) {
+    const available = Number.isSafeInteger(roster?.total) && roster.total >= 0;
+    const people = viewer && Array.isArray(roster?.members) && available
+      ? roster.members.slice(0,100).filter(validUser) : [];
+    const key = JSON.stringify([viewer?.username, roster?.total, people]);
+    if (key === rosterKey) return;
+    rosterKey = key;
+    onlineHandles = people.map(p => p.username);
+    count.textContent = mobileCount.textContent = available ? String(roster.total) : "–";
+    count.classList.toggle("talk-quiet", !available || !roster.total);
+    toggle.setAttribute("aria-label", "Online members" + (available ? " (" + roster.total + ")" : ""));
+    const focused = list.contains(document.activeElement) && document.activeElement.title;
+    list.replaceChildren();
+    note.textContent = available ? "Members whose Talks tab was visible in the last 75 seconds." : "Online status unavailable.";
+    if (!available) return;
+    if (!people.length) {
+      const state = entry("div", "", "talk-online-empty");
+      state.append(lineIcon(peopleIcon), entry("b", roster.total ? "Members online" : "No one online yet"),
+        entry("span", viewer || !roster.total ? "New arrivals will appear here." : "Sign in to see who’s here."));
+      list.append(state);
+    }
+    for (const person of people) {
+      const item = author(person, portrait, mention);
+      if (person.username === viewer.username) item.append(entry("span", "You", "talk-you"));
+      list.append(item);
+      if (focused && item.firstChild.title === focused) item.firstChild.focus({preventScroll:true});
+    }
+    if (viewer && roster.total > people.length) {
+      list.append(entry("div", (roster.total - people.length) + " more online", "talk-caption"));
+    }
+  }
   const head = entry("div", "", "talk-head");
   const title = named("h2", "room-title");
-  title.textContent = "Talks";
+  title.append(lineIcon("M10 3 6 21m12-18-4 18M4 9h17M3 15h17"), "Talks");
   const about = entry("div", "", "talk-heading");
   const status = named("div", "roomState", "talk-caption");
   status.setAttribute("role", "status");
@@ -146,7 +207,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
   query.setAttribute("aria-label", query.placeholder);
   query.maxLength = 120;
   const matches = entry("span", "", "talk-caption");
-  const find = action("Find", () => {
+  const find = tool("Find", "M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5", () => {
     closePicker();
     findBar.hidden = !findBar.hidden;
     find.setAttribute("aria-expanded", String(!findBar.hidden));
@@ -159,7 +220,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
   query.onkeydown = e => { if (e.key === "Escape") find.click(); };
   findBar.append(query, matches, action("Clear", () => { query.value = ""; filter(); query.focus(); }));
   find.id = "findTalks";
-  head.append(about, theme, reload, find, members, admin, account);
+  head.append(about, theme, reload, find, toggle, admin, account);
   const pin = entry("div", "", "talk-pin");
   pin.hidden = true;
   const older = action("Load earlier messages", () => refresh(false, nextBefore));
@@ -182,14 +243,19 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
   input.autocomplete = "off";
   input.spellcheck = false;
   input.rows = 1;
-  input.placeholder = "Write a message…";
+  input.placeholder = "Message #Talks";
   input.setAttribute("aria-label", "Public message");
   const quote = entry("div", "", "talk-quote");
   const hint = entry("div", "", "talk-read");
-  hint.append(entry("span", signIn), action(accountLabel, openAccount, "talk-button talk-primary"));
+  const prompt = entry("div");
+  prompt.append(entry("strong", "Join the conversation"), entry("span", signIn));
+  hint.append(lineIcon("M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 1-2ZM8 9h9M8 13h5"),
+    prompt, action(accountLabel, openAccount, "talk-button talk-primary"));
   const footer = entry("div", "", "talk-footer");
   const post = named("button", "post", "btn btn-primary");
-  post.textContent = "Post";
+  post.append(lineIcon("m3 3 19 9-19 9 4-9-4-9Zm4 9h14"));
+  post.title = "Send message";
+  post.setAttribute("aria-label", post.title);
   post.type = "submit";
   const suggestions = named("div", "talkMentions", "talk-mentions");
   suggestions.hidden = true;
@@ -198,9 +264,16 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
   input.setAttribute("aria-controls", suggestions.id);
   input.setAttribute("aria-autocomplete", "list");
   footer.append(input, post, suggestions);
-  composer.append(quote, footer, entry("div", "Public · 1,000 characters · No links or private information", "talk-caption"));
+  const guidelines = entry("div", "Public chat · No links or private information", "talk-caption");
+  const remaining = entry("span", "0 / 1,000");
+  guidelines.append(remaining);
+  function draftLength() {
+    remaining.textContent = input.value.length + " / 1,000";
+  }
+  input.addEventListener("input", draftLength);
+  composer.append(quote, footer, guidelines);
   main.append(head, findBar, pin, feed, latest, hint, composer, error);
-  root.append(main);
+  root.append(main, members, drawer);
 
   function closePicker(focus = false) {
     if (!picker) return;
@@ -278,7 +351,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
 
   function mention(name) {
     if (!viewer || pending) return;
-    members.open = false;
+    if (drawer.open) drawer.close();
     hideSuggestions();
     const token = currentHandle();
     const start = token?.start ?? input.selectionEnd;
@@ -295,6 +368,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
       return;
     }
     input.setRangeText(insert, start, end, "end");
+    draftLength();
     if (/^\s/.test(right)) input.setSelectionRange(start + insert.length + 1, start + insert.length + 1);
     error.textContent = "";
   }
@@ -317,7 +391,8 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     hideSuggestions();
     const token = currentHandle();
     if (!token || !viewer || pending) return;
-    const names = handles.filter(name => name.startsWith(token.prefix)).slice(0, 6);
+    const names = Array.from(new Set([...onlineHandles, ...handles]))
+      .filter(name => name !== "everyone" && name !== "here" && name.startsWith(token.prefix)).slice(0,6);
     if (!names.length) return;
     suggestionToken = token;
     names.forEach((name, index) => {
@@ -343,11 +418,20 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
 
   function filter() {
     const key = query.value.trim().toLowerCase();
-    let n = 0;
-    for (const row of feed.querySelectorAll(".talk-row")) {
+    let n = 0, day;
+    for (const row of feed.children) {
+      if (row.classList.contains("talk-day")) {
+        day = row;
+        day.hidden = true;
+        continue;
+      }
+      if (!row.classList.contains("talk-row")) continue;
       const msg = history.get(Number(row.dataset.id));
       row.hidden = !!key && !!msg && !("@" + msg.username + " " + msg.text).toLowerCase().includes(key);
-      if (!row.hidden) n++;
+      if (!row.hidden) {
+        if (day) day.hidden = false;
+        n++;
+      }
     }
     matches.textContent = key ? n + " found" : "";
   }
@@ -359,6 +443,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     input.disabled = pending;
     reload.disabled = older.disabled = pending || loading;
     admin.hidden = !moderate || !founder(viewer);
+    account.classList.toggle("talk-primary", !viewer);
     account.textContent = viewer ? "@" + viewer.username : accountLabel;
     account.title = viewer ? "Talks account · @" + viewer.username : accountLabel;
   }
@@ -382,6 +467,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
       hideSuggestions();
       handles = [];
       viewer = next;
+      updateRoster(null);
       history.clear();
       nextBefore = null;
       latestCursor = null;
@@ -389,6 +475,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
       latest.hidden = true;
       if (!findBar.hidden) find.click();
       input.value = "";
+      draftLength();
       reply(null);
       last = "";
       // Remove stale controls immediately on logout or account changes.
@@ -423,6 +510,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
           find.setAttribute("aria-expanded", "false");
         }
         input.value = "";
+        draftLength();
         reply(null);
       }
     } catch (e) {
@@ -484,7 +572,8 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     const header = author(message, portrait, viewer && mention);
     header.classList.add("post-author");
     const date = new Date(message.createdAt);
-    const stamp = entry("time", date.toLocaleString(undefined, {dateStyle:"medium", timeStyle:"short"}), "talk-caption");
+    const stamp = entry("time", date.toLocaleTimeString(undefined, {timeStyle:"short"}), "talk-caption");
+    stamp.title = date.toLocaleString();
     stamp.dateTime = date.toISOString();
     header.append(stamp);
     if (message.pinned) header.append(entry("span", "Pinned", "talk-badge"));
@@ -524,7 +613,7 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
           if (pending) return;
           reply(message);
           input.focus();
-        }, "Reply"));
+        }));
       }
       const counts = entry("div", "", "talk-reactions");
       for (const symbol of emoji) {
@@ -559,7 +648,6 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     const page = data.messages.filter(valid);
     const pinned = valid(data.pinned) ? data.pinned : null;
     const people = (Array.isArray(data.members) ? data.members : []).filter(validUser).slice(0, 100);
-    const online = Number.isSafeInteger(data.online) ? data.online + " active in 5m" : "Public chat";
     // A revoked badge must not survive in cached pages or on an old pin.
     // Forget only cached status, never drafts, scroll history or loaded posts.
     if (data.badgeRevision !== badgeRevision) {
@@ -571,7 +659,8 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
       if (badges.has(message.username)) message.verified = badges.get(message.username);
     }
     status.dataset.fresh = "yes";
-    status.textContent = online + " · " + new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+    status.textContent = "Public chat";
+    status.title = "Updated " + new Date().toLocaleTimeString();
     // Reconcile the refreshed page, including any removals, while keeping
     // the older pages the reader has explicitly loaded.
     const cursor = Number.isSafeInteger(data.nextBefore) && data.nextBefore > 0 ? data.nextBefore : null;
@@ -604,7 +693,8 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
       }
     }
     latest.hidden = !browsing;
-    const signature = JSON.stringify([batch, people, nextBefore, pinned]);
+    const today = new Date().toDateString();
+    const signature = JSON.stringify([batch, people, nextBefore, pinned, today]);
     if (last === signature) return;
     const nearEnd = firstPage || feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
     const oldTop = feed.scrollTop, oldHeight = feed.scrollHeight;
@@ -616,12 +706,21 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     const focusIndex = picker ? Array.from(picker.panel.children).indexOf(focused) : -1;
     const preferred = suggestions.children[activeOption]?.textContent.slice(1);
     closePicker();
-    handles = Array.from(new Set([...people, ...batch.slice().reverse()].map(user => user.username)))
-      .filter(name => name !== "everyone" && name !== "here");
-    const rows = batch.map(renderRow);
+    handles = Array.from(new Set([...people, ...batch.slice().reverse()].map(user => user.username)));
+    const rows = [];
+    let day = "";
+    for (const message of batch) {
+      const date = new Date(message.createdAt);
+      if (day !== date.toDateString()) {
+        day = date.toDateString();
+        const label = day === today ? "Today" : date.toLocaleDateString(undefined, {dateStyle:"long"});
+        rows.push(entry("li", label, "talk-day"));
+      }
+      rows.push(renderRow(message));
+    }
     if (!rows.length) {
       const empty = entry("li", "", "talk-empty");
-      empty.append(entry("strong", "Welcome to Talks"), entry("span", viewer ? "Write the first message for the community." : "Join the QCoin community in one public conversation."));
+      empty.append(entry("strong", "Welcome to Talks"), entry("span", viewer ? "Write the first message for the community." : "Ask questions and share ideas with the QBQ community."));
       rows.push(empty);
     }
     older.hidden = !nextBefore;
@@ -643,10 +742,6 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
       same?.focus({preventScroll:true});
     }
     if (preferred && document.activeElement === input) suggest(preferred);
-    count.textContent = "Members · " + people.length;
-    count.title = "Authors on this page";
-    list.replaceChildren(...people.map(p => author(p, portrait, viewer && mention)));
-    if (!people.length) list.append(entry("div", "No recent members", "talk-caption"));
     last = signature;
   }
 
@@ -668,10 +763,15 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
       }
       identify(result.user);
       onSession(result.user);
+      updateRoster(result.roster);
       render(result.data, before);
     } catch (e) {
-      if (revision === current) delete status.dataset.fresh;
-      if (revision === current) status.textContent = (last ? "Showing earlier posts. " : "") + e.message;
+      if (revision === current) {
+        updateRoster(null);
+        delete status.dataset.fresh;
+        status.title = "";
+        status.textContent = (last ? "Showing earlier posts. " : "") + e.message;
+      }
     } finally {
       if (revision === current) {
         loading = false;
@@ -692,11 +792,10 @@ export function createRoom({portrait, load, send, moderate, signIn, onSession, o
     if (!findBar.hidden) find.click();
     pin.hidden = true;
     pin.textContent = "";
-    members.open = false;
+    if (drawer.open) drawer.close();
     identify(null);
     feed.replaceChildren();
-    count.textContent = "Members";
-    list.replaceChildren();
+    updateRoster(null);
     error.textContent = "";
     delete status.dataset.fresh;
     status.textContent = "Loading messages…";

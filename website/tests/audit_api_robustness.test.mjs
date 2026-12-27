@@ -81,7 +81,7 @@ function assertOnlyTemplateMarkup(markup, where) {
 
 test("audit: hostile text from the API is shown as text on every explorer view", async () => {
   answers.set("/v1/info", ok({ network: X, height: X, hashrate: X, difficulty: X, block_time_avg: X, issued: X, pool: X, subsidy: X, synced: X, mempool: { count: X, bytes: X } }));
-  answers.set("/v1/blocks?limit=15", ok({ items: [{ height: X, hash: X, timestamp: X, txs: [X], shares: X, share_miners: X, fees: X, size: X }, { height: 7, hash: HASH, txs: X }] }));
+  answers.set("/v1/blocks?limit=100", ok({ items: [{ height: X, hash: X, timestamp: X, txs: [X], shares: X, share_miners: X, fees: X, size: X }, { height: 7, hash: HASH, txs: X }] }));
   answers.set("/v1/mempool", ok({ count: X, bytes: X, txs: [{ txid: X, fee: X, size: X, inputs: X, outputs: [X] }] }));
   answers.set("/v1/tx/" + HASH, ok({
     txid: X, wtxid: X, status: X, height: X, block: X, size: X, fee: X, confirmations: X, in_main_chain: X, time: X, spender_index: X,

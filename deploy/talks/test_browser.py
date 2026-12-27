@@ -76,8 +76,9 @@ def intercept(route, site, port):
 def exercise(browser, site, auth, shots):
     errors = []
 
-    def visit(path="/talks/"):
-        context = browser.new_context(viewport={"width": 1440, "height": 940}, service_workers="block")
+    def visit(path="/talks/", touch=False):
+        context = browser.new_context(viewport={"width": 1440, "height": 940}, service_workers="block",
+                                      has_touch=touch, is_mobile=touch)
         context.route("**/*", lambda route: intercept(route, site, auth["port"]))
         page = context.new_page()
         page.on("pageerror", lambda error: errors.append(error.name))
@@ -93,7 +94,7 @@ def exercise(browser, site, auth, shots):
         page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), name
         assert page.evaluate("""() => [...document.querySelectorAll(
-          '.talk-head,.talk-feed,.talk-row,.talk-compose,.talk-admin-main,#adminUsers,.talk-member,.talk-analytics'
+          '.talk-head,.talk-feed,.talk-row,.talk-compose,.talk-members,.talk-online-list,.talk-admin-main,#adminUsers,.talk-member,.talk-analytics'
         )].every(el => !el.clientWidth || el.scrollWidth <= el.clientWidth + 1)"""), name
         if page.locator("#adminSearch").is_visible():
             assert page.locator("#adminSearch").bounding_box()["width"] >= (240 if width >= 701 else 155), name
@@ -105,6 +106,10 @@ def exercise(browser, site, auth, shots):
     guest = visit()
     expect(guest.locator(".post-author .talk-verified")).to_have_count(3)
     expect(guest.locator("#openModeration")).to_be_hidden()
+    expect(guest.locator(".talk-members")).to_be_visible()
+    expect(guest.locator(".talk-count")).to_have_text("0")
+    expect(guest.locator(".talk-online-list .talk-name")).to_have_count(0)
+    assert guest.locator(".talk-members").bounding_box()["x"] >= guest.locator(".talk-main").bounding_box()["width"] - 1
     capture(guest, "talks-guest", 1440, 940)
     capture(guest, "talks-phone", 390, 844)
     moderator = visit("/talks/#moderation")
@@ -132,6 +137,10 @@ def exercise(browser, site, auth, shots):
     expect(moderator.locator('[data-operation="unverify"]')).to_be_visible()
     guest.click("#refreshRoom")
     expect(guest.locator(".post-author .talk-verified")).to_have_count(4)
+    guest.click("#showOnline")
+    expect(guest.locator("#onlineDrawer .talk-count")).to_have_text("1")
+    expect(guest.locator("#onlineDrawer .talk-name")).to_have_count(0)
+    guest.keyboard.press("Escape")
     moderator.click('[data-operation="unverify"]')
     expect(moderator.locator('[data-operation="verify"]')).to_be_visible()
     guest.click("#refreshRoom")
@@ -159,6 +168,36 @@ def exercise(browser, site, auth, shots):
     guest.click("#authAction")
     guest.wait_for_selector("#composer")
     expect(guest.locator("#openModeration")).to_be_hidden()
+    reader = visit(touch=True)
+    reader.click("#talkAccount")
+    reader.fill("#talksName", "nova")
+    reader.fill("#talksPassword", auth["guestPassword"])
+    reader.click("#authAction")
+    reader.wait_for_selector("#composer")
+    expect(reader.locator(".talk-online-list .talk-name")).to_have_count(2)
+    expect(reader.locator(".talk-online-list .talk-verified")).to_have_count(1)
+    capture(reader, "talks-members", 1280, 840)
+    reader.locator(".talk-online-list b", has_text="@alex").click()
+    expect(reader.locator("#message")).to_have_value("@alex ")
+    capture(reader, "talks-touch", 320, 740)
+    expect(reader.locator(".talk-members")).to_be_hidden()
+    reader.click("#showOnline")
+    capture(reader, "talks-drawer", 390, 844)
+    reader.locator("#onlineDrawer b", has_text="@nova").click()
+    expect(reader.locator("#onlineDrawer")).to_be_hidden()
+    expect(reader.locator("#message")).to_have_value("@alex @nova ")
+    expect(reader.locator("#message")).to_be_focused()
+    reader.click("#showOnline")
+    reader.set_viewport_size({"width": 1280, "height": 840})
+    expect(reader.locator("#onlineDrawer")).to_be_hidden()
+    expect(reader.locator(".talk-members")).to_be_visible()
+    guest.click("#refreshRoom")
+    expect(guest.locator(".talk-count")).to_have_text("2")
+    reader.click("#talkAccount")
+    reader.click("#logout")
+    reader.wait_for_selector("#talksAuth")
+    guest.click("#refreshRoom")
+    expect(guest.locator(".talk-count")).to_have_text("1")
     guest.locator("#message").fill("@no")
     expect(guest.locator("#talkMentions")).to_be_visible()
     capture(guest, "talks-mention", 390, 844)

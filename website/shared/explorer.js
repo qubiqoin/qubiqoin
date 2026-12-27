@@ -4,7 +4,7 @@
    they spend, values, addresses, name operations and DATA payloads.
 
    Routes: #/  #/blocks[/<before>]  #/block/<height|hash>  #/tx/<txid>  #/address/<address>
-           #/name/<name>  #/richlist  #/distribution  #/mining  #/dna  #/security
+           #/name/<name>  #/richlist  #/distribution  #/miners[/<window>]  #/mining  #/dna  #/security
 
    Every view has every state: loading (bounded by the request timeout), not found, API
    unavailable, "archive index not available on this node" (HTTP 501), and "the answer could
@@ -159,7 +159,7 @@ function show(markup, title) {
     if (s.includes('aria-busy="true"') || s.includes('data-state="unavailable"') || s.includes('data-state="unreadable"')) return;
     morph(view, markup);
   } else setHTML(view, markup);
-  document.title = (title ? title + " | " : "") + "QUBIQOIN Explorer";
+  document.title = (title ? title + " | " : "") + "QBQ Explorer";
 }
 
 function learn(info) {
@@ -207,35 +207,133 @@ async function knowNetwork() {
 /* ------------------------------------------------------------------ home and the block list */
 
 const BLOCK_HEADS = [{ t: "Height" }, { t: "Hash" }, { t: "Age" }, { t: "Header found by" }, { t: "Transactions", num: 1 }, { t: "Shares", num: 1 }, { t: "Fees", num: 1 }, { t: "Size", num: 1 }];
-function blockRows(items) {
-  return items.map((b) => [
+function blockTable(items, empty) {
+  const rows = items.map((b) => [
     linkBlock(b.height), linkBlock(b.hash), agoText(b.time ?? b.timestamp), linkAddr(b.miner, true),
     fmtInt(Array.isArray(b.txs) ? b.txs.length : b.txs), fmtInt(b.shares), qbq(b.fees), fmtBytes(b.size),
   ]);
+  return html`<div class="ex-blocks">${table(BLOCK_HEADS, rows, empty)}</div>`;
+}
+
+/* A header identifies its finder. The shares included in that block can belong to
+   many other addresses, so never attribute the share count or subsidy to the finder.
+   Use the same response for the ranking and the latest blocks, even during a reorg. */
+const MINER_WINDOWS = [25, 100, 200];
+const OVERVIEW_BLOCKS = 100;
+const leadersPath = (n) => "/v1/blocks?limit=" + n;
+
+export function rankMiners(blocks, limit = 200) {
+  if (!Array.isArray(blocks) || blocks.length > limit) return null;
+  const miners = new Map();
+  let total = 0, previous = null;
+  for (const b of blocks) {
+    // A gap, duplicate or missing finder would skew percentages. Show no ranking
+    // for an incomplete response. The genesis block has no miner.
+    if (!Number.isSafeInteger(b?.height) || b.height < 0 || (previous !== null && previous - 1 !== b.height)) return null;
+    previous = b.height;
+    if (b.height === 0) continue;
+    if (!isAddress(b.miner)) return null;
+    if (!miners.has(b.miner)) miners.set(b.miner, { address: b.miner, count: 0, height: b.height, time: b.time ?? b.timestamp });
+    miners.get(b.miner).count++;
+    total++;
+  }
+  const rows = Array.from(miners.values()).sort((a, b) => b.count - a.count || b.height - a.height);
+  return { rows, total };
+}
+
+/* Five coloured arcs for the five table rows, with the rest of the circle
+   representing all other addresses. The table carries the numeric values. */
+function minerRing({ rows, total }) {
+  let angle = -Math.PI / 2;
+  const point = (a) => (100 + 82 * Math.cos(a)).toFixed(3) + " " + (100 + 82 * Math.sin(a)).toFixed(3);
+  const arcs = rows.slice(0, 5).map(({ count }, index) => {
+    if (count === total) return html`<circle class="ex-tone-1" cx="100" cy="100" r="82"/>`;
+    const start = angle;
+    angle += 2 * Math.PI * count / total;
+    const gap = Math.min(0.014, (angle - start) * 0.16);
+    return html`<path class="ex-tone-${index + 1}" d="M${point(start + gap)} A82 82 0 ${angle - start - 2 * gap > Math.PI ? 1 : 0} 1 ${point(angle - gap)}"/>`;
+  });
+  return html`<div class="ex-ring">
+    <svg viewBox="0 0 200 200" aria-hidden="true"><circle class="ex-ticks" cx="100" cy="100" r="97"/>
+      <circle class="ex-rest" cx="100" cy="100" r="82"/>${arcs}</svg>
+    <div><b>${fmtInt(rows.length)}</b><span>${plural(rows.length, "address", "addresses")}</span></div>
+  </div>`;
+}
+
+function minerBoard(data, limit, full = false) {
+  const blocks = Array.isArray(data) ? data : data.blocks ?? data.items;
+  const ranking = rankMiners(blocks, limit);
+  if (!ranking) return html`<div class="state-box" role="status"><h3 class="t-h3">Top miners unavailable</h3>
+    <p>The node returned an incomplete block list.</p><button class="btn btn-sm" type="button" data-act="retry">Try again</button></div>`;
+  const { rows, total } = ranking;
+  if (!total) return html`<p class="ex-empty">Miner rankings start with the first block after genesis.</p>`;
+  const percent = (count) => (count * 100 / total).toLocaleString("en-US", { maximumFractionDigits: 1 }) + "%";
+  const leaders = rows.slice(0, 5);
+  const rest = total - leaders.reduce((sum, r) => sum + r.count, 0);
+  const ranked = (full ? rows : leaders).map((r, index) => html`<tr>
+    <td><span class="ex-rank ex-tone-${index < 5 ? index + 1 : "other"}">${index + 1}</span></td>
+    <td>${linkAddr(r.address, true)}</td>
+    <td>${fmtInt(r.count)}<span class="ex-mobile"> ${plural(r.count, "block", "blocks")}</span></td>
+    <td><svg class="ex-bar" aria-hidden="true" viewBox="0 0 100 4"><path d="M0 2 H${r.count * 100 / total}"/></svg><span>${percent(r.count)}</span></td>
+    <td>${linkBlock(r.height, "#" + fmtInt(r.height))} <span title="${utc(r.time)}">${agoText(r.time)}</span></td>
+  </tr>`);
+  return html`<section class="ex-miners glass" aria-labelledby="miner-title">
+    <div class="ex-miner-head">
+      <h2 id="miner-title">${full ? "Mining addresses" : "Top miners"}</h2>
+      <span>Last ${fmtInt(total)} ${plural(total, "block", "blocks")}</span>
+      ${full ? "" : html`<a href="#/miners">View all <span aria-hidden="true">→</span></a>`}
+    </div>
+    <div class="ex-leaders">
+      <div class="ex-breakdown">${minerRing(ranking)}
+        ${rest ? html`<p>Other addresses <b>${percent(rest)}</b></p>` : ""}
+      </div>
+      <table class="ex-ranks" aria-label="Miners by number of blocks found">
+        <thead><tr><th scope="col">Rank</th><th scope="col">Payout address</th><th scope="col">Blocks</th><th scope="col">Block share</th><th scope="col">Last seen</th></tr></thead>
+        <tbody>${ranked}</tbody>
+      </table>
+    </div>
+    <p class="ex-rule">Block share measures how often each address found a block. Rewards depend on credited shares. <a href="#/mining">Mining statistics</a></p>
+  </section>`;
+}
+
+async function miners(arg, t) {
+  const windowSize = MINER_WINDOWS.find((n) => String(n) === arg) ?? OVERVIEW_BLOCKS;
+  const head = () => html`<div class="ex-window">${heading("Top miners")}<nav aria-label="Number of recent blocks">
+    ${MINER_WINDOWS.map((n) => html`<a href="#/miners/${n}" ${n === windowSize ? html`aria-current="page"` : ""}>${n} blocks</a>`)}
+  </nav></div>`;
+  show(html`${head()}${stateBox("loading", "miner rankings")}`, "Top miners");
+  const [info, result] = await Promise.all([get("/v1/info"), fetchFor(leadersPath(windowSize), false)]);
+  if (t !== token) return;
+  if (info.state !== "ok") { show(html`${head()}${failure(info, "chain data")}`, "Top miners"); return; }
+  learn(info.data);
+  show(html`${head()}${result.state === "ok" ? minerBoard(result.data, windowSize, true) : failure(result, "miner rankings")}`, "Top miners");
 }
 
 async function home(t) {
-  show(html`${heading("Latest blocks")}${stateBox("loading", "the latest blocks")}`, "");
+  show(html`${stateBox("loading", "network overview")}`, "");
   // only the mempool changed: the block list is still the one on screen
   const poolOnly = liveToken === t && live !== null && live.why === "pool";
-  const [info, blocks, pool] = await Promise.all([get("/v1/info"), fetchFor("/v1/blocks?limit=15", poolOnly), fetchFor("/v1/mempool", false)]);
+  const [info, blocks, pool] = await Promise.all([get("/v1/info"), fetchFor(leadersPath(OVERVIEW_BLOCKS), poolOnly), fetchFor("/v1/mempool", false)]);
   if (t !== token) return;
   if (info.state !== "ok") { show(html`${heading("Latest blocks")}${failure(info, "chain data")}`, ""); return; }
   const i = info.data;
   learn(i);
   const bt = blockTime(i.block_time_avg, i.block_time_window);
-  const stats = html`<div class="ex-stats glass">
-    ${stat("Block height", fmtInt(i.height), i.synced === false ? "this DNA is still syncing" : "")}
-    ${stat("Network hashrate", fmtHashrate(i.hashrate), "estimate from credited shares")}
-    ${stat("Difficulty", fmtDifficulty(i.difficulty))}
+  const stats = html`<div class="ex-stats ex-primary glass">
+    ${stat("Block height", linkBlock(i.height), html`${network === "mainnet" ? "Mainnet" : netTag()}${i.synced === false ? " · Node syncing" : ""}`)}
+    ${stat("Network hashrate", fmtHashrate(i.hashrate), "Estimated from shares")}
     ${stat("Average block time", bt.value, bt.sub)}
+    ${stat("Block subsidy", qbq(i.subsidy), "Added to the reward pool")}
+  </div>`;
+  const details = html`<div class="ex-stats glass">
+    ${stat("Difficulty", fmtDifficulty(i.difficulty))}
     ${stat("Issued", qbq(i.issued, { maxDecimals: 0 }), "of 21,000,000 nominal")}
     ${stat("Reward pool", qbq(i.pool, { maxDecimals: 2 }), "not yet credited")}
-    ${stat("Block subsidy", qbq(i.subsidy))}
     ${stat("Mempool", i.mempool ? fmtInt(i.mempool.count) + " tx" : DASH, i.mempool ? fmtBytes(i.mempool.bytes) : "")}
   </div>`;
+  const items = blocks.state === "ok" ? listOf(blocks.data, "blocks").items : [];
   const blocksCard = blocks.state === "ok"
-    ? html`${table(BLOCK_HEADS, blockRows(listOf(blocks.data, "blocks").items), "No blocks yet.")}<p class="ex-more"><a class="btn btn-sm" href="#/blocks">All blocks</a></p>`
+    ? html`${minerBoard(blocks.data, OVERVIEW_BLOCKS)}${card("Latest blocks", blockTable(items.slice(0, 15), "No blocks yet."), html`<a class="btn btn-sm" href="#/blocks">All blocks</a>`)}`
     : failure(blocks, "block list");
   let mem = failure(pool, "mempool");
   if (pool.state === "ok") {
@@ -244,8 +342,8 @@ async function home(t) {
     mem = html`${kv([["Waiting transactions", fmtInt(pool.data.count)], ["Total size", fmtBytes(pool.data.bytes)]])}
       ${table([{ t: "Transaction" }, { t: "Fee", num: 1 }, { t: "Size", num: 1 }, { t: "Fee per 1,000 bytes", num: 1 }, { t: "Received" }], txs, "The mempool is empty: no transaction is waiting.")}`;
   }
-  show(html`${heading("Latest blocks", "Each block adds its subsidy and fees to the reward pool; every share a block records credits its miner a slice of that pool.")}
-    ${stats}${card("Blocks", blocksCard)}${card("Mempool", mem, html`<span class="t-caption">highest fee rate first</span>`)}`, "");
+  show(html`<h2 class="sr-only" id="exTitle">Network overview</h2>
+    ${stats}${blocksCard}${details}${card("Mempool", mem, html`<span class="t-caption">Highest fee rate first</span>`)}`, "");
 }
 
 async function blocks(before, t) {
@@ -263,7 +361,7 @@ async function blocks(before, t) {
     ${from !== null ? html`<a class="btn btn-sm" href="#/blocks">Newest</a>` : ""}
     ${list.next !== null ? html`<a class="btn btn-sm" href="#/blocks/${list.next}">Older blocks</a>` : ""}</nav>`;
   show(html`${head}${card(first === null ? "Blocks" : html`Blocks ${fmtInt(list.items[list.items.length - 1].height)} to ${fmtInt(first)}`,
-    table(BLOCK_HEADS, blockRows(list.items), "No blocks in this range."))}${pager}`, "Blocks");
+    blockTable(list.items, "No blocks in this range."))}${pager}`, "Blocks");
 }
 
 /* ------------------------------------------------------------------ block */
@@ -902,12 +1000,12 @@ function where() {
 }
 
 /* The views that follow the tip by themselves; on the others the live indicator is hidden. */
-function followsTip(key, arg) { return key === "home" || key === "block" || key === "tx" || key === "address" || (key === "blocks" && !arg); }
+function followsTip(key, arg) { return key === "home" || key === "miners" || key === "block" || key === "tx" || key === "address" || (key === "blocks" && !arg); }
 
 function run() {
   const { key, arg } = where();
   const t = ++token;
-  const tab = key === "blocks" || key === "block" ? "home" : key;
+  const tab = key === "block" ? "blocks" : key;
   if (tabs) tabs.querySelectorAll("a").forEach((a) => {
     if (a.getAttribute("data-route") === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
@@ -919,6 +1017,7 @@ function dispatch(key, arg, t) {
   const route = pick(ROUTES, key);
   if (key === "block") guarded(() => block(/^\d+$/.test(arg) ? arg : arg.toLowerCase(), t), t, "this block");
   else if (key === "blocks") guarded(() => blocks(arg, t), t, "the block list");
+  else if (key === "miners") guarded(() => miners(arg, t), t, "miner rankings");
   else if (key === "tx") guarded(() => tx(arg.toLowerCase(), t), t, "this transaction");
   else if (key === "address") guarded(() => address(arg.toLowerCase(), t), t, "this address");
   else if (key === "name") guarded(() => name(arg, t), t, "this name");
@@ -927,7 +1026,11 @@ function dispatch(key, arg, t) {
 }
 
 if (view) {
-  window.addEventListener("hashchange", () => { run(); const h = document.getElementById("exTitle"); if (h && location.hash.length > 2) view.scrollIntoView({ block: "start" }); });
+  window.addEventListener("hashchange", () => {
+    run();
+    if (tabs) tabs.scrollIntoView({ block: "nearest" });
+    view.focus?.({ preventScroll: true });
+  });
   const form = document.getElementById("exSearch");
   const find = (text) => search(text).catch(() => show(html`${heading("Search")}${stateBox("unreadable", "this search")}`, "Search"));
   if (form) form.addEventListener("submit", (e) => { e.preventDefault(); find(document.getElementById("exQ").value); });
@@ -949,7 +1052,9 @@ if (view) {
     if (!d || !d.tip) return;
     tipHeight = d.tip.height;
     const { key, arg } = where();
-    const why = refreshOn(key, arg, d.change, { pending: txPending, sinceLast: Date.now() - lastLive });
+    // Rankings use a tip-relative block window, like the first page of the block list.
+    const why = key === "miners" ? refreshOn("blocks", "", d.change)
+      : refreshOn(key, arg, d.change, { pending: txPending, sinceLast: Date.now() - lastLive });
     if (!why || document.hidden) return;
     // a view that is still loading, or waits for the DNA to come back, is left to its own path
     if (view.querySelector('[aria-busy="true"], [data-state="unavailable"], [data-state="nothing"]')) return;

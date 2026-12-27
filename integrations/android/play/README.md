@@ -1,13 +1,13 @@
-# QCoin for Google Play
+# QBQ for Google Play
 
-This is the publisher guide for QCoin 1.3.3, a non-custodial QBQ wallet. The [stable Android release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.3.3) distributes a standalone APK. The signed Android App Bundle stays private for Play Console. This checklist makes no claim of Play submission, approval or availability.
+This is the publisher guide for QBQ 1.3.5, a non-custodial QBQ wallet. The [stable Android release](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.3.5) distributes a standalone APK. The signed Android App Bundle stays private for Play Console. This checklist makes no claim of Play submission, approval or availability.
 
 | Build identifier | Value |
 | --- | --- |
 | Package | `org.qubiqoin.mobile` |
-| Version name / version code | `1.3.3` / `10` |
-| Private signed AAB SHA-256 | `f67ef59de7728803da0028d37cfec7147cedc2a68e3e93359cf829476acdabe8` |
-| Standalone APK SHA-256 | `0bc9de2f6c9b4cddb417fc3623623d7eb672054639318b52639d28761d6f7b59` |
+| Version name / version code | `1.3.5` / `11` |
+| Private signed AAB SHA-256 | `6e386719cc93c98e01f3886423d36a222947cf6657ddbc8087f94bc6ef49475e` |
+| Standalone APK SHA-256 | `ee833fd36287e6ee5a2a0a329bf13d6de8e0d815d0566bd0fb029395a7d5ce9b` |
 
 Check the AAB digest before uploading to Play Console. Never upload the debug APK, private signing key or recovery words. The separate [APK and checksum instructions](../README.md#verify-and-upgrade) apply to direct installation.
 
@@ -24,14 +24,14 @@ Check the AAB digest before uploading to Play Console. Never upload the debug AP
 ## English store listing
 
 **App name**
-QCoin
+QBQ
 
 **Short description**
 Send and receive QBQ, create QR requests and check confirmations on your phone.
 
 **Full description**
 
-QCoin lets you manage QBQ on the QUBIQOIN network from Android without downloading a full node. Your phone creates your keys and signs your payments. There is no online wallet account.
+QBQ lets you manage QBQ on the QUBIQOIN network from Android without downloading a full node. Your phone creates your keys and signs your payments. There is no online wallet account.
 
 - Create, name and switch between wallets. Only the active wallet syncs.
 - Open My addresses to generate a receiving address, save a local label and choose which QR code to share. View pending payments separately from available funds.
@@ -46,7 +46,7 @@ Keep a separate private offline copy of each wallet’s recovery words. If you l
 
 **Release notes**
 
-This update refreshes the ML-DSA signing library. Existing QCoin wallets keep their backup words, addresses and settings when you update the app in place.
+This update refreshes the ML-DSA signing library. Existing QBQ wallets keep their backup words, addresses and settings when you update the app in place.
 
 Compare the [English captions and images](assets/alt-text.md) with the current [Wallet](../screenshots/android-home.png), [My addresses](../screenshots/android-addresses.png), [Wallets](../screenshots/android-wallets.png) and [Send from](../screenshots/android-source.png) screens. Check all images for real wallet information before upload. Review the [store asset requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en).
 

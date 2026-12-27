@@ -51,7 +51,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String,d
     val accent=SignalText.toArgb()
     val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     paint.color=accent;paint.typeface=Typeface.DEFAULT_BOLD;paint.textSize=32f
-    canvas.drawText("QCoin     /     Q-ID",58f,88f,paint)
+    canvas.drawText("QBQ     /     Q-ID",58f,88f,paint)
     paint.color=-1;paint.textSize=52f
     val title=name.ifBlank{"Receiving card"}
     while(paint.measureText(title)>610f)paint.textSize-=1f
@@ -85,7 +85,7 @@ fun card(output:java.io.OutputStream,network:String,name:String,address:String,d
         }
         val resolver=a.contentResolver
         val values=ContentValues().apply{
-            put(MediaStore.Images.Media.DISPLAY_NAME,"QCoin-"+a.network+"-"+now()+".png")
+            put(MediaStore.Images.Media.DISPLAY_NAME,"QBQ-"+a.network+"-"+now()+".png")
             put(MediaStore.Images.Media.MIME_TYPE,"image/png")
             put(MediaStore.Images.Media.IS_PENDING,1)
         }

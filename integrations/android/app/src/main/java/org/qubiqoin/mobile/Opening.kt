@@ -91,11 +91,11 @@ class Chimes(context: Context) {
             }
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally) {
-            Image(painterResource(R.drawable.qcoin_mark),"QCoin",Modifier.size(90.dp).graphicsLayer{
+            Image(painterResource(R.drawable.qcoin_mark),"QBQ",Modifier.size(90.dp).graphicsLayer{
                 scaleX=.80f+.2f*t;scaleY=scaleX;alpha=.3f+.7f*t
             })
             Spacer(Modifier.height(42.dp))
-            Text("QCoin",color=Color.White,fontSize=34.sp,letterSpacing=(-1).sp,fontWeight=FontWeight.Black)
+            Text("QBQ",color=Color.White,fontSize=34.sp,letterSpacing=(-1).sp,fontWeight=FontWeight.Black)
             Text("LIGHT WALLET",color=SignalText.copy(alpha=t),fontSize=11.sp,letterSpacing=2.sp)
         }
     }

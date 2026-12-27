@@ -5,14 +5,14 @@ import json
 
 # Each item has a short sidebar label and a longer title for the article.
 PAGES = [
-    ("index", "Choose a guide", "QCoin in pictures", "Follow a payment from a receiving address to a confirmed block. Explore wallet security, the supply curve and the two deadlines in a swap."),
+    ("index", "Choose a guide", "QBQ in pictures", "Follow a payment from a receiving address to a confirmed block. Explore wallet security, the supply curve and the two deadlines in a swap."),
     ("updates", "Wallet updates", "Update an installed wallet", "See how a signed update reaches a Windows installation, why a portable build behaves differently and how to check a new version."),
     ("backup", "Wallet recovery", "What a wallet backup restores", "Separate a wallet password from recovery words and contract records. Build a checklist before upgrading or moving to another computer."),
     ("receive", "Receive QBQ", "Receive QBQ and verify a payment", "Follow one incoming payment across three blocks and check the network, address and transaction before treating it as received."),
     ("send", "Send QBQ", "Review and send QBQ", "Read the fee, change and recipient on a payment review. Reconcile every qubit before you sign and locate the result in History."),
     ("qid", "Q-ID cards", "Register a Q-ID and share its card", "See how a commitment becomes a name, which details appear on a payment card and how to verify the current address before paying."),
     ("chrome", "Chrome", "Create and use a Chrome wallet", "Verify the extension, create an encrypted wallet, back up your words and sign a payment. Learn how read-only desktop pairing works."),
-    ("talks", "Talks", "Join the QCoin community", "Open the public conversation on the website, create an account, quote messages and mention members. Learn how to sign out safely."),
+    ("talks", "Talks", "Join the QBQ community", "Open the public conversation on the website, create an account, quote messages and mention members. Learn how to sign out safely."),
     ("privacy", "Data sharing", "Where your wallet data goes", "Compare what stays on your computer with what the public explorer, a remote node and the Talks service can learn from your requests."),
     ("console", "Console", "Check a wallet from the console", "Diagnose a missing transaction with read-only wallet commands. Compare height, network and history before taking any further action."),
     ("map", "Network map", "Read the live DNA Map", "Compare connected and observed nodes. Understand country totals, overlapping marks, missing locations and what each pulse means."),
@@ -32,7 +32,7 @@ def collection(make):
     return dict(id="visual-guides", title="Illustrated guides", icon="layers",
                 blurb="Follow the pictures and adjust a chart to try a different example.",
                 pages=[make("visual-"+slug, "/docs/visual-guides/"+("" if slug=="index" else slug+"/"),
-                            "visual/"+slug+".md", nav, title, title+" | QCoin Visual Guide", desc)
+                            "visual/"+slug+".md", nav, title, title+" | QBQ Visual Guide", desc)
                        for slug, nav, title, desc in PAGES])
 
 
@@ -108,7 +108,7 @@ def market():
         x=68+(v-98)*71
         y=182-(v-98)*27
         p+=line(x,y,x,190,"#4c4549",2)+dot(x,y,6,RED if v==100 else SILVER)
-        p+=svg_text(x,207,chr(65+v-98),11,GRAY,"middle")+svg_text(x,y-12,str(v)+"k",12,WHITE,"middle")
+        p+=svg_text(x,207,chr(65+v-98),11,GRAY,"middle")+svg_text(x,y-12,f"{v/100000:.5f}",12,WHITE,"middle")
     return p
 
 
@@ -174,8 +174,8 @@ FLOWS = {
     "privacy": [("Wallet keys","Local computer"),("Address lookup","Public API"),("Direct connection","Peer sees your IP"),("Talks message","Public room")],
     "console": [("getblockchaininfo","Check the network"),("getblockcount","Read the height"),("listtransactions 5","Find a payment"),("gettransaction","Inspect the ID")],
     "mining": [("First credit","Block 10,000"),("Eligible","Block 10,360"),("Payout example","Block 10,367"),("Mature","Block 10,467")],
-    "bitcoin": [("Confirm backup","Desktop wallet"),("Add Bitcoin","Mainnet QR"),("Payment","100,000 sat"),("Example fee","300 sat")],
-    "swap-funding": [("Agree on the ticket","Devnet and Regtest"),("QBQ deposit","1 QBQ"),("Bitcoin deposit","100,000 sat"),("Verify both","6 confirmations each")],
+    "bitcoin": [("Confirm backup","Desktop wallet"),("Add Bitcoin","Mainnet QR"),("Payment","0.00100000 BTC"),("Example fee","0.00000300 BTC")],
+    "swap-funding": [("Agree on the ticket","Devnet and Regtest"),("QBQ deposit","1 QBQ"),("Bitcoin deposit","0.00100000 BTC"),("Verify both","6 confirmations each")],
     "swap-claims": [("Test offer opens","T"),("BTC claim cutoff","T + 18 hours"),("Buyer claims QBQ","Day 49"),("Refund can compete","Day 50")],
     "swap-refunds": [("Cancel locally","Locks remain"),("Unclaimed BTC","Refund after 24 h"),("Buyer claim path","QBQ after 49 days"),("Seller refund path","QBQ after 50 days")],
     "swap-recovery": [("Find QBQ deposit","Output 1"),("Find BTC deposit","Output 0"),("Check BTC spend","Claim confirmed"),("Check QBQ deadline","Buyer from day 49")],
@@ -185,7 +185,7 @@ NOTES = {
     "issuance": "In the first eight eras, gray bars show each subsidy as a percentage of the first. The red line shows the share of the supply cap issued so far.",
     "signatures": "One authorization also contains two framing bytes. Extra inputs, outputs and other transaction fields take additional space.",
     "confirmations": "The two branches share block 8,409. Only the lower branch is active in this example.",
-    "swap-price": "Thousands of satoshis per QBQ. The red line marks the settlement median of 100,000. In this example, funded quotes lift the estimate to 101,000, shown in pink.",
+    "swap-price": "BTC per QBQ on private test networks. The red line marks the settlement median of 0.00100 BTC. Funded quotes lift the estimate to 0.00101 BTC, shown in pink.",
     "map": "Each dot represents one observed node. In this example, the observer is connected to 64 nodes in red and has seen 13 more in pink.",
     "qid": "Illustration only. Look up the name again before you use a payment card.",
 }

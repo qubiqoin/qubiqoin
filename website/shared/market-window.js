@@ -1,5 +1,5 @@
 /* Rolling market observations. The two charts never share a scale or a price. */
-import { get, config } from "./api.js";
+import { get, config, fmtQBQ } from "./api.js";
 import { readFx, dollarEstimate } from "./market-quote.js";
 
 const DAY=86400, $=id=>document.getElementById("mw-"+id);
@@ -8,31 +8,46 @@ const day=t=>t-t%DAY;
 const usd=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
 const date=new Intl.DateTimeFormat("en-GB",{month:"short",day:"numeric",timeZone:"UTC"});
 const stamp=t=>date.format(t*1000);
-const sats=n=>n==null?"—":n.toLocaleString("en-US",{maximumSignificantDigits:6})+" sat";
 const units=(v,min)=>Number.isSafeInteger(v)&&v>=min&&v<=2100000000000000;
 const valid=r=>units(r?.qbq_qubits,100000)&&units(r?.btc_sats,2000);
 const compare=(a,b)=>BigInt(a.btc_sats)*BigInt(b.qbq_qubits)-BigInt(b.btc_sats)*BigInt(a.qbq_qubits);
-const ratio=r=>valid(r)?1e8*r.btc_sats/r.qbq_qubits:null;
 const cents=n=>Number.isSafeInteger(n)&&n>0&&n<100000000000?n/100:null;
 const put=(key,text)=>{if($(key).textContent!==text)$(key).textContent=text;};
-const area=$("plot"), root=document.getElementById("prices");
+const root=globalThis.document?.getElementById("prices"), area=root?$("plot"):null;
 let mode="btc", period=30, current=null, model=null, next=0, busy=false, chosen=false;
-let cursor=null, lastDraw="", nextExpiry=0;
+let cursor=null, lastDraw="", nextExpiry=0, series=null;
 
-function read(data,t) {
+/* The two assets have the same number of decimal places. Round the rational
+   price once, for display only. Order comparisons retain the original integers. */
+export function bitcoinPerQBQ(terms) {
+  if(!valid(terms))return "—";
+  const q=BigInt(terms.qbq_qubits);
+  const rounded=(BigInt(terms.btc_sats)*100000000n+q/2n)/q;
+  return rounded ? fmtQBQ(rounded,{minDecimals:8})+" BTC" : "<0.00000001 BTC";
+}
+const dollars=(r,fx)=>dollarEstimate(fx,BigInt(r.btc_sats),BigInt(r.qbq_qubits));
+
+export function readMarketWindow(data,t) {
   if(data?.network!=="mainnet" || data.version!==1 || data.pair!=="QBQ/BTC" ||
      data.settlement!==false || !Number.isSafeInteger(data.time) || data.time>t+15 ||
      data.time<t-90 || !Array.isArray(data.requests) || data.requests.length>1024) return null;
   const fx=readFx(data.fx,t);
   const start=day(t)-29*DAY;
-  const rows=Array.from({length:30},(_,i)=>({day:start+i*DAY,btc:null,ask:null,bid:null}));
+  const rows=Array.from({length:30},(_,i)=>({day:start+i*DAY,btc:null,ask:null,bid:null,fx:null}));
   const index=new Map(rows.map(r=>[r.day,r]));
   for(const x of (Array.isArray(data.btc_usd_days)?data.btc_usd_days.slice(-29):[])) {
     if(x?.day<day(t) && index.has(x.day)) index.get(x.day).btc=cents(x.cents);
   }
   for(const x of (Array.isArray(data.history)?data.history.slice(-30):[])) {
     if(x?.day>=day(t) || !index.has(x?.day) || !Number.isSafeInteger(x.at) || day(x.at)!==x.day) continue;
-    Object.assign(index.get(x.day),{ask:ratio(x.ask),bid:ratio(x.bid)});
+    // Historical samples carry the observation-time quote (history.rs), which
+    // expires 120 seconds after fx_at. A daily close is a different observation.
+    const quoted=cents(x.fx_cents)!==null && Number.isSafeInteger(x.fx_at) &&
+      x.fx_at>0 && x.fx_at<=x.at && x.at-x.fx_at<120;
+    Object.assign(index.get(x.day),{
+      ask:valid(x.ask)?x.ask:null, bid:valid(x.bid)?x.bid:null,
+      fx:quoted?{cents:x.fx_cents}:null
+    });
   }
   let ask=null,bid=null,expires=Math.min(day(t)+DAY,data.time+91,fx?fx.at+120:Infinity);
   for(const r of data.requests) {
@@ -43,22 +58,43 @@ function read(data,t) {
     if(r.side==="sell" && (!ask || compare(r,ask)<0n))ask=r;
     if(r.side==="buy" && (!bid || compare(r,bid)>0n))bid=r;
   }
-  Object.assign(rows[29],{btc:fx?cents(fx.cents):null,ask:ratio(ask),bid:ratio(bid)});
+  Object.assign(rows[29],{btc:fx?cents(fx.cents):null,ask,bid,fx});
   return {ask,bid,rows,fx,expires,time:data.time};
+}
+
+/* Keep a single unit across the selected window. A missing quote switches
+   all visible requests to BTC. Missing days remain gaps in both charts. */
+export function chartWindow(model,period,book) {
+  const selected=model.rows.slice(-period);
+  if(!book)return {unit:"USD",rows:selected.map(({day,btc})=>({day,btc}))};
+  const observed=selected.filter(r=>r.ask||r.bid);
+  const inUSD=observed.length>0 && observed.every(r=>r.fx);
+  const rows=selected.map(row=>{
+    const point={day:row.day,ask:null,bid:null};
+    for(const side of ["ask","bid"]) {
+      const terms=row[side];
+      if(!terms)continue;
+      // Floating point is for plotting only. Labels use exact integer arithmetic.
+      point[side]=terms.btc_sats/terms.qbq_qubits*(inUSD?row.fx.cents/100:1);
+      point[side+"Label"]=inUSD?dollars(terms,row.fx):bitcoinPerQBQ(terms);
+    }
+    return point;
+  });
+  return {unit:inUSD?"USD":"BTC",rows};
 }
 
 function update() {
   const t=now();
-  model=read(current,t);
+  model=readMarketWindow(current,t);
   nextExpiry=model?.expires??Infinity;
   put("status",model?"Live":"Offline");
   $("status").classList.toggle("online",!!model);
   for(const side of ["ask","bid"]) {
     const r=model?.[side], price=model?.fx;
-    put(side,r?(price?dollarEstimate(price,BigInt(r.btc_sats),BigInt(r.qbq_qubits)):sats(ratio(r))):"—");
-    put(side+"-sat",r?(price?sats(ratio(r)):"per QBQ"):model?"No open requests":"Unavailable");
+    put(side,r?(price?dollars(r,price):bitcoinPerQBQ(r)):"—");
+    put(side+"-btc",r?(price?bitcoinPerQBQ(r):"USD unavailable"):model?"No open requests":"Unavailable");
   }
-  put("note",model?"Unfunded requests per QBQ. No verified trade price.":"Market data unavailable. Retrying automatically.");
+  put("note",model?((model.fx?"USD estimates":"BTC amounts")+" per QBQ from unfunded requests. No verified trade price."):"Market data unavailable. Retrying automatically.");
   // Prefer the request chart once there are two days to compare.
   if(!chosen && model)mode=model.rows.filter(r=>r.ask || r.bid).length>=2?"book":"btc";
   draw();
@@ -72,12 +108,12 @@ function svg(tag,attrs,parent,text) {
   return el;
 }
 function show(i) {
-  if(!model)return;
+  if(!series)return;
   const j=i==null?period-1:Math.max(0,Math.min(period-1,i));
   cursor=i===null?null:j;
-  const row=model.rows[30-period+j], today=j===period-1;
+  const row=series.rows[j], today=j===period-1;
   const value=mode==="btc"?(row.btc?usd.format(row.btc):"No observation"):
-    row.ask||row.bid?["ask","bid"].filter(k=>row[k]).map(k=>(k==="ask"?"Ask ":"Bid ")+sats(row[k])).join("  ·  "):"No request observed";
+    row.ask||row.bid?["ask","bid"].filter(k=>row[k]).map(k=>(k==="ask"?"Ask ":"Bid ")+row[k+"Label"]).join("  ·  "):"No request observed";
   const label=stamp(row.day)+(today?" · Today":"")+" UTC";
   put("value",value); put("at",label);
   area.setAttribute("aria-valuenow",String(j+1));
@@ -92,11 +128,14 @@ function draw() {
   for(const b of root.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.chart===mode || Number(b.dataset.days)===period));
   area.setAttribute("aria-valuemax",String(period));
   if(!model) {
-    lastDraw=""; $("change").hidden=true; area.replaceChildren(); area.removeAttribute("aria-valuetext");
+    series=null; lastDraw=""; $("change").hidden=true; area.replaceChildren(); area.removeAttribute("aria-valuetext");
+    area.setAttribute("aria-valuenow",String(period));
     put("at","Last "+period+" days · UTC"); put("value","—"); put("caption","Waiting for a fresh price feed");
     return;
   }
-  const rows=model.rows.slice(-period), book=mode==="book";
+  const book=mode==="book";
+  series=chartWindow(model,period,book);
+  const {rows,unit}=series;
   const width=Math.max(200,area.clientWidth), H=105, left=6, right=width-6;
   const fields=book?["ask","bid"]:["btc"];
   const count=rows.filter(r=>fields.some(k=>r[k])).length;
@@ -108,7 +147,9 @@ function draw() {
     put("change",(change>0?"+":"")+change.toFixed(2)+"% · "+period+"D");
     $("change").title="First close to current BTC/USD in the selected window";
   }
-  put("caption",book?("Ask / bid · "+count+" of "+period+" days with quotes"):(model.fx?"Bitcoin · Daily closes + live USD":"Bitcoin · Completed daily closes"));
+  const scale=book?unit+" per QBQ":"USD per BTC";
+  area.setAttribute("aria-label",scale+", daily observations in UTC");
+  put("caption",book?(scale+" · Ask / bid · "+count+" of "+period+" days with requests"):(model.fx?"Bitcoin · Daily closes + live USD":"Bitcoin · Completed daily closes"));
   const key=JSON.stringify([width,mode,period,rows]);
   if(lastDraw===key){show(cursor);return}
   lastDraw=key;
@@ -151,7 +192,7 @@ function draw() {
       const price=high?max:min;
       const i=rows.findIndex(r=>fields.some(k=>r[k]===price));
       const anchor=i<(period-1)/2?"start":"end";
-      const label=book?sats(price):usd.format(price);
+      const label=book?rows[i][fields.find(k=>rows[i][k]===price)+"Label"]:usd.format(price);
       const node=svg("text",{x:x(i),y:high?0:115,class:"mw-extreme","text-anchor":anchor},g,label);
       node.setAttribute("dy",high?"2":"0");
     }

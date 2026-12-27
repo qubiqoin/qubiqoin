@@ -1,33 +1,35 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="design/assets/icons/readme-banner-dark.png">
-    <img src="design/assets/icons/readme-banner-light.png" alt="QCoin (QBQ) · Open to the world. Yours to move." width="100%">
+    <img src="design/assets/icons/readme-banner-light.png" alt="QBQ · Open to the world. Yours to move." width="100%">
   </picture>
 </p>
 
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="docs/releases/1.3.3.md"><img alt="Android 1.3.3" src="https://img.shields.io/badge/Android-1.3.3-bb0628?style=flat-square"></a>
-  <a href="docs/releases/1.3.4.md"><img alt="Windows wallet 1.3.4" src="https://img.shields.io/badge/Windows-1.3.4-bb0628?style=flat-square"></a>
+  <a href="docs/releases/1.3.5.md"><img alt="Android 1.3.5" src="https://img.shields.io/badge/Android-1.3.5-bb0628?style=flat-square"></a>
+  <a href="docs/releases/1.3.5.md"><img alt="Windows wallet 1.3.5" src="https://img.shields.io/badge/Windows-1.3.5-bb0628?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-bb0628?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-18181b?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
   <img alt="License: MIT or Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-18181b?style=flat-square">
 </p>
 
-# QCoin (QBQ) · QUBIQOIN
+# QBQ · QUBIQOIN
 
-**Open to the world. Yours to move.** Each QCoin payment requires two different post-quantum signatures per signer. Verify both on your own node. QCoin stands for Qubit Coin. One QBQ divides into 100 million qubits, the smallest units of account on the QUBIQOIN network.
+**Open to the world. Yours to move.** Each QBQ payment requires two different post-quantum signatures per signer. Verify both on your own node. QBQ stands for Qubit Coin. One QBQ divides into 100 million qubits, the smallest units of account on the QUBIQOIN network.
 
 [Whitepaper](docs/whitepaper.md) · [PDF](docs/QCoin-Whitepaper.pdf) · [Wallet downloads](https://qubiqoin.org/download/) · [Explorer](https://qubiqoin.com/explorer/) · [Exchanger](https://qubiqoin.com/exchange/) · [Documentation](https://qubiqoin.org/docs/) · [Developer Center](https://qubiqoin.org/developers/)
 
-![QCoin on Windows in dark mode with an isolated Devnet balance and recent activity](docs/images/wallet-overview.png)
+![QBQ on Windows in dark mode with an isolated Devnet balance and recent activity](docs/images/wallet-overview.png)
 
-> **[QCoin 1.3.4 fixes Windows startup](docs/releases/1.3.4.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome remain on 1.3.3.
+**New in 1.3.5** · Read [QBQ and Bitcoin quotes](https://qubiqoin.com/exchange/) in USD and BTC. Split a Windows sell request into up to four separately signed lots. See [recent block producers](https://qubiqoin.com/explorer/) and [who is online](https://qubiqoin.com/talks/). Matching a request moves no funds.
+
+> **[QBQ 1.3.5 includes the Windows startup fix](docs/releases/1.3.5.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome use separate downloads.
 >
 > Wallet examples use disposable accounts and test balances. Never pay an address or QR code from these images.
 
-## What a QCoin payment verifies
+## What a QBQ payment verifies
 
 **Each signer authorizes the same payment twice.** Full nodes require both ML-DSA-87 and SLH-DSA-SHAKE-256s. Either check can reject a spend. The public ledger exposes amounts and addresses. Protect your recovery words and verify the destination on the signing device.
 
@@ -43,8 +45,8 @@
 
 | Platform | Start here | What runs locally |
 | --- | --- | --- |
-| Windows | [Download and verify 1.3.4](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
-| Android | [Install and verify](integrations/android/README.md) · [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.3/QUBIQOIN-1.3.3-android.apk) | QBQ light wallet, multiple wallets, biometric approval and payment requests |
+| Windows | [Download and verify 1.3.5](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
+| Android | [Install and verify](integrations/android/README.md) · [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.5/QUBIQOIN-1.3.5-android.apk) | QBQ light wallet, multiple wallets, biometric approval and payment requests |
 | Chrome | [Installation and permissions](integrations/chrome/README.md) · [Extension](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing and market requests |
 
 The header shows network hash rate and spendable QBQ across pages. Use the visibility control to hide balances. Choose light or dark from the top bar.
@@ -85,7 +87,7 @@ On Windows, choose **Trade** to publish a signed request or **Quick Swap** to co
 
 **Cross-chain settlement is disabled on Mainnet.** QBQ and Bitcoin transfers remain separate. The market illustrations use labelled sample data. They demonstrate the interface and imply no liquidity, executed trade or market value.
 
-![QCoin Exchanger on the web with sample candles, request book, volume and Quick Swap](docs/images/web-exchanger-candles.png)
+![QBQ Exchanger on the web with sample candles, request book, volume and Quick Swap](docs/images/web-exchanger-candles.png)
 
 <table>
   <tr>
@@ -178,7 +180,7 @@ These captures use test coins on an isolated development network. Select a scree
 
 ### Websites and guides
 
-![QCoin homepage with the network map and public block search](docs/images/mainnet/site-home-dark.png)
+![QBQ homepage with the network map and public block search](docs/images/mainnet/site-home-dark.png)
 
 <table>
   <tr>
@@ -204,6 +206,10 @@ Use [Talks](https://qubiqoin.com/talks/) in the browser for public conversations
 [Sample conversation](docs/images/site-talks.png) · [Mentions](docs/images/site-talks-mention.png) · [Mobile replies](docs/images/site-talks-mobile.png) · [Founder dashboard with sample accounts](docs/images/site-talks-admin.png) · [Moderation guide](deploy/talks/README.md)
 
 ### Explorer
+
+[Top miners by payout address](https://qubiqoin.com/explorer/#/miners) · Choose the latest 25, 100 or 200 blocks. Addresses can represent pooled miners. The counts measure blocks, not individual machines.
+
+[![Top miner addresses over the last 100 blocks at capture time](docs/images/mainnet/explorer-miners.png)](https://qubiqoin.com/explorer/#/miners)
 
 [Open the live Explorer](https://qubiqoin.com/explorer/) to search by height, hash, address or Q-ID. These desktop and mobile screenshots show public Mainnet observations at capture time.
 
@@ -429,13 +435,13 @@ object format; a recent Git is required to clone it.
 
 ## Documentation
 
-[QCoin whitepaper](docs/whitepaper.md) · [Illustrated PDF](docs/QCoin-Whitepaper.pdf) · [Wallet guide](docs/wallet-guide.md) · [Brand and GitHub profile images](docs/design.md)
+[QBQ whitepaper](docs/whitepaper.md) · [Illustrated PDF](docs/QCoin-Whitepaper.pdf) · [Wallet guide](docs/wallet-guide.md) · [Brand and GitHub profile images](docs/design.md)
 
 - [Wallet and Chrome guide](docs/wallet-guide.md) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/)
 - [Swap contracts, verification and refunds](docs/spec/echange-protocol.md) · [Reference price specification](docs/spec/echange-price.md)
 - [Talks installation and moderation](deploy/talks/README.md) · [Chrome build and privacy](integrations/chrome/README.md)
 
-The [Chrome 1.3.3 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.3/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
+The [Chrome 1.3.5 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.5/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
 
 | Topic | Document |
 |---|---|

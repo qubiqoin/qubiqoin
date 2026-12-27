@@ -8,7 +8,7 @@ These instructions apply to QBQ devnet and Bitcoin regtest. A refund requires a 
 
 ## What cancellation changes
 
-Suppose a seller locks 1 QBQ and the buyer locks 100,000 satoshis. The offer starts at noon. The seller cancels two hours later, before claiming any Bitcoin.
+Suppose a seller locks 1 QBQ and the buyer locks 0.00100000 BTC. The offer starts at noon. The seller cancels two hours later, before claiming any Bitcoin.
 
 | Event | Buyer | Seller |
 |---|---|---|

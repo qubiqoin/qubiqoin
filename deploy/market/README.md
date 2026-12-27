@@ -1,4 +1,4 @@
-# QCoin market relay and public BTC/USD estimates
+# QBQ market relay and public BTC/USD estimates
 
 The request relay listens on 127.0.0.1 and keeps its original loopback-only network policy.
 An optional collector gets public spot observations on its own 30-second schedule.

@@ -18,7 +18,7 @@ A ticket is public contract data, but it links activity on the two ledgers. Shar
 
 ## Example of an interrupted purchase
 
-You paid **100,000 satoshis for 1 QBQ**. The seller claimed Bitcoin and you closed the desktop before saving the updated status. Your records show that the QBQ lock is output **1** of its funding transaction and the Bitcoin lock is output **0** of a different transaction.
+You paid **0.00100000 BTC for 1 QBQ**. The seller claimed Bitcoin and you closed the desktop before saving the updated status. Your records show that the QBQ lock is output **1** of its funding transaction and the Bitcoin lock is output **0** of a different transaction.
 
 The seller sends a third transaction ID for the Bitcoin claim. That is the **BTC spend**. It is different from the original BTC funding ID. Do not add an output index to a spending ID. The QBQ output is still locked, so the **QBQ spend** field stays empty.
 

@@ -487,6 +487,52 @@ test('private visitor totals separate guest tabs and unique accounts, expire and
   raw.close();
 });
 
+test('online names require a signed-in visible tab and current session, independent of posts', async t => {
+  const dir = mkdtempSync(join(tmpdir(),'talks-members-'));
+  const file = join(dir,'room.db');
+  const {call,advance} = await app(t,file);
+  const operator = new Store(file);
+  t.after(() => operator.close());
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const password = randomUUID();
+  operator.activateFounder(await credential(password));
+  const manager = {cookie:(await call('login',{username:'zarazi',password,founderCode:operator.founderCode()})).cookie};
+  const login = {username:'nova',password:randomUUID()};
+  const member = await call('register', login);
+  const other = await call('register',{username:'alex',password:randomUUID()});
+  const view = async (id, auth) => (await call('session',undefined,{
+    headers:{'x-qbq-talks-view':id.repeat(32)},cookie:auth?.cookie,
+  })).body.roster;
+  const mod = action => call('moderate',{username:login.username,action},manager);
+  await call('messages',{text:'A recent author can be offline.'},{cookie:member.cookie});
+  assert.equal((await call('session',undefined,{cookie:member.cookie})).body.roster,undefined);
+  assert.equal(await view('z',member),undefined);
+  assert.deepEqual(await view('a'),{total:0,windowSeconds:75});
+  await view('b',member);
+  await view('c',member);
+  assert.deepEqual(await view('a'),{total:1,windowSeconds:75});
+  assert.deepEqual(await view('d',other),{total:2,windowSeconds:75,members:[other.body.user,member.body.user]});
+  await mod('verify');
+  assert.equal((await view('d',other)).members[1].verified,true);
+  await call('logout',{},{cookie:member.cookie});
+  assert.deepEqual((await view('d',other)).members,[other.body.user]);
+  const again = await call('login',login);
+  const second = await call('login',login);
+  await view('b',again);
+  await view('c',second);
+  await call('logout',{},{cookie:again.cookie});
+  assert.equal((await view('d',other)).total,2);
+  await mod('ban');
+  assert.equal((await view('d',other)).total,1);
+  assert.deepEqual(await view('c',second),{total:1,windowSeconds:75});
+  advance(75);
+  assert.deepEqual(await view('a'),{total:0,windowSeconds:75});
+  advance(8*3600-76);
+  assert.equal((await view('d',other)).total,1);
+  advance(1);
+  assert.deepEqual(await view('a'),{total:0,windowSeconds:75});
+});
+
 test('additive migration leaves historical members unverified and preserves posts, pins and reactions',t=>{
   const dir=mkdtempSync(join(tmpdir(),'talks-upgrade-'));
   const file=join(dir,'room.db');

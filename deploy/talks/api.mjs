@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
-import { ApiError, Store, sessionSeconds, usernameOf } from './store.mjs';
+import { ApiError, Store, sessionKey, sessionSeconds, usernameOf } from './store.mjs';
 
 const routes = new Set(['GET /session', 'GET /messages', 'POST /messages', 'POST /register',
   'POST /login', 'POST /logout', 'POST /pair', 'POST /code', 'POST /react', 'GET /admin', 'POST /moderate']);
@@ -42,21 +42,28 @@ class Budgets {
 class Presence {
   #tabs = new Map();
   #members = new Map();
+  #sessions = new Map();
   #guests = 0;
   #buckets = new Map();
   #window = 75000;
   #step = 300000;
 
   #drop(id, username) {
+    const key = this.#tabs.get(id).key;
     this.#tabs.delete(id);
     if (!username) { this.#guests--; return; }
+    const tabs = this.#sessions.get(key) - 1;
+    if (tabs) this.#sessions.set(key, tabs);
+    else this.#sessions.delete(key);
     const remaining = this.#members.get(username) - 1;
     if (remaining) this.#members.set(username, remaining);
     else this.#members.delete(username);
   }
-  forget(username) {
+  forget({username, sid}) {
+    const key = sessionKey(sid);
+    if (!username && !this.#sessions.has(key)) return;
     for (const [id, tab] of this.#tabs) {
-      if (tab.username === username) this.#drop(id, username);
+      if (username ? tab.username === username : tab.key === key) this.#drop(id, tab.username);
     }
   }
   prune(now) {
@@ -68,21 +75,29 @@ class Presence {
     const oldest = Math.floor(now / this.#step) - 11;
     for (const slot of this.#buckets.keys()) if (slot < oldest) this.#buckets.delete(slot);
   }
-  touch(id, user, now) {
-    if (!/^[a-f0-9]{32}$/.test(id || '')) return;
+  touch(id, user, sid, now) {
+    if (!id) return;
     this.prune(now);
     const previous = this.#tabs.get(id);
     if (previous) this.#drop(id, previous.username);
     if (this.#tabs.size >= 8192) return;
     const username = user?.username;
-    this.#tabs.set(id, {username, until:now + this.#window});
-    if (username) this.#members.set(username, (this.#members.get(username) || 0) + 1);
+    const key = user ? sessionKey(sid) : null;
+    this.#tabs.set(id, {username, key, until:now + this.#window});
+    if (username) {
+      this.#sessions.set(key, (this.#sessions.get(key) || 0) + 1);
+      this.#members.set(username, (this.#members.get(username) || 0) + 1);
+    }
     else this.#guests++;
     const slot = Math.floor(now / this.#step);
     const peak = this.#buckets.get(slot) ?? {guests:0, members:0};
     peak.guests = Math.max(peak.guests, this.#guests);
     peak.members = Math.max(peak.members, this.#members.size);
     this.#buckets.set(slot, peak);
+  }
+  roster(db, viewer, now) {
+    this.prune(now);
+    return {windowSeconds:this.#window / 1000, ...db.onlineMembers([...this.#sessions.keys()], viewer)};
   }
   snapshot(now) {
     this.prune(now);
@@ -202,8 +217,10 @@ export function talksServer({ database, preview = null, now = Date.now }) {
       auth.sid = sessionCookie(h.cookie, cookie);
     }
 
-    const checkIn = user => {
-      if (h['sec-fetch-site'] === 'same-origin') presence.touch(h['x-qbq-talks-view'], user, now());
+    const view = h['sec-fetch-site'] === 'same-origin' && /^[a-f0-9]{32}$/.test(h['x-qbq-talks-view'] || '')
+      ? h['x-qbq-talks-view'] : null;
+    const checkIn = (user, sid = auth.sid) => {
+      presence.touch(view, user, sid, now());
     };
     if (route === 'GET /messages') {
       const raw = args.get('before');
@@ -222,7 +239,8 @@ export function talksServer({ database, preview = null, now = Date.now }) {
     if (route === 'GET /session') {
       const user = db.user(auth);
       checkIn(user);
-      return send(res, 200, {user});
+      const roster = view ? presence.roster(db, user, now()) : undefined;
+      return send(res, 200, {user, roster});
     }
     const body = await bodyOf(req);
     if (route === 'POST /pair') {
@@ -243,7 +261,8 @@ export function talksServer({ database, preview = null, now = Date.now }) {
       try {
         const { sid, user } = await db.authenticate(name, body.password, register, body.founderCode);
         db.logout(auth);
-        checkIn(user);
+        presence.forget(auth);
+        checkIn(user, sid);
         setCookie(res, sid, user.founder ? 3600 : sessionSeconds);
         return send(res, 200, { user });
       } finally { hashing--; }
@@ -251,7 +270,7 @@ export function talksServer({ database, preview = null, now = Date.now }) {
     if (route === 'POST /logout') {
       fields(body);
       db.logout(auth);
-      if (!native) { checkIn(null); setCookie(res); }
+      if (!native) { presence.forget(auth); checkIn(null); setCookie(res); }
       return send(res, 200, { user: null });
     }
     const user = db.user(auth);
@@ -265,7 +284,7 @@ export function talksServer({ database, preview = null, now = Date.now }) {
       fields(body, 'action', Object.hasOwn(body, 'username') ? 'username' : 'id');
       budgets.take('mod:' + client, 30);
       db.moderate(auth, body);
-      if (['ban','signout'].includes(body.action)) presence.forget(usernameOf(body.username));
+      if (['ban','signout'].includes(body.action)) presence.forget({username:usernameOf(body.username)});
       return send(res, 200, {ok:true});
     }
     if (route === 'POST /react') {

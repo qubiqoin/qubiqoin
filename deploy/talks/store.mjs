@@ -21,6 +21,8 @@ function idOf(id) {
 }
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
+// Internal lookup key only. Presence must never retain a usable cookie.
+export const sessionKey = sid => sid ? hash(sid) : null;
 const token = () => randomBytes(32).toString('base64url');
 const passwordHash = promisify(scrypt);
 const options = { N: 2 ** 17, r: 8, p: 1, maxmem: 160 * 1024 ** 2 };
@@ -298,6 +300,20 @@ export class Store {
     const row = this.#db.prepare(`SELECT username,verified FROM sessions JOIN users USING(username)
       WHERE disabled=0 AND ${wallet ? 'wallet' : 'sid'}=? AND expires>?`).get(hash(wallet || sid), this.#now());
     return row ? publicUser(row.username,row.verified) : null;
+  }
+
+  // Match recent browser check-ins to sessions that are still valid, including
+  // after expiry, operator revocation or a badge change in another process.
+  // Bound the response independently of the number of tabs in memory.
+  onlineMembers(keys, viewer) {
+    if (!keys.length) return viewer ? {total:0, members:[]} : {total:0};
+    const rows = this.#db.prepare(`SELECT username,verified,count(*) OVER () AS total
+      FROM sessions JOIN users USING(username)
+      WHERE sid IN (SELECT value FROM json_each(?)) AND disabled=0 AND expires>?
+      GROUP BY username ORDER BY username=? DESC,username=? DESC,username LIMIT ?`)
+      .all(JSON.stringify(keys), this.#now(), viewer?.username ?? '', founder, viewer ? 100 : 1);
+    const total = rows[0]?.total ?? 0;
+    return viewer ? {total, members:rows.map(row => publicUser(row.username,row.verified))} : {total};
   }
 
   logout({ sid, wallet }) {

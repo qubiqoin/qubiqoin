@@ -4,6 +4,10 @@ A miner can see a credit before a spendable output appears. The network first ac
 
 {{visual:mining}}
 
+## Check a mining address
+
+Open [Top miners in QBQ Explorer]({{com}}/explorer/#/miners) and choose **25 blocks**, **100 blocks** or **200 blocks**. The table ranks payout addresses by blocks found and links to each address and its latest block. A miner can earn credits without finding a header during that period. Search for the full payout address in [QBQ Explorer]({{com}}/explorer/) to check its account directly.
+
 ## Work backwards from the payout
 
 Set the slider to seven blocks to reproduce the picture. The queue delay is an example you can change. Its actual length depends on which accounts are waiting.

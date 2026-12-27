@@ -20,6 +20,16 @@
 .mx-fx {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 9px;margin:7px 1px;color:var(--body);font-size:12px}
 .mx-fx small {font-size:11px;color:var(--muted)}
 .mx-item .mx-dollars {font-variant-numeric:tabular-nums;color:var(--body)}
+#marketPrice,#marketPriceBtc,.mx-dollars {font-variant-numeric:tabular-nums}
+#marketDetailFx {font-weight:600;color:var(--ice)}
+#exchange .mx-maker {display:inline-flex;align-items:center;gap:6px;color:var(--muted);font:600 11px/1.5 Inter,sans-serif}
+#exchange .mx-maker::before {content:"";width:6px;height:6px;background:currentColor;border-radius:50%}
+#exchange .mx-maker[data-state=Online] {color:var(--success)}
+#exchange .mx-maker[data-state=Offline] {color:var(--gold)}
+#exchange .mx-sizing {display:flex;align-items:center;gap:5px}
+#exchange .mx-sizing small {margin-right:auto;font:400 12px/1.4 Inter,sans-serif;color:var(--muted)}
+#exchange .mx-share {padding:0 9px;min-height:31px;font-size:12px;border-radius:9px;background:var(--raised);color:var(--ice)}
+#exchange .mx-share:hover {background:var(--tint);color:var(--accent)}
 #exchange.mx-reviewing .mx-fx,.mx-fx[hidden] {display:none}
 .mx-tabs,.mx-side {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:4px;background:var(--panel);border-radius:13px;gap:3px}
 .mx-tabs {margin:12px 0}
@@ -70,7 +80,8 @@
 #marketRequests .mx-item {position:relative;isolation:isolate;overflow:hidden}
 #marketRequests [data-direction=sell] {--side:var(--accent)}
 #marketRequests [data-direction=buy] {--side:var(--success)}
-#marketRequests .mx-item > div:first-of-type small {color:var(--side)}
+#marketRequests .mx-item > div:first-of-type small:not(.mx-maker) {color:var(--side)}
+#marketRequests .mx-item > div:last-of-type {text-align:right}
 .mx-volume {position:absolute;inset:0;width:100%;height:100%;appearance:none;z-index:-1;pointer-events:none}
 .mx-volume::-webkit-meter-bar {background:transparent;border:0;border-radius:0}
 .mx-volume::-webkit-meter-optimum-value {background:var(--side);opacity:.11}

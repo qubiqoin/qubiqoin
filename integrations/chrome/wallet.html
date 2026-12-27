@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>QCoin Wallet</title>
+  <title>QBQ Wallet</title>
   <link rel="stylesheet" href="wallet.css">
   <link rel="stylesheet" href="exchange.css">
   <link rel="icon" href="favicon-32.png">
@@ -13,7 +13,7 @@
 <body>
   <div class="shell" inert>
     <header>
-      <img id="wordmark" src="qubiqoin-lockup-horizontal-dark.svg" alt="QCoin" width="92" height="26">
+      <img id="wordmark" src="qubiqoin-lockup-horizontal-dark.svg" alt="QBQ" width="92" height="26">
       <span class="net" id="state">Mainnet</span>
       <a id="news" href="https://qubiqoin.com/news/" data-icon="news" title="News on qubiqoin.com" aria-label="Open News in a new tab" target="_blank" rel="noreferrer"></a>
       <button id="theme" data-icon="sun" aria-label="Switch to light theme"></button>
@@ -204,7 +204,7 @@
         <div class="mx-strip">
           <div class="row left"><img src="qubiqoin-mark-on-dark.svg" alt="" width="23" height="23"><span class="btc">₿</span>
             <b>QBQ / BTC</b></div>
-          <div><strong id="marketPrice">—</strong><small id="marketConfidence">Verified price</small></div>
+          <div><strong id="marketPrice">—</strong><small id="marketPriceBtc" hidden></small><small id="marketConfidence">Verified price</small></div>
         </div>
         <p class="mx-fx" id="marketFx" hidden></p>
         <p class="mx-boundary">Public requests only. No settlement, payment or deposit.</p>
@@ -226,7 +226,7 @@
               </div>
               <div id="marketRequests"></div>
               <div id="marketOrders"></div>
-              <p class="mx-note">The public feed refreshes every 15 seconds while open. Requests do not determine the verified price.</p>
+              <p class="mx-note">Online means a recent maker check-in. Unknown means no current signal. Quick Swap skips offline makers. The feed refreshes every 15 seconds.</p>
             </div>
             <form id="marketPublish" class="mx-box" hidden autocomplete="off">
               <h2>Publish a request</h2>
@@ -236,6 +236,7 @@
                 <button type="button" data-offer="sell" aria-pressed="true">Sell QBQ</button>
               </div>
               <label>QBQ amount<input required id="marketQbq" inputmode="decimal" maxlength="17" placeholder="Minimum 0.001"></label>
+              <div id="publishSizing" class="mx-sizing" hidden></div>
               <label>Total BTC<input required id="marketBtc" inputmode="decimal" maxlength="17" placeholder="Minimum 0.00002000"></label>
               <label class="mx-expiry">Expires in
                 <select id="marketDuration" required aria-describedby="marketExpiryHint"></select>
@@ -270,6 +271,7 @@
                 <span id="quickTo">You pay</span>
                 <output id="quickOther" for="quickAmount" aria-labelledby="quickTo">— BTC</output>
               </div>
+              <div id="quickSizing" class="mx-sizing" hidden></div>
               <div class="mx-totals">
                 <div><span>Funded orders</span><b id="quickFunded">—</b></div>
                 <div><span>Open requests</span><b id="quickAvailable">—</b></div>
@@ -294,7 +296,7 @@
       <section hidden id="link">
         <p class="eyebrow">Local connection</p><h1>Link desktop wallet</h1>
         <ol>
-          <li>Unlock QCoin on this computer.</li>
+          <li>Unlock QBQ on this computer.</li>
           <li>Open Chrome in the desktop wallet and generate a one-time code.</li>
           <li>Paste it here within 90 seconds.</li>
         </ol>

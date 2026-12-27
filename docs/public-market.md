@@ -9,6 +9,14 @@ Anyone can compare public requests. The Windows and Chrome wallets can publish, 
 
 You pay no network fee to publish, match or cancel a public request. The signature authorizes a message to the market relay. It neither spends QBQ nor broadcasts a Bitcoin transaction. The [QBQ payment rates](q-express.md) apply when sending coins. They leave settlement and the terms of existing contracts unchanged.
 
+## Size and availability
+
+**Trade** on Windows uses the spendable QBQ balance for sales and a recently checked BTC balance for purchases. Select 30%, 50% or Max. A new amount can change the other field. Check both amounts before signing. Chrome can size a QBQ sale. The site uses your local budget. Quick Swap percentages use the largest combination of up to three eligible whole requests.
+
+Windows 1.3.5 sellers can opt into two, three or four separately signed lots. A draft ending in `720h x3` proposes three 30-day lots. A sale of 12 QBQ for 0.00012000 BTC can become three requests for 4 QBQ against 0.00004000 BTC each. Any indivisible remainder goes to the first lots. Each request must meet the minimums. Each can be matched or cancelled independently. Publication is sequential. Earlier lots stay active if a later one fails. Check Activity before retrying.
+
+A maker can opt in to public, signed check-ins from an unlocked Windows wallet. One check-in covers all open requests from that market ID. Stop in Trade. After 90 seconds without another check-in an observed maker appears offline. A maker with no signal has unknown availability, including after a relay restart. Use **Online only** to exclude both. A recent signal does not prove human attention or solvency.
+
 ## Publish from Windows
 
 1. In **Exchanger → Trade**, choose **Buy QBQ** or **Sell QBQ** and enter both totals. The Bitcoin amount is for the whole request.
@@ -47,7 +55,7 @@ The [market relay](../deploy/market/README.md) uses an isolated collector to che
 
 Checking your own Bitcoin balance is separate. **Enable live balance** saves consent for the selected wallet to share its public Bitcoin address and IP with Blockstream, then checks automatically while the relevant view is open. **Stop live balance** stops those checks.
 
-For example, a request for 5 QBQ against 0.0001 BTC at an illustrative BTC/USD price of $60,000 would show $6 total and $1.20 per QBQ. The signed amount remains 10,000 satoshis. Dollar budgets round down to whole satoshis. Prices may change between selection and review. Recheck the actual BTC and QBQ amounts before signing.
+For example, a request for 5 QBQ against 0.0001 BTC at an illustrative BTC/USD price of $60,000 would show $6 total and $1.20 per QBQ. The signed amount remains 0.00010000 BTC. Dollar budgets round down to eight BTC decimal places. Prices may change between selection and review. Recheck the actual BTC and QBQ amounts before signing.
 
 ## Find an amount
 
@@ -59,7 +67,7 @@ For example, a request for 5 QBQ against 0.0001 BTC at an illustrative BTC/USD p
 
 ### How the calculator chooses
 
-The wallets compare integer qubits and satoshis. Each coin has 100,000,000 base units. The rate shows satoshis per QBQ, rounded for display. The wallet keeps the original integer totals for review and signing.
+The wallets compare integer qubits and satoshis. Each coin has 100,000,000 base units. The rate shows BTC per QBQ with a USD estimate when current. The calculator marks repeating decimals with an approximation sign. The wallet keeps the original integer totals for review and signing.
 
 Windows examines combinations of up to three whole requests. It maximizes the quantity covered without going over the input, then chooses the best total price and breaks any remaining tie using fewer signatures. For example, two requests for 4 and 6 QBQ at 1,000 sat each per QBQ beat a single 10 QBQ request at 1,050 sat per QBQ. Max uses the largest feasible combination, which may be smaller than total open interest.
 

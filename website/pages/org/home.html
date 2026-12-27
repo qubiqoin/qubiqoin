@@ -3,45 +3,45 @@
   <div class="wrap">
     <div class="hero-top">
       <div class="hero-copy">
-        <p class="eyebrow"><span>QBQ</span> QCoin Wallet</p>
+        <p class="eyebrow">QBQ Wallet</p>
         <h1 id="hero-h" class="world-headline">Your wallet.<br><span class="accent">Your keys.</span></h1>
         <p class="t-lead">Send and receive QBQ on Windows, Android or Chrome. Review the amount and fee before your device signs the payment.</p>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="/download/">{{ic:download}}Get the wallet</a>
-          <a class="btn btn-lg" href="/wallet/">Explore wallets{{ic:arrow}}</a>
+          <a class="btn btn-lg" href="/wallet/">Wallet tour{{ic:arrow}}</a>
         </div>
       </div>
       <figure class="device-stage">
         <div class="device-window">
-          <img src="/s/img/wallet-overview.png" width="1512" height="1010" class="only-dark" alt="QCoin Windows wallet with Devnet test funds">
-          <img src="/s/img/wallet-overview-light.png" width="1512" height="1010" class="only-light" alt="QCoin Windows wallet with Devnet test funds">
+          <img src="/s/img/wallet-overview.png" width="1512" height="1010" class="only-dark" alt="QBQ Windows wallet with Devnet test funds">
+          <img src="/s/img/wallet-overview-light.png" width="1512" height="1010" class="only-light" alt="QBQ Windows wallet with Devnet test funds">
         </div>
         <div class="device-phone">
-          <img src="/s/img/android-home.png" width="1080" height="2400" class="only-dark" alt="QCoin Android wallet showing a test balance">
-          <img src="/s/img/android-home-alt.png" width="1080" height="2400" class="only-light" alt="QCoin Android wallet showing a test balance">
+          <img src="/s/img/android-home.png" width="1080" height="2400" class="only-dark" alt="QBQ Android wallet showing a test balance">
+          <img src="/s/img/android-home-alt.png" width="1080" height="2400" class="only-light" alt="QBQ Android wallet showing a test balance">
         </div>
         <figcaption>Windows and Android · Devnet test balances</figcaption>
       </figure>
     </div>
     <nav class="launch-rail" aria-label="Wallet resources">
-      <a href="/chrome/">{{ic:globe}}Chrome</a>
+      <a href="/chrome/">{{ic:globe}}Chrome wallet</a>
+      <a href="/download/#android">{{ic:wallet}}Android</a>
       <a href="/docs/wallet-handbook/">{{ic:book}}Handbook</a>
-      <a href="{{com}}/exchange/">{{ic:swap}}Exchanger <span>QBQ/BTC</span></a>
       <a href="/docs/whitepaper/">{{ic:doc}}Whitepaper</a>
-      <a href="{{com}}/news/">{{ic:doc}}News</a>
-      <a href="/developers/">{{ic:code}}Developer Center</a>
+      <a href="{{com}}/explorer/">{{ic:blocks}}Explorer</a>
+      <a href="/developers/">{{ic:code}}Developers</a>
     </nav>
-    <div class="hero-cards hero-cards-find hero-cards-live">
-      {{search_card}}
-      {{pulse_card}}
-    </div>
-    <p class="t-small hero-foot">{{release_line}} <a href="{{com}}/news/#release-134">Windows startup fix in 1.3.4</a> · <a href="/download/">Downloads and verification {{ic:arrow}}</a></p>
+    <p class="t-small hero-foot">{{release_line}} <a href="{{com}}/news/">Release notes</a> · <a href="/download/">Downloads and verification {{ic:arrow}}</a></p>
   </div>
 </section>
 
 <section class="home-live" aria-label="The network now">
   <div class="wrap">
     {{net_strip}}
+    <div class="hero-cards hero-cards-find hero-cards-live">
+      {{search_card}}
+      {{pulse_card}}
+    </div>
   </div>
 </section>
 
@@ -61,9 +61,9 @@
   <div class="wrap">
     <div class="section-head">
       <p class="eyebrow">Start</p>
-      <h2 class="t-h2" id="start-h">Three steps</h2>
+      <h2 class="t-h2" id="start-h">Set up your first wallet</h2>
       {{#prelaunch}}<p>The network has not launched and no release has been published. These are the steps as they will be; each links to what exists today.</p>{{/prelaunch}}
-      {{#launched}}<p>Each step links to its guide.</p>{{/launched}}
+      {{#launched}}<p>Choose a download, back up your recovery phrase and learn how mining works.</p>{{/launched}}
     </div>
     <div class="reveal">{{steps}}</div>
     <p class="btn-row after"><a class="btn" href="/start/">The guided start, step by step{{ic:arrow}}</a></p>
@@ -76,7 +76,7 @@
   <div class="wrap">
     <div class="section-head">
       <p class="eyebrow">Software</p>
-      <h2 class="t-h2" id="software-h">What the project builds</h2>
+      <h2 class="t-h2" id="software-h">Wallet, miner and full node</h2>
       <p>Open source under MIT OR Apache-2.0. A DNA is what QUBIQOIN Network calls a node.</p>
     </div>
     <div class="grid cols-3 reveal">

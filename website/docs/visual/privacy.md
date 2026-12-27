@@ -13,6 +13,8 @@ DNA is what QUBIQOIN Network calls a node. A Full DNA on your computer checks th
 | Look up a transaction in the public explorer | The API host receives the transaction ID, your IP address and the request time. A server can keep access logs. |
 | Read the public QBQ/BTC market | The API host receives your IP when the board refreshes. Opening an entry uses the loaded feed. Choosing **View signatures** sends the request ID to the API. |
 | Publish, match or cancel a request | Public keys, request IDs, amounts, times and signatures can link activity. Anyone may keep a copy after cancellation or expiry. |
+| Split a desktop sale into lots | Each lot has a public signature and ID. All the requests share the same maker ID. |
+| Choose **Show online** on Windows | The relay receives signed check-ins for your market ID while your wallet is open and unlocked. Observers can link recent activity across all your open requests. **Stop sharing** ends check-ins. The last signal expires within 90 seconds. |
 | Check the built-in Bitcoin balance | Blockstream receives your fixed Bitcoin address and IP. Checks start in manual mode. Optional live checks run about every 15 seconds while Exchanger or Bitcoin is visible, including the deposit window. Use **Stop live balance** to return to manual checks. |
 | Review or send built-in Bitcoin | Blockstream sees your Bitcoin address, IP, requested transaction IDs and any signed payment you broadcast. It reports confirmation status. |
 | Sign in Chrome | The encrypted QBQ wallet stays in your browser profile. The public node sees the addresses queried and signed transactions submitted. |
@@ -37,7 +39,7 @@ Windows estimates block position locally from the queue reported by your node. A
 
 ## Share a useful support report
 
-For a map problem, try “Windows, QCoin 1.3.3, Network map. The country list is empty but the block height is increasing.” That gives someone enough information to start checking the observer and its country data. There is no reason to include a payment address, pairing code, wallet file or screenshot of your console.
+For a map problem, try “Windows, QBQ 1.3.3, Network map. The country list is empty but the block height is increasing.” That gives someone enough information to start checking the observer and its country data. There is no reason to include a payment address, pairing code, wallet file or screenshot of your console.
 
 Before attaching an image, check its edges for account names, notifications and other tabs. Remove QR codes as well as address text. A readable QR code can expose the same information as the text you covered.
 

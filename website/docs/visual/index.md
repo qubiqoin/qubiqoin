@@ -1,4 +1,4 @@
-# QCoin in pictures
+# QBQ in pictures
 
 Start with a task. Each picture uses a worked example, and the controls on the charts let you change one number at a time. The amounts and network snapshots here are examples. Check your own wallet for a live result.
 
@@ -26,6 +26,7 @@ Start with a task. Each picture uses a worked example, and the controls on the c
 ## Explore the network
 
 - [Read the map]({{doc:visual-map}}) to understand which nodes a single observer sees.
+- [Top miners]({{com}}/explorer/#/miners) compares the blocks found by each payout address over a recent window.
 - [Compare signature sizes]({{doc:visual-signatures}}) and measure the space used by multiple authorizations.
 - [Explore the supply curve]({{doc:visual-issuance}}) through the last nonzero subsidy.
 - [Track a mining credit]({{doc:visual-mining}}) from its first block through payout and maturity.

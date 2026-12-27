@@ -1,4 +1,4 @@
-"""The QCoin landing illustration, rendered as inline vectors from the brand mark."""
+"""The QBQ landing illustration, rendered as inline vectors from the brand mark."""
 
 import math
 import random

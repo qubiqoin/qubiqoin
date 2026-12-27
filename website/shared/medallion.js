@@ -1,4 +1,4 @@
-/* QCoin's front face, cylinder wall and orbital tracks use the same projection.
+/* QBQ's front face, cylinder wall and orbital tracks use the same projection.
    The static vector is the fallback for reduced motion and low power mode. */
 const art = document.querySelector(".qcoin-art");
 if (art) animate(art);

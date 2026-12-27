@@ -1,8 +1,9 @@
 import {
   action, allowed, book, decimal, fresh, idOK, link, lookupId, marketSnapshot,
-  mine, now, open, parseUnits, rate, sameRow, suggest, REQUEST_HOURS, requestLifetime,
+  mine, now, open, parseUnits, sameRow, suggest, REQUEST_HOURS, requestLifetime,
 } from "./market.mjs";
 import { readFx, usd, unitUsd } from "./market-math.mjs";
+import { availability, bitcoinRate, shareOf } from "./order-tools.js";
 
 const stamp = seconds => new Date(seconds * 1000).toLocaleString();
 const deadline = seconds => new Date(seconds * 1000).toISOString().slice(0, 19).replace("T"," ") + " UTC";
@@ -12,6 +13,20 @@ const label = side => side === "buy" ? "Buy QBQ" : "Sell QBQ";
 const opposite = side => side === "buy" ? "sell" : "buy";
 const size = 8;
 const titles = { publish:"Publish request", match:"Match request", cancel:"Cancel request" };
+const bitcoinPrice = row => bitcoinRate(row.btc_sats, row.qbq_qubits) + " BTC/QBQ";
+
+// The feed's verified price is a floating-point reference, separate from
+// every signed order. Never use it as an input to a draft.
+function verifiedPrice(price, fx) {
+  if (!price) return ["—", ""];
+  const btc = price.satsPerQbq / 1e8;
+  const bitcoin = (btc < 1e-12 ? "<0.000000000001" : btc.toLocaleString("en-US",
+    {minimumFractionDigits:8,maximumFractionDigits:12})) + " BTC/QBQ";
+  if (!fx) return [bitcoin, ""];
+  const dollars = btc * fx.cents / 100;
+  return [(dollars < 1e-8 ? "<$0.00000001" : "≈ " + dollars.toLocaleString("en-US",
+    {style:"currency", currency:"USD", maximumFractionDigits:8})) + "/QBQ", bitcoin];
+}
 
 export function exchange({ $, el, api, announce, local, go }) {
   const storage = chrome.storage.local;
@@ -31,8 +46,16 @@ export function exchange({ $, el, api, announce, local, go }) {
   const account = () => local.marketAccount();
   const identity = () => account()?.id;
   const visible = () => active && !document.hidden;
-  const ready = () => !failed && fresh(snapshot);
+  const ready = () => !failed && fresh(snapshot) && Math.abs(now() - snapshot.time) < 90;
   const marketTime = () => Math.max(now(), snapshot?.time || 0);
+  const makerState = row => ready() ? availability(row, snapshot.time) : "Unknown";
+  const matchable = row => open(row, marketTime()) && makerState(row) !== "Offline";
+  function makerBadge(row) {
+    const state = makerState(row);
+    const badge = el("small", "Maker " + state.toLowerCase(), "mx-maker");
+    badge.dataset.state = state;
+    return badge;
+  }
   function expiryLine(row) {
     const soon = row.expires - marketTime() <= 3600;
     const date = new Date(row.expires * 1000);
@@ -47,8 +70,9 @@ export function exchange({ $, el, api, announce, local, go }) {
   const quote = () => ready() ? readFx(snapshot.fx) : null;
   function reference(row) {
     const fx = quote();
-    return fx ? " · ≈ " + usd(row.btc_sats, fx) + " total · " + unitUsd(row, fx) + "/QBQ" : "";
+    return fx ? "≈ " + unitUsd(row, fx) + "/QBQ · ≈ " + usd(row.btc_sats, fx) + " total" : "";
   }
+  const pricing = row => [reference(row), bitcoinPrice(row)].filter(Boolean).join(" · ");
   const field = (text, cls = "mx-note") => el("p", text, cls);
   const box = (...children) => {
     const element = el("div", undefined, "mx-box");
@@ -68,6 +92,64 @@ export function exchange({ $, el, api, announce, local, go }) {
     $("marketNotice").textContent = text;
     $("marketNotice").classList.toggle("problem", bad);
   }
+
+  // A sell shortcut is an explicit, one-time address lookup. Never use a
+  // watched address, a book total, an unconfirmed credit or an old response.
+  // Chrome has no BTC account to size a buy against.
+  function shareButtons(id, inputId) {
+    const group = $(id), input = $(inputId);
+    const caption = el("small", "Confirmed QBQ");
+    const label = "Check my confirmed QBQ balance on the public node, before fees";
+    group.title = label;
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", label);
+    group.append(caption);
+    let sequence = 0;
+    const reset = () => {
+      sequence++;
+      caption.textContent = "Confirmed QBQ";
+      for (const btn of group.querySelectorAll("button")) btn.disabled = false;
+    };
+    const eligible = () => visible() && !detail && !busy && account() &&
+      (id === "quickSizing" ? current === "book" && side === "sell" && unit === "QBQ"
+        : current === "publish" && offer === "sell");
+    async function fill(percent) {
+      if (!eligible()) return;
+      const address = account().address;
+      if (local.pendingId()) return note("Check your pending payment before using the balance.", true);
+      const request = ++sequence, ticket = epoch;
+      const valid = () => request === sequence && epoch === ticket && eligible() && account().address === address;
+      caption.textContent = "Checking…";
+      for (const btn of group.querySelectorAll("button")) btn.disabled = true;
+      try {
+        const [info, summary] = await Promise.all([api("info"), api("address/" + address)]);
+        if (!valid()) return;
+        const amount = shareOf(summary?.balance?.confirmed, percent);
+        if (info?.network !== "mainnet" || info.chain_id !== "qubiqoin-mainnet-1" || info.synced !== true ||
+            summary?.address !== address || summary.balance?.unconfirmed !== 0 || local.pendingId() || amount === null) {
+          return note("No confirmed QBQ available for this shortcut. Check your balance and pending activity.", true);
+        }
+        input.value = decimal(amount);
+        input.dispatchEvent(new Event("input", {bubbles:true}));
+        input.focus();
+        note();
+      } catch {
+        if (valid()) note("Could not check your QBQ balance. Try again.", true);
+      } finally {
+        if (request === sequence) reset();
+      }
+    }
+    for (const percent of [30,50,100]) {
+      group.append(button(percent === 100 ? "Max" : percent + "%", () => fill(percent), "mx-share"));
+    }
+    input.addEventListener("input", reset);
+    return () => {
+      group.hidden = !eligible();
+      if (group.hidden) reset();
+    };
+  }
+  const quickSizing = shareButtons("quickSizing", "quickAmount");
+  const publishSizing = shareButtons("publishSizing", "marketQbq");
 
   function resetReview() {
     clearTimeout(secretTimer);
@@ -111,13 +193,17 @@ export function exchange({ $, el, api, announce, local, go }) {
     // polls. Remove the relevant estimate or action at the first deadline.
     if (ready()) {
       const at = marketTime();
-      let next = Math.min(fx ? fx.at + 120 : Infinity, snapshot.time + 91);
+      let next = Math.min(fx ? fx.at + 120 : Infinity, snapshot.time + 90);
       for (const row of [...snapshot.all.values(), ...snapshot.orders]) {
         if (row.expires > at && ["open", "matched"].includes(row.state)) next = Math.min(next, row.expires);
+        if (makerState(row) === "Online") next = Math.min(next, row.maker_online_until);
       }
       expiryTimer = setTimeout(() => { if (visible()) render(); }, Math.max(1, next * 1000 - Date.now() + 10));
     }
-    $("marketPrice").textContent = price ? price.satsPerQbq.toLocaleString("en-US", { maximumFractionDigits:8 }) + " sat/QBQ" : "—";
+    const [primary, bitcoin] = verifiedPrice(price, fx);
+    $("marketPrice").textContent = primary;
+    $("marketPriceBtc").textContent = bitcoin;
+    $("marketPriceBtc").hidden = !bitcoin;
     $("marketConfidence").textContent = price ? "Confidence " + price.confidence + "%" : "No verified price";
   }
   async function refresh() {
@@ -159,14 +245,17 @@ export function exchange({ $, el, api, announce, local, go }) {
     const group = box(
       el("h2", "Maker wants to " + row.side + " QBQ"),
       el("strong", decimal(row.qbq_qubits) + " QBQ · " + decimal(row.btc_sats) + " BTC"),
-      field(rate(row) + " sat/QBQ"),
-      field("Expires " + deadline(row.expires), "mx-expiry-line"),
-      field("Maker’s public market ID"), el("code", row.maker),
     );
-    const indicative = field(reference(row).replace(/^ · /,""));
+    const indicative = field(reference(row), "mx-dollars");
     indicative.id = "marketDetailFx";
     indicative.hidden = !indicative.textContent;
-    group.append(indicative);
+    group.append(indicative, field(bitcoinPrice(row)), field("Expires " + deadline(row.expires), "mx-expiry-line"));
+    if (showId && row.state === "open") {
+      const status = makerBadge(row);
+      status.id = "marketMakerState";
+      group.append(status);
+    }
+    group.append(field("Maker’s public market ID"), el("code", row.maker));
     if (row.taker) group.append(field("Matched participant"), el("code", row.taker));
     if (showId) group.append(field("Request ID"), el("code", row.id));
     return group;
@@ -252,6 +341,7 @@ export function exchange({ $, el, api, announce, local, go }) {
     if (d.kind === "identity") return !!d.owner && !d.owner.id;
     return ready() && d.row.expires > marketTime() && performance.now() - d.began < 120000 &&
       allowed(d.kind, d.row, identity()) &&
+      (d.kind !== "match" || matchable(snapshot.all.get(d.row.id))) &&
       (d.kind === "publish" || sameRow(d.row, snapshot.all.get(d.row.id)));
   }
   function paintReview() {
@@ -265,17 +355,26 @@ export function exchange({ $, el, api, announce, local, go }) {
     }
     const indicative = $("marketDetailFx");
     if (indicative && detail.row) {
-      indicative.textContent = reference(detail.row).replace(/^ · /,"");
+      indicative.textContent = reference(detail.row);
       indicative.hidden = !indicative.textContent;
     }
     const submit = $("marketApprove");
+    const live = snapshot?.all.get(detail.row?.id);
+    const signal = $("marketMakerState");
+    const online = live && open(live, marketTime()) ? makerState(live) : "Unknown";
+    if (signal) {
+      signal.textContent = "Maker " + online.toLowerCase();
+      signal.dataset.state = online;
+    }
     if (submit) submit.disabled = busy || !validDetail(detail) || hasPending();
     const proceed = $("marketProceed");
     if (proceed) proceed.disabled = busy || !ready() || detail.row.expires <= marketTime() || !sameRow(detail.row, snapshot.all.get(detail.row.id)) ||
+      (!mine(detail.row, identity()) && !matchable(live)) ||
       !allowed(mine(detail.row, identity()) ? "cancel" : "match", detail.row, identity());
     if (!busy && ((submit && !validDetail(detail)) || proceed?.disabled)) {
-      note("Stale or changed request. Refresh the market and check the current terms.", true);
-    }
+      note(online === "Offline" ? "Maker offline. Wait for a new check-in before matching." :
+        "Stale or changed request. Refresh the market and check the current terms.", true);
+    } else if (!busy && $("marketNotice").textContent.startsWith("Maker offline.")) note();
   }
   function access() {
     const owner = account();
@@ -342,6 +441,7 @@ export function exchange({ $, el, api, announce, local, go }) {
     const id = message.action.id || envelope.id;
     if (!visible() || identity() !== record.owner || record.id !== envelope.id ||
         JSON.stringify(message) !== record.message || !ready() || message.action.expires <= marketTime() ||
+        (message.action.kind === "match" && !matchable(snapshot.all.get(id))) ||
         Math.abs(now() - message.action.created) > 90) throw new Error();
     const result = await announce(message);
     if (result?.ok !== true || result.id !== envelope.id || (result.request_id && result.request_id !== id))
@@ -409,17 +509,17 @@ export function exchange({ $, el, api, announce, local, go }) {
       const item = type === "request" ? button("", () => show(row), "mx-item", busy) : el("div", undefined, "mx-item");
       const left = el("div"), right = el("div");
       left.append(el("b", decimal(row.qbq_qubits) + " QBQ"));
-      right.append(el("b", decimal(row.btc_sats) + " BTC"), el("small", rate(row) + " sat/QBQ"));
       const fx = quote();
-      if (fx) {
-        left.append(el("small","≈ " + unitUsd(row, fx) + "/QBQ", "mx-dollars"));
-        right.append(el("small","≈ " + usd(row.btc_sats, fx) + " total","mx-dollars"));
-      }
+      if (fx) right.append(el("b","≈ " + unitUsd(row, fx) + "/QBQ", "mx-dollars"));
+      right.append(el(fx ? "small" : "b", bitcoinPrice(row)));
+      if (fx) right.append(el("small","≈ " + usd(row.btc_sats, fx) + " total"));
+      right.append(el("small", decimal(row.btc_sats) + " BTC"));
       if (type === "trade") left.append(el("small", stamp(row.at)));
       else {
         const state = ["open","matched"].includes(row.state) && row.expires <= marketTime() ? "expired" : row.state;
         left.append(el("small", (mine(row, identity()) ? "Yours · " : "") +
           (row.side === "buy" ? "Buy" : "Sell") + " · " + state));
+        if (type === "request" && state === "open") left.append(makerBadge(row));
       }
       if (largest > 0) {
         const quantity = el("meter", undefined, "mx-volume");
@@ -453,6 +553,7 @@ export function exchange({ $, el, api, announce, local, go }) {
   // Public requests express intent. Sum funded orders separately and only
   // ever offer to review one entire, independently signed request at a time.
   function paintQuick() {
+    quickSizing();
     const input = $("quickAmount");
     const paying = (side === "buy") === (unit === "BTC");
     const counter = unit === "QBQ" ? "BTC" : "QBQ";
@@ -476,7 +577,7 @@ export function exchange({ $, el, api, announce, local, go }) {
       return;
     }
     const owner = identity(), at = marketTime();
-    const found = suggest(snapshot.requests, owner, side, unit, target, at);
+    const found = suggest(snapshot.requests.filter(matchable), owner, side, unit, target, at);
     const funded = suggest(snapshot.orders, owner, side, unit, null, at);
     const amount = (n, asset = unit) => Number.isSafeInteger(n)
       ? decimal(n).replace(/\.?0+$/, "") + " " + asset : "Unavailable";
@@ -491,7 +592,7 @@ export function exchange({ $, el, api, announce, local, go }) {
       const group = el("div", undefined, "mx-match");
       if (above) group.append(el("small", "Nearest whole request above your amount", "mx-over"));
       group.append(el("b", amount(row.qbq_qubits, "QBQ") + " for " + amount(row.btc_sats, "BTC")),
-        field(rate(row) + " sat/QBQ" + reference(row) + " · " + short(row.maker)), expiryLine(row),
+        field(pricing(row)), makerBadge(row), field(short(row.maker)), expiryLine(row),
         button(owner ? "Review match" : "View request", () => show(row, owner ? "match" : ""),
           above ? "secondary" : "primary", busy || hasPending()));
       results.append(group);
@@ -540,6 +641,8 @@ export function exchange({ $, el, api, announce, local, go }) {
       btn.disabled = busy;
     }
     if (detail) { paintReview(); return; }
+    publishSizing();
+    if (current !== "book") quickSizing();
     if (current === "publish") updateRate();
     const at = marketTime(), live = ready();
     const requests = live ? book(snapshot.requests, side, at) : [];
@@ -580,7 +683,7 @@ export function exchange({ $, el, api, announce, local, go }) {
   }
   function updateRate() {
     const row = values();
-    $("marketRate").textContent = row.qbq_qubits && row.btc_sats ? rate(row) + " sat/QBQ" + reference(row) :
+    $("marketRate").textContent = row.qbq_qubits && row.btc_sats ? pricing(row) :
       "Minimum 0.001 QBQ and 0.00002000 BTC. Use up to eight decimal places.";
   }
   function pending(value) {

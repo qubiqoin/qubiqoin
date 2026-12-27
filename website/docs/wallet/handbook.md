@@ -1,6 +1,6 @@
 # Windows and Android wallet handbook
 
-Windows and Android sign QBQ payments on your device. Read the release notes for [Windows 1.3.4]({{repo}}/releases/tag/v1.3.4) and [Android 1.3.3]({{repo}}/releases/tag/v1.3.3). The [download page]({{org}}/download/) lists the desktop manifest and the separate Android APK digest and certificate.
+Windows and Android sign QBQ payments on your device. The [download page]({{org}}/download/) lists current versions, the desktop manifest and the separate Android APK digest and certificate. Earlier release notes include [Windows 1.3.4]({{repo}}/releases/tag/v1.3.4) and [Android 1.3.3]({{repo}}/releases/tag/v1.3.3).
 
 ## Install and back up
 
@@ -120,6 +120,8 @@ Choose an available CPU or GPU in Mining. Confirm the reward address and monitor
 
 The [network map]({{com}}/network/) shows country totals when an observer provides them. Flags indicate countries, and the marks sit at country centres. Individual node locations are not disclosed. An unavailable observer does not mean zero nodes.
 
+In [QBQ Explorer]({{com}}/explorer/), search your payout address for mining credits. [Top miners]({{com}}/explorer/#/miners) ranks addresses by blocks found in the last 25, 100 or 200 blocks. The percentage measures block share. Actual rewards depend on credited work.
+
 ## Bitcoin
 
 In your Windows mainnet wallet, confirm your backup in **Security**. Choose **Add Bitcoin** directly on **Exchanger** or **Bitcoin**. Check the wallet name, network and full address before sharing the QR code. The built-in account displays one fixed address offline. Reuse can link your payments. Never send funds to an address in a screenshot.
@@ -136,11 +138,33 @@ Read the [public QBQ/BTC market]({{com}}/exchange/) without connecting a wallet.
 
 To publish on Windows, open **Trade**, select your side, set the totals and choose 1, 6, 12 or 24 hours, or 3, 7, 14 or 30 days. Then choose **Review request**. To copy a rate once, use **Use best ask** or **Use best bid**. The market refreshes without changing either amount. If you prepared a request on the site, choose **Copy draft for wallet**, paste the text into the Windows order book search and choose **Find**. Importing leaves the draft unsigned. Review every field before **Sign and submit**.
 
+**30%**, **50%** and **Max** fill in a share of your available balance. Buyers need a recent Bitcoin balance for these shortcuts. Sellers use available QBQ. Check both amounts before signing.
+
+### Offer smaller amounts on Windows
+
+Under **Sell QBQ**, choose **Allow partial matches**. Keep **Whole request** or select two, three or four separate lots. Each lot needs at least 0.001 QBQ and 0.00002000 BTC.
+
+For example, split 120 QBQ for 0.00036000 BTC into four requests. Each offers 30 QBQ for 0.00009000 BTC. Small remainders go to the first lots so the totals stay the same.
+
+Review every lot before choosing **Sign and submit**. The wallet signs and publishes each request separately. Each has its own ID and can be matched or cancelled independently. If publication stops partway through, earlier lots stay open. Check **Activity** before trying again to avoid duplicate requests.
+
+### Share availability
+
+On Windows, select **Show me online while my wallet is open** when publishing, or open one of your requests and choose **Show online**. This optional setting lets the open, unlocked wallet sign public check-ins covering all open requests for your market ID.
+
+- **Online** means the relay received a recent signed check-in. It expires within 90 seconds unless renewed.
+- **Offline** means a previous signal expired. The planner skips these requests when making recommendations.
+- **Unknown** means there is no usable signal, including when someone has never opted in. Choose **Online only** to see just recently active makers.
+
+Choose **Stop sharing** in Trade to end check-ins. The last signal can remain visible for up to 90 seconds. A status cannot establish that the maker has funds or will respond.
+
+### Read prices and history
+
 **Depth** shows current signed interest. **7D** and **30D** compare the last observed best bid and ask on each UTC day. Missing observations leave gaps. Switch to **USD** to see the stored conversion at each point. The bar below the chart shows each side’s share of current QBQ requests.
 
 Use Windows 1.3.4 or Chrome 1.3.3 or later to sign, match or cancel a request longer than 24 hours. The review shows the exact expiry. Existing requests keep their original deadline. The relay can show cancelled requests until 24 hours after their original expiry. Each maker can have up to 64 retained publications. Cancellation does not immediately release a publication slot.
 
-The BTC/USD estimate appears automatically. It uses at least two recent quotes from the relay. Dollar conversions disappear when the estimate expires. The [reference price rules]({{doc:echange-price}}) explain how the two prices differ.
+The [homepage market panel]({{com}}/#prices) shows the lowest ask and highest bid per QBQ. Each price includes the underlying BTC amount and, when a fresh conversion is available, a USD estimate. Changes in the dollar estimate leave the signed terms unchanged. The [chart guide]({{doc:visual-swap-price}}) explains daily observations and the [test-network reference price]({{doc:echange-price}}).
 
 Use **Quick Swap** to compare up to three whole requests against the amount you enter. Check the remainder and each request separately. The depth chart adds the amounts requested at each price. Request prices can change or disappear and do not establish a verified settlement price.
 
@@ -165,7 +189,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QCoin 1.3.4 announcement]({{com}}/news/#release-134) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QBQ 1.3.5 announcement]({{com}}/news/#release-135) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 

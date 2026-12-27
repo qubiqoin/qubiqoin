@@ -107,7 +107,7 @@ val round=RoundedCornerShape(16.dp)
                     Image(painterResource(R.drawable.qcoin_mark),null,Modifier.size(34.dp)
                         .background(NightBase,RoundedCornerShape(10.dp)).padding(if(Night)2.dp else 5.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("QCoin",fontSize=23.sp,fontWeight=FontWeight.Black,letterSpacing=(-0.6).sp,color=On)
+                    Text("QBQ",fontSize=23.sp,fontWeight=FontWeight.Black,letterSpacing=(-0.6).sp,color=On)
                 }
                 Spacer(Modifier.weight(1f))
                 if(a.wallet.optBoolean("unlocked") || a.unlockedIds.isNotEmpty()){

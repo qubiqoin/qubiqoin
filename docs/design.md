@@ -1,12 +1,12 @@
-# QCoin design system
+# QBQ design system
 
-**QCoin** is the public name, **QBQ** is the ticker and **QUBIQOIN** is the network.
-One QBQ equals 100 million qubits. Use QBQ beside a balance and QCoin in headings.
+**QBQ** is the public name, **QBQ** is the ticker and **QUBIQOIN** is the network.
+One QBQ equals 100 million qubits. Use QBQ beside a balance and QBQ in headings.
 Keep the network name in protocol identifiers, existing filenames and links.
 
 [Open the logo files](../design/assets/brand/) · [Choose a GitHub avatar](#github-profile-pictures) · [Preview locally](#preview)
 
-![QCoin. Open to the world. Yours to move.](../design/assets/icons/readme-banner-dark.png)
+![QBQ. Open to the world. Yours to move.](../design/assets/icons/readme-banner-dark.png)
 
 ## Files
 
@@ -292,7 +292,7 @@ outline.
 
 ## Logo
 
-The QCoin mark consists of an open hexagonal ring and a separate
+The QBQ mark consists of an open hexagonal ring and a separate
 diagonal. The two paths sit on a 64 × 64 grid. The vertical strokes span 14
 units each. The 45-degree tail runs from (25, 25) to (62, 62). The gap around
 the tail keeps the shapes distinct in single-colour print.
@@ -320,7 +320,7 @@ The generator in `tools/design/build_brand.py` defines both shapes and letters.
 | `qubiqoin-mark-on-light.svg`, `-on-dark.svg` | The two-colour Q on a transparent background. |
 | `qubiqoin-tile-dark.svg`, `-light.svg`, `-blue.svg` | Rounded dark, light and red tiles at three-quarter scale. |
 | `qubiqoin-tile-small.svg` | A larger scarlet and white Q on black for browser tabs and icons up to 48 px. |
-| `qubiqoin-wordmark-light.svg`, `-dark.svg` | QCoin lettering, 148 × 54. |
+| `qubiqoin-wordmark-light.svg`, `-dark.svg` | QBQ lettering, 148 × 54. |
 | `qubiqoin-lockup-horizontal-light.svg`, `-dark.svg` | Mark with lettering, 226 × 64. |
 
 ### Clear space and minimum sizes
@@ -353,10 +353,10 @@ Choose **Extra margin** if you want the diagonal to sit farther from the edge.
 
 | Preview | Background | Mark scale | PNG |
 |---|---|---:|---|
-| <img src="../design/assets/brand/png/qubiqoin-github-dark-512.png" width="72" alt="Dark QCoin avatar"> | Dark | 66% | [1024 px](../design/assets/brand/png/qubiqoin-github-dark-1024.png) · [512 px](../design/assets/brand/png/qubiqoin-github-dark-512.png) |
-| <img src="../design/assets/brand/png/qubiqoin-github-light-512.png" width="72" alt="Light QCoin avatar"> | Light | 66% | [1024 px](../design/assets/brand/png/qubiqoin-github-light-1024.png) · [512 px](../design/assets/brand/png/qubiqoin-github-light-512.png) |
-| <img src="../design/assets/brand/png/qubiqoin-github-red-512.png" width="72" alt="Red QCoin avatar"> | Red | 66% | [1024 px](../design/assets/brand/png/qubiqoin-github-red-1024.png) · [512 px](../design/assets/brand/png/qubiqoin-github-red-512.png) |
-| <img src="../design/assets/brand/png/qubiqoin-github-wide-512.png" width="72" alt="Extra margin QCoin avatar"> | Extra margin | 56% | [1024 px](../design/assets/brand/png/qubiqoin-github-wide-1024.png) · [512 px](../design/assets/brand/png/qubiqoin-github-wide-512.png) |
+| <img src="../design/assets/brand/png/qubiqoin-github-dark-512.png" width="72" alt="Dark QBQ avatar"> | Dark | 66% | [1024 px](../design/assets/brand/png/qubiqoin-github-dark-1024.png) · [512 px](../design/assets/brand/png/qubiqoin-github-dark-512.png) |
+| <img src="../design/assets/brand/png/qubiqoin-github-light-512.png" width="72" alt="Light QBQ avatar"> | Light | 66% | [1024 px](../design/assets/brand/png/qubiqoin-github-light-1024.png) · [512 px](../design/assets/brand/png/qubiqoin-github-light-512.png) |
+| <img src="../design/assets/brand/png/qubiqoin-github-red-512.png" width="72" alt="Red QBQ avatar"> | Red | 66% | [1024 px](../design/assets/brand/png/qubiqoin-github-red-1024.png) · [512 px](../design/assets/brand/png/qubiqoin-github-red-512.png) |
+| <img src="../design/assets/brand/png/qubiqoin-github-wide-512.png" width="72" alt="Extra margin QBQ avatar"> | Extra margin | 56% | [1024 px](../design/assets/brand/png/qubiqoin-github-wide-1024.png) · [512 px](../design/assets/brand/png/qubiqoin-github-wide-512.png) |
 
 Use [github-social-preview.png](../design/assets/icons/github-social-preview.png) for the
 repository link card. The [dark](../design/assets/icons/readme-banner-dark.png) and
@@ -435,14 +435,14 @@ canvas leaves the viewport or the tab becomes hidden.
 
 ## Landing pages
 
-The [network homepage](../website/pages/com/home.html) opens with the QCoin medallion
+The [network homepage](../website/pages/com/home.html) opens with the QBQ medallion
 and the line “Open to the world. Yours to move.” The first two actions lead to the wallet
 and the whitepaper. Navigation links to Exchanger, Chrome, Q-ID, Explorer, News and
 Developer Center. The chain search sits beside live country counts.
 
 | Section | What it is | Data |
 |---|---|---|
-| Hero | QCoin medallion, search form and live DNA map | `website/medallion.py`, `/v1/netmap` |
+| Hero | QBQ medallion, search form and live DNA map | `website/medallion.py`, `/v1/netmap` |
 
 | Network strip | Seven figures: height, hashrate, difficulty (exact, from the API's decimal string), average block time, DNA observed, issued of 21,000,000, mempool | `/v1/info` (site.js), `/v1/netmap` `nodes_total` (home.js) |
 | Latest blocks and transactions | Two lists of six rows; waiting transactions first, then those of the latest blocks that carry any; every row links to the explorer | `/v1/blocks`, `/v1/mempool`, `/v1/block/{h}` |

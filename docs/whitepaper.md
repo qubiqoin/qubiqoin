@@ -1,8 +1,8 @@
-# QCoin (QBQ) on the QUBIQOIN network
+# QBQ on the QUBIQOIN network
 
 **Technical whitepaper · Edition 1**
 
-QCoin is digital cash on a public proof-of-work ledger. Its ticker is QBQ. One QBQ contains 100,000,000 qubits. Here a qubit is an integer unit of money. The name is a reference to quantum computing. A wallet runs on ordinary hardware.
+QBQ is digital cash on a public proof-of-work ledger. Its ticker is QBQ. One QBQ contains 100,000,000 qubits. Here a qubit is an integer unit of money. The name is a reference to quantum computing. A wallet runs on ordinary hardware.
 
 Every signer must produce two signatures for each input they authorize. A full node checks both. The two schemes use different mathematical constructions and protect the same payment. This paper explains what those checks establish, the cost in transaction space and where users must still exercise judgment.
 
@@ -92,8 +92,8 @@ Signing establishes who authorized a particular package. It cannot establish tha
 
 ## 8. Boundaries and reproducibility
 
-QCoin's security depends on the signature implementations, wallet entropy and storage, validation code, update process and network conditions. The project reports internal testing. It has no independent end-to-end security certification. A market request expresses interest. It proves neither funding nor settlement on a second blockchain.
+QBQ's security depends on the signature implementations, wallet entropy and storage, validation code, update process and network conditions. The project reports internal testing. It has no independent end-to-end security certification. A market request expresses interest. It proves neither funding nor settlement on a second blockchain.
 
 To reproduce the protocol checks, start with the [consensus specification](https://github.com/qubiqoin/qubiqoin/blob/main/docs/spec/consensus-v1.md), especially sections 3 and 4 on authorization, section 6 on transactions and the reward accounting rules. Read the [update implementation](https://github.com/qubiqoin/qubiqoin/tree/main/crates/qubiqoin-update) alongside the [security policy](https://github.com/qubiqoin/qubiqoin/blob/main/SECURITY.md).
 
-The repository records its derivation from Genoryn Krypton in [NOTICE](https://github.com/qubiqoin/qubiqoin/blob/main/NOTICE). The project maintains the QUBIQOIN network identifiers, addresses and protocol independently. QCoin is the public name of its currency.
+The repository records its derivation from Genoryn Krypton in [NOTICE](https://github.com/qubiqoin/qubiqoin/blob/main/NOTICE). The project maintains the QUBIQOIN network identifiers, addresses and protocol independently. QBQ is the public name of its currency.

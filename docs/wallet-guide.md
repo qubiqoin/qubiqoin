@@ -1,8 +1,8 @@
-# QCoin wallet guide
+# QBQ wallet guide
 
 [Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.3.2) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
 
-QCoin is the wallet for QBQ on the QUBIQOIN Network. In version 1.3.2, **News** opens the [project journal](https://qubiqoin.com/news/) in your browser. [Talks](https://qubiqoin.com/talks/) is available on the website. The [1.2.10 notes](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/releases/1.2.10.md) describe the older Windows interface.
+QBQ Wallet runs on the QUBIQOIN Network. In version 1.3.5, **News** opens the [project journal](https://qubiqoin.com/news/) in your browser. [Talks](https://qubiqoin.com/talks/) is available on the website. The [1.2.10 notes](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/releases/1.2.10.md) describe the older Windows interface.
 
 ## Update an existing wallet
 
@@ -93,16 +93,18 @@ In **Console**, type part of a command or select a category. Inspect the command
 ## Public Exchanger on Mainnet
 
 - Open **Exchanger**. The public feed on [qubiqoin.com](https://qubiqoin.com/exchange/) and the Chrome wallet use the same book. Opening the board contacts the QUBIQOIN relay and reveals your IP to the service. The read request does not include your wallet ID or balances.
-- Read BTC/USD directly on the board. The QCoin relay checks public prices from Bitstamp, Gemini and Kraken every 30 seconds. The wallet displays an estimate when at least two prices agree within 2% and the oldest observation is less than two minutes old. It hides stale conversions. The rate cannot sign a payment or set a QBQ market price.
+- Read BTC/USD directly on the board. The QBQ relay checks public prices from Bitstamp, Gemini and Kraken every 30 seconds. The wallet displays an estimate when at least two prices agree within 2% and the oldest observation is less than two minutes old. It hides stale conversions. The rate cannot sign a payment or set a QBQ market price.
 - Read **Bitcoin / USD** as a conversion rate. Each side of the book shows the asking price or bid per QBQ. Dollar values come from that specific request. A request alone cannot establish a verified QBQ price.
 - In **Trade**, choose **Buy QBQ** or **Sell QBQ**. Enter a QBQ amount and a BTC total. When there are requests on the other side, you can use the best ask or bid to fill in the total. Choose an expiry between one hour and 30 days. The default is 24 hours. Check the exact totals, rate, expiry and public market ID in the signing review. Confirm with the wallet password. A dedicated signing key is derived locally from the wallet recovery phrase.
 - Select **Quick Swap**. Choose Buy QBQ or Sell QBQ. Enter a QBQ quantity, Bitcoin amount or dollar equivalent, or select a row. USD amounts convert to whole satoshis rounded down. Max finds the largest combination of up to three requests. The planner covers as much of the target as possible, then compares total prices and signature counts. Check the remaining amount and each price. The wallet checks the maker's signatures again before asking you to sign. The first accepted match closes the request to other matches.
 - Open **Activity → Mine** to copy a public link or withdraw your interest. Either participant can cancel a match before expiry. If a response is lost, retry the same event while it is valid or check Activity before starting again.
 - In the chart, **Depth** shows current requests. **7D** and **30D** compare the best bid and ask recorded on each UTC day. Switch between satoshis and the dollar price observed at the time. Missing observations stay blank. The buy and sell percentages measure open QBQ quantities.
+- **Online only** shows makers with a signed check-in within the last 90 seconds. Windows makers can enable sharing on a new request or an existing open request. Offline means an expired signal, and unknown means there is no signal. Never infer funding from availability.
+- **Allow partial matches** in Sell QBQ creates up to four independently signed requests. Check each amount. If posting stops, check Activity for completed lots before creating more.
 - **All**, **Buy** and **Sell** filter the order book by maker side. Use version 1.3.3 or newer to act on a request longer than 24 hours. Cancelling a request ends the listing without moving funds. Matching cannot extend its lifetime.
 - Anyone can save public terms, IDs and signatures and link requests by the same ID. The relay retains records for 24 hours after expiry. A maker with 64 retained publications has to wait for a record to age out before publishing again. Cancellation does not immediately free that slot. Never include recovery words or passwords in a message.
 
-A request cannot lock or transfer money. **Do not pay a matching party.** No Mainnet settlement or refund is created by matching. Neither an advertised price nor a match counts as a completed trade. [Verification, privacy and risks](https://github.com/qubiqoin/qubiqoin/blob/v1.3.3/docs/public-market.md).
+A request cannot lock or transfer money. **Do not pay a matching party.** No Mainnet settlement or refund is created by matching. Neither an advertised price nor a match counts as a completed trade. [Verification, privacy and risks](https://github.com/qubiqoin/qubiqoin/blob/v1.3.5/docs/public-market.md).
 
 ## Windows Exchanger on test networks
 

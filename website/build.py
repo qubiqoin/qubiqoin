@@ -514,8 +514,8 @@ class Build:
         return f"""<header class="site-head float" id="site-head">
   <div class="wrap site-head-in">
     <a class="logo" href="/" aria-label="{e(P.SITES[site]['name'])} home">
-      <img class="only-light" src="/assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QCoin" width="113" height="32">
-      <img class="only-dark" src="/assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QCoin" width="113" height="32">
+      <img class="only-light" src="/assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QBQ" width="113" height="32">
+      <img class="only-dark" src="/assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QBQ" width="113" height="32">
     </a>
     <nav class="nav" aria-label="Main"><ul class="nav-list">{groups}</ul></nav>
     <div class="head-tools">
@@ -549,8 +549,8 @@ class Build:
   <div class="wrap">
     <div class="foot-top">
       <div class="foot-brand">
-        <img class="only-light" src="/assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QCoin" width="113" height="32" loading="lazy">
-        <img class="only-dark" src="/assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QCoin" width="113" height="32" loading="lazy">
+        <img class="only-light" src="/assets/brand/qubiqoin-lockup-horizontal-light.svg" alt="QBQ" width="113" height="32" loading="lazy">
+        <img class="only-dark" src="/assets/brand/qubiqoin-lockup-horizontal-dark.svg" alt="QBQ" width="113" height="32" loading="lazy">
         <p>Open to the world. Yours to move.</p>
         {state}
         <p><a class="foot-src" href="{P.REPO}" rel="noopener">{ic("code")}<span>Source code on GitHub</span></a></p>
@@ -686,7 +686,8 @@ class Build:
             "page_scripts": scripts, "site": site, "key": page["key"], "loader": self.loader,
             "page_styles": ('<link rel="stylesheet" href="/s/docs.css">' if page["doc"] or page["key"] == "docs"
                             else '<link rel="stylesheet" href="/s/talks-room.css">' if page["key"] == "talks"
-                            else '<link rel="stylesheet" href="/s/market-window.css">' if page["key"] == "home" and page["site"] == "com" else ""),
+                            else '<link rel="stylesheet" href="/s/explorer.css">' if page["key"] == "explorer"
+                            else '<link rel="stylesheet" href="/s/home.css">' + ('<link rel="stylesheet" href="/s/market-window.css">' if page["site"] == "com" else "") if page["key"] == "home" else ""),
             "header": self.header(site, page), "prelaunch_band": prelaunch_band, "content": content,
             "footer": self.footer(site), "launch_state": "launched" if self.launched else "prelaunch",
         }.items():

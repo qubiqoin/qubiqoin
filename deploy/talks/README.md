@@ -1,10 +1,19 @@
-# QCoin Talks
+# QBQ Talks
 
 [Talks](https://qubiqoin.com/talks/) is one full-screen public chat on the website. Anyone can read recent and earlier
 messages. A separate Talks account allows posting, replying and reacting.
 One server stores the conversation in SQLite. It has no access to the
 wallet's signing keys, blockchain database, miner or Q-ID. Readers can
 copy messages. Operators can remove posts or disable accounts.
+
+## Installing the Online panel
+
+Install `api.mjs` and `store.mjs` together in `/opt/qubiqoin-talks`, restart
+`qubiqoin-talks.service`, then publish the matching website build. This update
+requires no new SQLite schema, route, proxy setting or environment variable.
+The current website continues to work during the server upgrade. Check that a
+guest sees only the online count, that a signed-in member sees their own name,
+and that signing out clears that session's presence.
 
 ## Upgrading to 1.3.2
 
@@ -170,7 +179,7 @@ the founder badge based on message text.
 | Method and path | Request | Success |
 | --- | --- | --- |
 | GET /messages | Public, optional `before` cursor | `{messages,members,online,nextBefore,pinned}`, oldest first, with optional opaque `badgeRevision` for cache invalidation |
-| GET /session | Browser cookie if present | `{user}` or `{user:null}` |
+| GET /session | Browser cookie if present | `{user}` or `{user:null}`, plus `roster` on visible browser check-ins |
 | POST /register or /login | `{username,password}` and `founderCode` on founder login | `{user}` and fresh browser cookie |
 | POST /code | Browser session and `{}` | `{code,expiresIn:180}` |
 | POST /pair | Native wallet and `{code}` | `{token,user,expiresAt}` |
@@ -188,7 +197,18 @@ as `?before=<id>`. The cursor excludes that ID. Stop when `nextBefore` is
 `null`. The first page may include an older pin in addition to the 50
 messages. Deduplicate by message ID and always use the server's cursor.
 `pinned` is the active message or `null`. The member list reflects the
-returned posts. `online` counts distinct authors in the last five minutes.
+returned posts. `online` counts distinct authors in the last five minutes
+for older clients. Neither field drives the Online panel.
+
+On `GET /session`, a same-origin check-in with a valid `X-QBQ-Talks-View`
+header returns `roster: {total, windowSeconds:75}`. Signed-in readers also get
+`roster.members`, a list of up to 100 public user profiles with their own
+account first. Each account with a still-valid browser session and a visible
+tab check-in within 75 seconds counts once, even across multiple sessions.
+Guest tabs, wallet activity and posting history never add members. The site
+refreshes every 15 seconds while visible. Logout clears the session's tabs.
+Ban and forced sign-out clear all tabs for the account. A failed refresh
+clears the displayed list.
 
 New clients omit `channel`. The service accepts recognized legacy values
 as aliases for the same feed. The old announcements write requires founder

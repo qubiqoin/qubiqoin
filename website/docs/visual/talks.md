@@ -1,8 +1,8 @@
-# Join the QCoin community
+# Join the QBQ community
 
 {{visual:talks}}
 
-Talks is one public conversation on the QCoin website. You can read it without an account. Sign in on the site to post, reply and react. Keep your wallet recovery words and passwords private.
+Talks is one public conversation on the QBQ website. You can read it without an account. Sign in on the site to post, reply and react. Keep your wallet recovery words and passwords private.
 
 ## Get ready to post
 
@@ -20,13 +20,19 @@ trustworthy. Confirm the address, amount and network on your own device.
 1. Select **Sign in** and then **Register**. Enter a username of 3 to 24 English letters, digits or underscores. Uppercase and lowercase versions refer to the same account.
 2. Choose a unique password of 15 to 128 characters. Keep it separate from your wallet password. Store the Talks password safely because there is no self-service password reset.
 3. Select **Create account**. Check the username shown at the top of the chat. If you already have a Talks account, select **Sign in** and use your existing credentials.
-4. Type a public message and choose **Post** or press **Enter**. Use **Shift + Enter** to start a new line. Messages can contain up to 1,000 characters. The service blocks links.
+4. Type a public message and choose **Send message** or press **Enter**. Use **Shift + Enter** to start a new line. Messages can contain up to 1,000 characters. The service blocks links.
 
-For a support question, include the software version, operating system and the name of the screen. For example, “On Windows with QCoin 1.3.3, where can I check the expiry height of a Q-ID?” Leave out passwords, balances, recovery words and codes. Use [private security reporting]({{doc:sec-report}}) for suspected vulnerabilities.
+For a support question, include the software version, operating system and the name of the screen. For example, “On Windows with QBQ 1.3.5, where can I check the expiry height of a Q-ID?” Leave out passwords, balances, recovery words and codes. Use [private security reporting]({{doc:sec-report}}) for suspected vulnerabilities.
+
+## See who is online
+
+The **Online** panel is on the right. On a phone, tap the people icon beside the search button. Guests can see the count. Sign in to see member names and select a name to add a mention to your draft.
+
+The panel refreshes every 15 seconds. It counts each signed-in account once if a visible Talks tab checked in during the last 75 seconds. Up to 100 names appear, including your own. Signing out removes that session from the list.
 
 ## Read earlier messages and reply
 
-Scroll to the top and choose **Load earlier messages** when more history is available. Older posts, replies and reactions appear together in time order. A pinned post can stay visible above the conversation. The activity count shows how many people posted in the last five minutes.
+Scroll to the top and choose **Load earlier messages** when more history is available. Older posts, replies and reactions appear together in time order. A pinned post can stay visible above the conversation.
 
 Choose **Find** to look for text or an **@username** in the messages already loaded. For a longer search, load more history first. Choose **Clear** to remove the filter and **Back to latest** to return to the newest posts.
 

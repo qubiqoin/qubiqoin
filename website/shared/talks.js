@@ -325,12 +325,13 @@ async function loadAdmin() {
 
 const room = createRoom({
   portrait,
-  signIn: "Anyone can read Talks. Sign in to post, reply or react.",
+  signIn: "Sign in to post, reply or react.",
+  resources: byId("talksHelp"),
   accountLabel: "Sign in",
   openAccount,
   load: async before => {
     const [session, data] = await Promise.all([request("session"), request("messages" + (before ? "?before=" + before : ""))]);
-    return {user:session.user, data};
+    return {user:session.user, roster:session.roster, data};
   },
   onSession: renderUser,
   send: payload => request(payload.emoji ? "react" : "messages", payload),

@@ -3,9 +3,9 @@
   <div class="wrap">
     <div class="hero-top">
       <div class="hero-copy">
-        <p class="eyebrow"><span>QBQ</span> QUBIQOIN Network</p>
+        <p class="eyebrow">QUBIQOIN Network</p>
         <h1 id="hero-h" class="world-headline sign-line">Open to the world.<br><span class="accent">Yours to move.</span></h1>
-        <p class="t-lead">QCoin keeps your keys on your device. Each signer creates two post-quantum signatures. Every full node checks both.</p>
+        <p class="t-lead">Send and receive QBQ with keys that stay on your device. Every full node checks two post-quantum signatures from each signer.</p>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="{{org}}/download/">Get the wallet{{ic:arrow}}</a>
           <a class="btn btn-lg" href="{{org}}/docs/whitepaper/">{{ic:book}}Whitepaper</a>
@@ -20,8 +20,8 @@
           <span class="mw-status" id="mw-status">Checking</span>
         </div>
         <dl class="mw-quotes">
-          <div><dt>Lowest ask</dt><dd id="mw-ask">—</dd><dd id="mw-ask-sat">—</dd></div>
-          <div><dt>Highest bid</dt><dd id="mw-bid">—</dd><dd id="mw-bid-sat">—</dd></div>
+          <div><dt>Lowest ask</dt><dd id="mw-ask">—</dd><dd id="mw-ask-btc">—</dd></div>
+          <div><dt>Highest bid</dt><dd id="mw-bid">—</dd><dd id="mw-bid-btc">—</dd></div>
         </dl>
         <p id="mw-note">Unfunded requests per QBQ. No verified trade price.</p>
         <a href="/exchange/" class="mw-link">Open Exchanger {{ic:arrow}}</a>
@@ -38,28 +38,28 @@
           </div>
         </div>
         <div class="mw-legend"><strong id="mw-value">—</strong><span id="mw-at">Last 30 days · UTC</span><span id="mw-change" hidden></span></div>
-        <div class="mw-plot" role="slider" tabindex="0" aria-label="Daily price observations in UTC" aria-valuemin="1" aria-valuemax="30" aria-valuenow="30" id="mw-plot"></div>
+        <div class="mw-plot" role="slider" tabindex="0" aria-label="Daily price observations in UTC" aria-describedby="mw-caption" aria-valuemin="1" aria-valuemax="30" aria-valuenow="30" id="mw-plot"></div>
         <div class="mw-caption"><span id="mw-caption">Bitcoin daily closes · UTC</span><a href="/exchange/#pricing">Pricing {{ic:arrow}}</a></div>
       </div>
     </section>
     <nav class="launch-rail" aria-label="Explore QUBIQOIN">
-      <a href="/exchange/">{{ic:swap}}Exchanger <span>QBQ/BTC</span></a>
-      <a href="{{org}}/chrome/">{{ic:globe}}Chrome</a>
-      <a href="/q-id/">{{ic:at}}Q-ID</a>
+      <a href="/exchange/">{{ic:swap}}Exchanger</a>
       <a href="/explorer/">{{ic:blocks}}Explorer</a>
-      <a href="/news/">{{ic:doc}}News</a>
-      <a href="{{org}}/developers/">{{ic:code}}Developer Center</a>
+      <a href="/explorer/#/miners">{{ic:pickaxe}}Top miners</a>
+      <a href="/q-id/">{{ic:at}}Q-ID names</a>
+      <a href="{{org}}/chrome/">{{ic:globe}}Chrome wallet</a>
+      <a href="{{org}}/developers/">{{ic:code}}Developers</a>
     </nav>
-    <div class="hero-cards hero-cards-find hero-cards-live">
-      {{search_card}}
-      {{pulse_card}}
-    </div>
   </div>
 </section>
 
 <section class="home-live" aria-label="The network now">
   <div class="wrap">
     {{net_strip}}
+    <div class="hero-cards hero-cards-find hero-cards-live">
+      {{search_card}}
+      {{pulse_card}}
+    </div>
   </div>
 </section>
 
@@ -68,10 +68,10 @@
     <div class="sec-head-row">
       <div class="section-head">
         <p class="eyebrow">{{ic:blocks}}Explorer</p>
-        <h2 class="t-h2" id="latest-h">Latest blocks and transactions</h2>
-        <p>Read live from the DNA that serves this site. Every row opens the explorer, where amounts, addresses and both signatures of every spend are public.</p>
+        <h2 class="t-h2" id="latest-h">Recent activity</h2>
+        <p>Open a block or transaction to inspect public addresses, amounts and signatures.</p>
       </div>
-      <a class="btn" href="/explorer/">All blocks{{ic:arrow}}</a>
+      <a class="btn" href="/explorer/#/blocks">All blocks{{ic:arrow}}</a>
     </div>
     <div class="grid cols-2 latest">
       <section class="glass latest-card" aria-labelledby="lb-h">
@@ -100,8 +100,8 @@
   <div class="wrap">
     <div class="section-head">
       <p class="eyebrow">{{ic:shield}}Why post-quantum</p>
-      <h2 class="t-h2" id="pq-h">Two signatures from two kinds of mathematics</h2>
-      <p>Most coins authorise a spend with an elliptic-curve signature. A large enough quantum computer running Shor's algorithm could compute such a private key from its public key. Nobody has built such a machine, and nobody can say when one will exist; coins are meant to be held for a long time. QUBIQOIN uses no elliptic curve to authorise a spend.</p>
+      <h2 class="t-h2" id="pq-h">Two signatures for every payment</h2>
+      <p>Each QBQ payment pairs a lattice-based signature with a hash-based signature. The network checks both before it accepts a spend.</p>
     </div>
     <div class="grid cols-2 sig-pair reveal">
       <article class="glass sig-card">
@@ -123,9 +123,9 @@
     </div>
     <div class="pq-foot">
       <div class="glass pad stack lift">
-        <h3 class="t-h3">Both, or the spend is refused</h3>
-        <p>One authorization is {{spec:auth_bytes}} bytes: the key bundle and both signatures over the same 32-byte message. Every DNA verifies both. If a weakness is found in one family, the other still stands. There is no single-signature mode and no fallback.</p>
-        <p>The cost is stated, not hidden: a block holds at most {{spec:max_auths_per_block}} of them, and signing takes about two seconds. Neither algorithm is proven secure forever; both are young next to the curves they replace.</p>
+        <h3 class="t-h3">What a node verifies</h3>
+        <p>Both signatures cover the same 32-byte message. The signatures and public keys take {{spec:auth_bytes}} bytes per authorization. Every full node (DNA) rejects a spend if either signature fails.</p>
+        <p>A block can hold up to {{spec:max_auths_per_block}} authorizations. Signing takes about two seconds on a desktop processor. Both algorithms are relatively new, and their long-term security remains an open question.</p>
         <p class="btn-row"><a class="btn" href="/post-quantum/">{{ic:shield}}Post-quantum security</a><a class="more" href="{{org}}/docs/post-quantum-security/">The exact rules in the documentation{{ic:arrow}}</a></p>
       </div>
       {{diagram:pq-dual}}
@@ -139,12 +139,12 @@
   <div class="wrap">
     <div class="section-head">
       <p class="eyebrow">{{ic:chip}}Mining</p>
-      <h2 class="t-h2" id="mine-h">Mine from the wallet, on a CPU or a GPU</h2>
-      <p>The desktop wallet starts the miner with one click and shows its hashrate, its shares and every payout stage. No pool is required: consensus keeps the accounts a pool would keep.</p>
+      <h2 class="t-h2" id="mine-h">Mine with your CPU or GPU</h2>
+      <p>Start the miner from the desktop wallet and follow your hashrate, shares and payouts. The network tracks mining credits directly, so joining a pool is optional. <a href="/explorer/#/miners">See the top miners</a>.</p>
     </div>
     <div class="mine-row">
       <figure class="shot">
-        <img width="1512" height="1010" src="/s/img/wallet-mining.png" loading="lazy" decoding="async" alt="The QCoin wallet's mining page: mining on the CPU, the hashrate, accepted shares and the reward stages. A development network build with test coins.">
+        <img width="1512" height="1010" src="/s/img/wallet-mining.png" loading="lazy" decoding="async" alt="The QBQ wallet's mining page: mining on the CPU, the hashrate, accepted shares and the reward stages. A development network build with test coins.">
         <figcaption class="t-caption">The wallet's mining page, on a development network with test coins.</figcaption>
       </figure>
       <div class="stack">
@@ -218,13 +218,13 @@
   <div class="band-bg" data-parallax aria-hidden="true"></div>
   <div class="wrap">
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}Windows 1.3.4 · <a href="/news/#release-134">Windows startup fix</a></p>
+      <p class="eyebrow">{{ic:wallet}}Wallets · <a href="/news/">Release notes</a></p>
       <h2 class="t-h2" id="wallet-h">QBQ payments on Windows and Android</h2>
       <p>Both wallets sign locally. Incoming QBQ appears as pending until confirmation, then moves into your balance. Open History to check each receipt. Windows offers <a href="{{org}}/wallet/#dna-modes">Full DNA or Light DNA</a> at first launch. The <a href="{{org}}/wallet/#android">Android wallet</a> lets you switch wallets and choose which address pays. Review the actual payment sources and amount before approving with a fingerprint or password.</p>
     </div>
     <div class="gallery">
       <figure class="shot shot-main">
-        <img width="1512" height="1010" src="/s/img/wallet-overview.png" loading="lazy" decoding="async" alt="The QCoin wallet's overview: the balance available to spend, recent activity and the verification state of its own DNA. A development network build with test coins.">
+        <img width="1512" height="1010" src="/s/img/wallet-overview.png" loading="lazy" decoding="async" alt="The QBQ wallet's overview: the balance available to spend, recent activity and the verification state of its own DNA. A development network build with test coins.">
         <figcaption class="t-caption">Overview: balance, recent activity and what its own DNA has verified.</figcaption>
       </figure>
       <figure class="shot">
@@ -234,26 +234,26 @@
     </div>
     <p class="t-caption">Screenshots of the wallet on a development network (devnet) with test coins without value.</p>
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}Android 1.3.3</p>
+      <p class="eyebrow">{{ic:wallet}}Android</p>
       <h3 class="t-h3">Your phone, your wallets</h3>
       <p>Explore the app on a phone with empty demonstration wallets. Choose any screen to enlarge it.</p>
       <a class="more" href="{{org}}/download/#android">Download the Android wallet{{ic:arrow}}</a>
     </div>
-    <div class="mobile-tour" aria-label="QCoin Android screenshots">
+    <div class="mobile-tour" aria-label="QBQ Android screenshots">
         <figure>
-          <a href="/s/img/android-wallets.png" aria-label="Open Android screenshot 1 · Switch wallets"><img loading="lazy" decoding="async" width="1080" height="2400" src="/s/img/android-wallets.png" alt="QCoin Android · Switch wallets"></a>
+          <a href="/s/img/android-wallets.png" aria-label="Open Android screenshot 1 · Switch wallets"><img loading="lazy" decoding="async" width="1080" height="2400" src="/s/img/android-wallets.png" alt="QBQ Android · Switch wallets"></a>
           <figcaption><strong>Switch wallets</strong><span>Create or restore a wallet and choose a name. Keep a separate backup for each one.</span></figcaption>
         </figure>
         <figure>
-          <a href="/s/img/android-addresses.png" aria-label="Open Android screenshot 2 · Organize addresses"><img loading="lazy" decoding="async" width="1080" height="2400" src="/s/img/android-addresses.png" alt="QCoin Android · Organize addresses"></a>
+          <a href="/s/img/android-addresses.png" aria-label="Open Android screenshot 2 · Organize addresses"><img loading="lazy" decoding="async" width="1080" height="2400" src="/s/img/android-addresses.png" alt="QBQ Android · Organize addresses"></a>
           <figcaption><strong>Organize addresses</strong><span>Label receiving addresses and see where funds are available. Tap one to show its QR code.</span></figcaption>
         </figure>
         <figure>
-          <a href="/s/img/android-source.png" aria-label="Open Android screenshot 3 · Choose how to pay"><img loading="lazy" decoding="async" width="1080" height="2400" src="/s/img/android-source.png" alt="QCoin Android · Choose how to pay"></a>
+          <a href="/s/img/android-source.png" aria-label="Open Android screenshot 3 · Choose how to pay"><img loading="lazy" decoding="async" width="1080" height="2400" src="/s/img/android-source.png" alt="QBQ Android · Choose how to pay"></a>
           <figcaption><strong>Choose how to pay</strong><span>Use Auto or select one address to cover the payment and fee. Check the inputs before approval.</span></figcaption>
         </figure>
         <figure>
-          <a href="/s/img/android-network.png" aria-label="Open Android screenshot 4 · Follow the network"><img loading="lazy" decoding="async" width="1080" height="2400" src="/s/img/android-network.png" alt="QCoin Android · Follow the network"></a>
+          <a href="/s/img/android-network.png" aria-label="Open Android screenshot 4 · Follow the network"><img loading="lazy" decoding="async" width="1080" height="2400" src="/s/img/android-network.png" alt="QBQ Android · Follow the network"></a>
           <figcaption><strong>Follow the network</strong><span>Explore the live DNA globe and the countries observed by the reporting node.</span></figcaption>
         </figure>
     </div>

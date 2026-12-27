@@ -118,7 +118,7 @@ GROUPS = [
          "DNA is what QUBIQOIN Network calls a node. A Full DNA verifies every block, a Light DNA verifies headers and proofs, and a "
          "Seed DNA helps new DNA find peers. See <a href=\"{{org}}/docs/dna/\">DNA types</a>."),
         ("Which systems are supported?",
-         "QCoin has a Windows desktop wallet, an Android light wallet and a Chrome extension. Linux packages provide the DNA "
+         "QBQ has a Windows desktop wallet, an Android light wallet and a Chrome extension. Linux packages provide the DNA "
          "and the miner. Hive OS has a separate miner package. There is no macOS, iOS or Linux desktop wallet download."),
     ]),
     ("trust", "Trust and safety", [

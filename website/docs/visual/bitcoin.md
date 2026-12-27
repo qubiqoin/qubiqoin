@@ -29,9 +29,9 @@ Check the time beside the balance. If a request fails, **Last known balance** sh
 
 ## Review and sign
 
-Under **Send Bitcoin**, enter a Bitcoin mainnet destination, the amount in BTC and a whole fee rate from 1 to 100 satoshis per virtual byte. Use at most eight decimal places. The smallest payment is 600 satoshis. The wallet selects at most eight confirmed outputs. Many small deposits may add up to more than the amount available in one payment.
+Under **Send Bitcoin**, enter a Bitcoin mainnet destination and an amount in BTC with up to eight decimal places. The minimum payment is 0.00000600 BTC. The separate **Fee rate** field accepts a whole number from 1 to 100 sat/vB. This rate applies to transaction size. The wallet selects at most eight confirmed outputs. Many small deposits may add up to more than the amount available in one payment.
 
-Choose **Review payment**. Compare the complete address, amount, actual network fee, change and total with what you intend to pay. For example, a recipient payment of 100,000 satoshis with a fee of 300 costs 100,300 satoshis in all. Very small change can be included in the fee. The wallet refuses fees above either 100,000 satoshis or a quarter of the payment.
+Choose **Review payment**. Compare the complete address, amount, actual network fee, change and total with what you intend to pay. For example, a payment of 0.00100000 BTC with a fee of 0.00000300 BTC costs 0.00100300 BTC in all. Very small change can be included in the fee. The wallet refuses fees above either 0.00100000 BTC or a quarter of the payment.
 
 Cancel to discard the review. To proceed, confirm with the desktop wallet password within two minutes. Signing happens on your computer. Save the transaction ID. A successful broadcast still needs confirmations. **If the result is uncertain, check the transaction ID before retrying.** Sending again could pay twice.
 
@@ -72,12 +72,12 @@ The desktop checks local Core about every 10 seconds while its Bitcoin balance i
 
 ## Review an unsigned payment
 
-1. Under **Send Bitcoin**, enter the recipient and the BTC amount. Use a decimal point and at most eight fractional digits. Enter `0.001` for 100,000 satoshis.
+1. Under **Send Bitcoin**, enter the recipient and the BTC amount. Use a decimal point and at most eight fractional digits. Enter `0.001` for 0.00100000 BTC.
 2. Choose **Prepare PSBT**. A PSBT is a partially signed Bitcoin transaction. This step produces an unsigned payment for your review. It does not broadcast anything.
 3. Use **Copy PSBT** and inspect the transaction independently in Core. Check every input, the destination, the amount, any change address and the total fee. An unsigned PSBT can disclose account details. Keep it private.
 4. Sign and broadcast in Core only after the review. Record the transaction ID. If the result is unclear, check Core's transaction history before preparing another payment.
 
-For a payment of **100,000 satoshis** with an illustrative fee of **300 satoshis**, the recipient gets 100,000 and your balance falls by 100,300, or 0.00100300 BTC. The wallet requests 2 satoshis per virtual byte. The actual fee depends on transaction size. A PSBT with a fee above either 25% of the payment or 100,000 satoshis is refused.
+For a payment of **0.00100000 BTC** with an illustrative fee of **0.00000300 BTC**, your balance falls by 0.00100300 BTC. The wallet requests 2 sat/vB. The actual fee depends on transaction size. A PSBT with a fee above either 25% of the payment or 0.00100000 BTC is refused.
 
 ## If the connection fails
 

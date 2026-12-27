@@ -13,7 +13,7 @@ import pages as P
 
 ORG_ID = P.SITES["com"]["url"] + "/#org"
 WALLET_ID = P.SITES["org"]["url"] + "/#wallet"
-OG_ALT = "QCoin (QBQ). Open to the world. Yours to move."
+OG_ALT = "QBQ. Open to the world. Yours to move."
 
 
 def esc(s):
@@ -26,12 +26,12 @@ def url(page):
 
 def organization():
     com = P.SITES["com"]["url"]
-    return {"@type": "Organization", "@id": ORG_ID, "name": "QUBIQOIN", "alternateName": ["QCoin", "QBQ", "QUBIQOIN Network"],
+    return {"@type": "Organization", "@id": ORG_ID, "name": "QUBIQOIN", "alternateName": ["QBQ", "QUBIQOIN Network"],
             "url": com + "/", "founder": {"@type": "Person", "name": P.FOUNDER},
             "logo": {"@type": "ImageObject", "url": com + "/assets/icons/icon-512.png", "width": 512, "height": 512},
             "sameAs": [P.SITES["org"]["url"] + "/", P.REPO],
             "knowsAbout": ["post-quantum cryptography", "ML-DSA", "SLH-DSA", "proof of work", "CPU and GPU mining", "UTXO"],
-            "description": "QCoin (QBQ) is a mineable, transparent, post-quantum cryptocurrency with its own network, "
+            "description": "QBQ is a mineable, transparent, post-quantum cryptocurrency with its own network, "
                            "the QUBIQOIN Network. It is derived from Genoryn Krypton."}
 
 
@@ -46,7 +46,7 @@ def websites(site):
         if key == "com":
             w["alternateName"] = ["QUBIQOIN", "Qubit Coin", "QBQ"]
         else:
-            w["alternateName"] = ["QUBIQOIN Wallet", "QCoin"]
+            w["alternateName"] = ["QUBIQOIN Wallet", "QBQ"]
         out.append(w)
     return out
 
@@ -55,7 +55,7 @@ def wallet_app(release):
     """The wallet as SoftwareApplication. Before a release manifest exists it carries no
     version and no download URL, and says that nothing has been published."""
     org = P.SITES["org"]["url"]
-    app = {"@type": "SoftwareApplication", "@id": WALLET_ID, "name": "QCoin Wallet",
+    app = {"@type": "SoftwareApplication", "@id": WALLET_ID, "name": "QBQ Wallet",
            "applicationCategory": "FinanceApplication", "applicationSubCategory": "Cryptocurrency wallet and miner",
            "operatingSystem": "Windows", "url": org + "/wallet/",
            "license": "https://spdx.org/licenses/MIT.html", "isAccessibleForFree": True,
@@ -126,7 +126,7 @@ def head(page, ctx):
         f'<link rel="canonical" href="{esc(u)}">',
         '<meta name="robots" content="' + ("index, follow, max-image-preview:large, max-snippet:-1" if index else "noindex, follow") + '">',
         f'<meta name="author" content="{esc(P.FOUNDER)}">',
-        '<meta name="application-name" content="QCoin">',
+        '<meta name="application-name" content="QBQ">',
         f'<meta name="theme-color" content="{esc(ctx["theme_color"])}">',
         '<link rel="manifest" href="/site.webmanifest">',
         '<link rel="icon" href="/favicon.ico" sizes="any">',
@@ -187,7 +187,7 @@ def security_txt(site, today):
 def manifest(site, colors):
     s = P.SITES[site]
     return json.dumps({
-        "name": s["name"], "short_name": "QCoin", "description": s["tagline"], "lang": "en",
+        "name": s["name"], "short_name": "QBQ", "description": s["tagline"], "lang": "en",
         "start_url": "/", "scope": "/", "display": "minimal-ui",
         "background_color": colors["background"], "theme_color": colors["theme"],
         "icons": [{"src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
@@ -209,7 +209,7 @@ def llms(site, launched, release):
     lines = [
         f"# {s['name']}",
         "",
-        "> QCoin (ticker QBQ) is a mineable, transparent, post-quantum cryptocurrency with its own network, the "
+        "> QBQ is a mineable, transparent, post-quantum cryptocurrency with its own network, the "
         "QUBIQOIN Network. Every spend must carry two signatures, ML-DSA-87 (FIPS 204) and SLH-DSA-SHAKE-256s "
         "(FIPS 205), both enforced by consensus, with no single-signature fallback.",
         "",

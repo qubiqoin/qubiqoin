@@ -11,7 +11,15 @@ QUBIQOIN keeps one public ledger of unspent outputs. Anyone can read all of it, 
 - Every Q-ID name: its owner commitment, the address it resolves to and its expiry height.
 - Every DATA output: up to {{spec:data_bytes}} bytes that the sender chose to publish.
 
-A block explorer needs no permission and no special key to show any of this.
+Open [QBQ Explorer]({{com}}/explorer/) and enter a block height, hash, transaction ID, address or Q-ID name. Press **/** to focus the search box. The explorer reads public records. Never enter a recovery phrase or private key.
+
+## Read the miner rankings
+
+The overview shows the five payout addresses that found the most blocks among the latest 100. Open [Top miners]({{com}}/explorer/#/miners) to see all addresses in the last 25, 100 or 200 blocks. A young chain may have fewer blocks. The count excludes genesis.
+
+**Block share** divides the number of blocks each address found by the number in the selected window. For example, 3 of 25 blocks gives 12%. When counts tie, the address with the newest block appears first. **Last seen** links to that block. Choose an address to inspect its mining account.
+
+One operator may use several addresses, and several miners may share an address. A block can also record work from miners other than the one that found its header. To understand payouts, follow [a mining credit from share to maturity]({{doc:visual-mining}}).
 
 ## What that buys
 
