@@ -204,7 +204,7 @@
         <div class="mx-strip">
           <div class="row left"><img src="qubiqoin-mark-on-dark.svg" alt="" width="23" height="23"><span class="btc">₿</span>
             <b>QBQ / BTC</b></div>
-          <div><strong id="marketPrice">—</strong><small id="marketPriceBtc" hidden></small><small id="marketConfidence">Verified price</small></div>
+          <div><strong id="marketPrice">—</strong><small id="marketConfidence">No verified price</small></div>
         </div>
         <p class="mx-fx" id="marketFx" hidden></p>
         <p class="mx-boundary">Public requests only. No settlement, payment or deposit.</p>
@@ -231,7 +231,7 @@
               </div>
               <div id="marketRequests"></div>
               <div id="marketOrders"></div>
-              <p class="mx-note" id="marketPresence">Online means the relay received a recent signed check-in. Clear Online only to see unknown and offline makers. Quick Swap always skips offline makers.</p>
+              <p class="mx-note" id="marketPresence">Quick Swap and new matches require a recent signed check-in. Clear Online only to view offline and unknown makers.</p>
             </div>
             <form id="marketPublish" class="mx-box" hidden autocomplete="off">
               <h2>Trade request</h2>
@@ -295,7 +295,7 @@
               <div id="quickSizing" class="mx-sizing" hidden></div>
               <div class="mx-totals">
                 <div><span>Funded orders</span><b id="quickFunded">—</b></div>
-                <div><span>Open requests</span><b id="quickAvailable">—</b></div>
+                <div><span>Online requests</span><b id="quickAvailable">—</b></div>
               </div>
               <div id="quickSummary" aria-live="polite"></div>
               <div id="quickResults"></div>

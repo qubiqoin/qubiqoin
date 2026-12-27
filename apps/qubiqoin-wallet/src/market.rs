@@ -3,6 +3,7 @@
 //! These actions cannot prepare, authorize, or broadcast either chain's coins.
 mod capacity;
 mod resume;
+mod snapshot;
 
 use crate::app::App;
 use anyhow::{Context, Result, bail, ensure};
@@ -53,7 +54,7 @@ struct Sharing {
 pub(crate) struct MarketSession {
     generation: u64,
     review: Option<Review>,
-    approved: Option<[u8; 32]>,
+    approved: Option<(Ticket, Signed)>,
     btc_checked: Option<(Instant, u64)>,
     resume_done: bool,
     last_lookup: Option<Instant>,
@@ -62,6 +63,10 @@ pub(crate) struct MarketSession {
 }
 
 impl MarketSession {
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
+    }
+
     pub(crate) fn invalidate_btc(&mut self) {
         self.btc_checked = None;
     }
@@ -124,10 +129,13 @@ fn current<'a>(
     Ok(state)
 }
 
-// The public event ID covers the terms and key. Bind retries to the exact
-// signature bytes as well, and only in the session that approved them.
-fn fingerprint(event: &Signed) -> Result<[u8; 32]> {
-    Ok(qubiqoin_crypto::hash::blake3(&serde_json::to_vec(event)?))
+// The webview can retry only the exact approved action. Keep the signed
+// wire message native until the publication-time capacity check succeeds.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ticket {
+    token: String,
+    action: Action,
 }
 
 #[derive(Deserialize)]
@@ -277,18 +285,19 @@ fn submit_approved(
     app: &App,
     id: &str,
     generation: u64,
-    event: &Signed,
+    ticket: &Ticket,
     submit: impl FnOnce(&Signed) -> Result<Value>,
 ) -> Result<Value> {
-    let approved = fingerprint(event)?;
-    event.action.fresh(now()).map_err(anyhow::Error::msg)?;
-    ensure!(
-        current(app, id, Some(generation))?.approved == Some(approved),
-        CHANGED
-    );
+    let event = {
+        let state = current(app, id, Some(generation))?;
+        let (approved, event) = state.approved.as_ref().context(CHANGED)?;
+        ensure!(ticket == approved, CHANGED);
+        event.action.fresh(now()).map_err(anyhow::Error::msg)?;
+        event.clone()
+    };
     // A missing receipt may be retried with the same signed event. The relay
     // deduplicates its ID. No response can restore a revoked authorization.
-    let reply = submit(event)?;
+    let reply = submit(&event)?;
     if event.action.kind == "publish" {
         let maker = event.owner().map_err(anyhow::Error::msg)?;
         let mut state = current(app, id, Some(generation))?;
@@ -412,18 +421,11 @@ pub(crate) fn btc_generation(app: &App, id: &str) -> Result<u64> {
 pub(crate) use capacity::record_btc;
 
 fn feed() -> Result<Value> {
+    #[cfg(not(test))]
     let data = remote("", None, 2_000_000)?;
-    ensure!(
-        data["version"] == 1
-            && data["network"] == "mainnet"
-            && data["pair"] == "QBQ/BTC"
-            && data["settlement"] == false
-            && data["time"]
-                .as_u64()
-                .is_some_and(|t| t.abs_diff(now()) <= market::SKEW)
-            && data["requests"].as_array().is_some_and(|r| r.len() <= 1024),
-        OFFLINE
-    );
+    #[cfg(test)]
+    let data = tests::TEST_BOARD.take().context(OFFLINE)?;
+    ensure!(snapshot::valid(&data, now()), OFFLINE);
     Ok(data)
 }
 
@@ -521,24 +523,38 @@ fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
         let r = session()?.review.take().context(CHANGED)?;
         ensure!(input["token"] == r.token && r.valid(), CHANGED);
         r.action.fresh(now()).map_err(anyhow::Error::msg)?;
+        // Both the native signer and the native publisher enforce the cap.
+        // Check before opening the key file, then recheck generation and
+        // deadlines after any slow work and before signing.
+        let _bitcoin = capacity::before_sign(app, &id, generation, &r)?;
+        ensure!(r.valid(), CHANGED);
         let words = reopen(app, &id, password)?;
         ensure!(market::identity(&words) == r.identity && r.valid(), CHANGED);
         drop(session()?);
+        ensure!(
+            !app.signing.is_active() && app.locks_in() != Some(0),
+            CHANGED
+        );
+        r.action.fresh(now()).map_err(anyhow::Error::msg)?;
         let event = market::sign(&words, r.action.clone()).map_err(anyhow::Error::msg)?;
         drop(words);
         ensure!(event.verify().ok().as_ref() == Some(&r.identity), CHANGED);
-        let approved = fingerprint(&event)?;
+        let ticket = Ticket {
+            token: hex::encode(rand::random::<[u8; 32]>()),
+            action: event.action.clone(),
+        };
         let mut state = session()?;
         ensure!(r.valid(), CHANGED);
         event.action.fresh(now()).map_err(anyhow::Error::msg)?;
-        state.approved = Some(approved);
         let enabled = event.action.kind == "publish" || state.sharing_enabled();
+        let event_id = event.id();
+        state.approved = Some((ticket.clone(), event));
         drop(state);
-        return Ok(json!({"event":event,"id":event.id(),"enabled":enabled}));
+        return Ok(json!({"event":ticket,"id":event_id,"enabled":enabled}));
     }
     if op == "post" {
-        let event: Signed = serde_json::from_value(input["event"].take()).context(CHANGED)?;
-        return submit_approved(app, &id, generation, &event, |e| {
+        let ticket: Ticket = serde_json::from_value(input["event"].take()).context(CHANGED)?;
+        return submit_approved(app, &id, generation, &ticket, |e| {
             capacity::send_checked(app, &id, generation, e)
         });
     }
@@ -556,6 +572,19 @@ pub async fn route(
 mod tests {
     use super::*;
     use crate::{app::tests::options, proc::testing::FakeLauncher};
+
+    // No test contacts the real market. Every fixture passes the production
+    // snapshot validator and is consumed by a single call in this thread.
+    thread_local! {
+        pub(super) static TEST_BOARD: std::cell::Cell<Option<Value>> = const { std::cell::Cell::new(None) };
+    }
+
+    pub(super) fn board(rows: Value) {
+        TEST_BOARD.set(Some(json!({
+            "version":1,"time":now(),"network":"mainnet","pair":"QBQ/BTC","settlement":false,
+            "price":null,"trades":[],"orders":[],"requests":rows,"activity":rows
+        })));
+    }
 
     #[test]
     fn market_approval_cannot_follow_a_reopened_or_reactivated_wallet() {
@@ -580,17 +609,19 @@ mod tests {
         let first = current(&app, &id, None).unwrap().generation;
         let review = || {
             let t = now();
-            let terms = json!({"kind":"publish","id":"","side":"sell","qbq_qubits":100_000_000,
+            let terms = json!({"kind":"publish","id":"","side":"buy","qbq_qubits":100_000_000,
                 "btc_sats":2000,"created":t,"expires":t+3600,"nonce":""});
             handle(&app, "review", json!({"wallet":id,"action":terms})).unwrap()["token"].clone()
         };
-        let sign = |token: Value| {
+        let sign_with = |token: Value, rows: Value| {
+            board(rows);
             handle(
                 &app,
                 "sign",
                 json!({"wallet":id,"token":token,"confirmed":true,"password":PW}),
             )
         };
+        let sign = |token| sign_with(token, json!([]));
         let token = review();
         // A stale UI snapshot cannot substitute for the live wallet.
         let wallet = app.session.lock().take();
@@ -622,12 +653,35 @@ mod tests {
             .is_err()
         );
         disabled();
+        // An unauthorised budget must not yield a signature, even if the UI
+        // provided a valid password and accepted the draft.
+        assert!(sign(review()).is_err());
+        record_btc(&app, &id, epoch, Some(1999)).unwrap();
+        assert!(sign(review()).is_err());
+        record_btc(&app, &id, epoch, Some(4999)).unwrap();
+        let other = json!([{"id":"a".repeat(64), "maker":id_for(&app,&id).unwrap(),"taker":null,
+            "state":"open","side":"buy","btc_sats":3000,"qbq_qubits":100_000_000,
+            "created":now()-20,"updated":now()-19,"expires":now()+3600}]);
+        assert!(sign_with(review(), other.clone()).is_err());
+        assert!(current(&app, &id, Some(epoch)).unwrap().approved.is_none());
+        record_btc(&app, &id, epoch, Some(5000)).unwrap();
         let token = review();
-        let reply = sign(token.clone()).unwrap();
+        let reply = sign_with(token.clone(), other).unwrap();
         assert_eq!(reply["enabled"], true);
         disabled();
         assert!(sign(token).is_err());
-        let event: Signed = serde_json::from_value(reply["event"].clone()).unwrap();
+        let ticket: Ticket = serde_json::from_value(reply["event"].clone()).unwrap();
+        assert!(serde_json::from_value::<Signed>(reply["event"].clone()).is_err());
+        let event = current(&app, &id, Some(epoch))
+            .unwrap()
+            .approved
+            .as_ref()
+            .unwrap()
+            .1
+            .clone();
+        assert!(serde_json::from_value::<Ticket>(json!(&event)).is_err());
+        assert_eq!(ticket.action, event.action);
+        assert_eq!(reply["id"], event.id());
         let mut p = Proof {
             publish: event.clone(),
             matching: None,
@@ -643,9 +697,9 @@ mod tests {
         assert!(inspect(&event.id(), &p, now()).is_err());
         let reject = |_: &Signed| -> Result<Value> { panic!("unapproved submission") };
         // Use only local callbacks. No request can reach a real relay.
-        assert!(submit_approved(&app, &id, epoch, &event, |_| bail!(OFFLINE)).is_err());
+        assert!(submit_approved(&app, &id, epoch, &ticket, |_| bail!(OFFLINE)).is_err());
         disabled();
-        assert!(submit_approved(&app, &id, epoch, &event, |_| Ok(Value::Null)).is_ok());
+        assert!(submit_approved(&app, &id, epoch, &ticket, |_| Ok(Value::Null)).is_ok());
         let maker = event.owner().unwrap();
         // A single stale receipt does not revoke sharing. A native tick can
         // renew without the UI, even if the first WebView check-in failed.
@@ -694,9 +748,11 @@ mod tests {
         assert!(handle(&app, "presence", json!({"wallet":id,"stop":true})).is_err());
         current(&app, &id, Some(epoch)).unwrap().stop_sharing();
         disabled();
-        let mut changed = event.clone();
-        changed.slh.clear();
-        assert_eq!(event.id(), changed.id());
+        let mut changed = ticket.clone();
+        changed.action.btc_sats += 1;
+        assert!(submit_approved(&app, &id, epoch, &changed, reject).is_err());
+        let mut changed = ticket.clone();
+        changed.token.clear();
         assert!(submit_approved(&app, &id, epoch, &changed, reject).is_err());
 
         current(&app, &id, Some(epoch))
@@ -713,7 +769,7 @@ mod tests {
             heartbeat(&app, &id, next, no_pulse).unwrap()["enabled"],
             false
         );
-        assert!(submit_approved(&app, &id, epoch, &event, reject).is_err());
-        assert!(submit_approved(&app, &id, next, &event, reject).is_err());
+        assert!(submit_approved(&app, &id, epoch, &ticket, reject).is_err());
+        assert!(submit_approved(&app, &id, next, &ticket, reject).is_err());
     }
 }

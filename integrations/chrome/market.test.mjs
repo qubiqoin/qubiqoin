@@ -23,6 +23,36 @@ test("public requests never become orders, trades or a price", () => {
   }
 });
 
+test("Mainnet v1 rejects settlement claims even when the amounts and price look valid", () => {
+  const fx = {version:1, pair:"BTC/USD", at, cents:5000000, sources:["kraken","gemini"]};
+  assert.deepEqual(marketSnapshot({...feed, fx}).fx, fx);
+  for (const wrong of [
+    {settlement:true}, {settlement:0}, {settlement:undefined},
+    {price:{satsPerQbq:1250,confidence:85}}, {price:0}, {price:undefined},
+    {orders:[row]}, {orders:null}, {orders:undefined},
+    {trades:[{...row,taker,at}]}, {trades:{}}, {trades:undefined}
+  ]) assert.throws(() => marketSnapshot({...feed, fx, ...wrong}), /Invalid market response/);
+});
+
+test("only unexpired active requests appear in both the book and activity", () => {
+  const matched = {...row, id:"2".repeat(64), state:"matched", taker};
+  const cancelled = {...row, id:"3".repeat(64), state:"cancelled"};
+  const expired = {...row, id:"4".repeat(64), state:"expired", created:at-600, expires:at};
+  const activity = [row, matched, cancelled, expired];
+  const requests = [matched, row];
+  const result = marketSnapshot({...feed, requests, activity});
+  assert.equal(result.all.size, 4);
+  assert.equal(result.all.get(matched.id).taker, taker);
+  assert.equal(marketSnapshot({...feed, requests:[], activity:[expired,cancelled]}).all.size, 2);
+  for (const bad of [
+    {requests:[row]}, {requests:[row,row]}, {activity:[row]}, {activity:[...activity,row]},
+    {requests:[...requests,cancelled]}, {requests:[...requests,expired]},
+    {requests:[{...row,maker_online_until:at+30},matched]},
+    {activity:[...activity,{...row,id:"5".repeat(64),state:"expired"}]},
+    {time:row.expires}, {time:at-91}
+  ]) assert.throws(() => marketSnapshot({...feed, requests, activity, ...bad}), /Invalid market response/);
+});
+
 test("exact integer amounts and canonical public links", () => {
   assert.equal(parseUnits("0.001", 100000), 100000);
   assert.equal(parseUnits("0.00002000", 2000), 2000);

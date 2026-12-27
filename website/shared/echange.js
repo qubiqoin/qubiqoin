@@ -1,7 +1,7 @@
 // Resolve fragment IDs from the public feed. Only the explicit signature
 // link visits a per-request URL. The site has no wallet or signing access.
 import { config, get, html, setHTML, isHash, fmtInt, fmtQBQ, fmtBTC, shortHash, utc } from "./api.js";
-import { readFx, dollarEstimate, rawAmount, targetAmount, unsignedDraft, requestedTotal, usdSats, usdMax } from "./market-quote.js";
+import { requestOnlyFeed, readFx, dollarEstimate, rawAmount, targetAmount, unsignedDraft, requestedTotal, usdSats, usdMax } from "./market-quote.js";
 import { createMarketChart } from "./exchange-chart.js";
 
 import { bitcoinRate, percentOf, splitLots, availability, usdToBitcoin, bitcoinToUsd } from "./order-tools.js";
@@ -27,11 +27,8 @@ const units = (value, minimum) => Number.isSafeInteger(value) && value >= minimu
 const capital = s => s[0].toUpperCase() + s.slice(1);
 
 function parseFeed(data) {
-  if (data?.version !== 1 || data.network !== "mainnet" || data.pair !== "QBQ/BTC" ||
-      data.settlement !== false || !validTime(data.time)) throw Error("feed");
+  if (!requestOnlyFeed(data) || !validTime(data.time)) throw Error("feed");
   const price = data.price;
-  if (price !== null && (!Number.isFinite(price?.satsPerQbq) || price.satsPerQbq <= 0 || price.satsPerQbq > 2.1e23 ||
-      !Number.isFinite(price.confidence) || price.confidence < 0 || price.confidence > 100)) throw Error("price");
 
   function read(rows, kind) {
     if (!Array.isArray(rows) || rows.length > 1024) throw Error("list");
@@ -76,7 +73,7 @@ const quote = r => bitcoinRate(r.sats,r.amount);
 const presence = r => availability(r,snapshot?.time);
 const online = $("online-only");
 const visibleMaker = r => !online.checked || presence(r)==="Online";
-const selectable = r => online.checked ? presence(r)==="Online" : presence(r)!=="Offline";
+const selectable = r => presence(r)==="Online";
 online.addEventListener("change",()=>{
   pages.requests=0;
   sizeBasis=null;
@@ -409,9 +406,8 @@ function previewSwap(useMaximum = false) {
 
   const remainder = target ? target - subtotal(chosen, currency) : 0n;
   const summary = !fresh ? "A fresh market feed is needed for this preview."
-    : !requests.length && online.checked ? "No online " + side + " requests. Clear Online only in the order book to include makers with unknown availability."
+    : !requests.length ? "No online " + side + " requests. A fresh maker check-in is required."
     : !target ? "Enter an amount to compare open " + side + " requests."
-    : !requests.length ? "No open " + side + " requests. " + asCoins(target, currency) + " remaining."
     : !chosen.length ? "No whole request fits. " + asCoins(target, currency) + " remaining."
     : remainder ? "Partial amount · " + asCoins(remainder, currency) + " remaining."
     : "Exact amount · Check each request in your wallet.";
@@ -517,7 +513,7 @@ function renderRequests(rows) {
       <div class="qx-level-info">
         <small>${fx() ? quote(r)+" BTC" : "BTC / QBQ"}</small>
         <small class="maker-status" data-status="${presence(r)}" title="Maker availability">${presence(r)}</small>
-        <em title="${utc(r.expires)}">${presence(r)==="Offline"?"Details":side === "buy" ? "Sell" : "Buy"} · ${countdown(r.expires).split(" ")[0]}</em>
+        <em title="${utc(r.expires)}">${!selectable(r)?"Details":side === "buy" ? "Sell" : "Buy"} · ${countdown(r.expires).split(" ")[0]}</em>
       </div>
       <span class="sr-only">${capital(side)} request ${shortHash(r.id)}</span>
     </a>`);
@@ -697,7 +693,7 @@ function render() {
   for (const side of ["buy","sell"]) {
     const r = ranked.find(order => order.side === side);
     set("m-"+side, !r ? "—" : spot ? estimate(r.sats,r.amount) : quote(r));
-    set("m-"+side+"-rate", !r ? online.checked ? "No online requests" : "No eligible requests" : (spot ? quote(r) + " " : "") + "BTC / QBQ");
+    set("m-"+side+"-rate", !r ? "No online requests" : (spot ? quote(r) + " " : "") + "BTC / QBQ");
   }
   updateDraft();
   set("market-time", "Updated " + utc(snapshot.time).slice(11));

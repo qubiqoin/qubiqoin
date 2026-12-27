@@ -42,7 +42,7 @@
         <div class="qx-book-meta"><span>Signed · Unfunded</span>
           <label class="availability-filter"><input id="online-only" type="checkbox" checked autocomplete="off" aria-describedby="availability-note"> Online only</label>
         </div>
-        <p id="availability-note">Online makers checked in within 90 seconds. This filter also applies to best prices and Quick Swap.</p>
+        <p id="availability-note">Best prices and Quick Swap require a check-in within 90 seconds. Clear this filter to view all requests.</p>
         <input type="search" id="request-search" placeholder="Find a request by ID" aria-label="Filter signed requests by ID" autocomplete="off" spellcheck="false" maxlength="64">
         <div class="market-list" id="requests">Checking signed requests…</div>
       </section>
@@ -237,10 +237,10 @@
     <p><b>Home page.</b> On the <a href="/#prices">market chart</a>, compare the lowest ask and highest bid per QBQ at the last observation of each UTC day. If a conversion is missing, the whole period uses BTC per QBQ. Days without observations remain blank.</p>
     <p><b>Chart.</b> Depth shows the cumulative QBQ requested at each quoted rate. <b>7D</b> and <b>30D</b> show the best open bid and ask at the last observation on each UTC day. The USD view uses only rates recorded with each sample. Gaps mean data was unavailable. The bar shows each side’s share of current QBQ requests. Candle intervals appear only when the feed has fills.</p>
     <div class="grid cols-2">
-      <p><b>Verified price.</b> The board displays the feed’s estimate only when one is available. A missing price is unknown. A request, a match or a refund cannot establish a trade price. <a href="{{org}}/docs/wallets/echange-price/">Read the pricing rules</a>.</p>
+      <p><b>Verified price.</b> The Mainnet board currently accepts requests only. It has no verified trade price. A request, a match or a refund cannot establish a trade price. <a href="{{org}}/docs/wallets/echange-price/">Read the pricing rules</a>.</p>
       <p><b>Dollar estimates.</b> The public relay uses two or three prices from Bitstamp, Gemini and Kraken. The contributing prices must agree within 2% and be less than two minutes old. Refreshing the quote never changes the BTC total in your draft. If a quote expires, amounts remain available in QBQ and BTC.</p>
       <p><b>Use best ask or bid.</b> This copies an unfunded request’s rate once. With only a BTC or USD total, this fills in the QBQ quantity. Leave both inputs empty to copy both totals. The calculator rounds the BTC total down when buying and up when selling, to eight decimal places. You can change the totals before copying. Your draft stays in the browser until you copy it.</p>
-      <p><b>Availability.</b> Online only starts checked. It shows makers whose wallets sent a signed check-in within 90 seconds. Clear it to include unknown availability and expired signals. Best prices and Quick Swap always skip offline makers. A check-in cannot confirm funds or a reply.</p>
+      <p><b>Availability.</b> Online only starts checked. It shows makers whose wallets sent a signed check-in within 90 seconds. Clear it to include unknown availability and expired signals. Only online makers qualify for new matches, best prices and Quick Swap. A check-in cannot confirm funds or a reply.</p>
       <p><b>Budget.</b> Enter a local BTC budget to buy QBQ or a QBQ budget to sell. Drag the slider or choose a percentage. Max uses the full budget. Quick Swap percentages use the largest combination of up to three requests. This page cannot read your wallet.</p>
       <p><b>USD entry.</b> Enter a total in dollars and cents to convert once at the displayed rate. The BTC amount rounds down to eight decimal places and stays fixed on refresh. If the quote expires, choose Use latest rate or switch to BTC and check the exact total. Only QBQ and BTC amounts go into the wallet draft.</p>
       <p><b>Expiry.</b> The 24-hour default can be changed to any available preset through 30 days. The draft shows an estimated UTC deadline. The wallet sets the exact expiry at review. Matching cannot extend it. To change a signed request, cancel it and publish a new one.</p>

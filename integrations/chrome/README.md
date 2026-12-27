@@ -53,7 +53,9 @@ The [visual guide](https://qubiqoin.org/docs/visual-guides/chrome/) covers each 
 
 **Exchanger** opens the public QBQ/BTC market. The expand button opens a wider view. **Buy QBQ** shows sellers and **Sell QBQ** shows buyers. A request expresses interest without proving funds. It cannot set a verified price, reserve coins, start a swap or settle a trade. Never send coins directly based on a request.
 
-**Online only** is checked by default. The order book and Quick Swap include only makers with a current signed check-in reported by the relay. Clear the checkbox above the book to show all open requests, including makers with unknown status. Quick Swap and matching always exclude explicitly offline makers. Chrome does not send check-ins, so Chrome requests can have unknown status.
+Chrome rejects a Mainnet v1 feed that reports settlement, funded orders, settled trades or a verified QBQ price. The open and matched requests must agree with the active entries in the same feed’s history. If the check fails, market actions pause until a fresh, consistent response arrives. This check cannot detect requests omitted from both lists.
+
+**Online only** is checked by default. Clear the checkbox above the book to view requests from offline makers or makers with unknown status. Quick Swap and new matches always require a current signed maker check-in reported by the relay. Chrome does not send check-ins. To receive matches on a Chrome publication, the same market ID must check in through QBQ desktop. Cancellation and retrieval of an existing match receipt remain available without a new check-in.
 
 **Chrome can publish sell requests and match buy requests.** To spend BTC, use QBQ desktop. Chrome can compare BTC and USD prices and draft a purchase, but it has no Bitcoin balance to verify.
 

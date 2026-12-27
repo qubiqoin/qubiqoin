@@ -15,19 +15,6 @@ const size = 8;
 const titles = { publish:"Publish request", match:"Match request", cancel:"Cancel request" };
 const bitcoinPrice = row => bitcoinRate(row.btc_sats, row.qbq_qubits) + " BTC/QBQ";
 
-// The feed's verified price is a floating-point reference, separate from
-// every signed order. Never use it as an input to a draft.
-function verifiedPrice(price, fx) {
-  if (!price) return ["—", ""];
-  const btc = price.satsPerQbq / 1e8;
-  const bitcoin = (btc < 1e-12 ? "<0.000000000001" : btc.toLocaleString("en-US",
-    {minimumFractionDigits:8,maximumFractionDigits:12})) + " BTC/QBQ";
-  if (!fx) return [bitcoin, ""];
-  const dollars = btc * fx.cents / 100;
-  return [(dollars < 1e-8 ? "<$0.00000001" : "≈ " + dollars.toLocaleString("en-US",
-    {style:"currency", currency:"USD", maximumFractionDigits:8})) + "/QBQ", bitcoin];
-}
-
 export function exchange({ $, el, api, announce, local, go }) {
   const storage = chrome.storage.local;
   const duration = $("marketDuration");
@@ -52,8 +39,8 @@ export function exchange({ $, el, api, announce, local, go }) {
   const makerState = row => ready() ? availability(row, snapshot.time) : "Unknown";
   const onlineOnly = $("marketOnlineOnly");
   const inBook = row => !onlineOnly.checked || makerState(row) === "Online";
-  const matchable = row => open(row, marketTime()) &&
-    (onlineOnly.checked ? makerState(row) === "Online" : makerState(row) !== "Offline");
+  // Showing all requests never relaxes the relay's fresh check-in rule.
+  const matchable = row => open(row, marketTime()) && makerState(row) === "Online";
   function makerBadge(row) {
     const state = makerState(row);
     const badge = el("small", "Maker " + state.toLowerCase(), "mx-maker");
@@ -280,7 +267,6 @@ export function exchange({ $, el, api, announce, local, go }) {
     status.textContent = ready() ? "Live · " + new Date(snapshot.time * 1000).toLocaleTimeString()
       : snapshot ? "Stale · refresh needed" : failed ? "Unavailable" : "Checking…";
     $("marketRefresh").disabled = !!refreshing || busy;
-    const price = ready() && snapshot.price;
     const fx = quote(), strip = $("marketFx");
     clearTimeout(expiryTimer);
     strip.hidden = !fx;
@@ -302,11 +288,6 @@ export function exchange({ $, el, api, announce, local, go }) {
       }
       expiryTimer = setTimeout(() => { if (visible()) render(); }, Math.max(1, next * 1000 - Date.now() + 10));
     }
-    const [primary, bitcoin] = verifiedPrice(price, fx);
-    $("marketPrice").textContent = primary;
-    $("marketPriceBtc").textContent = bitcoin;
-    $("marketPriceBtc").hidden = !bitcoin;
-    $("marketConfidence").textContent = price ? "Confidence " + price.confidence + "%" : "No verified price";
   }
   async function refresh() {
     if (!visible()) return;
@@ -406,7 +387,7 @@ export function exchange({ $, el, api, announce, local, go }) {
       panel.append(field(kind === "match"
         ? "You want to " + label(opposite(row.side)).replace("QBQ", "the full quantity").toLowerCase() + ". Matching only records mutual interest."
         : kind === "cancel" ? "Cancel the public request. The signed history remains visible."
-        : "The exact amounts and your market ID will be public. Anyone can view and share this request."));
+        : "Your terms and market ID will be public. New matches require a recent check-in from the same market ID in QBQ desktop. Chrome does not send check-ins."));
       panel.append(field("Signing as"), el("code", identity()),
         field("This signature cannot spend or lock funds. Never send a direct payment based on a match.", "mx-boundary"));
     }
@@ -483,8 +464,8 @@ export function exchange({ $, el, api, announce, local, go }) {
       !allowed(mine(detail.row, identity()) ? "cancel" : "match", detail.row, identity());
     if (!busy && ((submit && !validDetail(detail)) || proceed?.disabled)) {
       note(online === "Offline" ? "Maker offline. Wait for a new check-in before matching." :
-        ready() && onlineOnly.checked && open(live, marketTime()) && !mine(live, identity()) && online === "Unknown"
-          ? "Maker status unknown. Clear Online only in the order book to include unknown makers." :
+        ready() && open(live, marketTime()) && !mine(live, identity()) && online === "Unknown"
+          ? "Maker status unknown. Wait for a new check-in before matching." :
         "Stale or changed request. Refresh the market and check the current terms.", true);
     } else if (!busy && /^Maker (offline|status unknown)\./.test($("marketNotice").textContent)) note();
   }
@@ -757,8 +738,8 @@ export function exchange({ $, el, api, announce, local, go }) {
       for (const row of items) match(row, false);
     } else {
       summary.append(field(closest ? "No whole request fits this amount."
-        : onlineOnly.checked ? "No matching online makers. Clear Online only to include unknown makers."
-        : "No open requests from other " + (side === "buy" ? "sellers" : "buyers") + "."));
+        : "No matching online " + (side === "buy" ? "sellers" : "buyers") +
+          ". Quick Swap requires a recent maker check-in."));
     }
     if (target && !exact && closest) match(closest, true);
     if (!items.length) results.append(button("Publish " + side + " request", () => {

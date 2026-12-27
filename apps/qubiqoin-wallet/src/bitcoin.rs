@@ -277,6 +277,7 @@ impl Payment {
 
 pub(crate) struct Review {
     owner: String,
+    generation: u64,
     payment: Payment,
     token: String,
     at: Instant,
@@ -284,6 +285,9 @@ pub(crate) struct Review {
 impl Review {
     pub(crate) fn valid(&self) -> bool {
         self.at.elapsed() < REVIEW_TIME
+    }
+    fn current(&self, owner: &str, generation: u64) -> bool {
+        self.owner == owner && self.generation == generation && self.valid()
     }
 }
 
@@ -356,6 +360,9 @@ pub(crate) fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
         }
         return Ok(json!({"ok":true}));
     }
+    // The same wallet can be locked and reopened during a provider lookup.
+    // Bind the review to this unlock, even if its address stays the same.
+    let epoch = crate::market::btc_generation(app, &id)?;
     let source = active(app, &id)?;
     let address = source.to_string();
     match op {
@@ -366,7 +373,6 @@ pub(crate) fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
                     "Enable live balance for this wallet before polling."
                 );
             }
-            let epoch = crate::market::btc_generation(app, &id)?;
             crate::market::record_btc(app, &id, epoch, None)?;
             let coins = Light::new()?.coins(&source)?;
             let (sats, pending) = totals(&coins)?;
@@ -395,12 +401,16 @@ pub(crate) fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
             let summary = payment.review(&token);
             let guard = app.session.lock();
             ensure!(
-                guard.as_ref().is_some_and(|s| s.id == id),
+                guard.as_ref().is_some_and(|s| s.id == id)
+                    && app.market_session.lock().generation() == epoch
+                    && !app.updating.load(Ordering::SeqCst)
+                    && !app.quitting.load(Ordering::SeqCst),
                 "Wallet changed."
             );
             *app.bitcoin_review.lock() = Some(Review {
                 payment,
                 owner: id,
+                generation: epoch,
                 token,
                 at: Instant::now(),
             });
@@ -421,9 +431,8 @@ pub(crate) fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
                 .take()
                 .context("Review the payment first.")?;
             ensure!(
-                plan.owner == id
+                plan.current(&id, epoch)
                     && Some(plan.token.as_str()) == input["review"].as_str()
-                    && plan.valid()
                     && plan.payment.source == source,
                 "Payment changed or expired. Review again."
             );
@@ -447,7 +456,7 @@ pub(crate) fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
             let session = app.session.lock();
             ensure!(
                 session.as_ref().is_some_and(|s| s.id == id)
-                    && plan.valid()
+                    && plan.current(&id, app.market_session.lock().generation())
                     && !app.updating.load(Ordering::SeqCst)
                     && !app.quitting.load(Ordering::SeqCst)
                     && !app.signing.is_active(),
@@ -576,13 +585,18 @@ mod tests {
         assert!(review["fee"].as_u64().unwrap() >= signed.vsize() as u64 * 3);
         assert!(build().sign(&account(2), network).is_err());
         assert!(build().sign(&key, Network::Bitcoin).is_err());
-        let expired = Review {
+        let mut ticket = Review {
             payment: build(),
             owner: "owner".into(),
+            generation: 7,
             token: "ticket".into(),
-            at: Instant::now() - REVIEW_TIME,
+            at: Instant::now(),
         };
-        assert!(!expired.valid());
+        assert!(ticket.current("owner", 7));
+        assert!(!ticket.current("other", 7));
+        assert!(!ticket.current("owner", 8));
+        ticket.at = Instant::now() - REVIEW_TIME;
+        assert!(!ticket.current("owner", 7));
     }
 
     #[test]

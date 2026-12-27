@@ -20,7 +20,7 @@
 .mx-fx {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 9px;margin:7px 1px;color:var(--body);font-size:12px}
 .mx-fx small {font-size:11px;color:var(--muted)}
 .mx-item .mx-dollars {font-variant-numeric:tabular-nums;color:var(--body)}
-#marketPrice,#marketPriceBtc,.mx-dollars {font-variant-numeric:tabular-nums}
+#marketPrice,.mx-dollars {font-variant-numeric:tabular-nums}
 #marketDetailFx {font-weight:600;color:var(--ice)}
 #exchange .mx-maker {display:inline-flex;align-items:center;gap:6px;color:var(--muted);font:600 11px/1.5 Inter,sans-serif}
 #exchange .mx-maker::before {content:"";width:6px;height:6px;background:currentColor;border-radius:50%}

@@ -1,7 +1,9 @@
-"""Sign in a disposable desktop profile and publish to a loopback relay.
+"""Check the real empty-wallet signing guard, then simulate successful UI receipts.
 
 Requires built qubiqoin-market and qubiqoin-wallet. Set QBQ_MARKET_TEST_BIN
-if the two binaries are in different folders. No public requests or money.
+if the two binaries are in different folders. The loopback relay supplies quotes.
+Positive signatures and approvals are covered by the native Rust market tests.
+No public requests, real balances or market writes.
 """
 from contextlib import ExitStack
 from pathlib import Path
@@ -11,7 +13,7 @@ import socket
 import subprocess
 import tempfile
 import time
-from urllib.request import Request, build_opener, ProxyHandler
+from urllib.request import build_opener, ProxyHandler
 
 from playwright.sync_api import expect, sync_playwright
 from walletctl import Wallet, PASSWORD_A, NO_WINDOW, exe
@@ -38,10 +40,15 @@ def run():
         stack.callback(relay.wait, 8)
         stack.callback(relay.terminate)
         http = build_opener(ProxyHandler({}))
+        posted = {}
 
         def get():
             with http.open(api, timeout=5) as result:
-                return json.load(result)
+                board = json.load(result)
+            assert not board["requests"] and not board["activity"]
+            for section in ("requests", "activity"):
+                board[section] = [dict(row) for row in posted.values()]
+            return board
 
         for _ in range(60):
             try:
@@ -74,9 +81,11 @@ def run():
         sent = []
         fx_reads = []
         extra_rows = []
+        other_online = False
         cancelled = set()
         matched = []
-        signatures = []
+        reviewed = {}
+        sign_attempts = []
         check_ins = []
         # A publication may succeed without an immediate online signal.
         first_check_in_lost = True
@@ -88,20 +97,19 @@ def run():
             data = route.request.post_data_json
             if op == "feed":
                 payload = get()
-                # Browser-only presence fixture. Signed publications really go to
-                # the local relay, but intercepting /post bypasses the native
-                # receipt that activates heartbeats. The Rust tests exercise
-                # real signed pulses. Never forward a check-in to production.
+                # Fixtures are browser-only. Never forward a check-in.
                 if check_ins:
                     for section in ("requests", "activity"):
                         for entry in payload[section]:
                             entry["maker_online_until"] = check_ins[-1] + 90
-                payload["requests"].extend(extra_rows)
+                for section in ("requests", "activity"):
+                    payload[section].extend(dict(row, maker_online_until=payload["time"] + 90
+                                                 if other_online else None) for row in extra_rows)
+                    payload[section].extend(matched)
                 payload["requests"] = [r for r in payload["requests"] if r["id"] not in cancelled]
                 for entry in payload["activity"]:
                     if entry["id"] in cancelled:
                         entry.update(state="cancelled", maker_online_until=None)
-                payload["activity"].extend(matched)
                 route.fulfill(json=payload)
             elif op == "fx":
                 fx_reads.append(time.time())
@@ -109,11 +117,16 @@ def run():
             elif op == "post":
                 # Never call the production submission path, even on retry.
                 assert set(data) == {"event", "wallet"}
-                msg = json.dumps(data["event"], separators=(",", ":")).encode()
-                req = Request(api, data=msg, headers={"Content-Type": "application/json",
-                                                     "X-QBQ-Wallet": "native-v1"})
-                with http.open(req, timeout=15) as result:
-                    receipt = json.load(result)
+                event = data["event"]
+                assert set(event) == {"token", "action"}
+                token = event["token"]
+                assert token in sign_attempts and event["action"] == reviewed[token]["action"]
+                action = event["action"]
+                key = token * 2
+                posted.setdefault(key, dict(id=key, maker=reviewed[token]["owner"], taker=None,
+                    maker_online_until=None, state="open", updated=int(time.time()),
+                    **{k: action[k] for k in ("side", "qbq_qubits", "btc_sats", "created", "expires")}))
+                receipt = dict(ok=True, id=key, request_id=key)
                 sent.append(receipt["id"])
                 if len(sent) == 1:
                     route.fulfill(status=503, json={"error": "Lost receipt"})
@@ -121,8 +134,17 @@ def run():
                     route.fulfill(json=receipt)
             elif op == "sign":
                 assert set(data) == {"wallet", "password", "token", "confirmed"}
-                signatures.append(data["token"])
-                route.continue_()
+                token = data["token"]
+                # The displayed 100 QBQ never reached the native wallet. The
+                # signer must reject the draft before fetching any public data.
+                response = route.fetch()
+                assert response.status == 400
+                assert "exceed the available QBQ balance" in response.json()["error"]
+                assert "event" not in response.json()
+                sign_attempts.append(token)
+                # Continue exercising the UI with a deliberately unsigned,
+                # non-wire fixture. Only the local interceptor accepts it.
+                route.fulfill(json={"event": dict(token=token, action=reviewed[token]["action"])})
             elif op == "presence":
                 assert set(data) == {"wallet"} and len(sent) in (2, 5)
                 if first_check_in_lost:
@@ -131,13 +153,18 @@ def run():
                 else:
                     check_ins.append(int(time.time()))
                     route.fulfill(json={"ok": True, "enabled": True})
-            elif op in ("identity", "discard") or (op == "review" and data["action"]["kind"] == "publish"):
+            elif op == "review" and data["action"]["kind"] == "publish":
+                response = route.fetch()
+                assert response.ok
+                review = response.json()
+                reviewed[review["token"]] = review
+                route.fulfill(response=response)
+            elif op in ("identity", "discard"):
                 route.continue_()
             else:
                 errors.append("unexpected operation")
                 route.abort()
-        # Browser-only test values. Native signing uses a disposable wallet.
-        # /post is intercepted above and cannot reach a public service.
+        # This display-only value must not authorize native signatures.
         def state_fixture(route):
             state = route.fetch().json()
             if state.get("wallet"):
@@ -200,18 +227,18 @@ def run():
         board.get_by_role("button", name="Review request").click()
         expect(page.locator("#modalBody")).to_contain_text("12.25000000 QBQ for 0.00012345 BTC")
         page.locator("#modalActs").get_by_role("button", name="Back").click()
-        assert not get()["requests"] and not signatures and not check_ins
+        assert not get()["requests"] and not sign_attempts and not check_ins
         assert first_check_in_lost
         board.get_by_role("button", name="Review request").click()
         page.locator("#modalBody input").fill(PASSWORD_A)
         page.locator("#modalActs").get_by_role("button", name="Sign and submit").click()
         expect(board).to_contain_text("Receipt not confirmed", timeout=60000)
-        assert first_check_in_lost and len(signatures) == 1
+        assert first_check_in_lost and len(sign_attempts) == 1
         board.get_by_role("button", name="Retry", exact=True).click()
         expect(board).to_contain_text("Request recorded", timeout=20000)
         expect(board).to_contain_text("Yours", timeout=10000)
         expect(board.locator(".qx-my-signal")).to_contain_text("Awaiting check-in")
-        assert not first_check_in_lost and not check_ins and len(signatures) == 1
+        assert not first_check_in_lost and not check_ins and len(sign_attempts) == 1
         expect(board.get_by_role("button", name="Retry", exact=True)).to_have_count(0)
         expect(board.get_by_role("button", name="Requests", exact=True)).to_have_count(0)
         activity = board.get_by_role("button", name="Activity", exact=True)
@@ -299,7 +326,9 @@ def run():
         expect(swap.get_by_role("checkbox", name="Online only")).to_be_checked()
         expect(swap.locator("button.public-line")).to_have_count(0)
         swap.get_by_role("checkbox", name="Online only").uncheck()
-        expect(swap).to_contain_text("Exact amount · 10 QBQ in 2 requests")
+        expect(swap.locator(".public-choice")).to_have_count(0)
+        other_online = True
+        expect(swap).to_contain_text("Exact amount · 10 QBQ in 2 requests", timeout=25000)
         expect(swap.locator(".public-output")).to_contain_text("0.0001 BTC")
         expect(swap.locator(".public-choice")).to_have_count(2)
         swap.get_by_role("button", name="Max", exact=True).click()
@@ -317,9 +346,9 @@ def run():
         board.get_by_role("button", name="Use best ask").click()
         expect(board.get_by_label("Total BTC")).to_have_value("0.000055")
 
-        # Only a seller can split. Remainders stay in the first lots. Each
-        # resulting request must pass the loopback relay's signature checks.
-        assert len(signatures) == 1 and not check_ins
+        # Only a seller can split. Remainders stay in the first lots.
+        other_online = False
+        assert len(sign_attempts) == 1 and not check_ins
         lots = board.get_by_label("Allow partial matches")
         expect(lots).to_be_hidden()
         board.get_by_role("button", name="Sell QBQ", exact=True).click()
@@ -346,7 +375,7 @@ def run():
         page.locator("#modalActs").get_by_role("button", name="Sign and submit").click()
         expect(board).to_contain_text("3 independent lots listed", timeout=90000)
         expect(board.locator(".qx-book .qx-presence.online")).to_have_count(4, timeout=25000)
-        assert len(set(signatures)) == len(signatures) == 4 and len(check_ins) == 1
+        assert len(set(sign_attempts)) == len(sign_attempts) == 4 and len(check_ins) == 1
         assert len(sent) == 5 and len(set(sent)) == 4
         actual = get()
         assert actual["settlement"] is False and not actual["trades"] and not actual["orders"]
@@ -394,7 +423,7 @@ def run():
         check_ins.append(int(time.time()))
         expect(signal).to_contain_text("Online", timeout=25000)
         expect(ladder.locator("button.public-line")).to_have_count(4)
-        assert len(check_ins) == 2 and len(signatures) == 4 and len(sent) == 5
+        assert len(check_ins) == 2 and len(sign_attempts) == 4 and len(sent) == 5
         assert set(by_id) == {r["id"] for r in get()["requests"]}
         # Browser-only journal fixture. A cancelled sell no longer counts.
         # A taker uses the opposite of the maker's side, once per request.
@@ -428,11 +457,11 @@ def run():
         expect(ticket).to_contain_text("Exceeds 0.0005 BTC")
         ticket.get_by_role("button", name="30%", exact=True).click()
         expect(ticket.get_by_label("Total BTC")).to_have_value("0.00015")
-        assert len(signatures) == 4 and len(sent) == 5
+        assert len(sign_attempts) == 4 and len(sent) == 5
         assert not fx_reads, "Unexpected direct price lookup"
         assert not errors, errors
-        print("Desktop local signature, cancelled review, receipt retry, owner filtering and lookup passed.")
-        print("Seller split, independent signed lots, automatic presence and online filter passed.")
+        print("Native empty-wallet signing refusal, cancelled review and simulated receipt retry passed.")
+        print("Seller split, independent simulated lots, automatic presence and online filter passed.")
         print("Lost and expired check-ins recovered without another prompt or republication.")
 
 

@@ -1,7 +1,7 @@
 use crate::history::{History, Sample};
 use qubiqoin_wallet_core::{
     file,
-    market::{Presence, Signed, is_hex},
+    market::{PRESENCE_TTL, Presence, Signed, is_hex},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -300,11 +300,15 @@ impl Book {
             }
         } else {
             let mut e = self.records.get(&id).ok_or("Request not found.")?.clone();
-            // A maker's last signed signal can expire while the taker
-            // reviews the request. Check again under the book lock. Never
-            // block a cancellation, replay a match or change signed expiry.
-            if s.action.kind == "match" && e.maker_online_until.is_some_and(|until| t >= until) {
-                return Err("Maker went offline. Refresh the request before matching.");
+            // Only new matches require a current, signed maker check-in.
+            // Recheck under the book lock, including after a restart (unknown)
+            // or clock rollback (a check-in now in the future). Journal replay,
+            // exact retries above and participant cancellations remain available.
+            if s.action.kind == "match"
+                && e.maker_online_until
+                    .is_none_or(|until| t >= until || until - t > PRESENCE_TTL)
+            {
+                return Err("Maker availability unconfirmed. Wait for a fresh check-in.");
             }
             e.apply(s, who, t)?;
             e
@@ -588,7 +592,17 @@ mod tests {
                 )
                 .unwrap()
             };
-            let until = pulse(&mut book, start);
+            let pending = event(&buyer, "match", start + 1);
+            assert!(send(&mut book, &pending, start + 1).is_err());
+            let until = pulse(&mut book, start + 2);
+            // A backwards clock cannot extend the check-in window.
+            assert!(send(&mut book, &pending, start + 1).is_err());
+            if i == 2 {
+                book = Book::load(dir.path(), start + 3).unwrap();
+                assert_eq!(book.records[&id].maker_online_until, None);
+                assert!(send(&mut book, &pending, start + 3).is_err());
+                assert!(book.proof(&id, start + 3).unwrap().matching.is_none());
+            }
             let taking = event(&buyer, "match", until - 1);
             assert!(send(&mut book, &taking, until).is_err());
             assert_eq!(book.records[&id].state(until), "open");
@@ -598,11 +612,12 @@ mod tests {
                 continue;
             }
             let next = pulse(&mut book, until + 1);
-            let taking = event(&buyer, "match", until + 2);
-            let receipt = send(&mut book, &taking, until + 2).unwrap();
+            let taking = event(&buyer, "match", next - 1);
+            let receipt = send(&mut book, &taking, next - 1).unwrap();
             assert_eq!(send(&mut book, &taking, next + 1).unwrap(), receipt);
             book = Book::load(dir.path(), next + 2).unwrap();
             assert_eq!(book.records[&id].state(next + 2), "matched");
+            assert_eq!(send(&mut book, &taking, next + 2).unwrap(), receipt);
             let who = if i == 1 { &buyer } else { &seller };
             let cancel = event(who, "cancel", next + 3);
             send(&mut book, &cancel, next + 3).unwrap();
@@ -649,6 +664,8 @@ mod tests {
         assert!(do_it(&mut book, &p, t + 200).is_err());
         assert_eq!(do_it(&mut book, &p, t).unwrap()["id"], id);
         assert_eq!(book.index(t, None)["history"][0]["ask"]["btc_sats"], 20000);
+        let pulse = Presence::sign(&seller, t).unwrap();
+        book.presence(&pulse, &pulse.verify().unwrap(), t).unwrap();
         let m = event(&buyer, "match");
         assert!(do_it(&mut book, &event(&seller, "match"), t + 1).is_err());
         assert!(do_it(&mut book, &event(&other, "cancel"), t + 2).is_err());

@@ -15,7 +15,7 @@ You pay no network fee to publish, match or cancel a public request. The signatu
 
 Windows 1.3.5 sellers can opt into two, three or four separately signed lots. A draft ending in `720h x3` proposes three 30-day lots. A sale of 12 QBQ for 0.00012000 BTC can become three requests for 4 QBQ against 0.00004000 BTC each. Any indivisible remainder goes to the first lots. Each request must meet the minimums. Each can be matched or cancelled independently. Publication is sequential. Earlier lots stay active if a later one fails. Check Activity before retrying.
 
-Publishing on Windows starts automatic signed check-ins for the active, unlocked wallet. A check-in covers that market ID’s open and matched requests, including while minimized. Switching wallets, locking, idle lock and exit stop renewal. An observed signal expires within 90 seconds. **Unknown** means the relay has no usable signal, including after a relay restart. **Online only** starts checked in Windows, Chrome and the public order book. Clear it to see all requests. Quick Swap and best-price suggestions skip offline makers. Chrome sends no check-ins. A signal can reveal when the wallet is active. It proves neither a balance nor a future response.
+Publishing on Windows starts automatic signed check-ins for the active, unlocked wallet. A check-in covers that market ID’s open and matched requests, including while minimized. Switching wallets, locking, idle lock and exit stop renewal. An observed signal expires within 90 seconds. **Unknown** means the relay has no usable signal, including after a relay restart. **Online only** starts checked in Windows, Chrome and the public order book. Clear it to see all requests. Quick Swap and best-price suggestions require a current check-in. Chrome sends no check-ins. A signal can reveal when the wallet is active. It proves neither a balance nor a future response.
 
 ## Read the balance strip
 
@@ -109,7 +109,7 @@ The first two requests total 10 QBQ for 10,400 sat. If the second request expire
 
 ## After a disconnection
 
-**Online** reports a signed check-in. It reveals no balance and proves no payment. The relay rejects a new match if an observed signal expires before acceptance. After the relay restarts, availability is unknown until a fresh check-in. Unknown requests can still be viewed and matched after clearing **Online only**. A match records interest only.
+**Online** reports a signed check-in. It reveals no balance and proves no payment. The relay requires a current signed check-in when accepting a new match. Restarting the relay clears presence. Clear **Online only** to see unknown and offline requests. They remain ineligible for new matches until the maker checks in. Participants can still cancel, and identical retries of already recorded actions retain their original outcome. A match records interest only.
 
 | Situation | What to do |
 | --- | --- |

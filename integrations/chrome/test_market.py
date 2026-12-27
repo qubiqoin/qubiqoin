@@ -88,7 +88,11 @@ class Relay:
             if self.near_expiry and path == "market":
                 for row in obj["requests"] + obj["activity"]:
                     # Simulate the final seconds of a valid listing for the UI only.
-                    row.update(created=self.near_expiry - 600, expires=self.near_expiry)
+                    if row["state"] in ("open", "matched"):
+                        row.update(created=self.near_expiry - 600, expires=self.near_expiry)
+                        if obj["time"] >= self.near_expiry:
+                            row.update(state="expired", updated=self.near_expiry, maker_online_until=None)
+                obj["requests"] = [r for r in obj["requests"] if r["state"] != "expired"]
             if self.future and path == "market":
                 obj["time"] += 86400
             if self.stale and path == "market":
@@ -153,28 +157,19 @@ def sign(page, password):
     expect(page.locator("#marketNotice")).not_to_contain_text("Verifying", timeout=35000)
 
 
-def buyer_fixture(page, password, quantity, hours, relay):
-    """Create an external buyer for the loopback relay, not a Chrome UI action."""
-    # This temporary test profile has no money. Use the unchanged bundled
-    # verifier and signer so the sell-side UI must verify real signatures.
-    message = page.evaluate("""async ([password, quantity, hours]) => {
-        const {vault} = await chrome.storage.local.get("vault");
-        const {action, now} = await import("./market.mjs");
-        const request = action("publish", {side:"buy", qbq_qubits:quantity*100000000,
-            btc_sats:10000, expires:now()+hours*3600});
-        const intent = {action:request, maker:vault.market, taker:null, issued:0, proof:null};
-        const w = new Worker("signer.js", {type:"module"});
-        return new Promise((resolve, reject) => {
-            w.onmessage = ({data}) => {
-                if (data.error) reject(new Error(data.error));
-                else resolve(JSON.parse(data.value).signed);
-            };
-            w.onerror = () => reject(new Error("Fixture signing failed"));
-            w.postMessage({action:"market_sign", args:[JSON.stringify(intent), now(),
-                vault.vault, password, vault.address, vault.market]});
-        });
-    }""", [password, quantity, hours])
-    assert relay.api(payload=json.dumps(message))["ok"]
+def buyer_fixture(relay):
+    """Disposable external maker. Only the loopback relay sees these messages."""
+    engine = Path(__file__).resolve().parent / "engine"
+    command = ["cargo", "run", "--offline", "--locked", "--quiet", "--release",
+               "--example", "market_fixture", "--target-dir", str(ROOT / "target")]
+    with subprocess.Popen(command, cwd=engine, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as buyer:
+        for _ in range(2):
+            assert relay.api(payload=buyer.stdout.readline())["ok"]
+        # The relay timestamps receipt. Sign only after both requests exist.
+        pulse, _ = buyer.communicate("published\n", timeout=20)
+        assert buyer.returncode == 0
+        assert relay.api(payload=pulse)["ok"]
 
 
 def exercise(browser, work, relay):
@@ -281,11 +276,20 @@ def exercise(browser, work, relay):
     expect(b.locator("#marketRequests .mx-item")).to_have_count(0)
     expect(b.locator("#quickAvailable")).to_have_text("0 QBQ")
     expect(b.locator("#quickResults .mx-match")).to_have_count(0)
-    expect(b.locator("#quickSummary")).to_contain_text("Clear Online only")
+    expect(b.locator("#quickSummary")).to_contain_text("No matching online sellers")
     online.uncheck()
     b.click("[data-side=sell]")
-    expect(b.locator("#marketQuick")).to_contain_text("No open requests from other buyers")
+    expect(b.locator("#marketQuick")).to_contain_text("No matching online buyers")
     b.click("[data-side=buy]")
+    # Removing the display filter cannot enable a new match or a recommendation.
+    expect(b.locator("#marketRequests .mx-maker")).to_have_attribute("data-state", "Unknown")
+    expect(b.locator("#quickAvailable")).to_have_text("0 QBQ")
+    expect(b.locator("#quickResults .mx-match")).to_have_count(0)
+    b.click("#marketRequests .mx-item")
+    expect(b.locator("#marketProceed")).to_be_disabled()
+    b.click("[data-market=book]")
+    relay.online_until = int(time.time()) + 60
+    b.click("#marketRefresh")
     expect(b.locator("#quickAvailable")).to_have_text("1.00000001 QBQ")
     expect(b.locator("#quickFunded")).to_have_text("0 QBQ")
     b.fill("#quickAmount", "1.000000001")
@@ -302,16 +306,27 @@ def exercise(browser, work, relay):
     expect(b.locator("#marketRequests")).to_contain_text("$8.00 total")
     expect(b.locator("#marketRequests")).to_contain_text("BTC/QBQ")
     expect(b.locator("#marketRequests")).not_to_contain_text("sat/QBQ")
+    relay.online_until = None
+    b.click("#marketRefresh")
     expect(b.locator("#marketRequests .mx-maker")).to_have_attribute("data-state", "Unknown")
     online.check()
     expect(b.locator("#quickAvailable")).to_have_text("0 QBQ")
     expect(b.locator("#quickOther")).to_have_text("— BTC")
     expect(b.locator("#marketRequests .mx-item")).to_have_count(0)
+    # A request-only feed cannot report a verified price. Hide the entire
+    # snapshot and resume only after a valid, fresh response.
     relay.price = {"satsPerQbq": 1250, "confidence": 85}
+    b.click("#marketRefresh")
+    expect(b.locator("#marketStatus")).to_contain_text("Stale")
+    expect(b.locator("#marketPrice")).to_have_text("—")
+    expect(b.locator("#marketFx")).to_be_hidden()
+    expect(b.locator("#quickFunded")).to_have_text("—")
+    expect(b.locator("#marketRequests .mx-item")).to_have_count(0)
+    relay.price = None
     relay.online_until = int(time.time()) + 3
     b.click("#marketRefresh")
-    expect(b.locator("#marketPrice")).to_contain_text("$1.00/QBQ")
-    expect(b.locator("#marketPriceBtc")).to_have_text("0.00001250 BTC/QBQ")
+    expect(b.locator("#marketStatus")).to_contain_text("Live")
+    expect(b.locator("#marketConfidence")).to_have_text("No verified price")
     expect(b.locator("#marketRequests .mx-maker")).to_have_attribute("data-state", "Online")
     expect(b.locator("#quickOther")).to_have_text("0.0001 BTC")
     b.get_by_text("Review match", exact=True).click()
@@ -328,13 +343,12 @@ def exercise(browser, work, relay):
     b.click("#marketRequests .mx-item")
     expect(b.locator("#marketProceed")).to_be_disabled()
     b.click("[data-market=book]")
-    relay.online_until = None
+    relay.online_until = int(time.time()) + 60
     # A stale reference must disappear without changing the BTC terms.
     relay.fx_age = 121
     b.click("#marketRefresh")
     expect(b.locator("#marketFx")).to_be_hidden()
-    expect(b.locator("#marketPrice")).to_have_text("0.00001250 BTC/QBQ")
-    relay.price = None
+    expect(b.locator("#marketPrice")).to_have_text("—")
     expect(b.locator("#quickSummary")).not_to_contain_text("$")
     expect(b.locator("#marketRequests")).not_to_contain_text("$")
     expect(b.locator("#quickOther")).to_have_text("0.0001 BTC")
@@ -397,15 +411,15 @@ def exercise(browser, work, relay):
     expect(a.locator("#marketReview")).to_contain_text("cancelled")
     expect(a.locator("#marketProceed")).to_have_count(0)
     # Two separate signed buy requests produce an exact suggestion on the sell side.
-    for quantity, hours in ((1, 1), (2, 336)):
-        buyer_fixture(b, second, quantity, hours, relay)
+    relay.online_until = None
+    buyer_fixture(relay)
     assert len(relay.posts) == 3
     a.click("[data-market=book]")
     a.click("[data-side=sell]")
     a.click("#marketRefresh")
     a.fill("#quickAmount", "3")
     expect(a.locator("#marketOnlineOnly")).to_be_checked()
-    expect(a.locator("#quickAvailable")).to_have_text("0 QBQ")
+    expect(a.locator("#quickAvailable")).to_have_text("3 QBQ")
     a.uncheck("#marketOnlineOnly")
     expect(a.locator("#quickSummary")).to_contain_text("Exact amount across 2 requests")
     expect(a.locator("#quickOther")).to_have_text("0.0002 BTC")
@@ -450,7 +464,6 @@ def exercise(browser, work, relay):
     sign(a, first)
     expect(a.locator("#marketNotice")).to_contain_text("Request cancelled")
     assert len(relay.posts) == 6
-    buyer_fixture(b, second, 1, 1, relay)
     a.click("[data-market=book]")
     a.fill("#quickAmount", "3")
     # A malformed response must not poison the clock for the next valid feed.
@@ -463,7 +476,7 @@ def exercise(browser, work, relay):
     relay.near_expiry = int(time.time()) + 3
     a.click("[data-market=book]")
     a.click("#marketRefresh")
-    expect(a.locator("#marketRequests .mx-deadline.soon")).to_have_count(2)
+    expect(a.locator("#marketRequests .mx-deadline.soon")).to_have_count(1)
     expect(a.locator("#quickAvailable")).to_have_text("0 QBQ")
     expect(a.locator("#quickResults .mx-match")).to_have_count(0)
     relay.near_expiry = None

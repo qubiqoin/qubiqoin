@@ -1,6 +1,6 @@
 /* Rolling QBQ asks and bids. Dollar conversions use each observation’s own quote. */
 import { get, config, fmtQBQ } from "./api.js";
-import { readFx, dollarEstimate } from "./market-quote.js";
+import { requestOnlyFeed, readFx, dollarEstimate } from "./market-quote.js";
 
 const DAY=86400, $=id=>document.getElementById("mw-"+id);
 const now=()=>Math.floor(Date.now()/1000);
@@ -27,9 +27,7 @@ export function bitcoinPerQBQ(terms) {
 const dollars=(r,fx)=>dollarEstimate(fx,BigInt(r.btc_sats),BigInt(r.qbq_qubits));
 
 export function readMarketWindow(data,t) {
-  if(data?.network!=="mainnet" || data.version!==1 || data.pair!=="QBQ/BTC" ||
-     data.settlement!==false || !Number.isSafeInteger(data.time) || data.time>t+15 ||
-     data.time<t-90 || !Array.isArray(data.requests) || data.requests.length>1024) return null;
+  if(!requestOnlyFeed(data) || data.time>t+15 || data.time<=t-90) return null;
   const fx=readFx(data.fx,t);
   const start=day(t)-29*DAY;
   const rows=Array.from({length:30},(_,i)=>({day:start+i*DAY,ask:null,bid:null,fx:null}));
@@ -45,7 +43,7 @@ export function readMarketWindow(data,t) {
       fx:quoted?{cents:x.fx_cents}:null
     });
   }
-  let ask=null,bid=null,expires=Math.min(day(t)+DAY,data.time+91,fx?fx.at+120:Infinity);
+  let ask=null,bid=null,expires=Math.min(day(t)+DAY,data.time+90,fx?fx.at+120:Infinity);
   for(const r of data.requests) {
     if(r?.state!=="open" || r.taker!==null || !valid(r) || !Number.isSafeInteger(r.expires) ||
        !Number.isSafeInteger(r.created) || r.expires<=t || r.created>data.time+90 ||

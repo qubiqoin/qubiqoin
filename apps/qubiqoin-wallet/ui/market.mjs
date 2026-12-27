@@ -31,7 +31,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null, repor
   let pending=null, filter="All", limit=20, onlineOnly=true;
   let expiresOnline=Infinity, refreshPending=false;
   const presence=r=>availability(r,snapshot?.time);
-  const available=r=>presence(r)!=="Offline"&&(!onlineOnly||presence(r)==="Online");
+  const available=r=>presence(r)==="Online";
   const actionable=()=>live()?snapshot.requests.filter(available):[];
   const matchable=r=>allowed("match",r,owner)&&available(snapshot?.all.get(r.id)??r);
   const alive = () => !disposed && state()?.unlocked && state().active===wallet && !state().app.devnet;
@@ -579,7 +579,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null, repor
         title:brief(r.id)+" · "+(mine(r,owner)?"Yours · ":"")+amount(r)+" · Expires "+stamp(r.expires),on:{click:()=>select?select(r):details(r)}},
         h("b",null,price),h("span",null,coins(r.qbq_qubits)),h("span",null,coins(r.btc_sats)),
         h("small",{class:actionLabel?"qx-open":""},h("span",null,x?rate(r)+" BTC":""),
-          h("span",null,mine(r,owner)?"Yours":actionLabel?actionLabel+" · "+left:r.state==="open"&&presence(r)==="Offline"?"Details":r.state),h("span",null,x?"≈ "+usd(r.btc_sats,x):"")),
+          h("span",null,mine(r,owner)?"Yours":actionLabel?actionLabel+" · "+left:r.state==="open"&&!available(r)?"Details":r.state),h("span",null,x?"≈ "+usd(r.btc_sats,x):"")),
         r.state==="open"?h("small",{class:"qx-presence "+presence(r).toLowerCase(),title:"A recent signed check-in. Unknown means no availability signal."},presence(r)==="Unknown"?"Availability unknown":presence(r)):null,
         h("small",{class:"public-id"},brief(r.id),h("span",null,select&&!direct&&select!==panelDetails?"Use amount ↗":mine(r,owner)?"Manage  ›":r.state==="open"&&available(r)?(r.side==="buy"?"Sell QBQ  ›":"Buy QBQ  ›"):"Details  ›"))));
       if(direct)table.lastElementChild.style.setProperty("--level",(100*r.qbq_qubits/largest).toFixed(2)+"%");
@@ -819,8 +819,9 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null, repor
     const focus=document.activeElement;
     const region=[historyRail,...levels.map(l=>l.rows),ticket,standalone.feed].find(r=>r.contains(focus));
     const good=live(), rows=good?snapshot.requests.filter(r=>!onlineOnly||presence(r)==="Online"):[],a=book(rows,"buy"),b=book(rows,"sell");
-    ticker(summary,status,good,a,b);
-    ticker(fullSummary,fullStatus,good,a,b);
+    const asks=a.filter(available), bids=b.filter(available);
+    ticker(summary,status,good,asks,bids);
+    ticker(fullSummary,fullStatus,good,asks,bids);
     quick.calculate();standalone.calculate(true);recalc();
     const owned=ownActive().sort((a,b)=>b.updated-a.updated);
     const yours=owned.length?block("Your requests · "+owned.length,"history",ownAvailability(),funding,list(owned.slice(0,3),""),

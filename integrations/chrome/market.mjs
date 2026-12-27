@@ -1,6 +1,5 @@
-// Market data is public, untrusted input. Orders, announcements and
-// settled trades are separate collections; only the reported verified
-// price can populate the price strip.
+// The v1 Mainnet feed reports unfunded requests only. A conversion
+// quote can estimate a request's value, never prove a QBQ trade.
 const MAX = 2_100_000_000_000_000;
 const SCALE = 100_000_000;
 // The picker is deliberately narrower than the protocol. Older clients
@@ -55,24 +54,30 @@ function validRow(row) {
 export function marketSnapshot(data) {
   const deny = () => { throw new Error("Invalid market response"); };
   if (data?.version !== 1 || data.network !== "mainnet" || data.pair !== "QBQ/BTC" ||
-      data.settlement !== false || !time(data.time)) deny();
-  const p = data.price;
-  if (p !== null && !(Number.isFinite(p?.satsPerQbq) && p.satsPerQbq > 0 && p.satsPerQbq <= MAX * SCALE &&
-      Number.isFinite(p.confidence) && p.confidence >= 0 && p.confidence <= 100)) deny();
-  for (const key of ["requests", "orders", "activity", "trades"]) {
-    const rows = data[key];
-    if (!Array.isArray(rows) || rows.length > 3000 || new Set(rows.map(r => r?.id)).size !== rows.length) deny();
-    for (const row of rows) {
-      if (key === "trades") {
-        if (!amounts(row) || !idOK(row.id) || !idOK(row.maker) || !idOK(row.taker) || !time(row.at)) deny();
-      } else if (!validRow(row)) deny();
-    }
-  }
+      data.settlement !== false || data.price !== null || !time(data.time) ||
+      !Array.isArray(data.orders) || data.orders.length !== 0 ||
+      !Array.isArray(data.trades) || data.trades.length !== 0 ||
+      !Array.isArray(data.activity) || data.activity.length > 1024 ||
+      !Array.isArray(data.requests) || data.requests.length > data.activity.length) deny();
+
+  // Book::index returns all retained activity and its exact active subset.
+  // The budget and order book must see the same obligations, once per ID.
   const all = new Map();
-  for (const row of [...data.requests, ...data.activity]) {
-    if (all.has(row.id) && !sameRow(all.get(row.id), row)) deny();
+  const active = new Set();
+  for (const row of data.activity) {
+    if (!validRow(row) || all.has(row.id) || row.created > data.time + 90 ||
+        row.updated > data.time) deny();
+    if (row.state === "open" || row.state === "matched") {
+      if (row.expires <= data.time) deny();
+      active.add(row.id);
+    } else if (row.state === "expired" && row.expires > data.time) deny();
     all.set(row.id, row);
   }
+  for (const row of data.requests) {
+    if (!active.delete(row?.id) || !sameRow(all.get(row.id), row) ||
+        all.get(row.id).maker_online_until !== row.maker_online_until) deny();
+  }
+  if (active.size) deny();
   return { ...data, all };
 }
 
