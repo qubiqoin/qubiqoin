@@ -10,7 +10,7 @@ const labels = { publish:"Publish request", match:"Match request", cancel:"Cance
 const amount = r => decimal(r.qbq_qubits) + " QBQ for " + decimal(r.btc_sats) + " BTC";
 const opposite = side => side === "buy" ? "sell" : "buy";
 
-export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
+export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null, reportBudget=()=>{}) {
   const {h, api, button, field, hashbox, notice, icon, paired, state, openModal, closeModal} = c;
   const group = (...kids) => h("div",{class:"cluster"},kids);
   const note = text => h("p",{class:"muted",text});
@@ -19,12 +19,15 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
   const input = (placeholder,type="text") => h("input",{placeholder,type,spellcheck:"false",autocomplete:"off"});
   const primary = (title, on, ic, disabled=false) => button(title,{on,icon:ic,kind:"btn-primary",disabled});
   const ui = cls => h("div",{class:cls});
-  const status = ui("cluster"), nav = ui("cluster public-nav"), summary = ui("public-tape");
+  const status = ui("cluster"), nav = ui("cluster qx-actions"), summary = ui("public-tape");
   const body = ui("stack"), receipt = ui("stack-sm");
+  receipt.setAttribute("aria-live","polite");
+  const disclaimer=h("div",{class:"qx-notice"},icon("security"),
+    "Signed requests only. No funds are locked. Mainnet settlement is unavailable.");
   const accounts=ui("exchange-accounts"),quickAccounts=ui("exchange-accounts"),shortcuts=ui("swap-shortcuts");
   const root = h("div",{class:"stack public-market"},accounts,summary,
-    h("div",{class:"public-heading"},nav,status),receipt,body);
-  let page="Requests",disposed=false,owner=null,busy=false,snapshot=null,offline=false,next=0,fetching=false;
+    h("div",{class:"public-heading qx-toolbar"},disclaimer,nav),receipt,body);
+  let disposed=false,owner=null,busy=false,snapshot=null,offline=false,next=0,fetching=false;
   let pending=null, filter="All", limit=20, onlineOnly=true;
   let expiresOnline=Infinity, refreshPending=false;
   const presence=r=>availability(r,snapshot?.time);
@@ -60,17 +63,78 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       top("Best sell request",asks),top("Best buy request",bids),bitcoin);
     actions.replaceChildren(c.pill(good?"ok":offline?"warn":"",good?"Live · "+new Date(snapshot.time*1000).toLocaleTimeString():offline?"Reconnecting":"Connecting"));
   }
-  const tabs = ["Requests","Activity","Settlement & refunds"];
-  function show(name) {
-    page=name;
-    limit=20;
-    nav.replaceChildren(...tabs.map(tab=> {
-      const btn=button(tab,{small:true,kind:tab===page?"btn-primary":"",on:()=>show(tab)});
-      btn.setAttribute("aria-pressed",String(tab===page));
-      return btn;
-    }));
-    paint();
+  // Keep the trading surface mounted. These tools have their own scroll,
+  // pagination and focus, independent of the book and transaction dialogs.
+  const tools=["Activity","Settlement & refunds"];
+  let panel="", opener=null, panelLimit=20, returnRow=null;
+  const panelTitle=h("h2",{id:"qx-panel-title"});
+  const closePanel=h("button",{type:"button",class:"btn btn-sm","aria-label":"Close panel",
+    on:{click:()=>hidePanel()}},icon("x"));
+  const journal=ui("qx-journal");
+  const panelTabs=h("div",{class:"seg",role:"group","aria-label":"Activity filter"});
+  const query=input("Filter by request ID");
+  query.setAttribute("aria-label","Filter activity by request ID");
+  query.maxLength=120;
+  const filters=h("div",{class:"qx-journal-filter"},panelTabs,query);
+  const drawer=h("aside",{id:"qx-panel",class:"qx-panel",role:"dialog","aria-labelledby":panelTitle.id,hidden:true},
+    h("div",{class:"qx-panel-head"},panelTitle,closePanel),filters,journal);
+  root.append(drawer);
+  const panelKeys=tools.map((name,i)=>h("button",{type:"button",class:"btn btn-sm",
+    "aria-controls":drawer.id,"aria-expanded":"false","aria-haspopup":"dialog",
+    on:{click:e=>panel===name?hidePanel():showPanel(name,e.currentTarget)}},
+    icon(i?"refund":"history"),name));
+  nav.append(status,...panelKeys);
+  const selectFilter=name=>{
+    filter=name;panelLimit=20;journal.scrollTop=0;paintPanel();
+  };
+  for(const label of paired?["All"]:["All","Mine"])
+    panelTabs.append(h("button",{type:"button",on:{click:()=>selectFilter(label)}},label));
+  query.addEventListener("input",()=>selectFilter(filter));
+  function showPanel(name,source){
+    opener=source||panelKeys[tools.indexOf(name)];
+    panel=name;panelLimit=20;
+    panelKeys.forEach((key,i)=>key.setAttribute("aria-expanded",String(tools[i]===name)));
+    panelTitle.replaceChildren(icon(name==="Activity"?"history":"refund"),name);
+    filters.hidden=name!=="Activity";
+    drawer.hidden=false;
+    paintPanel();journal.scrollTop=0;
+    closePanel.focus({preventScroll:true});
   }
+  function hidePanel(restore=true){
+    if(!panel)return;
+    panel="";drawer.hidden=true;returnRow=null;
+    panelKeys.forEach(key=>key.setAttribute("aria-expanded","false"));
+    journal.replaceChildren();
+    if(restore)opener?.focus({preventScroll:true});
+    opener=null;
+  }
+  const overlay=()=>document.querySelector("#modal:not([hidden]),#cmdk:not([hidden])");
+  function panelKey(e){
+    if(!panel || !root.getClientRects().length || e.isComposing || overlay())return;
+    if(e.key==="Escape"){
+      e.preventDefault();e.stopPropagation();hidePanel();
+    }else if(e.key==="Tab"&&drawer.contains(e.target)){
+      const nodes=[...drawer.querySelectorAll("button:not(:disabled),input:not(:disabled)")].filter(n=>n.getClientRects().length);
+      if(e.shiftKey&&e.target===nodes[0]||!e.shiftKey&&e.target===nodes.at(-1)){
+        e.preventDefault();(e.shiftKey?nodes.at(-1):nodes[0]).focus();
+      }
+    }
+  }
+  function panelOutside(e){
+    if(panel&&!overlay()&&!nav.contains(e.target)&&!drawer.contains(e.target))hidePanel(false);
+  }
+  // The wallet's dialog receives Escape first. Restore the selected row
+  // only after its last nested dialog closes, including a cancelled review.
+  const layers=new MutationObserver(()=>{
+    if(!panel||overlay()||!returnRow)return;
+    const row=journal.querySelector('[data-request="'+returnRow+'"]');
+    returnRow=null;
+    (row||closePanel).focus({preventScroll:true});
+  });
+  const modal=document.getElementById("modal");
+  if(modal)layers.observe(modal,{attributes:true,attributeFilter:["hidden"]});
+  document.addEventListener("keydown",panelKey,true);
+  document.addEventListener("pointerdown",panelOutside,true);
   const look=input("Request ID, link or draft");
   look.title="Find a public request or paste a QBQ/BTC draft from Exchanger.";
   look.maxLength=180;
@@ -88,7 +152,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       }
       if(!alive())return;
       q.value=coins(qty); btc.value=coins(sats); ttl.value=draft[4]; lots.value=draft[5]||"1";
-      resetEntry();setSide(draft[1]); look.value=""; ticketMode="Trade"; show("Requests"); q.focus();
+      resetEntry();setSide(draft[1]); look.value=""; ticketMode="Trade"; hidePanel(false); displayTicket(); q.focus();
       c.toast("Draft loaded. Check the side, amounts and expiry before signing.");
       return;
     }
@@ -225,7 +289,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     return {side,spendable,used,left};
   }
   function limitReason({side,spendable,used,left},amount){
-    if(spendable===null)return side==="buy"?"Refresh your Bitcoin balance in Bitcoin or enable live balance.":"Wait for the wallet to refresh your QBQ balance.";
+    if(spendable===null)return side==="buy"?"Refresh your Bitcoin balance in the built-in account or enable live balance.":"Wait for the wallet to refresh your QBQ balance.";
     if(used>spendable)return "Outstanding requests exceed your balance. Cancel requests or add funds.";
     if(left===0)return "No "+(side==="buy"?"BTC":"QBQ")+" available for new requests. "+(used?"Cancel a request or add funds.":"Add funds and wait for confirmation.");
     if(amount>left)return "Exceeds "+fundedText(side,left)+" available for new requests. Reduce the amount or add funds.";
@@ -276,8 +340,10 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     budgetError.hidden=!reason;
     size.update(current.left,n);
     const lines=[];
-    for(const side of ["buy","sell"]){
-      const item=side===direction?current:budget(side,rows);
+    const limits={buy:direction==="buy"?current:budget("buy",rows),sell:direction==="sell"?current:budget("sell",rows)};
+    reportBudget(live()&&owner?limits:null);
+    for(const item of Object.values(limits)){
+      const {side}=item;
       if(!item.used)continue;
       lines.push((side==="buy"?"Buy":"Sell")+" requests · "+fundedText(side,item.used)+" · Spendable "+fundedText(side,item.spendable));
       const warning=limitReason(item,0);
@@ -372,7 +438,8 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     openModal({title:(row.side==="sell"?"Sell":"Buy")+" request · "+row.state,body:[
       h("strong",null,amount(row)),note(rate(row)+" BTC / QBQ"+estimates(row)+" · Expires "+stamp(row.expires)),
       row.state==="open"?note("Maker availability · "+presence(row)+". This reflects a public check-in, independent of the wallet balance."):
-        row.state==="matched"?note("Matched · No deposit taken. Either participant can cancel before expiry."):null,
+        row.state==="matched"?note("Matched · No deposit taken. Either participant can cancel before expiry."):
+        row.state==="cancelled"?note("Cancelled · No deposit was taken. The request no longer counts toward your limit."):null,
       reason?notice("warn","Cannot match",reason):null,
       note(lockInfo),hashbox(link(row.id),"Copy link"),hashbox(row.id,"Copy ID"),
       note("Maker"),hashbox(row.maker),row.taker?note("Matched by"):null,row.taker?hashbox(row.taker):null,
@@ -415,9 +482,8 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
   }
   async function recorded(msg,kind){
     receipt.replaceChildren(notice("ok","Request recorded",msg+"No funds moved.",hashbox(link(receiptId),"Copy link")));
-    filter="Mine";
     if(full.isConnected && !full.closest("[hidden]"))c.go("echange");
-    show("Activity");
+    hidePanel(false);
     // Native renewal survives a sleeping WebView. Request a first pulse only
     // after a verified publication receipt. A missed pulse is not a failed post.
     if(kind==="publish")void call("presence").then(()=>{
@@ -449,6 +515,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       let approved=false;
       const password=input("Wallet password","password");
       const role=kind==="match"?opposite(a.side):a.side;
+      if(kind!=="cancel"&&role==="buy")password.classList.add("qx-buy-password");
       const sign=primary("Sign and submit",async()=>{
         if(!password.value)throw new Error("Enter your wallet password.");
         if(!alive() || !live() || !allowed(kind,row,owner) || (kind!=="publish" && !sameRow(row,snapshot.all.get(row.id))))throw new Error("The request expired or the board went offline.");
@@ -458,7 +525,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
         approved=true;
         const credentials={password:password.value,confirmed:true,token:r.token};
         password.value="";
-        closeModal();
+        closeModal();hidePanel(false);
         if(full.isConnected && !full.closest("[hidden]"))c.go("echange");
         busy=true;
         let sent=0;
@@ -508,13 +575,13 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       const remaining=Math.max(0,r.expires-now());
       const left=remaining>=86400?Math.floor(remaining/86400)+"d":remaining>=3600?Math.floor(remaining/3600)+"h":remaining>=60?Math.floor(remaining/60)+"m":"<1m";
       const actionLabel=direct&&authorized()&&matchable(r)?(r.side==="sell"?"Buy":"Sell"):null;
-      table.append(h("button",{type:"button",class:"public-line "+r.side,
+      table.append(h("button",{type:"button",class:"public-line "+r.side,data:{request:r.id},
         title:brief(r.id)+" · "+(mine(r,owner)?"Yours · ":"")+amount(r)+" · Expires "+stamp(r.expires),on:{click:()=>select?select(r):details(r)}},
         h("b",null,price),h("span",null,coins(r.qbq_qubits)),h("span",null,coins(r.btc_sats)),
         h("small",{class:actionLabel?"qx-open":""},h("span",null,x?rate(r)+" BTC":""),
           h("span",null,mine(r,owner)?"Yours":actionLabel?actionLabel+" · "+left:r.state==="open"&&presence(r)==="Offline"?"Details":r.state),h("span",null,x?"≈ "+usd(r.btc_sats,x):"")),
         r.state==="open"?h("small",{class:"qx-presence "+presence(r).toLowerCase(),title:"A recent signed check-in. Unknown means no availability signal."},presence(r)==="Unknown"?"Availability unknown":presence(r)):null,
-        h("small",{class:"public-id"},brief(r.id),h("span",null,select&&!direct?"Use amount ↗":mine(r,owner)?"Manage  ›":r.state==="open"&&available(r)?(r.side==="buy"?"Sell QBQ  ›":"Buy QBQ  ›"):"Details  ›"))));
+        h("small",{class:"public-id"},brief(r.id),h("span",null,select&&!direct&&select!==panelDetails?"Use amount ↗":mine(r,owner)?"Manage  ›":r.state==="open"&&available(r)?(r.side==="buy"?"Sell QBQ  ›":"Buy QBQ  ›"):"Details  ›"))));
       if(direct)table.lastElementChild.style.setProperty("--level",(100*r.qbq_qubits/largest).toFixed(2)+"%");
     }
     if(rows.length>shown)table.append(button("Show more",{small:true,on:more||(()=>{limit+=20;paint();})}));
@@ -642,7 +709,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
           q.value=unit==="QBQ"?decimal(leftover):"";
           btc.value=unit==="BTC"?decimal(leftover):"";
           resetEntry();recalc();
-          ticketMode="Trade";show("Requests");
+          ticketMode="Trade";hidePanel(false);displayTicket();
           (unit==="QBQ"?btc:q).focus();
         }});
         if(leftover>=(unit==="QBQ"?100000:2000))matches.append(propose);
@@ -670,82 +737,106 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
   }
   const workspace=h("div",{class:"public-workspace qx-desk"},
     h("div",{class:"stack qx-chart-col"},chart.root,historyRail),bookRail,ticket);
-  const disclaimer=h("div",{class:"qx-notice"},icon("security"),
-    "Signed requests only. No funds are locked. Mainnet settlement is unavailable.");
-  const board=h("div",{class:"stack qx-board"},disclaimer,workspace);
+  const board=h("div",{class:"stack qx-board"},workspace);
+  body.append(board);
   let ladderSide="All";
+  const ladderFilter=onlineFilter();
+  const sideKeys=["All","Buy","Sell"].map(label=>h("button",{type:"button",on:{click:()=>{
+    if(ladderSide===label)return;
+    ladderSide=label;limit=20;paint();
+  }}},label));
+  const hintHidden=note("");
+  const levels=["Sell","Buy"].map(side=>({side,head:ui(side==="Sell"?"qx-ask":"qx-bid"),rows:ui("public-rows")}));
+  const ladder=h("div",{class:"card public-card qx-book"},
+    h("h3",null,"Order book",ladderFilter),
+    h("div",{class:"seg qx-filters",role:"group","aria-label":"Filter requests by maker side"},sideKeys),
+    search,hintHidden,levels.map(({head,rows})=>[head,rows]));
+  bookRail.append(ladder);
   function orderBook(a,b){
-    const tab=label=>h("button",{type:"button","aria-pressed":String(ladderSide===label),on:{click:()=>{
-      if(ladderSide===label)return;
-      ladderSide=label;limit=20;paint();
-    }}},label);
-    const top=h("h3",null,"Order book",onlineFilter());
-    const hidden=onlineOnly?snapshot.requests.filter(r=>presence(r)!=="Online").length:0;
-    const filters=h("div",{class:"seg qx-filters",role:"group","aria-label":"Filter requests by maker side"},
-      ["All","Buy","Sell"].map(tab));
-    const heading=(side,entries)=>{
+    const good=live(), hidden=good&&onlineOnly?snapshot.requests.filter(r=>presence(r)!=="Online").length:0;
+    ladderFilter.querySelector("input").checked=onlineOnly;
+    ladder.classList.toggle("qx-filtered",ladderSide!=="All");
+    sideKeys.forEach(key=>key.setAttribute("aria-pressed",String(ladderSide===key.textContent)));
+    hintHidden.hidden=good&&!hidden;
+    hintHidden.textContent=!good?(offline?"No fresh market data. Reconnecting…":"Reading public requests…"):
+      hidden+(hidden===1?" request hidden":" requests hidden")+" · Turn off Online only to see all.";
+    for(const {side,head,rows} of levels){
+      const entries=side==="Sell"?a:b;
       const qty=entries.reduce((n,row)=>n+BigInt(row.qbq_qubits),0n);
       const total=(qty/100000000n).toLocaleString("en-US");
       const tail=(qty%100000000n).toString().padStart(8,"0").replace(/0+$/,"");
-      return h("div",{class:side==="Sell"?"qx-ask":"qx-bid"},side+(entries.length===1?" request · ":" requests · ")+entries.length,
+      head.hidden=rows.hidden=ladderSide!=="All"&&ladderSide!==side;
+      head.replaceChildren(side+(entries.length===1?" request · ":" requests · ")+entries.length,
         h("span",null,total+(tail?"."+tail:"")+" QBQ"));
-    };
-    return h("div",{class:"card public-card qx-book"+(ladderSide==="All"?"":" qx-filtered")},
-      top,filters,search,
-      hidden?note(hidden+(hidden===1?" request hidden":" requests hidden")+" · Turn off Online only to see all."):null,
-      ladderSide==="Buy"?null:[heading("Sell",a),list(a,"No requests to sell QBQ.",matchOrDetails)],
-      ladderSide==="Sell"?null:[heading("Buy",b),list(b,"No requests to buy QBQ.",matchOrDetails)]);
+      const next=list(entries,good?"No requests to "+side.toLowerCase()+" QBQ.":"Waiting for current requests.",matchOrDetails);
+      const y=rows.scrollTop;
+      rows.replaceChildren(...next.childNodes);
+      rows.scrollTop=y;
+    }
   }
   function recent(rows) {
     return h("div",{class:"card public-card qx-records"},
-      h("h3",null,"Latest requests",button("See all",{small:true,on:()=>{filter="All";show("Activity");}})),
-      rows.length?rows.slice(0,5).map(r=>h("button",{class:"qx-record",type:"button",on:{click:()=>matchOrDetails(r)}},
+      h("h3",null,"Latest requests",button("See all",{small:true,on:()=>{filter="All";query.value="";showPanel("Activity");}})),
+      rows.length?rows.slice(0,5).map(r=>h("button",{class:"qx-record",type:"button",data:{request:r.id},on:{click:()=>matchOrDetails(r)}},
         h("time",{title:stamp(r.updated)},Math.floor(r.updated/86400)===Math.floor(now()/86400)?
           new Date(r.updated*1000).toISOString().slice(11,16)+" UTC":new Date(r.updated*1000).toISOString().slice(5,10)),
         h("b",{class:r.side==="buy"?"qx-bid":"qx-ask"},r.side==="buy"?"Buy":"Sell"),
         h("span",null,coins(r.qbq_qubits)+" QBQ"),h("span",null,r.state))):note("Request activity will appear here."));
   }
+  function panelDetails(row){returnRow=row.id;details(row);}
+  function paintPanel(){
+    if(!panel)return;
+    const focus=document.activeElement, prior=focus.dataset.request;
+    const y=journal.scrollTop;
+    for(const key of panelTabs.children)key.setAttribute("aria-pressed",String(filter===key.textContent));
+    const panelList=(rows,empty)=>list(rows,empty,panelDetails,panelLimit,()=>{
+      panelLimit+=20;paintPanel();
+      journal.querySelectorAll("button.public-line")[panelLimit-20]?.focus({preventScroll:true});
+    });
+    if(panel==="Activity"){
+      if(!live())journal.replaceChildren(note("Waiting for current requests. Reconnecting automatically."));
+      else{
+        const term=query.value.trim().toLowerCase();
+        const history=snapshot.activity.filter(r=>(filter==="All"||mine(r,owner))&&r.id.includes(term));
+        journal.replaceChildren(panelList(history,"No matching records."),
+          note("Records remain public for 24 hours after their original expiry, including cancelled requests."));
+      }
+    }else{
+      const active=ownActive().filter(r=>allowed("cancel",r,owner));
+      journal.replaceChildren(
+        notice("warn","Mainnet settlement unavailable","A signed request moves no coins. There is no deposit to refund. Cancellation cannot reverse a separate Bitcoin or QBQ payment."),
+        paired?note("Open the desktop wallet to review your own requests."):
+        !live()?note("Waiting for the relay. Check your requests here after reconnecting."):
+        h("div",{class:"stack-sm"},h("h3",null,"Your active requests · "+active.length),
+          note("Select a request to review or cancel it. Either participant can cancel a match before expiry."),
+          panelList(active,"No open or matched requests for this wallet.")));
+    }
+    journal.scrollTop=y;
+    if(prior&&!focus.isConnected)(journal.querySelector('[data-request="'+prior+'"]')||closePanel).focus({preventScroll:true});
+  }
   function paint(){
     if(!alive())return;
+    const focus=document.activeElement;
+    const region=[historyRail,...levels.map(l=>l.rows),ticket,standalone.feed].find(r=>r.contains(focus));
     const good=live(), rows=good?snapshot.requests.filter(r=>!onlineOnly||presence(r)==="Online"):[],a=book(rows,"buy"),b=book(rows,"sell");
     ticker(summary,status,good,a,b);
     ticker(fullSummary,fullStatus,good,a,b);
     quick.calculate();standalone.calculate(true);recalc();
-    if(page==="Settlement & refunds"){
-      // Read the journal after reconnect and include both participants.
-      // Availability filters never apply to cancellation or recovery.
-      const active=good?snapshot.activity.filter(r=>allowed("cancel",r,owner)):[];
-      const manage=paired?note("Open the desktop wallet to review your own requests."):
-        !good?note("Waiting for the relay. Check your requests here after reconnecting."):
-        block("Your active requests · "+active.length,"history",
-          note("After an interruption, check this list before submitting again. Select a request to review or cancel it. Either participant can cancel a match before expiry."),
-          list(active,"No open or matched requests for this wallet."));
-      body.replaceChildren(block("Settlement & refunds","refund",
-        note("No deposit was taken. A signed request or match moves no coins. Cancelling is free and needs no refund."),
-        notice("warn","Mainnet settlement unavailable","A match is never an instruction to pay. Cancelling a request cannot reverse a separate Bitcoin or QBQ payment.")),manage);
-      return;
-    }
-    if(!good){
-      body.replaceChildren(offline?notice("warn","No fresh market data","Check your connection and clock. Retrying automatically."):note("Reading public requests…"));
-      return;
-    }
-    if(page==="Activity"){
-      const history=snapshot.activity.filter(r=>filter==="All"||mine(r,owner));
-      body.replaceChildren(block("Activity","history",group((paired?["All"]:["All","Mine"]).map(s=>button(s,{small:true,kind:s===filter?"btn-primary":"",on:()=>{filter=s;limit=20;paint();}}))),
-        ownAvailability(),ownActive().length?funding:null,search,list(history,"No matching records."),note("The relay keeps public records for 24 hours after the original expiry, including cancelled requests.")));
-      return;
-    }
     const owned=ownActive().sort((a,b)=>b.updated-a.updated);
     const yours=owned.length?block("Your requests · "+owned.length,"history",ownAvailability(),funding,list(owned.slice(0,3),""),
-      button("View all activity",{small:true,on:()=>{filter="Mine";show("Activity");}})):null;
-    if(!body.contains(board))body.replaceChildren(board);
-    chart.update([...a,...b].map(r=>({side:r.side,amount:BigInt(r.qbq_qubits),sats:BigInt(r.btc_sats)})),[],snapshot.time,snapshot.history,quoteNow()?.cents);
+      button("View all activity",{small:true,on:()=>{filter="Mine";query.value="";showPanel("Activity");}})):null;
+    chart.update([...a,...b].map(r=>({side:r.side,amount:BigInt(r.qbq_qubits),sats:BigInt(r.btc_sats)})),[],good?snapshot.time:now(),good?snapshot.history:[],quoteNow()?.cents);
     displayTicket();
-    const activity=[...snapshot.activity].sort((a,b)=>b.updated-a.updated);
+    const activity=good?[...snapshot.activity].sort((a,b)=>b.updated-a.updated):[];
     historyRail.replaceChildren(...(yours?[yours]:[]),recent(activity));
-    const previous=[...bookRail.querySelectorAll(".public-rows")].map(el=>el.scrollTop);
-    bookRail.replaceChildren(orderBook(a,b));
-    bookRail.querySelectorAll(".public-rows").forEach((el,i)=>{el.scrollTop=previous[i]||0;});
+    orderBook(a,b);
+    paintPanel();
+    if(region&&!focus.isConnected&&!overlay()){
+      const key=focus.dataset.request;
+      const target=key?region.querySelector('[data-request="'+key+'"]'):
+        [...region.querySelectorAll("button")].find(btn=>btn.textContent===focus.textContent);
+      (target||look).focus({preventScroll:true});
+    }
   }
   async function refresh(immediate=false){
     if(!alive())return;
@@ -769,17 +860,12 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       refreshPending=false;
       fetching=false;
       if(alive())onFx(fx);
-      if(alive() && visible()){
-        if(look!==document.activeElement || offline)paint();
-        else {
-          const focus=look.selectionStart, end=look.selectionEnd;
-          paint();look.focus({preventScroll:true});look.setSelectionRange(focus,end);
-        }
-      }
+      if(alive()&&visible())paint();
     }
   }
   function tick(){
     if(!alive())return;
+    if(panel&&root.closest("[hidden]"))hidePanel(false);
     if(!visible()||document.hidden)return;
     if(now()>=expiresOnline){expiresOnline=Infinity;next=0;paint();}
     recalc();
@@ -789,6 +875,10 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     if(pending&&!busy&&now()-pending.action.created>90)retry();
   }
   document.addEventListener("visibilitychange",tick);
-  show(page);
-  return {root,full,tick,accounts,quickAccounts,shortcuts,quoteNow,balances:recalc,focus:standalone.focus,dispose(){document.removeEventListener("visibilitychange",tick);chart.dispose();disposed=true;fx=null;pending=null;snapshot=null;owner=null;root.replaceChildren();full.replaceChildren();}};
+  paint();
+  return {root,full,tick,accounts,quickAccounts,shortcuts,quoteNow,balances:recalc,focus:standalone.focus,dispose(){
+    document.removeEventListener("visibilitychange",tick);
+    document.removeEventListener("keydown",panelKey,true);
+    document.removeEventListener("pointerdown",panelOutside,true);
+    layers.disconnect();reportBudget(null);chart.dispose();disposed=true;fx=null;pending=null;snapshot=null;owner=null;root.replaceChildren();full.replaceChildren();}};
 }

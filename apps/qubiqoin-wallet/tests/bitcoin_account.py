@@ -174,7 +174,8 @@ def check(screenshots=None, balance=False):
                     page.locator("#modalActs").get_by_role("button", name="Close").click()
                     assert not checks
                     exchange.get_by_role("button", name="Settlement & refunds").click()
-                    expect(exchange).to_contain_text("Mainnet settlement unavailable")
+                    expect(page.get_by_text("Mainnet settlement unavailable",exact=True)).to_be_visible()
+                    page.keyboard.press("Escape")
                     exchange.get_by_role("button", name="Send Bitcoin").click()
                     box = page.locator("#view-bitcoin")
                     expect(box).to_contain_text("Built-in account")
@@ -251,6 +252,11 @@ def check(screenshots=None, balance=False):
                     expect(box).to_contain_text("Prepare PSBT")
                     expect(box).to_contain_text("0.02000000 BTC")
                     assert core_checks
+                    page.locator('[data-tab="echange"]').click()
+                    expect(exchange).to_contain_text("Bitcoin Core · Separate account")
+                    expect(exchange).to_contain_text("Requests use built-in Bitcoin")
+                    expect(exchange.locator(".qx-post").get_by_role("button",name="Max",exact=True)).to_be_disabled()
+                    page.locator('[data-tab="bitcoin"]').click()
                     box.get_by_role("button", name="Use built-in Bitcoin").click()
                     expect(box).to_contain_text("Review payment")
                     expect(box).not_to_contain_text("0.02000000 BTC")

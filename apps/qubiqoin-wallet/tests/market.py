@@ -213,12 +213,45 @@ def run():
         expect(board.locator(".qx-my-signal")).to_contain_text("Awaiting check-in")
         assert not first_check_in_lost and not check_ins and len(signatures) == 1
         expect(board.get_by_role("button", name="Retry", exact=True)).to_have_count(0)
-        board.get_by_role("button", name="Settlement & refunds").click()
+        expect(board.get_by_role("button", name="Requests", exact=True)).to_have_count(0)
+        activity = board.get_by_role("button", name="Activity", exact=True)
+        settlement = board.get_by_role("button", name="Settlement & refunds", exact=True)
+        panel = board.locator(".qx-panel")
+        ticket.get_by_label("Total QBQ").fill("2.5")
+        board.get_by_label("Request ID or public link").fill("unchanged")
+        board.locator(".qx-filters").get_by_role("button", name="Sell", exact=True).click()
+        expect(board.locator(".qx-filters button").last).to_have_attribute("aria-pressed", "true")
+        page.evaluate("""() => {
+          const root=document.querySelector('#view-echange');
+          window.deskBefore=['.qx-desk','.qx-chart','.qx-book','.qx-ticket','#qt-qbq','.public-search input']
+            .map(s=>root.querySelector(s));
+        }""")
+        activity.click()
+        expect(panel).to_be_visible()
+        expect(panel.get_by_role("button", name="Close panel")).to_be_focused()
+        panel.get_by_role("button", name="Mine", exact=True).click()
+        panel.get_by_label("Filter activity by request ID").fill("unknown")
+        expect(panel).to_contain_text("No matching records.")
+        page.keyboard.press("Escape")
+        expect(activity).to_be_focused()
+        expect(panel).to_be_hidden()
+        expect(ticket.get_by_label("Total QBQ")).to_have_value("2.5")
+        expect(board.get_by_label("Request ID or public link")).to_have_value("unchanged")
+        expect(board.locator(".qx-filters button").last).to_have_attribute("aria-pressed", "true")
+        assert page.evaluate("window.deskBefore.every(e=>e?.isConnected)")
+        board.locator(".qx-filters").get_by_role("button", name="All", exact=True).click()
+        settlement.click()
         expect(board).to_contain_text("Your active requests · 1")
-        board.locator("button.public-line").first.click()
+        panel.locator("button.public-line").first.click()
         expect(page.locator("#modalActs")).to_contain_text("Cancel request")
-        page.locator("#modalActs").get_by_role("button", name="Close").click()
-        board.get_by_role("button", name="Requests", exact=True).click()
+        page.keyboard.press("Escape")
+        expect(page.locator("#modalBody")).not_to_be_visible()
+        expect(panel).to_be_visible()
+        expect(panel.locator("button.public-line").first).to_be_focused()
+        panel.get_by_role("button", name="Close panel").click()
+        expect(settlement).to_be_focused()
+        expect(panel).to_be_hidden()
+        assert page.evaluate("window.deskBefore.every(e=>e?.isConnected)")
         assert len(sent) == 2 and sent[0] == sent[1]
         data = get()
         assert len(data["requests"]) == 1 and data["price"] is None and not data["trades"]
@@ -245,7 +278,7 @@ def run():
         swap.get_by_role("button", name="Sell QBQ").click()
         swap.get_by_role("button", name="Request 0.00012345 BTC").click()
         expect(board.get_by_label("Total BTC")).to_have_value("0.00012345")
-        board.get_by_role("button", name="Requests", exact=True).click()
+        expect(panel).to_be_hidden()
         board.get_by_label("Request ID or public link").fill("https://qubiqoin.com/echange/#" + row["id"])
         board.get_by_role("button", name="Find", exact=True).click()
         expect(page.locator("#modalActs")).to_contain_text("Cancel request")
@@ -312,7 +345,7 @@ def run():
         modal.locator('input[type="password"]').fill(PASSWORD_A)
         page.locator("#modalActs").get_by_role("button", name="Sign and submit").click()
         expect(board).to_contain_text("3 independent lots listed", timeout=90000)
-        expect(board.locator(".qx-presence.online")).to_have_count(4, timeout=25000)
+        expect(board.locator(".qx-book .qx-presence.online")).to_have_count(4, timeout=25000)
         assert len(set(signatures)) == len(signatures) == 4 and len(check_ins) == 1
         assert len(sent) == 5 and len(set(sent)) == 4
         actual = get()
@@ -326,7 +359,7 @@ def run():
         assert [(r["qbq_qubits"], r["btc_sats"]) for r in parts] == [
             (133333334, 3001), (133333334, 3000), (133333333, 3000)]
 
-        board.get_by_role("button", name="Requests", exact=True).click()
+        expect(panel).to_be_hidden()
         expect(lots).to_have_value("1")
         expect(board.locator(".qx-funding")).to_contain_text("16.25000001 QBQ · Spendable 100 QBQ")
         ticket.get_by_role("button", name="Max", exact=True).click()
@@ -383,6 +416,9 @@ def run():
         expect(page.locator("#view-bitcoin")).to_contain_text("0.00100000 BTC")
         page.locator('[data-tab="echange"]').click()
         expect(funding).to_contain_text("Spendable 0.001 BTC ≈ $100.00")
+        expect(board.locator(".btc-allocation")).to_contain_text("0.00050000 BTC")
+        expect(board.locator(".btc-allocation")).to_contain_text("For new requests")
+        expect(board.locator(".swap-qbq .qbq-allocation")).to_contain_text("6.00000001 QBQ")
         ticket.get_by_role("button", name="Max", exact=True).click()
         expect(ticket.get_by_label("Total BTC")).to_have_value("0.0005")
         ticket.get_by_label("Total QBQ").fill("10")

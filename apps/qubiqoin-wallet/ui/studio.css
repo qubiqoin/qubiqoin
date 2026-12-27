@@ -430,7 +430,6 @@ html[data-theme="dark"] .on-dark { display:block; }
 .public-tape .market-metric+.market-metric{border-left:1px solid var(--line);padding-left:16px}
 .public-tape strong{font-size:clamp(17px,1.65vw,23px);letter-spacing:-.04em}
 .public-tape .market-metric:first-child strong,.btc-usd,.swap-avg b{color:var(--accent-text)}
-.public-nav{gap:6px}
 .public-card select,.public-card input {max-width:100%;width:100%}
 .public-rows{display:grid;gap:6px}
 .public-line{display:grid;min-width:0;width:100%;grid-template-columns:1fr .85fr 1fr;gap:5px 10px;padding:11px 12px;align-items:center;text-align:right;font:550 13px/1.45 var(--font-sans);color:var(--text-primary);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -657,7 +656,71 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
 .public-market .public-line.sell b { color:var(--qx-sell) }
 .public-market .public-tape { padding:12px 17px; gap:10px; border-radius:14px }
 .public-market .public-tape strong { font-size:clamp(16px,1.4vw,21px) }
-.public-market .public-nav .btn.btn-primary { color:var(--accent-text); background:var(--accent-soft); border-color:var(--accent-line); box-shadow:none }
+/* A single, persistent desk. The journal floats over the right edge
+   and remains below native wallet confirmations and search. */
+/* A retained transform animation on .view would anchor a fixed panel
+   to the full scrolling document instead of the viewport. */
+#view-echange.view:has(.qx-panel) { animation:none }
+.qx-toolbar .qx-notice { flex:1 1 370px }
+.qx-toolbar .qx-actions { margin-inline-start:auto; justify-content:flex-end }
+.qx-toolbar .qx-actions>.cluster { margin-inline-end:5px }
+.qx-toolbar .qx-actions .btn {
+  background:var(--bg-card); color:var(--text-primary);
+  border:1px solid var(--line); border-radius:10px;
+}
+.qx-toolbar .qx-actions .btn .ic { color:var(--accent-text) }
+.qx-toolbar .qx-actions .btn:is(:hover,[aria-expanded=true]) {
+  color:var(--accent-text); background:var(--accent-soft); border-color:var(--accent-line);
+}
+.qx-panel {
+  position:fixed; z-index:220; inset:84px 14px 14px auto;
+  width:min(430px,calc(100vw - 28px)); max-height:calc(100dvh - 98px);
+  display:flex; flex-direction:column; min-width:0; overflow:hidden;
+  color:var(--text-primary); background:var(--bg-card);
+  border:1px solid var(--line-mid); border-radius:19px;
+  box-shadow:0 18px 68px #0003,0 4px 18px #0001;
+  animation:qxSlideIn .2s var(--ease-out);
+}
+[data-theme="dark"] .qx-panel { box-shadow:0 18px 72px #000a,0 4px 20px #0004 }
+.qx-panel-head,.qx-journal-filter { display:flex; align-items:center; gap:10px; padding:15px 17px; border-bottom:1px solid var(--line) }
+.qx-panel-head h2 { display:flex; align-items:center; gap:10px; font-size:18px; letter-spacing:-.025em; margin:0; flex:1 }
+.qx-panel-head h2 .ic { color:var(--accent-text); width:19px; height:19px }
+.qx-panel-head .btn { width:34px; height:34px; padding:0; border-radius:50%; justify-content:center; flex:none }
+.qx-journal-filter { padding-block:10px }
+.qx-journal-filter .seg { flex:none; width:auto; gap:3px; padding:3px }
+.qx-journal-filter input { flex:1; min-width:0; min-height:34px; padding:7px 10px; font-size:13px }
+.qx-journal-filter .seg button { min-height:26px; font-size:12px; padding:4px 9px }
+.qx-journal {
+  display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:max-content;
+  flex:1; min-height:0; gap:12px; padding:14px 17px 22px; overflow-y:auto;
+  scrollbar-width:thin; scrollbar-color:var(--line-mid) transparent; overscroll-behavior:contain;
+}
+.qx-journal :is(p,h3) { margin:0 }
+.qx-journal .muted { font-size:13px; line-height:1.55 }
+.qx-journal .public-line { padding:10px; font-size:13px; gap:5px }
+.qx-journal .public-legend { padding-block:3px; font-size:12px }
+/* Keep the exact fractional BTC price together in the narrow journal. */
+.qx-journal .public-line small:first-of-type {
+  grid-template-columns:minmax(0,1fr) minmax(0,max-content) minmax(0,max-content);
+  gap:6px;
+}
+.qx-journal .public-line:has(small:first-of-type>span:first-child:empty) {
+  grid-template-columns:minmax(0,1.48fr) minmax(0,.65fr) minmax(0,.87fr);
+}
+.qx-journal .public-line small.public-id { display:flex; justify-content:space-between; gap:6px }
+@keyframes qxSlideIn { from { transform:translateX(20px); opacity:.2 } }
+@media(prefers-reduced-motion:reduce) { .qx-panel { animation:none } }
+[data-fx="low"] .qx-panel { animation:none }
+@media(max-width:680px) {
+  .qx-panel { inset:10dvh 7px 7px; width:auto; max-height:none; border-radius:17px }
+  .qx-panel-head,.qx-journal-filter,.qx-journal { padding-inline:11px }
+  .qx-journal-filter { flex-wrap:wrap }
+  .qx-journal-filter input { flex-basis:126px }
+  .qx-toolbar .qx-actions { width:100%; justify-content:flex-end }
+  .qx-toolbar .qx-actions>.cluster { margin-right:auto }
+  .public-market .qx-actions .btn { padding-inline:8px; min-height:36px }
+}
+@media(max-height:500px) { .qx-panel { inset-block:7px; max-height:none } }
 .qx-board { container:qxBoard / inline-size }
 .qx-notice { display:flex; gap:8px; align-items:center; font:500 12px/1.45 var(--font-sans); color:var(--text-secondary) }
 .qx-notice .ic { width:15px; height:15px; color:var(--accent-text); flex:none }

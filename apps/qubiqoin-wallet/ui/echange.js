@@ -1,6 +1,6 @@
 import {referencePrice} from "/ui/price.mjs";
 import { usd } from "/ui/market-math.mjs";
-import { bitcoinAccount } from "/ui/bitcoin.mjs";
+import { bitcoinAccount, requestBreakdown } from "/ui/bitcoin.mjs";
 
 const stamp = t => new Date(t*1000).toLocaleString();
 const sats = n => (n/100000000).toFixed(8);
@@ -57,7 +57,15 @@ export function buildEchange(c,openReview){
   const direction=o=>o.role==="seller"?"buy":"sell";
   const orders=(dir,personal=false)=>current().filter(o=>(personal?direction(o):o.ticket.side)===dir).sort((a,b)=>(rate(a.ticket.terms)-rate(b.ticket.terms))*(dir==="sell"?1:-1));
   let market=null, marketGeneration=0;
-  let external=false, account=null, network=null;
+  let external=false, account=null, network=null, requests=null;
+  const qbqLimits=[requestBreakdown(c,"QBQ"),requestBreakdown(c,"QBQ")];
+  function reportBudget(value) {
+    requests=value;
+    const b=state()?.wallet?.balance;
+    const confirmed=b?.confirmed_spendable??b?.spendable??b?.available;
+    for(const limit of qbqLimits)limit.update(value?.sell,confirmed);
+    account?.setRequestBudget(value?.buy);
+  }
   const coreMode=()=>external||!!state()?.app.devnet||paired;
   const balanceText=()=>balance?sats(balance.sats)+" BTC":"Check balance";
   const balanceNote=()=>[state().app.devnet?"Regtest":coreMode()?"Bitcoin Core":"Built-in wallet",
@@ -107,10 +115,11 @@ export function buildEchange(c,openReview){
     if(!state().app.devnet){
       document.getElementById("ovPrice").textContent="QBQ and Bitcoin accounts";
       if(!market)return;
-      const funds=()=>h("div",{class:"swap-qbq"},c.emblem("sm"),
-        metric("Available QBQ",qbq(b.spendable??b.available)+" QBQ","Mainnet · "+(state().chain.mode==="full"?"Full DNA":"Light DNA")));
-      market.accounts.replaceChildren(funds(),account?.exchange || locked());
-      market.quickAccounts.replaceChildren(funds(),account?.quick || locked());
+      const funds=limit=>h("div",{class:"swap-qbq"},c.emblem("sm"),
+        h("div",{class:"qbq-funds-body"},
+          metric("QBQ · Spendable balance",qbq(b.spendable??b.available)+" QBQ","Mainnet · "+(state().chain.mode==="full"?"Full DNA":"Light DNA")),limit.root));
+      market.accounts.replaceChildren(funds(qbqLimits[0]),account?.exchange || locked());
+      market.quickAccounts.replaceChildren(funds(qbqLimits[1]),account?.quick || locked());
       market.shortcuts.replaceChildren(...(account?.shortcuts?[account.shortcuts]:[]));
       if(!header.contains(market.root))header.replaceChildren(market.root);
       book.replaceChildren();quick.replaceChildren();
@@ -206,6 +215,8 @@ export function buildEchange(c,openReview){
     const request={wallet,review:plan.review};
     openModal({title:"Review Bitcoin payment",body:[
       notice("warn","Bitcoin mainnet","Check the full address and total. You have two minutes to confirm. Bitcoin payments are irreversible."),
+      requests?.buy.used>0n ? notice("warn","Open Bitcoin commitments",
+        "This account has active buy requests. A separate Bitcoin payment can leave too little for those requests. Check Activity before sending.") : null,
       field("Recipient",hashbox(plan.address,"Copy")),
       metric("Send",sats(plan.sats)+" BTC",plan.inputs+" input(s) · "+plan.rate+" sat/vB requested"),
       metric("Network fee",sats(plan.fee)+" BTC",sats(plan.change)+" BTC returns to your account"),
@@ -249,7 +260,7 @@ export function buildEchange(c,openReview){
     account=bitcoinAccount(c,btcPanel,{
       core:coreMode(),wallet:owner,network,
       onBalance(result){balance=result;market?.balances();announceBitcoin();if(state().app.devnet)render();},
-      toggle(){external=!external;balance=null;announceBitcoin();renderBitcoin();render();account.tick();},
+      toggle(){external=!external;balance=null;announceBitcoin();renderBitcoin();render();market?.balances();account.tick();},
       showBitcoinReview,psbt
     });
     account.setFx(market?.quoteNow()??null);
@@ -326,7 +337,10 @@ export function buildEchange(c,openReview){
       const {marketPanel}=await import("/ui/market.mjs");
       if(!current())return;
       market=marketPanel(c,wallet,()=>!echange.root.hidden||!quickswap.root.hidden||!btcView.root.hidden,fx=>account?.setFx(fx),
-        ()=>balance&&!balance.stale&&Date.now()-balance.checked<30000?balance.sats:null);
+        ()=>{
+          const age=balance?Date.now()-balance.checked:Infinity;
+          return !coreMode()&&balance&&!balance.stale&&age>=0&&age<30000 ? balance.sats : null;
+        },value=>{if(current())reportBudget(value);});
       quickswap.root.replaceChildren(market.full);
       render();
       market.tick();
@@ -344,6 +358,7 @@ export function buildEchange(c,openReview){
     if(!s.unlocked||s.active!==owner||network!==s.app.network){
       ++marketGeneration;
       market?.dispose();market=null;
+      reportBudget(null);
       header.replaceChildren();quickswap.root.replaceChildren();
       book.replaceChildren();quick.replaceChildren();
       account?.dispose();account=null;network=s.app.network;

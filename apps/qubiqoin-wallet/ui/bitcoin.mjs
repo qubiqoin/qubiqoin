@@ -6,6 +6,43 @@ const btc = n => (n / 100_000_000).toFixed(8) + " BTC";
 const number = n => Number.isSafeInteger(n) && n >= 0 && n <= MAX_SATS;
 const interval = core => core ? 10_000 : 15_000;
 
+// These figures describe local request capacity. A relay entry can never
+// change a coin balance or stand in for a verified deposit.
+export function requestFigures(item, currentFunds, symbol, quote = null) {
+  if (!item || typeof item.used !== "bigint" || item.used <= 0n ||
+      !["BTC", "QBQ"].includes(symbol) || item.side !== (symbol === "BTC" ? "buy" : "sell"))
+    return null;
+  const format = units => (units / 100_000_000n) + "." +
+    (units % 100_000_000n).toString().padStart(8,"0") + " " + symbol;
+  const fresh = number(currentFunds) && item.spendable === currentFunds;
+  const remaining = fresh && item.used < BigInt(currentFunds) ? currentFunds - Number(item.used) : 0;
+  const valid = fresh && item.left === remaining;
+  return {
+    requested:format(item.used),
+    available:valid ? format(BigInt(remaining)) : "—",
+    value:valid && symbol === "BTC" && readFx(quote) ? "≈ " + usd(remaining,quote) : "",
+    short:fresh && item.used > BigInt(currentFunds)
+  };
+}
+
+export function requestBreakdown({h, setText}, symbol) {
+  const buy = symbol === "BTC";
+  const used = h("b"), left = h("b"), estimate = h("span");
+  const root = h("div", {class:"request-breakdown " + (buy ? "btc" : "qbq") + "-allocation",hidden:true},
+    h("div",null,h("span",null,buy ? "Buy requests" : "Sell requests"),used),
+    h("div",null,h("span",null,"For new requests"),left,estimate),
+    h("small",null,"0 " + symbol + " locked by requests"));
+  return {root, update(item, funds, quote) {
+    const data = requestFigures(item,funds,symbol,quote);
+    root.hidden = !data;
+    root.classList.toggle("is-short", !!data?.short);
+    setText(used,data?.requested || "");
+    setText(left,data?.available || "");
+    setText(estimate,data?.value || "");
+    estimate.hidden = !data?.value;
+  }};
+}
+
 export function refreshDelay(core, failures) {
   return Math.min(300_000, interval(core) * 2 ** Math.min(5, failures));
 }
@@ -45,6 +82,7 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
   const text = label => h("p", { class:"muted", text:label });
   const input = (placeholder, attrs = {}) => h("input", { type:"text", autocomplete:"off", spellcheck:"false", placeholder, ...attrs });
   let disposed = false, operation = false, saving = false, checking = false;
+  let requestBudget = null;
   let balance = null, address = "", inlineAddress = "", error = "", saveError = "", deposit = null;
   let failures = 0, due = 0, wasLive = false, paused = false;
   const current = () => !disposed && !!expected && state()?.unlocked && state().active === wallet &&
@@ -54,7 +92,8 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
   const live = () => backedUp() && enabled() && !paused && !saving;
   const shown = node => node?.isConnected && !node.closest("[hidden]");
   const visible = () => current() && !document.hidden && (shown(root) || shown(exchange) || shown(quick)) &&
-    (document.getElementById("modal").hidden || !!deposit?.root.isConnected);
+    (document.getElementById("modal").hidden || !!deposit?.root.isConnected ||
+      (!core && !!document.querySelector("#modal:not([hidden]) .qx-buy-password")));
   const call = (op, data = {}) => api("/api/bitcoin/" + (core ? "" : "account-") + op,
     core ? data : { ...data, wallet });
   const privacy = "Balance checks and payments share this public Bitcoin address and your IP with Blockstream. " +
@@ -64,6 +103,7 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
 
   function statusBox(compact = false) {
     const metric = label => h("div", { class:"market-metric" }, h("small", { text:label }), h("strong", { text:"—" }));
+    const budget = network === "mainnet" && !paired && !core ? requestBreakdown(c, "BTC") : null;
     const usdValue = h("small", { class:"btc-usd" });
     const confirmed = metric(core ? "Trusted" : "Confirmed");
     const pending = metric(core ? "Untrusted pending" : "Pending");
@@ -80,16 +120,18 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
       const label = core ? "Trusted Bitcoin Core balance" : "Confirmed Bitcoin balance";
       confirmed.setAttribute("aria-label", label);
       confirmed.title = label;
-      confirmed.replaceChildren(h("div", { class:"btc-line" }, icon("btc"), amountValue), usdValue);
+      confirmed.replaceChildren(h("small",{class:"btc-wallet-caption"},core ? "Bitcoin Core · Separate account" : "Bitcoin · Confirmed balance"),
+        h("div", { class:"btc-line" }, icon("btc"), amountValue,usdValue));
     }
     const element = compact ? h("div", { class:"btc-summary btc-inline-bar" },
       h("div", { class:"btc-inline-content" },
         h("div", { class:"btc-totals" }, confirmed, pending),
-        h("div", { class:"btc-controls" }, freshness, liveButton),
+        budget?.root || null,
+        h("div", { class:"btc-controls" }, freshness, liveButton, core ? null : refresh),
         privacyLine, details),
       paired ? null : h("div", { class:"btc-inline-actions" }, add, send))
       : h("div", { class:"btc-summary" },
-      h("div", { class:"btc-totals" }, confirmed, pending), usdValue, freshness, details,
+      h("div", { class:"btc-totals" }, confirmed, pending), usdValue, budget?.root || null, freshness, details,
       h("div", { class:"cluster" }, liveButton, refresh),
       h("small", { class:"muted", text:core
         ? "Local Core wallet totals, including trusted change. Automatic checks every 10 seconds while this account is visible."
@@ -103,7 +145,9 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
       pending.hidden = compact && !balance?.pending;
       setText(pending.lastElementChild, pending.hidden ? "" : balance ? btc(balance.pending) : "—");
       const last = balance ? (compact ? new Date(balance.checked).toLocaleTimeString() : new Date(balance.checked).toLocaleString()) : "";
-      const stale = balance && (error || (live() && now - balance.checked > 2 * interval(core)));
+      const age = balance ? now - balance.checked : Infinity;
+      const stale = balance && (error || age < 0 || age >= 2 * interval(core));
+      budget?.update(requestBudget,stale ? null : balance?.sats,quote);
       const message = checking ? "Checking " + provider + "…"
         : stale ? "Last known balance · " + last
         : balance ? "Checked " + last
@@ -113,8 +157,9 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
       if (compact) {
         freshness.title = balance ? new Date(balance.checked).toLocaleString() : message;
         privacyLine.hidden = live() && !core;
+        refresh.title = "Refresh balance · Shares your Bitcoin address and IP with Blockstream";
         setText(privacyLine, !backedUp() ? "Confirm your recovery backup in Security to use Bitcoin."
-          : core ? "Bitcoin Core · Local checks every 10s while visible."
+          : core ? "Requests use built-in Bitcoin. Switch accounts in Bitcoin to check that balance."
           : "Checks share your address and IP with Blockstream · Live every 15s");
         if (add) add.disabled = operation || !backedUp();
         if (send) send.disabled = operation || !backedUp();
@@ -331,6 +376,13 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
   return {
     tick, current, exchange, quick, shortcuts,
     setFx(value) { fx = value; paint(); },
+    setRequestBudget(item) {
+      if (!current() || core || paired) return;
+      if ((requestBudget?.used ?? 0n) === (item?.used ?? 0n) &&
+          requestBudget?.left === item?.left && requestBudget?.spendable === item?.spendable) return;
+      requestBudget = item;
+      paint();
+    },
     afterSend() {
       to.value = amount.value = "";
       balance = null;
@@ -342,7 +394,7 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
     dispose() {
       disposed = true;
       if (deposit?.root.isConnected) c.closeModal();
-      balance = deposit = null;
+      balance = deposit = requestBudget = null;
       address = inlineAddress = "";
       inline.textContent = "";
       if (shortcuts) shortcuts.replaceChildren();
