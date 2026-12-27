@@ -580,7 +580,7 @@ body[data-page="talks"] { display:flex; flex-direction:column; height:100vh; hei
 .qx-terminal>* { min-width:0 }
 .qx-wrap .glass,.qx-wrap .market-panel { background:var(--bg-card); border-radius:16px }
 .qx-terminal .qx-chart { height:100% }
-.qx-terminal .qx-canvas { flex:1 1 0; min-height:266px; height:auto; max-height:410px }
+.qx-terminal .qx-canvas { flex:1 1 0; min-height:266px; height:auto; max-height:600px }
 .qx-terminal .qx-caption { margin-top:auto }
 .qx-terminal .market-panel { --pad:16px }
 .qx-terminal .market-panel>p { margin-top:4px }
@@ -591,16 +591,25 @@ body[data-page="talks"] { display:flex; flex-direction:column; height:100vh; hei
 .qx-terminal .market-tabs [data-direction="sell"][aria-pressed=true] { background:var(--accent-soft); color:var(--qx-sell) }
 .qx-terminal .market-tabs [data-direction] { font-size:14px; min-height:35px }
 .qx-wrap .market-panel #request-search { margin:12px var(--pad) 0; width:calc(100% - var(--pad)*2); min-height:36px; padding:7px 10px; font-size:13px; border:1px solid var(--line-mid); border-radius:9px; color:var(--text-primary); background:var(--bg-inset) }
-.qx-terminal #requests { gap:10px; min-height:250px; max-height:389px; overflow:auto; scrollbar-width:thin }
+.qx-terminal .qx-book { align-self:start; padding-bottom:8px; overflow:hidden }
+.qx-book-meta,.qx-line-label { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px; font-size:12px; color:var(--text-secondary) }
+.qx-book-meta { margin:5px var(--pad) 0 }
+.qx-terminal .qx-book #availability-note { font-size:12px; line-height:1.4; margin-top:7px }
+.qx-filter-empty { display:grid; justify-items:center; text-align:center; gap:6px; padding:12px var(--pad); border-top:1px solid var(--line) }
+.qx-filter-empty b { color:var(--text-primary) }
+.qx-filter-empty button { margin-top:4px; min-height:36px; padding:5px 12px; font-size:13px }
+.qx-terminal #requests { flex:none; gap:0; margin-top:12px }
 .qx-side { padding-inline:var(--pad); overflow-wrap:anywhere }
-.qx-side+.qx-side { border-top:1px solid var(--line); padding-top:13px }
-.qx-side-title { display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; align-items:center; font:500 12px/1.4 var(--font-sans) }
+.qx-side+.qx-side { border-top:1px solid var(--line); margin-top:4px }
+.qx-side-title { display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; align-items:center; font:500 12px/1.4 var(--font-sans); background:var(--bg-inset); margin-inline:calc(-1 * var(--pad)); padding:8px var(--pad) }
 .qx-side-title b { font-size:13px }
 .qx-side p { margin:10px 0; font-size:12px }
-.qx-level { display:grid; grid-template-columns:1fr .85fr 1.25fr; gap:7px; align-items:center; text-align:right; text-decoration:none; font:550 13px/1.4 var(--font-sans); font-variant-numeric:tabular-nums; min-height:30px; margin-inline:-6px; padding:5px 6px; border-radius:6px }
+.qx-level { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1.25fr); gap:5px; align-items:center; text-align:right; text-decoration:none; font:550 13px/1.4 var(--font-sans); font-variant-numeric:tabular-nums; padding:5px 3px }
 .qx-level>:first-child { text-align:left }
 .qx-level:not(.qx-head)>span { color:var(--text-primary) }
-.qx-level.qx-head { margin-top:5px; font-size:12px; color:var(--text-secondary) }
+.qx-level.qx-head { font-size:12px; color:var(--text-secondary) }
+.qx-level-info { grid-column:1/-1; display:flex; align-items:center; flex-wrap:wrap; gap:3px 6px }
+.qx-level-info .maker-status { margin-left:auto }
 a.qx-level:hover { background:var(--bg-inset) }
 .qx-terminal .quick-swap { display:flex; flex-direction:column; margin:0; --quick-pad:16px }
 .qx-terminal .quick-controls { background:none; border:none; padding-bottom:12px }
@@ -691,11 +700,10 @@ a.qx-level:hover { background:var(--bg-inset) }
 .qx-terminal #quick-estimate { color:var(--accent-text); font-variant-numeric:tabular-nums }
 .qx-terminal .quick-entry .market-tabs button { min-width:37px; padding:6px }
 .qx-terminal .quick-entry input { font-size:18px; width:100% }
-.qx-terminal #requests { max-height:434px }
-.qx-terminal #requests .qx-side { flex-shrink:0 }
-.qx-terminal #requests [data-levels] { overflow:auto; max-height:294px; scrollbar-width:thin }
-.qx-terminal #requests:has(.qx-side + .qx-side) [data-levels] { max-height:136px }
-.qx-terminal [data-levels] .qx-level { margin:0; padding:4px 3px }
+.qx-terminal #requests [data-levels] { overflow:auto; max-height:436px; scrollbar-width:thin; scrollbar-color:var(--line-mid) transparent }
+.qx-terminal #requests:has([data-levels="sell"]):has([data-levels="buy"]) [data-levels] { max-height:192px }
+.qx-terminal [data-levels] .qx-level { border-top:1px solid var(--line); padding:5px 3px }
+.qx-terminal #requests .market-pager { margin:6px var(--pad) 2px; justify-content:center }
 .qx-terminal [data-levels] .qx-level:focus-visible { outline-offset:-2px }
 .qx-terminal .qx-level { row-gap:1px; font-size:12px; overflow-wrap:anywhere }
 .qx-terminal .qx-level small { font-size:11px; color:var(--text-secondary) }
@@ -722,11 +730,8 @@ a.qx-level:hover { background:var(--bg-inset) }
 .qx-chart .qx-info { font-variant-numeric:tabular-nums }
 .qx-until { color:var(--text-secondary); display:block; font-size:12px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
 .qx-terminal .qx-until { margin-bottom:7px }
-.qx-terminal [data-levels] .qx-level { grid-template-columns:minmax(0,1fr) minmax(65px,.85fr) minmax(0,1.25fr) }
-
-.availability-filter { display:flex; gap:7px; align-items:center; margin:12px var(--pad) 0; font-size:13px; cursor:pointer }
+.availability-filter { display:flex; gap:7px; align-items:center; cursor:pointer }
 .availability-filter input[type=checkbox] { width:16px; min-height:0; height:16px; margin:0; accent-color:var(--accent) }
-.qx-terminal .qx-level .maker-status { grid-column:1/-1; text-align:left; font-size:11px; font-weight:550 }
 .maker-status::before { content:"●"; margin-right:5px }
 .maker-status[data-status="Online"]::before { color:var(--qx-buy) }
 .qx-terminal .qx-level small { overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
@@ -737,3 +742,38 @@ a.qx-level:hover { background:var(--bg-inset) }
 .quick-interest { flex-wrap:wrap; gap:6px }
 #lots-field label { display:block; margin-bottom:6px }
 #lots-field p { margin:6px 0; font-size:12px; color:var(--text-secondary) }
+
+/* The amount, its unit and Max form one input group at every width. */
+.qx-line-label small { font-size:12px }
+.qx-entry { display:flex; align-items:center; border-radius:11px; background:var(--bg-inset); border:1px solid var(--line-mid); padding:4px; gap:4px; margin:4px 0 8px }
+.qx-entry:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft) }
+.qx-terminal .qx-entry input { flex:1; width:0; min-width:0; min-height:32px; border:0; box-shadow:none; outline:0; padding:4px 5px; background:none; font:600 16px/1.25 var(--font-sans); font-variant-numeric:tabular-nums; color:var(--text-primary) }
+.qx-entry>span { font:650 12px var(--font-sans); padding:0 7px; color:var(--text-secondary) }
+.qx-entry .market-tabs { border:0; padding:0; background:none }
+.qx-terminal .qx-entry .market-tabs button,.qx-terminal .qx-line-label .market-tabs button { padding-inline:7px; min-height:32px }
+.qx-terminal .qx-entry .market-tabs button[aria-pressed=true] { background:var(--btn-primary-bg); color:var(--btn-primary-text) }
+.qx-max { padding:6px 8px; min-height:32px; border:0; border-radius:8px; background:var(--accent-soft); color:var(--accent-text); font:650 12px var(--font-sans); cursor:pointer }
+.qx-max:hover:enabled { background:var(--btn-primary-bg); color:var(--btn-primary-text) }
+.qx-max:disabled { opacity:.5; cursor:default }
+.qx-conversion:not([hidden]) { display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:8px }
+.qx-conversion p { font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+.qx-allocation { margin:0 0 10px }
+.qx-allocation .size-controls button { font-size:12px; padding:4px; min-height:28px }
+.qx-range { display:flex; gap:10px; align-items:center; margin:-3px 0 4px }
+.qx-range output { min-width:4ch; text-align:right; font:650 12px var(--font-sans); font-variant-numeric:tabular-nums; color:var(--accent-text) }
+.qx-terminal .qx-range input[type=range] {
+  appearance:none; flex:1; width:0; min-width:0; height:26px; min-height:0; margin:0; padding:0; border:0; border-radius:5px; cursor:pointer; box-shadow:none;
+  background:linear-gradient(var(--accent),var(--accent)) left center/var(--qx-fill,0%) 4px no-repeat,linear-gradient(var(--line-mid),var(--line-mid)) left center/100% 4px no-repeat;
+}
+.qx-range input::-webkit-slider-thumb { appearance:none; border:2px solid var(--bg-card); background:var(--accent); box-shadow:0 0 0 1px var(--accent); width:14px; height:14px; border-radius:50% }
+.qx-range input::-moz-range-thumb { border:2px solid var(--bg-card); background:var(--accent); box-shadow:0 0 0 1px var(--accent); width:10px; height:10px; border-radius:50% }
+.qx-terminal .qx-range input:disabled { opacity:.45; cursor:default }
+.qx-range input:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+@media (prefers-reduced-motion:no-preference) {
+  .qx-range input { transition:background-size .18s ease-out }
+  .qx-range input:active { transition:none }
+  .qx-range input::-webkit-slider-thumb { transition:transform .14s ease-out }
+  .qx-range input::-moz-range-thumb { transition:transform .14s ease-out }
+  .qx-range input:enabled:is(:hover,:focus)::-webkit-slider-thumb { transform:scale(1.2) }
+  .qx-range input:enabled:is(:hover,:focus)::-moz-range-thumb { transform:scale(1.2) }
+}

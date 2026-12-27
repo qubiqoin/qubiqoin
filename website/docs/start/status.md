@@ -2,6 +2,8 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
+[QBQ 1.3.6]({{com}}/news/#release-136) updates the Exchanger order book and adds USD total entry, inline Max and a percentage slider. Android remains on 1.3.5.
+
 [QBQ 1.3.5]({{com}}/news/#release-135) adds independent sell lots on Windows, BTC and USD prices, optional maker availability and the online list in Talks.
 
 [QBQ 1.3.4]({{com}}/news/#release-134) fixed a Windows startup problem in 1.3.3 and included the earlier [two ML-DSA security fixes]({{org}}/security/#release-131). If the wallet stays on the loading screen, [follow the manual update steps]({{doc:visual-updates}}). Check [Downloads]({{org}}/download/) and the [Chrome page]({{org}}/chrome/) for current versions.

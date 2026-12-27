@@ -4,9 +4,9 @@ Create a mainnet wallet, recover an existing Chrome backup, receive QBQ, sign pa
 
 ## Install and update
 
-Version 1.3.5 bundles `fips204` 0.5.2 in the WebAssembly wallet engine. See the [security update in 1.3.1](../../docs/releases/1.3.1.md#security-update).
+Version 1.3.6 bundles `fips204` 0.5.2 in the WebAssembly wallet engine. See the [security update in 1.3.1](../../docs/releases/1.3.1.md#security-update).
 
-1. Find `qubiqoin-chrome-1.3.5.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) before extracting to a permanent folder. The SHA-256 for 1.3.5 is `707415dbebcc2f3bb65e3381c0e1e3808e29ab8789f8399ed12d5c8a3a2bd260`.
+1. Find `qubiqoin-chrome-1.3.6.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) before extracting to a permanent folder. The SHA-256 for 1.3.6 is `a8bb967ad54a04701bc339a79a86bfeb7fc20cb48092c2612472fe2942415272`.
 2. Open `chrome://extensions`. Enable **Developer mode** and choose **Load unpacked**. Select the extracted folder containing `manifest.json`.
 3. Pin QBQ (previously QUBIQOIN in 1.2.9). Open it and use the expand button for a full tab.
 
@@ -53,11 +53,15 @@ The [visual guide](https://qubiqoin.org/docs/visual-guides/chrome/) covers each 
 
 **Exchanger** opens the public QBQ/BTC market. The expand button opens a wider view. **Buy QBQ** shows sellers and **Sell QBQ** shows buyers. A request expresses interest without proving funds. It cannot set a verified price, reserve coins, start a swap or settle a trade. Never send coins directly based on a request.
 
+**Online only** is checked by default. The order book and Quick Swap include only makers with a current signed check-in reported by the relay. Clear the checkbox above the book to show all open requests, including makers with unknown status. Quick Swap and matching always exclude explicitly offline makers. Chrome does not send check-ins, so Chrome requests can have unknown status.
+
+For QBQ sales in **Trade** or **Quick Swap**, use **Max** or the percentage slider to check available QBQ before fees. This queries the public node for your address and counts up to eight mature, unspent payment outputs, following the Chrome payment planner. Chrome has no BTC balance to size purchases.
+
 When the public feed includes a recent BTC/USD quote from at least two distinct supported sources, Chrome shows dollar estimates for Bitcoin, the price per QBQ in each request, and the requested total. Quick Swap also shows the estimated dollar value of the suggested BTC total. These estimates disappear if the feed is stale or the quote reaches two minutes old. No extra host permission is required. The signed amounts stay in QBQ and BTC.
 
 [Popup](../../docs/images/chrome-exchange-popup.png) · [Expanded market](../../docs/images/chrome-exchange-tab.png) · [30-day request form](screenshots/chrome-publish-30-days.png)
 
-1. To **Publish**, choose a side and enter the QBQ amount and total BTC. Select **Expires in** for 1, 6, 12 or 24 hours, or 3, 7, 14 or 30 days. The default is 24 hours. Check the exact UTC expiry, amounts, rate and public market ID before signing. Review sets the deadline, so waiting to sign shortens the remaining listing time. The BTC amount stays fixed even if market prices move. Publishing reveals your terms and a stable, separate market ID derived locally from this wallet. Older wallets need a password once to derive that ID.
+1. Open **Trade**, choose a side and enter the QBQ amount and total BTC. With a fresh quote, select **USD** to enter a dollar total. Each edit converts to BTC once, rounding down to eight decimals. Later quotes leave that BTC amount unchanged. If the quote expires, switch to **BTC** to review the fixed amount or wait for a fresh quote. Select **Expires in** for 1, 6, 12 or 24 hours, or 3, 7, 14 or 30 days. The default is 24 hours. Check the exact UTC expiry, amounts, rate and public market ID before signing. Review sets the deadline, so waiting to sign shortens the remaining listing time. The BTC amount stays fixed even if market prices move. Publishing reveals your terms and a stable, separate market ID derived locally from this wallet. Older wallets need a password once to derive that ID.
 2. In **Quick Swap**, pick **QBQ** or **BTC** and enter what you want to pay or receive. Funded orders and open requests have separate totals. The planner favors an exact whole request, then the closest total within your amount using up to three requests. At equal totals it favors the best rate. A larger request is marked as above your amount. Check the maker ID and terms with **Review match** for each request separately. Chrome verifies the original announcement signature locally before signing a match. Publishing, matching and cancellation each require explicit review and the wallet password.
 3. **My activity** shows open requests and recent updates for your market ID. Select a row to share its public link or cancel an open or matched request. Either participant may cancel a match. Anyone can look up an ID or link in the current feed.
 4. **History** separates recent request activity from settled trades. No deposits or refunds occur in this view. Manage any existing desktop contracts in the original desktop wallet.
@@ -92,7 +96,7 @@ cargo build --locked --release -p qubiqoin-market
 python integrations/chrome/test_market.py
 ```
 
-The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.3.5.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
+The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.3.6.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
 
 The Exchanger test launches the local market binary on loopback with disposable storage and two fresh Chrome profiles. It checks 30-day publication, exact signed deadlines, stale quotes, removal of expired requests, recovery from a future-dated feed, signature verification, retry after a lost reply, exact matching and cancellation. Set `QBQ_MARKET_BIN` to override the binary location. The separate `test_market.py --capture` mode takes read-only screenshots of the current public book with no wallet loaded.
 

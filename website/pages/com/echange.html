@@ -31,7 +31,7 @@
 
     <div class="qx-terminal">
       <div class="qx-graph" id="market-chart"></div>
-      <section class="glass market-panel" aria-labelledby="requests-title">
+      <section class="glass market-panel qx-book" aria-labelledby="requests-title">
         <header>
           <h2 id="requests-title">Order book <span id="requests-count"></span></h2>
           <div class="market-tabs" role="group" aria-label="Filter requests by maker side">
@@ -40,8 +40,10 @@
             <button type="button" data-side="sell" aria-pressed="false">Sell</button>
           </div>
         </header>
-        <p>Signed requests · Unfunded</p>
-        <label class="availability-filter"><input id="online-only" type="checkbox"> Online only</label>
+        <div class="qx-book-meta"><span>Signed · Unfunded</span>
+          <label class="availability-filter"><input id="online-only" type="checkbox" checked autocomplete="off" aria-describedby="availability-note"> Online only</label>
+        </div>
+        <p id="availability-note">Online makers checked in within 90 seconds. This filter also applies to best prices and Quick Swap.</p>
         <input type="search" id="request-search" placeholder="Find a request by ID" aria-label="Filter signed requests by ID" autocomplete="off" spellcheck="false" maxlength="64">
         <div class="market-list" id="requests">Checking signed requests…</div>
       </section>
@@ -56,13 +58,46 @@
             <button type="button" data-maker="buy" aria-pressed="true">Buy QBQ</button>
             <button type="button" data-maker="sell" aria-pressed="false">Sell QBQ</button>
           </div>
-          <label for="draft-budget" id="budget-label">My budget · BTC (optional)</label>
-          <input id="draft-budget" type="text" inputmode="decimal" autocomplete="off" maxlength="17" placeholder="Enter available balance">
-          <div class="size-controls"><button type="button" data-size="30" disabled>30%</button><button type="button" data-size="50" disabled>50%</button><button type="button" data-size="100" disabled>Max</button></div>
-          <label for="draft-amount">Total QBQ</label>
-          <input id="draft-amount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="17" placeholder="0.00000000">
-          <label for="draft-btc">Total BTC</label>
-          <input id="draft-btc" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="17" placeholder="0.00000000">
+          <div class="qx-line-label">
+            <label for="draft-budget" id="budget-label">My BTC budget</label>
+            <small id="budget-help">Optional · Local only</small>
+          </div>
+          <div class="qx-entry">
+            <input id="draft-budget" type="text" inputmode="decimal" autocomplete="off" maxlength="17" placeholder="Enter available balance" aria-describedby="budget-help">
+            <span id="budget-unit">BTC</span>
+          </div>
+          <div class="qx-allocation">
+            <div class="qx-range">
+              <input id="draft-percent" type="range" min="0" max="100" value="0" step="1" aria-label="Percentage of my budget" disabled>
+              <output for="draft-percent" id="draft-percent-label">0%</output>
+            </div>
+            <div class="size-controls" role="group" aria-label="Budget shortcuts">
+              <button type="button" data-size="30" disabled>30%</button><button type="button" data-size="50" disabled>50%</button><button type="button" data-size="100" disabled>100%</button>
+            </div>
+          </div>
+          <div class="qx-line-label">
+            <label for="draft-amount">Total QBQ</label><small id="qbq-flow">You receive</small>
+          </div>
+          <div class="qx-entry" id="qbq-entry">
+            <input id="draft-amount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="17" placeholder="0.00000000">
+            <span>QBQ</span>
+          </div>
+          <div class="qx-line-label">
+            <label for="draft-btc" id="draft-total-label">Total BTC</label><small id="btc-flow">You pay</small>
+          </div>
+          <div class="qx-entry" id="btc-entry">
+            <input id="draft-btc" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="17" placeholder="0.00000000">
+            <input hidden id="draft-usd" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="19" placeholder="0.00" aria-describedby="draft-conversion">
+            <button type="button" id="draft-max" class="qx-max" disabled>Max</button>
+            <div class="market-tabs" role="group" aria-label="Bitcoin total currency">
+              <button type="button" id="draft-unit-btc" aria-pressed="true">BTC</button>
+              <button type="button" id="draft-unit-usd" aria-pressed="false" disabled>USD</button>
+            </div>
+          </div>
+          <div class="qx-conversion" hidden id="conversion-line">
+            <p id="draft-conversion" role="status"></p>
+            <button type="button" class="qx-max" id="draft-requote" hidden>Use latest rate</button>
+          </div>
           <div class="qx-draft-line">
             <div><small>Price per QBQ</small><strong id="draft-rate">—</strong></div>
             <button class="btn" type="button" id="draft-best" disabled>Use best ask</button>
@@ -98,22 +133,31 @@
             <button type="button" data-direction="buy" aria-pressed="true">Buy QBQ</button>
             <button type="button" data-direction="sell" aria-pressed="false">Sell QBQ</button>
           </div>
-          <label id="quick-label" for="quick-amount">Amount to receive</label>
-          <div class="quick-entry">
-            <input id="quick-amount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0.00" aria-describedby="quick-hint quick-error">
+          <div class="qx-line-label">
+            <label id="quick-label" for="quick-amount">Amount to receive</label>
             <div class="market-tabs" role="group" aria-label="Amount currency">
               <button type="button" data-unit="amount" aria-pressed="true">QBQ</button>
               <button type="button" data-unit="usd" aria-pressed="false" disabled>USD</button>
               <button type="button" data-unit="sats" aria-pressed="false">BTC</button>
             </div>
           </div>
-          <p id="quick-error" role="alert" hidden></p>
-          <div class="quick-interest">
-            <span id="quick-available">Open interest · —</span>
-            <button type="button" data-portion="30" disabled>30%</button><button type="button" data-portion="50" disabled>50%</button>
-            <button type="button" id="quick-max" aria-label="Use the largest combination of up to three whole requests" disabled>Max</button>
+          <div class="qx-entry">
+            <input id="quick-amount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0.00" aria-describedby="quick-hint quick-error">
+            <button type="button" id="quick-max" class="qx-max" aria-label="Use the largest combination of up to three whole requests" disabled>Max</button>
+            <span id="quick-unit">QBQ</span>
           </div>
-          <p id="quick-hint">Your amount stays in this browser. No funds move.</p>
+          <p id="quick-error" role="alert" hidden></p>
+          <div class="qx-allocation">
+            <div class="qx-range">
+              <input id="quick-percent" type="range" min="0" max="100" value="0" step="1" aria-label="Percentage of the largest three requests" disabled>
+              <output for="quick-percent" id="quick-percent-label">0%</output>
+            </div>
+            <div class="size-controls" role="group" aria-label="Quick Swap shortcuts">
+              <button type="button" data-portion="30" disabled>30%</button><button type="button" data-portion="50" disabled>50%</button><button type="button" data-portion="100" disabled>100%</button>
+            </div>
+          </div>
+          <p id="quick-available">Open interest · —</p>
+          <p id="quick-hint">Max uses up to three whole requests. Your amount stays in this browser.</p>
         </div>
         <div class="quick-preview">
           <header><h3>Signed interest</h3><span id="quick-count">Up to 3 whole requests</span></header>
@@ -194,10 +238,11 @@
     <p><b>Chart.</b> Depth shows the cumulative QBQ requested at each quoted rate. <b>7D</b> and <b>30D</b> show the best open bid and ask at the last observation on each UTC day. The USD view uses only rates recorded with each sample. Gaps mean data was unavailable. The bar shows each side’s share of current QBQ requests. Candle intervals appear only when the feed has fills.</p>
     <div class="grid cols-2">
       <p><b>Verified price.</b> The board displays the feed’s estimate only when one is available. A missing price is unknown. A request, a match or a refund cannot establish a trade price. <a href="{{org}}/docs/wallets/echange-price/">Read the pricing rules</a>.</p>
-      <p><b>Bitcoin / USD.</b> The public relay uses two or three prices from Bitstamp, Gemini and Kraken. The contributing prices must agree within 2% and be less than two minutes old. A dollar estimate never sets the terms of a request. If a quote expires, amounts remain available in QBQ and BTC.</p>
-      <p><b>Use best ask or bid.</b> This copies an unfunded request’s rate once. Leaving Total QBQ empty copies its quantity too. The calculator rounds the BTC total down when buying and up when selling, to eight decimal places. You can change the totals before copying. Your draft stays in the browser until you copy it.</p>
-      <p><b>Availability.</b> Online means the maker’s wallet sent a signed check-in within 90 seconds. Offline means the signal expired. Unknown means no signal is available. Quick Swap skips offline requests. Online only also hides unknown availability. This status cannot confirm funds or a reply.</p>
-      <p><b>Budget.</b> This page cannot read your wallet. Enter your available balance locally to size a draft. Quick Swap percentages use the largest combination of up to three requests.</p>
+      <p><b>Bitcoin / USD.</b> The public relay uses two or three prices from Bitstamp, Gemini and Kraken. The contributing prices must agree within 2% and be less than two minutes old. Refreshing the quote never changes the BTC total in your draft. If a quote expires, amounts remain available in QBQ and BTC.</p>
+      <p><b>Use best ask or bid.</b> This copies an unfunded request’s rate once. With only a BTC or USD total, this fills in the QBQ quantity. Leave both inputs empty to copy both totals. The calculator rounds the BTC total down when buying and up when selling, to eight decimal places. You can change the totals before copying. Your draft stays in the browser until you copy it.</p>
+      <p><b>Availability.</b> Online only starts checked. It shows makers whose wallets sent a signed check-in within 90 seconds. Clear it to include unknown availability and expired signals. Best prices and Quick Swap always skip offline makers. A check-in cannot confirm funds or a reply.</p>
+      <p><b>Budget.</b> Enter a local BTC budget to buy QBQ or a QBQ budget to sell. Drag the slider or choose a percentage. Max uses the full budget. Quick Swap percentages use the largest combination of up to three requests. This page cannot read your wallet.</p>
+      <p><b>USD entry.</b> Enter a total in dollars and cents to convert once at the displayed rate. The BTC amount rounds down to eight decimal places and stays fixed on refresh. If the quote expires, choose Use latest rate or switch to BTC and check the exact total. Only QBQ and BTC amounts go into the wallet draft.</p>
       <p><b>Expiry.</b> The 24-hour default can be changed to any available preset through 30 days. The draft shows an estimated UTC deadline. The wallet sets the exact expiry at review. Matching cannot extend it. To change a signed request, cancel it and publish a new one.</p>
       <p><b>Market data.</b> The public feed refreshes every 15 seconds while visible. It can be delayed or incomplete. The site never queries your balance. Choose a row for exact amounts and UTC dates. The ≈ symbol marks an approximate price.</p>
       <p><b>Quick Swap.</b> An exact single request comes first. Otherwise, the preview combines up to three whole requests to leave the smallest remainder. Ties favor the lowest price to buy or the highest price to sell. Any larger alternative appears separately. Your own public requests can appear here.</p>

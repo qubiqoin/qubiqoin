@@ -3,7 +3,7 @@ import {
   mine, now, open, parseUnits, sameRow, suggest, REQUEST_HOURS, requestLifetime,
 } from "./market.mjs";
 import { readFx, usd, unitUsd } from "./market-math.mjs";
-import { availability, bitcoinRate, shareOf } from "./order-tools.js";
+import { availability, bitcoinRate, percentOf, usdToBitcoin, bitcoinToUsd } from "./order-tools.js";
 
 const stamp = seconds => new Date(seconds * 1000).toLocaleString();
 const deadline = seconds => new Date(seconds * 1000).toISOString().slice(0, 19).replace("T"," ") + " UTC";
@@ -41,6 +41,7 @@ export function exchange({ $, el, api, announce, local, go }) {
   let snapshot = null, failed = false, refreshing = null, timer, epoch = 0, busy = false;
   let detail = null, pendingRecord = null, secretTimer;
   let unit = "QBQ", expiryTimer;
+  let inUsd = false, entryFx = null;
   const entered = { QBQ:"", BTC:"" };
   const pages = {};
   const account = () => local.marketAccount();
@@ -49,7 +50,10 @@ export function exchange({ $, el, api, announce, local, go }) {
   const ready = () => !failed && fresh(snapshot) && Math.abs(now() - snapshot.time) < 90;
   const marketTime = () => Math.max(now(), snapshot?.time || 0);
   const makerState = row => ready() ? availability(row, snapshot.time) : "Unknown";
-  const matchable = row => open(row, marketTime()) && makerState(row) !== "Offline";
+  const onlineOnly = $("marketOnlineOnly");
+  const inBook = row => !onlineOnly.checked || makerState(row) === "Online";
+  const matchable = row => open(row, marketTime()) &&
+    (onlineOnly.checked ? makerState(row) === "Online" : makerState(row) !== "Offline");
   function makerBadge(row) {
     const state = makerState(row);
     const badge = el("small", "Maker " + state.toLowerCase(), "mx-maker");
@@ -65,9 +69,11 @@ export function exchange({ $, el, api, announce, local, go }) {
     line.title = deadline(row.expires);
     return line;
   }
-  // The optional reference quote is display only. Never convert a signed
-  // amount back from USD, or treat an open request as the market price.
-  const quote = () => ready() ? readFx(snapshot.fx) : null;
+  // Conversion is confined to explicit edits of an unsigned USD draft.
+  function quote() {
+    const fx = ready() ? readFx(snapshot.fx) : null;
+    return fx && fx.cents < 100000000000 ? fx : null;
+  }
   function reference(row) {
     const fx = quote();
     return fx ? "≈ " + unitUsd(row, fx) + "/QBQ · ≈ " + usd(row.btc_sats, fx) + " total" : "";
@@ -93,68 +99,127 @@ export function exchange({ $, el, api, announce, local, go }) {
     $("marketNotice").classList.toggle("problem", bad);
   }
 
-  // A sell shortcut is an explicit, one-time address lookup. Never use a
-  // watched address, a book total, an unconfirmed credit or an old response.
-  // Chrome has no BTC account to size a buy against.
-  function shareButtons(id, inputId) {
-    const group = $(id), input = $(inputId);
-    const caption = el("small", "Confirmed QBQ");
-    const label = "Check my confirmed QBQ balance on the public node, before fees";
-    group.title = label;
-    group.setAttribute("role", "group");
-    group.setAttribute("aria-label", label);
-    group.append(caption);
-    let sequence = 0;
-    const reset = () => {
-      sequence++;
-      caption.textContent = "Confirmed QBQ";
-      for (const btn of group.querySelectorAll("button")) btn.disabled = false;
-    };
+  // Mirror the Chrome payment planner's input cap. Exclude pending, immature,
+  // spent and non-payment outputs. This is a draft limit before any send fee.
+  async function availableQbq(address) {
+    const [info, summary, page] = await Promise.all([api("info"), api("address/" + address),
+      api("address/" + address + "/utxos?limit=100")]);
+    const confirmed = summary?.balance?.confirmed;
+    if (info?.network !== "mainnet" || info.chain_id !== "qubiqoin-mainnet-1" || info.synced !== true ||
+        !Number.isSafeInteger(info.height) || info.height <= 0 || summary?.address !== address ||
+        !percentOf(confirmed, 100) || summary.balance.unconfirmed !== 0 ||
+        !Array.isArray(page?.utxos) || page.utxos.length > 100) return null;
+    const amounts = [], seen = new Set();
+    for (const coin of page.utxos) {
+      if (coin?.address !== address || !idOK(coin.txid) || !Number.isSafeInteger(coin.index) ||
+          coin.index < 0 || coin.index > 0xffffffff) return null;
+      const id = coin.txid + ":" + coin.index;
+      if (seen.has(id)) return null;
+      seen.add(id);
+      if (coin.kind !== "pay" || coin.spent || coin.spent_by != null || !percentOf(coin.value,100) ||
+          !Number.isSafeInteger(coin.height) || coin.height <= 0 || coin.height > info.height ||
+          !Number.isSafeInteger(coin.confirmations) || coin.confirmations < 1 ||
+          !Number.isSafeInteger(coin.spendable_height) || coin.spendable_height > info.height ||
+          typeof coin.reward !== "boolean" || (coin.reward && coin.height + 100 > info.height)) continue;
+      amounts.push(coin.value);
+    }
+    const total = amounts.sort((a,b) => b-a).slice(0,8).reduce((sum,n) => sum+n,0);
+    return total > 0 && total <= confirmed ? total : null;
+  }
+
+  // Perform an address lookup only after a deliberate action. Coalesce a drag
+  // into one lookup and discard stale results after an edit or wallet switch.
+  function shareButtons(prefix, inputId) {
+    const group = $(prefix + "Sizing"), input = $(inputId), maximum = $(prefix + "Max");
+    const caption = el("small"), output = el("output"), slider = el("input");
+    const description = "Use available QBQ before fees. Checks your address with the public node.";
+    group.title = maximum.title = description;
+    group.setAttribute("role","group");
+    group.setAttribute("aria-label","Share of available QBQ before fees");
+    slider.type = "range";
+    slider.min = 0;
+    slider.max = 100;
+    slider.step = 1;
+    slider.id = prefix + "Percent";
+    slider.setAttribute("aria-label", "Percentage of available QBQ");
+    output.setAttribute("for",slider.id);
+    let sequence = 0, debounce;
     const eligible = () => visible() && !detail && !busy && account() &&
-      (id === "quickSizing" ? current === "book" && side === "sell" && unit === "QBQ"
+      (prefix === "quick" ? current === "book" && side === "sell" && unit === "QBQ"
         : current === "publish" && offer === "sell");
-    async function fill(percent) {
+    function display(percent) {
+      slider.value = percent;
+      slider.setAttribute("aria-valuetext", percent + "%");
+      slider.style.setProperty("--percent", percent + "%");
+      output.textContent = percent + "%";
+    }
+    function reset() {
+      clearTimeout(debounce);
+      sequence++;
+      group.removeAttribute("aria-busy");
+      if (prefix === "quick") $("quickResults").inert = false;
+      caption.textContent = "Available QBQ · before fees";
+      display(0);
+    }
+    function fill(percent, drag = false) {
+      reset();
       if (!eligible()) return;
-      const address = account().address;
+      if (!percent) {
+        input.value = "";
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+        return;
+      }
       if (local.pendingId()) return note("Check your pending payment before using the balance.", true);
-      const request = ++sequence, ticket = epoch;
+      const address = account().address, request = sequence, ticket = epoch;
       const valid = () => request === sequence && epoch === ticket && eligible() && account().address === address;
-      caption.textContent = "Checking…";
-      for (const btn of group.querySelectorAll("button")) btn.disabled = true;
-      try {
-        const [info, summary] = await Promise.all([api("info"), api("address/" + address)]);
+      display(percent);
+      group.setAttribute("aria-busy","true");
+      if (prefix === "quick") $("quickResults").inert = true;
+      else updateRate();
+      caption.textContent = "Checking available QBQ…";
+      debounce = setTimeout(async () => {
         if (!valid()) return;
-        const amount = shareOf(summary?.balance?.confirmed, percent);
-        if (info?.network !== "mainnet" || info.chain_id !== "qubiqoin-mainnet-1" || info.synced !== true ||
-            summary?.address !== address || summary.balance?.unconfirmed !== 0 || local.pendingId() || amount === null) {
-          return note("No confirmed QBQ available for this shortcut. Check your balance and pending activity.", true);
+        const balance = await availableQbq(address).catch(() => null);
+        if (!valid()) return;
+        const amount = percentOf(balance, percent);
+        group.removeAttribute("aria-busy");
+        if (local.pendingId() || !amount) {
+          reset();
+          if (prefix === "publish") updateRate();
+          note("No available QBQ for this shortcut. Check your balance and pending activity.", true);
+          return;
         }
         input.value = decimal(amount);
-        input.dispatchEvent(new Event("input", {bubbles:true}));
-        input.focus();
+        if (prefix === "quick") {
+          $("quickResults").inert = false;
+          entered.QBQ = input.value;
+          paintQuick();
+        } else updateRate();
+        caption.textContent = decimal(balance) + " QBQ before fees";
         note();
-      } catch {
-        if (valid()) note("Could not check your QBQ balance. Try again.", true);
-      } finally {
-        if (request === sequence) reset();
-      }
+      }, drag ? 140 : 0);
     }
-    for (const percent of [30,50,100]) {
-      group.append(button(percent === 100 ? "Max" : percent + "%", () => fill(percent), "mx-share"));
-    }
+    for (const n of [30,50]) group.append(button(n + "%", () => fill(n), "mx-share"));
+    group.prepend(caption);
+    group.append(slider,output);
+    maximum.onclick = () => fill(100);
+    slider.oninput = () => fill(slider.valueAsNumber,true);
     input.addEventListener("input", reset);
-    return () => {
-      group.hidden = !eligible();
-      if (group.hidden) reset();
+    reset();
+    return (clear = false) => {
+      maximum.hidden = group.hidden = !eligible();
+      if (clear || group.hidden) reset();
     };
   }
-  const quickSizing = shareButtons("quickSizing", "quickAmount");
-  const publishSizing = shareButtons("publishSizing", "marketQbq");
+  const quickSizing = shareButtons("quick", "quickAmount");
+  const publishSizing = shareButtons("publish", "marketQbq");
 
   function resetReview() {
     clearTimeout(secretTimer);
     local.cancelMarket();
     epoch++;
+    quickSizing(true);
+    publishSizing(true);
     detail = null;
     const password = $("marketPassword");
     if (password) password.value = "";
@@ -341,6 +406,7 @@ export function exchange({ $, el, api, announce, local, go }) {
     if (d.kind === "identity") return !!d.owner && !d.owner.id;
     return ready() && d.row.expires > marketTime() && performance.now() - d.began < 120000 &&
       allowed(d.kind, d.row, identity()) &&
+      (d.kind !== "publish" || !inUsd || !!quote()) &&
       (d.kind !== "match" || matchable(snapshot.all.get(d.row.id))) &&
       (d.kind === "publish" || sameRow(d.row, snapshot.all.get(d.row.id)));
   }
@@ -373,8 +439,10 @@ export function exchange({ $, el, api, announce, local, go }) {
       !allowed(mine(detail.row, identity()) ? "cancel" : "match", detail.row, identity());
     if (!busy && ((submit && !validDetail(detail)) || proceed?.disabled)) {
       note(online === "Offline" ? "Maker offline. Wait for a new check-in before matching." :
+        ready() && onlineOnly.checked && open(live, marketTime()) && !mine(live, identity()) && online === "Unknown"
+          ? "Maker status unknown. Clear Online only in the order book to include unknown makers." :
         "Stale or changed request. Refresh the market and check the current terms.", true);
-    } else if (!busy && $("marketNotice").textContent.startsWith("Maker offline.")) note();
+    } else if (!busy && /^Maker (offline|status unknown)\./.test($("marketNotice").textContent)) note();
   }
   function access() {
     const owner = account();
@@ -530,7 +598,8 @@ export function exchange({ $, el, api, announce, local, go }) {
         item.append(quantity);
       }
       item.append(left, right);
-      if (type === "request" && ["open","matched"].includes(row.state) && row.expires > marketTime()) item.append(expiryLine(row));
+      if (type === "request" && ["open","matched"].includes(row.state) && row.expires > marketTime())
+        (key === "book" ? left : item).append(expiryLine(row));
       node.append(item);
     }
     if (rows.length > size) {
@@ -578,7 +647,7 @@ export function exchange({ $, el, api, announce, local, go }) {
     }
     const owner = identity(), at = marketTime();
     const found = suggest(snapshot.requests.filter(matchable), owner, side, unit, target, at);
-    const funded = suggest(snapshot.orders, owner, side, unit, null, at);
+    const funded = suggest(snapshot.orders.filter(matchable), owner, side, unit, null, at);
     const amount = (n, asset = unit) => Number.isSafeInteger(n)
       ? decimal(n).replace(/\.?0+$/, "") + " " + asset : "Unavailable";
     $("quickAvailable").textContent = amount(found.available);
@@ -618,6 +687,7 @@ export function exchange({ $, el, api, announce, local, go }) {
       for (const row of items) match(row, false);
     } else {
       summary.append(field(closest ? "No whole request fits this amount."
+        : onlineOnly.checked ? "No matching online makers. Clear Online only to include unknown makers."
         : "No open requests from other " + (side === "buy" ? "sellers" : "buyers") + "."));
     }
     if (target && !exact && closest) match(closest, true);
@@ -645,8 +715,8 @@ export function exchange({ $, el, api, announce, local, go }) {
     if (current !== "book") quickSizing();
     if (current === "publish") updateRate();
     const at = marketTime(), live = ready();
-    const requests = live ? book(snapshot.requests, side, at) : [];
-    const orders = live ? book(snapshot.orders, side, at) : [];
+    const requests = live ? book(snapshot.requests.filter(inBook), side, at) : [];
+    const orders = live ? book(snapshot.orders.filter(inBook), side, at) : [];
     const all = live ? [...snapshot.all.values()].sort((a, b) => b.updated - a.updated) : [];
     const owner = identity();
     for (const [key, tab] of Object.entries({ marketBook:"book", marketPublish:"publish", marketMine:"mine", marketHistory:"history" }))
@@ -655,11 +725,11 @@ export function exchange({ $, el, api, announce, local, go }) {
     for (const btn of $("exchange").querySelectorAll("[data-offer]")) btn.setAttribute("aria-pressed", String(offer === btn.dataset.offer));
     $("marketIdentity").replaceChildren(access());
     $("marketBody").classList.toggle("mx-needs-wallet", current === "publish" && !owner);
-    $("marketPublish").querySelector(".primary").disabled = !ready() || busy || !owner || hasPending();
     $("marketQuick").hidden = current !== "book";
     if (current === "book") {
       $("marketRequests").replaceChildren(list("book", side === "buy" ? "Requests to sell" : "Requests to buy",
-        requests, "No open requests on this side. Publish the terms you want."));
+        requests, onlineOnly.checked ? "No online makers on this side. Clear Online only to show all requests."
+          : "No open requests on this side. Publish the terms you want."));
       $("marketOrders").replaceChildren(list("orders", "Funded orders", orders,
         "No funded orders on this side. Requests above are indications of interest.", "order"));
       paintQuick();
@@ -681,8 +751,39 @@ export function exchange({ $, el, api, announce, local, go }) {
   function values() {
     return { qbq_qubits:parseUnits($("marketQbq").value, 100000), btc_sats:parseUnits($("marketBtc").value, 2000) };
   }
+  // Preserve exact BTC through display rounding, unit changes and new quotes.
+  function setTotalUnit(useUsd) {
+    const fx = quote();
+    if (useUsd === inUsd || (useUsd && !fx)) return;
+    inUsd = useUsd;
+    if (useUsd) {
+      entryFx = fx;
+      $("marketUsd").value = bitcoinToUsd(parseUnits($("marketBtc").value, 1), fx.cents);
+    }
+    updateRate();
+    $(inUsd ? "marketUsd" : "marketBtc").focus();
+  }
   function updateRate() {
-    const row = values();
+    const row = values(), fx = quote(), dollars = $("marketUsd"), bitcoin = $("marketBtc");
+    const amount = parseUnits(bitcoin.value, 1);
+    $("offerQuantity").textContent = (offer === "sell" ? "You pay" : "You receive") + " · QBQ";
+    $("offerTotal").textContent = (offer === "sell" ? "You receive" : "You pay") + (inUsd ? " · USD" : " · BTC");
+    $("offerTotal").htmlFor = inUsd ? dollars.id : bitcoin.id;
+    $("totalBtc").setAttribute("aria-pressed", String(!inUsd));
+    $("totalUsd").setAttribute("aria-pressed", String(inUsd));
+    $("totalUsd").disabled = !fx;
+    dollars.hidden = dollars.disabled = !inUsd;
+    bitcoin.hidden = bitcoin.disabled = inUsd;
+    dollars.required = inUsd;
+    dollars.readOnly = !fx;
+    dollars.setAttribute("aria-invalid", String(!!dollars.value && !amount));
+    $("tradeConversion").textContent = inUsd
+      ? !fx ? "USD quote unavailable. Switch to BTC to keep the exact amount."
+        : amount ? "Fixed " + decimal(amount) + " BTC · Entered at " + usd(100000000, entryFx) + "/BTC"
+        : "Enter USD with up to two decimal places. The BTC amount stays fixed."
+      : !fx ? "USD entry needs a fresh BTC/USD quote." : amount ? "≈ " + usd(amount, fx) + " USD" : "";
+    $("marketPublish").querySelector(".primary").disabled = !ready() || busy || !identity() ||
+      hasPending() || $("publishSizing").hasAttribute("aria-busy") || (inUsd && (!fx || !row.btc_sats));
     $("marketRate").textContent = row.qbq_qubits && row.btc_sats ? pricing(row) :
       "Minimum 0.001 QBQ and 0.00002000 BTC. Use up to eight decimal places.";
   }
@@ -709,6 +810,7 @@ export function exchange({ $, el, api, announce, local, go }) {
     timer = setInterval(refresh, 15000);
   }
   for (const btn of $("exchange").querySelectorAll("[data-market]")) btn.onclick = () => select(btn.dataset.market);
+  onlineOnly.onchange = () => { pages.book = pages.orders = 0; render(); };
   for (const btn of $("exchange").querySelectorAll("[data-side]")) btn.onclick = () => { side = btn.dataset.side; pages.book = pages.orders = 0; render(); };
   for (const btn of $("exchange").querySelectorAll("[data-offer]")) btn.onclick = () => { offer = btn.dataset.offer; render(); };
   $("marketRefresh").onclick = refresh;
@@ -723,11 +825,20 @@ export function exchange({ $, el, api, announce, local, go }) {
     $("quickAmount").focus();
   };
   $("marketLookup").onsubmit = event => { event.preventDefault(); lookup(lookupId($("marketId").value)); };
-  $("marketPublish").oninput = updateRate;
+  $("totalBtc").onclick = () => setTotalUnit(false);
+  $("totalUsd").onclick = () => setTotalUnit(true);
+  $("marketUsd").oninput = () => {
+    entryFx = quote();
+    const amount = usdToBitcoin($("marketUsd").value, entryFx?.cents);
+    $("marketBtc").value = amount ? decimal(amount) : "";
+  };
+  $("marketPublish").onreset = () => { inUsd = false; entryFx = null; };
+  $("marketPublish").oninput = event => { if (event.target.type !== "range") updateRate(); };
   $("marketPublish").onsubmit = event => {
     event.preventDefault();
+    if ($("publishSizing").hasAttribute("aria-busy")) return;
     const amounts = values();
-    if (!amounts.qbq_qubits || !amounts.btc_sats) { updateRate(); return; }
+    if (!amounts.qbq_qubits || !amounts.btc_sats || (inUsd && !quote())) { updateRate(); return; }
     if (!ready() || !identity() || busy || hasPending()) return;
     const lifetime = requestLifetime(duration.value);
     if (!lifetime) return note("Choose an expiry between 1 hour and 30 days.", true);

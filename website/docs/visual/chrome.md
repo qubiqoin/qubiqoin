@@ -12,9 +12,9 @@ The extension can sign ordinary QBQ mainnet payments with a local key. It can al
 
 The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-For `qubiqoin-chrome-1.3.5.zip` only, the SHA-256 digest is `707415dbebcc2f3bb65e3381c0e1e3808e29ab8789f8399ed12d5c8a3a2bd260`.
+For `qubiqoin-chrome-1.3.6.zip` only, the SHA-256 digest is `a8bb967ad54a04701bc339a79a86bfeb7fc20cb48092c2612472fe2942415272`.
 
-The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.5 source tag]({{repo}}/tree/v1.3.5/integrations/chrome) for version 1.3.5. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
+The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.6 source tag]({{repo}}/tree/v1.3.6/integrations/chrome) for version 1.3.6. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
 
 ## Create a local wallet
 

@@ -11,16 +11,16 @@ You pay no network fee to publish, match or cancel a public request. The signatu
 
 ## Size and availability
 
-**Trade** on Windows uses the spendable QBQ balance for sales and a recently checked BTC balance for purchases. Select 30%, 50% or Max. A new amount can change the other field. Check both amounts before signing. Chrome can size a QBQ sale. The site uses your local budget. Quick Swap percentages use the largest combination of up to three eligible whole requests.
+**Trade** on Windows uses the spendable QBQ balance for sales and a recently checked BTC balance for purchases. Use the percentage slider, shortcuts such as 30% and 50%, or Max beside the amount you pay. Choose USD to enter a dollar total with up to two decimal places. Conversion rounds down to eight BTC decimal places. A refresh never reprices the draft. Check the BTC amount in review. When an entered quote expires, explicitly convert again or switch to BTC. A new amount can change the other field. Check both amounts before signing. Chrome can size a QBQ sale. The site uses your local budget. Quick Swap percentages use the largest combination of up to three eligible whole requests.
 
 Windows 1.3.5 sellers can opt into two, three or four separately signed lots. A draft ending in `720h x3` proposes three 30-day lots. A sale of 12 QBQ for 0.00012000 BTC can become three requests for 4 QBQ against 0.00004000 BTC each. Any indivisible remainder goes to the first lots. Each request must meet the minimums. Each can be matched or cancelled independently. Publication is sequential. Earlier lots stay active if a later one fails. Check Activity before retrying.
 
-A maker can opt in to public, signed check-ins from an unlocked Windows wallet. One check-in covers all open requests from that market ID. Stop in Trade. After 90 seconds without another check-in an observed maker appears offline. A maker with no signal has unknown availability, including after a relay restart. Use **Online only** to exclude both. A recent signal does not prove human attention or solvency.
+A maker can opt in to public, signed check-ins from an unlocked Windows wallet. One check-in covers all open requests from that market ID. Stop in Trade. After 90 seconds without another check-in an observed maker appears offline. A maker with no signal has unknown availability, including after a relay restart. **Online only** starts checked in the wallet, Chrome and the public order book. Clear it to see both statuses. Offline makers stay out of Quick Swap and best-price suggestions. Chrome does not send check-ins. Its requests can appear as unknown. Clear the filter to see them. A signal alone cannot prove that someone will reply or that funds are available.
 
 ## Publish from Windows
 
 1. In **Exchanger → Trade**, choose **Buy QBQ** or **Sell QBQ** and enter both totals. The Bitcoin amount is for the whole request.
-2. To copy a current rate once, choose **Use best ask** when buying or **Use best bid** when selling. The wallet excludes your own requests. Entering a QBQ quantity first scales the total down to a whole satoshi when buying or up when selling. Leaving the quantity empty copies both totals. A market update never reprices your draft.
+2. To copy a current rate once, choose **Use best ask** when buying or **Use best bid** when selling. The wallet excludes your own requests. Entering a QBQ quantity first scales the total down to a whole satoshi when buying or up when selling. Entering only BTC or USD preserves that budget and fills in the QBQ amount. Leave both inputs empty to copy both totals. A market update never reprices your draft.
 3. Select 1, 6, 12 or 24 hours, or 3, 7, 14 or 30 days. The default is 24 hours. Choose **Review request**. Check the side, both totals and expiry, then confirm with the wallet password. **Sign and submit** publishes a signed public message.
 4. To respond to an open request, use its **Buy** or **Sell** action in the order book. The wallet checks the original terms before showing the match review. Check the amounts before signing. **Activity** also provides details, proof verification and cancellation.
 
@@ -36,7 +36,7 @@ Existing requests retain their signed expiry. Earlier wallets may display a long
 
 - **Depth** adds up open requests by rate on each side. The buy and sell percentages below the chart use current QBQ quantities. An unfunded request can change these percentages without any transfer.
 - **7D** and **30D** show the relay’s last observation of the best requested bid and ask on each UTC day. Today can change. Missing dates and missing sides remain gaps. The chart starts with the observations actually recorded by the relay.
-- Switch **sat** to **USD** to use the BTC/USD rate saved with each observation. A missing or stale historical rate leaves a gap in the USD view. Hover or focus the chart and use the left and right arrow keys to inspect values.
+- Switch **BTC** to **USD** to use the BTC/USD rate saved with each observation. A missing or stale historical rate leaves a gap in the USD view. Hover or focus the chart and use the left and right arrow keys to inspect values.
 - The order book filters **All**, **Buy** and **Sell** refer to the maker’s side. The action on a row shows your opposite side and approximate time remaining. Use the exact timestamp on the review screen.
 
 ## Read a dollar price

@@ -154,7 +154,7 @@ On Windows, select **Show me online while my wallet is open** when publishing, o
 
 - **Online** means the relay received a recent signed check-in. It expires within 90 seconds unless renewed.
 - **Offline** means a previous signal expired. The planner skips these requests when making recommendations.
-- **Unknown** means there is no usable signal, including when someone has never opted in. Choose **Online only** to see just recently active makers.
+- **Unknown** means there is no usable signal, including when someone has never opted in. **Online only** starts checked. Clear it to see offline makers and those with no signal. Quick Swap still skips offline makers.
 
 Choose **Stop sharing** in Trade to end check-ins. The last signal can remain visible for up to 90 seconds. A status cannot establish that the maker has funds or will respond.
 
@@ -189,7 +189,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QBQ 1.3.5 announcement]({{com}}/news/#release-135) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QBQ 1.3.6 announcement]({{com}}/news/#release-136) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 

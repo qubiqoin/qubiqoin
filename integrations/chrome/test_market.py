@@ -29,6 +29,7 @@ class Relay:
         self.posts, self.errors = [], []
         self.lose, self.corrupt, self.stale = True, False, False
         self.fx_age = 0
+        self.fx_cents = 8_000_000
         self.near_expiry = None
         self.future = False
         self.online_until = None
@@ -75,7 +76,7 @@ class Relay:
                 obj["publish"]["ml"] = ("a" if ml[0] != "a" else "b") + ml[1:]
             if path == "market":
                 obj["fx"] = {"version": 1, "pair": "BTC/USD", "at": int(time.time()) - self.fx_age,
-                             "cents": 8_000_000, "sources": ["kraken", "bitstamp"]}
+                             "cents": self.fx_cents, "sources": ["kraken", "bitstamp"]}
                 if self.price is not None:
                     obj["price"] = self.price
                 if self.online_until is not None:
@@ -92,6 +93,10 @@ class Relay:
             return route.fulfill(json=obj)
         if path == "info":
             return route.fulfill(json={"network": "mainnet", "chain_id": "qubiqoin-mainnet-1", "height": 1, "synced": True})
+        if path.startswith("address/") and "/utxos" in path:
+            coin = {"address": path.split("/")[1], "txid": "a"*64, "index": 0, "kind": "pay",
+                    "value": 200000001, "height": 1, "confirmations": 1, "reward": False, "spendable_height": 1}
+            return route.fulfill(json={"utxos": [coin, dict(coin, index=1, reward=True)]})
         if path.startswith("address/"):
             return route.fulfill(json={"address": path.split("/")[1], "txs": [],
                                        "balance": {"confirmed": 200000001, "unconfirmed": self.unconfirmed}})
@@ -146,30 +151,62 @@ def sign(page, password):
 
 def exercise(browser, work, relay):
     a, first = onboard(browser, work, relay, "popup")
+    expect(a.get_by_role("checkbox", name="Online only")).to_be_checked()
     expect(a.locator("#marketQuick")).to_be_visible()
     expect(a.locator("#quickFunded")).to_have_text("0 QBQ")
     expect(a.locator("#quickSizing")).to_be_hidden()
+    expect(a.locator("#quickMax")).to_be_hidden()
     a.click("[data-side=sell]")
     a.locator("#quickSizing").get_by_text("30%").click()
     expect(a.locator("#quickAmount")).to_have_value("0.60000000")
     a.locator("#quickSizing").get_by_text("50%").click()
     expect(a.locator("#quickAmount")).to_have_value("1.00000000")
     relay.unconfirmed = -1
-    a.locator("#quickSizing").get_by_text("Max").click()
+    a.click("#quickMax")
     expect(a.locator("#marketNotice")).to_contain_text("pending activity")
     expect(a.locator("#quickAmount")).to_have_value("1.00000000")
     relay.unconfirmed = 0
     a.fill("#quickAmount", "1.00000001")
     a.click("#quickResults .primary")
     expect(a.locator("#marketQbq")).to_have_value("1.00000001")
-    a.locator("#publishSizing").get_by_text("Max").click()
+    a.click("#publishMax")
     expect(a.locator("#marketQbq")).to_have_value("2.00000001")
+    a.locator("#publishPercent").press("ArrowLeft")
+    expect(a.locator("#marketQbq")).to_have_value("1.98000000")
+    a.locator("#publishPercent").press("Home")
+    expect(a.locator("#marketQbq")).to_have_value("")
+    a.click("[data-offer=buy]")
+    expect(a.locator("#publishSizing")).to_be_hidden()
+    expect(a.locator("#publishMax")).to_be_hidden()
+    a.click("[data-offer=sell]")
+    assert fits(a)
     a.fill("#marketQbq", "1.00000001")
     expect(a.locator("[data-offer=sell]")).to_have_attribute("aria-pressed", "true")
     expect(a.locator("#marketDuration")).to_have_value("24")
     expect(a.locator("#marketDuration option")).to_have_count(8)
     a.select_option("#marketDuration", "720")
-    a.fill("#marketBtc", "0.0001")
+    a.fill("#marketBtc", "0.00010001")
+    a.click("#totalUsd")
+    expect(a.locator("#marketUsd")).to_have_value("8.00")
+    a.click("#totalBtc")
+    expect(a.locator("#marketBtc")).to_have_value("0.00010001")
+    a.click("#totalUsd")
+    a.fill("#marketUsd", "8.001")
+    expect(a.locator("#marketPublish .primary")).to_be_disabled()
+    a.fill("#marketUsd", "8.00")
+    expect(a.locator("#marketBtc")).to_have_value("0.00010000")
+    relay.fx_cents = 9_000_000
+    a.click("#marketRefresh")
+    expect(a.locator("#marketFx")).to_contain_text("$90,000.00")
+    expect(a.locator("#tradeConversion")).to_contain_text("$80,000.00")
+    expect(a.locator("#marketBtc")).to_have_value("0.00010000")
+    relay.fx_age = 121
+    a.click("#marketRefresh")
+    expect(a.locator("#marketPublish .primary")).to_be_disabled()
+    expect(a.locator("#marketBtc")).to_have_value("0.00010000")
+    relay.fx_age, relay.fx_cents = 0, 8_000_000
+    a.click("#marketRefresh")
+    expect(a.locator("#marketPublish .primary")).to_be_enabled()
     a.click("#marketPublish .primary")
     expect(a.locator("#marketReview")).to_contain_text("1.00000001 QBQ")
     expect(a.locator("#marketReview")).to_contain_text("30 days")
@@ -196,6 +233,13 @@ def exercise(browser, work, relay):
     expect(a.locator("#quickAvailable")).to_have_text("0 QBQ")
     expect(a.locator("#quickResults .mx-match")).to_have_count(0)
     b, second = onboard(browser, work, relay, "tab", wide=True)
+    online = b.get_by_role("checkbox", name="Online only")
+    expect(online).to_be_checked()
+    expect(b.locator("#marketRequests .mx-item")).to_have_count(0)
+    expect(b.locator("#quickAvailable")).to_have_text("0 QBQ")
+    expect(b.locator("#quickResults .mx-match")).to_have_count(0)
+    expect(b.locator("#quickSummary")).to_contain_text("Clear Online only")
+    online.uncheck()
     b.click("[data-side=sell]")
     expect(b.locator("#marketQuick")).to_contain_text("No open requests from other buyers")
     b.click("[data-side=buy]")
@@ -216,17 +260,26 @@ def exercise(browser, work, relay):
     expect(b.locator("#marketRequests")).to_contain_text("BTC/QBQ")
     expect(b.locator("#marketRequests")).not_to_contain_text("sat/QBQ")
     expect(b.locator("#marketRequests .mx-maker")).to_have_attribute("data-state", "Unknown")
+    online.check()
+    expect(b.locator("#quickAvailable")).to_have_text("0 QBQ")
+    expect(b.locator("#quickOther")).to_have_text("— BTC")
+    expect(b.locator("#marketRequests .mx-item")).to_have_count(0)
     relay.price = {"satsPerQbq": 1250, "confidence": 85}
     relay.online_until = int(time.time()) + 3
     b.click("#marketRefresh")
     expect(b.locator("#marketPrice")).to_contain_text("$1.00/QBQ")
     expect(b.locator("#marketPriceBtc")).to_have_text("0.00001250 BTC/QBQ")
     expect(b.locator("#marketRequests .mx-maker")).to_have_attribute("data-state", "Online")
+    expect(b.locator("#quickOther")).to_have_text("0.0001 BTC")
     b.get_by_text("Review match", exact=True).click()
     expect(b.locator("#marketApprove")).to_be_enabled()
     expect(b.locator("#marketApprove")).to_be_disabled(timeout=5500)
     expect(b.locator("#marketMakerState")).to_have_attribute("data-state", "Offline")
     b.click("[data-market=book]")
+    expect(online).to_be_checked()
+    expect(b.locator("#marketRequests .mx-item")).to_have_count(0)
+    online.uncheck()
+    expect(b.locator("#marketRequests .mx-maker")).to_have_attribute("data-state", "Offline")
     expect(b.locator("#quickResults .mx-match")).to_have_count(0)
     expect(b.locator("#quickAvailable")).to_have_text("0 QBQ")
     b.click("#marketRequests .mx-item")
@@ -310,6 +363,9 @@ def exercise(browser, work, relay):
     a.click("[data-side=sell]")
     a.click("#marketRefresh")
     a.fill("#quickAmount", "3")
+    expect(a.locator("#marketOnlineOnly")).to_be_checked()
+    expect(a.locator("#quickAvailable")).to_have_text("0 QBQ")
+    a.uncheck("#marketOnlineOnly")
     expect(a.locator("#quickSummary")).to_contain_text("Exact amount across 2 requests")
     expect(a.locator("#quickOther")).to_have_text("0.0002 BTC")
     expect(a.locator("#quickResults .mx-match")).to_have_count(2)
