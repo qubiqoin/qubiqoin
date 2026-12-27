@@ -6,9 +6,10 @@ Existing [V1 tickets](spec/echange-protocol.md) keep their original
 recovery deadlines. V3 funding, signing and claim completion are restricted
 to QBQ devnet and Bitcoin regtest. There is no mainnet swap support.
 
-The [public Exchanger](public-market.md) carries signed requests. A maker
-check-in indicates recent activity. The relay cannot verify wallet balances,
-reserve outputs or settle these requests. The [buyer deposit](#buyer-pre-funding-on-regtest)
+The [public Exchanger](public-market.md) archives earlier requests for
+cancellation only. It rejects publications, matches and maker check-ins.
+Those earlier records never reserved coins. The relay cannot turn them
+into funded offers. The [buyer deposit](#buyer-pre-funding-on-regtest)
 and [reservation journal](#reserving-a-pair-of-outputs) below are separate
 library APIs for isolated tests.
 

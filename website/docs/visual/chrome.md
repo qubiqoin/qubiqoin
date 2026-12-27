@@ -12,9 +12,9 @@ The extension can sign ordinary QBQ mainnet payments with a local key. It can al
 
 The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-For `qubiqoin-chrome-1.3.10.zip` only, the SHA-256 digest is `cd26dac0ada700ee12ffc12ca239378b672a93559765ef432b74a469390de176`.
+For `qubiqoin-chrome-1.3.11.zip` only, the SHA-256 digest is `3a7b0d5260cd1a66c7c513ac6f454468491448fc874b267d16acb3ac30128da8`.
 
-The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.10 source tag]({{repo}}/tree/v1.3.10/integrations/chrome) for version 1.3.10. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
+The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.11 source tag]({{repo}}/tree/v1.3.11/integrations/chrome) for version 1.3.11. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
 
 ## Create a local wallet
 
@@ -55,18 +55,13 @@ Chrome uses only the first receive address of account 0, without an additional p
 
 ## Use Exchanger
 
-Open **Exchanger** in the popup or [expand it into a tab]({{org}}/chrome/#exchange). You can browse without loading a wallet. The [public market]({{com}}/exchange/) refreshes every 15 seconds while Exchanger is visible. A failed refresh or data older than 90 seconds blocks signing.
+Open **Exchanger** in the popup or [expand it into a tab]({{org}}/chrome/#exchange). The [public archive]({{com}}/exchange/) shows earlier QBQ/BTC requests, including records that were matched. None reserved funds. Mainnet trading is closed.
 
-1. Choose **Buy QBQ** to see sellers or **Sell QBQ** to see buyers. In **Quick Swap**, select QBQ or BTC and enter the amount under **You pay** or **You receive**. An exact whole request comes first. Otherwise, the planner suggests up to three whole requests that come closest without exceeding your amount. A larger request appears separately when available. Use **Review match** for each eligible buy request, or paste an ID or link under **Find a request**.
-2. To publish a sale, select **Sell QBQ**. Enter the QBQ amount and total BTC, then check the price per QBQ and expiry. The default is 24 hours, with choices from one hour to 30 days. Publishing makes the terms and your separate market ID public. An older wallet may first ask for its password to derive that ID locally.
-3. Review the terms, public IDs and expiry. Chrome checks the original signature before matching. Publishing, matching and cancellation each require the wallet password. A match cannot prove funds or move coins. Never send a payment based on a match.
-4. Check **My activity** for recent requests. Select one to copy a public link or cancel. Either participant can cancel a match. If the reply was lost, check the ID first. An explicit retry resends the same signed message.
+1. Choose **My requests** in the original Chrome wallet. Open your market ID if prompted. Use **Archive** to inspect earlier requests, **History** to see closed records or **Find a request** to paste an ID or link.
+2. Review the request ID, original amounts and expiry. Either participant can withdraw a request before it expires. Choose **Review cancellation**, enter your wallet password and choose **Sign and cancel**. The wallet checks the original signatures locally and requires a fresh archive.
+3. If the service does not reply, check the record again. **Retry identical cancellation** can resend the same signature while valid. Dismissing the local reminder leaves the public record unchanged.
 
-Chrome checks how much QBQ you can offer through the public node. The node sees your address and IP. Open and matched QBQ amounts reduce Max, including requests hidden by the online filter. If the active requests disagree with the activity list, wait for a fresh feed. Use Windows to sign a request that pays BTC. Chrome can compare prices on either side and cancel previous requests.
-
-Quick Swap and new matches require **Online** status. A signed check-in lasts up to 90 seconds. Clearing **Online only** lets you inspect offline makers and those with unknown status. Chrome does not send check-ins. To receive matches on a Chrome publication, open Exchanger in an active, unlocked [Windows wallet]({{doc:wallet-handbook}}) with the same market ID. A check-in gives no assurance of funds or a response. Windows sellers can publish up to four separately signed lots. Review each ID and both amounts before matching.
-
-**History** separates closed requests from settled trades. Requests require no deposit, so there is nothing to refund. Manage any test swap and refund in the original desktop wallet.
+Cancellation and expiry move no funds. No refund transaction or separate payment is needed.
 
 ## Watch a public address
 
@@ -80,4 +75,4 @@ The public API sees your IP address, address and name lookups, and any signed tr
 2. In the extension, open **Link**, paste your new code and choose **Open paired tab** within 90 seconds. Keep the code out of chats and screenshots.
 3. A separate tab opens at the wallet’s local address on `127.0.0.1`. Review the wallet name and the read-only state. This tab can show labels, balances, history, swaps and network details. Sign desktop payments in the desktop app.
 
-The session ends after 15 minutes. A new pairing replaces the previous session. Choose **Revoke access**, lock the desktop wallet or switch wallets to end it early. Use the desktop app for Bitcoin. [Exchanger]({{com}}/exchange/) contracts use test networks only.
+The session ends after 15 minutes. A new pairing replaces the previous session. Choose **Revoke access**, lock the desktop wallet or switch wallets to end it early. Use the desktop app for Bitcoin. For an earlier desktop request, cancel from the original Windows wallet.

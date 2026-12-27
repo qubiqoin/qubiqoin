@@ -25,7 +25,7 @@ PAGES = [
     ("swap-claims", "Claim a swap", "Claim both sides of a swap", "See how the BTC claim reveals a secret and how the QBQ buyer can use it on day 49 before the seller refund path opens."),
     ("swap-refunds", "Refunds", "Cancel an offer and track refunds", "Compare the BTC and QBQ refund clocks, see what cancellation changes and identify the chain to check before preparing a refund."),
     ("swap-recovery", "Recover a ticket", "Recover a swap from its ticket", "Use the contract descriptor, funding outputs and spending transaction IDs to rebuild a local swap record after an interruption."),
-    ("swap-price", "Reference price", "How the Exchanger calculates the QBQ price", "Work through a five-maker settlement example, the effect of funded quotes and the limit on how far a bid or ask can move the estimate."),
+    ("swap-price", "Reference price", "How test networks estimate the QBQ price", "Work through a five-maker example on private test networks. The Mainnet archive has no market price or tradable quotes."),
 ]
 
 def collection(make):

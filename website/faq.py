@@ -12,8 +12,9 @@ GROUPS = [
                          "Until a DNA answers, every live figure on these sites reads &ldquo;Network data unavailable&rdquo; instead of a number.",
             "launched": "Yes. Live figures are on the <a href=\"{{com}}/network/\">network page</a> and in the <a href=\"{{com}}/explorer/\">explorer</a>."}),
         ("Can I trade QBQ for Bitcoin here?",
-         "The public <a href=\"{{com}}/exchange/\">Exchanger</a> shows signed buy and sell requests. A match records mutual interest. "
-         "No funds move or become locked. Mainnet settlement is disabled. Never pay someone to unlock a request."),
+         "No. The <a href=\"{{com}}/exchange/\">Exchanger archive</a> shows earlier QBQ/BTC requests. "
+         "Either original participant can sign a cancellation in Windows or Chrome before expiry. "
+         "No request or match locked funds. Never send money to complete a match or obtain a refund."),
         ("What does QBQ’s 1,000-year goal mean?",
          "The goal is for future generations to be able to verify a payment made today. "
          "Developers can use the public specification and test cases to check new implementations. "

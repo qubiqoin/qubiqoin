@@ -706,7 +706,9 @@ class Build:
     def copy_assets(self, site):
         dest = self.out / site
         shutil.copytree(DESIGN, dest / "assets")
-        shutil.copytree(ROOT / "shared", dest / "s")
+        # Keep obsolete trading modules out of both public sites.
+        shutil.copytree(ROOT / "shared", dest / "s", ignore=shutil.ignore_patterns(
+            "market-quote.js", "order-tools.js", "exchange-chart.js"))
         # Use the reviewed PNGs shown in GitHub. Keep operational evidence, old
         # releases and unreferenced captures out of the public website bundle.
         for name, path in gallery.captures(site).items():

@@ -2,6 +2,8 @@
 
 {{visual:swap-funding}}
 
+**Test networks only.** These steps use QBQ devnet and Bitcoin regtest. Earlier Mainnet requests never created swap tickets or locked funds.
+
 The seller and buyer agree to exchange **1 QBQ for 0.00100000 BTC**. Before the offer opens, each wallet must be able to find two matching deposits with six confirmations each.
 
 Swap tickets use **QBQ devnet and Bitcoin regtest**. These are test coins. Use the desktop wallet, a synchronized local Full DNA and a [connected Bitcoin Core wallet]({{doc:visual-bitcoin}}). The two participants must already know how to reach each other. Publishing saves a ticket in your own wallet. There is no public trading service to find a buyer for you.

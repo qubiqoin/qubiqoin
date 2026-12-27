@@ -1,98 +1,170 @@
-"""Offline browser regression test. Run with python website/tests/exchange_budget.py."""
+"""Offline Mainnet cancellation archive regression. Run with python website/tests/exchange_budget.py."""
 from pathlib import Path
-import time
 
 from playwright.sync_api import expect, sync_playwright
 
 SITE = Path(__file__).resolve().parents[1]
 ORIGIN = "https://exchange.invalid"
+PAGE = ORIGIN + "/exchange/"
+API = ORIGIN + "/v1/market"
+NOW = 1_800_000_000
 
 
-def offline(route):
-    request = route.request
-    if request.method != "GET" or not request.url.startswith(ORIGIN + "/"):
-        return route.abort()
-    path = request.url[len(ORIGIN):]
-    if path == "/":
-        body = (SITE / "pages/com/echange.html").read_text(encoding="utf-8")
-        # The empty chart reads this gradient stop from the full site's theme.
-        html = '<style>:root{--accent-soft:transparent}</style>' + body
-        return route.fulfill(content_type="text/html; charset=utf-8", body=html +
-                             '<script type="module" src="/shared/echange.js"></script>')
-    if path == "/config.js":
-        return route.fulfill(content_type="text/javascript", body="export default {api:location.origin}")
-    if path == "/v1/market":
-        now = int(time.time())
-        return route.fulfill(json={
-            "version": 1, "network": "mainnet", "pair": "QBQ/BTC", "settlement": False,
-            "time": now, "price": None, "requests": [], "activity": [], "orders": [], "trades": [],
-            "fx": {"version": 1, "pair": "BTC/USD", "at": now, "cents": 5_000_000,
-                   "sources": ["bitstamp", "kraken"]},
-        })
-    if path in {"/shared/" + name + ".js" for name in
-                ("api", "exchange-chart", "market-quote", "order-tools", "echange")}:
-        return route.fulfill(path=SITE / path[1:], content_type="text/javascript")
-    route.abort()
+def row(index, **changes):
+    return {
+        "id": f"{index:064x}", "maker": "a" * 64, "taker": None,
+        "side": "sell", "state": "open", "maker_online_until": None,
+        "qbq_qubits": 120_00000000, "btc_sats": 36000,
+        "created": NOW - 1800, "updated": NOW - 30 - index, "expires": NOW + 600,
+        **changes,
+    }
+
+
+def archive():
+    return {
+        "version": 1, "network": "mainnet", "pair": "QBQ/BTC", "time": NOW,
+        "mode": "cancel_only", "price": None, "settlement": False,
+        "history": [], "requests": [], "orders": [], "trades": [],
+        "legacy_requests": [row(15, state="matched", taker="b" * 64, updated=NOW - 5,
+                                expires=NOW + 5)] + [row(i) for i in range(1, 9)],
+        "activity": [row(16, state="cancelled"),
+                     row(17, state="expired", created=NOW - 87500,
+                         updated=NOW - 86396, expires=NOW - 86396)],
+    }
 
 
 def check(page):
-    page.route("**/*", offline)
+    payload = archive()
+    errors = []
+    calls = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+
+    def offline(route):
+        req = route.request
+        if req.method == "GET":
+            if req.url == PAGE:
+                body = (SITE / "pages/com/echange.html").read_text(encoding="utf-8")
+                return route.fulfill(content_type="text/html; charset=utf-8", body=body +
+                                     '<script type="module" src="/shared/echange.js"></script>')
+            if req.url == ORIGIN + "/config.js":
+                return route.fulfill(content_type="text/javascript", body=
+                                     "export default {api:location.origin,sites:{com:location.origin}}")
+            if req.url == API:
+                calls.append(req.url)
+                return route.fulfill(json=payload)
+            if req.url in {ORIGIN + "/shared/" + name + ".js"
+                           for name in ("api", "market-window", "echange")}:
+                return route.fulfill(path=SITE / req.url[len(ORIGIN)+1:], content_type="text/javascript")
+        errors.append((req.method, req.url))
+        return route.abort()
+
+    page.context.route("**/*", offline)
+    page.clock.install(time=NOW - 60)
+    page.clock.pause_at(NOW)
     page.add_init_script("""window.copies = [];
         Object.defineProperty(navigator, "clipboard", {value: {
           writeText: async text => { window.copies.push(text); }
         }});""")
-    page.goto(ORIGIN)
-    budget = page.locator("#draft-budget")
-    error = page.locator("#budget-error")
-    copy = page.locator("#draft-copy")
-    expect(page.locator("#draft-unit-usd")).to_be_enabled()
-    page.fill("#draft-amount", "10")
-    page.fill("#draft-btc", "0.00100001")
-    expect(copy).to_be_enabled()
-    for bad in ("0", "-1", "1e5", "21000001", "0.123456789", " "):
-        budget.fill(bad)
-        expect(copy).to_be_disabled()
-        expect(error).to_be_visible()
-        copy.dispatch_event("click")
-    budget.fill("0.00100001")
-    expect(copy).to_be_enabled()
-    # Both values display as $50.00. The exact BTC still differs by one sat.
-    page.click("#draft-unit-usd")
-    expect(page.locator("#draft-usd")).to_have_value("50.00")
-    budget.fill("0.001")
-    expect(error).to_contain_text("0.00000001 BTC")
-    expect(copy).to_be_disabled()
-    # A stale button state cannot bypass the check in the click handler.
-    copy.evaluate("button => { button.disabled = false; button.click(); }")
-    assert page.evaluate("copies") == []
-    page.click("#draft-max")
-    expect(page.locator("#draft-btc")).to_have_value("0.001")
-    expect(page.locator("#draft-amount")).to_have_value("9.99990001")
-    expect(error).to_be_hidden()
-    copy.click()
-    assert page.evaluate("copies") == ["QBQ/BTC buy 9.99990001 QBQ for 0.001 BTC 24h"]
-    page.click('[data-maker="sell"]')
-    expect(page.locator("#budget-label")).to_have_text("You pay · QBQ budget")
-    expect(budget).to_have_value("")
-    page.select_option("#draft-lots", "2")
-    budget.fill("5")
-    expect(copy).to_be_disabled()
-    expect(error).to_contain_text("4.99990001 QBQ")
-    budget.fill("")
-    expect(error).to_be_hidden()
-    copy.click()
-    assert page.evaluate("copies.at(-1)") == "QBQ/BTC sell 9.99990001 QBQ for 0.001 BTC 24h x2"
-    # The selectable text fallback must also disappear after a budget edit.
-    page.evaluate("() => { navigator.clipboard.writeText = async () => { throw Error('denied') } }")
-    copy.click()
-    expect(page.locator("#draft-text")).to_be_visible()
-    budget.fill("1")
-    expect(page.locator("#draft-text")).to_be_hidden()
-    expect(page.locator("#draft-text")).to_be_empty()
+    page.goto(PAGE)
+    loc = page.locator
+    signal = loc("#market-signal")
+    rows = loc(".archive-entry")
+    dialog = loc("#market-details")
+    search = loc("#request-search")
+    selected = row(15)["id"]
+    expect(signal).to_have_attribute("data-mode", "online")
+    expect(loc("#archive-count")).to_have_text("11 of 11")
+    expect(rows).to_have_count(8)
+    expect(loc("#archive-page")).to_have_text("1 / 2")
+    expect(loc("#previous")).to_be_disabled()
+    loc("#next").click()
+    expect(rows).to_have_count(3)
+    expect(loc("#next")).to_be_disabled()
+    expect(loc("#archive-page")).to_have_text("2 / 2")
+    loc("#previous").click()
+    expect(rows.first).to_have_attribute("href", "#" + selected)
+    assert not loc("form, [data-maker], #draft-copy, #swap-mode, #quick-amount, "
+                   "#online-only, #market-chart, #draft-budget, #m-price, input[type=password]").count()
+
+    # Search and pagination are local even for records outside the first page.
+    for key, count in [("archived", 9), ("cancelled", 1), ("expired", 1), ("all", 11)]:
+        tab = loc(f'[data-filter="{key}"]')
+        tab.click()
+        expect(tab).to_have_attribute("aria-pressed", "true")
+        expect(loc("#archive-count")).to_have_text(f"{count} of 11")
+    loc("#next").click()
+    search.fill("not-an-id")
+    expect(rows).to_have_count(0)
+    expect(loc("#archive-pager")).to_be_hidden()
+    search.fill(selected[-6:].upper())
+    expect(rows).to_have_count(1)
+    rows.first.click()
+    expect(dialog).to_be_visible()
+    expect(loc("#detail-state")).to_contain_text("Archived")
+    expect(loc("#detail-content")).to_contain_text("120 QBQ")
+    expect(loc("#detail-content")).to_contain_text("0.00036 BTC")
+    expect(loc("#detail-content")).to_contain_text("b" * 64)
+    expect(loc("#request-proof")).to_have_attribute("href", API + "/" + selected)
+    loc("#copy-market-id").click()
+    loc("#market-link").click()
+    assert page.evaluate("copies") == [selected, PAGE + "#" + selected]
+    assert len(calls) == 1
+
+    # Simulate a suspended tab skipping the exact expiry and retention second.
+    page.clock.fast_forward(7000)
+    expect(loc("#detail-state")).to_contain_text("Expired")
+    expect(loc("#archive-count")).to_have_text("1 of 10")
+    page.keyboard.press("Escape")
+    expect(loc("#detail-content")).to_be_empty()
+    expect(page).to_have_url(PAGE)
+    search.fill("")
+    expect(loc("#archive-page")).to_have_text("1 / 2")
+    page.evaluate("id => location.hash = id", "f" * 64)
+    expect(loc("#market-warning")).to_contain_text("outside the current archive")
+    expect(dialog).to_be_hidden()
+    page.evaluate("id => location.hash = id", row(1)["id"])
+    expect(loc("#selected-id")).to_have_text(row(1)["id"])
+    expect(loc("#market-warning")).to_be_hidden()
+    loc("#detail-close").click()
+    expect(page).to_have_url(PAGE)
+    assert loc("#request-proof").get_attribute("href") is None
+
+    def refresh(data, status):
+        payload.clear()
+        payload.update(data)
+        with page.expect_response(API):
+            loc("#market-refresh").click()
+        expect(loc("#market-refresh")).to_be_enabled()
+        expect(signal).to_have_attribute("data-mode", status)
+
+    # An older snapshot still within the freshness window must not undo newer state.
+    current = dict(archive(), time=NOW + 7, activity=[], legacy_requests=[row(1)])
+    refresh(current, "online")
+    expect(rows).to_have_count(1)
+    refresh(dict(current, time=NOW + 6), "offline")
+    expect(rows).to_have_count(0)
+    expect(loc("#market-warning")).to_be_visible()
+    refresh(current, "online")
+    rows.first.click()
+    expect(dialog).to_be_visible()
+    # Automatic polling must discard unsafe state even with a detail dialog open.
+    payload["trades"] = [row(2)]
+    with page.expect_response(API):
+        page.clock.fast_forward(8000)
+    expect(signal).to_have_attribute("data-mode", "offline")
+    expect(dialog).to_be_hidden()
+    expect(loc("#detail-content")).to_be_empty()
+    expect(rows).to_have_count(0)
+    refresh(dict(current, time=NOW + 15, legacy_requests=[]), "online")
+    expect(loc("#archive-count")).to_have_text("0 of 0")
+    expect(loc("#market-warning")).to_be_hidden()
+    assert not errors, errors
 
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        check(browser.new_page(service_workers="block"))
-        browser.close()
+        try:
+            check(browser.new_page(service_workers="block"))
+        finally:
+            browser.close()

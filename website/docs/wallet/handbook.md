@@ -124,9 +124,9 @@ In [QBQ Explorer]({{com}}/explorer/), search your payout address for mining cred
 
 ## Bitcoin
 
-In your Windows mainnet wallet, confirm your backup in **Security**. Choose **Add Bitcoin** directly on **Exchanger** or **Bitcoin**. Check the wallet name, network and full address before sharing the QR code. The built-in account displays one fixed address offline. Reuse can link your payments. Never send funds to an address in a screenshot.
+In your Windows mainnet wallet, confirm your backup in **Security**. Choose **Bitcoin → Add Bitcoin**. Check the wallet name, network and full address before sharing the QR code. The built-in account displays one fixed address offline. Reuse can link your payments. Never send funds to an address in a screenshot.
 
-**Refresh balance** checks once. **Enable live balance** saves your choice for this wallet. While **Exchanger**, **Quick Swap** or **Bitcoin** is visible, including the deposit window, the wallet checks about every 15 seconds. **Stop live balance** returns to manual checks. Both types of check share your IP and Bitcoin address with Blockstream. A pending amount can disappear. Verify the transaction and its confirmations separately.
+**Refresh balance** checks once. **Enable live balance** saves your choice for this wallet. While **Bitcoin** or **Exchanger** is visible, including the deposit window, the wallet checks about every 15 seconds. **Stop live balance** returns to manual checks. Both types of check share your IP and Bitcoin address with Blockstream. A pending amount can disappear. Verify the transaction and its confirmations separately.
 
 Choose **Bitcoin wallet** to review a payment. The built-in account uses up to eight confirmed inputs. Check the full recipient address, amount, fee, change and total before entering your password. The separate Bitcoin Core option requires its own backup. See [Bitcoin fees, privacy and recovery]({{doc:visual-bitcoin}}).
 
@@ -134,63 +134,22 @@ Choose **Bitcoin wallet** to review a payment. The built-in account uses up to e
 
 ## Exchanger
 
-Read the [public QBQ/BTC market]({{com}}/exchange/) without connecting a wallet. Sell requests come from makers offering QBQ. The **Buy** action opens your response. A **Sell** action answers a buy request. Select a request to see its amounts, public IDs, status and expiry. Copy the full request ID and check the same details in **Exchanger** on desktop or Chrome. Use your wallet to publish, match or cancel a request.
+Mainnet Exchanger is a [public archive]({{com}}/exchange/) for earlier QBQ/BTC requests. The relay rejects new publications, matches and check-ins. **An archived amount never reserved funds.** A match recorded interest only. Neither wallet can settle an archived match.
 
-To publish on Windows, open **Trade**, select your side, set the totals and choose 1, 6, 12 or 24 hours, or 3, 7, 14 or 30 days. Then choose **Review request**. To copy a rate once, use **Use best ask** or **Use best bid**. The market refreshes without changing either amount. If you prepared a request on the site, choose **Copy draft for wallet**, paste the text into the Windows order book search and choose **Find**. Importing leaves the draft unsigned. Review every field before **Sign and submit**.
+### Withdraw an earlier request
 
-**30%**, **50%** and **Max** fill in a share of your available balance. Buyers need a recent Bitcoin balance for these shortcuts. Sellers use available QBQ. Check both amounts before signing.
+1. Open the original Windows wallet. Choose **Exchanger → Request archive → Mine**. Use **All** to inspect another record, or paste a request ID or public link.
+2. Check the amounts, request ID and expiry. **Check signatures** verifies the signed terms. A signature cannot prove a deposit.
+3. For an open or matched record, choose **Cancel request**, review the details and select **Sign cancellation**. Only an original participant can do this before expiry. Use the desktop app for this step if you have a paired read-only view.
+4. If a reply is lost, refresh and check the status. **Retry cancellation** resends the same signed cancellation while valid. Closed records may remain public. Expiry and cancellation move no coins. Never send money to complete a match or claim a refund.
 
-### Offer smaller amounts on Windows
+![Windows request archive in an empty example wallet](/s/img/wallet-exchanger-activity.png)
 
-Under **Sell QBQ**, choose **Allow partial matches**. Keep **Whole request** or select two, three or four separate lots. Each lot needs at least 0.001 QBQ and 0.00002000 BTC.
-
-For example, split 120 QBQ for 0.00036000 BTC into four requests. Each offers 30 QBQ for 0.00009000 BTC. Small remainders go to the first lots so the totals stay the same.
-
-Review every lot before choosing **Sign and submit**. The wallet signs and publishes each request separately. Each has its own ID and can be matched or cancelled independently. If publication stops partway through, earlier lots stay open. Check **Activity** before trying again to avoid duplicate requests.
-
-### Share availability
-
-On Windows, publishing a request starts automatic signed check-ins. The active unlocked wallet renews a single signal for its market ID, including while minimized. Others can see when that ID is active.
-
-- **Online** means the relay received a recent signed check-in. It expires within 90 seconds unless renewed.
-- **Offline** means a previous signal expired. The planner skips these requests when making recommendations.
-- **Unknown** means there is no usable signal, including after a relay restart. **Online only** starts checked. Clear it to inspect offline makers and those with no signal. Quick Swap and new matches still require a current check-in.
-
-Open **Exchanger** once to pick up a request made on another installation or in an earlier version. On later unlocks the wallet rechecks the original signed publication. It never republishes the request. Check-ins stop when you lock, switch wallets or quit.
-
-After a disconnect, check **Settlement & refunds** before sending another request. Either side can cancel a match before expiry once the relay is reachable. No deposit is collected. Separate Bitcoin and QBQ payments cannot be reversed this way.
-
-### Keep the order book in view
-
-On Windows open **Activity** next to the live indicator. Choose **Mine**, filter by a request ID, then press **Esc** to return to the same chart and ticket. **Settlement & refunds** opens in the same side panel. A request alone cannot create a refund.
-
-![Windows Activity panel with sample requests](/s/img/wallet-exchanger-activity.png)
-
-### Calculate the remaining amount
-
-The Windows wallet checks the amount before signing and again before submitting. For QBQ, wait until the wallet has scanned the verified chain tip. For Bitcoin, use a confirmed balance checked less than 30 seconds ago. If the balance is stale, refresh it in the built-in account. If the market lists disagree, wait for a fresh feed and check **Activity** before retrying. Cancelling a request needs no balance check.
-
-With 0.001 BTC confirmed and 0.0008 BTC in active buy requests, **For new requests** shows 0.0002 BTC before fees. **0 BTC locked by requests** means the wallet has no market deposit to recover. The available limit requires a fresh built-in account balance. Bitcoin Core is a separate account.
-
-![Sample request capacity with an existing buy request](/s/img/wallet-exchanger-balance.png)
-
-**For new requests** subtracts open and matched amounts, including offline lots, from the confirmed spendable balance on the paying side. Max, percentage buttons and Quick Swap use the remaining budget. If your BTC is worth $100 and you already requested $50 of QBQ, you can request about $50 more at the same price. No BTC leaves your wallet. Check the exact amount in BTC before signing. Cancellation and expiry free request capacity. An ordinary payment can change your balance independently. These checks do not guarantee another wallet holds the advertised amount.
-
-### Read prices and history
-
-**Depth** shows current signed interest. **7D** and **30D** compare the last observed best bid and ask on each UTC day. Missing observations leave gaps. Switch to **USD** to see the stored conversion at each point. The bar below the chart shows each side’s share of current QBQ requests.
-
-Use Windows or Chrome 1.3.10 for the [latest request checks]({{org}}/security/#release-1310). The review shows the exact expiry. Existing requests keep their original deadline. The relay can show cancelled requests until 24 hours after their original expiry. Each maker can have up to 64 retained publications. Cancellation does not immediately release a publication slot.
-
-The [homepage market panel]({{com}}/#prices) shows the lowest ask and highest bid per QBQ. Each price includes the underlying BTC amount and, when a fresh conversion is available, a USD estimate. Changes in the dollar estimate leave the signed terms unchanged. The [chart guide]({{doc:visual-swap-price}}) explains daily observations and the [test-network reference price]({{doc:echange-price}}).
-
-Use **Quick Swap** to compare up to three whole requests against the amount you enter. Check the remainder and each request separately. The depth chart adds the amounts requested at each price. Request prices can change or disappear and do not establish a verified settlement price.
-
-Publishing a signed request makes your interest public. A match reserves no coins and creates no payment or verified price. Expiration and cancellation move no funds. No refund is owed on a request. **Mainnet swaps are disabled.** Never send a deposit to someone who promises to complete a match.
+For requests from an independent Chrome wallet, use the [Chrome archive guide]({{doc:visual-chrome}}). Review the [security notes]({{org}}/security/#release-1311) for the limits of the archive.
 
 ### Recover a test swap
 
-The following instructions apply only to test coins on QBQ devnet and Bitcoin regtest. Check the [test ticket timeline]({{com}}/exchange/#recovery) before evaluating an offer.
+The following instructions apply only to test coins on QBQ devnet and Bitcoin regtest. Check the [test ticket timeline]({{repo}}/blob/main/docs/swap-v2.md) before evaluating an offer.
 
 - Review the exact offer, counterparty keys, amounts on both chains, secret hash and deadlines. A listing alone cannot prove that either chain has a funded contract.
 - Verify the funding outputs against the reconstructed contracts and check that both remain unspent and sufficiently confirmed. A secret revealed on Bitcoin is public.
@@ -207,7 +166,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QBQ 1.3.10 announcement]({{com}}/news/#release-1310) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QBQ 1.3.11 announcement]({{com}}/news/#release-1311) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 

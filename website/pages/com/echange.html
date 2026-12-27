@@ -14,213 +14,52 @@
       </div>
     </header>
 
-    <noscript>Enable JavaScript to load the public market feed. This site cannot sign a request or move funds.</noscript>
-    <div id="market-warning" class="market-alert" role="status" hidden></div>
-    <dl class="market-stats glass">
-      <div><dt><a href="#pricing">Verified price</a></dt><dd id="m-price">—</dd><dd id="m-confidence">BTC / QBQ</dd></div>
-      <div><dt>Best sell request</dt><dd id="m-sell">—</dd><dd id="m-sell-rate">BTC / QBQ</dd></div>
-      <div><dt>Best buy request</dt><dd id="m-buy">—</dd><dd id="m-buy-rate">BTC / QBQ</dd></div>
-      <div><dt>24h volume · BTC</dt><dd id="m-volume">—</dd><dd id="m-quantity">Settled fills</dd></div>
-      <div><dt>24h fills</dt><dd id="m-fills">—</dd><dd>Reported by feed</dd></div>
-    </dl>
-    <div class="market-rule">
-      <div>{{ic:shield}}<p><b>Mainnet settlement disabled.</b> Signed requests express interest. They reserve no funds and never set the price.</p></div>
-      <a class="more" href="#wallet-actions">Use a wallet{{ic:arrow}}</a>
+    <div class="market-rule archive-banner" id="quick">
+      <div>{{ic:shield}}<p><b>Cancellation only.</b> New orders, matching and Quick Swap are closed on Mainnet. Previous requests locked no funds.</p></div>
+      <a class="more" href="#pricing">Why? {{ic:arrow}}</a>
     </div>
-
-    <div class="qx-terminal">
-      <div class="qx-graph" id="market-chart"></div>
-      <section class="glass market-panel qx-book" aria-labelledby="requests-title">
-        <header>
-          <h2 id="requests-title">Order book <span id="requests-count"></span></h2>
-          <div class="market-tabs" role="group" aria-label="Filter requests by maker side">
-            <button type="button" data-side="all" aria-pressed="true">All</button>
-            <button type="button" data-side="buy" aria-pressed="false">Buy</button>
-            <button type="button" data-side="sell" aria-pressed="false">Sell</button>
-          </div>
-        </header>
-        <div class="qx-book-meta"><span>Signed · Unfunded</span>
-          <label class="availability-filter"><input id="online-only" type="checkbox" checked autocomplete="off" aria-describedby="availability-note"> Online only</label>
+    <div class="archive-grid">
+      <section class="glass archive-card" aria-labelledby="requests-title">
+        <div class="card-head">
+          <h2 id="requests-title">Request archive</h2>
+          <span id="archive-count" class="pill">—</span>
         </div>
-        <p id="availability-note">Best prices and Quick Swap require a check-in within 90 seconds. Clear this filter to view all requests.</p>
-        <input type="search" id="request-search" placeholder="Find a request by ID" aria-label="Filter signed requests by ID" autocomplete="off" spellcheck="false" maxlength="64">
-        <div class="market-list" id="requests">Checking signed requests…</div>
+        <noscript>Enable JavaScript to view the archive.</noscript>
+        <p id="market-warning" class="market-alert" role="status" hidden></p>
+        <label class="archive-search">{{ic:search}}
+          <input id="request-search" type="search" aria-label="Filter by request ID" placeholder="Find a request ID" autocomplete="off" maxlength="64" spellcheck="false">
+        </label>
+        <div class="market-tabs" role="group" aria-label="Filter archive">
+          <button type="button" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-filter="archived" aria-pressed="false">Archived</button>
+          <button type="button" data-filter="cancelled" aria-pressed="false">Cancelled</button>
+          <button type="button" data-filter="expired" aria-pressed="false">Expired</button>
+        </div>
+        <div class="archive-head"><span>Request ID</span><span>Updated · UTC</span><span>Status</span></div>
+        <div id="activity" aria-label="Retained records">Loading archive…</div>
+        <div class="archive-pager" id="archive-pager" hidden>
+          <button class="btn" id="previous" type="button">Previous</button>
+          <span id="archive-page"></span>
+          <button class="btn" id="next" type="button">Next</button>
+        </div>
+        <p class="t-caption">Records remain public for 24 hours after their original expiry. Filtering stays in this browser.</p>
       </section>
-      <section class="glass quick-swap" aria-label="Prepare a request or compare matches">
-        <div class="market-tabs qx-modes" role="group" aria-label="Order entry">
-          <button type="button" id="trade-mode" aria-controls="draft-panel" aria-pressed="true">Trade</button>
-          <button type="button" id="swap-mode" aria-controls="swap-panel" aria-pressed="false">Quick Swap</button>
-        </div>
-        <div class="quick-controls qx-draft" id="draft-panel">
-          <header><h2>Prepare a request</h2><span>Unsigned</span></header>
-          <div class="market-tabs" role="group" aria-label="Request side">
-            <button type="button" data-maker="buy" aria-pressed="true">Buy QBQ</button>
-            <button type="button" data-maker="sell" aria-pressed="false">Sell QBQ</button>
-          </div>
-          <div class="qx-line-label">
-            <label for="draft-budget" id="budget-label">You pay · BTC budget</label>
-            <small id="budget-help">Optional · This browser only</small>
-          </div>
-          <div class="qx-entry">
-            <input id="draft-budget" type="text" inputmode="decimal" autocomplete="off" maxlength="17" placeholder="Set a spending limit" aria-describedby="budget-help budget-error">
-            <span id="budget-unit">BTC</span>
-          </div>
-          <p id="budget-error" role="status" hidden></p>
-          <div class="qx-allocation">
-            <div class="qx-range">
-              <input id="draft-percent" type="range" min="0" max="100" value="0" step="1" aria-label="Percentage of my budget" disabled>
-              <output for="draft-percent" id="draft-percent-label">0%</output>
-            </div>
-            <div class="size-controls" role="group" aria-label="Budget shortcuts">
-              <button type="button" data-size="30" disabled>30%</button><button type="button" data-size="50" disabled>50%</button><button type="button" data-size="100" disabled>100%</button>
-            </div>
-          </div>
-          <div class="qx-line-label">
-            <label for="draft-amount">Total QBQ</label><small id="qbq-flow">You receive</small>
-          </div>
-          <div class="qx-entry" id="qbq-entry">
-            <input id="draft-amount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="17" placeholder="0.00000000">
-            <span>QBQ</span>
-          </div>
-          <div class="qx-line-label">
-            <label for="draft-btc" id="draft-total-label">Total BTC</label><small id="btc-flow">You pay</small>
-          </div>
-          <div class="qx-entry" id="btc-entry">
-            <input id="draft-btc" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="17" placeholder="0.00000000">
-            <input hidden id="draft-usd" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="19" placeholder="0.00" aria-describedby="draft-conversion">
-            <button type="button" id="draft-max" class="qx-max" disabled>Max</button>
-            <div class="market-tabs" role="group" aria-label="Bitcoin total currency">
-              <button type="button" id="draft-unit-btc" aria-pressed="true">BTC</button>
-              <button type="button" id="draft-unit-usd" aria-pressed="false" disabled>USD</button>
-            </div>
-          </div>
-          <div class="qx-conversion" hidden id="conversion-line">
-            <p id="draft-conversion" role="status"></p>
-            <button type="button" class="qx-max" id="draft-requote" hidden>Use latest rate</button>
-          </div>
-          <div class="qx-draft-line">
-            <div><small>Price per QBQ</small><strong id="draft-rate">—</strong></div>
-            <button class="btn" type="button" id="draft-best" disabled>Use best ask</button>
-          </div>
-          <p id="draft-value" role="status">Minimum 0.001 QBQ and 0.00002000 BTC.</p>
-          <div class="qx-draft-line">
-            <label for="draft-expiry">Expires in</label>
-            <select id="draft-expiry">
-              <option value="1">1 hour</option>
-              <option value="6">6 hours</option>
-              <option value="12">12 hours</option>
-              <option value="24" selected>24 hours</option>
-              <option value="72">3 days</option>
-              <option value="168">7 days</option>
-              <option value="336">14 days</option>
-              <option value="720">30 days</option>
-            </select>
-          </div>
-          <div id="lots-field" hidden>
-            <label for="draft-lots">Allow partial matches</label>
-            <select id="draft-lots"><option value="1">Whole request</option><option value="2">2 separate lots</option><option value="3">3 separate lots</option><option value="4">4 separate lots</option></select>
-            <p>Each lot has its own signature and can be matched or cancelled independently.</p>
-          </div>
-          <small class="qx-until" id="draft-until"></small>
-          <button class="btn btn-primary" type="button" id="draft-copy" disabled>{{ic:copy}}Copy draft for wallet</button>
-          <p id="draft-status" role="status">Paste into Exchanger’s search box on Windows and choose Find. Review and sign in your wallet.</p>
-          <code id="draft-text" hidden></code>
-        </div>
-        <div id="swap-panel" hidden>
-        <div class="quick-controls">
-          <header><h2 id="quick">Quick Swap</h2><span>Read only</span></header>
-          <div class="market-tabs" role="group" aria-label="Your side">
-            <button type="button" data-direction="buy" aria-pressed="true">Buy QBQ</button>
-            <button type="button" data-direction="sell" aria-pressed="false">Sell QBQ</button>
-          </div>
-          <div class="qx-line-label">
-            <label id="quick-label" for="quick-amount">Amount to receive</label>
-            <div class="market-tabs" role="group" aria-label="Amount currency">
-              <button type="button" data-unit="amount" aria-pressed="true">QBQ</button>
-              <button type="button" data-unit="usd" aria-pressed="false" disabled>USD</button>
-              <button type="button" data-unit="sats" aria-pressed="false">BTC</button>
-            </div>
-          </div>
-          <div class="qx-entry">
-            <input id="quick-amount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0.00" aria-describedby="quick-hint quick-error">
-            <button type="button" id="quick-max" class="qx-max" aria-label="Use the largest combination of up to three whole requests" disabled>Max</button>
-            <span id="quick-unit">QBQ</span>
-          </div>
-          <p id="quick-error" role="alert" hidden></p>
-          <div class="qx-allocation">
-            <div class="qx-range">
-              <input id="quick-percent" type="range" min="0" max="100" value="0" step="1" aria-label="Percentage of the largest three requests" disabled>
-              <output for="quick-percent" id="quick-percent-label">0%</output>
-            </div>
-            <div class="size-controls" role="group" aria-label="Quick Swap shortcuts">
-              <button type="button" data-portion="30" disabled>30%</button><button type="button" data-portion="50" disabled>50%</button><button type="button" data-portion="100" disabled>100%</button>
-            </div>
-          </div>
-          <p id="quick-available">Open interest · —</p>
-          <p id="quick-hint">Max uses up to three whole requests. Your amount stays in this browser.</p>
-        </div>
-        <div class="quick-preview">
-          <header><h3>Signed interest</h3><span id="quick-count">Up to 3 whole requests</span></header>
-          <dl class="quick-totals">
-            <div><dt>You pay {{ic:arrow}}</dt><dd id="quick-pay">—</dd></div>
-            <div><dt>You receive</dt><dd id="quick-receive">—</dd></div>
-          </dl>
-          <p id="quick-estimate" hidden></p>
-          <p id="quick-summary" role="status">Enter an amount to compare whole requests.</p>
-          <div id="quick-matches"></div>
-          <div class="quick-funded"><span id="quick-funded-label">Funded asks available</span><b id="quick-funded">—</b></div>
-        </div>
-        </div>
-      </section>
+      <aside class="glass archive-card" aria-labelledby="wallet-actions">
+        <h2 id="wallet-actions">Cancel a request</h2>
+        <ol class="archive-steps">
+          <li><b>Find your ID</b><p>Select a record and copy its full ID. Archived requests cannot be matched.</p></li>
+          <li><b>Use the original wallet</b><p>In Exchanger, locate the same ID. Check the amounts and expiry. Only the maker or the original match participant can cancel.</p></li>
+          <li><b>Confirm cancellation</b><p>Sign in your wallet. Check for “Cancelled” after refreshing. There is no deposit to refund.</p></li>
+        </ol>
+        <div class="btn-row"><a class="btn btn-primary" href="{{org}}/download/">{{ic:wallet}}Windows</a>
+          <a class="btn" href="{{org}}/chrome/">{{ic:globe}}Chrome</a></div>
+        <p class="t-caption">Never pay an unlocking fee or share recovery words. A separate transfer cannot be undone by cancelling a request.</p>
+      </aside>
     </div>
-    <div class="market-grid">
-      <section class="glass market-panel" aria-labelledby="fills-title">
-        <header><h2 id="fills-title">Recent fills</h2><span class="market-hint">Settled trades</span></header>
-        <div class="market-list" id="fills">Checking for settlements…</div>
-      </section>
-      <section class="glass market-panel" aria-labelledby="activity-title">
-        <header>
-          <h2 id="activity-title">Request activity</h2>
-          <select id="activity-filter" aria-label="Filter request activity">
-            <option value="all">All states</option>
-            <option value="open">Open</option>
-            <option value="matched">Matched</option>
-            <option value="cancelled">Cancelled</option>
-            <option value="expired">Expired</option>
-          </select>
-        </header>
-        <div class="market-list" id="activity">Checking recent activity…</div>
-        <p>A match records interest only. Cancelling a request cannot refund a separate contract.</p>
-      </section>
-    </div>
-      <section class="glass market-panel qx-funded-book" aria-labelledby="book-title">
-        <header>
-          <h2 id="book-title">Funded orders <span id="book-count"></span></h2>
-          <div class="market-tabs" role="group" aria-label="Filter funded orders by maker side">
-            <button type="button" data-side="all" aria-pressed="true">All</button>
-            <button type="button" data-side="buy" aria-pressed="false">Bids</button>
-            <button type="button" data-side="sell" aria-pressed="false">Asks</button>
-          </div>
-        </header>
-        <p>Only contract-backed offers appear here. Prices use BTC per QBQ.</p>
-        <p class="qx-funded-summary">Best bid <b id="m-bid">—</b> · Best ask <b id="m-ask">—</b> · Spread <b id="m-spread">—</b></p>
-        <div class="market-list" id="book">Checking funded orders…</div>
-      </section>
-    <section class="market-wallet glass" aria-labelledby="wallet-actions">
-      <div>
-        <h2 id="wallet-actions">Continue in your wallet</h2>
-        <p>To publish a new request, use <b>Trade</b> to set the side, totals and lifetime. Copy the draft and paste it into the order book search on Windows 1.3.5 or newer for split requests. Choose <b>Find</b>, then check both amounts and the expiry. Only your wallet can sign and publish.</p>
-        <p>To match an existing request, open a row and copy its ID. In <b>Exchanger</b>, check the full ID, side, amounts and expiry before signing, matching or cancelling. Use Windows to request QBQ in exchange for BTC. Chrome can sign QBQ sales and cancel existing requests. Public IDs can link your activity.</p>
-        <p>This site cannot sign, accept deposits or issue refunds. Never share recovery words or pay someone to unlock a request.</p>
-      </div>
-      <a class="btn btn-primary" href="{{org}}/download/">{{ic:wallet}}Desktop wallet</a>
-      <a class="btn" href="{{org}}/chrome/">Chrome wallet{{ic:arrow}}</a>
-    </section>
-    <p class="market-links">Prices use BTC per QBQ. Volumes cover settled fills returned by the public feed in the last 24 hours. <a href="#pricing">Price rules</a> · <a href="#recovery">Test ticket recovery</a> · <a href="{{org}}/docs/visual-guides/bitcoin/">Bitcoin guide</a></p>
   </section>
 
   <dialog id="market-details" aria-labelledby="detail-title">
-    <header><h2 id="detail-title">Market details</h2><button type="button" class="btn" id="detail-close" aria-label="Close details" autofocus>{{ic:close}}</button></header>
+    <header><h2 id="detail-title">Archived request</h2><button type="button" class="btn" id="detail-close" aria-label="Close details" autofocus>{{ic:close}}</button></header>
     <p id="detail-state" role="status"></p>
     <div id="detail-content"></div>
     <div class="btn-row">
@@ -229,25 +68,13 @@
     </div>
     <p id="copy-result" role="status"></p>
     <p id="proof-row" hidden><a id="request-proof" target="_blank" referrerpolicy="no-referrer" rel="noopener noreferrer">View signatures{{ic:external}}</a> opens public JSON and sends this request ID to the API.</p>
-    <p>Use the full ID to find the entry in your wallet. Recheck its status there before taking any action. No wallet approval takes place here.</p>
+    <p>Check this ID and its terms in your wallet. This page cannot sign a cancellation or move coins.</p>
   </dialog>
 
   <section class="market-help" aria-labelledby="pricing">
-    <h2 id="pricing">How the market figures work</h2>
-    <p><b>Home page.</b> On the <a href="/#prices">market chart</a>, compare the lowest ask and highest bid per QBQ at the last observation of each UTC day. If a conversion is missing, the whole period uses BTC per QBQ. Days without observations remain blank.</p>
-    <p><b>Chart.</b> Depth shows the cumulative QBQ requested at each quoted rate. <b>7D</b> and <b>30D</b> show the best open bid and ask at the last observation on each UTC day. The USD view uses only rates recorded with each sample. Gaps mean data was unavailable. The bar shows each side’s share of current QBQ requests. Candle intervals appear only when the feed has fills.</p>
-    <div class="grid cols-2">
-      <p><b>Verified price.</b> The Mainnet board currently accepts requests only. It has no verified trade price. A request, a match or a refund cannot establish a trade price. <a href="{{org}}/docs/wallets/echange-price/">Read the pricing rules</a>.</p>
-      <p><b>Dollar estimates.</b> The public relay uses two or three prices from Bitstamp, Gemini and Kraken. The contributing prices must agree within 2% and be less than two minutes old. Refreshing the quote never changes the BTC total in your draft. If a quote expires, amounts remain available in QBQ and BTC.</p>
-      <p><b>Use best ask or bid.</b> This copies an unfunded request’s rate once. With only a BTC or USD total, this fills in the QBQ quantity. Leave both inputs empty to copy both totals. The calculator rounds the BTC total down when buying and up when selling, to eight decimal places. You can change the totals before copying. Your draft stays in the browser until you copy it.</p>
-      <p><b>Availability.</b> Online only starts checked. It shows makers whose wallets sent a signed check-in within 90 seconds. Clear it to include unknown availability and expired signals. Only online makers qualify for new matches, best prices and Quick Swap. A check-in cannot confirm funds or a reply.</p>
-      <p><b>Budget.</b> Enter a local BTC budget to buy QBQ or a QBQ budget to sell. Drag the slider or choose a percentage. Max uses the full budget. Quick Swap percentages use the largest combination of up to three requests. This page cannot read your wallet.</p>
-      <p><b>USD entry.</b> Enter a total in dollars and cents to convert once at the displayed rate. The BTC amount rounds down to eight decimal places and stays fixed on refresh. If the quote expires, choose Use latest rate or switch to BTC and check the exact total. Only QBQ and BTC amounts go into the wallet draft.</p>
-      <p><b>Expiry.</b> The 24-hour default can be changed to any available preset through 30 days. The draft shows an estimated UTC deadline. The wallet sets the exact expiry at review. Matching cannot extend it. To change a signed request, cancel it and publish a new one.</p>
-      <p><b>Market data.</b> The public feed refreshes every 15 seconds while visible. It can be delayed or incomplete. The site never queries your balance. Windows and Chrome deduct existing open and matched amounts from your request budget. A wallet check cannot guarantee a counterparty’s funds. Choose a row for exact amounts and UTC dates. The ≈ symbol marks an approximate price.</p>
-      <p><b>Quick Swap.</b> An exact single request comes first. Otherwise, the preview combines up to three whole requests to leave the smallest remainder. Ties favor the lowest price to buy or the highest price to sell. Any larger alternative appears separately. Your own public requests can appear here.</p>
-      <p><b>Funded availability.</b> This total covers all open funded orders on the opposite side. The spread is the lowest funded ask minus the highest funded bid. Both prices must exist. Signed interest contributes to neither figure. Mainnet settlement is disabled.</p>
-    </div>
+    <h2 id="pricing">Why are new orders closed?</h2>
+    <p>A signature proves who approved a request. It cannot prove that either asset is locked. Until both deposits can be verified independently, the relay rejects all new requests and matches. Archived terms do not set a price or count as liquidity.</p>
+    <p>Ordinary QBQ and Bitcoin payments remain separate. No Mainnet settlement or deposit service is available. <a href="{{repo}}/blob/main/docs/public-market.md">Read the rules</a>.</p>
     <details id="recovery">
       <summary>Test ticket deadlines and recovery</summary>
       <p>These examples apply to legacy swap tests on QBQ devnet and Bitcoin regtest. They do not apply to signed requests or ordinary transfers. In the desktop wallet, check <b>Refunds</b> and verify both deposits and any spends before acting. Removing a listing leaves its locks in force.</p>
@@ -286,17 +113,7 @@
     </details>
     <details>
       <summary>Receive Bitcoin separately in the Windows wallet</summary>
-      <p>Choose <b>Exchanger → Add Bitcoin</b> in your Windows wallet. Check the full address and network. <b>Never send funds to a screenshot.</b> Your built-in Bitcoin account displays a fixed address offline. Manual checks and optional live updates share your address and IP with Blockstream. <a href="{{org}}/wallet/#bitcoin">Bitcoin walkthrough</a>.</p>
-  <div class="grid cols-2 section tight btc-tour" aria-label="Windows Bitcoin wallet">
-      <figure class="shot">
-        <a href="/s/img/wallet-exchanger-depth.png"><img width="1600" height="1150" src="/s/img/wallet-exchanger-depth.png" loading="lazy" decoding="async" alt="QBQ on Windows · Open Exchanger"></a>
-        <figcaption class="t-caption"><b>Open Exchanger.</b> The order book uses sample data. Choose Add Bitcoin beside the separate QBQ and Bitcoin balances.</figcaption>
-      </figure>
-      <figure class="shot">
-        <a href="/s/img/wallet-bitcoin.png"><img width="1500" height="1060" src="/s/img/wallet-bitcoin.png" loading="lazy" decoding="async" alt="QBQ on Windows · Watch for arrivals"></a>
-        <figcaption class="t-caption"><b>Watch for arrivals.</b> Review confirmed and pending balances separately. Check the time of the last successful refresh.</figcaption>
-      </figure>
-  </div>
+      <p>Open Bitcoin in your wallet and verify the receiving address before sharing it. This is a personal payment address. It cannot fund an order. <a href="{{org}}/docs/visual-guides/bitcoin/">Bitcoin guide</a>.</p>
     </details>
   </section>
 </div>

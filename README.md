@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="docs/releases/1.3.5.md"><img alt="Android 1.3.5" src="https://img.shields.io/badge/Android-1.3.5-bb0628?style=flat-square"></a>
-  <a href="docs/releases/1.3.10.md"><img alt="Windows wallet 1.3.10" src="https://img.shields.io/badge/Windows-1.3.10-bb0628?style=flat-square"></a>
+  <a href="docs/releases/1.3.11.md"><img alt="Windows wallet 1.3.11" src="https://img.shields.io/badge/Windows-1.3.11-bb0628?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-bb0628?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-18181b?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -25,9 +25,9 @@ Each QBQ payment requires two different post-quantum signatures per signer. Veri
 
 ![QBQ on Windows in dark mode with an isolated Devnet balance and recent activity](docs/images/wallet-overview.png)
 
-**New in 1.3.10** · Windows checks your remaining request budget before signing and again before submission. Quick Swap and new matches require a recent maker check-in. **Mainnet requests remain unfunded.** A match cannot move coins. [Read the internal security review](docs/security/market-review-1.3.10.md).
+**New in 1.3.11** · Exchanger now accepts only signed cancellations of earlier QBQ/BTC requests. The public relay rejects new requests and matches even from older clients. [Read the security notes](https://qubiqoin.org/security/#release-1311).
 
-> **[QBQ 1.3.10 includes the Windows startup fix](docs/releases/1.3.10.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome use separate downloads.
+> **[QBQ 1.3.11 includes the Windows startup fix](docs/releases/1.3.11.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome use separate downloads.
 >
 > Wallet examples use disposable accounts and test balances. Never pay an address or QR code from these images.
 
@@ -47,9 +47,9 @@ Each QBQ payment requires two different post-quantum signatures per signer. Veri
 
 | Platform | Start here | What runs locally |
 | --- | --- | --- |
-| Windows | [Download and verify 1.3.10](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
+| Windows | [Download and verify 1.3.11](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
 | Android | [Install and verify](integrations/android/README.md) · [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.5/QUBIQOIN-1.3.5-android.apk) | QBQ light wallet, multiple wallets, biometric approval and payment requests |
-| Chrome | [Installation and permissions](integrations/chrome/README.md) · [Verify the separate 1.3.10 ZIP](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing and market requests |
+| Chrome | [Installation and permissions](integrations/chrome/README.md) · [Verify the separate 1.3.11 ZIP](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing and request cancellations |
 
 The header shows network hash rate and spendable QBQ across pages. Use the visibility control to hide balances. Choose light or dark from the top bar.
 
@@ -77,38 +77,17 @@ Economy and Standard depend on participating relays and miners. A higher fee can
 
 ## Exchanger
 
-[View the 30-day market history](https://qubiqoin.com/#prices) · [Compare active requests](https://qubiqoin.com/exchange/)
+The [public QBQ/BTC archive](https://qubiqoin.com/exchange/) shows earlier requests. Their amounts describe what participants proposed. **No request locked QBQ or BTC.** An open or matched record cannot settle a trade. Never send a separate payment to complete one.
 
-Choose **1 hour to 30 days** when publishing. Review the exact UTC expiry in the wallet. The 7D and 30D views separate daily asks and bids from reported trades. Gaps mean there was no usable observation for that date.
+To withdraw an earlier request, open **Exchanger** in the original Windows or Chrome wallet. Check the ID, amounts and expiry, then review and sign the cancellation. Either participant can cancel before expiry. Cancellation changes the public record without moving coins. Expired records require no action.
 
-In Windows, compare the [remaining amount](docs/public-market.md#read-the-balance-strip) with the balance in your wallet. Open and matched requests still count when a maker goes offline. Clear **Online only** to inspect those requests. Wait for a fresh check-in before matching. Chrome can sign the QBQ side of a request. Use Windows for the Bitcoin side.
-
-| Windows · Request budget | Windows · Activity panel |
+| Windows | Chrome |
 | --- | --- |
-| [![Sample BTC total, open amount and remaining request budget](docs/images/wallet-exchanger-balance.png)](docs/images/wallet-exchanger-balance.png) | [![Activity alongside the unchanged order book and draft](docs/images/wallet-exchanger-activity.png)](docs/images/wallet-exchanger-activity.png) |
+| ![Windows request archive in an empty example wallet](docs/images/wallet-exchanger-activity.png) | ![Chrome cancellation archive with sample records](docs/images/chrome-exchange-tab.png) |
 
-| Windows · 30-day request | Website · 30-day history |
-| --- | --- |
-| ![Windows monthly bid and ask view with sample amounts](docs/images/wallet-exchanger-month.png) | ![Public Exchanger monthly chart with sample offers](docs/images/web-exchanger-month.png) |
+![Public QBQ/BTC archive and cancellation guidance](docs/images/mainnet/site-exchange.png)
 
-On Windows, choose **Trade** to publish a signed request or **Quick Swap** to compare up to three matches. Dollar estimates appear automatically when the public feed has a fresh BTC/USD quote. Bitcoin balance checks require permission to share your address with the provider. On the [public board](https://qubiqoin.com/exchange/), compare prices or copy an unsigned Trade draft into the Windows wallet for review. The desktop wallet and Chrome can publish, match and cancel signed requests. A request reserves no funds and cannot set a verified price. A match records interest only.
-
-**Cross-chain settlement is disabled on Mainnet.** QBQ and Bitcoin transfers remain separate. The market illustrations use labelled sample data. They demonstrate the interface and imply no liquidity, executed trade or market value.
-
-![QBQ Exchanger on the web with sample seven-day asks, bids, request book and Quick Swap](docs/images/web-exchanger-candles.png)
-
-<table>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/wallet-exchanger-depth.png"><img src="docs/images/wallet-exchanger-depth.png" alt="Compare cumulative depth and exact request sizes with sample data."></a><br><sub><b>Windows</b> · Compare cumulative depth and exact request sizes with sample data.</sub></td>
-    <td width="50%" valign="top"><a href="docs/images/wallet-quick-swap.png"><img src="docs/images/wallet-quick-swap.png" alt="Compare a sample amount with available whole requests."></a><br><sub><b>Quick Swap</b> · Compare a sample amount with available whole requests.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/mainnet/site-exchange.png"><img src="docs/images/mainnet/site-exchange.png" alt="Inspect the actual feed at capture time, including empty states."></a><br><sub><b>Public board</b> · Inspect the actual feed at capture time, including empty states.</sub></td>
-    <td width="50%" valign="top"><a href="docs/images/chrome-exchange-tab.png"><img src="docs/images/chrome-exchange-tab.png" alt="Review the board and quote panel in a full tab."></a><br><sub><b>Chrome</b> · Review the board and quote panel in a full tab.</sub></td>
-  </tr>
-</table>
-
-[Open the board](https://qubiqoin.com/exchange/) · [Pricing](https://qubiqoin.org/docs/wallets/echange-price/) · [Bitcoin balance](docs/images/wallet-bitcoin.png) · [Desktop instructions](docs/wallet-guide.md)
+[Archive protocol](docs/public-market.md) · [Security and limits](https://qubiqoin.org/security/#release-1311) · [Chrome guide](integrations/chrome/README.md#exchanger)
 
 ### What the seven-week lock means
 
@@ -449,7 +428,7 @@ object format; a recent Git is required to clone it.
 - [Swap contracts, verification and refunds](docs/spec/echange-protocol.md) · [Reference price specification](docs/spec/echange-price.md)
 - [Talks installation and moderation](deploy/talks/README.md) · [Chrome build and privacy](integrations/chrome/README.md)
 
-The [Chrome 1.3.10 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.10/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
+The [Chrome 1.3.11 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.11/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
 
 | Topic | Document |
 |---|---|

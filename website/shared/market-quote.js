@@ -1,40 +1,5 @@
 import { fmtQBQ } from "./api.js";
 
-// Mainnet v1 has no settlement data. The active list must agree with the
-// retained activity index. This does not authenticate a balance or a trade.
-export function requestOnlyFeed(data) {
-  if(data?.version!==1 || data.network!=="mainnet" || data.pair!=="QBQ/BTC" ||
-      data.settlement!==false || data.price!==null || !Number.isSafeInteger(data.time) ||
-      !Array.isArray(data.orders) || data.orders.length || !Array.isArray(data.trades) || data.trades.length ||
-      !Array.isArray(data.activity) || data.activity.length>1024 ||
-      !Array.isArray(data.requests) || data.requests.length>data.activity.length) return false;
-  const seen=new Set(), active=new Map();
-  const id=value=>typeof value==="string" && /^[a-f0-9]{64}$/.test(value);
-  const units=(n,min)=>Number.isSafeInteger(n)&&n>=min&&n<=2100000000000000;
-  const fields=["maker","taker","side","state","btc_sats","qbq_qubits","created","updated","expires","maker_online_until"];
-  for(const row of data.activity){
-    if(!id(row?.id) || seen.has(row.id) || !id(row.maker) ||
-       (row.taker!==null && (!id(row.taker)||row.taker===row.maker)) ||
-       !["buy","sell"].includes(row.side) || !["open","matched","expired","cancelled"].includes(row.state) ||
-       !units(row.btc_sats,2000) || !units(row.qbq_qubits,100000) ||
-       ![row.created,row.updated,row.expires].every(Number.isSafeInteger) ||
-       row.created<500000000 || row.created>4102444800 || row.updated>data.time ||
-       row.updated+90<row.created || row.updated>row.expires ||
-       row.expires-row.created<600 || row.expires-row.created>30*86400) return false;
-    seen.add(row.id);
-    if(row.state==="open" || row.state==="matched"){
-      if(row.expires<=data.time || (row.state==="open")!==(row.taker===null))return false;
-      active.set(row.id,row);
-    }else if(row.state==="expired" && row.expires>data.time)return false;
-  }
-  for(const row of data.requests){
-    const recorded=active.get(row?.id);
-    if(!recorded || fields.some(key=>recorded[key]!==row[key]))return false;
-    active.delete(row.id);
-  }
-  return active.size===0;
-}
-
 // Optional display-only estimate delivered with the market feed. Do not
 // contact providers, propagate data into signed terms or extend quote life.
 export function readFx(raw, time = Math.floor(Date.now() / 1000)) {

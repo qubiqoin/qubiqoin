@@ -7,22 +7,22 @@ The Windows desktop wallet has two ways to hold BTC. **Built-in** is the default
 ## Receive without a node
 
 1. Unlock your mainnet wallet. Confirm the recovery backup in **Security** and keep all 24 word and number pairs offline.
-2. Choose **Add Bitcoin** directly on **Exchanger** or **Bitcoin**. The wallet generates a native SegWit address and QR code locally, even offline. The address starts with `bc1q`.
+2. Choose **Bitcoin → Add Bitcoin**. The wallet generates a native SegWit address and QR code locally, even offline. The address starts with `bc1q`.
 3. Check the wallet name and network. Scan the QR code with the sending wallet or choose **Copy address**. Compare the entire address on both devices before sending. **Never send funds to an address or QR code in a screenshot.**
 4. Send only BTC on Bitcoin mainnet. Do not send QBQ, wrapped Bitcoin or a Lightning payment to this address.
 
 The built-in account has a single address per wallet. Repeated use and change can link your payments. Restoring the original QUBIQOIN words in the desktop wallet restores this address. The key derivation is specific to QUBIQOIN. A generic Bitcoin wallet will normally derive different keys. The built-in account has no access to BTC held in a previous Bitcoin Core wallet.
 
-## Read the Bitcoin price
+## Understand the dollar estimate
 
-A dollar estimate appears automatically in Exchanger, Quick Swap and Bitcoin when the public market relay has at least two fresh, consistent prices. A dollar estimate can appear before any balance check. A missing estimate means no fresh conversion is available. It tells you nothing about the amount of BTC held at your address.
+The wallet can show a USD estimate when a recent conversion rate is available. Your BTC balance comes from a separate address check. Always review the amount and fee in BTC.
 
 ## Check a deposit
 
-Balance checks share your public Bitcoin address and IP with Blockstream. The built-in account starts in manual mode. Choose **Enable live balance** on **Exchanger**, **Quick Swap**, **Bitcoin** or in the deposit window.
+Balance checks share your public Bitcoin address and IP with Blockstream. The built-in account starts in manual mode. Choose **Enable live balance** on **Bitcoin** or in the deposit window.
 
 - **Refresh balance** on the Bitcoin page or in the deposit window requests an update once.
-- **Enable live balance** saves your choice for this wallet. It checks about every 15 seconds while **Exchanger**, **Quick Swap** or **Bitcoin** is visible, including when the QR code is open.
+- **Enable live balance** saves your choice for this wallet. It checks about every 15 seconds while **Bitcoin** or **Exchanger** is visible, including when the QR code is open.
 - **Stop live balance** returns to manual checks. You can still refresh when needed.
 
 Check the time beside the balance. If a request fails, **Last known balance** shows the previous result and automatic retries slow down. **Balance unavailable** means the wallet has no result to display. The totals cover the whole account. Check the transaction ID, amount and confirmations for the specific deposit. Pending BTC can disappear and cannot fund a built-in payment.

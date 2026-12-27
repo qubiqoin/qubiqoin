@@ -936,6 +936,7 @@ def route(path, query, scenario, market_state):
     if p == ["market"]:
         # Empty request relay feed (qubiqoin-market Book::index), independent of the fixture chain.
         return 200, {"version": 1, "network": "mainnet", "pair": "QBQ/BTC", "time": int(time.time()), "settlement": False,
+                     "mode": "cancel_only", "legacy_requests": [], "history": [],
                      "price": None, "orders": [], "trades": [], "requests": [], "activity": []}
     if p == ["btc-price"]:
         if market_state in ("nofx", "unavailable", "noboard"):

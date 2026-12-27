@@ -576,9 +576,22 @@ mod tests {
         for sign in ["usd", "eur", "$ "] {
             assert!(!js.contains(&format!("\"{sign}")), "{sign}");
         }
-        assert!(
-            js.contains("no verified price") && text("ui/echange.js").contains("referencePrice(")
-        );
+        // The initial label and Mainnet view show accounts, never a quote.
+        // Only the private test book can calculate a reference price.
+        let book = text("ui/echange.js");
+        let archive = text("ui/market.mjs");
+        assert!(js.contains("qbq and bitcoin accounts"));
+        assert!(book.contains("QBQ and Bitcoin accounts"));
+        assert!(book.contains("No verified price") && book.contains("referencePrice("));
+        assert!(archive.contains("Cancellations only"));
+        for unsupported in [
+            "referencePrice(",
+            "Quick Swap",
+            "Publish request",
+            "Buy QBQ",
+        ] {
+            assert!(!archive.contains(unsupported), "{unsupported}");
+        }
     }
 
     #[test]

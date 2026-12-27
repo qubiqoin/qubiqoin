@@ -2,6 +2,8 @@
 
 {{visual:swap-recovery}}
 
+**Test networks only.** These steps use QBQ devnet and Bitcoin regtest. Earlier Mainnet requests never created swap tickets or locked funds.
+
 An Exchanger ticket identifies the two contract deposits. Recovering it lets your desktop check what happened on QBQ devnet and Bitcoin regtest. **Recovery never moves money by itself.** Keep the original ticket even if you cancelled the offer or moved to another computer.
 
 ## Gather the records

@@ -1,45 +1,39 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { suggest } from "../../../integrations/chrome/market.mjs";
+import { action, allowed, fresh, lookupId, marketSnapshot, mine, now, sameRow } from "../../../integrations/chrome/market.mjs";
 
-const clock=1800000000;
-const row=(i,q,b,side="sell")=>({id:String(i),maker:"other"+i,taker:null,state:"open",side,
-  created:clock-i,expires:clock+60,qbq_qubits:q*100000,btc_sats:b*2000});
+const time=now(), owner="b".repeat(64), partner="c".repeat(64);
+const row={id:"a".repeat(64),maker:owner,taker:null,state:"open",side:"sell",
+  created:time-10,expires:time+3600,updated:time,qbq_qubits:150000,btc_sats:3000,maker_online_until:null};
+const closed={...row,id:"d".repeat(64),state:"cancelled"};
+const snapshot={version:1,network:"mainnet",pair:"QBQ/BTC",mode:"cancel_only",settlement:false,
+  time,price:null,orders:[],trades:[],requests:[],history:[],legacy_requests:[row],activity:[closed]};
 
-test("Quick Swap excludes own, expired, matched and wrong-side requests",()=>{
-  const a=row(1,10,7),b=row(2,8,4),large=row(3,22,5);
-  const result=suggest([a,b,large,{...a,maker:"me"}, {...b,state:"matched"}, {...b,expires:clock},
-    row(8,18,1,"buy")],"me","buy","QBQ",1800000,clock);
-  assert.deepEqual(result.items,[b,a]);
-  assert.equal(result.total,1800000);
-  assert.equal(result.other,22000);
-  assert.equal(result.available,4000000);
-  assert.equal(result.closest,large);
-  assert.equal(result.exact,true);
-  assert.equal(suggest([a,b,large],null,"sell","QBQ",null,clock).available,0);
-  for (const amount of [0,-1,0.1,Infinity,NaN,Number.MAX_SAFE_INTEGER])
-    assert.throws(()=>suggest([a,b],null,"buy","BTC",amount,clock));
+test("Archive records never enter the executable book",()=>{
+  const result=marketSnapshot(snapshot);
+  assert.equal(result.all.size,2);
+  assert.equal(result.requests.length,0);
+  assert.ok(fresh(result,time));
+  assert.ok(!fresh(result,time+91));
+  assert.ok(sameRow(result.all.get(row.id),row));
+  assert.equal(lookupId("https://qubiqoin.com/exchange/#"+row.id),row.id);
+  for(const patch of [{mode:"live"},{orders:[row]},{requests:[row]},{trades:[row]},{price:0},
+    {history:[row]},{activity:[row]}, {settlement:true},{legacy_requests:[closed]},
+    {legacy_requests:[{...row,maker_online_until:time+90}]},{legacy_requests:[row,row]}])
+    assert.throws(()=>marketSnapshot({...snapshot,...patch}));
 });
 
-test("Integer planner agrees with exhaustive selection across both sides and currencies",()=>{
-  let seed=125;
-  const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return 1+seed%n;};
-  for(const side of ["buy","sell"])for(const unit of ["QBQ","BTC"])for(let k=0;k<300;k++){
-    const book=Array.from({length:9},(_,i)=>row(i,random(12),random(12),side==="sell"?"buy":"sell"));
-    const q=unit==="QBQ"?"qbq_qubits":"btc_sats",p=q==="btc_sats"?"qbq_qubits":"btc_sats";
-    const target=random(37)*(unit==="QBQ"?100000:2000);
-    const factor=(unit==="BTC")===(side==="buy")?-1:1;
-    const possible=[];
-    function add(start,count,total,other){
-      if(total>target)return;
-      possible.push({single:total===target&&count===1?1:0,total,other,count});
-      if(count<3)for(let i=start;i<book.length;i++)add(i+1,count+1,total+book[i][q],other+book[i][p]);
-    }
-    add(0,0,0,0);
-    const best=possible.sort((a,b)=>b.single-a.single||b.total-a.total||factor*(a.other-b.other)||a.count-b.count)[0];
-    const result=suggest(book,"me",side,unit,target,clock);
-    assert.deepEqual([result.total,result.other,result.items.length],[best.total,best.other,best.count]);
-    assert.equal(new Set(result.items).size,result.items.length);
-    assert.equal(result.exact,best.total===target);
+test("Only a participant can cancel before expiry. No new match, publication or presence",()=>{
+  assert.ok(mine(row,owner));
+  assert.equal(action("cancel",row).id,row.id);
+  const matched={...row,state:"matched",taker:partner};
+  assert.ok(!allowed("cancel",row,partner));
+  assert.ok(allowed("cancel",matched,partner));
+  assert.ok(allowed("cancel",matched,owner));
+  assert.ok(!allowed("cancel",matched,owner,row.expires));
+  assert.ok(!allowed("cancel",closed,owner));
+  for(const kind of ["publish","match","presence"]){
+    assert.ok(!allowed(kind,row,owner));
+    assert.throws(()=>action(kind,row));
   }
 });

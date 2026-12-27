@@ -1,10 +1,8 @@
-# Exchanger reference price
+# Exchanger reference price on private test networks
 
-The wallet displays a reference in satoshis per QBQ. The reference never
-authorizes a payment, changes a contract or selects an exchange rate for a
-swap. A user reviews the actual amounts of the chosen offer. The public
-mainnet board has no settlements and no verified price. Requests, matches
-and Quick Swap combinations provide no evidence for this calculation.
+The Mainnet [request archive](../public-market.md) has no price. The
+calculation below is for independently verified test settlements only.
+No reference price authorizes a payment or changes a contract.
 
 ## Displaying Bitcoin in dollars
 
@@ -24,39 +22,16 @@ expiry. A cached quote cannot gain time when served again.
 
 The optional `fx` field of `GET /v1/market` carries `version` 1,
 `pair` BTC/USD, `cents` per BTC, `at` in Unix seconds and a list of `sources`.
-Clients check the timestamp again. The displayed total in dollars is
-`btc_sats × cents ÷ 10,000,000,000`. The per-QBQ display uses
-`btc_sats × cents ÷ (100 × qbq_qubits)`. An estimate never enters the
-signed terms. A request may show a dollar value even when there is no
-verified QBQ price. A misleading or unavailable relay can affect the
-display, so review both exact asset amounts independently.
+The FX feed is independent of archived QBQ terms. These estimates do
+not establish a QBQ price, prove a deposit or enter a signed cancellation.
 
-## Indicative bid and ask history
+## Mainnet history and expiry
 
-The optional `history` array in `GET /v1/market` covers at most 30 UTC
-days including today, in ascending order. Each row stores the UTC midnight
-`day` and observation time `at` in Unix seconds. The nullable `bid` and
-`ask` objects contain exact `qbq_qubits` and `btc_sats` totals from the
-highest open buy request and lowest open sell request respectively.
-The latest observation for a given day replaces the previous one. A daily
-observation can outlive the underlying request and cannot be matched.
-
-The 7D and 30D chart periods include today and six or 29 preceding calendar
-days. Lines connect only adjacent observed dates. Dollar charts use only
-the sampled `fx_cents` and `fx_at` if that quote was current at `at`.
-They never substitute a later price. The proportion bar reports each
-side’s share of the current total open QBQ quantity. The displayed buy
-share is rounded to a tenth of a percent, with the sell share as its
-complement. An empty book has no ratio. Neither history nor the
-proportions enter the verified price calculation below.
-
-## Signed request lifetime
-
-For a version 1 publication, `600 ≤ expires − created ≤ 2,592,000` in
-Unix seconds. All times are signed. Matches and cancellations repeat
-the maker’s exact expiry and both amounts. A 90-second clock tolerance
-on action creation does not extend expiry. Existing one-day requests
-remain unchanged. No contract or payment rule depends on this interval.
+Version 1.3.11 requires an empty `history` array, empty trading lists and a
+null `price`. Earlier daily samples are no longer collected or displayed.
+Only the original participants may withdraw a retained request before its
+original expiry. No action can extend that deadline. An archive entry
+cannot contribute to depth, volume or the private-network calculation.
 
 ## Evidence
 

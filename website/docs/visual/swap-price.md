@@ -1,18 +1,8 @@
-# How the Exchanger calculates the QBQ price
+# How test swaps produce a reference price
 
 {{visual:swap-price}}
 
-The [public market]({{com}}/exchange/) lists signed requests to buy or sell QBQ for BTC. A request, a match or a Quick Swap calculation cannot establish a verified trade price. Mainnet settlement is disabled.
-
-## Read the homepage chart
-
-Open [Prices]({{com}}/#prices). The lowest ask is the smallest amount a seller requests for one QBQ. The highest bid is the largest amount a buyer offers. An empty side means there is no open request on that side.
-
-The panel shows USD estimates above BTC prices when a fresh conversion rate is available. For example, a seller requesting 0.00036000 BTC for 120 QBQ asks **0.00000300 BTC per QBQ**. At an illustrative $50,000 per BTC, that works out to **$0.15 per QBQ**. The signed QBQ and BTC amounts stay fixed when the dollar estimate changes.
-
-The **QBQ / BTC** chart shows each day’s last observed ask and bid. Each USD conversion uses the quote recorded with that observation. If any displayed request lacks a valid quote, the entire selected period uses BTC per QBQ. Days without observations remain blank. A current conversion needs at least two consistent sources and expires after two minutes.
-
-Choose **7D** or **30D**. Move the pointer across the chart, touch a date or focus the chart and press the left and right arrow keys to inspect daily observations. Dates use UTC.
+The [Mainnet archive]({{com}}/exchange/) publishes no QBQ trade price. The earlier records show what participants proposed, without any proof of settlement. The archive permits only cancellations. The example below uses isolated test coins.
 
 ## Private test networks
 

@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 
 from playwright.sync_api import expect, sync_playwright
 from walletctl import ApiError, Wallet, PASSWORD_A, PASSWORD_B
@@ -146,26 +147,24 @@ def check(screenshots=None, balance=False):
                     page.route("**/api/bitcoin/account-poll", report)
                     page.route("**/api/bitcoin/account-status", report)
                     page.route("**/api/bitcoin/status", core_report)
+                    # Keep the private test account and its archived activity off the public relay.
+                    page.route("**/api/market/feed", lambda route: route.fulfill(json=dict(
+                        version=1, network="mainnet", pair="QBQ/BTC", mode="cancel_only",
+                        settlement=False, price=None, time=int(time.time()), orders=[], trades=[],
+                        requests=[], history=[], legacy_requests=[], activity=[])))
                     page.on("pageerror", lambda error: errors.append(error))
                     page.goto(wallet.page_url)
                     page.locator('[data-tab="echange"]').click(timeout=30000)
-                    for tab in ("swap", "publish", "swaps", "trades", "refunds"):
+                    for tab in ("quickswap", "swap", "publish", "swaps", "trades", "refunds"):
                         expect(page.locator(f'[data-tab="{tab}"]')).to_have_count(0)
                     exchange = page.locator("#view-echange")
-                    expect(exchange).to_contain_text("QBQ / BTC")
-                    if screenshots:
-                        expect(exchange).to_contain_text("Best sell request")
-                        expect(exchange).to_contain_text("No funds are locked", timeout=25000)
+                    expect(exchange.locator("#market-archive")).to_contain_text("Request archive")
+                    expect(exchange).to_contain_text("Cancellations only")
+                    expect(exchange).to_contain_text("No requests for this wallet", timeout=25000)
+                    expect(exchange).not_to_contain_text("Quick Swap")
                     expect(exchange.get_by_text("49-day QBQ lock")).to_be_hidden()
                     expect(exchange).to_contain_text("Balance not checked")
                     capture("btc-exchange.png")
-                    if screenshots:
-                        page.locator('[data-tab="quickswap"]').click()
-                        planner = page.locator("#view-quickswap")
-                        planner.get_by_label("Quick Swap amount").fill("5")
-                        expect(planner).to_contain_text("You would pay")
-                        capture("quick-swap.png")
-                        page.locator('[data-tab="echange"]').click()
                     exchange.get_by_role("button", name="Add Bitcoin").click()
                     modal = page.locator("#modalBody")
                     expect(modal).to_contain_text(address)
@@ -173,9 +172,6 @@ def check(screenshots=None, balance=False):
                     expect(modal.get_by_role("button", name="Enable live balance")).to_be_visible()
                     page.locator("#modalActs").get_by_role("button", name="Close").click()
                     assert not checks
-                    exchange.get_by_role("button", name="Settlement & refunds").click()
-                    expect(page.get_by_text("Mainnet settlement unavailable",exact=True)).to_be_visible()
-                    page.keyboard.press("Escape")
                     exchange.get_by_role("button", name="Send Bitcoin").click()
                     box = page.locator("#view-bitcoin")
                     expect(box).to_contain_text("Built-in account")
@@ -254,8 +250,8 @@ def check(screenshots=None, balance=False):
                     assert core_checks
                     page.locator('[data-tab="echange"]').click()
                     expect(exchange).to_contain_text("Bitcoin Core · Separate account")
-                    expect(exchange).to_contain_text("Requests use built-in Bitcoin")
-                    expect(exchange.locator(".qx-post").get_by_role("button",name="Max",exact=True)).to_be_disabled()
+                    expect(exchange).to_contain_text("The built-in Bitcoin wallet has a separate balance.")
+                    expect(exchange.locator(".qx-post")).to_have_count(0)
                     page.locator('[data-tab="bitcoin"]').click()
                     box.get_by_role("button", name="Use built-in Bitcoin").click()
                     expect(box).to_contain_text("Review payment")

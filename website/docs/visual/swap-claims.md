@@ -2,6 +2,8 @@
 
 {{visual:swap-claims}}
 
+**Test networks only.** These steps use QBQ devnet and Bitcoin regtest. Earlier Mainnet requests never created swap tickets or locked funds.
+
 In Exchanger the seller collects Bitcoin first. That transaction makes a secret public. The buyer needs the secret **and** the buyer's own QBQ signatures to collect QBQ on day 49. The buyer must return to finish the swap.
 
 This walkthrough uses a [funded test offer]({{doc:visual-swap-funding}}) for 1 QBQ and 0.00100000 BTC on QBQ devnet and Bitcoin regtest. Only the desktop wallet can approve the claims.

@@ -1,8 +1,8 @@
 # QBQ wallet guide
 
-[Release notes](https://github.com/qubiqoin/qubiqoin/releases/tag/v1.3.2) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
+[Release notes](https://github.com/qubiqoin/qubiqoin/releases/latest) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/) · [Wallet handbook](https://qubiqoin.org/docs/wallet-handbook/) · [Report a security issue](https://github.com/qubiqoin/qubiqoin/security)
 
-QBQ Wallet runs on the QUBIQOIN Network. In version 1.3.5, **News** opens the [project journal](https://qubiqoin.com/news/) in your browser. [Talks](https://qubiqoin.com/talks/) is available on the website. The [1.2.10 notes](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/releases/1.2.10.md) describe the older Windows interface.
+QBQ Wallet runs on the QUBIQOIN Network. **News** opens the [project journal](https://qubiqoin.com/news/) in your browser. [Talks](https://qubiqoin.com/talks/) is available on the website. The [1.2.10 notes](https://github.com/qubiqoin/qubiqoin/blob/v1.2.10/docs/releases/1.2.10.md) describe the older Windows interface.
 
 ## Update an existing wallet
 
@@ -72,15 +72,15 @@ The [desktop payment guide](payment-tools.md) explains partial payments, expiry 
 
 **Recover a Bitcoin address from Android 1.2.0.** The Bitcoin account screen was removed in Android 1.2.1. The upgrade does not change your recovery phrase or move any funds. Keep the original 24 recovery tokens offline. Restore the same phrase in a verified Windows mainnet wallet, choose **Bitcoin → Add Bitcoin** and compare the full address with your old receiving address. Stop if it differs. You do not need to send BTC from the phone. Never enter recovery words on a website.
 
-Choose **Exchanger → Add Bitcoin** or **Bitcoin → Add Bitcoin** in a backed-up, unlocked desktop wallet. Compare the address before sharing its QR code. The built-in account derives one fixed native SegWit address from your QUBIQOIN recovery words. Generating an address works offline. Saving the address alone cannot restore the key. Use the same QUBIQOIN phrase in the desktop wallet to restore this account. The derivation is specific to QUBIQOIN. Bitcoin uses conventional signatures, separate from the post-quantum QBQ keys.
+Choose **Bitcoin → Add Bitcoin** in a backed-up, unlocked desktop wallet. Compare the address before sharing its QR code. The built-in account derives one fixed native SegWit address from your QUBIQOIN recovery words. Generating an address works offline. Saving the address alone cannot restore the key. Use the same QUBIQOIN phrase in the desktop wallet to restore this account. The derivation is specific to QUBIQOIN. Bitcoin uses conventional signatures, separate from the post-quantum QBQ keys.
 
 The QR contains a Bitcoin payment URI for the displayed address. Check the decoded address on the sending device. Only use your own wallet’s QR. An address in a screenshot belongs to someone else.
 
-**Enable live balance** saves your permission for the selected built-in account. Exchanger, Quick Swap, Bitcoin and the deposit display refresh about every 15 seconds while visible and unlocked. **Stop live balance** turns off automatic checks. After an error the wallet slows its retries and marks older data as **Last known**. A pending amount can disappear. Check the transaction and its confirmations before treating a payment as final.
+**Enable live balance** saves your permission for the selected built-in account. Exchanger, Bitcoin and the deposit display refresh about every 15 seconds while visible and unlocked. **Stop live balance** turns off automatic checks. After an error the wallet slows its retries and marks older data as **Last known**. A pending amount can disappear. Check the transaction and its confirmations before treating a payment as final.
 
 **Refresh balance** asks Blockstream for the unspent outputs and confirmation status. This provider sees your address and IP, can be unavailable and may return incomplete data. Reusing an address links payments. The wallet verifies the amount and script of each selected previous transaction locally. It relies on the provider for chain status.
 
-**Send Bitcoin** accepts a mainnet destination and a fee rate of 1–100 sat/vB. Review the destination, payment, actual fee and total before confirming with the wallet password. The review expires after two minutes. The wallet uses up to eight confirmed inputs and returns change to the same address. It refuses payments below 600 satoshis and fees above 100,000 satoshis or 25% of the payment. A timeout after signing can leave the result unknown. Save the transaction ID and check it before sending again.
+**Send Bitcoin** accepts a mainnet destination and a fee rate of 1–100 sat/vB. Review the destination, payment, actual fee and total before confirming with the wallet password. The review expires after two minutes. Locking or switching wallets invalidates it, even if you reopen the same wallet. The wallet uses up to eight confirmed inputs and returns change to the same address. It refuses payments below 600 satoshis and fees above 100,000 satoshis or 25% of the payment. A timeout after signing can leave the result unknown. Save the transaction ID and check it before sending again.
 
 **Use Bitcoin Core** opens the separate local RPC wallet. Existing Core funds remain there. Back it up separately. [Bitcoin setup and recovery](https://qubiqoin.org/docs/visual-guides/bitcoin/) covers both modes.
 
@@ -92,29 +92,21 @@ In **Console**, type part of a command or select a category. Inspect the command
 
 ## Public Exchanger on Mainnet
 
-- Open **Exchanger**. The public feed on [qubiqoin.com](https://qubiqoin.com/exchange/) and the Chrome wallet use the same book. Opening the board contacts the QUBIQOIN relay and reveals your IP to the service. The read request does not include your wallet ID or balances.
-- Read BTC/USD directly on the board. The QBQ relay checks public prices from Bitstamp, Gemini and Kraken every 30 seconds. The wallet displays an estimate when at least two prices agree within 2% and the oldest observation is less than two minutes old. It hides stale conversions. The rate cannot sign a payment or set a QBQ market price.
-- Read **Bitcoin / USD** as a conversion rate. Each side of the book shows the asking price or bid per QBQ. Dollar values come from that specific request. A request alone cannot establish a verified QBQ price.
-- In **Trade**, choose **Buy QBQ** or **Sell QBQ**. Enter a QBQ amount and a BTC total. When there are requests on the other side, you can use the best ask or bid to fill in the total. Choose an expiry between one hour and 30 days. The default is 24 hours. Check the exact totals, rate, expiry and public market ID in the signing review. Confirm with the wallet password. A dedicated signing key is derived locally from the wallet recovery phrase.
-- Select **Quick Swap**. Choose Buy QBQ or Sell QBQ. Enter a QBQ quantity, Bitcoin amount or dollar equivalent, or select a row. USD amounts convert to whole satoshis rounded down. Max finds the largest combination of up to three requests. The planner covers as much of the target as possible, then compares total prices and signature counts. Check the remaining amount and each price. The wallet checks the maker's signatures again before asking you to sign. The first accepted match closes the request to other matches.
-- Open **Activity → Mine** to copy a public link or withdraw your interest. Either participant can cancel a match before expiry. If a response is lost, retry the same event while it is valid or check Activity before starting again.
-- In the chart, **Depth** shows current requests. **7D** and **30D** compare the best bid and ask recorded on each UTC day. Switch between satoshis and the dollar price observed at the time. Missing observations stay blank. The buy and sell percentages measure open QBQ quantities.
-- **Trade** accepts a USD total at a current BTC/USD quote. Enter a dollar amount and check the exact BTC total, or choose Max next to the payment amount. Move the slider to size a request. Quick Swap uses up to three eligible requests for its slider.
-- **Online only** starts checked. On Windows, publishing starts automatic signed check-ins for the market ID of the active unlocked wallet. Open **Exchanger** once for a request published on an earlier version or another installation. Check-ins continue while minimized and stop when you switch, lock or quit. An observed signal expires within 90 seconds. See **Settlement & refunds** for your own open and matched requests even when a maker is offline.
-- **Activity** opens beside the order book. Choose **Mine** or enter part of a request ID. Close the panel with **Esc**. **Settlement & refunds** opens in the same place. The chart and draft remain in view.
-- **For new requests** deducts your existing open and matched amounts, including offline lots, from confirmed spendable QBQ for sales or a recent confirmed BTC balance for purchases. A $50 request against $100 in BTC at the same exchange rate leaves about $50 for other requests. Your actual wallet balance only changes after a payment. Check the exact BTC amount because dollar estimates move.
-- **Allow partial matches** in Sell QBQ creates up to four independently signed requests. Check each amount. If posting stops, check Activity for completed lots before creating more.
-- **All**, **Buy** and **Sell** filter the order book by maker side. Use version 1.3.3 or newer to act on a request longer than 24 hours. Cancelling a request ends the listing without moving funds. Matching cannot extend its lifetime.
-- Anyone can save public terms, IDs and signatures and link requests by the same ID. The relay retains records for 24 hours after expiry. A maker with 64 retained publications has to wait for a record to age out before publishing again. Cancellation does not immediately free that slot. Never include recovery words or passwords in a message.
+**Mainnet Exchanger is a cancellation archive.** New publications, matching, maker check-ins and Quick Swap are closed. Earlier requests held no money. Your QBQ and Bitcoin accounts still support independent transfers. Never pay anyone to settle, unlock or refund a request.
 
-A request cannot lock or transfer money. **Do not pay a matching party.** No Mainnet settlement or refund is created by matching. Neither an advertised price nor a match counts as a completed trade. [Verification, privacy and risks](https://github.com/qubiqoin/qubiqoin/blob/v1.3.9/docs/public-market.md).
+1. Open the wallet that signed the original request or match. Confirm your backup under **Security**. In **Exchanger → Request archive**, choose **Mine** and search for the full request ID. **All** includes other participants’ public records.
+2. Open **Details → Check signatures**. Compare both amounts, the participant IDs and the original expiry. A valid signature confirms the message only.
+3. Choose **Cancel request** before expiry. Enter your wallet password and select **Sign cancellation**. The maker may cancel an open record. Either participant may cancel a previously matched record. Cancellation publishes a signature and costs no network fee.
+4. Refresh and check the same ID for **Cancelled**. If the connection drops, check the record before retrying. Each lot has a separate ID. A missing response leaves the status unknown.
+
+The [website](https://qubiqoin.com/exchange/) is read-only. It can help you find an ID. Opening the archive reveals your IP to the network service. Anyone can save the public records. The relay lists them until 24 hours after the original expiry. Local backups and copies elsewhere may last longer. See the [archive guide](public-market.md) for Chrome, recovery and privacy.
 
 ## Windows Exchanger on test networks
 
 Follow the [step-by-step contract lab](spec/echange-protocol.md). It sets up a separate local Bitcoin Core regtest wallet and includes the exact PowerShell commands. The example uses a private QBQ chain and Bitcoin regtest. Bitcoin Core owns the BTC keys. Back up both wallets, the public terms, descriptor, funding output references and spending transaction IDs. Keep secrets and authentication cookies private.
 
 - **Bitcoin on devnet** shows the local Core wallet, creates a receiving address and prepares an unsigned withdrawal PSBT. Check every recipient, change output and fee independently in Bitcoin Core before signing.
-- **Publish an offer** builds public terms for an agreed pair of participants. Inspect the terms, import the descriptor, fund the two contracts, and verify both deposits. The local order book requires six confirmations on each chain. Exchanger the public ticket with your partner privately. It may reveal the relationship between your addresses.
+- **Publish an offer** builds public terms for an agreed pair of participants. Inspect the terms, import the descriptor, fund the two contracts, and verify both deposits. The local order book requires six confirmations on each chain. Share the public ticket privately with your partner. It may reveal the relationship between your addresses.
 - **Quick Swap** lets you select one whole funded offer. Selecting it records a local decision. Both participants still need to coordinate, monitor their own nodes and approve the required transactions. The wallet has no public order relay, escrow service or automatic claim service.
 - **Your swaps** tracks the two spends. Use **Verify spends** with confirmed spending transaction IDs. **Trade history** includes only swaps with two verified claims. A single ask or bid cannot create a reference price. See the [price rules and limitations](spec/echange-price.md).
 - **Refunds** lists cancelled and expired tickets. Cancelling a listing leaves on-chain deadlines unchanged. Refunds require a valid spend and a fee. Import a lost ticket with **Recover ticket**. Use the separate unfilled QBQ path only if BTC was never received.
@@ -158,7 +150,7 @@ Use Tab to complete a command, arrows for history and `clear` to clear the sessi
 | `getwalletinfo`, `getbalance`, `getaddress` | Balances and receiving address |
 | `listtransactions 5`, `gettransaction <id>` | Recent activity or one transaction |
 | `listnames`, `resolve aurora.q`, `validateaddress <address>` | Names, resolution and address checks |
-| `getmarketinfo`, `verifyrequest <id>` | Read the public board and check signatures on a request |
+| `getmarketinfo`, `verifyrequest <id>` | Read the Mainnet archive and check signatures on a retained request |
 | `getbtcinfo` | Built-in Bitcoin balance via Blockstream on mainnet or local Core on regtest |
 | `getsyncstatus`, `getmempoolinfo`, `getstorageinfo` | Node progress, pending count and disk usage |
 | `getchangeinfo`, `listspendable 5`, `listpending 5` | Change, spendable outputs and pending activity |

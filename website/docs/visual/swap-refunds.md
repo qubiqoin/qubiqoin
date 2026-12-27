@@ -2,7 +2,9 @@
 
 {{visual:swap-refunds}}
 
-**Using the public mainnet Exchanger?** After a restart, open **Settlement & refunds** in the original wallet. Select an active request to review or cancel it, even if the other participant is offline. Check **Activity** if a receipt is missing. A signed request or match holds no coins. Never make a separate payment to recover it.
+**Test networks only.** These steps use QBQ devnet and Bitcoin regtest. Earlier Mainnet requests never created swap tickets or locked funds.
+
+**Earlier Mainnet requests.** Open **Exchanger** in the original wallet to review the record. Either participant can cancel before expiry. An archived request or match holds no coins. Never make a separate payment to recover one.
 
 ## Legacy test tickets
 

@@ -2,10 +2,10 @@
   <header class="page-head">
     <p class="eyebrow">{{ic:globe}}Chrome wallet <span class="pill">Mainnet · QBQ</span></p>
     <h1 class="t-h1">Send and receive QBQ in Chrome</h1>
-    <p class="t-lead">Create an independent wallet in Chrome. Review and sign QBQ payments locally, or open Exchanger to find public QBQ/BTC requests. The desktop app can stay closed.</p>
+    <p class="t-lead">Create an independent wallet in Chrome. Review and sign QBQ payments locally, or use Exchanger to cancel an earlier QBQ/BTC request. The desktop app can stay closed.</p>
     <div class="btn-row">
-      <a class="btn btn-primary" href="{{repo}}/releases/download/v1.3.10/qubiqoin-chrome-1.3.10.zip">{{ic:download}}Download Chrome 1.3.10 ZIP</a>
-      <a class="btn" href="{{repo}}/releases/tag/v1.3.10">{{ic:external}}Release 1.3.10 on GitHub</a>
+      <a class="btn btn-primary" href="{{repo}}/releases/download/v1.3.11/qubiqoin-chrome-1.3.11.zip">{{ic:download}}Download Chrome 1.3.11 ZIP</a>
+      <a class="btn" href="{{repo}}/releases/tag/v1.3.11">{{ic:external}}Release 1.3.11 on GitHub</a>
       <a class="btn" href="/docs/visual-guides/chrome/">{{ic:book}}Wallet guide</a>
     </div>
   </header>
@@ -13,10 +13,10 @@
     <article class="glass pad stack">
       <h2 class="t-h3">Install the Chrome wallet</h2>
       <p>This release installs manually. The ZIP is separate from the signed desktop installer. It has no Chrome Web Store listing or automatic updates.</p>
-      <p class="t-label">Chrome 1.3.10 ZIP · SHA-256</p>
-      <pre class="code-block wrap"><code>cd26dac0ada700ee12ffc12ca239378b672a93559765ef432b74a469390de176</code></pre>
+      <p class="t-label">Chrome 1.3.11 ZIP · SHA-256</p>
+      <pre class="code-block wrap"><code>3a7b0d5260cd1a66c7c513ac6f454468491448fc874b267d16acb3ac30128da8</code></pre>
       <ol class="install-steps">
-        <li>Download <code>qubiqoin-chrome-1.3.10.zip</code>. Follow the <a href="/download/#verify-h">checksum instructions</a> and stop if any character differs. Extract the verified archive into a permanent folder.</li>
+        <li>Download <code>qubiqoin-chrome-1.3.11.zip</code>. Follow the <a href="/download/#verify-h">checksum instructions</a> and stop if any character differs. Extract the verified archive into a permanent folder.</li>
         <li>Open <code>chrome://extensions</code>, enable <b>Developer mode</b> and select <b>Load unpacked</b>.</li>
         <li>Select the folder containing <code>manifest.json</code>. Review the local storage and public API permissions. Pin QBQ in the Extensions menu.</li>
         <li>Choose <b>Create wallet</b>. Write down all 24 word-number pairs in order, complete the backup check and choose a unique password. Keep the paper offline. Anyone with a copy can spend the QBQ.</li>
@@ -24,16 +24,17 @@
     </article>
   </section>
   <section class="section tight stack" aria-labelledby="exchange">
-    <h2 class="t-h2" id="exchange">Find a QBQ/BTC request</h2>
-    <p>Open <b>Exchanger</b> in the popup or expand it into a tab. Choose <b>Buy QBQ</b> to see sellers or <b>Sell QBQ</b> to see buyers. Paste a request ID or link from the <a href="{{com}}/exchange/">public market</a> to review a specific request.</p>
+    <h2 class="t-h2" id="exchange">Cancel an earlier QBQ/BTC request</h2>
+    <p>Exchanger keeps a <a href="{{com}}/exchange/">public archive</a> of earlier requests. Mainnet trading is closed. A request never locked coins, even if it was matched.</p>
+    <ol>
+      <li>Open the original wallet and choose <b>Exchanger → My requests</b>. Search by request ID or use <b>History</b> for cancelled and expired records.</li>
+      <li>Either participant can choose <b>Review cancellation</b> before expiry. Check the ID, amounts and expiry, then enter your wallet password and choose <b>Sign and cancel</b>.</li>
+      <li>If the reply is lost, refresh and check the record. Retry only the identical cancellation while it remains valid. A cancellation moves no funds.</li>
+    </ol>
     <figure class="shot">
-      <a href="/s/img/chrome-exchange-tab.png"><img width="2480" height="1880" src="/s/img/chrome-exchange-tab.png" loading="lazy" decoding="async" alt="Open the Chrome Exchanger tab at full size, showing Quick Swap with separate totals for funded orders and open requests."></a>
-      <figcaption class="t-caption">Mainnet snapshot in Chrome. The Buy QBQ view shows requests to sell. Prices and availability can change. <a href="/s/img/chrome-exchange-popup.png">View the popup</a>.</figcaption>
+      <a href="/s/img/chrome-exchange-tab.png"><img width="1240" height="940" src="/s/img/chrome-exchange-tab.png" loading="lazy" decoding="async" alt="Chrome Exchanger archive showing earlier requests"></a>
+      <figcaption class="t-caption">Sample records in the expanded archive. <a href="/s/img/chrome-exchange-popup.png">View the popup</a>.</figcaption>
     </figure>
-    <p>In <b>Quick Swap</b>, choose QBQ or BTC and enter how much you want to pay or receive. The planner compares up to three whole requests from online makers. Clear <b>Online only</b> to inspect other requests. You can match a request only while the maker has a current check-in.</p>
-    <p>Chrome can publish a sell request or match a buy request. The public node sees your QBQ address when Chrome checks the available amount. Existing requests reduce your limit. Use Windows for requests that require Bitcoin. Chrome does not send check-ins. To make a Chrome publication available for matching, open Exchanger in an active, unlocked Windows wallet with the same market ID.</p>
-    <p>Choose <b>Review match</b> for each eligible request separately. Verify the amounts, public maker ID and expiry before signing. The public record can link your activity. A match records interest only. It cannot prove funds, lock coins or settle a trade. Never pay someone directly because of a match.</p>
-    <p>Open <b>My activity</b> to share or cancel a request. See <b>History</b> for recent matches and closed requests. No deposit means there is nothing to refund.</p>
   </section>
   <article class="prose">
     <h2>Which wallet are you using?</h2>
