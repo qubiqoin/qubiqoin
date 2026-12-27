@@ -1,3 +1,9 @@
+qubiqoin (1.3.10) unstable; urgency=medium
+
+  * Check request budgets before signing, require live maker presence and bind Bitcoin reviews to the wallet session.
+
+ -- QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>  Sun, 27 Dec 2026 17:28:54 +0000
+
 qubiqoin (1.3.9) unstable; urgency=medium
 
   * Keep the Windows Exchanger in view and distinguish request capacity from wallet funds.
