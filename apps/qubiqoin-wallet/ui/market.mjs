@@ -26,8 +26,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     h("div",{class:"public-heading"},nav,status),receipt,body);
   let page="Requests",disposed=false,owner=null,busy=false,snapshot=null,offline=false,next=0,fetching=false;
   let pending=null, filter="All", limit=20, onlineOnly=true;
-  let sharing=false, pulseDue=0, pulseBusy=false, expiresOnline=Infinity;
-  let sharingRevision=0, pulseFailed=false, pulseTimer=null;
+  let expiresOnline=Infinity, refreshPending=false;
   const presence=r=>availability(r,snapshot?.time);
   const available=r=>presence(r)!=="Offline"&&(!onlineOnly||presence(r)==="Online");
   const actionable=()=>live()?snapshot.requests.filter(available):[];
@@ -195,17 +194,51 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
   const lots=h("select",null,[1,2,3,4].map(n=>h("option",{value:n},n===1?"Whole request":n+" separate lots")));
   const lotsField=field("Allow partial matches",lots), lotsNote=note("");
   lots.addEventListener("change",recalc);
-  const shareInput=h("input",{type:"checkbox"});
-  const sharingCaption=h("span",null,"Show me online when I publish");
-  const sharingField=h("label",{class:"qx-check"},shareInput,sharingCaption);
   const sizeHelp=h("div",{class:"qt-balance"});
-  function spendable(){
+  const budgetError=h("div",{class:"qt-budget-error",role:"status"});
+  const funding=ui("qx-funding");
+  const lockInfo="Locked by requests · 0 BTC / 0 QBQ. No contract is funded. Spendable balances are unchanged.";
+  const cost=(row,side)=>side==="buy"?row.btc_sats:row.qbq_qubits;
+  function fundedText(side,n){
+    if(n===null)return "unavailable";
+    const btc=side==="buy", x=btc&&quoteNow();
+    if(n>Number.MAX_SAFE_INTEGER)return "above display limit";
+    return coins(Number(n))+(btc?" BTC":" QBQ")+(x&&n<=2100000000000000?" ≈ "+usd(Number(n),x):"");
+  }
+  function ownActive(){
+    if(!owner||!live())return [];
+    const at=now();
+    // IDs may appear in both the book and activity. Online filters never
+    // change a maker's or taker's outstanding amount.
+    return [...snapshot.all.values()].filter(r=>mine(r,owner)&&r.expires>at&&["matched","open"].includes(r.state));
+  }
+  function budget(side,rows=ownActive()){
     const b=state()?.wallet?.balance;
-    const n=direction==="buy"?btcBalance():b?.spendable??b?.available;
-    return Number.isSafeInteger(n)&&n>=0?n:null;
+    const value=side==="buy"?btcBalance():b?.confirmed_spendable??b?.spendable??b?.available;
+    const spendable=Number.isSafeInteger(value)&&value>=0?value:null;
+    let used=0n;
+    for(const r of rows){
+      const role=r.maker===owner?r.side:opposite(r.side);
+      if(role===side)used+=BigInt(cost(r,role));
+    }
+    const left=spendable===null?null:used>spendable?0:spendable-Number(used);
+    return {side,spendable,used,left};
+  }
+  function limitReason({side,spendable,used,left},amount){
+    if(spendable===null)return side==="buy"?"Refresh your Bitcoin balance in Bitcoin or enable live balance.":"Wait for the wallet to refresh your QBQ balance.";
+    if(used>spendable)return "Outstanding requests exceed your balance. Cancel requests or add funds.";
+    if(left===0)return "No "+(side==="buy"?"BTC":"QBQ")+" available for new requests. "+(used?"Cancel a request or add funds.":"Add funds and wait for confirmation.");
+    if(amount>left)return "Exceeds "+fundedText(side,left)+" available for new requests. Reduce the amount or add funds.";
+    return "";
+  }
+  function checkBudget(kind,row){
+    if(kind==="cancel")return;
+    const side=kind==="match"?opposite(row.side):row.side;
+    const reason=limitReason(budget(side),cost(row,side));
+    if(reason)throw new Error(reason);
   }
   function applySize(percent){
-    const n=percentOf(spendable(),percent);
+    const n=percentOf(budget(direction).left,percent);
     if(percent && !n){balances();return;}
     // Preserve the original ratio while dragging instead of compounding
     // rounding error at every slider step.
@@ -234,20 +267,34 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     h("div",{class:"qt-entry"},btc,dollars),totalNote,refreshDollars);
   const inputs=ui("qt-inputs");
   function balances(){
-    const n=spendable(),buy=direction==="buy",x=quoteNow();
-    sizeHelp.textContent=n===null?(buy?"Check Bitcoin balance for Max and percentages.":"Balance unavailable"):
-      "Available · "+coins(n)+(buy?" BTC":" QBQ")+(buy&&x?"  ≈ "+usd(n,x):"");
-    size.update(n,parseUnits((buy?btc:q).value,1));
+    const rows=ownActive(), current=budget(direction,rows);
+    const n=parseUnits((direction==="buy"?btc:q).value,1);
+    const reason=limitReason(current,n);
+    sizeHelp.textContent=current.left===null?"":"For new requests · "+fundedText(direction,current.left);
+    sizeHelp.hidden=current.left===null;
+    if(budgetError.textContent!==reason)budgetError.textContent=reason;
+    budgetError.hidden=!reason;
+    size.update(current.left,n);
+    const lines=[];
+    for(const side of ["buy","sell"]){
+      const item=side===direction?current:budget(side,rows);
+      if(!item.used)continue;
+      lines.push((side==="buy"?"Buy":"Sell")+" requests · "+fundedText(side,item.used)+" · Spendable "+fundedText(side,item.spendable));
+      const warning=limitReason(item,0);
+      if(warning)lines.push(warning);
+    }
+    lines.push(lockInfo);
+    const summary=lines.join("\n");
+    if(funding.textContent!==summary)funding.textContent=summary;
+    return !reason;
   }
   const publish=primary("Review request",()=>review("publish",terms()),"plus");
-  const stopSharing=button("Stop sharing",{small:true,on:stop});
-  stopSharing.hidden=true;
   const posting=block("Publish request","plus",
     h("div",{class:"seg public-direction",role:"group","aria-label":"Request side"},sides),
-    sizeHelp,inputs,
+    sizeHelp,inputs,budgetError,
     h("div",{class:"qx-ticket-rate"},h("div",null,h("small",null,"Price per QBQ"),basis),shortcut),
-    quote,lotsField,lotsNote,field("Expires in",ttl),expiresAt,sharingField,stopSharing,publish,
-    note("Public, unfunded request. Review the exact amounts before signing."));
+    quote,lotsField,lotsNote,field("Expires in",ttl),expiresAt,publish,
+    note("Public request · Automatic check-ins while active and unlocked. No funds are locked."));
   posting.classList.add("qx-post");
   function terms(){
     return {side:direction,maker:owner,qbq_qubits:parseUnits(q.value,100000),btc_sats:parseUnits(btc.value,2000),expires:now()+(requestLifetime(ttl.value)||0)};
@@ -262,7 +309,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
   }
   function recalc(){
     const r=terms(), valid=r.qbq_qubits && r.btc_sats, x=quoteNow(), best=bestRate();
-    balances();
+    const withinBudget=balances();
     const n=parseUnits(btc.value,1);
     const stale=staleEntry();
     currencyKeys[1].disabled=!x;
@@ -288,7 +335,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     shortcut.disabled=!best;
     shortcut.title=best?"Copy "+rate(best)+" BTC / QBQ from an unfunded request. No automatic repricing.":"No opposite requests from other wallets.";
     expiresAt.textContent=requestLifetime(ttl.value)?"If reviewed now · "+new Date(r.expires*1000).toISOString().slice(0,16).replace("T"," ")+" UTC":"Choose an expiry.";
-    publish.disabled=!authorized() || stale || !valid || !parts || !requestLifetime(ttl.value);
+    publish.disabled=!withinBudget || !authorized() || stale || !valid || !parts || !requestLifetime(ttl.value);
   }
   for(const node of [q,btc]){
     node.maxLength=17;
@@ -301,15 +348,16 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
   setSide(direction);
   function matchOrDetails(row){
     if(busy)return;
-    if(!authorized()||!matchable(row)){details(row);return;}
+    const role=opposite(row.side);
+    if(!authorized()||!matchable(row)||limitReason(budget(role),cost(row,role))){details(row);return;}
     review("match",row).catch(c.fail);
   }
   function details(row){
     const actions=[button("Close",{on:closeModal})];
-    if(authorized()&&owner===row.maker&&row.state==="open"){
-      actions.push(button(sharing?"Stop sharing":"Show online",{on:sharing?stop:()=>enable(row)}));
-    }
     const proof=ui("stack-sm");
+    const canMatch=authorized()&&matchable(row);
+    const role=opposite(row.side);
+    const reason=canMatch?limitReason(budget(role),cost(row,role)):"";
     if(!paired)actions.push(button("Verify signatures",{on:async()=>{
       const verified=await call("verify",{id:row.id});
       if(!verified.verified_signatures || !sameRow({...verified,updated:row.updated},row)){
@@ -318,89 +366,32 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       }
       proof.replaceChildren(notice("ok","Signatures verified","The supplied events match these terms. This does not prove balances or settlement."));
     }}));
-    for(const kind of ["match","cancel"])if(authorized()&&allowed(kind,row,owner)&&(kind!=="match"||matchable(row))){
+    for(const kind of ["match","cancel"])if(authorized()&&allowed(kind,row,owner)&&(kind!=="match"||canMatch&&!reason)){
       actions.push(primary(labels[kind],()=>review(kind,row),kind==="cancel"?"refund":"swap"));
     }
     openModal({title:(row.side==="sell"?"Sell":"Buy")+" request · "+row.state,body:[
       h("strong",null,amount(row)),note(rate(row)+" BTC / QBQ"+estimates(row)+" · Expires "+stamp(row.expires)),
       row.state==="open"?note("Maker availability · "+presence(row)+". This reflects a public check-in, independent of the wallet balance."):
         row.state==="matched"?note("Matched · No deposit taken. Either participant can cancel before expiry."):null,
-      hashbox(link(row.id),"Copy link"),hashbox(row.id,"Copy ID"),
+      reason?notice("warn","Cannot match",reason):null,
+      note(lockInfo),hashbox(link(row.id),"Copy link"),hashbox(row.id,"Copy ID"),
       note("Maker"),hashbox(row.maker),row.taker?note("Matched by"):null,row.taker?hashbox(row.taker):null,
       proof,note("The wallet checks signatures and terms again before matching or cancelling. Never send coins directly in response to a request.")],actions});
   }
-  function syncSharing(enabled){
-    ++sharingRevision;
-    sharing=enabled===true;
-    pulseFailed=false;
-    shareInput.checked=sharing;
-    shareInput.disabled=sharing;
-    sharingCaption.textContent=sharing?"Show me online while unlocked":"Show me online when I publish";
-    stopSharing.hidden=!sharing;
-    // Native check-ins continue while the WebView sleeps. The fallback runs
-    // independently of the selected tab. Native throttling applies to both.
-    if(sharing && pulseTimer===null)pulseTimer=setInterval(checkPulse,10000);
-    if(!sharing){clearInterval(pulseTimer);pulseTimer=null;}
-  }
   function ownAvailability(){
     if(paired||!owner)return null;
-    // A public signal covers all of this maker's requests. Verify the
-    // longest-lived open one on opt-in so another lot expiring cannot end it.
-    const row=snapshot.requests.filter(r=>r.maker===owner&&r.state==="open"&&r.expires>now())
-      .sort((a,b)=>b.expires-a.expires)[0];
-    if(!row)return null;
-    const signal=presence(row), online=signal==="Online";
-    const title=sharing?(online?"Online":pulseFailed?"Retrying check-in":"Awaiting check-in"):"Sharing off";
-    const info=sharing
-      ? online?"Public check-ins are on for this unlocked wallet."
-        :"No current signal. This wallet retries automatically. Check your connection and clock."
-      : online?"A recent check-in is still visible. This wallet is no longer sending updates."
-        :(signal==="Offline"?"Your last check-in expired. ":"No recent check-in. ")+
-          "Online only hides these requests regardless of balance.";
-    const action=!sharing?button("Show online",{small:true,kind:"btn-primary",disabled:!authorized(),on:()=>enable(row)})
-      :page==="Activity"?button("Stop sharing",{small:true,on:stop}):null;
-    return h("div",{class:"qx-my-signal","data-online":String(online&&sharing)},
-      h("div",null,h("strong",null,title),note(info)),action);
+    const rows=snapshot.requests.filter(r=>r.maker===owner&&r.state==="open"&&r.expires>now());
+    if(!rows.length)return null;
+    // A publication receipt or an unlocked wallet alone never proves presence.
+    const online=rows.filter(r=>presence(r)==="Online").length;
+    const current=online===rows.length;
+    const title=current?"Online":online?online+" of "+rows.length+" online":"Awaiting check-in";
+    const info=current?"Check-ins are automatic while this wallet is active and unlocked.":
+      "Checking in automatically. If this persists, check your connection and clock.";
+    return h("div",{class:"qx-my-signal","data-online":String(current)},
+      h("strong",null,title),note(info));
   }
-  async function stop(){
-    await call("presence",{stop:true});
-    syncSharing(false);
-    pendingShare=false;
-    closeModal();
-    receipt.replaceChildren(note("Check-ins stopped. The last status expires within 90 seconds."));
-    paint();
-  }
-  function enable(row){
-    if(sharing||!authorized()||row.maker!==owner||row.state!=="open"||row.expires<=now())return;
-    const password=input("Wallet password","password");
-    openModal({title:"Show online",body:[
-      note("Sign public check-ins for all open requests on this market ID. A check-in excludes your balance. No coins move."),
-      note("Check-ins continue when minimized. Locking, switching wallets or restarting stops them. Choose Show online again to resume."),
-      field("Wallet password",password)],actions:[button("Back",{on:closeModal}),primary("Show online",async()=>{
-        if(!password.value)throw new Error("Enter your password.");
-        if(!authorized()||sharing||!sameRow(row,snapshot.all.get(row.id))||row.expires<=now())
-          throw new Error("Check the latest request and try again.");
-        const data={id:row.id,confirmed:true,password:password.value};
-        password.value="";
-        const revision=sharingRevision;
-        try{
-          const result=await call("presence",data).finally(()=>{data.password="";});
-          if(revision!==sharingRevision)return;
-          syncSharing(result.enabled);
-          if(!sharing)throw new Error("Check-ins are off. Check your active requests.");
-          pulseDue=Date.now()+40000;
-          if(password.isConnected)closeModal();
-          paint();await refresh();
-        }catch(error){
-          // A missing relay receipt can follow successful local consent.
-          // Read the local session before offering another password prompt.
-          if(revision===sharingRevision)await reconcileSharing(revision);
-          if(sharing&&password.isConnected)closeModal();
-          throw error;
-        }
-      },"security")],onClose:()=>{password.value="";}});
-  }
-  let progress="", pendingShare=false;
+  let progress="";
   function retry(){
     if(!pending || !alive())return;
     const late=now()-pending.action.created>90 || pending.action.expires<=now();
@@ -410,7 +401,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
   async function submit(event){
     if(busy || !alive() || !event || pending!==event)return;
     busy=true;
-    try{await post(event);if(pendingShare)syncSharing(true);await recorded(progress+"Retry confirmed. ");}
+    try{await post(event);await recorded(progress+"Retry confirmed. ",event.action.kind);}
     catch(error){retry();throw error;}
     finally{busy=false;if(alive())paint();}
   }
@@ -422,13 +413,17 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     pending=null;
     if(event.action.kind==="publish"){q.value=btc.value="";lots.value="1";resetEntry();recalc();}
   }
-  async function recorded(msg){
+  async function recorded(msg,kind){
     receipt.replaceChildren(notice("ok","Request recorded",msg+"No funds moved.",hashbox(link(receiptId),"Copy link")));
     filter="Mine";
     if(full.isConnected && !full.closest("[hidden]"))c.go("echange");
     show("Activity");
-    if(sharing&&!pulseBusy)await pulse();
-    await refresh();
+    // Native renewal survives a sleeping WebView. Request a first pulse only
+    // after a verified publication receipt. A missed pulse is not a failed post.
+    if(kind==="publish")void call("presence").then(()=>{
+      if(alive())void refresh(true);
+    }).catch(()=>{});
+    await refresh(true);
   }
   async function review(kind,row){
     if(kind==="publish"&&staleEntry())throw new Error("Review the BTC total or use the current dollar rate.");
@@ -438,7 +433,7 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     const count=kind==="publish"&&row.side==="sell"?Number(lots.value):1;
     const parts=count===1?[row]:splitLots(row.qbq_qubits,row.btc_sats,count)?.map(p=>({...row,...p}));
     if(!parts || (kind==="match"&&!matchable(row)))throw new Error("Check the amounts and maker availability.");
-    const share=kind==="publish"&&shareInput.checked;
+    checkBudget(kind,row);
     async function check(part){
       const a=action(kind,part);
       const r=await call("review",{action:a});
@@ -456,11 +451,12 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       const role=kind==="match"?opposite(a.side):a.side;
       const sign=primary("Sign and submit",async()=>{
         if(!password.value)throw new Error("Enter your wallet password.");
-        if(!alive() || !live() || (share && !shareInput.checked) || !allowed(kind,row,owner) || (kind!=="publish" && !sameRow(row,snapshot.all.get(row.id))))throw new Error("The request expired or the board went offline.");
+        if(!alive() || !live() || !allowed(kind,row,owner) || (kind!=="publish" && !sameRow(row,snapshot.all.get(row.id))))throw new Error("The request expired or the board went offline.");
         if(kind==="match"&&!matchable(row))throw new Error("Maker is offline.");
         if(approved||busy||pending)return;
+        checkBudget(kind,row);
         approved=true;
-        const credentials={password:password.value,confirmed:true,token:r.token,presence:share};
+        const credentials={password:password.value,confirmed:true,token:r.token};
         password.value="";
         closeModal();
         if(full.isConnected && !full.closest("[hidden]"))c.go("echange");
@@ -471,18 +467,13 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
             if(!alive()||!live()||!allowed(kind,part,owner))throw new Error("The request expired or the board went offline.");
             receipt.replaceChildren(note(count>1?"Signing lot "+(sent+1)+" of "+count+"…":"Signing locally…"));
             if(sent)credentials.token=(await check(part)).token;
-            // Stopping check-ins during a split also applies to later lots.
-            if(!shareInput.checked)credentials.presence=false;
-            const revision=sharingRevision;
             const result=await call("sign",credentials);
             progress=count>1?sent+" of "+count+" confirmed. Later lots were not sent. ":"";
-            pendingShare=!!result.enabled && revision===sharingRevision;
             await post(result.event);
             sent++;
-            if(pendingShare && revision===sharingRevision)syncSharing(true);
           }
           credentials.password="";
-          await recorded(count>1?sent+" independent lots listed. See Activity for all IDs. ":"");
+          await recorded(count>1?sent+" independent lots listed. See Activity for all IDs. ":"",kind);
         }catch(error){
           if(pending)retry();
           else receipt.replaceChildren(note(sent+" of "+count+" recorded. Check Activity before trying again."));
@@ -492,11 +483,12 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       openModal({title:labels[kind],body:[
         h("strong",null,(kind==="cancel"?"Withdraw request · ":role==="buy"?"Buy ":"Sell ")+amount(a)),
         note(rate(a)+" BTC / QBQ"+estimates(a)+" · Expires "+stamp(a.expires)),
+        kind!=="cancel"?note("Requested from you · "+fundedText(role,cost(a,role))+" · Spendable "+fundedText(role,budget(role).spendable)):null,
         count>1?h("div",{class:"stack-sm"},note("Each lot is signed and posted separately. Earlier lots stay open if a later one fails."),parts.map((p,i)=>note("Lot "+(i+1)+" · "+amount(p)))):null,
-        share?note("Your wallet will sign public availability check-ins while unlocked, even when minimized. Stop in Trade. Locking, switching wallets or restarting stops sharing."):null,
+        kind==="publish"?note("This wallet automatically signs public availability check-ins for your open requests while active and unlocked, even when minimized. After you lock, switch or quit, the last signal expires within 90 seconds."):null,
         h("details",{class:"qx-identities"},h("summary",null,"Your market ID · "+brief(owner)),
           hashbox(owner),a.id?hashbox(a.id,"Copy request ID"):null,a.id?hashbox(row.maker,"Copy maker ID"):null),
-        notice("info","Public signature only","Your ID, terms and signature are public. No funds are locked or transferred."),
+        notice("info","Public signature only","Your ID, terms and signature are public. "+lockInfo),
         field("Confirm with your wallet password",password)],actions:[button("Back",{on:closeModal}),sign],
         onClose:()=>{password.value="";if(!approved && alive())call("discard",{token:r.token}).catch(()=>{});}});
     }finally{busy=false;}
@@ -591,7 +583,10 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       hint.textContent=paying?"You pay":"You receive";
       const rows=actionable();
       const result=plan(rows,owner,side,unit,target||null), {available,items,closest,exact,total}=result;
-      max=result.maxAvailable;
+      const cap=budget(side);
+      // A receive-side quote can still be compared without a wallet balance.
+      // The final match always checks the asset this wallet would pay.
+      max=paying&&!paired?Math.min(result.maxAvailable,cap.left??0):result.maxAvailable;
       picks.update(good&&(!inUsd||x)?max:null,target);
       availability.textContent=good?(side==="buy"?"For sale · ":"Wanted · ")+(available===null?"Above display limit":formatted(available,unit))+"  ·  Funded · 0 "+unit:"Waiting for fresh market data";
       if(rebuild&&!compact){
@@ -624,11 +619,16 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
         return;
       }
       if(ready)matches.append(h("div",{class:"swap-avg"},h("b",null,rate(avg,true)+" BTC / QBQ"), x?note("≈ "+unitUsd(avg,x,true)+" per QBQ · "+usd(sat,x)+" total"):null));
+      if(ready&&!paired){
+        const reason=limitReason(cap,cost(avg,side));
+        if(reason)matches.append(h("div",{class:"qt-budget-error"},reason));
+      }
       if(total<target)matches.append(note((total?"Remaining · ":"Unmatched · ")+formatted(target-total,unit)));
       for(const r of items){
+        const label=paired||limitReason(cap,cost(r,side))?"Details":"Review match";
         matches.append(h("button",{type:"button",class:"public-choice"+(items.length===1?" single-match":""),on:{click:()=>matchOrDetails(r)}},
           h("b",null,formatted(r.qbq_qubits,"QBQ")+" · "+formatted(r.btc_sats,"BTC")),
-          h("small",null,"Review match · "+rate(r,true)+" BTC / QBQ"+(x?" · "+usd(r.btc_sats,x):"")),icon("swap")));
+          h("small",null,label+" · "+rate(r,true)+" BTC / QBQ"+(x?" · "+usd(r.btc_sats,x):"")),icon("swap")));
       }
       if(!exact&&closest){
         matches.append(note("Next larger request · outside your amount"),
@@ -727,18 +727,16 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     }
     if(!good){
       body.replaceChildren(offline?notice("warn","No fresh market data","Check your connection and clock. Retrying automatically."):note("Reading public requests…"));
-      if(sharing)body.append(group(note("Public check-ins are enabled. The relay status is unavailable."),
-        button("Stop sharing",{small:true,on:stop})));
       return;
     }
     if(page==="Activity"){
       const history=snapshot.activity.filter(r=>filter==="All"||mine(r,owner));
       body.replaceChildren(block("Activity","history",group((paired?["All"]:["All","Mine"]).map(s=>button(s,{small:true,kind:s===filter?"btn-primary":"",on:()=>{filter=s;limit=20;paint();}}))),
-        ownAvailability(),search,list(history,"No matching records."),note("The relay keeps public records for 24 hours after the original expiry, including cancelled requests.")));
+        ownAvailability(),ownActive().length?funding:null,search,list(history,"No matching records."),note("The relay keeps public records for 24 hours after the original expiry, including cancelled requests.")));
       return;
     }
-    const owned=snapshot.activity.filter(r=>mine(r,owner)&&r.expires>now()&&["matched","open"].includes(r.state));
-    const yours=owned.length?block("Your requests · "+owned.length,"history",ownAvailability(),list(owned.slice(0,3),""),
+    const owned=ownActive().sort((a,b)=>b.updated-a.updated);
+    const yours=owned.length?block("Your requests · "+owned.length,"history",ownAvailability(),funding,list(owned.slice(0,3),""),
       button("View all activity",{small:true,on:()=>{filter="Mine";show("Activity");}})):null;
     if(!body.contains(board))body.replaceChildren(board);
     chart.update([...a,...b].map(r=>({side:r.side,amount:BigInt(r.qbq_qubits),sats:BigInt(r.btc_sats)})),[],snapshot.time,snapshot.history,quoteNow()?.cents);
@@ -749,8 +747,10 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
     bookRail.replaceChildren(orderBook(a,b));
     bookRail.querySelectorAll(".public-rows").forEach((el,i)=>{el.scrollTop=previous[i]||0;});
   }
-  async function refresh(){
-    if(fetching || !alive() || !visible() || document.hidden)return;
+  async function refresh(immediate=false){
+    if(!alive())return;
+    if(fetching){if(immediate)refreshPending=true;return;}
+    if(!visible()||document.hidden){if(immediate)next=0;return;}
     fetching=true;
     try{
       const raw=await call("feed");
@@ -759,13 +759,14 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       if(!owner&&!paired){
         const who=await call("identity");
         if(!idOK(who.owner))throw new Error("Invalid market ID.");
-        owner=who.owner;syncSharing(who.enabled===true);
+        owner=who.owner;
       }
       offline=false;snapshot=current;fx=readFx(current.fx);
       expiresOnline=Math.min(Infinity,...current.requests.filter(r=>presence(r)==="Online").map(r=>r.maker_online_until));
     }catch{offline=true;snapshot=null;fx=null;}
     finally{
-      next=Date.now()+15000;
+      next=refreshPending?0:Date.now()+15000;
+      refreshPending=false;
       fetching=false;
       if(alive())onFx(fx);
       if(alive() && visible()){
@@ -777,39 +778,11 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
       }
     }
   }
-  async function reconcileSharing(revision){
-    try{
-      const who=await call("identity");
-      if(revision!==sharingRevision || who.owner!==owner)return;
-      syncSharing(who.enabled);
-    }catch{
-      if(!alive()||revision!==sharingRevision)return;
-    }
-    pulseFailed=sharing;
-    pulseDue=Date.now()+30000;
-    paint();
-  }
-  async function pulse(){
-    const revision=sharingRevision;
-    pulseBusy=true;pulseDue=Date.now()+40000;
-    try{
-      const result=await call("presence");
-      if(revision!==sharingRevision)return;
-      if(result.enabled!==true){syncSharing(false);paint();}
-      next=0;
-    }catch{if(alive()&&revision===sharingRevision)await reconcileSharing(revision);}
-    finally{pulseBusy=false;}
-  }
-  function checkPulse(){
-    if(sharing && alive() && Date.now()>=pulseDue && !pulseBusy && !busy)void pulse();
-  }
   function tick(){
     if(!alive())return;
-    checkPulse();
     if(!visible()||document.hidden)return;
     if(now()>=expiresOnline){expiresOnline=Infinity;next=0;paint();}
-    balances();
-    if(staleEntry()&&!publish.disabled)recalc();
+    recalc();
     if(fx&&!quoteNow()){fx=null;onFx(null);paint();}
     if(Date.now()>next)refresh();
     if(snapshot&&!live()){snapshot=null;offline=true;paint();}
@@ -817,5 +790,5 @@ export function marketPanel(c, wallet, visible, onFx, btcBalance=()=>null) {
   }
   document.addEventListener("visibilitychange",tick);
   show(page);
-  return {root,full,tick,accounts,quickAccounts,shortcuts,quoteNow,balances,focus:standalone.focus,dispose(){document.removeEventListener("visibilitychange",tick);clearInterval(pulseTimer);chart.dispose();disposed=true;fx=null;pending=null;snapshot=null;owner=null;root.replaceChildren();full.replaceChildren();}};
+  return {root,full,tick,accounts,quickAccounts,shortcuts,quoteNow,balances:recalc,focus:standalone.focus,dispose(){document.removeEventListener("visibilitychange",tick);chart.dispose();disposed=true;fx=null;pending=null;snapshot=null;owner=null;root.replaceChildren();full.replaceChildren();}};
 }

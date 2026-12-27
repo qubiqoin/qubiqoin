@@ -1,6 +1,9 @@
 //! Only the native wallet talks to the public board. The HTTP client is
 //! pinned to one origin and can serialize only a typed, signed market event.
 //! These actions cannot prepare, authorize, or broadcast either chain's coins.
+mod capacity;
+mod resume;
+
 use crate::app::App;
 use anyhow::{Context, Result, bail, ensure};
 use axum::{
@@ -51,21 +54,28 @@ pub(crate) struct MarketSession {
     generation: u64,
     review: Option<Review>,
     approved: Option<[u8; 32]>,
-    share_on_post: Option<String>,
+    btc_checked: Option<(Instant, u64)>,
+    resume_done: bool,
+    last_lookup: Option<Instant>,
     sharing: Option<Sharing>,
     sharing_epoch: u64,
 }
 
 impl MarketSession {
+    pub(crate) fn invalidate_btc(&mut self) {
+        self.btc_checked = None;
+    }
     pub(crate) fn reset(&mut self) {
         self.generation = self.generation.wrapping_add(1);
+        self.btc_checked = None;
         self.review = None;
         self.approved = None;
         self.stop_sharing();
     }
 
     fn stop_sharing(&mut self) {
-        self.share_on_post = None;
+        self.resume_done = false;
+        self.last_lookup = None;
         self.sharing = None;
         self.sharing_epoch = self.sharing_epoch.wrapping_add(1);
     }
@@ -74,6 +84,8 @@ impl MarketSession {
         if let Some(s) = self.sharing.as_mut() {
             s.expires = s.expires.max(expires);
             s.rejected = 0;
+            // The previous signal might predate a newly confirmed lot.
+            s.last_attempt = None;
         } else {
             self.sharing = Some(Sharing {
                 maker,
@@ -278,10 +290,15 @@ fn submit_approved(
     // deduplicates its ID. No response can restore a revoked authorization.
     let reply = submit(event)?;
     if event.action.kind == "publish" {
+        let maker = event.owner().map_err(anyhow::Error::msg)?;
         let mut state = current(app, id, Some(generation))?;
-        if let Some(maker) = state.share_on_post.take() {
-            state.share(maker, event.action.expires);
-        }
+        state.share(maker, event.action.expires);
+        drop(state);
+        resume::remember(app, id, event.action.expires);
+    } else if event.action.kind == "cancel" {
+        // Rebuild from verified outstanding maker requests, including
+        // other lots with an independent expiry. No payment is undone.
+        current(app, id, Some(generation))?.stop_sharing();
     }
     Ok(reply)
 }
@@ -298,15 +315,17 @@ pub(crate) async fn maintain_presence(app: Arc<App>) {
         if app.quitting.load(Ordering::SeqCst) {
             return;
         }
-        if !app
-            .market_session
-            .try_lock()
-            .is_some_and(|s| s.sharing_enabled())
+        if app.active_id().is_none()
+            || !app
+                .market_session
+                .try_lock()
+                .is_some_and(|s| s.sharing_enabled() || !s.resume_done)
         {
             continue;
         }
         let worker = app.clone();
         let _ = tokio::task::spawn_blocking(move || {
+            let _ = resume::check(&worker, None);
             renew_if_due(&worker, |p| remote("", Some(Message::Presence(p)), 4096))
         })
         .await;
@@ -387,16 +406,34 @@ fn heartbeat(
     Ok(status(state.sharing_enabled()))
 }
 
+pub(crate) fn btc_generation(app: &App, id: &str) -> Result<u64> {
+    Ok(current(app, id, None)?.generation)
+}
+pub(crate) use capacity::record_btc;
+
+fn feed() -> Result<Value> {
+    let data = remote("", None, 2_000_000)?;
+    ensure!(
+        data["version"] == 1
+            && data["network"] == "mainnet"
+            && data["pair"] == "QBQ/BTC"
+            && data["settlement"] == false
+            && data["time"]
+                .as_u64()
+                .is_some_and(|t| t.abs_diff(now()) <= market::SKEW)
+            && data["requests"].as_array().is_some_and(|r| r.len() <= 1024),
+        OFFLINE
+    );
+    Ok(data)
+}
+
 fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
     ensure!(
         app.network == Network::Mainnet && !app.opts.fixture,
         "The public board requires mainnet."
     );
     let id = input["wallet"].as_str().context(CHANGED)?.to_owned();
-    let (generation, sharing_epoch) = {
-        let state = current(app, &id, None)?;
-        (state.generation, state.sharing_epoch)
-    };
+    let generation = current(app, &id, None)?.generation;
     let session = || current(app, &id, Some(generation));
     if op == "fx" {
         let data = crate::fx::quote()?;
@@ -404,17 +441,9 @@ fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
         return Ok(data);
     }
     if op == "feed" {
-        let data = remote("", None, 2_000_000)?;
-        ensure!(
-            data["version"] == 1
-                && data["network"] == "mainnet"
-                && data["pair"] == "QBQ/BTC"
-                && data["settlement"] == false
-                && data["time"]
-                    .as_u64()
-                    .is_some_and(|t| t.abs_diff(now()) <= market::SKEW),
-            OFFLINE
-        );
+        let data = feed()?;
+        drop(session()?);
+        let _ = resume::check(app, Some(&data));
         drop(session()?);
         // No untrusted HTML, errors or server-controlled links are used.
         return Ok(data);
@@ -424,19 +453,11 @@ fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
         let enabled = session()?.sharing_enabled();
         return Ok(json!({"owner":owner,"enabled":enabled}));
     }
-    let pulse = || {
-        heartbeat(app, &id, generation, |p| {
-            remote("", Some(Message::Presence(p)), 4096)
-        })
-    };
     if op == "presence" {
-        if input["stop"] == true {
-            session()?.stop_sharing();
-            return Ok(json!({"ok":true,"enabled":false}));
-        }
-        if input.get("confirmed").is_none() && input.get("password").is_none() {
-            return pulse();
-        }
+        ensure!(input.as_object().is_some_and(|o| o.len() == 1), CHANGED);
+        return heartbeat(app, &id, generation, |p| {
+            remote("", Some(Message::Presence(p)), 4096)
+        });
     }
     let _guard = app
         .market_gate
@@ -469,28 +490,6 @@ fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
             .is_some_and(|e| e.backup_confirmed),
         "Confirm your backup in Security before posting."
     );
-    if op == "presence" {
-        let password = confirmation(app, &mut input)?;
-        let request = input["id"].as_str().context(CHANGED)?;
-        ensure!(market::is_hex(request, 64), CHANGED);
-        let owner = market::identity(&reopen(app, &id, password)?);
-        ensure!(owner == id_for(app, &id)?, CHANGED);
-        drop(session()?);
-        let proof: Proof =
-            serde_json::from_value(remote(request, None, 256 * 1024)?).context(CHANGED)?;
-        let row = inspect(request, &proof, now())?;
-        ensure!(
-            row["maker"] == owner && matches!(row["state"].as_str(), Some("open" | "matched")),
-            "Choose an active request you published."
-        );
-        {
-            let mut state = session()?;
-            ensure!(state.sharing_epoch == sharing_epoch, CHANGED);
-            state.share(owner, proof.publish.action.expires);
-        }
-        drop(_guard);
-        return pulse();
-    }
     if op == "review" {
         let mut action: Action =
             serde_json::from_value(input["action"].take()).context("Invalid market terms.")?;
@@ -509,7 +508,6 @@ fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
         let reply = json!({"action":action,"token":token,"owner":me,"maker":maker});
         let mut state = session()?;
         state.approved = None;
-        state.share_on_post = None;
         state.review = Some(Review {
             identity: me,
             action,
@@ -534,19 +532,15 @@ fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
         ensure!(r.valid(), CHANGED);
         event.action.fresh(now()).map_err(anyhow::Error::msg)?;
         state.approved = Some(approved);
-        if event.action.kind == "publish"
-            && input["presence"] == true
-            && state.sharing_epoch == sharing_epoch
-        {
-            state.share_on_post = Some(r.identity);
-        }
-        let enabled = state.share_on_post.is_some() || state.sharing_enabled();
+        let enabled = event.action.kind == "publish" || state.sharing_enabled();
         drop(state);
         return Ok(json!({"event":event,"id":event.id(),"enabled":enabled}));
     }
     if op == "post" {
         let event: Signed = serde_json::from_value(input["event"].take()).context(CHANGED)?;
-        return submit_approved(app, &id, generation, &event, send);
+        return submit_approved(app, &id, generation, &event, |e| {
+            capacity::send_checked(app, &id, generation, e)
+        });
     }
     bail!("Unknown market action.")
 }
@@ -594,7 +588,7 @@ mod tests {
             handle(
                 &app,
                 "sign",
-                json!({"wallet":id,"token":token,"confirmed":true,"password":PW,"presence":true}),
+                json!({"wallet":id,"token":token,"confirmed":true,"password":PW}),
             )
         };
         let token = review();
@@ -697,9 +691,8 @@ mod tests {
             heartbeat(&app, &id, epoch, no_pulse).unwrap()["enabled"],
             true
         );
-        handle(&app, "presence", json!({"wallet":id,"stop":true})).unwrap();
-        // Retrying the signed request can't undo an explicit stop.
-        submit_approved(&app, &id, epoch, &event, |_| Ok(Value::Null)).unwrap();
+        assert!(handle(&app, "presence", json!({"wallet":id,"stop":true})).is_err());
+        current(&app, &id, Some(epoch)).unwrap().stop_sharing();
         disabled();
         let mut changed = event.clone();
         changed.slh.clear();

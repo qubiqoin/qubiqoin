@@ -468,6 +468,87 @@ mod tests {
     }
 
     #[test]
+    fn a_maker_check_in_renews_only_existing_lots_and_leaves_their_terms_unchanged() {
+        let dir = tempfile::tempdir().unwrap();
+        let t = 1_800_000_000;
+        let mut book = Book::load(dir.path(), t).unwrap();
+        let seller = RecoveryPhrase::generate().unwrap();
+        let lot = |start| {
+            sign(
+                &seller,
+                Action {
+                    kind: "publish".into(),
+                    side: "sell".into(),
+                    id: String::new(),
+                    qbq_qubits: 100_000_000,
+                    btc_sats: 20_000,
+                    created: start,
+                    expires: start + 3600,
+                    nonce: "ab".repeat(16),
+                },
+            )
+            .unwrap()
+        };
+        let first = lot(t);
+        let second = lot(t + 2);
+        let maker = first.verify().unwrap();
+        book.accept(first.clone(), maker.clone(), t).unwrap();
+        let early = Presence::sign(&seller, t + 1).unwrap();
+        book.accept(second.clone(), second.verify().unwrap(), t + 2)
+            .unwrap();
+        let proof = |id: &str| fs::read(dir.path().join(format!("{id}.json"))).unwrap();
+        let originals = [proof(&first.id()), proof(&second.id())];
+
+        // A delayed check-in cannot make a later publication look online.
+        book.presence(&early, &early.verify().unwrap(), t + 3)
+            .unwrap();
+        assert_eq!(
+            book.records[&first.id()].maker_online_until,
+            early.deadline(t + 3)
+        );
+        assert_eq!(book.records[&second.id()].maker_online_until, None);
+
+        let renewed = Presence::sign(&seller, t + 4).unwrap();
+        book.presence(&renewed, &renewed.verify().unwrap(), t + 4)
+            .unwrap();
+        // An out-of-order receipt cannot shorten the latest deadline.
+        book.presence(&early, &maker, t + 5).unwrap();
+        let end = renewed.deadline(t + 5).unwrap();
+        for id in [first.id(), second.id()] {
+            assert_eq!(book.records[&id].maker_online_until, Some(end));
+        }
+        assert_eq!(originals, [proof(&first.id()), proof(&second.id())]);
+        let cancel = sign(
+            &seller,
+            Action {
+                kind: "cancel".into(),
+                id: first.id(),
+                created: t + 6,
+                ..first.action.clone()
+            },
+        )
+        .unwrap();
+        book.accept(cancel, maker.clone(), t + 6).unwrap();
+        drop(book);
+        let mut reopened = Book::load(dir.path(), t + 7).unwrap();
+        let pulse = Presence::sign(&seller, t + 8).unwrap();
+        reopened.presence(&pulse, &maker, t + 8).unwrap();
+        let feed = reopened.index(t + 8, None);
+        assert_eq!(feed["requests"].as_array().unwrap().len(), 1);
+        assert_eq!(feed["requests"][0]["id"], second.id());
+        assert_eq!(
+            feed["requests"][0]["maker_online_until"],
+            pulse.deadline(t + 8).unwrap()
+        );
+        assert_eq!(reopened.records[&first.id()].state(t + 8), "cancelled");
+        assert_eq!(reopened.records[&first.id()].maker_online_until, None);
+        assert_eq!(proof(&second.id()), originals[1]);
+        assert_eq!(feed["settlement"], false);
+        assert!(feed["trades"].as_array().unwrap().is_empty());
+        assert!(feed["price"].is_null());
+    }
+
+    #[test]
     fn offline_maker_cannot_be_matched_but_either_party_can_exit_after_interruption() {
         let dir = tempfile::tempdir().unwrap();
         let t = 1_800_000_000;

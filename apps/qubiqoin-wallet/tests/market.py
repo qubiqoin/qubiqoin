@@ -74,13 +74,16 @@ def run():
         sent = []
         fx_reads = []
         extra_rows = []
-        sharing_choices = []
+        cancelled = set()
+        matched = []
+        signatures = []
         check_ins = []
-        resumed = []
-        stops = []
+        # A publication may succeed without an immediate online signal.
+        first_check_in_lost = True
         page.on("pageerror", lambda error: errors.append(type(error).__name__))
 
         def intercept(route):
+            nonlocal first_check_in_lost
             op = route.request.url.split("/")[-1]
             data = route.request.post_data_json
             if op == "feed":
@@ -94,6 +97,11 @@ def run():
                         for entry in payload[section]:
                             entry["maker_online_until"] = check_ins[-1] + 90
                 payload["requests"].extend(extra_rows)
+                payload["requests"] = [r for r in payload["requests"] if r["id"] not in cancelled]
+                for entry in payload["activity"]:
+                    if entry["id"] in cancelled:
+                        entry.update(state="cancelled", maker_online_until=None)
+                payload["activity"].extend(matched)
                 route.fulfill(json=payload)
             elif op == "fx":
                 fx_reads.append(time.time())
@@ -112,28 +120,33 @@ def run():
                 else:
                     route.fulfill(json=receipt)
             elif op == "sign":
-                sharing_choices.append(data.get("presence", False))
+                assert set(data) == {"wallet", "password", "token", "confirmed"}
+                signatures.append(data["token"])
                 route.continue_()
-            elif op == "presence" and data.get("stop") is True:
-                assert set(data) == {"wallet", "stop"}
-                stops.append(time.time())
-                route.continue_()  # Local revocation does not contact the public relay.
-            elif op == "presence" and data.get("confirmed") is True:
-                assert set(data) == {"wallet", "id", "password", "confirmed"}
-                assert len(stops) == 1 and data["password"] == PASSWORD_A and data["id"] in sent
-                resumed.append(data["id"])
-                check_ins.append(int(time.time()))
-                route.fulfill(json={"ok": True, "enabled": True})
             elif op == "presence":
-                assert set(data) == {"wallet"}
-                assert sharing_choices[-1] is True and len(sent) == 5 and len(stops) == len(resumed)
-                check_ins.append(int(time.time()))
-                route.fulfill(json={"ok": True, "enabled": True})
+                assert set(data) == {"wallet"} and len(sent) in (2, 5)
+                if first_check_in_lost:
+                    first_check_in_lost = False
+                    route.fulfill(status=503, json={"error": "Check-in interrupted"})
+                else:
+                    check_ins.append(int(time.time()))
+                    route.fulfill(json={"ok": True, "enabled": True})
             elif op in ("identity", "discard") or (op == "review" and data["action"]["kind"] == "publish"):
                 route.continue_()
             else:
                 errors.append("unexpected operation")
                 route.abort()
+        # Browser-only test values. Native signing uses a disposable wallet.
+        # /post is intercepted above and cannot reach a public service.
+        def state_fixture(route):
+            state = route.fetch().json()
+            if state.get("wallet"):
+                state["wallet"]["balance"].update(spendable=10000000000, confirmed_spendable=10000000000)
+            route.fulfill(json=state)
+        page.route("**/api/state", state_fixture)
+        page.route("**/api/bitcoin/*", lambda route: route.abort())
+        page.route("**/api/bitcoin/account-status", lambda route: route.fulfill(json=dict(
+            address="bc1q" + "q"*38, network="bitcoin", sats=100000, pending=990000)))
         page.route("**/api/market/*", intercept)
         page.goto(wallet.page_url)
         page.locator('[data-tab="echange"]').click(timeout=30000)
@@ -160,6 +173,10 @@ def run():
         board.get_by_label("Total BTC").fill("0.00012345")
         expect(board).to_contain_text("$12.35 total")
         ticket = board.locator(".qx-post")
+        ticket.get_by_label("Total QBQ").fill("100.00000001")
+        expect(ticket.get_by_role("button", name="Review request")).to_be_disabled()
+        expect(ticket).to_contain_text("Exceeds 100 QBQ")
+        ticket.get_by_label("Total QBQ").fill("12.25")
         ticket.get_by_role("button", name="USD", exact=True).click()
         expect(ticket.get_by_label("Total USD")).to_have_value("12.35")
         # Switching display units must preserve the exact 0.00012345 BTC.
@@ -183,14 +200,19 @@ def run():
         board.get_by_role("button", name="Review request").click()
         expect(page.locator("#modalBody")).to_contain_text("12.25000000 QBQ for 0.00012345 BTC")
         page.locator("#modalActs").get_by_role("button", name="Back").click()
-        assert not get()["requests"]
+        assert not get()["requests"] and not signatures and not check_ins
+        assert first_check_in_lost
         board.get_by_role("button", name="Review request").click()
         page.locator("#modalBody input").fill(PASSWORD_A)
         page.locator("#modalActs").get_by_role("button", name="Sign and submit").click()
         expect(board).to_contain_text("Receipt not confirmed", timeout=60000)
+        assert first_check_in_lost and len(signatures) == 1
         board.get_by_role("button", name="Retry", exact=True).click()
         expect(board).to_contain_text("Request recorded", timeout=20000)
         expect(board).to_contain_text("Yours", timeout=10000)
+        expect(board.locator(".qx-my-signal")).to_contain_text("Awaiting check-in")
+        assert not first_check_in_lost and not check_ins and len(signatures) == 1
+        expect(board.get_by_role("button", name="Retry", exact=True)).to_have_count(0)
         board.get_by_role("button", name="Settlement & refunds").click()
         expect(board).to_contain_text("Your active requests · 1")
         board.locator("button.public-line").first.click()
@@ -264,7 +286,7 @@ def run():
 
         # Only a seller can split. Remainders stay in the first lots. Each
         # resulting request must pass the loopback relay's signature checks.
-        assert sharing_choices == [False] and not check_ins
+        assert len(signatures) == 1 and not check_ins
         lots = board.get_by_label("Allow partial matches")
         expect(lots).to_be_hidden()
         board.get_by_role("button", name="Sell QBQ", exact=True).click()
@@ -275,21 +297,23 @@ def run():
         review = board.get_by_role("button", name="Review request")
         expect(review).to_be_disabled()
         board.get_by_label("Total BTC").fill("0.00009001")
-        share = board.get_by_role("checkbox", name="Show me online")
-        expect(share).not_to_be_checked()
-        share.check()
+        expect(board.get_by_role("checkbox", name="Show me online")).to_have_count(0)
         review.click()
         modal = page.locator("#modalBody")
         expect(modal).to_contain_text("Lot 1 · 1.33333334 QBQ for 0.00003001 BTC")
         expect(modal).to_contain_text("Lot 2 · 1.33333334 QBQ for 0.00003000 BTC")
         expect(modal).to_contain_text("Lot 3 · 1.33333333 QBQ for 0.00003000 BTC")
-        expect(modal).to_contain_text("public availability check-ins")
+        expect(modal).to_contain_text("automatically signs public availability check-ins")
+        expect(modal).to_contain_text("90 seconds")
+        expect(modal).to_contain_text("Locked by requests · 0 BTC / 0 QBQ")
+        expect(modal).to_contain_text("Requested from you · 4.00000001 QBQ")
+        expect(modal.locator('input[type="password"]')).to_have_count(1)
         assert len(sent) == 2 and not check_ins
         modal.locator('input[type="password"]').fill(PASSWORD_A)
         page.locator("#modalActs").get_by_role("button", name="Sign and submit").click()
         expect(board).to_contain_text("3 independent lots listed", timeout=90000)
         expect(board.locator(".qx-presence.online")).to_have_count(4, timeout=25000)
-        assert sharing_choices == [False, True, True, True] and check_ins
+        assert len(set(signatures)) == len(signatures) == 4 and len(check_ins) == 1
         assert len(sent) == 5 and len(set(sent)) == 4
         actual = get()
         assert actual["settlement"] is False and not actual["trades"] and not actual["orders"]
@@ -303,51 +327,77 @@ def run():
             (133333334, 3001), (133333334, 3000), (133333333, 3000)]
 
         board.get_by_role("button", name="Requests", exact=True).click()
-        expect(share).to_be_checked()
-        expect(share).to_be_disabled()
         expect(lots).to_have_value("1")
+        expect(board.locator(".qx-funding")).to_contain_text("16.25000001 QBQ · Spendable 100 QBQ")
+        ticket.get_by_role("button", name="Max", exact=True).click()
+        expect(ticket.get_by_label("Total QBQ")).to_have_value("83.74999999")
+        ticket.get_by_label("Total QBQ").fill("83.75")
+        ticket.get_by_label("Total BTC").fill("0.0002")
+        expect(review).to_be_disabled()
+        expect(ticket).to_contain_text("Exceeds 83.74999999 QBQ")
+        board.get_by_role("button", name="Buy QBQ", exact=True).click()
+        expect(review).to_be_disabled()
+        expect(ticket).to_contain_text("Refresh your Bitcoin balance")
         ladder = board.locator(".qx-book")
         expect(ladder.get_by_role("checkbox", name="Online only")).not_to_be_checked()
         expect(ladder.locator("button.public-line")).to_have_count(7)
         ladder.get_by_role("checkbox", name="Online only").click()
         expect(ladder.locator("button.public-line")).to_have_count(4)
-        board.get_by_role("button", name="Stop sharing", exact=True).click()
-        expect(board).to_contain_text("Check-ins stopped")
-        expect(share).to_be_enabled()
-        expect(share).not_to_be_checked()
-        assert len(stops) == 1 and len(sent) == 5
-        # Reopen a wallet with an expired public signal and funds unchanged.
-        # An explicit confirmation resumes the signal without reposting.
+        expect(board.locator(".qx-my-signal")).to_contain_text("Online")
+        # Simulate a reopened wallet with a legacy order. Only a signed
+        # check-in reflected in a fresh feed can make these rows visible.
         check_ins[-1] -= 100
-        before = list(check_ins)
         page.goto(wallet.page_url)
         page.locator('[data-tab="echange"]').click(timeout=30000)
         signal = board.locator(".qx-my-signal")
-        expect(signal).to_contain_text("Your last check-in expired", timeout=20000)
-        expect(signal).to_contain_text("regardless of balance")
+        expect(signal).to_contain_text("Awaiting check-in", timeout=20000)
         expect(ladder.get_by_role("checkbox", name="Online only")).to_be_checked()
         expect(ladder.locator("button.public-line")).to_have_count(0)
-        expect(share).not_to_be_checked()
-        signal.get_by_role("button", name="Show online").click()
-        expect(modal).to_contain_text("No coins move")
-        page.locator("#modalActs").get_by_role("button", name="Back").click()
-        assert not resumed and check_ins == before
-        signal.get_by_role("button", name="Show online").click()
-        modal.locator('input[type="password"]').fill(PASSWORD_A)
-        page.locator("#modalActs").get_by_role("button", name="Show online").click()
-        expect(signal).to_contain_text("Online", timeout=20000)
-        expect(share).to_be_checked()
+        expect(board.get_by_role("button", name="Show online")).to_have_count(0)
+        expect(board.get_by_role("button", name="Stop sharing")).to_have_count(0)
+        expect(modal).not_to_be_visible()
+        # Model the native worker's independent retry. No second password,
+        # no refresh click and no second publication.
+        check_ins.append(int(time.time()))
+        expect(signal).to_contain_text("Online", timeout=25000)
         expect(ladder.locator("button.public-line")).to_have_count(4)
-        assert len(resumed) == 1 and len(sent) == 5
-        board.get_by_role("button", name="Stop sharing", exact=True).click()
-        expect(signal).to_contain_text("Sharing off")
-        expect(share).not_to_be_checked()
-        assert len(stops) == 2
+        assert len(check_ins) == 2 and len(signatures) == 4 and len(sent) == 5
+        assert set(by_id) == {r["id"] for r in get()["requests"]}
+        # Browser-only journal fixture. A cancelled sell no longer counts.
+        # A taker uses the opposite of the maker's side, once per request.
+        cancelled.add(row["id"])
+        for i, side in enumerate(("buy", "sell"), start=40):
+            matched.append(dict(row, id=f"{i:064x}", maker=f"{i+10:064x}", side=side,
+                                state="matched", taker=row["maker"], qbq_qubits=200000000, btc_sats=50000))
+        set_quote()
+        page.goto(wallet.page_url)
+        page.locator('[data-tab="echange"]').click(timeout=30000)
+        funding = board.locator(".qx-funding")
+        expect(funding).to_contain_text("Sell requests · 6.00000001 QBQ", timeout=20000)
+        expect(funding).to_contain_text("Buy requests · 0.0005 BTC ≈ $50.00")
+        expect(funding).to_contain_text("Locked by requests · 0 BTC / 0 QBQ")
+        board.get_by_role("button", name="Buy QBQ", exact=True).click()
+        expect(ticket.get_by_role("button", name="Max", exact=True)).to_be_disabled()
+        page.locator('[data-tab="bitcoin"]').click()
+        page.get_by_role("button", name="Refresh balance", exact=True).click()
+        expect(page.locator("#view-bitcoin")).to_contain_text("0.00100000 BTC")
+        page.locator('[data-tab="echange"]').click()
+        expect(funding).to_contain_text("Spendable 0.001 BTC ≈ $100.00")
+        ticket.get_by_role("button", name="Max", exact=True).click()
+        expect(ticket.get_by_label("Total BTC")).to_have_value("0.0005")
+        ticket.get_by_label("Total QBQ").fill("10")
+        expect(review).to_be_enabled()
+        ticket.get_by_label("Total BTC").fill("0.00050001")
+        expect(review).to_be_disabled()
+        expect(ticket).to_contain_text("Exceeds 0.0005 BTC")
+        ticket.get_by_role("button", name="30%", exact=True).click()
+        expect(ticket.get_by_label("Total BTC")).to_have_value("0.00015")
+        assert len(signatures) == 4 and len(sent) == 5
         assert not fx_reads, "Unexpected direct price lookup"
         assert not errors, errors
         print("Desktop local signature, cancelled review, receipt retry, owner filtering and lookup passed.")
-        print("Seller split, independent signed lots, presence opt-in, online filter and stop passed.")
-        print("Expired check-in, explicit resumption, cancellation, no deposit or republication passed.")
+        print("Seller split, independent signed lots, automatic presence and online filter passed.")
+        print("Lost and expired check-ins recovered without another prompt or republication.")
 
 
 if __name__ == "__main__":

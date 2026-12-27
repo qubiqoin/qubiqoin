@@ -930,23 +930,24 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
 .public-market .qx-my-signal {
   display:flex;
   align-items:center;
-  justify-content:space-between;
+  gap:5px 12px;
   flex-wrap:wrap;
-  gap:8px 12px;
-  padding:10px 12px;
-  background:var(--bg-inset);
-  border:1px solid var(--line);
-  border-radius:11px;
   font-size:13px;
 }
-.qx-my-signal > div { flex:1 1 175px; min-width:0 }
 .qx-my-signal strong { display:flex; gap:7px; align-items:center; font-weight:650 }
 .qx-my-signal strong::before {
   content:""; width:7px; height:7px; border-radius:50%; background:var(--text-tertiary);
 }
 .qx-my-signal[data-online=true] strong::before { background:var(--qx-buy) }
-.qx-my-signal p.muted { margin:3px 0 0; line-height:1.4; font-size:12px }
-.qx-my-signal .btn { width:auto; min-height:32px }
+.qx-my-signal p.muted { flex:1 1 220px; margin:0; line-height:1.4; font-size:12px }
+.qx-funding,.qt-budget-error {
+  font-size:12px; line-height:1.5; overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+}
+.qx-funding {
+  padding:9px 11px; border-radius:10px; background:var(--bg-inset);
+  white-space:pre-line; color:var(--text-secondary);
+}
+.qt-budget-error { color:var(--qx-sell) }
 /* Without FX the precise BTC ratio moves onto the first line. Let the
    currency unit wrap before breaking the number itself. */
 .qx-book .public-rows:has(small:first-of-type > span:first-child:empty) .public-line {
@@ -999,7 +1000,6 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
 .public-value .qt-scale { margin-block:7px 13px }
 .public-market .swap-entry input { min-width:0; width:0; font-variant-numeric:tabular-nums }
 .qx-ticket .qt-amount .btn { margin-top:6px }
-.qx-ticket .qx-post .qx-check { padding-block:3px }
 @media(max-width:460px){ .qx-desk .qx-ticket .qx-post .qt-entry input { font-size:18px } .qt-amount { padding-inline:9px } }
 @media(prefers-reduced-motion:reduce){ .qt-amount,.qt-scale *,.qt-scale>div:first-child::after { transition:none } }
 

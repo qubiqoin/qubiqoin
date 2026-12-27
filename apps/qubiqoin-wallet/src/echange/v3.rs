@@ -105,6 +105,25 @@ fn report(request: &Request, trade: &Trade, view: &Snapshot) -> Result<Value> {
     if let Some(ids) = deposits.as_ref() {
         let (qbq, btc) = trade.legs(view, ids)?;
         result["legs"] = json!({"qbq":qbq, "btc":btc});
+        // This inspector has no order journal. It cannot prove exclusive
+        // collateral. Failed assessment must never suppress claim recovery.
+        let assessment = qubiqoin_swap::escrow::assess(
+            view,
+            NetworkPair::DevnetRegtest,
+            &request.agreement,
+            ids,
+            request.buyer_claim.as_ref(),
+            qubiqoin_swap::escrow::OrderStatus::Active {
+                expires_at: schedule.reveal_before,
+            },
+            &[],
+        );
+        result["collateral"] = json!({
+            "scope":"standalone_ticket",
+            "other_reservations_checked":false,
+            "spend_authority":false,
+            "observation":assessment.ok()
+        });
         result["settled"] = json!(qbq == Leg::Claimed && btc == Leg::Claimed);
     }
     if request.recover {

@@ -25,6 +25,8 @@ use serde::{Deserialize, Serialize};
 
 pub use bitcoin;
 
+pub mod bid;
+pub mod escrow;
 mod settlement;
 pub mod v3;
 pub use settlement::{ChainView, Leg, Observation, Progress};

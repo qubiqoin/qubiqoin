@@ -376,7 +376,7 @@ impl Trade {
         Descriptor::from_policy(&self.contract.qbq_policy).encode(self.hold.pair.qbq())
     }
 
-    fn window(&self, view: &impl View, before: u64) -> Result<()> {
+    pub(crate) fn window(&self, view: &impl View, before: u64) -> Result<()> {
         let now = view.now();
         let q = self.hold.pair.local_qbq(view)?;
         let b = self.hold.pair.local_btc(view)?;

@@ -366,8 +366,11 @@ pub(crate) fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
                     "Enable live balance for this wallet before polling."
                 );
             }
+            let epoch = crate::market::btc_generation(app, &id)?;
+            crate::market::record_btc(app, &id, epoch, None)?;
             let coins = Light::new()?.coins(&source)?;
             let (sats, pending) = totals(&coins)?;
+            crate::market::record_btc(app, &id, epoch, Some(sats))?;
             ensure!(app.active_id().as_ref() == Some(&id), "Wallet changed.");
             Ok(
                 json!({"network":"bitcoin","address":address,"sats":sats,"pending":pending,"outputs":coins.len()}),
@@ -455,6 +458,8 @@ pub(crate) fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
             let signed = plan.payment.sign(&key, Network::Bitcoin)?;
             drop(key);
             let txid = signed.compute_txid().to_string();
+            // Invalidate before any send attempt, including a lost receipt.
+            app.market_session.lock().invalidate_btc();
             let reply = client.request("tx", Some(serialize_hex(&signed)), 256);
             drop(session);
             let accepted = reply

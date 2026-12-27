@@ -557,7 +557,12 @@ pub fn snapshot(w: &Wallet, reorged: &BTreeMap<String, ReorgNote>) -> Value {
         "height": w.height(),
         "next_height": next,
         "birthday": state.birthday,
-        "balance": balance_json(&w.balance(), w.spendable_balance()),
+        "balance": ({
+            let mut totals = balance_json(&w.balance(), w.spendable_balance());
+            let confirmed = w.spendable_coins().into_iter().map(|c| c.output.value()).sum::<u64>();
+            totals["confirmed_spendable"] = json!(confirmed);
+            totals
+        }),
         "history": rows,
         "payments": crate::incoming::snapshot(w),
         "receive": {"current": current, "addresses": receive},
