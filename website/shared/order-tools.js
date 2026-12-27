@@ -9,10 +9,33 @@ export function bitcoinRate(sats, qubits) {
   return (n*scale % d ? "≈" : "") + (rounded/scale) + "." + fraction;
 }
 
-export function shareOf(balance, percent) {
-  if (!Number.isSafeInteger(balance) || balance <= 0 || balance > 2100000000000000 ||
-      ![30,50,100].includes(percent)) return null;
+const validUnits = n => Number.isSafeInteger(n) && n > 0 && n <= 2100000000000000;
+const validCents = n => Number.isSafeInteger(n) && n > 0 && n < 100000000000;
+
+export function percentOf(balance, percent) {
+  if (!validUnits(balance) || !Number.isInteger(percent) || percent < 1 || percent > 100) return null;
   return Number(BigInt(balance)*BigInt(percent)/100n) || null;
+}
+
+export function shareOf(balance, percent) {
+  return [30,50,100].includes(percent) ? percentOf(balance, percent) : null;
+}
+
+// Convert a user-entered dollar budget once. The caller validates the source
+// and age of the quote. Never use formatted dollars to reconstruct a BTC Max.
+export function usdToBitcoin(text, cents) {
+  if (typeof text !== "string" || text.length > 22 || !validCents(cents)) return null;
+  const m = /^(0|[1-9][0-9]{0,15})(?:\.([0-9]{1,2}))?$/.exec(text.trim());
+  if (!m) return null;
+  const amount = BigInt(m[1])*100n + BigInt((m[2] || "").padEnd(2,"0"));
+  const n = Number(amount*100000000n/BigInt(cents));
+  return validUnits(n) ? n : null;
+}
+
+export function bitcoinToUsd(sats, cents) {
+  if (!validUnits(sats) || !validCents(cents)) return "";
+  const n = (BigInt(sats)*BigInt(cents)+50000000n)/100000000n;
+  return (n/100n).toString()+"."+(n%100n).toString().padStart(2,"0");
 }
 
 // A separate request ID, expiry and signature per lot. Assign the indivisible

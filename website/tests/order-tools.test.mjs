@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bitcoinRate, shareOf, splitLots, availability } from "../shared/order-tools.js";
+import { bitcoinToUsd, percentOf, usdToBitcoin, bitcoinRate, shareOf, splitLots, availability } from "../shared/order-tools.js";
 
 test("BTC per QBQ preserves eight places and marks repeating ratios", () => {
   assert.equal(bitcoinRate(36000,12000000000),"0.00000300");
@@ -29,4 +29,28 @@ test("availability requires a recent feed and a bounded live signal", () => {
   assert.equal(availability(row,t,t+60),"Offline");
   assert.equal(availability(row,t,t+90),"Unknown");
   for(const n of [undefined,null,t+91,"bad"])assert.equal(availability({...row,maker_online_until:n},t,t),"Unknown");
+});
+
+test("USD conversion uses whole BTC base units and never exceeds the cap", () => {
+  assert.equal(usdToBitcoin("49.47",4947000), 100000);
+  assert.equal(bitcoinToUsd(100000,4947000), "49.47");
+  assert.equal(bitcoinToUsd(1,50000000), "0.01");
+  assert.equal(usdToBitcoin("12.5",10000000),12500);
+  for (const cents of [null, 0, -1, 123.4, 1e11]) {
+    assert.equal(usdToBitcoin("1.99",cents), null);
+    assert.equal(bitcoinToUsd(1234,cents),"");
+  }
+  for(const input of ["1.999","0","0.00", "1e2", "$2", "-3", ".50", null, "99999999999999999999999999"]) {
+    assert.equal(usdToBitcoin(input,4947000),null);
+  }
+  for(let cents=103; cents<30000; cents+=109) {
+    const n=usdToBitcoin("22.33",cents);
+    assert(n*cents<=2233e8 && (n+1)*cents>2233e8);
+  }
+});
+test("slider uses integer percentages and never overspends", () => {
+  for(const n of [0,-1,23.5,101,Infinity,"100"]) assert.equal(percentOf(10000,n),null);
+  for(const n of [1,77,124037,2099999999999999]) {
+    for(let i=1;i<=100;i++)assert.equal(percentOf(n,i),Number(BigInt(i)*BigInt(n)/100n)||null);
+  }
 });
