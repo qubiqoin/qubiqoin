@@ -62,17 +62,23 @@ pub(crate) fn prove_locked_quote(
     words: RecoveryPhrase,
     intent: qubiqoin_wallet_core::locked_quote::Intent,
 ) -> Result<qubiqoin_wallet_core::locked_quote::Proof> {
-    intent.validate(qubiqoin_core::now()).map_err(anyhow::Error::msg)?;
+    intent
+        .validate(qubiqoin_core::now())
+        .map_err(anyhow::Error::msg)?;
     let key = LocalKey::derive(words)?;
     let secp = Secp256k1::new();
     let public = key.0.public_key(&secp);
-    ensure!(intent.terms.side=="buy" && intent.terms.owner==public.to_string(),
-        "Use the original Bitcoin account.");
+    ensure!(
+        intent.terms.side == "buy" && intent.terms.owner == public.to_string(),
+        "Use the original Bitcoin account."
+    );
     let message = Message::from_digest(intent.digest());
-    let sig = secp.sign_ecdsa(&message,&key.0);
-    secp.verify_ecdsa(&message,&sig,&public)?;
-    Ok(qubiqoin_wallet_core::locked_quote::Proof{
-        intent, key:public.to_string(), signature:hex::encode(sig.serialize_compact())
+    let sig = secp.sign_ecdsa(&message, &key.0);
+    secp.verify_ecdsa(&message, &sig, &public)?;
+    Ok(qubiqoin_wallet_core::locked_quote::Proof {
+        intent,
+        key: public.to_string(),
+        signature: hex::encode(sig.serialize_compact()),
     })
 }
 

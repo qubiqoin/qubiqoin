@@ -1,7 +1,7 @@
 //! V1 remains cancellation only. Separate V2 messages attest to existing
 //! time locks. Neither path authorizes a spend or a cross-chain exchange.
-pub(crate) mod locked;
 pub(crate) mod funding;
+pub(crate) mod locked;
 mod snapshot;
 
 use crate::app::App;
@@ -66,7 +66,8 @@ impl MarketSession {
     }
 
     pub(crate) fn review_pending(&self) -> bool {
-        self.review.as_ref().is_some_and(Review::valid) || self.locked.review_pending()
+        self.review.as_ref().is_some_and(Review::valid)
+            || self.locked.review_pending()
             || self.funding.as_ref().is_some_and(funding::Review::fresh)
     }
 }
