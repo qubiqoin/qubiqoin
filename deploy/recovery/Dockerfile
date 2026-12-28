@@ -5,7 +5,7 @@ COPY Cargo.lock Cargo.toml rust-toolchain.toml ./
 COPY crates ./crates
 COPY apps ./apps
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target \
-    cargo build -j 5 --release --locked -p qubiqoin-market && cp target/release/qubiqoin-market /qubiqoin-market
+    cargo build -j 5 --release --locked -p qubiqoin-recovery && cp target/release/qubiqoin-recovery /qubiqoin-recovery
 
 FROM scratch
-COPY --from=build /qubiqoin-market /qubiqoin-market
+COPY --from=build /qubiqoin-recovery /qubiqoin-recovery

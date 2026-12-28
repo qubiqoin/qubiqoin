@@ -60,7 +60,6 @@ def run():
             "listtransactions 5": "[]",
             "help resolve": "resolve",
             "getmininginfo": "phase",
-            "getmarketinfo": "orders",
             "getchangeinfo": "eligible_change",
             "listpending 5": "[]",
             "toqubits 1.25": "125000000 qubits",
@@ -70,7 +69,7 @@ def run():
         assert not opens
         for width in (1440, 1024, 430, 360):
             page.set_viewport_size({"width": width, "height": 950})
-            for category, count in [("Node API", 6), ("Guides", 7), ("Console", len(commands))]:
+            for category, count in [("Node API", 6), ("Guides", 6), ("Console", len(commands))]:
                 view.get_by_role("button", name=category, exact=True).click()
                 expect(rows).to_have_count(count)
                 assert page.locator("#page").evaluate("p=>p.scrollWidth<=p.clientWidth+1"), (width, category)

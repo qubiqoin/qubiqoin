@@ -188,13 +188,7 @@ async fn guard(State(app): S, req: Request, next: Next) -> Response {
             if same(given, app.token.as_bytes())
                 && !matches!(
                     path,
-                    "/api/bitcoin/status"
-                        | "/api/bitcoin/account-poll"
-                        | "/api/market/feed"
-                        | "/api/market/fx"
-                        | "/api/market/identity"
-                        | "/api/market/presence"
-                        | "/api/market/funding"
+                    "/api/bitcoin/status" | "/api/bitcoin/account-poll" | "/api/recovery"
                 )
                 && (path != "/api/activity" || headers.contains_key("x-qbq-input"))
             {
@@ -755,7 +749,6 @@ pub fn link_for(app: &App, target: &str, id: &str) -> Option<String> {
         "news" => "https://qubiqoin.com/news/".into(),
         "developers" => "https://qubiqoin.org/developers/".into(),
         "chrome" => "https://qubiqoin.org/chrome/".into(),
-        "echange" => "https://qubiqoin.com/echange/".into(),
         "docs" => "https://qubiqoin.org/docs/".into(),
         "download" => "https://qubiqoin.org/download/".into(),
         "security" => "https://qubiqoin.org/security/".into(),
@@ -2719,22 +2712,15 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/assets/{*path}", get(asset))
         .route("/api/ping", get(|| async { PING }))
         .route("/api/chrome/{op}", post(crate::companion::chrome))
-        .route("/api/bitcoin/{op}", post(crate::echange::bitcoin))
+        .route("/api/bitcoin/{op}", post(crate::bitcoin_api::bitcoin))
         .route(
-            "/api/market/{op}",
-            post(crate::market::route).layer(DefaultBodyLimit::max(80 * 1024)),
-        )
-        .route(
-            "/api/market/funding",
+            "/api/recovery",
             post(crate::market::funding::submit).layer(DefaultBodyLimit::max(2_200_000)),
         )
-        .route("/api/market/locked", get(crate::market::locked::feed))
         .route(
-            "/api/market/locked/submit",
+            "/api/recovery/vault",
             post(crate::market::locked::submit).layer(DefaultBodyLimit::max(8192)),
         )
-        .route("/api/echange/{op}", post(crate::echange::order))
-        .route("/api/echange", get(crate::echange::book))
         .route("/api/plans", get(crate::plans::list))
         .route(
             "/api/plans/{op}",

@@ -1,5 +1,7 @@
 // Recovery only. No action on this panel can create a deposit or a quote.
-import {decimal, idOK, now} from "./market-model.mjs";
+const decimal = n => (BigInt(n)/100000000n)+"."+(BigInt(n)%100000000n).toString().padStart(8,"0");
+const now = () => Math.floor(Date.now()/1000);
+const idOK = s => typeof s === "string" && /^[a-f0-9]{64}$/.test(s);
 
 const HEX_LIMIT = 2000000;
 const units = n => Number.isSafeInteger(n) && n > 0 && n <= 2100000000000000;
@@ -14,8 +16,7 @@ const plain = s => typeof s === "string" && s.length > 0 && s.length <= 4096 && 
 function validJob(j) {
   return idOK(j?.txid) && idOK(j.refund) && ["buy","sell"].includes(j.side) && units(j.amount) &&
     units(j.net) && j.net < j.amount && time(j.unlock) && time(j.deadline) &&
-    depth(j.confirmations) && depth(j.return_depth) && (j.quote === null || idOK(j.quote)) &&
-    [j.auto_list,j.receipt,j.return_sent].every(x => typeof x === "boolean");
+    depth(j.confirmations) && depth(j.return_depth) && typeof j.return_sent === "boolean";
 }
 
 export function fundingPanel(c, wallet, alive, refresh) {
@@ -32,9 +33,9 @@ export function fundingPanel(c, wallet, alive, refresh) {
     h("summary",null,"Advanced · Import a backup"),
     note("Use this only if a return is missing and you have a separate encrypted .qbqlock copy."),
     button("Restore return file",{small:true,disabled:!!c.paired,on:restore}));
-  const root = h("section",{class:"lq-personal lq-returns","aria-label":"Locks and returns"},
-    h("div",{class:"card-head"},h("h3",null,icon("lock"),"Locks and returns"),find),
-    note("The wallet finds saved returns automatically. Tracked deposits need no file import. Find my returns also checks public quotes against your synced Full DNA for missing QBQ contracts."),
+  const root = h("section",{class:"lq-personal lq-returns","aria-label":"Deposit recovery"},
+    h("div",{class:"card-head"},h("h3",null,icon("lock"),"Deposit recovery"),find),
+    note("The wallet finds saved returns automatically. Tracked deposits need no file import. Find my returns also checks archived deposit records against your synced Full DNA for missing QBQ contracts."),
     note("Keep this wallet selected, unlocked and online. It tries to return funds when the network time lock opens. QBQ requires Full DNA in sync. Fees and network delays can affect timing."),
     messages,jobs,vault,advanced);
 
@@ -51,7 +52,7 @@ export function fundingPanel(c, wallet, alive, refresh) {
   async function call(body) {
     check();
     body.wallet = wallet;
-    const result = await api("/api/market/funding",body);
+    const result = await api("/api/recovery",body);
     check();
     return result;
   }
@@ -73,7 +74,7 @@ export function fundingPanel(c, wallet, alive, refresh) {
 
   async function vaultCall(body) {
     check();
-    const reply = await api("/api/market/locked/submit",{...body,wallet});
+    const reply = await api("/api/recovery/vault",{...body,wallet});
     check();
     if (reply?.ok !== true) throw new Error("Check Full DNA and try again.");
     return reply;
@@ -204,19 +205,9 @@ export function fundingPanel(c, wallet, alive, refresh) {
 
   function jobRow(j) {
     const txid = j.txid;
-    const canStop = j.auto_list && !j.quote && now() < j.deadline;
     const status = j.return_depth > 0 ? "Return confirmed · "+j.return_depth+" block"+(j.return_depth===1?"":"s") :
       j.return_sent ? "Return submitted · Awaiting confirmation" :
       now() >= j.unlock ? "Checking chain maturity" : "Waiting for the time lock";
-    const listing = j.receipt ? "Listing receipt received" : j.quote ? "Listing unconfirmed" :
-      canStop ? "Auto-list by "+stamp(j.deadline) : "Return only";
-    const stop = async () => {
-      if (busy || !alive() || !await confirmModal({title:"Stop automatic listing?",ok:"Stop listing",
-        text:"The lock remains until "+stamp(j.unlock)+". The signed return is unchanged."})) return;
-      const reply = await call({op:"stop",txid});
-      if (reply?.ok !== true) throw new Error("Check whether automatic listing stopped.");
-      await refresh();
-    };
     const backup = async () => saveKit(txid,(await call({op:"export",txid})).kit);
     return h("div",{class:"lq-own"},
       h("div",null,h("strong",null,money(j,j.amount)+" · "+status),
@@ -224,15 +215,13 @@ export function fundingPanel(c, wallet, alive, refresh) {
           (j.confirmations===null?"Confirmations unknown":j.confirmations+" confirmations")),
         h("small",null,"Net return "+money(j,j.net)),
         h("small",null,"Earliest return ",h("time",{datetime:new Date(j.unlock*1000).toISOString()},stamp(j.unlock))),
-        canStop ? h("small",null,listing) : null,
         typeof j.warning === "string" && j.warning ? h("small",{role:"status"},icon("alert")," ",j.warning) : null),
       group(j.return_depth>=6?button("Recheck return",{small:true,on:async()=>{
           await call({op:"recheck",txid});await refresh();
-        }}):null,canStop?button("Stop auto-list",{small:true,on:stop}):null,button("Save another copy",{small:true,on:backup}),
+        }}):null,button("Save another copy",{small:true,on:backup}),
         button("Details",{small:true,on:()=>openModal({title:"Lock and return",body:[
-          note(status),note(listing),field("Deposit ID",hashbox(txid,"Copy")),
+          note(status),field("Deposit ID",hashbox(txid,"Copy")),
           j.side==="sell"&&plain(j.owner_path)?field("Owner key path",hashbox(j.owner_path,"Copy")):null,field("Return ID",hashbox(j.refund,"Copy")),
-          j.quote?field("Quote ID",hashbox(j.quote,"Copy")):null,
           note("The network clock controls maturity. Reopen and unlock this wallet to resume checks after an outage.")
         ],actions:[button("Done",{on:closeModal})]})})));
   }

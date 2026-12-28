@@ -270,7 +270,7 @@ export function buildPlans(c, openReview) {
           o.claim_height ? h("small", { text: "Heir can claim from block " + int(o.claim_height) }) : null),
         actions(o)));
       return h("article", { class: "stack-sm plan-record" },
-        group(tag(exchange ? "Exchanger deposit" : role), h("code", { text: short(data.address), title: data.address })),
+        group(tag(exchange ? "Timed deposit" : role), h("code", { text: short(data.address), title: data.address })),
         owner ? h("strong", { text: earliestReturn(data) }) : note(data.rule),
         owner ? note("The network clock controls when this deposit opens. A return pays this wallet’s original key after the network fee.") : null,
         group(button("View descriptor", { icon: "eye", small: true, on: () => modal(t.name, details(data), [button("Close", { on: closeModal })]) }),

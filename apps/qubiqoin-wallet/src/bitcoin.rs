@@ -1,7 +1,7 @@
 //! One recoverable native SegWit account per unlocked mainnet wallet.
 //! The hosted service sees only public address queries, transaction IDs and
 //! the final signed transaction. It cannot choose an output or a signing fee.
-use crate::{app::App, echange::parse_btc_input};
+use crate::{app::App, bitcoin_api::parse_btc_input};
 use anyhow::{Context, Result, bail, ensure};
 use qubiqoin_swap::bitcoin::{
     Address, Amount, CompressedPublicKey, Network, OutPoint, ScriptBuf, Sequence, Transaction,
@@ -58,30 +58,6 @@ pub(crate) fn quote_owner(words: RecoveryPhrase) -> Result<String> {
     let key = LocalKey::derive(words)?;
     Ok(key.0.public_key(&Secp256k1::new()).to_string())
 }
-pub(crate) fn prove_locked_quote(
-    words: RecoveryPhrase,
-    intent: qubiqoin_wallet_core::locked_quote::Intent,
-) -> Result<qubiqoin_wallet_core::locked_quote::Proof> {
-    intent
-        .validate(qubiqoin_core::now())
-        .map_err(anyhow::Error::msg)?;
-    let key = LocalKey::derive(words)?;
-    let secp = Secp256k1::new();
-    let public = key.0.public_key(&secp);
-    ensure!(
-        intent.terms.side == "buy" && intent.terms.owner == public.to_string(),
-        "Use the original Bitcoin account."
-    );
-    let message = Message::from_digest(intent.digest());
-    let sig = secp.sign_ecdsa(&message, &key.0);
-    secp.verify_ecdsa(&message, &sig, &public)?;
-    Ok(qubiqoin_wallet_core::locked_quote::Proof {
-        intent,
-        key: public.to_string(),
-        signature: hex::encode(sig.serialize_compact()),
-    })
-}
-
 #[derive(Deserialize, Clone, Debug)]
 struct Status {
     confirmed: bool,

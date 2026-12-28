@@ -44,21 +44,23 @@ def build():
     assets = [
         *engine(),
         *(SOURCE / f for f in ("manifest.json", "worker.js", "wallet.html", "wallet.css", "wallet.js",
-                               "signer.js", "payments.js", "market.mjs", "exchange.js", "exchange.css")),
-        *(SHARED / f for f in ("qid-card.js", "qrcode.js", "qrcode-license.txt", "worldmap.js", "order-tools.js",
-                               "locked-book.js", "flags.woff2", "flags-license.txt",
-                               "quote-chart.js", "quote-chart.css", "quote-ticket.js", "quote-ticket.css",
-                               "exchange-terminal.js", "exchange-terminal.css")),
+                               "signer.js", "payments.js")),
+        *(SHARED / f for f in ("qid-card.js", "qrcode.js", "qrcode-license.txt", "worldmap.js",
+                               "flags.woff2", "flags-license.txt")),
         *(FONTS / f for f in ("inter-400.woff2", "inter-600.woff2", "Inter-OFL.txt",
                                "jetbrains-mono-400.woff2", "JetBrainsMono-OFL.txt",
                                "space-grotesk-700.woff2", "SpaceGrotesk-OFL.txt")),
         *(ICONS / f for f in ("favicon-16.png", "favicon-32.png", "favicon-48.png", "icon-128.png", "icon-192.png")),
         *(ROOT / "design/assets/brand" / f for f in ("qubiqoin-mark-on-dark.svg", "qubiqoin-lockup-horizontal-dark.svg",
                                                        "qubiqoin-lockup-horizontal-light.svg")),
-        ROOT / "apps/qubiqoin-wallet/ui/audio.js", ROOT / "apps/qubiqoin-wallet/ui/market-math.mjs",
+        ROOT / "apps/qubiqoin-wallet/ui/audio.js",
         ROOT / "LICENSE-MIT", ROOT / "LICENSE-APACHE", ROOT / "NOTICE", ROOT / "docs/third-party-licenses.md",
     ]
     UNPACKED.mkdir(parents=True, exist_ok=True)
+    # Clear only the obsolete, generated assets in the unpacked build.
+    for old in ("exchange.js","exchange.css","market.mjs","market-math.mjs","order-tools.js","locked-book.js",
+                "quote-chart.js","quote-chart.css","quote-ticket.js","quote-ticket.css","exchange-terminal.js","exchange-terminal.css"):
+        (UNPACKED / old).unlink(missing_ok=True)
     with ZipFile(package, "w") as archive:
         for asset in assets:
             data = asset.read_bytes()

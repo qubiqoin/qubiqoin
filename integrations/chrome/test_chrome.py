@@ -385,13 +385,6 @@ def run(live, desktop):
                 requests.append(name)
                 if name == "fee" and fixtures.get("_quotes"):
                     return route.fulfill(json=fixtures["_quotes"].pop(0))
-                if name == "market":
-                    return route.fulfill(json=dict(version=1, network="mainnet", pair="QBQ/BTC", time=int(time.time()),
-                                                   mode="cancel_only", settlement=False, price=None, orders=[], trades=[],
-                                                   requests=[], history=[], activity=[], legacy_requests=[]))
-                if name == "market/locked":
-                    assert route.request.method == "GET" and not route.request.post_data
-                    return route.fulfill(status=404, json={"error": "No quote observer in this fixture"})
                 if name == "tx":
                     assert route.request.method == "POST"
                     headers = route.request.all_headers()
@@ -436,7 +429,7 @@ def run(live, desktop):
                 expect(page.locator("#alias")).to_contain_text("alex.q")
             page.screenshot(path=OUT / "chrome-wallet.png")
             expect(page.locator("#news")).to_have_attribute("href", "https://qubiqoin.com/news/")
-            expect(page.locator("[data-tab=exchange]")).to_have_text("Exchanger")
+            expect(page.locator("[data-tab=exchange], #exchange")).to_have_count(0)
             expect(page.get_by_text("Talks", exact=True)).to_have_count(0)
             for theme in ("light", "dark"):
                 page.locator("#theme").click()
@@ -460,13 +453,6 @@ def run(live, desktop):
             image = pending.value.path().read_bytes()
             assert image.startswith(b"\x89PNG") and int.from_bytes(image[16:20], "big") == 1200
             assert int.from_bytes(image[20:24], "big") == 700
-            page.locator('[data-tab="exchange"]').click()
-            expect(page.locator("#exchange")).to_contain_text("Cancellation only")
-            expect(page.locator("#marketStatus")).to_contain_text("Live")
-            if not live:
-                expect(page.locator("#quotesStatus")).to_have_text("Quotes unavailable")
-                expect(page.locator("#quotesBook details")).to_have_count(0)
-            page.screenshot(path=OUT / "chrome-exchange.png")
             page.locator('[data-tab="network"]').click()
             expect(page.locator(".country").first).to_be_visible(timeout=15000)
             page.evaluate("document.fonts.ready")

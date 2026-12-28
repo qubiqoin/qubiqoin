@@ -30,7 +30,7 @@ window.contract = {txid:"a".repeat(64),vout:2,unlock:now+86400,amount:625000000,
 window.pages = [];
 const api = async (url, body) => {
   const vault = ["find_vault","recover_vault"].includes(body.op);
-  if (body.wallet !== "wallet-id" || url !== (vault?"/api/market/locked/submit":"/api/market/funding"))
+  if (body.wallet !== "wallet-id" || url !== (vault?"/api/recovery/vault":"/api/recovery"))
     throw new Error("Unexpected request");
   calls.push({...body});
   switch(body.op) {
@@ -48,7 +48,6 @@ const api = async (url, body) => {
       return answer;
     case "export": return {kit};
     case "restore": tracked=[job]; return {ok:true,txid};
-    case "stop": job.auto_list = false; return {ok:true};
     case "recheck": job.return_depth=null; job.return_sent=false; return {ok:true};
     default: throw new Error("Unexpected operation");
   }
@@ -60,7 +59,7 @@ window.showJob = changes => {
   panel.update(tracked = [job]);
 };
 panel.update([]);
-document.getElementById('market-archive').append(panel.root);
+document.getElementById('view-recovery').append(panel.root);
 window.ready = true;
 """
 
@@ -76,10 +75,9 @@ def install(page, errors):
     styles = re.findall(r'<link rel="stylesheet" href="([^"]+)">', index)
     links = "".join(f'<link rel="stylesheet" href="{name}">' for name in styles)
     html = ('<!doctype html><html data-theme="dark"><head>' + links + '</head><body>' +
-            '<div id="market-archive"></div>' + modal + '<script type="module">' +
+            '<div id="view-recovery"></div>' + modal + '<script type="module">' +
             helpers + FIXTURE + '</script></body></html>')
-    files = {ORIGIN + "/ui/funding.mjs": UI / "funding.mjs",
-             ORIGIN + "/ui/market-model.mjs": ROOT / "integrations/chrome/market.mjs"}
+    files = {ORIGIN + "/ui/funding.mjs": UI / "funding.mjs"}
     for path in styles:
         name = path.split("/", 2)[2]
         folder = ASSETS if path.startswith("/assets/") else UI if (UI / name).exists() else ROOT / "website/shared"
@@ -117,7 +115,7 @@ def check(page):
 
     modal = page.locator("#modalBody")
     title = page.locator("#modalTitle")
-    panel = page.locator("#market-archive")
+    panel = page.locator("#view-recovery")
     find = button("Find my returns")
     advanced = panel.locator("summary")
     files = page.locator("input[type=file]")
@@ -252,10 +250,8 @@ def check(page):
     assert page.evaluate("calls.at(-1).op") == "recheck"
     page.evaluate("showJob({side:'buy',amount:50000,net:49800,unlock:Math.floor(Date.now()/1000)+86400,auto_list:true})")
     expect(panel).to_contain_text("0.00050000 BTC")
-    button("Stop auto-list").click()
-    button("Stop listing").click()
     expect(button("Stop auto-list")).to_have_count(0)
-    assert page.evaluate("calls.at(-1).op") == "stop"
+    assert page.evaluate("calls.at(-1).op") == "recheck"
 
     # An encrypted copy from another computer remains an optional fallback.
     expect(files).to_have_count(0)
@@ -265,7 +261,7 @@ def check(page):
     files.set_input_files({"name":"bad.qbqlock", "mimeType":"text/plain", "buffer":b"wrong"})
     button("Restore return").click()
     expect(page.locator("#toast")).to_contain_text("Invalid return file")
-    assert page.evaluate("calls.at(-1).op") == "stop"
+    assert page.evaluate("calls.at(-1).op") == "recheck"
     files.set_input_files({"name":"test.qbqlock", "mimeType":"text/plain", "buffer":b"abcdef"})
     button("Restore return").click()
     expect(panel).to_contain_text("Return tracking restored")
@@ -303,7 +299,7 @@ def check(page):
     expect(find).to_be_enabled()
     expect(panel).not_to_contain_text("Already tracked")
     assert set(page.evaluate("calls.map(c=>c.op)")) == {"recover_local","find_vault","recover_vault",
-                                                     "stop","recheck","export","restore"}
+                                                     "recheck","export","restore"}
     assert not errors, errors
     print("Desktop local recovery, automatic return monitoring and optional backup tests passed.")
 

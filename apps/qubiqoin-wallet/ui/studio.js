@@ -4,19 +4,8 @@ import {neuralMap, countryList, sizeBars} from "/ui/netmap.js";
 import * as live from "/ui/live.js";
 
 const tab = (id,label,icon,sub) => ({id,label,icon,title:label,sub});
-const testSwap=(...args)=>({...tab(...args),testSwap:true});
 export const studioTabs = {
   payments:paymentTabs,
-  exchange: [
-    {group:"Markets"},
-    tab("echange","Exchanger","dash",""),
-    testSwap("swap","Quick Swap","bolt","Choose a funded offer and review both legs before settlement."),
-    testSwap("publish","Publish an offer","plus","Build a two-chain contract and share the public terms directly."),
-    testSwap("swaps","Your swaps","swap","Track funding, claims and the time left on each chain."),
-    testSwap("trades","Trade history","history","Completed exchanges with a claim on each chain."),
-    testSwap("refunds","Refunds","refund","Cancelled and expired orders keep their original deadlines."),
-    tab("bitcoin","Bitcoin","btc","Receive, check your balance and review payments."),
-  ],
   network:[tab("map","Network map","globe","Country totals from your DNA. No peer addresses.")],
   tools:[
     {group:"Tools"},
@@ -60,7 +49,6 @@ function consoleView(c, view) {
   const recent=(key,desc,rows,group="Payments")=>add(group,key,desc,
     n=>rows().slice(0,Number(n)||10),"[1–50]",limit,"5");
   const net=(key,desc,...fields)=>add("Network",key,desc,()=>pick(chain(),...fields));
-  const market=()=>state().app.devnet?api("/api/echange"):api("/api/market/feed",{wallet:state().active});
   const describe=m=>[m.key,m.syntax].filter(Boolean).join(" ")+"  —  "+m.desc+(m.example?"\nExample   "+m.key+" "+m.example:"");
   add("Session","help","Explain one command or list the catalog",arg=>arg?describe(methods.get(arg)):
     [...methods.values()].map(m=>m.key.padEnd(22)+m.desc).join("\n"),"[command]",/^[a-z]*$/,"getblockchaininfo");
@@ -112,10 +100,8 @@ function consoleView(c, view) {
   add("Mining","getminingrewards","Mined, immature and spendable rewards",()=>pick(wallet().mining,"mined_total","immature_total","spendable","payouts"));
   add("Mining","getminingrules","Reward maturity and share window",()=>pick(wallet().mining,"maturity","payout_interval","share_window"));
   recent("listimmature","Rewards and their maturity heights",()=>wallet().mining.immature,"Mining");
-  add("Exchanger","getmarketinfo","Mainnet archive or local test book",market);
   if(!paired){
-    add("Exchanger","verifyrequest","Verify signatures for a Mainnet request",id=>api("/api/market/verify",{wallet:state().active,id}),"<request ID>",id,"0".repeat(64));
-    add("Exchanger","getbtcinfo","Shares your Bitcoin address and IP with Blockstream on Mainnet. Uses local Core on Regtest.",()=>state().app.devnet?api("/api/bitcoin/status",{}):api("/api/bitcoin/account-status",{wallet:state().active}));
+    add("Wallet","getbtcinfo","Shares your Bitcoin address and IP with Blockstream on Mainnet. Uses local Core on Regtest.",()=>state().app.devnet?api("/api/bitcoin/status",{}):api("/api/bitcoin/account-status",{wallet:state().active}));
   }
   add("Session","clear","Erase this session’s output and history",()=>reset());
   // A session owns its history, pending reads and output. No command is
@@ -123,7 +109,7 @@ function consoleView(c, view) {
   let history=[],pointer=0,draft="",generation=0,last="",busy=false,recall=false;
   let owner=state().active,unlocked=state().unlocked;
   const groups=[...new Set([...methods.values()].map(m=>m.group))];
-  const symbols={Session:"term",Network:"globe",Wallet:"wallet",Payments:"coins","Q-ID":"qid",Mining:"mining",Exchanger:"swap"};
+  const symbols={Session:"term",Network:"globe",Wallet:"wallet",Payments:"coins","Q-ID":"qid",Mining:"mining"};
   const search=h("input",{type:"search",placeholder:"Search commands",autocomplete:"off",spellcheck:"false",maxlength:64,
     "aria-label":"Find a command","aria-keyshortcuts":"Control+/"});
   const categories=h("select",{"aria-label":"Command category"},
@@ -365,7 +351,6 @@ function developerCenter(c,view) {
     ["history","Trace a payment","listtransactions 5","Inspect the five most recent wallet entries. For a single record, use gettransaction followed by its 64-character transaction ID."],
     ["qid","Check a Q-ID","help resolve","Review the lookup command, then use resolve with the intended name. Check its target before paying. The node may see the name."],
     ["mining","Inspect mining","getmininginfo","Check the wallet’s miner status without starting work or changing the selected device."],
-    ["swap","Inspect Exchanger","getmarketinfo","Mainnet shows archived requests. Devnet reads the local test book."],
     ["send","Identify spendable change","getchangeinfo","Compare eligible change with all unconfirmed outputs. Incoming payments from other wallets need confirmation before you can spend them."],
     ["list","Review pending payments","listpending 5","Inspect up to five entries waiting for confirmation. Check the original transaction ID in History before retrying a payment."],
     ["coins","Convert QBQ to qubits","toqubits 1.25","Convert a decimal amount to the integer used by the REST API. This example returns 125,000,000 qubits."],
@@ -381,7 +366,6 @@ function developerCenter(c,view) {
   const guides=[
     ["book","Wallet handbook","Review backups, fee selection and coin control before testing. For experiments, create a dedicated Devnet wallet.","Documentation","docs","Settings","settings"],
     ["coins","Amount handling","REST amounts are integer qubits. JSON-RPC amounts are decimals in QBQ. Parse exactly and avoid binary floating point for payments.","API guides","developers","Q-Pay","qpay"],
-    ["swap","Exchanger safety","Mainnet only accepts cancellations of earlier requests. These records never held funds. Private test contracts have separate claim and refund deadlines.","Documentation","docs","Exchanger","echange"],
     ["security","Report a security issue","Use the private reporting instructions. Include the affected version and minimal steps with disposable test data.","Security policy","security","Security center","security"],
     ["code","Source and releases","Compare the installed version with the release tag. Review source, tests and verification instructions before running a build.","Source code","source","About","about"],
     ["box","Browser integration","Pair Chrome only on a trusted device. The read-only session can expose balances, labels and transaction history.","Chrome guide","chrome","Chrome","chrome"],
@@ -463,24 +447,39 @@ export function buildStudio(c){
   const card=(label,ic,...kids)=>h("section",{class:"card"},h("h3",null,icon(ic),label),kids);
   const link=(label,key)=>button(label,{icon:"external",on:()=>openLink(key)});
   const text=s=>h("p",{class:"muted",text:s});
-  const map=neuralMap({big:true}), countries=h("ol",{class:"nm-list"}), summary=h("h2"), credit=h("p",{class:"faint"});
-  const mapView=view("map",h("div",{class:"grid-side"},card("DNA activity","globe",summary,h("div",{class:"nmap-box map-box"},map.root),credit),card("By country","map",countries)));
-  let watching=false;
+  const map=neuralMap({big:true}), countries=h("ol",{class:"nm-list"}), credit=h("p",{class:"faint"});
+  const metrics=["Observed nodes","Countries","Mapped peers"].map(name=>h("div",null,h("span",{text:name}),h("b",{text:"—"})));
+  const summary=h("div",{class:"nm-metrics"},metrics);
+  const legend=h("div",{class:"nm-key"},h("span",null,"Country total"),h("span",null,"Direct peer"),h("span",null,"Peer link"));
+  const mapView=view("map",h("div",{class:"grid-side"},
+    card("DNA activity","globe",summary,h("div",{class:"nmap-box map-box"},map.root),legend,credit),
+    card("Nodes by country","map",countries)));
+  let watching=false, countryKey="";
   c.onState(s=>{
     const active=s.unlocked&&!mapView.root.hidden;
     if(watching!==active){watching=active;live.want("studio",active?7000:0);}
   });
   live.onData(d=>{
     const n=d?.netmap;
-    if(!n){summary.textContent="Waiting for network data"; countries.replaceChildren();credit.textContent="";return;}
-    summary.textContent=(n.nodes_total??n.nodes?.length??0)+" nodes · "+(n.countries?.length||0)+" countries";
-    map.update(n);credit.textContent=n.geography_attribution||"Counts reflect this observer only.";
-    const items=countryList(h,n);
-    countries.replaceChildren(...(items.length?items:[text("No country data from this observer yet.")]));sizeBars(countries);
+    const known=n?.geography==="country";
+    const peers=known&&n.peers_reported?(n.peer_countries||[]).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).reduce((sum,p)=>sum+p.nodes,0):null;
+    const values=[n?.nodes_total??n?.nodes?.length,known?n.countries?.length:null,peers];
+    metrics.forEach((el,i)=>{el.lastChild.textContent=values[i]?.toLocaleString("en-US")??"—";});
+    legend.hidden=!known;
+    for(const el of Array.from(legend.children).slice(1)) el.hidden=!peers;
+    map.update(n);
+    credit.textContent=n?["This observer only. Locations are country centres.",n.geography_attribution].filter(Boolean).join(" "):"Waiting for network data";
+    const currentKey=JSON.stringify([n?.geography,n?.countries,n?.peers_reported,n?.peer_countries]);
+    if(currentKey===countryKey)return;
+    countryKey=currentKey;
+    const focused=countries.contains(document.activeElement)?document.activeElement.textContent:null;
+    const items=countryList(h,n,null,map);
+    countries.replaceChildren(...(items.length?items:[h("li",{class:"muted",text:"No country data from this observer yet."})]));sizeBars(countries);
+    if(focused)Array.from(countries.querySelectorAll("button")).find(el=>el.textContent===focused)?.focus({preventScroll:true});
   });
   live.onEvent(e=>{if(watching)map.pulse(e);});
   const developers=developerCenter(c,view);
-  const chrome=view("chrome",card("Chrome wallet","box",text("The extension can create a separate QBQ wallet and sign payments locally. For a read-only desktop connection, paste the code below into Link. The paired tab can see balances, labels, addresses, history, swaps and network details for 15 minutes. Pairing never grants signing access."),link("Installation guide","chrome"),
+  const chrome=view("chrome",card("Chrome wallet","box",text("The extension can create a separate QBQ wallet and sign payments locally. For a read-only desktop connection, paste the code below into Link. The paired tab can see balances, labels, addresses, history and network details for 15 minutes. Pairing never grants signing access."),link("Installation guide","chrome"),
     c.paired?notice("ok","Read-only session","Lock the desktop wallet or switch wallet to end this session."):
     h("div",{class:"cluster"},button("Create pairing code",{kind:"btn-primary",on:async()=>{
       const result=await api("/api/chrome/issue",{});

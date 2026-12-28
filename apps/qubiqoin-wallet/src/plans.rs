@@ -38,8 +38,9 @@ pub(crate) mod collateral;
 const BACKUP: &str = "Back up the full descriptor outside this wallet before continuing.";
 const EXCHANGE_LABEL: &str = "Exchanger deposit";
 const OWNER_RETURN: &str = "return_to_owner";
-const TRACKED: &str = "Automatic return tracked. Check Locks and returns in Exchanger.";
-const TRACKING_UNKNOWN: &str = "Check automatic return status in Exchanger before continuing.";
+const TRACKED: &str = "Automatic return tracked. Check Deposit recovery.";
+const TRACKING_UNKNOWN: &str =
+    "Check automatic return status in Deposit recovery before continuing.";
 
 // Contract keys come from the receive chain. Keep them out of the default
 // receive field, including before the other participants send their IDs.
@@ -365,7 +366,7 @@ impl Contract {
             "owner_return_at":owner_return_at, "exchange_deposit":exchange_deposit,
             "address":address_of(w.network(),&self.commitment), "descriptor":self.descriptor.encode(w.network()),
             "backup":record.is_some_and(|r| r.backup_confirmed),
-            "funding_blocked":if exchange_deposit {Some("This Exchanger deposit is for recovery only.".to_string())} else {self.check_funding(w).err().map(|e| e.to_string())},
+            "funding_blocked":if exchange_deposit {Some("This timed deposit is for recovery only.".to_string())} else {self.check_funding(w).err().map(|e| e.to_string())},
             "renewable":matches!(self.descriptor, Descriptor::Inherit { owner, delay: Delay::Older(_), .. } if owner == self.own),
             "outputs":outputs,
         }))
@@ -965,7 +966,7 @@ fn process(
             let c = Contract::parse(&session.wallet, &descriptor)?;
             ensure!(
                 !c.exchange_deposit(&session.wallet),
-                "This Exchanger deposit is for recovery only."
+                "This timed deposit is for recovery only."
             );
             let plan = fund(&mut session.wallet, &c, value, rates.next)?;
             review(

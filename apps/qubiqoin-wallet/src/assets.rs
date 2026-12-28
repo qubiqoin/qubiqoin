@@ -101,48 +101,9 @@ const FILES: &[(&str, &[u8])] = &[
     ui!("plans.css"),
     ui!("payments.js"),
     ui!("payments.css"),
-    ui!("price.mjs"),
+    ui!("accounts.js"),
     ui!("bitcoin.mjs"),
-    ui!("market.mjs"),
     ui!("funding.mjs"),
-    ui!("market-math.mjs"),
-    (
-        "ui/exchange-terminal.css",
-        include_bytes!("../../../website/shared/exchange-terminal.css").as_slice(),
-    ),
-    (
-        "ui/exchange-terminal.js",
-        include_bytes!("../../../website/shared/exchange-terminal.js").as_slice(),
-    ),
-    (
-        "ui/quote-chart.css",
-        include_bytes!("../../../website/shared/quote-chart.css").as_slice(),
-    ),
-    (
-        "ui/quote-chart.js",
-        include_bytes!("../../../website/shared/quote-chart.js").as_slice(),
-    ),
-    (
-        "ui/quote-ticket.css",
-        include_bytes!("../../../website/shared/quote-ticket.css").as_slice(),
-    ),
-    (
-        "ui/quote-ticket.js",
-        include_bytes!("../../../website/shared/quote-ticket.js").as_slice(),
-    ),
-    (
-        "ui/order-tools.js",
-        include_bytes!("../../../website/shared/order-tools.js").as_slice(),
-    ),
-    (
-        "ui/exchange-chart.js",
-        include_bytes!("../../../website/shared/exchange-chart.js").as_slice(),
-    ),
-    (
-        "ui/market-model.mjs",
-        include_bytes!("../../../integrations/chrome/market.mjs").as_slice(),
-    ),
-    ui!("echange.js"),
     ui!("audio.js"),
     (
         "assets/flags.woff2",
@@ -409,17 +370,9 @@ mod tests {
             "ui/payments.js",
             "ui/payments.css",
             "ui/audio.js",
-            "ui/echange.js",
-            "ui/exchange-terminal.js",
-            "ui/quote-chart.js",
-            "ui/quote-ticket.js",
-            "ui/exchange-chart.js",
+            "ui/accounts.js",
             "ui/bitcoin.mjs",
-            "ui/market.mjs",
             "ui/funding.mjs",
-            "ui/market-math.mjs",
-            "ui/market-model.mjs",
-            "ui/price.mjs",
             "assets/qid-card.js",
             "ui/index.html",
             "ui/app.css",
@@ -443,13 +396,8 @@ mod tests {
             for (i, _) in t.match_indices("http") {
                 let rest = &t[i..(i + 60).min(t.len())];
                 if rest.starts_with("http://") || rest.starts_with("https://") {
-                    // Allow the SVG namespace and the exact public link
-                    // formatter. Both are strings, never remote resources.
-                    let clipboard = file == "ui/market-model.mjs"
-                        && t[..i].ends_with("export const link = id => \"")
-                        && rest.starts_with("https://qubiqoin.com/exchange/#\" + id;");
                     assert!(
-                        clipboard || rest.starts_with("http://www.w3.org/"),
+                        rest.starts_with("http://www.w3.org/"),
                         "{file} mentions {rest:?}"
                     );
                 }
@@ -488,17 +436,8 @@ mod tests {
     }
 
     #[test]
-    fn market_modules_have_no_independent_network_access() {
-        for file in [
-            "ui/market.mjs",
-            "ui/funding.mjs",
-            "ui/market-math.mjs",
-            "ui/market-model.mjs",
-            "ui/exchange-terminal.js",
-            "ui/quote-chart.js",
-            "ui/quote-ticket.js",
-            "ui/exchange-chart.js",
-        ] {
+    fn recovery_modules_have_no_independent_network_access() {
+        for file in ["ui/accounts.js", "ui/funding.mjs"] {
             for forbidden in [
                 "fetch(",
                 "XMLHttpRequest",
@@ -526,14 +465,7 @@ mod tests {
             "ui/app.js",
             "ui/views.js",
             "ui/wallets.js",
-            "ui/market.mjs",
             "ui/funding.mjs",
-            "ui/exchange-terminal.js",
-            "ui/quote-chart.js",
-            "ui/quote-ticket.js",
-            "ui/exchange-chart.js",
-            "ui/market-math.mjs",
-            "ui/market-model.mjs",
             "ui/qr.js",
             "ui/coin.js",
             "ui/charts.js",
@@ -603,31 +535,20 @@ mod tests {
     }
 
     #[test]
-    fn preview_does_not_promote_unverified_quotes() {
-        let html = text("ui/index.html").to_lowercase();
-        let js = text("ui/views.js").to_lowercase() + &text("ui/app.js").to_lowercase();
-        for phrase in ["coming soon", "data-tab=\"swap\"", "data-tab=\"market\""] {
-            assert!(!html.contains(phrase) && !js.contains(phrase), "{phrase}");
-        }
-        // The preview does not present a synthetic fiat quote.
-        for sign in ["usd", "eur", "$ "] {
-            assert!(!js.contains(&format!("\"{sign}")), "{sign}");
-        }
-        // The initial label and Mainnet view show accounts, never a quote.
-        // Only the private test book can calculate a reference price.
-        let book = text("ui/echange.js");
-        let archive = text("ui/market.mjs");
-        assert!(js.contains("qbq and bitcoin accounts"));
-        assert!(book.contains("QBQ and Bitcoin accounts"));
-        assert!(book.contains("No verified price") && book.contains("referencePrice("));
-        assert!(archive.contains("Cancellations only"));
-        for unsupported in [
-            "referencePrice(",
-            "Quick Swap",
-            "Publish request",
-            "Buy QBQ",
+    fn only_standalone_accounts_and_deposit_recovery_are_embedded() {
+        let accounts = text("ui/accounts.js");
+        assert!(accounts.contains("/api/recovery"));
+        assert!(accounts.contains("/api/bitcoin/"));
+        for file in [
+            "ui/app.js",
+            "ui/views.js",
+            "ui/accounts.js",
+            "ui/studio.js",
+            "ui/funding.mjs",
         ] {
-            assert!(!archive.contains(unsupported), "{unsupported}");
+            for retired in ["/api/echange", "/api/market", "Exchanger", "Quick Swap"] {
+                assert!(!text(file).contains(retired), "{file} contains {retired}");
+            }
         }
     }
 

@@ -75,11 +75,8 @@ Step 'payload and portable archive' {
         Copy-Item -LiteralPath (Join-Path $Src $notice) -Destination $notices
     }
     Copy-Item -LiteralPath (Join-Path $Src 'docs\wallet-guide.md') -Destination (Join-Path $Payload 'WALLET-GUIDE.md')
-    foreach ($guide in 'light-wallet.md','payment-tools.md','payments-contracts.md','swap-v2.md') {
+    foreach ($guide in 'light-wallet.md','payment-tools.md','payments-contracts.md','deposit-recovery.md') {
         Copy-Item -LiteralPath (Join-Path $Src "docs\$guide") -Destination $Payload
-    }
-    foreach ($guide in 'echange-price.md','echange-protocol.md') {
-        Copy-Item -LiteralPath (Join-Path $Src "docs\spec\$guide") -Destination $Payload
     }
     $zip = Join-Path $Dist "QUBIQOIN-$Version-windows-x64-portable.zip"
     if (Test-Path $zip) { Remove-Item -Force $zip }

@@ -58,11 +58,11 @@ def run():
             page.locator(".ov-network summary").click()
             expect(page.locator("#ovNet")).to_be_visible()
             page.locator(".ov-network summary").click()
-            menu = page.locator('[data-section="Markets"] .rail-group')
+            menu = page.locator('[data-section="Wallet"] .rail-group')
             menu.click()
-            expect(page.locator('[data-tab="echange"]')).to_be_hidden()
+            expect(page.locator('[data-tab="bitcoin"]')).to_be_hidden()
             menu.click()
-            expect(page.locator('[data-tab="echange"]')).to_be_visible()
+            expect(page.locator('[data-tab="bitcoin"]')).to_be_visible()
             for label, anchor in [
                 ("My addresses", "recvList"), ("Recovery backup", "revealBtn"),
                 ("Automatic lock", "lockSel"), ("Theme & sounds", "soundSwitch"), ("Updates", "autoUpdNote"),
@@ -78,7 +78,7 @@ def run():
             result = opened.value.json()
             assert result["url"] == "https://qubiqoin.com/news/" and not result["opened"]
             expect(page.locator("#view-settings")).to_be_visible()
-            for name in ["echange","swap","publish","refunds","swaps","trades","bitcoin","map","developers","chrome","console"]:
+            for name in ["bitcoin","map","developers","chrome","console"]:
                 tab(name)
                 assert page.locator("#page").evaluate("x=>x.scrollWidth<=x.clientWidth+1"), name
             for cmd in ["getblockcount","getbalance","getblockchaininfo"]:
@@ -134,7 +134,7 @@ def run():
                 shot("card")
                 page.locator("#modalClose").click()
             page.set_viewport_size({"width":430,"height":860})
-            for name in ["overview","echange","publish","console","bitcoin","map","developers","swaps","refunds"]:
+            for name in ["overview","console","bitcoin","map","developers"]:
                 tab(name)
                 if not page.locator("#page").evaluate("x=>x.scrollWidth<=x.clientWidth+1"):
                     errors.append("narrow overflow in "+name)

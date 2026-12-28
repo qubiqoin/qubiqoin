@@ -11,7 +11,7 @@
 import { estimate } from "/assets/calc.js";
 import { buildStudio, showCard } from "/ui/studio.js";
 import { paymentRequest, paymentHistory } from "/ui/payments.js";
-import { buildEchange } from "/ui/echange.js";
+import { buildAccounts } from "/ui/accounts.js";
 import { buildPlans } from "/ui/plans.js";
 import { neuralMap, linesCaption, countryList, sizeBars, countryName } from "/ui/netmap.js";
 import * as live from "/ui/live.js";
@@ -253,7 +253,7 @@ export function buildViews(c) {
         h("p", { class: "figure lg" }, h("span", { id: "ovAvail", text: "0.00" }), h("span", { class: "unit", text: "QBQ" })),
         h("p", { class: "faint", id: "ovConfirming", hidden: true }),
         h("div", { class: "pending-incoming", hidden: true, id: "ovPending", role: "status" }),
-        h("div", { class: "hero-sub" }, h("button", {type:"button", class:"linkbtn", id:"ovPrice", text:"QBQ and Bitcoin accounts", on:{click:()=>go("echange")}})),
+        h("div", { class: "hero-sub" }, h("button", {type:"button", class:"linkbtn", id:"ovPrice", text:"Open Bitcoin wallet", on:{click:()=>go("bitcoin")}})),
         h("div", { class: "hero-acts" }, c.paired ? null : button("Send", { kind: "btn-primary", icon: "send", on: () => go("send") }), button("Receive", { icon: "receive", on: () => go("receive") }), button("Invoices", { icon: "qpay", on: () => go("qpay") }))),
       c.emblem("lg"))),
     h("div", { class: "card ov-activity" },
@@ -1222,7 +1222,7 @@ export function buildViews(c) {
       row("Peers added by hand", String(st.manual_peers.length), true)),
       h("div", { class: "cluster" }, button("Open the DNA tab to change these", { on: () => go("dna") }))]);
     put(setNet, [s.app.network, s.app.data_dir], () => [h("div", { class: "rows" }, row("Network", s.app.devnet ? "Devnet (private test chain on this computer)" : s.app.network_name, true), row("Data directory", s.app.data_dir, true)),
-      h("p", { class: "muted", text: s.app.devnet ? "Devnet coins have no value. Use the signed stable wallet for real funds. Test swap tickets require Devnet and Bitcoin regtest." : "Devnet is a private test chain for trying the wallet. Its coins have no value." }),
+      h("p", { class: "muted", text: s.app.devnet ? "Devnet coins have no value. Use the signed stable wallet for real funds." : "Devnet is a private test chain for trying the wallet. Its coins have no value." }),
       h("div", { class: "cluster" }, s.app.devnet ? button("Switch to Mainnet", { on: () => c.switchNetwork("mainnet") }) : button("Switch to Devnet", { on: () => c.switchNetwork("devnet") }))]);
   };
 
@@ -1407,7 +1407,7 @@ export function buildViews(c) {
     reset();
     return split;
   }
-  const all = { split:splitView(), overview: ov, send, receive, history, qid, mining, dna, settings, security, about, ...buildStudio({ ...c, onIncoming }), ...buildEchange(c, openReview), ...buildPlans(c, openReview) };
+  const all = { split:splitView(), overview: ov, send, receive, history, qid, mining, dna, settings, security, about, ...buildStudio({ ...c, onIncoming }), ...buildAccounts(c), ...buildPlans(c, openReview) };
   for (const v of Object.values(all)) if (!v.update) v.update = () => {};
   return all;
 }

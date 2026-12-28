@@ -40,15 +40,8 @@ impl Session {
                         | "/api/dashboard"
                         | "/api/send/options"
                         | "/api/mining/devices"
-                        | "/api/echange"
                 ),
-                Method::POST => matches!(
-                    path,
-                    "/api/send/check"
-                        | "/api/bitcoin/status"
-                        | "/api/echange/preview"
-                        | "/api/market/feed"
-                ),
+                Method::POST => matches!(path, "/api/send/check" | "/api/bitcoin/status"),
                 _ => false,
             }
     }

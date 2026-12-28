@@ -147,39 +147,19 @@ def check(screenshots=None, balance=False):
                     page.route("**/api/bitcoin/account-poll", report)
                     page.route("**/api/bitcoin/account-status", report)
                     page.route("**/api/bitcoin/status", core_report)
-                    # Keep the private test account and its archived activity off the public relay.
-                    page.route("**/api/market/locked*", lambda route: route.fulfill(json=dict(
-                        version=2, network="mainnet", pair="QBQ/BTC", mode="locked_quotes",
-                        settlement=False, time=int(time.time()), btc_ready=True, qbq_ready=True,
-                        quotes=[], deposits=[], owned=[])))
-                    page.route("**/api/market/feed", lambda route: route.fulfill(json=dict(
-                        version=1, network="mainnet", pair="QBQ/BTC", mode="cancel_only",
-                        settlement=False, price=None, time=int(time.time()), orders=[], trades=[],
-                        requests=[], history=[], legacy_requests=[], activity=[])))
                     page.on("pageerror", lambda error: errors.append(error))
                     page.goto(wallet.page_url)
-                    page.locator('[data-tab="echange"]').click(timeout=30000)
-                    for tab in ("quickswap", "swap", "publish", "swaps", "trades", "refunds"):
+                    page.locator('[data-tab="bitcoin"]').click(timeout=30000)
+                    for tab in ("echange", "quickswap", "swap", "publish", "swaps", "trades", "refunds"):
                         expect(page.locator(f'[data-tab="{tab}"]')).to_have_count(0)
-                    exchange = page.locator("#view-echange")
-                    expect(exchange.locator("#market-archive")).to_contain_text("Request archive")
-                    expect(exchange).to_contain_text("Cancellations only")
-                    expect(exchange).to_contain_text("No requests for this wallet", timeout=25000)
-                    expect(exchange.locator(".archive-layout")).not_to_contain_text("Quick Swap")
-                    expect(exchange.locator(".xt-ticket")).to_contain_text("Find quotes")
-                    expect(exchange.locator(".xt-ticket")).not_to_contain_text("Review lock")
-                    expect(exchange.locator(".xt-chart")).to_be_visible()
-                    expect(exchange.get_by_text("49-day QBQ lock")).to_be_hidden()
-                    expect(exchange).to_contain_text("Balance not checked")
-                    capture("btc-exchange.png")
-                    exchange.get_by_role("button", name="Add Bitcoin").click()
+                    box = page.locator("#view-bitcoin")
+                    box.get_by_role("button", name="Add Bitcoin").click()
                     modal = page.locator("#modalBody")
                     expect(modal).to_contain_text(address)
                     expect(modal.locator(".btc-qr svg")).to_be_visible()
                     expect(modal.get_by_role("button", name="Enable live balance")).to_be_visible()
                     page.locator("#modalActs").get_by_role("button", name="Close").click()
                     assert not checks
-                    exchange.get_by_role("button", name="Send Bitcoin").click()
                     box = page.locator("#view-bitcoin")
                     expect(box).to_contain_text("Built-in account")
                     expect(box).not_to_contain_text("COOKIE")
@@ -210,22 +190,21 @@ def check(screenshots=None, balance=False):
                     assert wallet.state()["wallet"]["bitcoin_live"] is True
                     assert active["wallet"] in json.loads((directory / "settings.json").read_text())["bitcoin_live"]
                     page.clock.fast_forward(16000)
-                    expect(modal.locator(".btc-totals .market-metric").first).to_contain_text("0.00123456 BTC")
-                    expect(modal.locator(".btc-totals .market-metric").last).to_contain_text("0.00000000 BTC")
+                    expect(modal.locator(".btc-totals .account-metric").first).to_contain_text("0.00123456 BTC")
+                    expect(modal.locator(".btc-totals .account-metric").last).to_contain_text("0.00000000 BTC")
                     page.locator("#modalActs").get_by_role("button", name="Close").click()
                     expect(box.get_by_placeholder("Bitcoin address")).to_have_value("draft destination")
                     expect(box.get_by_placeholder("0.00000000")).to_have_value("0.025")
-                    page.locator('[data-tab="echange"]').click()
-                    expect(exchange.locator(".btc-summary .btc-totals .market-metric").first).to_contain_text("0.00123456 BTC")
-                    expect(exchange.get_by_role("button", name="Stop live balance")).to_be_visible()
+                    expect(box.locator(".btc-summary .btc-totals .account-metric").first).to_contain_text("0.00123456 BTC")
+                    expect(box.get_by_role("button", name="Stop live balance")).to_be_visible()
                     page.clock.fast_forward(16000)
-                    expect(exchange).to_contain_text("Last known balance")
-                    expect(exchange).to_contain_text("Provider unavailable")
-                    expect(exchange).to_contain_text("Retrying in")
+                    expect(box).to_contain_text("Last known balance")
+                    expect(box).to_contain_text("Provider unavailable")
+                    expect(box).to_contain_text("Retrying in")
                     assert len(checks) == 3
                     page.clock.fast_forward(32000)
-                    expect(exchange).to_contain_text("Checked ")
-                    expect(exchange).not_to_contain_text("Provider unavailable")
+                    expect(box).to_contain_text("Checked ")
+                    expect(box).not_to_contain_text("Provider unavailable")
                     assert len(checks) == 4
                     page.locator('[data-tab="history"]').click()
                     page.clock.fast_forward(35000)
@@ -255,10 +234,6 @@ def check(screenshots=None, balance=False):
                     expect(box).to_contain_text("Prepare PSBT")
                     expect(box).to_contain_text("0.02000000 BTC")
                     assert core_checks
-                    page.locator('[data-tab="echange"]').click()
-                    expect(exchange).to_contain_text("Bitcoin Core · Separate account")
-                    expect(exchange).to_contain_text("The built-in Bitcoin wallet has a separate balance.")
-                    expect(exchange.locator(".qx-post")).to_have_count(0)
                     page.locator('[data-tab="bitcoin"]').click()
                     box.get_by_role("button", name="Use built-in Bitcoin").click()
                     expect(box).to_contain_text("Review payment")

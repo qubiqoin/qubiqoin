@@ -66,7 +66,7 @@ On Windows, **Pending incoming** appears only for live matches and clears automa
 
 Open **Payments** on Windows or **Pay** on Android. Create an expiring request with **Q-Pay**, check the amount received with **Q-Verify** or inspect several recipients in one **Q-Split** review. The ledger shows all recipients together. **Q-Alert** reports activity while the wallet is running. A pending notification can disappear. Check confirmations in History.
 
-The [desktop payment guide](payment-tools.md) explains partial payments, expiry and alerts. [Q-Vault, Q-Inheritance and Q-Escrow](payments-contracts.md) require a synchronized local Full DNA and separate descriptor backups. Mainnet signing also requires a connected peer and a recent verified tip. Practice recovery with test coins before funding. These contracts are separate from the test-only Bitcoin swap protocol.
+The [desktop payment guide](payment-tools.md) explains partial payments, expiry and alerts. [Q-Vault, Q-Inheritance and Q-Escrow](payments-contracts.md) require a synchronized local Full DNA and separate descriptor backups. Mainnet signing also requires a connected peer and a recent verified tip. Practice recovery with test coins before funding.
 
 ## Bitcoin on mainnet
 
@@ -76,7 +76,7 @@ Choose **Bitcoin → Add Bitcoin** in a backed-up, unlocked desktop wallet. Comp
 
 The QR contains a Bitcoin payment URI for the displayed address. Check the decoded address on the sending device. Only use your own wallet’s QR. An address in a screenshot belongs to someone else.
 
-**Enable live balance** saves your permission for the selected built-in account. Exchanger, Bitcoin and the deposit display refresh about every 15 seconds while visible and unlocked. **Stop live balance** turns off automatic checks. After an error the wallet slows its retries and marks older data as **Last known**. A pending amount can disappear. Check the transaction and its confirmations before treating a payment as final.
+**Enable live balance** saves your permission for the selected built-in account. Bitcoin and the deposit display refresh about every 15 seconds while visible and unlocked. **Stop live balance** turns off automatic checks. After an error the wallet slows its retries and marks older data as **Last known**. A pending amount can disappear. Check the transaction and its confirmations before treating a payment as final.
 
 **Refresh balance** asks Blockstream for the unspent outputs and confirmation status. This provider sees your address and IP, can be unavailable and may return incomplete data. Reusing an address links payments. The wallet verifies the amount and script of each selected previous transaction locally. It relies on the provider for chain status.
 
@@ -90,35 +90,17 @@ The top bar shows the active wallet’s spendable QBQ and the network hash rate.
 
 In **Console**, type part of a command or select a category. Inspect the command and its result before trying the next one. A command that queries an external Bitcoin provider can disclose your address to that provider.
 
-## Public Exchanger on Mainnet
+## Deposit recovery
 
-**Mainnet Exchanger is a cancellation archive.** New publications, matching, maker check-ins and Quick Swap are closed. Earlier requests held no money. Your QBQ and Bitcoin accounts still support independent transfers. Never pay anyone to settle, unlock or refund a request.
+The original Windows wallet can recover a previous deposit without a public listing. A listing deadline never shortens an on-chain time lock. No one needs a separate payment to unlock a deposit.
 
-1. Open the wallet that signed the original request or match. Confirm your backup under **Security**. In **Exchanger → Request archive**, choose **Mine** and search for the full request ID. **All** includes other participants’ public records.
-2. Open **Details → Check signatures**. Compare both amounts, the participant IDs and the original expiry. A valid signature confirms the message only.
-3. Choose **Cancel request** before expiry. Enter your wallet password and select **Sign cancellation**. The maker may cancel an open record. Either participant may cancel a previously matched record. Cancellation publishes a signature and costs no network fee.
-4. Refresh and check the same ID for **Cancelled**. If the connection drops, check the record before retrying. Each lot has a separate ID. A missing response leaves the status unknown.
+1. Select and unlock the original wallet. Open **Deposit recovery**. If a return is already tracked, verify the deposit ID and return ID. Keep an independent encrypted copy using **Save another copy**.
+2. If a return is missing, choose **Find my returns**. The wallet checks local encrypted backups for BTC and QBQ. With synchronized Full DNA, it also checks public QBQ output references against the keys in the selected wallet. The service retains each reference until 24 hours after its lock opens. The wallet never sends it the keys or the result of the comparison.
+3. If a matching QBQ contract appears, compare the output, amount and time. Choose **Open Vault** or **Restore to Vault**. Restoration saves the contract without signing a payment. Keep a separate copy of your descriptor.
+4. A tracked automatic return requires the wallet to be online, selected and unlocked. After maturity, check for a confirmed or pending return before using **Review return** in Vault for an untracked QBQ contract. Check the destination and fee before authorizing. Network time, confirmation delays and fee changes can affect completion.
+5. **Advanced · Import a backup** accepts a previously saved encrypted `.qbqlock`. A missing Bitcoin return may need the original encrypted file or the original recovery software. The QBQ Vault cannot spend BTC.
 
-The [website](https://qubiqoin.com/exchange/) is read-only. It can help you find an ID. Opening the archive reveals your IP to the network service. Anyone can save the public records. The relay lists them until 24 hours after the original expiry. Local backups and copies elsewhere may last longer. See the [archive guide](public-market.md) for Chrome, recovery and privacy.
-
-## Windows Exchanger on test networks
-
-Follow the [step-by-step contract lab](spec/echange-protocol.md). It sets up a separate local Bitcoin Core regtest wallet and includes the exact PowerShell commands. The example uses a private QBQ chain and Bitcoin regtest. Bitcoin Core owns the BTC keys. Back up both wallets, the public terms, descriptor, funding output references and spending transaction IDs. Keep secrets and authentication cookies private.
-
-- **Bitcoin on devnet** shows the local Core wallet, creates a receiving address and prepares an unsigned withdrawal PSBT. Check every recipient, change output and fee independently in Bitcoin Core before signing.
-- **Publish an offer** builds public terms for an agreed pair of participants. Inspect the terms, import the descriptor, fund the two contracts, and verify both deposits. The local order book requires six confirmations on each chain. Share the public ticket privately with your partner. It may reveal the relationship between your addresses.
-- **Quick Swap** lets you select one whole funded offer. Selecting it records a local decision. Both participants still need to coordinate, monitor their own nodes and approve the required transactions. The wallet has no public order relay, escrow service or automatic claim service.
-- **Your swaps** tracks the two spends. Use **Verify spends** with confirmed spending transaction IDs. **Trade history** includes only swaps with two verified claims. A single ask or bid cannot create a reference price. See the [price rules and limitations](spec/echange-price.md).
-- **Refunds** lists cancelled and expired tickets. Cancelling a listing leaves on-chain deadlines unchanged. Refunds require a valid spend and a fee. Import a lost ticket with **Recover ticket**. Use the separate unfilled QBQ path only if BTC was never received.
-
-| Time measured from the agreed opening | Action |
-|---|---|
-| Before 18 hours | Seller may claim BTC following verification. The claim exposes the secret. |
-| After 24 hours | Buyer can refund unclaimed BTC when Bitcoin permits it. |
-| Day 49 | Buyer should claim QBQ as soon as its chain clock permits. Allow confirmation time. |
-| Day 50 | Seller refund becomes valid. After this point the competing spends can race. |
-
-**A buyer who misses day 49 can lose the payment.** On day 50 a seller who already collected BTC can recover QBQ if the buyer's claim has yet to confirm. An unconfirmed Bitcoin claim can also leak the secret and later disappear, allowing the buyer to claim QBQ and refund BTC. Neither chain enforces settlement on the other. See the [timing experiment](swap-v2.md).
+A missing result does not prove a deposit is lost. Check the original device and the correct wallet. Never enter recovery words on a website.
 
 ## Chrome wallet and community website
 
@@ -150,7 +132,6 @@ Use Tab to complete a command, arrows for history and `clear` to clear the sessi
 | `getwalletinfo`, `getbalance`, `getaddress` | Balances and receiving address |
 | `listtransactions 5`, `gettransaction <id>` | Recent activity or one transaction |
 | `listnames`, `resolve aurora.q`, `validateaddress <address>` | Names, resolution and address checks |
-| `getmarketinfo`, `verifyrequest <id>` | Read the Mainnet archive and check signatures on a retained request |
 | `getbtcinfo` | Built-in Bitcoin balance via Blockstream on mainnet or local Core on regtest |
 | `getsyncstatus`, `getmempoolinfo`, `getstorageinfo` | Node progress, pending count and disk usage |
 | `getchangeinfo`, `listspendable 5`, `listpending 5` | Change, spendable outputs and pending activity |
@@ -158,14 +139,14 @@ Use Tab to complete a command, arrows for history and `clear` to clear the sessi
 
 ## Build and test from source
 
-Use the pinned Rust toolchain on Windows, Python 3 and Node.js 24. Run from the repository root. See the [integration test instructions](spec/echange-protocol.md#repeatable-tests) for Bitcoin Core requirements.
+Use the pinned Rust toolchain on Windows, Python 3 and Node.js 24. Run from the repository root.
 
 ```powershell
 cargo build --release --locked -p qubiqoin-wallet -p qubiqoind -p qubiqoin-miner
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 python integrations/chrome/build.py
-node --test apps/qubiqoin-wallet/tests/price.test.mjs deploy/talks/api.test.mjs
-cargo test --release --locked -p qubiqoin-wallet -p qubiqoin-swap
+node --test apps/qubiqoin-wallet/tests/*.test.mjs deploy/talks/api.test.mjs
+cargo test --release --locked -p qubiqoin-wallet -p qubiqoin-recovery
 cargo deny --locked check
 ```

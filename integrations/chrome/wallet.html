@@ -6,10 +6,6 @@
   <meta name="referrer" content="no-referrer">
   <title>QBQ Wallet</title>
   <link rel="stylesheet" href="wallet.css">
-  <link rel="stylesheet" href="exchange-terminal.css">
-  <link rel="stylesheet" href="quote-chart.css">
-  <link rel="stylesheet" href="quote-ticket.css">
-  <link rel="stylesheet" href="exchange.css">
   <link rel="icon" href="favicon-32.png">
   <script type="module" src="wallet.js"></script>
 </head>
@@ -198,59 +194,6 @@
           <p class="hint">Check the full address before sharing. Names can change. Resolve the Q-ID again before paying.</p>
         </div>
       </section>
-      <section hidden id="exchange">
-        <div class="row">
-          <h1>Exchanger</h1>
-          <div class="row"><span id="quotesStatus" role="status">Checking quotes…</span>
-            <button id="marketRefresh" type="button" data-icon="refresh" aria-label="Refresh market"></button></div>
-        </div>
-        <div id="quotesTerminal" aria-label="Read-only QBQ and Bitcoin market" role="region"></div>
-        <dialog id="quoteInspect" aria-labelledby="quoteHeading">
-          <div class="row"><h2 id="quoteHeading">Quote details · View only</h2><button type="button" id="quoteDone" autofocus>Close</button></div>
-          <p id="quoteTotals"></p>
-          <dl id="quoteFacts"></dl>
-          <p class="mx-note">Read only. Only the owner can spend this deposit after the lock expires. Do not send funds for this quote.</p>
-        </dialog>
-        <div id="pricing" tabindex="-1" class="mx-boundary"><b>Read only.</b> Only whole quotes backed by a time lock and six confirmations appear. Use the calculator to compare amounts. These quotes cannot exchange BTC and QBQ.</div>
-        <div class="mx-strip">
-          <div class="row left"><img src="qubiqoin-mark-on-dark.svg" alt="" width="23" height="23"><span class="btc">₿</span>
-            <b>QBQ / BTC</b></div>
-          <div><b>Quote book</b><small>Read only</small></div>
-        </div>
-        <div id="quotesBook" aria-label="Time-locked quotes" role="region">
-          <div class="mx-checks">
-            <span id="quotesQbq">QBQ · Checking</span>
-            <span id="quotesBtc">Bitcoin · Checking</span>
-          </div>
-          <div class="mx-sides">
-            <div class="mx-side" id="quotesBuy"></div>
-            <div class="mx-side" id="quotesSell"></div>
-          </div>
-          <p class="mx-note" id="quotesNote">Waiting for both chain observers.</p>
-        </div>
-        <div class="row mx-archive"><h2>Request archive</h2><span id="marketStatus" role="status">Checking…</span></div>
-        <p class="mx-boundary"><b>Cancellation only.</b> Earlier requests never locked funds. Never pay for an archived request.</p>
-        <div id="marketNotice" role="status" hidden></div>
-        <div id="marketPending" hidden></div>
-        <div id="marketReview" hidden></div>
-        <div id="marketBody">
-          <div>
-            <div class="mx-tabs" role="group" aria-label="Archive views">
-              <button data-market="mine" aria-pressed="true">My requests</button>
-              <button data-market="archive" aria-pressed="false">Archive</button>
-              <button data-market="history" aria-pressed="false">History</button>
-            </div>
-            <div id="marketList"></div>
-          </div>
-          <div>
-            <form id="marketLookup" class="mx-box" autocomplete="off">
-              <label>Find a request<input required id="marketId" maxlength="110" spellcheck="false" placeholder="Request ID or public link"></label>
-              <button class="secondary">Look up ID</button>
-            </form>
-            <div id="marketIdentity"></div>
-          </div>
-        </div>
-      </section>
       <section hidden id="network">
         <div class="row"><h1>Network</h1><button data-icon="refresh" class="refresh" aria-label="Refresh network"></button></div>
         <div class="stats">
@@ -281,7 +224,6 @@
     <nav aria-label="Wallet">
       <button data-tab="home" data-icon="home" aria-current="page">Wallet</button>
       <button data-tab="card" data-icon="card">Q-ID</button>
-      <button data-tab="exchange" data-icon="swap">Exchanger</button>
       <button data-tab="network" data-icon="world">Network</button>
       <button data-tab="link" data-icon="link">Link</button>
     </nav>

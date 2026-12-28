@@ -15,14 +15,15 @@
    the window is hidden; with effects reduced or less motion asked for, a pulse is one still
    highlight instead. */
 
-import { MAP, project, landDots } from "/assets/worldmap.js";
+import { MAP, project, landDots, mapBadges } from "/assets/worldmap.js";
 import { colors, quiet } from "/ui/charts.js";
 
 export const countryName = (() => {
   try { const n = new Intl.DisplayNames(["en"], { type: "region" }); return (c) => { try { return n.of(c) || c; } catch (e) { return c; } }; } catch (e) { return (c) => c; }
 })();
 
-const placed = (k) => k && k.lat !== null && k.lon !== null && k.lat !== undefined && k.lon !== undefined;
+const placed = k => k && Number.isFinite(k.lat) && Number.isFinite(k.lon);
+const flag = code => /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...Array.from(code, c => c.charCodeAt(0) + 127397)) : code;
 
 /* What a map's caption says about its lines, in one short line. */
 export function linesCaption(nm, light) {
@@ -44,7 +45,26 @@ export function neuralMap(opts = {}) {
   fx.setAttribute("aria-hidden", "true");
   const tip = document.createElement("div");
   tip.className = "nmap-tip"; tip.hidden = true;
-  root.append(base, fx, tip);
+  const labels = document.createElement("div");
+  labels.className = "nmap-labels";
+  const marker = document.createElement("div");
+  marker.className = "nmap-marker";
+  marker.hidden = true;
+  root.append(base, fx, labels, marker, tip);
+  let zoom = false;
+  if (!opts.compact) {
+    const control = document.createElement("button");
+    control.type = "button";
+    control.className = "nmap-focus";
+    control.textContent = "Focus network";
+    control.addEventListener("click", () => {
+      zoom = !zoom;
+      control.textContent = zoom ? "Show world" : "Focus network";
+      pulses = [];
+      drawBase();
+    });
+    root.append(control);
+  }
 
   let nm = null, geo = { w: 0, h: 0, k: 1, x0: 0, y0: 0 }, nodes = [], hubs = [], lines = [], pulses = [], raf = 0, lastFx = 0, still = 0;
   let key = "";
@@ -63,16 +83,16 @@ export function neuralMap(opts = {}) {
   function fit(w, h, places) {
     const pts = places.map((k) => M(k.lon, k.lat));
     let sx = MAP.width, sy = MAP.height, cx = MAP.width / 2, cy = MAP.height / 2;
-    if (pts.length >= 2) {
+    if (zoom && pts.length >= 2) {
       const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
       const x1 = Math.min(...xs), x2 = Math.max(...xs), y1 = Math.min(...ys), y2 = Math.max(...ys);
-      const pad = Math.max(16, 0.16 * Math.max(x2 - x1, y2 - y1));
+      const pad = Math.max(16, 0.065 * Math.max(x2 - x1, y2 - y1));
       sx = Math.max(150, x2 - x1 + 2 * pad); sy = Math.max(60, y2 - y1 + 2 * pad);
       cx = (x1 + x2) / 2; cy = (y1 + y2) / 2;
     }
     if (sx / sy < w / h) sx = (sy * w) / h; else sy = (sx * h) / w;
-    if (sx > MAP.width) { sx = MAP.width; sy = (sx * h) / w; }
-    const x0 = sx >= MAP.width ? 0 : Math.max(0, Math.min(MAP.width - sx, cx - sx / 2));
+    if (!zoom) { sx *= 1.04; sy *= 1.04; }
+    const x0 = sx >= MAP.width ? (MAP.width - sx) / 2 : Math.max(0, Math.min(MAP.width - sx, cx - sx / 2));
     const y0 = sy >= MAP.height ? (MAP.height - sy) / 2 : Math.max(0, Math.min(MAP.height - sy, cy - sy / 2));
     return { w, h, k: w / sx, x0, y0 };
   }
@@ -97,7 +117,7 @@ export function neuralMap(opts = {}) {
     geo = fit(w, h, counts.filter(placed).concat(peer));
     const max = Math.max(1, ...counts.map((k) => k.nodes));
     const unit = scale();
-    nodes = counts.filter(placed).map((k) => ({ k, p: P(k.lon, k.lat), r: (2.6 + 7.5 * Math.sqrt(k.nodes / max)) * unit, hub: peer.some((x) => x.country === k.country) }));
+    nodes = counts.filter(placed).map((k) => ({ k, p: P(k.lon, k.lat), r: (3.2 + 4.6 * Math.sqrt(k.nodes / max)) * unit, hub: peer.some((x) => x.country === k.country) }));
     hubs = peer.map((x) => ({ k: x, p: P(x.lon, x.lat) }));
     lines = [];
     for (const n of nodes) for (const hb of hubs) {
@@ -108,57 +128,104 @@ export function neuralMap(opts = {}) {
   }
 
   /* Marks grow with the zoom, within limits: legible small, not clumsy large. */
-  const scale = () => Math.max(0.6, Math.min(1.7, geo.k * 0.9));
+  const scale = () => Math.max(0.72, Math.min(1.38, geo.k * 0.85));
 
   function drawBase() {
     if (!root.isConnected) return;
     layout();
     const C = colors(), g = size(base, geo.w, geo.h);
     const unit = scale();
-    // A soft glow behind the centre of the network: the hub, else the middle.
-    const focus = hubs[0] ? hubs[0].p : [geo.w / 2, geo.h / 2];
-    const glow = g.createRadialGradient(focus[0], focus[1], 0, focus[0], focus[1], geo.w * 0.55);
-    glow.addColorStop(0, C.dark ? "rgba(215,218,229,.06)" : "rgba(217,9,39,.05)"); glow.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = glow; g.fillRect(0, 0, geo.w, geo.h);
-    g.fillStyle = C.text; g.globalAlpha = C.dark ? 0.42 : 0.36;
-    const dot = Math.max(0.78, Math.min(2.4, geo.k * 0.78));
-    for (const [mx, my] of landDots(3)) {
+    const { w, h } = geo;
+    if (w < 2 || h < 2) return;
+    const focus = hubs[0]?.p || [w / 2, h * .35];
+    const glow = g.createRadialGradient(...focus, 0, ...focus, w * .63);
+    glow.addColorStop(0, C.dark ? "#262329" : "#fff8f8");
+    glow.addColorStop(1, C.dark ? "#101115" : "#eff1f5");
+    g.fillStyle = glow; g.fillRect(0, 0, w, h);
+    // The graticule follows the projection, even when focused on one region.
+    g.strokeStyle = C.dark ? "#ffffff0c" : "#1416240c";
+    g.lineWidth = 1; g.beginPath();
+    for (let lon = -180; lon <= 180; lon += 30) {
+      const x = Math.round(P(lon, 0)[0]) + .5;
+      g.moveTo(x, 0); g.lineTo(x, h);
+    }
+    for (let lat = -30; lat <= 60; lat += 30) {
+      const y = Math.round(P(0, lat)[1]) + .5;
+      g.moveTo(0, y); g.lineTo(w, y);
+    }
+    g.stroke();
+    const land = g.createLinearGradient(0, 0, 0, h);
+    land.addColorStop(0, C.dark ? "#525665" : "#b2b6c1");
+    land.addColorStop(.48, C.dark ? "#777985" : "#9196a4");
+    land.addColorStop(1, C.dark ? "#474a55" : "#b8bcc6");
+    g.fillStyle = land;
+    const step = geo.k < .72 ? 3 : geo.k < 1.25 ? 2 : 1.5;
+    const dot = Math.max(.64, Math.min(1.68, geo.k * step * .49));
+    g.beginPath();
+    for (const [mx, my] of landDots(step)) {
       const x = (mx - geo.x0) * geo.k, y = (my - geo.y0) * geo.k;
-      if (x < -3 || y < -3 || x > geo.w + 3 || y > geo.h + 3) continue;
-      g.beginPath(); g.arc(x, y, dot, 0, Math.PI * 2); g.fill();
+      if (x < -3 || y < -3 || x > w + 3 || y > h + 3) continue;
+      g.moveTo(x + dot, y); g.arc(x, y, dot, 0, Math.PI * 2);
     }
-    g.globalAlpha = 1;
-    // Lines, faint, thicker where more DNAs are counted.
+    g.fill();
     g.lineCap = "round";
+    const fade = 1 / Math.sqrt(Math.max(1, hubs.length));
     for (const l of lines) {
-      g.strokeStyle = C.accent; g.globalAlpha = Math.min(0.55, 0.16 + Math.log2(1 + l.w) * 0.07) * (C.dark ? 1.2 : 1);
-      g.lineWidth = Math.min(2.6, 0.7 + Math.log2(1 + l.w) * 0.35) * unit;
-      g.beginPath(); g.moveTo(l.a[0], l.a[1]); g.quadraticCurveTo(l.c[0], l.c[1], l.b[0], l.b[1]); g.stroke();
+      const route = g.createLinearGradient(...l.a, ...l.b);
+      route.addColorStop(0, C.dark ? "#ff7a84" : "#db3445");
+      route.addColorStop(1, C.dark ? "#ff3049" : "#a90d23");
+      g.strokeStyle = route;
+      g.globalAlpha = Math.min(.84, .52 + Math.log2(1 + l.w) * .06) * fade;
+      g.lineWidth = Math.min(1.7, .85 + Math.log2(1 + l.w) * .12) * unit;
+      g.beginPath(); g.moveTo(...l.a); g.quadraticCurveTo(...l.c, ...l.b); g.stroke();
     }
     g.globalAlpha = 1;
-    // Counted countries.
-    for (const n of nodes) {
-      g.fillStyle = C.accent; g.globalAlpha = 0.16;
-      g.beginPath(); g.arc(n.p[0], n.p[1], n.r + 4 * unit, 0, Math.PI * 2); g.fill();
-      g.globalAlpha = 1;
-      g.beginPath(); g.arc(n.p[0], n.p[1], n.r, 0, Math.PI * 2);
-      const grad = g.createRadialGradient(n.p[0] - n.r * 0.35, n.p[1] - n.r * 0.35, 0, n.p[0], n.p[1], n.r);
-      grad.addColorStop(0, C.dark ? "#ffbac3" : "#ad001a"); grad.addColorStop(1, C.accent);
-      g.fillStyle = grad; g.fill();
-      g.lineWidth = 1.2; g.strokeStyle = C.card; g.stroke();
-      if (n.r >= 7 || opts.big) {
-        g.fillStyle = C.dark ? "#111215" : "#ffffff"; g.font = "700 " + Math.max(8, Math.round(n.r * 0.95)) + "px " + C.font;
-        g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(n.k.nodes), n.p[0], n.p[1] + 0.5);
+    const control = root.querySelector(".nmap-focus");
+    if (control) control.hidden = !zoom && nodes.length < 2;
+    const points = nodes.map(n => ({x:n.p[0], y:n.p[1], radius:n.r + (n.hub ? 5 : 1), ...n.k}));
+    if (control && !control.hidden) points.push({x:60, y:h + 14, radius:57});
+    for (const hb of hubs) points.push({x:hb.p[0], y:hb.p[1], radius:10});
+    const badges = mapBadges(points, w, h, opts.compact);
+    const existing = new Map(Array.from(labels.children, el => [el.dataset.country, el]));
+    for (const b of badges) {
+      const k = b.point;
+      g.strokeStyle = C.dark ? "#ebecf591" : "#28283295"; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(k.x, k.y); g.lineTo(b.endX, b.endY); g.stroke();
+      let el = existing.get(k.country);
+      existing.delete(k.country);
+      if (!el) {
+        el = document.createElement("button");
+        el.type = "button";
+        el.dataset.country = k.country;
+        const icon = document.createElement("span");
+        icon.className = "flag"; icon.textContent = flag(k.country);
+        el.append(icon, document.createTextNode(k.country), document.createElement("b"));
+        el.addEventListener("focus", () => describe(k.country, el));
+        el.addEventListener("click", () => describe(k.country, el));
+        el.addEventListener("blur", () => { tip.hidden = true; });
+        labels.append(el);
       }
+      el.className = "nmap-label" + (b.small ? " mini" : "");
+      el.style.left = b.x + "px"; el.style.top = b.y + "px";
+      el.style.width = b.w + "px"; el.style.height = b.h + "px";
+      el.lastChild.textContent = String(k.nodes);
+      el.setAttribute("aria-label", countryName(k.country) + ", " + k.nodes + " nodes");
     }
-    // The countries of this DNA's own connections.
+    for (const unused of existing.values()) unused.remove();
+    marker.hidden = tip.hidden = true;
+    for (const n of nodes) {
+      g.fillStyle = "#ff203b35";
+      g.beginPath(); g.arc(...n.p, n.r + 4 * unit, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(...n.p, n.r, 0, Math.PI * 2);
+      g.fillStyle = "#f42742"; g.fill();
+      g.lineWidth = 1.25; g.strokeStyle = C.dark ? "#ffdee2" : "#fff"; g.stroke();
+    }
     for (const hb of hubs) {
-      const n = nodes.find((x) => x.k.country === hb.k.country), r = (n ? n.r : 3) + 7 * unit;
-      g.strokeStyle = C.accent; g.lineWidth = 1.6 * unit; g.globalAlpha = 0.9;
-      g.beginPath(); g.arc(hb.p[0], hb.p[1], r, 0, Math.PI * 2); g.stroke();
-      g.globalAlpha = 0.35; g.setLineDash([2 * unit, 3 * unit]);
-      g.beginPath(); g.arc(hb.p[0], hb.p[1], r + 5 * unit, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
-      g.globalAlpha = 1;
+      const n = nodes.find(x => x.k.country === hb.k.country);
+      const r = (n ? n.r : 3) + 4 * unit;
+      g.strokeStyle = C.dark ? "#ff6476" : "#b80020"; g.lineWidth = 1.5;
+      g.beginPath(); g.arc(...hb.p, r, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(...hb.p, 1.7 * unit, 0, Math.PI * 2); g.fill();
     }
     const counted = nodes.length;
     base.setAttribute("aria-label", counted
@@ -231,40 +298,62 @@ export function neuralMap(opts = {}) {
     requestAnimationFrame(drawBase);
   }
 
-  // Hover: the country under the pointer, named, with its count.
-  let hoverRaf = 0, hx = 0, hy = 0;
-  root.addEventListener("pointermove", (e) => {
-    const r = root.getBoundingClientRect(); hx = e.clientX - r.left; hy = e.clientY - r.top;
-    if (hoverRaf) return;
-    hoverRaf = requestAnimationFrame(() => {
-      hoverRaf = 0;
-      let best = null, bd = 18;
-      for (const n of nodes) { const d = Math.hypot(n.p[0] - hx, n.p[1] - hy) - n.r; if (d < bd) { bd = d; best = n; } }
-      if (!best) { tip.hidden = true; return; }
-      const peers = nm && nm.peer_countries ? nm.peer_countries.find((x) => x.country === best.k.country) : null;
-      tip.textContent = countryName(best.k.country) + ": " + best.k.nodes + " DNA counted" + (peers ? "; " + peers.nodes + (peers.nodes === 1 ? " current connection" : " current connections") + " of the DNA here" : "") + ". The mark is the centre of the country, not a DNA.";
-      tip.hidden = false;
-      tip.style.left = Math.min(geo.w - 200, Math.max(0, best.p[0] + 12)) + "px";
-      tip.style.top = Math.max(0, best.p[1] - 10) + "px";
-    });
+  function describe(country, anchor) {
+    const n = nodes.find(x => x.k.country === country);
+    if (!n) { marker.hidden = tip.hidden = true; return; }
+    const peers = hubs.find(x => x.k.country === country)?.k.nodes;
+    tip.textContent = countryName(country) + " · " + n.k.nodes + (n.k.nodes === 1 ? " node" : " nodes")
+      + (peers ? " · " + peers + (peers === 1 ? " direct peer" : " direct peers") : "");
+    tip.hidden = false;
+    marker.hidden = false;
+    marker.style.left = n.p[0] + "px";
+    marker.style.top = n.p[1] + "px";
+    const x = anchor ? anchor.offsetLeft + anchor.offsetWidth / 2 : n.p[0];
+    const y = anchor ? anchor.offsetTop : n.p[1] - n.r;
+    tip.style.left = Math.max(4, Math.min(geo.w - tip.offsetWidth - 4, x - tip.offsetWidth / 2)) + "px";
+    tip.style.top = (y > tip.offsetHeight + 7 ? y - tip.offsetHeight - 6 : y + 30) + "px";
+  }
+  root.addEventListener("pointermove", e => {
+    const badge = e.target.closest(".nmap-label");
+    if (badge) { describe(badge.dataset.country, badge); return; }
+    const r = root.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    let best = null, dist = 12;
+    for (const n of nodes) {
+      const d = Math.hypot(n.p[0] - x, n.p[1] - y) - n.r;
+      if (d < dist) { dist = d; best = n; }
+    }
+    if (best) describe(best.k.country);
+    else marker.hidden = tip.hidden = true;
   });
-  root.addEventListener("pointerleave", () => { tip.hidden = true; });
+  root.addEventListener("keydown", e => { if (e.key === "Escape") describe(null); });
+  root.addEventListener("pointerleave", () => describe(null));
+  root.addEventListener("focusout", () => describe(null));
   new ResizeObserver(() => { key = ""; update(nm); }).observe(root);
   new MutationObserver(() => { key = ""; update(nm); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
-  return { root, update, pulse, hubs: () => hubs.map((x) => x.k.country) };
+  return { root, update, pulse, describe, hubs: () => hubs.map((x) => x.k.country) };
 }
 
 /* The counted countries as a list: name, count, a bar, and a mark on the peers' countries. */
-export function countryList(h, nm, max) {
+export function countryList(h, nm, max, map) {
   const counts = nm && nm.geography === "country" ? nm.countries || [] : [];
   const peers = new Set(nm && nm.peers_reported ? (nm.peer_countries || []).map((k) => k.country) : []);
   const top = Math.max(1, ...counts.map((k) => k.nodes));
-  return counts.slice(0, max || counts.length).map((k) => h("li", { class: "nm-row" + (peers.has(k.country) ? " hub" : "") },
-    h("span", { class: "nm-code flag", title: k.country, text: /^[A-Z]{2}$/.test(k.country) ? String.fromCodePoint(...Array.from(k.country, c => c.charCodeAt(0) + 127397)) : k.country }),
-    h("span", { class: "nm-name", text: countryName(k.country) + (peers.has(k.country) ? " (your peer)" : "") + (placed(k) ? "" : " (not drawn: no centre known)") }),
+  return counts.slice(0, max || counts.length).map((k) => {
+    const hub = peers.has(k.country);
+    const name = countryName(k.country);
+    const info = name + (hub ? " · Direct peer" : "") + (placed(k) ? "" : " · No centre known");
+    const active = map && placed(k);
+    const show = () => map.describe(k.country), clear = () => map.describe(null);
+    return h("li", { class: "nm-row" + (hub ? " hub" : ""), title: info,
+      on: active ? { pointerenter: show, pointerleave: clear } : undefined },
+    h("span", { class: "nm-code flag", title: k.country, text: flag(k.country) }),
+    active ? h("button", { type: "button", class: "nm-name", text: name, "aria-label": "Locate " + info,
+      on: { focus: show, click: show, blur: clear, keydown: e => { if (e.key === "Escape") clear(); } } })
+      : h("span", { class: "nm-name", text: info }),
     h("span", { class: "nm-bar" }, h("i", { data: { w: String(Math.round((k.nodes / top) * 100)) } })),
-    h("b", { class: "nm-n", text: String(k.nodes) })));
+    h("b", { class: "nm-n", text: String(k.nodes) }));
+  });
 }
 
 /* Bars get their width through the CSSOM (no style attribute: the page's policy forbids one). */

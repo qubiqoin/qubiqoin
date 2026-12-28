@@ -26,16 +26,9 @@ def check_ui(browser, wallet):
         if not errors:
             page.locator("#dnaSetup #setupLight").wait_for(state="visible")
             page.locator("#splash").wait_for(state="hidden")
-            # Keep checking the dependency graph even if the exchange becomes lazy-loaded.
-            page.evaluate("async () => { await import('/ui/market.mjs'); }")
-            # Cards and market tools come from website/shared, outside the wallet tree.
+            page.evaluate("async () => { await import('/ui/accounts.js'); }")
             shared = Path(__file__).resolve().parents[3] / "website" / "shared"
-            for url, name in (("/assets/qid-card.js", "qid-card.js"),
-                              ("/ui/order-tools.js", "order-tools.js"),
-                              ("/ui/exchange-chart.js", "exchange-chart.js"),
-                              *(("/ui/" + name + ext, name + ext)
-                                for name in ("exchange-terminal", "quote-ticket", "quote-chart")
-                                for ext in (".js", ".css"))):
+            for url, name in (("/assets/qid-card.js", "qid-card.js"),):
                 actual = page.evaluate("url => fetch(url).then(r => r.text())", url)
                 if actual.replace("\r\n", "\n") != (shared / name).read_text(encoding="utf-8"):
                     raise AssertionError("Stale or missing packaged asset " + name)
@@ -71,7 +64,7 @@ def run():
                     wallet.quit()
         finally:
             browser.close()
-        print("Packaged wallet reached connection setup and loaded the exchange UI.")
+        print("Packaged wallet reached connection setup and loaded Bitcoin and deposit recovery.")
 
 
 if __name__ == "__main__":

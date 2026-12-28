@@ -3,7 +3,6 @@ import { qrMatrix } from "./qrcode.js";
 import { MAP, landDots, project } from "./worldmap.js";
 import { sounds, tone } from "./audio.js";
 import { payments } from "./payments.js";
-import { exchange } from "./exchange.js";
 
 const $ = id => document.getElementById(id);
 function el(tag, text, cls) {
@@ -19,7 +18,7 @@ const glyphs = {
   key: "M14 14a6 6 0 1 0-4-4L2 18v4h5v-4h4v-2zM16 7h.1",
   home: "M5 6h15v14H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12v3M20 10h-6v6h6M16 13h.1",
   card: "M3 4h18v16H3zM7 9h2v2H7zM6 16q2-4 4 0M14 9h4M14 13h4",
-  swap: "M3 8h17l-4-4m5 12H4l4 4", world: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20",
+  world: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20",
   link: "M10 14l4-4M8 11l-3 3a4 4 0 0 0 5 6l4-4M16 13l3-3a4 4 0 0 0-5-6l-4 4",
   eye: "M2 12q10-16 20 0-10 16-20 0M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
   hide: "M3 3l18 18M4 9l-2 3q6 10 14 6M9 5q7-2 13 7l-2 3",
@@ -82,12 +81,6 @@ function notice(text, error = false) {
 async function api(path, hex) {
   if (hex !== undefined && (path !== "tx" || hex.length > 600000 || !/^[a-f0-9]+$/.test(hex))) throw new Error();
   return walletRequest(path, hex === undefined ? undefined : JSON.stringify({ hex }));
-}
-async function announce(signed) {
-  const body = JSON.stringify(signed);
-  if (signed?.action?.kind !== "cancel" || !/^[0-9a-f]{64}$/.test(signed.action.id) ||
-      !signed.key || !signed.ml || !signed.slh || body.length > 100000) throw new Error();
-  return walletRequest("market", body);
 }
 async function walletRequest(path, body) {
   const res = await fetch("https://api.qubiqoin.com/v1/" + path, {
@@ -266,8 +259,6 @@ function go(page) {
     else button.removeAttribute("aria-current");
   }
   document.querySelector("main").scrollTop = 0;
-  document.querySelector(".shell").classList.toggle("market-wide", page === "exchange");
-  market.navigate(page === "exchange");
   if (page === "home") showBalance();
   if (page === "card") showCard(true);
   refresh();
@@ -280,7 +271,6 @@ function updateWatch(value) {
   $("art").width = 1;
   for (const id of ["address", "balance", "alias", "history"]) $(id).replaceChildren();
   if (selected === "home" || selected === "card") go(selected);
-  else if (selected === "exchange") market.changed();
 }
 for (const btn of document.querySelectorAll("[data-tab], [data-page]")) btn.onclick = () => go(btn.dataset.tab || btn.dataset.page);
 for (const btn of document.querySelectorAll(".refresh")) btn.onclick = refresh;
@@ -317,7 +307,7 @@ $("save").onclick = () => {
   link.href = $("art").toDataURL("image/png");
   link.click();
 };
-$("expand").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("wallet.html" + (selected === "exchange" ? "#exchange" : "")) });
+$("expand").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("wallet.html") });
 $("explore").onclick = () => chrome.tabs.create({ url: "https://qubiqoin.com/explorer/#/address/" + watch.address });
 $("linkForm").onsubmit = async event => {
   event.preventDefault();
@@ -354,7 +344,6 @@ function setSound(on) {
 }
 $("sound").onclick = () => { setSound(!audio); chrome.storage.local.set({ audio }); };
 const local = payments({ $, el, api, target, validName, mainnet, amount, format, notice, go, tone, updateWatch, watch: () => watch });
-const market = exchange({ $, el, api, announce, local, go });
 await Promise.all([document.fonts.load('700 24px "Space Grotesk"'), document.fonts.load('400 13px "JetBrains Mono"')]);
 await chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 const saved = await chrome.storage.local.get(["watch", "audio", "vault", "pending", "theme"]);
@@ -365,15 +354,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.vault || changes.pending) local.changed(changes);
   if (changes.pending) clearPendingNet();
-  if (changes.vault) market.changed();
-  if (changes.marketPending) market.pending(changes.marketPending.newValue);
   if (changes.watch) updateWatch(changes.watch.newValue);
   if (changes.theme) setTheme(changes.theme.newValue);
   if (changes.audio && changes.audio.newValue !== audio) setSound(changes.audio.newValue);
 });
 if (mainnet(saved.watch?.address)) updateWatch(saved.watch);
 else go("home");
-if (location.hash === "#exchange") go("exchange");
 document.querySelector(".shell").inert = false;
 document.addEventListener("visibilitychange", () => {
   clearTimeout(refreshTimer);

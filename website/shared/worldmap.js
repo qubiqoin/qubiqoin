@@ -65,15 +65,52 @@ export function project(lon, lat) {
   return [(lon + 180) / 360 * MAP.width, (MAP.latTop - lat) / (MAP.latTop - MAP.latBottom) * MAP.height];
 }
 
-let dots = null;
+const dotsByStep = new Map();
 /* The land as dots on a grid of `step` degrees: [[x, y], ...] in map units. */
 export function landDots(step = 3) {
-  if (dots) return dots;
-  dots = [];
+  if (dotsByStep.has(step)) return dotsByStep.get(step);
+  const dots = [];
   for (let lat = MAP.latTop - step / 2; lat > MAP.latBottom; lat -= step) {
     for (let lon = -180 + step / 2; lon < 180; lon += step) {
       if (LAND.some((p) => inside(p, lon, lat))) dots.push(project(lon, lat));
     }
   }
+  dotsByStep.set(step, dots);
   return dots;
+}
+
+/* Shared layout for the wallet canvas and the website SVG. Work in display
+   pixels, reserve every location first, then fit the largest counts. A leader
+   connects a displaced badge to its actual location in crowded regions. */
+export function mapBadges(points, width, height, compact = false) {
+  if (width < 140 || height < 76) return [];
+  const small = width < 490 || compact;
+  const max = Math.max(2, Math.min(11, Math.round(width * height / (small ? 18000 : 37000))));
+  const blocked = points.map(({ x, y, radius }) => ({ x: x - radius, y: y - radius, w: radius * 2, h: radius * 2 }));
+  const inside = b => b.x >= 6 && b.y >= 6 && b.x + b.w <= width - 6 && b.y + b.h <= height - 6;
+  const clear = b => !blocked.some(a => b.x < a.x + a.w + 4 && b.x + b.w + 4 > a.x
+    && b.y < a.y + a.h + 4 && b.y + b.h + 4 > a.y);
+  const labels = [];
+  for (const p of points.filter(p => p.nodes).sort((a, b) => b.nodes - a.nodes)) {
+    if (labels.length === max) break;
+    const w = (small ? 51 : 60) + String(p.nodes).length * (small ? 7 : 8);
+    const h = small ? 22 : 26;
+    const directions = [[1,0],[-1,0],[0,1],[0,-1],[-1,-1],[1,-1],[-1,1],[1,1]];
+    let found = null;
+    for (const gap of [8, 19, 34, 48]) {
+      for (const [dx,dy] of directions) {
+        const x = Math.round(p.x - w / 2 + dx * (p.radius + gap + w / 2));
+        const y = Math.round(p.y - h / 2 + dy * (p.radius + gap + h / 2));
+        const box = {x, y, w, h};
+        if (inside(box) && clear(box)) { found = box; break; }
+      }
+      if (found) break;
+    }
+    if (!found) continue;
+    blocked.push(found);
+    const endX = Math.max(found.x + 4, Math.min(found.x + w - 4, p.x));
+    const endY = Math.max(found.y + 4, Math.min(found.y + h - 4, p.y));
+    labels.push({...found, point: p, endX, endY, small});
+  }
+  return labels;
 }

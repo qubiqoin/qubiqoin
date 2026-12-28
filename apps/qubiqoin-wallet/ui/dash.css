@@ -9,6 +9,47 @@
 .nmap.compact { aspect-ratio: 4 / 3; }
 .nmap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .nmap-fx { pointer-events: none; }
+.nmap-labels { position: absolute; inset: 0; pointer-events: none; }
+.nmap-marker { position: absolute; pointer-events: none; width: 32px; height: 32px; transform: translate(-50%,-50%); border: 2px solid var(--text-primary); border-radius: 50%; box-shadow: 0 0 15px #ff364855; }
+.nmap .nmap-label, .nmap .nmap-focus {
+  position: absolute; display: flex; align-items: center; justify-content: center;
+  gap: 5px; border: 1px solid var(--line-mid); border-radius: 7px; padding: 0;
+  color: var(--text-secondary); background: var(--bg-card);
+  box-shadow: 0 2px 6px #0001; pointer-events: auto; cursor: pointer;
+  font: 600 11px/1 var(--font-sans); font-variant-numeric: tabular-nums;
+}
+.nmap .nmap-label b { color: var(--text-primary); font-size: 12px; }
+.nmap .nmap-label .flag { font-size: 14px; }
+.nmap .nmap-label.mini { gap: 3px; font-size: 10px; }
+.nmap .nmap-label.mini .flag { font-size: 12px; }
+.nmap .nmap-label.mini b { font-size: 11px; }
+.nmap .nmap-focus { left: 9px; bottom: 9px; height: 29px; padding-inline: 9px; }
+.nmap .nmap-focus[hidden] { display: none; }
+.nmap button:is(:hover,:focus-visible) { border-color: var(--accent); color: var(--accent-text); }
+#view-map .grid-side { grid-template-columns: minmax(0, 1fr) clamp(300px, 26vw, 365px); }
+#view-map .grid-side > .card { grid-template-columns: minmax(0, 1fr); }
+#view-map .nm-name { color: var(--text-primary); }
+#view-map button.nm-name { font: inherit; text-align: left; cursor: pointer; background: none; padding: 5px 0; border: 0; }
+#view-map .nm-list .nm-row { padding: 4px 8px; }
+#view-map .nm-row.hub .nm-name::after { content: ""; display: inline-block; margin-left: 7px; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--accent); }
+#view-map .nm-row:focus-within { background: var(--bg-hover); }
+#view-map .nm-n { font: 600 14px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+#view-map .nm-bar { background: var(--line); }
+#view-map .nm-bar i { min-width: 3px; background: linear-gradient(90deg, #e71b38, #ff596e); }
+#view-map .nm-metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.nm-metrics > div { display: flex; flex-direction: column; justify-content: space-between; gap: 5px; padding-inline: clamp(8px, 1.4vw, 22px); border-left: 1px solid var(--line); }
+.nm-metrics > div:first-child { padding-left: 0; border: none; }
+.nm-metrics > div:last-child { padding-right: 0; }
+.nm-metrics span { font: 500 12px/1.35 var(--font-sans); color: var(--text-secondary); }
+.nm-metrics b { font: 650 clamp(21px, 2vw, 30px)/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+.nm-key { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--text-secondary); font-size: 12px; }
+.nm-key span { display: inline-flex; align-items: center; gap: 8px; }
+.nm-key span::before { content: ""; width: 8px; height: 8px; border-radius: 100%; background: #f42742; }
+.nm-key span:nth-child(2)::before { width: 10px; height: 10px; border: 1.5px solid #f42742; background: transparent; }
+.nm-key span:nth-child(3)::before { width: 16px; height: 1.5px; }
+@media (max-width: 1130px) {
+  #view-map .grid-side { grid-template-columns: minmax(0, 1fr); }
+}
 .nmap-tip { position: absolute; z-index: 2; max-width: 240px; padding: 6px 9px; border-radius: var(--radius-sm); background: var(--bg-pop); border: 1px solid var(--line-mid); box-shadow: var(--shadow-card); font-size: var(--fs-xs); line-height: 1.4; color: var(--text-secondary); pointer-events: none; }
 .map-box.nmap-box { background: radial-gradient(120% 140% at 50% 0%, var(--pool), transparent 70%), var(--bg-inset); }
 .map-lines { font-size: var(--fs-sm); color: var(--text-secondary); }
@@ -250,66 +291,11 @@ html[data-fx="low"] .dk-tile.height.pulse .dk-value, html[data-fx="low"] .dk-til
   .dk-tile.height.pulse .dk-value, .dk-tile.height.pulse::after, .live-dot.on { animation: none; }
 }
 
-/* Bitcoin balance on Exchange and Quick Swap. The account and deposit
-   screens keep their full-size totals and privacy descriptions. */
-.btc-summary.btc-inline-bar {
-  container-type:inline-size;
-  display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px;
-  min-width:0; width:100%;
-}
-.btc-inline-bar .btc-inline-content { display:grid; gap:4px; flex:1 1 310px; min-width:0; }
-.btc-inline-bar.btc-summary .btc-totals { display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; }
-.btc-inline-bar.btc-summary .btc-totals .market-metric { background:none; border:0; padding:0; gap:1px; }
-.btc-inline-bar .btc-line, .btc-shortcuts .btc-shortcut-head, .btc-shortcut-head b,
-.btc-inline-bar .btc-controls { display:flex; align-items:center; min-width:0; gap:7px; }
-.btc-inline-bar .btc-line .ic, .btc-shortcuts b .ic { color:var(--accent-text); flex:none; }
-.btc-inline-bar.btc-summary .btc-line strong { font-size:21px; letter-spacing:-.035em; line-height:1.2; }
-.btc-inline-bar.btc-summary .btc-totals .market-metric + .market-metric strong { font-size:13px; }
-.btc-inline-bar.btc-summary .btc-totals .btc-usd { color:var(--text-secondary); font-size:13px; }
-.btc-inline-bar .btc-line { flex-wrap:wrap; row-gap:2px; }
-.btc-inline-bar .btc-line strong,.request-breakdown b { overflow-wrap:anywhere; }
-.btc-inline-bar .btc-wallet-caption { color:var(--text-secondary); }
-.qbq-funds-body { display:grid; min-width:0; gap:4px; flex:1; }
-.request-breakdown { display:flex; align-items:start; flex-wrap:wrap; gap:3px 18px;
-  min-width:0; border-top:1px solid var(--line); margin-top:3px; padding-top:5px;
-  font-size:12px; line-height:1.4; color:var(--text-secondary); font-variant-numeric:tabular-nums; }
-.request-breakdown[hidden] { display:none; }
-.qbq-funds-body:has(.qbq-allocation:not([hidden])) .market-metric small:last-child { display:none; }
-.request-breakdown > div { min-width:0; flex:1 1 116px; display:flex; flex-wrap:wrap; column-gap:6px; align-items:baseline; }
-.request-breakdown > div > span:first-child { flex-basis:100%; }
-.request-breakdown b { font-weight:600; font-size:13px; color:var(--text-primary); }
-.request-breakdown.is-short b { color:var(--accent-text); }
-.request-breakdown small { flex-basis:100%; font-size:11px; }
-.btc-summary .request-breakdown small { font-size:11px; }
-.btc-inline-bar .btc-controls .btn[aria-label="Refresh balance"] { min-width:28px; }
-@container (min-width:640px) {
-  .btc-inline-content:has(.btc-allocation:not([hidden])) {
-    grid-template-columns:minmax(174px, 1fr) minmax(0, 1.8fr);
-    column-gap:14px; align-items:center;
-  }
-  .btc-inline-content .btc-allocation {
-    margin:0; border:0; padding:0 0 0 14px; border-left:1px solid var(--line);
-    column-gap:12px;
-  }
-  .btc-inline-content .btc-allocation small { font-size:11px; }
-  .btc-inline-content:has(.btc-allocation:not([hidden])) .btc-usd { flex-basis:100%; padding-left:25px; }
-  .btc-inline-content :is(.btc-controls,.btc-privacy,.btc-error) { grid-column:1/-1; }
-}
-.btc-inline-bar .btc-controls, .btc-shortcuts .btc-shortcut-head { flex-wrap:wrap; gap:3px 6px; }
-.btc-inline-bar.btc-summary small, .btc-inline-bar .btc-fresh, .btc-inline-bar .btc-error,
+/* Standalone Bitcoin address controls. */
+.btc-shortcuts .btc-shortcut-head, .btc-shortcut-head b { display:flex; align-items:center; min-width:0; gap:7px; flex-wrap:wrap; }
+.btc-shortcuts b .ic { color:var(--accent-text); flex:none; }
 .btc-shortcuts.card small { font-size:12px; margin:0; line-height:1.35; }
-.btc-inline-bar .btc-controls .btn, .btc-shortcuts .btc-shortcut-head .btn {
-  min-height:28px; height:auto; padding:4px 8px; gap:4px; border-radius:8px; font-size:12px;
-}
-.btc-inline-bar .btc-controls .btn:last-child { padding:5px 7px; gap:0; }
-.btc-inline-bar .btc-controls .btn .ic { width:15px; height:15px; }
-.btc-inline-bar .btc-inline-actions { display:grid; gap:6px; }
-.btc-inline-bar .btc-inline-actions .btn { min-height:34px; height:auto; padding:7px 12px; font-size:13px; gap:6px; }
-.btc-inline-bar .btc-inline-actions .ic { width:16px; height:16px; }
+.btc-shortcuts .btc-shortcut-head .btn { min-height:28px; height:auto; padding:4px 8px; gap:4px; border-radius:8px; font-size:12px; }
 .btc-shortcuts.card { display:grid; min-width:0; padding:15px; gap:9px; }
 .btc-shortcuts .btc-shortcut-head b { margin-right:auto; }
 .btc-shortcuts .btc-address { font:13px/1.5 var(--font-mono,monospace); overflow-wrap:anywhere; user-select:all; }
-@container (max-width:455px) {
-  .btc-inline-bar .btc-inline-actions { width:100%; grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr)); }
-  .btc-inline-bar .btc-inline-actions .btn { padding-inline:6px; }
-}

@@ -34,7 +34,7 @@ const MAX_ACTIVE: usize = 32;
 
 // This is a local spending rule. Neither a relay response nor any wallet
 // setting or API parameter is authority to enable a Mainnet deposit.
-fn new_deposits_allowed() -> bool {
+pub(super) fn new_deposits_allowed() -> bool {
     #[cfg(test)]
     if tests::simulated_deposits() {
         return true;
@@ -88,6 +88,7 @@ impl Job {
             .saturating_sub(buffer)
             .min(self.terms.created + DAY)
     }
+    #[cfg(test)]
     fn listing(&self, time: u64) -> Result<Terms> {
         ensure!(
             self.publish
@@ -113,7 +114,6 @@ impl Job {
         json!({"owner_path":owner_path,"txid":self.terms.txid,"side":self.terms.side,"unlock":self.terms.unlock,
             "amount":if self.terms.side=="buy"{self.terms.btc_sats}else{self.terms.qbq_qubits},
             "refund":self.refund_id,"net":self.net,"deadline":self.deadline(),"confirmations":self.seen,
-            "auto_list":self.publish,"quote":self.listed.as_ref().map(Terms::id),"receipt":self.receipt,
             "return_sent":self.sent,"return_depth":self.returned,"warning":self.warning})
     }
     fn validate(&self, w: &Wallet) -> Result<()> {
@@ -679,16 +679,8 @@ fn status(app: &App, id: &str, epoch: u64, store: &Store) -> Result<Value> {
             Err(_) => unreadable += 1,
         }
     }
-    let rate = app
-        .source()
-        .ok()
-        .filter(|s| s.mode() == crate::chain::Mode::LocalFullNode)
-        .and_then(|s| s.fee_estimate().ok())
-        .filter(|r| r.next >= r.min_relay && r.min_relay > 0);
-    let max = selected(app, id, epoch, |s| {
-        Ok(rate.and_then(|r| qbq::maximum(&s.wallet, r.next).ok()))
-    })?;
-    Ok(json!({"jobs":jobs,"max_qbq":max,"unreadable":unreadable,
+    drop(current(app, id, Some(epoch))?);
+    Ok(json!({"jobs":jobs,"unreadable":unreadable,
         "new_deposits":new_deposits_allowed()}))
 }
 // New encrypted files remember the exact receive path. The descriptor
@@ -889,7 +881,17 @@ fn handle(app: &App, mut input: Value) -> Result<Value> {
     }
 }
 pub(crate) async fn submit(State(app): State<Arc<App>>, Json(input): Json<Value>) -> Response {
-    crate::echange::run(move || handle(&app, input)).await
+    crate::bitcoin_api::run(move || {
+        ensure!(
+            matches!(
+                input["op"].as_str(),
+                Some("status" | "recover_local" | "restore" | "recheck" | "export")
+            ),
+            CHANGED
+        );
+        handle(&app, input)
+    })
+    .await
 }
 
 pub(crate) fn watch(app: &Arc<App>) {
@@ -937,8 +939,6 @@ fn round(app: &App) -> Result<()> {
             j.warning=Some(if now()>=j.terms.unlock {
                 if j.terms.side=="sell" {"Return pending. Check Full DNA, the contract and its fee in Vault."}
                 else {"Return pending. Bitcoin median time, fee acceptance or the provider can delay it. Keep the file."}
-            } else if j.listed.is_some() {
-                "Listing receipt unavailable. Check the book. The return is still scheduled."
             } else {
                 "Deposit check pending. Do not fund again. Keep the return file."
             }.into());
@@ -972,17 +972,6 @@ fn progress(app: &App, id: &str, epoch: u64, store: &Store, j: &mut Job) -> Resu
     }
     let before = (j.seen, j.returned, j.sent);
     let mature = time >= j.terms.unlock;
-    if !mature
-        && !j.receipt
-        && let Some(terms) = &j.listed
-        && terms.expires > time
-    {
-        if locked::listed(terms)? {
-            j.receipt = true;
-            store.save(j, false)?;
-        }
-        return Ok(());
-    }
     if !mature && (now() >= j.deadline() || (!j.publish && j.seen.is_some_and(|n| n >= 6))) {
         return Ok(());
     }
@@ -1052,19 +1041,6 @@ fn progress(app: &App, id: &str, epoch: u64, store: &Store, j: &mut Job) -> Resu
         }
         store.save(j, false)?;
     }
-    if !mature && j.listing(now()).is_ok() {
-        let terms = j.listing(now())?;
-        let proof = locked::prepare_job(app, id, epoch, terms.clone())?;
-        drop(current(app, id, Some(epoch))?);
-        // Record exactly one candidate before contacting the relay. A lost
-        // response must never cause a duplicate or an extended lifetime.
-        j.listed = Some(terms.clone());
-        j.publish = false;
-        store.save(j, false)?;
-        locked::post_job(app, id, epoch, proof)?;
-        j.receipt = true;
-        store.save(j, false)?;
-    }
     Ok(())
 }
 
@@ -1076,7 +1052,7 @@ pub(crate) mod tests {
         self,
         consensus::{deserialize, serialize},
     };
-    use qubiqoin_wallet_core::{RecoveryPhrase, locked_quote::Proof};
+    use qubiqoin_wallet_core::RecoveryPhrase;
     use std::cell::RefCell;
 
     // All chain and relay replies in the end-to-end test are local. Unexpected
@@ -1133,20 +1109,6 @@ pub(crate) mod tests {
                 )?);
             }
             panic!("Unexpected fixture path {path}")
-        })
-    }
-    pub(crate) fn relay(proof: Option<&Proof>) -> Option<Result<Vec<u8>>> {
-        fixture(|s| {
-            let body = if let Some(p) = proof {
-                assert_eq!(p.intent.kind, "list");
-                assert!(s.depth >= 6);
-                s.quotes.push(p.intent.terms.clone());
-                json!({"ok":true,"kind":"list","id":p.intent.terms.id(),"settlement":false})
-            } else {
-                json!({"version":2,"network":"mainnet","pair":"QBQ/BTC","mode":"locked_quotes","settlement":false,
-                    "time":now(),"qbq_ready":true,"btc_ready":true,"quotes":[]})
-            };
-            Ok(serde_json::to_vec(&body)?)
         })
     }
     fn account() -> RecoveryPhrase {
@@ -1658,11 +1620,10 @@ pub(crate) mod tests {
             s.depth = 6;
         });
         round(&app).unwrap();
-        assert!(store.read(&path).unwrap().receipt);
+        assert!(!store.read(&path).unwrap().receipt);
         round(&app).unwrap();
         fixture(|s| {
-            assert_eq!(s.quotes.len(), 1);
-            assert_eq!(s.quotes[0].txid, signed["txid"]);
+            assert!(s.quotes.is_empty());
             assert_eq!(s.posts.len(), 1);
         });
         let file = backup_dir
@@ -1706,7 +1667,7 @@ pub(crate) mod tests {
         fixture(|s| {
             assert_eq!(s.posts.len(), 2);
             assert_eq!(s.posts[1], old.refund_id);
-            assert_eq!(s.quotes.len(), 1);
+            assert!(s.quotes.is_empty());
         });
         FIX.set(None);
     }

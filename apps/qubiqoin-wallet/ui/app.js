@@ -402,10 +402,11 @@ const TABS = [
   { id: "receive", label: "Receive", icon: "receive", title: "Receive", sub: "A fresh address for every payment, with its QR code." },
   { id: "history", label: "History", icon: "history", title: "History", sub: "Payments and mining payouts." },
   { id: "qid", label: "Q-ID", icon: "qid", title: "Q-ID names", sub: "A readable name such as alice.q that resolves to an address." },
-  ...studioTabs.exchange,
+  {id:"bitcoin",label:"Bitcoin",title:"Bitcoin",icon:"btc",sub:"Receive, check your balance and review payments."},
   ...studioTabs.payments,
   { id: "split", label: "Split payment", icon: "qsplit", title: "Split payment", sub: "Pay several recipients in one transaction." },
   { group: "Contracts" },
+  {id:"recovery",label:"Deposit recovery",title:"Deposit recovery",icon:"refund",sub:"Check previous time-locked deposits and automatic returns."},
   { id: "vault", label: "Vault", icon: "qvault", title: "Vault", sub: "Set a threshold for multiple signers and review spending conditions." },
   { id: "inheritance", label: "Inheritance", icon: "qinheritance", title: "Inheritance", sub: "Plan access for a beneficiary after a deadline." },
   { id: "escrow", label: "Escrow", icon: "qescrow", title: "Escrow", sub: "Agree on buyer, seller and arbitrator keys." },
@@ -440,11 +441,8 @@ function openShortcut(item) {
   card.focus({preventScroll:true});
   card.scrollIntoView({block:"nearest", behavior:"instant"});
 }
-// A saved tab or a palette shortcut must not reopen test-only swaps
-// when this is a mainnet wallet. The API independently enforces the gate.
 function availableTab(t) {
-  if (t.publicMarket) return S?.app?.devnet === false;
-  return !t.testSwap || S?.app?.devnet === true;
+  return !!t && (t.id !== "recovery" || (!paired && S?.app?.devnet === false));
 }
 function buildRail() {
   const rail = $("rail");
@@ -473,7 +471,7 @@ function buildRail() {
 export function go(id) {
   const target = TABS.find(t => t.id === id);
   if (!target) return;
-  if (!availableTab(target)) id = "echange";
+  if (!availableTab(target)) id = "overview";
   tab = id;
   try { sessionStorage.setItem("qbq-tab", id); } catch (e) { /* private mode */ }
   showTab();
@@ -481,7 +479,7 @@ export function go(id) {
   $("page").scrollTop = 0;
 }
 function showTab() {
-  if (!availableTab(TABS.find(x => x.id === tab))) tab = "echange";
+  if (!availableTab(TABS.find(x => x.id === tab))) tab = "overview";
   const t = TABS.find((x) => x.id === tab);
   setText($("pgTitle"), t.title); setText($("pgSub"), t.sub);
   $("pgSub").hidden = !t.sub;

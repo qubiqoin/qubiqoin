@@ -1,0 +1,26 @@
+[Unit]
+Description=QBQ legacy deposit recovery hints
+After=network.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/local/bin/qubiqoin-recovery /etc/qubiqoin-recovery/hints.json
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=64M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

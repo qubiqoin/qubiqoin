@@ -562,6 +562,8 @@ fn chrome_pairing_is_single_use_read_only_and_revoked_by_locking() {
         "/api/security/reveal",
         "/api/send/execute",
         "/api/bitcoin/psbt",
+        "/api/recovery",
+        "/api/recovery/vault",
         "/api/echange/keys",
         "/api/market/presence",
         "/api/chrome/issue",

@@ -140,7 +140,7 @@ pub(super) fn handle(app: &App, id: &str, epoch: u64, input: Value) -> Result<Va
             .is_some_and(|o| o.len() == if find { 2 } else { 6 }),
         CHANGED
     );
-    let hints = History::parse(&request(None, 32768, "/locked/recovery")?, now())?;
+    let hints = History::parse(&request(32768)?, now())?;
     let source = app.source().map_err(anyhow::Error::msg)?;
     let src = selected(app, id, epoch, |s| {
         Ok(crate::plans::prepare(s, Some(&source))?.0)
