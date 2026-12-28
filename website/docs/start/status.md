@@ -2,11 +2,11 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-[QBQ 1.3.16]({{com}}/news/#release-1316) blocks new Mainnet Exchanger deposits in the Windows wallet. The [public book]({{com}}/exchange/) and [Chrome]({{org}}/chrome/) display existing quotes. **Calculator** compares prices and **Find quotes** searches **Asks** and **Bids** by amount. The interface no longer offers new reservations. Mainnet quotes cannot exchange either asset.
+[QBQ 1.3.17]({{com}}/news/#release-1317) helps Windows users find previous BTC and QBQ returns. Unlock the original wallet and open **Exchanger → Locks and returns**. Windows checks local backups automatically. Choose **Find my returns** to search again. Keep a [separate return backup]({{doc:visual-backup}}).
 
-**Already made a deposit?** Keep a [separate return backup]({{doc:visual-backup}}). Eligible outputs can still list automatically. Stopping a pending listing or cancelling an open quote cannot shorten the lock. At maturity the original wallet must be selected, open, unlocked and connected for an automatic return. Read the [Windows handbook]({{doc:wallet-handbook}}) to check both transaction IDs.
+Windows keeps new Mainnet market deposits paused. The [public book]({{com}}/exchange/) and [Chrome]({{org}}/chrome/) display existing quotes. **Calculator** compares prices and **Find quotes** searches **Asks** and **Bids** by amount. These quotes cannot exchange assets. Cancelling a listing leaves the original lock in place. The [Windows handbook]({{doc:wallet-handbook}}) explains how to verify an earlier deposit and return.
 
-The signed release covers Windows, Linux and Hive OS. Chrome installs separately. Android remains on 1.3.5. See the [relay checks]({{org}}/security/#release-1312) and [return safeguards]({{repo}}/blob/main/docs/security/market-locked-quotes.md).
+The signed release covers Windows, Linux and Hive OS. Chrome installs separately. Android remains on 1.3.5. See the [relay checks]({{org}}/security/#release-1312), [local recovery]({{org}}/security/#release-1317) and [return safeguards]({{repo}}/blob/main/docs/security/market-locked-quotes.md).
 
 [QBQ 1.3.4]({{com}}/news/#release-134) fixed a Windows startup problem in 1.3.3 and included the earlier [two ML-DSA security fixes]({{org}}/security/#release-131). If the wallet stays on the loading screen, [follow the manual update steps]({{doc:visual-updates}}). Check [Downloads]({{org}}/download/) and the [Chrome page]({{org}}/chrome/) for current versions.
 

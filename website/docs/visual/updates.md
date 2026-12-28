@@ -2,13 +2,13 @@
 
 If version 1.0.2 says **This is the newest release**, it has checked for an eligible signed release. A GitHub tag by itself cannot trigger an update. The wallet needs a valid manifest for its network, a matching signature and a package for its platform.
 
-The automatic updater never offered 1.3.0. You can go directly to [QBQ 1.3.16]({{com}}/news/#release-1316), which includes [locked quote checks]({{org}}/security/#release-1312), the [earlier request restrictions]({{org}}/security/#release-1311) and [ML-DSA fixes]({{org}}/security/#release-131). You do not need to move coins or enter recovery words to install the update.
+The automatic updater never offered 1.3.0. You can go directly to [QBQ 1.3.17]({{com}}/news/#release-1317), which includes [locked quote checks]({{org}}/security/#release-1312), the [earlier request restrictions]({{org}}/security/#release-1311) and [ML-DSA fixes]({{org}}/security/#release-131). You do not need to move coins or enter recovery words to install the update.
 
 ## Keep lock records through an update
 
 If you have an active Mainnet lock, keep the encrypted `.qbqlock` file and both transaction IDs. For a QBQ lock, keep the complete descriptor and owner key path too.
 
-Windows 1.3.16 blocks new market deposits and imports earlier return files. Keep any backup made in 1.3.15. Older wallets may reject records containing the `owner_path` field. After restarting, select the original wallet, unlock it and check **Exchanger → Locks and returns**. A QBQ return requires synchronized Full DNA. Follow the [recovery guide]({{doc:visual-backup}}) if the record is missing.
+After updating to Windows 1.3.17, unlock the original wallet and open **Exchanger → Locks and returns**. The wallet automatically checks for local backups. Choose **Find my returns** to repeat the search. A QBQ return needs synchronized Full DNA. Keep your original files and follow the [recovery guide]({{doc:visual-backup}}) if the record is missing. New market deposits remain paused.
 
 An update cannot shorten a lock or create a signed return for an earlier output you listed manually. Use the original contract and recovery software for those outputs.
 

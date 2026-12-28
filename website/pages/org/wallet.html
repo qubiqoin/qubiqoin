@@ -113,7 +113,7 @@
     <div class="section-head">
       <p class="eyebrow">{{os:windows}}Windows</p>
       <h2 class="t-h2" id="install-windows">Install on Windows, step by step</h2>
-      <p><b>Updating a stalled 1.3.3 wallet?</b> Close the wallet and run the verified 1.3.16 installer over the existing installation. Leave your wallet data in place and open your existing wallet as usual. No recovery words are needed. <a href="{{com}}/news/#release-134">Read about the startup fix</a>.</p>
+      <p><b>Updating a stalled 1.3.3 wallet?</b> Close the wallet and run the verified 1.3.17 installer over the existing installation. Leave your wallet data in place and open your existing wallet as usual. No recovery words are needed. <a href="{{com}}/news/#release-134">Read about the startup fix</a>.</p>
       <p>The installer puts the wallet, its DNA (<code>qubiqoind</code>), the miner, the command-line wallet and the wallet daemon into one folder of your own user account. It needs no administrator rights.</p>
     </div>
     <ol class="wl-steps">
@@ -385,7 +385,7 @@ sha256sum -c SHA256SUMS
   </section>
   <section class="section" aria-labelledby="payments">
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}Windows 1.3.16 · Android 1.3.5</p>
+      <p class="eyebrow">{{ic:wallet}}Windows 1.3.17 · Android 1.3.5</p>
       <h2 class="t-h2" id="payments">Send again or pay several people at once</h2>
       <p>After a payment, the wallet can reuse eligible change once it checks the previous transaction with your node. Incoming transfers from other people still need confirmation. The incoming panel clears once payments confirm. Open History to check a receipt. On Windows, Receive shows whether the wallet is listening for node events or checking periodically.</p>
     </div>
@@ -430,7 +430,7 @@ sha256sum -c SHA256SUMS
     <div class="section-head">
       <p class="eyebrow">{{ic:wallet}}Windows wallet</p>
       <h2 class="t-h2" id="bitcoin">Locked quotes and the Bitcoin wallet</h2>
-      <p><b>Mainnet trading is unavailable.</b> Only the owner can reclaim a deposit. Even if two quotes match, neither person can claim the other’s coins. Do not send or lock funds to buy or sell. Windows 1.3.16 removes new deposits and reservations from the Exchanger.</p>
+      <p><b>Mainnet trading is unavailable.</b> Only the owner can reclaim a deposit. Even if two quotes match, neither person can claim the other’s coins. Do not send or lock funds to buy or sell. Windows 1.3.17 keeps new deposits paused. In Locks and returns, use <b>Find my returns</b> to check this wallet’s local backups and look up QBQ locks in Full DNA.</p>
       <p>In <b>Exchanger</b>, use <b>Calculator</b> to compare amounts or <b>Find quotes</b> to look for an exact match. <b>Asks</b> show QBQ locked by sellers. <b>Bids</b> show BTC locked by buyers. Select a row to check the deposit and its deadline. Candles group open quotes by placement time, and the USD view uses today’s conversion throughout.</p>
       <p>On Windows, <b>List existing lock</b> lets the owner publish a quote against an eligible deposit. A QBQ lock needs at least 49 days left at listing. A Bitcoin lock must outlast the quote. Each deposit needs at least six confirmations. <a href="/security/#release-1312">How the relay checks deposits</a>.</p>
       <p><b>Already locked funds in 1.3.15?</b> Open <b>Locks and returns</b> in the original wallet. Check the transaction ID and earliest return. A Bitcoin lock lasts the quote lifetime plus a day. A QBQ lock lasts 50 days. Cancellation, expiry and earlier reservations cannot release funds sooner.</p>

@@ -2,7 +2,7 @@
 
 [Open Exchanger](https://qubiqoin.com/exchange/) · [Live checks](https://api.qubiqoin.com/v1/market/locked) · [Admission and limits](security/market-locked-quotes.md)
 
-**Mainnet quotes cannot be bought or sold.** Windows 1.3.16 blocks new Exchanger deposits. An existing V2 quote identifies an output that only its original owner can spend after a deadline. Selecting the quote shows its details. Nothing moves between the two wallets. Never send BTC or QBQ separately to complete an exchange or unlock a deposit.
+**Mainnet quotes cannot be bought or sold.** Windows 1.3.17 blocks new Exchanger deposits. An existing V2 quote identifies an output that only its original owner can spend after a deadline. Selecting the quote shows its details. Nothing moves between the two wallets. Never send BTC or QBQ separately to complete an exchange or unlock a deposit.
 
 ## Read the Exchanger screen
 
@@ -15,7 +15,9 @@
 
 ## If you approved a lock in an earlier version
 
-Open **Exchanger → Locks and returns** in the original Windows wallet. Compare the deposit ID with the transaction on its own chain. A quote ID or a backup file alone cannot tell you whether a deposit reached the network. If the result is unclear, keep the return file and avoid a second payment. Windows 1.3.16 checks for earlier Bitcoin deposits without resending an unacknowledged funding transaction.
+Select and unlock the original Windows wallet. Open **Exchanger → Locks and returns**. Windows 1.3.17 checks its local backups for saved BTC and QBQ returns automatically. If a deposit is missing, select **Find my returns**. You can do this without choosing a file.
+
+Open **Details** and check the deposit ID on its own chain. A saved return can exist even if the original deposit never reached the network. The wallet checks earlier Bitcoin deposits without resending uncertain funding transactions. Never send a second payment to recover a missing record.
 
 **Quote expiry and lock maturity are different dates.** Expiry removes a listing. Maturity determines when the original owner can spend the output. Use the time shown for your specific lock. These were the rules for deposits created in Windows 1.3.15.
 
@@ -45,11 +47,21 @@ Open **Locks and returns → Details** to compare the deposit ID, return ID and 
 
 ### Where to find the recovery copy
 
-In Windows 1.3.15, the wallet saved a recovery copy before submitting a deposit. Under the wallet’s network data directory, `quote-backups/<wallet-id>/QBQ-<deposit-id>.qbqlock` contains the encrypted signed return. A QBQ ask also has an encrypted `.qbqdesc` descriptor backup there. Use the `.qbqlock` file for import. A file can exist even if submission failed. Verify the transaction on its own chain.
+The active records live in `quote-returns`. For deposits approved in Windows 1.3.15, the wallet also saved an encrypted return before submitting the deposit. Windows 1.3.17 looks in the original wallet’s network data directory for `quote-backups/<wallet-id>/QBQ-<deposit-id>.qbqlock` for both coins. It checks the file against the selected wallet and the original transaction. It cannot search another computer or recreate a missing signature from a quote ID.
 
-On another computer, restore and sync the original Windows wallet. In **Exchanger → Locks and returns → Restore return file**, choose the matching `.qbqlock` and select **Restore return**. Compare both transaction IDs with your records. Import restores return monitoring only. It cannot send a deposit or publish a new quote.
+If the return already appears, skip import. Otherwise try **Find my returns** in the original wallet. If you have a separate copy, restore and sync the original wallet first. In **Locks and returns**, expand **Advanced · Import a backup**, choose **Restore return file**, select the matching `.qbqlock` and choose **Restore return**. Verify both IDs in **Details**. Restoring tracking cannot publish a quote, send a new deposit or change the unlock time.
 
-Windows 1.3.16 imports earlier return files. QBQ files from 1.3.15 include the owner key path (`owner_path`) so the wallet can locate the signing key after a restore. Keep the complete QBQ descriptor and path for a possible withdrawal through **Vault** after maturity. Check for pending spends before trying another withdrawal.
+### If no signed return is available
+
+For QBQ, sync **Full DNA** in the original Windows wallet. **Find my returns** also checks for previously listed deposits with no tracked automatic return. The wallet downloads the same [public output list](security/market-locked-quotes.md#qbq-recovery-hints) as every other caller. It matches your receive keys locally and verifies the actual unspent outputs against Full DNA. The relay sees the network request and your IP address. The wallet sends no address, key, wallet ID or selected output to the relay.
+
+1. Compare the QBQ amount, transaction ID, output index and unlock time with your records. For a saved contract, select **Open Vault**. For a missing one, choose **Restore to Vault** and confirm **Restore contract** only if the details match. Wait for the wallet to sync.
+2. Check **Vault → Saved contracts**. Restoring a contract saves its spending conditions. It cannot move funds, shorten the lock or recreate an automatic return. Use **View descriptor** to keep a separate copy.
+3. Once network time reaches the threshold, check for pending or confirmed returns. If the output is still unspent and has no tracked return, use **Review return**. Verify the original owner's receiving address and fee before signing.
+
+If the search finds nothing, check **Vault → Saved contracts** directly. The list covers previously published QBQ offers only through 24 hours after each lock opens. A missing local key, an unavailable relay or an incomplete sync can also prevent a match. A missing result alone cannot tell you whether funds moved.
+
+Keep the encrypted `.qbqdesc` file and owner key path if available. A descriptor records spending conditions. The return importer takes only a signed `.qbqlock` backup. The Vault fallback applies to QBQ only. Keep the original spending tools for manually listed Bitcoin outputs. Never share recovery words with anyone who offers to unlock a deposit.
 
 ## Check an existing lock
 

@@ -138,7 +138,7 @@ Choose **Bitcoin wallet** to review a payment. The built-in account uses up to e
 
 Open **Exchanger → Order book** in Windows or inspect the [public QBQ/BTC book]({{com}}/exchange/). Each V2 quote identifies one existing time-locked output. Select a quote to compare its transaction ID and output number, owner, amounts, confirmations, last check and deadlines. The unit price comes from the two proposed totals. A dollar conversion is an estimate.
 
-**Mainnet quotes cannot exchange QBQ and BTC.** Windows 1.3.16 rejects new market deposits, including attempts from an older interface. The original owner alone can spend each existing deposit at maturity. A quote’s expiry only closes the listing. Never send a separate payment to complete a trade or unlock funds.
+**Mainnet quotes cannot exchange QBQ and BTC.** Windows 1.3.17 rejects new market deposits, including attempts from an older interface. The original owner alone can spend each existing deposit at maturity. A quote’s expiry only closes the listing. Never send a separate payment to complete a trade or unlock funds.
 
 For locks created in Windows 1.3.15, the dates follow these rules. For any earlier or manually listed output, check the terms of the original lock.
 
@@ -167,7 +167,7 @@ In **Find quotes**, enter one amount or specify both exact totals. Choose **View
 
 ### Manage an existing deposit
 
-1. Open **Exchanger → Locks and returns → Details** in the original Windows wallet. Compare the deposit and return transaction IDs with your records. A quote ID identifies a separate relay entry. If the deposit status is unclear, check the original transaction on its chain. The wallet continues to check uncertain Bitcoin deposits without sending them again.
+1. Unlock the original Windows wallet and open **Exchanger → Locks and returns**. Windows checks local backups automatically. If the return is missing, choose **Find my returns**. Open **Details** and compare the deposit and return IDs with your records. A quote ID identifies a separate relay entry. If the deposit status is unclear, check the original transaction on its chain. The wallet continues to check uncertain Bitcoin deposits without sending them again.
 2. Choose **Save another copy** to keep an encrypted `.qbqlock` file offline. The automatic backup and the wallet may be on the same disk. For QBQ, save the descriptor and owner key path too.
 3. To allow a previously approved automatic listing, keep the correct wallet selected, open, unlocked and connected. The wallet needs six confirmations and fresh relay checks within the first 24 hours from review. A seller must have at least 49 days remaining at admission. Missing that window leaves the original lock in place.
 4. Use **Stop auto-list** to stop a pending listing or **Your quotes → Cancel quote** to close an active listing. Neither action changes when the owner can spend the deposit.
@@ -178,9 +178,13 @@ An eligible output you already control can still be listed separately. It requir
 
 A failed listing, cancellation, expiry or reservation leaves the same return schedule. Keep the correct wallet selected and unlocked when the lock matures. If it was offline or you switched wallets, reopen it and reconnect. QBQ requires synchronized Full DNA. Bitcoin uses Blockstream. The wallet tries to submit the signed return once chain time permits. **A submitted return still needs confirmation.** Check its ID on the appropriate chain.
 
-To recover on another computer, restore the original wallet, let it sync and open **Exchanger → Locks and returns → Restore return file**. Select your `.qbqlock` backup, choose **Restore return** and compare both IDs. This restores the return without making a new deposit or publishing another quote. Windows 1.3.16 can import earlier return files. The [backup guide]({{doc:visual-backup}}) explains where to find the files and owner key path.
+If your deposit appears, skip the import step. To use a separate backup on another computer, restore and sync the original wallet. Under **Locks and returns**, expand **Advanced · Import a backup**, choose **Restore return file**, select the matching `.qbqlock` and choose **Restore return**. Verify both IDs. This restores tracking without creating a deposit or publishing a quote. The [backup guide]({{doc:visual-backup}}) covers local files and the owner key path.
 
-Fees, outages and reorganizations can delay or prevent a return. Check for a pending return before considering another spend. For a mature QBQ deposit, keep the descriptor for withdrawal through Vault. Never pay an unlocking fee to another person. The [Bitcoin guide]({{doc:visual-bitcoin}}) explains the built-in account's fees. The [privacy guide]({{doc:visual-privacy}}) explains which queries are public.
+If there is no tracked automatic return for a QBQ deposit, sync **Full DNA** and choose **Find my returns**. Windows fetches a common list of previously listed QBQ outputs, matches your receive keys locally and verifies the outputs against Full DNA. The relay can see your IP address. It receives no wallet ID, address, key or individual output request.
+
+Compare the exact output, amount and unlock time. Use **Open Vault** if the contract is saved, or **Restore to Vault → Restore contract** for a verified match. This restores the spending conditions without signing a transaction or scheduling a payment. Wait for sync. After maturity, check for pending or confirmed returns, then use **Vault → Saved contracts → Review return** to inspect the destination and fee. This fallback applies only to QBQ.
+
+Fees, outages and reorganizations can delay or prevent a return. Never pay an unlocking fee to another person. The [Bitcoin guide]({{doc:visual-bitcoin}}) explains the built-in account's fees. The [privacy guide]({{doc:visual-privacy}}) explains which queries are public.
 
 Chrome and the website can inspect V2 quotes. Managing a wallet-created return requires Windows. See the [technical notes]({{repo}}/blob/main/docs/security/market-locked-quotes.md) for the verification and recovery rules.
 
@@ -218,7 +222,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QBQ 1.3.16 announcement]({{com}}/news/#release-1316) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QBQ 1.3.17 announcement]({{com}}/news/#release-1317) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 

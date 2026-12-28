@@ -4,8 +4,8 @@
     <h1 class="t-h1">Send and receive QBQ in Chrome</h1>
     <p class="t-lead">Create an independent wallet in Chrome. Sign QBQ payments locally, inspect locked QBQ/BTC quotes or cancel an earlier request. The desktop app can stay closed.</p>
     <div class="btn-row">
-      <a class="btn btn-primary" href="{{repo}}/releases/download/v1.3.16/qubiqoin-chrome-1.3.16.zip">{{ic:download}}Download Chrome 1.3.16 ZIP</a>
-      <a class="btn" href="{{repo}}/releases/tag/v1.3.16">{{ic:external}}Release 1.3.16 on GitHub</a>
+      <a class="btn btn-primary" href="{{repo}}/releases/download/v1.3.17/qubiqoin-chrome-1.3.17.zip">{{ic:download}}Download Chrome 1.3.17 ZIP</a>
+      <a class="btn" href="{{repo}}/releases/tag/v1.3.17">{{ic:external}}Release 1.3.17 on GitHub</a>
       <a class="btn" href="/docs/visual-guides/chrome/">{{ic:book}}Wallet guide</a>
     </div>
   </header>
@@ -13,10 +13,10 @@
     <article class="glass pad stack">
       <h2 class="t-h3">Install the Chrome wallet</h2>
       <p>This release installs manually. The ZIP is separate from the signed desktop installer. It has no Chrome Web Store listing or automatic updates.</p>
-      <p class="t-label">Chrome 1.3.16 ZIP · SHA-256</p>
-      <pre class="code-block wrap"><code>b6911ea90adad088583793d602170eeaef0f9e1c8bf80f7dabf48f45f9aef989</code></pre>
+      <p class="t-label">Chrome 1.3.17 ZIP · SHA-256</p>
+      <pre class="code-block wrap"><code>1ea5efb753986605b206405e98f58a93016a6ef1be97e1662c5c1374e7716b6e</code></pre>
       <ol class="install-steps">
-        <li>Download <code>qubiqoin-chrome-1.3.16.zip</code>. Follow the <a href="/download/#verify-h">checksum instructions</a> and stop if any character differs. Extract the verified archive into a permanent folder.</li>
+        <li>Download <code>qubiqoin-chrome-1.3.17.zip</code>. Follow the <a href="/download/#verify-h">checksum instructions</a> and stop if any character differs. Extract the verified archive into a permanent folder.</li>
         <li>Open <code>chrome://extensions</code>, enable <b>Developer mode</b> and select <b>Load unpacked</b>.</li>
         <li>Select the folder containing <code>manifest.json</code>. Review the local storage and public API permissions. Pin QBQ in the Extensions menu.</li>
         <li>Choose <b>Create wallet</b>. Write down all 24 word-number pairs in order, complete the backup check and choose a unique password. Keep the paper offline. Anyone with a copy can spend the QBQ.</li>
@@ -25,7 +25,7 @@
   </section>
   <section class="section tight stack" aria-labelledby="exchange">
     <h2 class="t-h2" id="exchange">Inspect a locked QBQ/BTC quote</h2>
-    <p><b>Mainnet trading is unavailable.</b> Only the owner can reclaim a deposit. Never send or lock funds to complete a quote. If you already made a deposit in Windows 1.3.15, use <a href="/security/#release-1316">Locks and returns</a> in the original Windows wallet.</p>
+    <p><b>Mainnet trading is unavailable.</b> Only the owner can reclaim a deposit. Never send or lock funds to complete a quote. If you already made a deposit in Windows 1.3.15, use <a href="/security/#release-1317">Locks and returns</a> in the original Windows wallet.</p>
     <p>Open <b>Exchanger</b> and expand a quote. <b>Asks</b> show QBQ locked by sellers. <b>Bids</b> show Bitcoin locked by buyers. Check the amounts, funding transaction, confirmations and lock time. Expiry removes the listing without releasing the deposit.</p>
     <p>Chrome reads the <a href="{{com}}/exchange/">public book</a>. The relay checks a local QBQ node and compares Bitcoin data from Blockstream and mempool.space. If either chain cannot be checked, quotes disappear. Chrome does not independently validate the chains.</p>
     <p>Open Chrome in a full tab or visit the <a href="{{com}}/exchange/">website Exchanger</a>. Use <b>Calculator</b> to compare amounts and <b>Find quotes</b> to inspect an exact match. Candles group open quotes by placement time. USD uses today’s conversion rate. Only Windows can list eligible existing locks.</p>

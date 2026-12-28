@@ -35,7 +35,7 @@ Start with a task. Each picture uses a worked example, and the controls on the c
 
 The [QBQ/BTC book]({{com}}/exchange/) displays existing locks checked by the relay. In Windows, the full [Chrome tab]({{doc:visual-chrome}}) and the website, compare amounts in **Calculator** or search **Asks** and **Bids** with **Find quotes**. The owner alone can spend each deposit at maturity. Opening a quote cannot settle a trade.
 
-Windows 1.3.16 blocks new market deposits. If you made an earlier deposit, [keep a separate return backup]({{doc:visual-backup}}) and follow the [Windows handbook]({{doc:wallet-handbook}}) to check its listing, cancellation and return.
+Windows 1.3.17 automatically checks the selected, unlocked wallet’s local backups for BTC and QBQ returns. New market deposits remain blocked. [Keep a separate return backup]({{doc:visual-backup}}) and use the [Windows handbook]({{doc:wallet-handbook}}) to verify both transactions.
 
 ## Try a two-chain contract with test coins
 

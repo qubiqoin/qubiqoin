@@ -4,9 +4,9 @@ Create a mainnet wallet, recover an existing Chrome backup, receive QBQ, sign pa
 
 ## Install and update
 
-Version 1.3.16 bundles `fips204` 0.5.2 in the WebAssembly wallet engine. See the [security update in 1.3.1](../../docs/releases/1.3.1.md#security-update).
+Version 1.3.17 bundles `fips204` 0.5.2 in the WebAssembly wallet engine. See the [security update in 1.3.1](../../docs/releases/1.3.1.md#security-update).
 
-1. Find `qubiqoin-chrome-1.3.16.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) before extracting to a permanent folder. The SHA-256 for 1.3.16 is `b6911ea90adad088583793d602170eeaef0f9e1c8bf80f7dabf48f45f9aef989`.
+1. Find `qubiqoin-chrome-1.3.17.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) before extracting to a permanent folder. The SHA-256 for 1.3.17 is `1ea5efb753986605b206405e98f58a93016a6ef1be97e1662c5c1374e7716b6e`.
 2. Open `chrome://extensions`. Enable **Developer mode** and choose **Load unpacked**. Select the extracted folder containing `manifest.json`.
 3. Pin QBQ (previously QUBIQOIN in 1.2.9). Open it and use the expand button for a full tab.
 
@@ -51,7 +51,7 @@ The [visual guide](https://qubiqoin.org/docs/visual-guides/chrome/) covers each 
 
 ## Exchanger
 
-In 1.3.16, the read-only **QBQ/BTC quote book** shows the relay’s V2 checks of existing time locks. A bid reports BTC locked by a buyer. An ask reports QBQ locked by a seller. Expand a quote for the public key or key ID, transaction ID, output index, confirmations, expiry and lock threshold. Each quote needs at least six confirmations on its funding chain.
+In 1.3.17, the read-only **QBQ/BTC quote book** shows the relay’s V2 checks of existing time locks. A bid reports BTC locked by a buyer. An ask reports QBQ locked by a seller. Expand a quote for the public key or key ID, transaction ID, output index, confirmations, expiry and lock threshold. Each quote needs at least six confirmations on its funding chain.
 
 Chrome checks the format and freshness of the response. The public relay uses a local QBQ node and compares Bitcoin observations from Blockstream and mempool.space. These hosted services can fail or report incorrect data. Chrome does not independently verify either chain.
 
@@ -59,7 +59,7 @@ In the full tab, choose **Calculator** to compare proposed totals or **Find quot
 
 **Mainnet settlement is unavailable.** The interface no longer offers new reservations. Earlier reservations only closed two listings. No participant acquired a claim on the other asset. Never pay a quote directly.
 
-Windows 1.3.16 blocks new market deposits. Use the [original Windows wallet](../../docs/public-market.md#follow-the-deposit-and-restore-a-return) to monitor an existing lock, stop a pending listing, cancel a quote or restore a signed return. Chrome cannot import a `.qbqlock` file or submit a return, even when paired.
+Windows 1.3.17 keeps new market deposits disabled. To recover an existing lock, unlock the [original Windows wallet](../../docs/public-market.md#follow-the-deposit-and-restore-a-return) and open **Exchanger → Locks and returns**. Windows searches its local backups automatically. **Find my returns** repeats the check. Chrome cannot import a `.qbqlock` file or submit a return, even when paired.
 
 **Request archive** works separately. Earlier requests, including matched requests, never locked QBQ or BTC. Their amounts are historical terms. Only the original participants can sign a cancellation. Never send money for a quote or archived record.
 
@@ -96,7 +96,7 @@ cargo build --locked --release -p qubiqoin-market
 python integrations/chrome/test_market.py
 ```
 
-The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.3.16.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
+The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.3.17.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
 
 The Exchanger test uses a loopback relay, disposable Chrome profiles and a local fixture of earlier requests. It checks archive filtering, signing by participants, recovery from a lost reply and cancellation without a payment. Set `QBQ_MARKET_BIN`, `QBQ_MARKET_FIXTURE_BIN` and `QBQ_CHROME_TEST_ZIP` to override the paths. The `test_market.py --capture` mode uses the same isolated test data.
 

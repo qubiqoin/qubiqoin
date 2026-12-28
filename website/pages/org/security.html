@@ -8,6 +8,15 @@
   <div class="notice warn" role="note">{{ic:warn}}<div><b>Internally reviewed, not independently audited.</b> No outside party has audited any part of QUBIQOIN. Internal review reports are published in the repository as they are written, and are labelled as internal.</div></div>
 
   <article class="prose">
+    <h2 id="release-1317">Recover a previous deposit in QBQ 1.3.17</h2>
+    <ol>
+      <li>Unlock the original Windows wallet. Open <b>Exchanger → Locks and returns</b>. A tracked BTC or QBQ return needs no file selection. Keep the wallet selected, connected and unlocked at maturity for automatic submission. QBQ requires synchronized Full DNA.</li>
+      <li>Select <b>Find my returns</b> to check local backups and look for additional QBQ contracts. The public service provides output references and unlock times until one day after the lock opens. The original wallet checks its receive keys locally against verified outputs. A missing result does not establish that funds were spent.</li>
+      <li>For a matching QBQ lock without a saved return, select <b>Restore to Vault</b> and confirm the output. This saves the contract and an encrypted local copy. After sync, use <b>Open Vault</b>. Keep a separate backup of your descriptor.</li>
+      <li>Once the network time lock opens, choose <b>Review return</b> in Vault, verify the amount, fee and destination, and authorize the return. Check for confirmation. A cancelled listing cannot unlock a deposit early.</li>
+    </ol>
+    <p>The Vault fallback is for QBQ only. A missing local BTC return may require its original encrypted backup or the original recovery method. Never send a separate payment or disclose recovery words to get a refund. <a href="{{repo}}/blob/v1.3.17/docs/public-market.md">Recovery guide</a></p>
+
     <h2 id="release-1316">New Exchanger deposits paused in 1.3.16</h2>
     <p><strong>Do not pay for a quote.</strong> The deposit can only return to the original owner. Confirmations prove that a deposit was recorded. They cannot turn it into an exchange. Windows blocks new market deposits, including attempts from an earlier interface. Update all Windows installations you use. Ordinary transfers remain available.</p>
     <ol>

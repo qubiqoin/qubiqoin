@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="docs/releases/1.3.5.md"><img alt="Android 1.3.5" src="https://img.shields.io/badge/Android-1.3.5-bb0628?style=flat-square"></a>
-  <a href="docs/releases/1.3.16.md"><img alt="Windows wallet 1.3.16" src="https://img.shields.io/badge/Windows-1.3.16-bb0628?style=flat-square"></a>
+  <a href="docs/releases/1.3.17.md"><img alt="Windows wallet 1.3.17" src="https://img.shields.io/badge/Windows-1.3.17-bb0628?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-bb0628?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-18181b?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -25,9 +25,9 @@ Each QBQ payment requires two different post-quantum signatures per signer. Veri
 
 ![QBQ on Windows in dark mode with an isolated Devnet balance and recent activity](docs/images/wallet-overview.png)
 
-**QBQ 1.3.16 protects existing market deposits.** The Windows [Exchanger](docs/public-market.md) blocks new Mainnet deposits. It still monitors earlier locks and attempts their signed returns when due. **Mainnet quotes cannot exchange QBQ and BTC.** [Check a previous deposit](docs/public-market.md#follow-the-deposit-and-restore-a-return) or [read the release notes](docs/releases/1.3.16.md).
+**QBQ 1.3.17 can find saved BTC and QBQ returns on this computer.** Select and unlock the original Windows wallet, then open [Exchanger](docs/public-market.md) → **Locks and returns**. Windows checks local backups automatically. New Mainnet market deposits remain blocked. **Mainnet quotes cannot exchange BTC and QBQ.** [Recovery guide](docs/public-market.md#follow-the-deposit-and-restore-a-return) · [Release notes](docs/releases/1.3.17.md)
 
-> **[QBQ 1.3.16 includes the Windows startup fix](docs/releases/1.3.16.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome use separate downloads.
+> **[QBQ 1.3.17 includes the Windows startup fix](docs/releases/1.3.17.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome use separate downloads.
 >
 > Wallet examples use disposable accounts and test balances. Never pay an address or QR code from these images.
 
@@ -47,9 +47,9 @@ Each QBQ payment requires two different post-quantum signatures per signer. Veri
 
 | Platform | Start here | What runs locally |
 | --- | --- | --- |
-| Windows | [Download and verify 1.3.16](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
+| Windows | [Download and verify 1.3.17](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
 | Android | [Install and verify](integrations/android/README.md) · [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.5/QUBIQOIN-1.3.5-android.apk) | QBQ light wallet, multiple wallets, biometric approval and payment requests |
-| Chrome | [Installation and permissions](integrations/chrome/README.md) · [Verify the separate 1.3.16 ZIP](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing, read-only quotes and legacy cancellations |
+| Chrome | [Installation and permissions](integrations/chrome/README.md) · [Verify the separate 1.3.17 ZIP](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing, read-only quotes and legacy cancellations |
 
 The header shows network hash rate and spendable QBQ across pages. Use the visibility control to hide balances. Choose light or dark from the top bar.
 
@@ -79,6 +79,10 @@ Economy and Standard depend on participating relays and miners. A higher fee can
 
 ![Exchanger on Windows with labelled sample quotes](docs/images/wallet-exchanger-activity.png)
 
+**Missing a return file?** In the original Windows wallet, choose **Exchanger → Locks and returns → Find my returns**. A synced Full DNA can identify a matching QBQ contract even after cancellation. Choose **Restore to Vault** to save it. The example below uses a simulated output. [How recovery works](docs/public-market.md#follow-the-deposit-and-restore-a-return)
+
+![Windows 1.3.17 finding an example QBQ deposit without a local return file](docs/images/wallet-lock-recovery.png)
+
 *The Windows and Chrome screenshots show sample quotes for illustration.*
 
 **The [QBQ/BTC book](https://qubiqoin.com/exchange/) shows proposed prices.** Each ask points to QBQ locked by its owner. Each bid points to BTC locked by its owner. Even when the amounts match, neither person can claim the other asset. Never send a separate payment or an unlocking fee for a quote.
@@ -95,9 +99,9 @@ The relay checks a local QBQ node and compares Bitcoin observations from Blockst
 
 ### If you already locked funds
 
-In Windows, open **Exchanger → Locks and returns** in the original wallet. Save an offline copy of your encrypted `.qbqlock` file and compare the deposit and return IDs. Automatic listing can still run for eligible deposits. You can stop a pending listing or cancel an open quote. Neither action changes the original unlock time.
+Open **Exchanger → Locks and returns** in the original Windows wallet. If your deposit appears, open **Details** and check its transaction ID. Select **Save another copy** to keep a separate encrypted backup. If a return is missing, use **Find my returns**. This also checks public QBQ outputs against your local keys and synced Full DNA. A matching QBQ contract can be restored to **Vault** for a separate return review after maturity. Use **Advanced → Restore return file** for an off-device `.qbqlock` copy.
 
-At maturity the selected, unlocked and connected wallet attempts the signed return to the owner. QBQ requires synchronized Full DNA. Check the return transaction on its chain. Fees, connectivity and chain time affect confirmation. [Recovery guide](docs/public-market.md#follow-the-deposit-and-restore-a-return)
+Cancelling a listing cannot shorten a lock. At maturity, keep the original wallet selected, unlocked and online. The wallet attempts to submit the signed return. QBQ requires synchronized Full DNA. Fees and network conditions can delay or prevent confirmation. Verify the return ID on its own chain before counting those funds as available. [Recovery guide](docs/public-market.md#follow-the-deposit-and-restore-a-return)
 
 ### Earlier requests
 
@@ -111,7 +115,7 @@ To withdraw an earlier request, open **Exchanger** in the original Windows or Ch
 
 [![Active wallets ranked by open collateral](docs/images/mainnet/site-top-traders.png)](https://qubiqoin.com/exchange/#top-traders)
 
-[Exchanger protocol](docs/public-market.md) · [Security and limits](https://qubiqoin.org/security/#release-1316) · [Chrome guide](integrations/chrome/README.md#exchanger)
+[Exchanger protocol](docs/public-market.md) · [Security and limits](https://qubiqoin.org/security/#release-1317) · [Chrome guide](integrations/chrome/README.md#exchanger)
 
 ### Why swap settlement remains on test networks
 
@@ -452,7 +456,7 @@ object format; a recent Git is required to clone it.
 - [Swap contracts, verification and refunds](docs/spec/echange-protocol.md) · [Reference price specification](docs/spec/echange-price.md)
 - [Talks installation and moderation](deploy/talks/README.md) · [Chrome build and privacy](integrations/chrome/README.md)
 
-The [Chrome 1.3.16 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.16/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
+The [Chrome 1.3.17 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.17/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
 
 | Topic | Document |
 |---|---|

@@ -4,7 +4,7 @@
 
 The Windows desktop wallet has two ways to hold BTC. **Built-in** is the default on mainnet. **Bitcoin Core** connects to a separate local wallet and is required for test swaps. Check the account heading every time you switch. Switching does not transfer any coins. Mainnet swaps are disabled.
 
-Windows 1.3.16 blocks new Mainnet market deposits. Use **Bitcoin** for ordinary BTC payments. Never use **Send Bitcoin** to pay a quote or release a lock. The quote gives you no right to another person’s coins.
+Windows 1.3.17 blocks new Mainnet market deposits. Use **Bitcoin** for ordinary BTC payments. Never use **Send Bitcoin** to pay a quote or release a lock. The quote gives you no right to another person’s coins.
 
 ## Receive without a node
 
@@ -31,7 +31,7 @@ Check the time beside the balance. If a request fails, **Last known balance** sh
 
 ## Check an earlier Bitcoin lock
 
-In **Exchanger → Locks and returns → Details**, compare the deposit ID with the Bitcoin transaction. The return is a separate transaction to the original wallet. The wallet checks for an earlier funding transaction without rebroadcasting it if a provider lost the receipt. Do not send a second payment.
+Open **Exchanger → Locks and returns** in the original unlocked Windows wallet. Windows automatically checks its local backup directory. If your record is missing, choose **Find my returns**. Open **Details** and compare the deposit ID with the Bitcoin transaction. The return is a separate transaction to the original wallet. The wallet checks for an earlier funding transaction without rebroadcasting it if a provider lost the receipt. Do not send a second payment.
 
 A 24-hour bid created in Windows 1.3.15 set the earliest return threshold at 48 hours from review. Cancelling cannot shorten that deadline. Bitcoin’s median time must pass the threshold. The signed return includes a fee of 0.00000226 BTC under the 1.3.15 policy. A fixed fee can delay confirmation. [Bitcoin lock times]({{repo}}/blob/main/docs/security/market-locked-quotes.md).
 

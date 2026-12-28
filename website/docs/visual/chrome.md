@@ -12,9 +12,9 @@ The extension can sign ordinary QBQ mainnet payments with a local key. It can al
 
 The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-For `qubiqoin-chrome-1.3.16.zip` only, the SHA-256 digest is `b6911ea90adad088583793d602170eeaef0f9e1c8bf80f7dabf48f45f9aef989`.
+For `qubiqoin-chrome-1.3.17.zip` only, the SHA-256 digest is `1ea5efb753986605b206405e98f58a93016a6ef1be97e1662c5c1374e7716b6e`.
 
-The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.16 source tag]({{repo}}/tree/v1.3.16/integrations/chrome) for version 1.3.16. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
+The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.17 source tag]({{repo}}/tree/v1.3.17/integrations/chrome) for version 1.3.17. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
 
 ## Create a local wallet
 
@@ -63,7 +63,7 @@ For a larger chart, open the extension in a full tab or visit the [website Excha
 
 **Mainnet quotes cannot exchange BTC and QBQ.** The interface no longer offers new reservations. An earlier reservation only closed the listings. Chrome cannot fund a lock, submit a return or import a `.qbqlock` backup, even in a paired tab.
 
-Windows 1.3.16 blocks new market deposits. Use the [original Windows wallet]({{doc:wallet-handbook}}) to manage existing listings and recover earlier deposits.
+Windows 1.3.17 keeps new market deposits paused. Select and unlock the [original Windows wallet]({{doc:wallet-handbook}}) and open **Exchanger → Locks and returns**. Windows automatically looks for saved returns. If a record is missing, choose **Find my returns**.
 
 ### Cancel a request from the earlier archive
 
