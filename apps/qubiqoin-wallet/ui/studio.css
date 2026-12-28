@@ -1147,3 +1147,15 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
   #market-archive .exchange-accounts {grid-template-columns:minmax(0,36fr) minmax(0,64fr);padding-block:7px}
   #market-archive .xt-workspace {--xt-height:clamp(528px,calc(100dvh - 323px),880px)}
 }
+
+/* Review the debit and the net return together before entering a password. */
+.lock-summary {display:grid;gap:6px;min-width:0;padding:14px 16px;background:var(--bg-card);border:1px solid var(--line);border-radius:14px;font-variant-numeric:tabular-nums}
+.lock-summary>strong {font-size:clamp(20px,4vw,28px);letter-spacing:-.035em;line-height:1.3;overflow-wrap:anywhere}
+.lock-summary .row {padding:1px 0;border:0;display:flex;justify-content:space-between;gap:10px;font-size:13px;flex-wrap:wrap}
+.lock-summary .row b {margin-left:auto;text-align:right;overflow-wrap:anywhere}
+.lock-summary .row:nth-child(5) {border-top:1px solid var(--line);margin-top:4px;padding-top:10px}
+.lock-details {min-width:0}
+.lock-details summary {font-weight:600;cursor:pointer}
+.lock-details[open] summary {margin-bottom:12px}
+.modal-body:has(.lock-summary) {grid-template-columns:minmax(0,1fr);gap:12px}
+.modal-card:has(.lock-summary) {min-width:0}

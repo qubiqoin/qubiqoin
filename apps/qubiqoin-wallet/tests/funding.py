@@ -20,7 +20,7 @@ window.calls = [];
 window.active = true;
 const draft = {btc_sats:50000,qbq_qubits:500000000000,ttl:2592000};
 const txid = '1'.repeat(64), refund = '2'.repeat(64), token = '3'.repeat(64);
-const signedToken = '4'.repeat(64), owner = '5'.repeat(64);
+const owner = '5'.repeat(64);
 const kit = "abcdef", now = Math.floor(Date.now()/1000);
 const job = {txid,side:"buy",unlock:now+31*86400,amount:draft.btc_sats,net:49800,
   deadline:now+86400,confirmations:null,refund,auto_list:true,quote:null,receipt:false,
@@ -28,15 +28,19 @@ const job = {txid,side:"buy",unlock:now+31*86400,amount:draft.btc_sats,net:49800
 const api = async (url, body) => {
   if (body.wallet !== "wallet-id" || url !== "/api/market/funding") throw new Error("Unexpected request");
   const sell = body.side === "sell", amount = sell ? body.qbq_qubits : body.btc_sats;
-  calls.push({...body});
+  calls.push({...body,password:body.password?'[present]':undefined});
   switch(body.op) {
     case "review":
       return {token,terms:{...body,txid,vout:0,unlock:now+(sell?50:31)*86400,created:now,
         expires:now+draft.ttl,owner:(sell?"":"02")+owner},
         plan:{address:"example-lock",fee:250,refund_fee:200,refund_amount:amount-(window.badFee?199:200),
           destination:"example-return",descriptor:sell?"example-descriptor":undefined}};
-    case "sign": return {token:signedToken,kit,txid,refund};
-    case "fund": return {accepted:false,txid};
+    case "lock":
+      if (body.txid!==txid || body.token!==token || body.confirmed!==true || body.password!=="fixture only")
+        throw new Error("Incorrect approval.");
+      if (window.simulateBackupFailure) throw Object.assign(new Error("Backup error"),{status:400,data:{error:"Cannot save the signed return."}});
+      if (window.dropResponse) throw new Error("No response");
+      return {accepted:true,backup_saved:true,txid,refund};
     case "export": return {kit};
     case "restore": return {ok:true,txid};
     case "stop": job.auto_list = false; return {ok:true};
@@ -109,39 +113,33 @@ def check(page):
     panel = page.locator("#market-archive")
     for side in ["buy", "sell"]:
         page.evaluate("side=>start(side)", side)
-        if side == "buy":
-            expect(modal).to_contain_text("Blockstream")
-            assert page.evaluate("calls.length") == 0
-            button("Check Bitcoin balance").click()
         expect(title).to_contain_text("Review ")
         assert page.evaluate("calls.at(-1).op") == "review"
+        expect(box).to_have_count(0)
+        expect(modal).to_contain_text("No trade settlement")
+        expect(modal).to_contain_text("Earliest return")
+        expect(password).to_be_visible()
+        assert page.evaluate("document.querySelector('#modalBody').scrollWidth <= document.querySelector('#modalBody').clientWidth")
         if side == "sell":
+            modal.locator("summary").click()
             expect(modal).to_contain_text("example-descriptor")
+            modal.locator("summary").click()
         else:
             for amount in ["0.00050000", "0.00000250", "0.00000200", "0.00049800", "0.00050250"]:
                 expect(modal).to_contain_text(amount + " BTC")
-        box.check()
-        password.fill("fixture only")
-        button("Sign and prepare return").click()
-        expect(title).to_have_text("Back up before locking")
-        expect(password).to_have_count(0)
-        expect(box).to_be_disabled()
-        final = button("Lock 0.00050000 BTC" if side == "buy" else "Lock 5000.00000000 QBQ")
-        expect(final).to_be_disabled()
-        download("Save return file")
-        expect(final).to_be_disabled()
-        box.check()
-        if side == "sell":
-            button("Cancel").click()
-            assert page.evaluate("calls.at(-1).op") == "discard"
-            assert page.evaluate("calls.at(-1).token") == "4"*64
-            break
+        final = button("Lock 0.00050000 BTC" if side=="buy" else "Lock 5000.00000000 QBQ")
         final.click()
-        expect(panel).to_contain_text("Deposit status unknown")
-        expect(panel).to_contain_text("Check the deposit before retrying.")
-        assert page.evaluate("calls.map(x=>x.op)") == ["review", "sign", "fund"]
-        assert page.evaluate("calls.at(-1).token") == "4"*64
-        assert "password" not in page.evaluate("calls.at(-1)")
+        assert page.evaluate("calls.at(-1).op") == "review"
+        password.fill("fixture only")
+        final.evaluate("(b)=>{b.click(); b.click()}")
+        expect(panel).to_contain_text("Deposit submitted")
+        expect(panel).to_contain_text("Encrypted return saved locally")
+        expect(password).to_have_count(0)
+        assert page.evaluate("calls.slice(-2).map(x=>x.op)") == ["review","lock"]
+        assert page.evaluate("calls.at(-1).token") == "3"*64
+        assert page.evaluate("calls.at(-1).password") == "[present]"
+        if side == "sell":
+            break
         button("Stop auto-list").click()
         button("Stop listing").click()
         expect(panel).to_contain_text("Return only")
@@ -153,6 +151,12 @@ def check(page):
         expect(panel).to_contain_text("Return restored")
         assert page.evaluate("calls.at(-1).op") == "restore"
         download("Save another copy")
+    for mode, message in [("simulateBackupFailure","Cannot save the signed return."),("dropResponse","Deposit status unknown")]:
+        page.evaluate("mode=>{window[mode]=true;start('buy')}",mode)
+        password.fill("fixture only")
+        button("Lock 0.00050000 BTC").click()
+        expect(panel).to_contain_text(message)
+        page.evaluate("mode=>{window[mode]=false}",mode)
 
     page.evaluate('start("sell")')
     expect(title).to_have_text("Review QBQ lock")
@@ -161,15 +165,17 @@ def check(page):
     page.evaluate('window.badFee = true; start("sell")')
     expect(page.locator("#toast")).to_contain_text("fees changed")
     assert page.evaluate("calls.at(-1).op") == "discard"
-    assert page.evaluate("calls.filter(c=>c.op==='fund').length") == 1
+    assert page.evaluate("calls.filter(c=>c.op==='lock').length") == 4
+    assert page.evaluate("calls.filter(c=>['sign','fund'].includes(c.op)).length") == 0
     assert not errors, errors
     print("Desktop review, backup, uncertain deposit, restoration and cancellation tests passed.")
 
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser = pw.chromium.launch(channel='chrome')
         try:
-            check(browser.new_page(viewport={"width": 1140, "height": 850}, service_workers="block"))
+            for width in [1140, 390]:
+                check(browser.new_page(viewport={"width": width, "height": 850}, service_workers="block"))
         finally:
             browser.close()

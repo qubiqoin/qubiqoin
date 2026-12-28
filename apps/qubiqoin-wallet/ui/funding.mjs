@@ -1,5 +1,5 @@
 // Only the native wallet can prepare, sign or submit these transactions.
-// Keep the unbroadcast review separate from a possibly broadcast deposit.
+// The final amount button authorizes just the reviewed lock, never a trade.
 import {decimal, idOK, now} from "./market-model.mjs";
 
 const DAY = 86400, HEX_LIMIT = 2000000;
@@ -46,7 +46,6 @@ export function fundingPanel(c, wallet, alive, refresh) {
   const group = (...kids) => h("div",{class:"cluster"},kids);
   const stack = (...kids) => h("div",{class:"stack-sm"},kids);
   const row = (label,value) => h("div",{class:"row"},h("span",null,label),h("b",null,value));
-  const ack = (input,text) => h("label",{class:"switch"},input,h("span",null,text));
   const cancel = () => button("Cancel",{on:closeModal});
   const messages = h("div",{class:"stack-sm","aria-live":"polite"});
   const jobs = stack();
@@ -91,7 +90,6 @@ export function fundingPanel(c, wallet, alive, refresh) {
       if (!open) { discard(reply?.token); return null; }
       return reply;
     } finally {
-      if (body.op === "sign") body.password = "";
       if (open) closeModal();
     }
   }
@@ -100,10 +98,6 @@ export function fundingPanel(c, wallet, alive, refresh) {
     if (busy || !alive()) return;
     busy = true;
     try {
-      if (side === "buy" && !await confirmModal({
-        title:"Check Bitcoin funds?",ok:"Check Bitcoin balance",
-        text:"Blockstream can see your Bitcoin address and transaction lookups. The relay checks published outputs with Blockstream and mempool.space. No payment is sent during review."
-      })) return;
       const draft = {side,qbq_qubits,btc_sats,ttl};
       const record = await prepare("Preparing your lock…",{op:"review",...draft});
       if (!record) return;
@@ -117,94 +111,65 @@ export function fundingPanel(c, wallet, alive, refresh) {
     } finally { busy=false; }
   }
 
-  function costs(t,p) {
-    return h("div",{class:"grid-2"},
-      h("div",null,row("Lock",money(t,principal(t))),row("Funding fee",money(t,p.fee)),
-        row("Total debit",money(t,principal(t)+p.fee))),
-      h("div",null,row("Return fee",money(t,p.refund_fee)),row("Back to you",money(t,p.refund_amount)),
-        row("Earliest return",stamp(t.unlock))));
-  }
   function review({terms:t, plan:p, token}) {
-    let signing = false;
+    let submitted = false;
     const sale = t.side === "sell";
-    const password = h("input",{type:"password",maxlength:1024,autocomplete:"off"});
-    const backup = h("input",{type:"checkbox"});
-    const sign = async () => {
+    const amount = money(t,principal(t));
+    const password = h("input",{type:"password",maxlength:1024,autocomplete:"off",placeholder:"Wallet password"});
+    const send = async () => {
+      if (busy || submitted || !password.isConnected) return;
       check();
-      if (busy || signing) return;
-      if (!fresh(t)) throw new Error("Review expired. Cancel and check the amounts again.");
-      if (!backup.checked) throw new Error("Confirm your backup first.");
-      if (!password.value) throw new Error("Enter your wallet password.");
-      busy = signing = true;
-      const auth = {op:"sign",token,confirmed:true,backup:true,password:password.value};
+      if (!fresh(t)) throw new Error("Review expired. Start a new review.");
+      if (!password.value) { password.focus(); throw new Error("Enter your wallet password."); }
+      busy = submitted = true;
+      const auth = {op:"lock",token,txid:t.txid,confirmed:true,password:password.value};
       password.value = "";
       closeModal();
-      try {
-        const result = await prepare("Signing the lock and return…",auth);
-        if (!result) return;
-        if (!idOK(result.token) || result.token === token || result.txid !== t.txid ||
-            !idOK(result.refund) || !validKit(result.kit) || !fresh(t)) {
-          discard(result.token);
-          throw new Error("The signed lock changed or expired. No deposit was submitted.");
-        }
-        authorize(t,p,result);
-      } finally { auth.password=""; busy=false; }
-    };
-    openModal({title:"Review "+(sale?"QBQ":"Bitcoin")+" lock",wide:true,body:[
-      h("strong",null,(sale?"Sell ":"Buy ")+decimal(t.qbq_qubits)+" QBQ for "+decimal(t.btc_sats)+" BTC"),
-      costs(t,p),
-      notice("warn","Only you can spend this lock",
-        "There is no trade settlement. Cancellation or a failed listing cannot release the deposit early. Both network fees apply when funds return."),
-      note("After six confirmations within 24 hours, the wallet tries to publish your public key, deposit and terms for "+
-        lifetime(t.expires-t.created)+". Select and unlock this wallet for listing and return. A refund resumes when you come back."),
-      field("Contract address",hashbox(p.address,"Copy")),
-      field("Return to this wallet",hashbox(p.destination,"Copy")),
-      sale?field("Save this descriptor separately",hashbox(p.descriptor,"Copy descriptor"),
-        p.owner_path ? "Owner key · "+p.owner_path : undefined):null,
-      ack(backup,sale?"I saved the descriptor and backed up my recovery words.":"I backed up my wallet recovery words."),
-      field("Wallet password",password,"Signing prepares both transactions. You approve the deposit separately.")
-    ],actions:[cancel(),button("Sign and prepare return",{kind:"btn-primary",on:sign})],
-      onClose:()=>{password.value="";if(!signing)discard(token);}});
-  }
-  function authorize(t,p,signed) {
-    let submitted = false;
-    const saved = h("input",{type:"checkbox",disabled:true});
-    const lock = button("Lock "+money(t,principal(t)),{kind:"btn-primary",disabled:true,on:async()=>{
-      check();
-      if (busy || submitted || saved.disabled || !saved.checked) return;
-      if (!fresh(t)) throw new Error("Review expired. Cancel and start a new review.");
-      busy = submitted = true;
-      closeModal();
-      messages.replaceChildren(note("Submitting your deposit. The wallet may resend the same signed transaction. Do not pay again."));
+      messages.replaceChildren(note("Signing and checking your recovery copy before submission. Do not pay again."));
       messages.scrollIntoView({block:"nearest"});
-      let accepted = false;
+      let accepted = false, error = "";
       try {
-        const reply = await call({op:"fund",token:signed.token,backup:true,confirmed:true});
-        accepted = reply?.accepted === true && reply.txid === t.txid;
-      } catch {
-        // The deposit may already be on chain. Neither retry nor discard it.
-      } finally { busy=false; }
+        const reply = await call(auth);
+        accepted = reply?.accepted === true && reply.txid === t.txid &&
+          reply.backup_saved === true && idOK(reply.refund);
+      } catch (e) {
+        // A transport failure cannot establish that nothing was submitted.
+        if (e?.status === 400 && typeof e.data?.error === "string") error = e.data.error;
+      } finally {
+        auth.password = "";
+        busy = false;
+      }
       if (!alive()) return;
-      messages.replaceChildren(notice(accepted?"ok":"warn",accepted?"Deposit submitted":"Deposit status unknown",
-        accepted?"Wait for six confirmations. The wallet will check eligibility before listing.":
-          "Do not repeat this payment. Check the transaction and keep the return file.",
-        hashbox(t.txid,"Copy ID")));
+      if (error) {
+        messages.replaceChildren(notice("warn","Lock could not be completed",error,hashbox(t.txid,"Copy ID")));
+      } else {
+        messages.replaceChildren(notice(accepted?"ok":"warn",accepted?"Deposit submitted":"Deposit status unknown",
+          accepted?"Encrypted return saved locally. Keep a separate copy. Listing is attempted after six confirmations.":
+            "Do not pay again. Check this transaction in Locks and returns before retrying.",
+          hashbox(t.txid,"Copy ID")));
+      }
       await refresh();
-    }});
-    saved.addEventListener("change",()=>{lock.disabled = !saved.checked;});
-    const download = button("Save return file",{icon:"download",on:()=>{
-      saveKit(t.txid,signed.kit);
-      saved.disabled = false;
-    }});
-    openModal({title:"Back up before locking",wide:true,body:[
-      notice("info","Signed locally · No deposit sent",
-        "Save the encrypted .qbqlock file separately. You need this wallet or its recovery words to restore it."),
-      costs(t,p),
-      field("Deposit ID",hashbox(t.txid,"Copy")),
-      field("Return ID",hashbox(signed.refund,"Copy")),
-      group(download,h("small",{class:"muted",text:"Verify the download before continuing."})),
-      ack(saved,"I saved the return file. I understand that this lock cannot settle a trade or be released early.")
-    ],actions:[cancel(),lock],onClose:()=>{signed.kit="";if(!submitted)discard(signed.token);}});
+    };
+    const details = h("details",{class:"lock-details"},
+      h("summary",null,"Addresses and recovery"),
+      stack(field("Contract",hashbox(p.address,"Copy")),
+        field("Return to this wallet",hashbox(p.destination,"Copy")),
+        sale?field("QBQ descriptor",hashbox(p.descriptor,"Copy descriptor"),p.owner_path?"Owner key · "+p.owner_path:undefined):null,
+        note("The wallet saves an encrypted return in quote-backups under its data directory. Use Save another copy to back it up off this computer."),
+        note("The relay checks public outputs with Blockstream and mempool.space. Keep this wallet selected and unlocked for listing and return. Reopen it to resume.")));
+    openModal({title:"Review "+(sale?"QBQ":"Bitcoin")+" lock",body:[
+      h("div",{class:"lock-summary"},
+        h("span",{class:"muted"},(sale?"Sell":"Buy")+" quote · "+decimal(t.qbq_qubits)+" QBQ for "+decimal(t.btc_sats)+" BTC · "+lifetime(t.expires-t.created)),
+        h("strong",null,amount),
+        row("Funding fee",money(t,p.fee)),row("Total debit",money(t,principal(t)+p.fee)),
+        row("Return fee",money(t,p.refund_fee)),row("Back to you",money(t,p.refund_amount)),
+        row("Earliest return",stamp(t.unlock))),
+      notice("warn","Real deposit · No trade settlement",
+        "Only you can spend this lock after maturity. Cancelling or failing to list cannot unlock it early."),
+      note("The wallet saves your return before sending. Publishing your key and quote requires six confirmations within 24 hours."),
+      details,field("Wallet password",password)
+    ],actions:[cancel(),button("Lock "+amount,{kind:"btn-primary",icon:"lock",on:send})],
+      onClose:()=>{password.value="";if(!submitted)discard(token);}});
   }
 
   function restore() {
@@ -230,7 +195,7 @@ export function fundingPanel(c, wallet, alive, refresh) {
       } finally { busy=false; }
     };
     openModal({title:"Restore return file",body:[
-      note("Use the original wallet or restore its recovery words first. This restores the signed return only. It cannot fund a deposit or publish a quote."),
+      note("Use the original wallet or restore its recovery words first. A saved file does not prove the deposit was sent. Importing restores only its signed return."),
       note("The wallet checks Bitcoin transactions with Blockstream. The provider can see the transaction IDs."),
       field("Encrypted return file",file)
     ],actions:[cancel(),button("Restore return",{kind:"btn-primary",on:submit})],onClose:()=>{file.value="";}});
@@ -262,7 +227,8 @@ export function fundingPanel(c, wallet, alive, refresh) {
           await call({op:"recheck",txid});await refresh();
         }}):null,canStop?button("Stop auto-list",{small:true,on:stop}):null,button("Save another copy",{small:true,on:backup}),
         button("Details",{small:true,on:()=>openModal({title:"Lock and return",body:[
-          note(status),field("Deposit ID",hashbox(txid,"Copy")),field("Return ID",hashbox(j.refund,"Copy")),
+          note(status),field("Deposit ID",hashbox(txid,"Copy")),
+          j.side==="sell"&&plain(j.owner_path)?field("Owner key path",hashbox(j.owner_path,"Copy")):null,field("Return ID",hashbox(j.refund,"Copy")),
           j.quote?field("Quote ID",hashbox(j.quote,"Copy")):null,
           note("The network clock controls maturity. Reopen and unlock this wallet to resume checks after an outage.")
         ],actions:[button("Done",{on:closeModal})]})})));

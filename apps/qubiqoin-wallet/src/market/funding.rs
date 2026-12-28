@@ -1,5 +1,5 @@
-//! Balance-funded V2 owner locks. Funding is never automatic: the user
-//! reviews both fees, signs, saves a return kit and authorizes one deposit.
+//! One password authorizes one reviewed Mainnet owner lock. The native
+//! wallet verifies an encrypted, return-only backup before it can submit.
 //! An authenticated local job can list only that exact output and broadcast
 //! its already signed self-return. No relay input can choose a payment.
 use super::{App, CHANGED, active_words, confirmation, current, locked};
@@ -9,7 +9,7 @@ use axum::{Json, extract::State, response::Response};
 use qubiqoin_core::{Network, now, tx::Transaction};
 use qubiqoin_swap::bitcoin::OutPoint;
 use qubiqoin_wallet_core::{
-    ChainSource, MasterSeed, Wallet,
+    ChainSource, KeyPath, MasterSeed, Purpose, Wallet,
     file::{self, FileKey, LOCK_MAGIC},
     locked_quote::{HOLD, Terms},
     market::is_hex,
@@ -34,7 +34,12 @@ const MAX_ACTIVE: usize = 32;
 #[serde(deny_unknown_fields)]
 enum Return {
     Bitcoin(btc::Pair),
-    Qbq { refund: String, descriptor: String },
+    Qbq {
+        refund: String,
+        descriptor: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        owner_path: Option<String>,
+    },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -89,7 +94,11 @@ impl Job {
         Ok(terms)
     }
     fn summary(&self) -> Value {
-        json!({"txid":self.terms.txid,"side":self.terms.side,"unlock":self.terms.unlock,
+        let owner_path = match &self.pair {
+            Return::Qbq { owner_path, .. } => owner_path.as_deref(),
+            Return::Bitcoin(_) => None,
+        };
+        json!({"owner_path":owner_path,"txid":self.terms.txid,"side":self.terms.side,"unlock":self.terms.unlock,
             "amount":if self.terms.side=="buy"{self.terms.btc_sats}else{self.terms.qbq_qubits},
             "refund":self.refund_id,"net":self.net,"deadline":self.deadline(),"confirmations":self.seen,
             "auto_list":self.publish,"quote":self.listed.as_ref().map(Terms::id),"receipt":self.receipt,
@@ -164,6 +173,45 @@ impl Store {
             pair.strip_funding_signature()?;
         }
         self.pack(&kit)
+    }
+    // The recovery-only copy is never edited by the active job watcher.
+    // Its exact on-disk format is the same as "Save another copy".
+    fn backup(&self, txid: &str, extension: &str, bytes: &[u8]) -> Result<Vec<u8>> {
+        ensure!(is_hex(txid, 64) && is_hex(&self.wallet, 64), BAD);
+        let root = self.dir.parent().and_then(Path::parent).context(BAD)?;
+        let parent = root.join("quote-backups");
+        let dir = parent.join(&self.wallet);
+        for d in [&parent, &dir] {
+            match fs::create_dir(d) {
+                Ok(()) => (),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
+                Err(e) => return Err(e.into()),
+            }
+            let meta = fs::symlink_metadata(d)?;
+            ensure!(meta.is_dir() && !meta.is_symlink(), BAD);
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::MetadataExt;
+                ensure!(meta.file_attributes() & 0x400 == 0, BAD);
+            }
+        }
+        let path = dir.join(format!("QBQ-{txid}.{extension}"));
+        // Never replace a previous backup, even on ambiguous submission.
+        file::write_new(&path, hex::encode(bytes).as_bytes())?;
+        let stored = hex::decode(file::read_file(&path)?)?;
+        ensure!(stored == bytes, "Could not verify the recovery copy.");
+        Ok(stored)
+    }
+    fn backup_descriptor(&self, p: &qbq::Review) -> Result<()> {
+        let plain = Zeroizing::new(serde_json::to_vec(&json!({
+            "type":"qbq-lock-descriptor-v1","wallet":self.wallet,
+            "descriptor":p.descriptor,"owner_path":p.owner_path,"txid":p.txid
+        }))?);
+        let sealed = FileKey::from_seed(&self.seed)?.seal(LOCK_MAGIC, &plain)?;
+        let bytes = self.backup(&p.txid, "qbqdesc", &sealed)?;
+        let (_, opened) = FileKey::open_with_seed(LOCK_MAGIC, &bytes, &self.seed)?;
+        ensure!(opened.as_slice() == plain.as_slice(), BAD);
+        Ok(())
     }
     fn path(&self, txid: &str) -> Result<PathBuf> {
         ensure!(is_hex(txid, 64), BAD);
@@ -243,7 +291,6 @@ pub(crate) fn reserved_btc(app: &App, id: &str) -> Result<HashSet<OutPoint>> {
 enum Phase {
     Bitcoin(btc::Plan),
     Qbq(qbq::Review),
-    Signed(Box<Job>, Option<Transaction>),
 }
 pub(super) struct Review {
     phase: Phase,
@@ -367,12 +414,12 @@ fn prepare(app: &App, id: &str, epoch: u64, store: &Store, d: Draft) -> Result<V
     Ok(reply)
 }
 
-fn sign(
+fn lock(
     app: &App,
     id: &str,
     epoch: u64,
     store: &Store,
-    mut r: Review,
+    r: Review,
     mut input: Value,
 ) -> Result<Value> {
     let password = confirmation(app, &mut input)?;
@@ -386,6 +433,7 @@ fn sign(
             && r.fresh(),
         CHANGED
     );
+    locked::observers()?;
     let (pair, refund_id, parent) = match r.phase {
         Phase::Bitcoin(p) => {
             let _gate = app.bitcoin_gate.try_lock().context(BUSY)?;
@@ -398,7 +446,11 @@ fn sign(
         Phase::Qbq(p) => {
             let src = app.source().map_err(anyhow::Error::msg)?;
             let pair = selected(app, id, epoch, |s| {
-                qbq::sign(&mut s.wallet, &src, &p, input["backup"] == true)
+                // This check is native. A checkbox in the webview is not a backup.
+                store
+                    .backup_descriptor(&p)
+                    .context("Cannot save the QBQ descriptor. No deposit sent.")?;
+                qbq::sign(&mut s.wallet, &src, &p, true)
             })?;
             ensure!(
                 hex::encode(pair.funding.txid()) == r.terms.txid && pair.funding.fee() == p.fee,
@@ -409,17 +461,17 @@ fn sign(
                 Return::Qbq {
                     refund: hex::encode(pair.refund.to_bytes()),
                     descriptor: p.descriptor,
+                    owner_path: Some(p.owner_path),
                 },
                 refund,
                 Some(pair.funding.tx().clone()),
             )
         }
-        Phase::Signed(..) => bail!(CHANGED),
     };
     drop(fresh);
     // The exported copy authorizes recovery only. The ephemeral funding
     // authorization cannot be restored from it, even on the same machine.
-    let job = Job {
+    let mut job = Job {
         wallet: r.wallet.clone(),
         terms: r.terms.clone(),
         pair,
@@ -434,53 +486,20 @@ fn sign(
         warning: None,
     };
     let kit = store.kit(&job)?;
-    selected(app, id, epoch, |s| store.unpack(&kit)?.validate(&s.wallet))?;
-    r.token = token();
-    let reply =
-        json!({"token":r.token,"kit":hex::encode(kit),"txid":r.terms.txid,"refund":job.refund_id});
-    r.phase = Phase::Signed(Box::new(job), parent);
-    ensure!(r.fresh(), CHANGED);
-    current(app, id, Some(epoch))?.funding = Some(r);
-    Ok(reply)
-}
-fn commit_qbq(
-    app: &App,
-    s: &mut Session,
-    src: &crate::chain::NodeSource,
-    tx: &Transaction,
-) -> Result<bool> {
-    let verified = s
-        .wallet
-        .dry_run(tx, src, Some(s.wallet.settings().fee_ceiling))?;
-    let id = verified.txid();
-    let change = s.wallet.commit(verified);
-    if let Err(e) = s.wallet.save() {
-        s.wallet.uncommit(&change);
-        return Err(e.into());
-    }
-    let accepted = match src.submit_tx(tx) {
-        Ok(ack) => ack == id,
-        Err(qubiqoin_wallet_core::SourceError::Rejected(_)) => {
-            s.wallet.uncommit(&change);
-            s.wallet.save()?;
-            let snap = app.snapshot_of(s);
-            *app.snapshot.lock() = Some(snap);
-            bail!("The local node rejected the transaction.");
-        }
-        Err(_) => false,
-    };
-    let snap = app.snapshot_of(s);
-    *app.snapshot.lock() = Some(snap);
-    Ok(accepted)
-}
-fn fund(app: &App, id: &str, epoch: u64, store: &Store, r: Review) -> Result<Value> {
-    let Phase::Signed(mut job, parent) = r.phase else {
-        bail!(CHANGED)
-    };
+    let saved = store.backup(&job.terms.txid, "qbqlock", &kit)
+        .context("Cannot save the signed return. No deposit sent. Check disk space and the original lock ID.")?;
+    let recovery = store.unpack(&saved)?;
     ensure!(
-        job.terms == r.terms && job.wallet == store.wallet && !job.publish,
-        CHANGED
+        !recovery.publish
+            && recovery.listed.is_none()
+            && recovery.terms == job.terms
+            && recovery.refund_id == job.refund_id,
+        BAD
     );
+    if let Return::Bitcoin(pair) = &recovery.pair {
+        ensure!(!pair.has_funding_signature()?, BAD);
+    }
+    selected(app, id, epoch, |s| recovery.validate(&s.wallet))?;
     locked::observers()?;
     job.publish = true;
     let valid =
@@ -524,9 +543,41 @@ fn fund(app: &App, id: &str, epoch: u64, store: &Store, r: Review) -> Result<Val
         }
         _ => bail!(CHANGED),
     };
-    Ok(json!({"txid":job.terms.txid,"accepted":accepted}))
+    Ok(
+        json!({"txid":job.terms.txid,"refund":job.refund_id,"accepted":accepted,"backup_saved":true}),
+    )
 }
 
+fn commit_qbq(
+    app: &App,
+    s: &mut Session,
+    src: &crate::chain::NodeSource,
+    tx: &Transaction,
+) -> Result<bool> {
+    let verified = s
+        .wallet
+        .dry_run(tx, src, Some(s.wallet.settings().fee_ceiling))?;
+    let id = verified.txid();
+    let change = s.wallet.commit(verified);
+    if let Err(e) = s.wallet.save() {
+        s.wallet.uncommit(&change);
+        return Err(e.into());
+    }
+    let accepted = match src.submit_tx(tx) {
+        Ok(ack) => ack == id,
+        Err(qubiqoin_wallet_core::SourceError::Rejected(_)) => {
+            s.wallet.uncommit(&change);
+            s.wallet.save()?;
+            let snap = app.snapshot_of(s);
+            *app.snapshot.lock() = Some(snap);
+            bail!("The local node rejected the transaction.");
+        }
+        Err(_) => false,
+    };
+    let snap = app.snapshot_of(s);
+    *app.snapshot.lock() = Some(snap);
+    Ok(accepted)
+}
 fn status(app: &App, id: &str, epoch: u64, store: &Store) -> Result<Value> {
     let mut jobs = vec![];
     let mut unreadable = 0;
@@ -546,6 +597,23 @@ fn status(app: &App, id: &str, epoch: u64, store: &Store) -> Result<Value> {
         Ok(rate.and_then(|r| qbq::maximum(&s.wallet, r.next).ok()))
     })?;
     Ok(json!({"jobs":jobs,"max_qbq":max,"unreadable":unreadable}))
+}
+// New encrypted files remember the exact receive path. The descriptor
+// alone names only a key ID. Do not scan an arbitrary range from a file.
+fn owner_key(path: &str, account: u32, cached: usize) -> Result<KeyPath> {
+    let index = path
+        .rsplit('/')
+        .next()
+        .context(BAD)?
+        .parse::<u32>()
+        .context(BAD)?;
+    let key = KeyPath::new(account, Purpose::Receive, index);
+    ensure!(key.to_string() == path, BAD);
+    ensure!(
+        (index as usize) < cached.saturating_add(32),
+        "Sync the original wallet through receive path {key} before importing this return."
+    );
+    Ok(key)
 }
 fn restore(app: &App, id: &str, epoch: u64, store: &Store, kit: &str) -> Result<Value> {
     ensure!(kit.len() <= LIMIT * 2, BAD);
@@ -573,7 +641,22 @@ fn restore(app: &App, id: &str, epoch: u64, store: &Store, kit: &str) -> Result<
     j.warning = None;
     j.sent = false;
     selected(app, id, epoch, |s| {
-        if let Return::Qbq { descriptor, refund } = &j.pair {
+        if let Return::Qbq {
+            descriptor,
+            refund,
+            owner_path,
+        } = &j.pair
+        {
+            if let Some(path) = owner_path {
+                let state = s.wallet.state();
+                let count = state
+                    .keys
+                    .iter()
+                    .filter(|k| k.path.purpose == Purpose::Receive)
+                    .count();
+                let key = owner_key(path, state.account, count)?;
+                ensure!(hex::encode(s.wallet.key(key)?.key_id) == j.terms.owner, BAD);
+            }
             qbq::restore(&mut s.wallet, descriptor, &j.terms, &decode(refund)?)?;
         }
         j.validate(&s.wallet)?;
@@ -655,19 +738,31 @@ fn handle(app: &App, mut input: Value) -> Result<Value> {
         obj.remove("wallet");
         return prepare(app, &id, epoch, &store, serde_json::from_value(input)?);
     }
+    // No "sign, then fund" capability can survive in the webview.
+    // Reject old calls and bind every approval to the exact review and ID.
     ensure!(
-        input["confirmed"] == true && input["backup"] == true,
-        "Save and confirm your recovery backup first."
+        op == "lock"
+            && input["confirmed"] == true
+            && input.as_object().is_some_and(|o| o.len() == 6),
+        CHANGED
     );
     let r = state()?.funding.take().context(CHANGED)?;
     ensure!(
-        input["token"] == r.token && r.fresh() && r.wallet == store.wallet,
+        input["token"] == r.token
+            && input["txid"] == r.terms.txid
+            && r.fresh()
+            && r.wallet == store.wallet,
         CHANGED
     );
-    match op.as_str() {
-        "sign" => sign(app, &id, epoch, &store, r, input),
-        "fund" => fund(app, &id, epoch, &store, r),
-        _ => bail!(CHANGED),
+    let txid = r.terms.txid.clone();
+    let path = store.path(&txid)?;
+    ensure!(!path.try_exists()?, "This deposit is already tracked.");
+    match lock(app, &id, epoch, &store, r, input) {
+        Ok(result) => Ok(result),
+        Err(e) if path.try_exists().is_ok_and(|exists| !exists) => Err(e),
+        // The journal is durable before any submission. A failure from
+        // that point must not invite the user to create a second payment.
+        Err(_) => Ok(json!({"txid":txid,"accepted":false,"backup_saved":true})),
     }
 }
 pub(crate) async fn submit(State(app): State<Arc<App>>, Json(input): Json<Value>) -> Response {
@@ -1008,6 +1103,26 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn only_canonical_nearby_receive_paths_can_expand_recovery() {
+        let k = KeyPath::new(0, Purpose::Receive, 41);
+        assert_eq!(owner_key(&k.to_string(), 0, 10).unwrap(), k);
+        assert!(owner_key(&k.to_string(), 0, 9).is_err());
+        assert!(owner_key(&k.to_string(), 1, 10).is_err());
+        assert!(owner_key(&KeyPath::new(0, Purpose::Change, 1).to_string(), 0, 10).is_err());
+        assert!(
+            owner_key(
+                &KeyPath::new(0, Purpose::Receive, u32::MAX).to_string(),
+                0,
+                100
+            )
+            .is_err()
+        );
+        assert!(owner_key("../1", 0, 20).is_err());
+        let old = json!({"Qbq":{"refund":"0123","descriptor":"old"}});
+        let pair: Return = serde_json::from_value(old.clone()).unwrap();
+        assert_eq!(serde_json::to_value(pair).unwrap(), old);
+    }
+    #[test]
     fn listing_cannot_extend_the_review_or_outlive_the_lock() {
         let t = now();
         let mut job = sample(t);
@@ -1078,22 +1193,42 @@ pub(crate) mod tests {
         };
         let draft = json!({"op":"review","side":"buy","qbq_qubits":500000000000_u64,"btc_sats":50000,"ttl":30*DAY});
         let first = request(draft.clone()).unwrap();
-        let auth = json!({"op":"sign","token":first["token"],"confirmed":true,"backup":true,"password":PW});
+        let auth = json!({"op":"lock","token":first["token"],"txid":first["terms"]["txid"],"confirmed":true,"password":PW});
         app.market_session.lock().reset();
         assert!(request(auth).is_err());
         let review = request(draft.clone()).unwrap();
         assert_eq!(review["plan"]["fee"], 308);
         assert_eq!(review["plan"]["refund_amount"], 49774);
-        let sign = json!({"op":"sign","token":review["token"],"confirmed":true,"backup":true,"password":PW});
-        let signed = request(sign.clone()).unwrap();
-        let mut submit =
-            json!({"op":"fund","token":signed["token"],"backup":false,"confirmed":true});
-        assert!(request(submit.clone()).is_err());
+        let approval = |v: &Value| json!({"op":"lock","token":v["token"],"txid":v["terms"]["txid"],"confirmed":true,"password":PW});
+        let mut wrong = approval(&review);
+        wrong["txid"] = json!("11".repeat(32));
+        assert!(request(wrong).is_err());
+        assert!(request(approval(&review)).is_err());
+        let review = request(draft.clone()).unwrap();
+        let mut wrong = approval(&review);
+        wrong["password"] = json!("incorrect");
+        assert!(request(wrong).is_err());
+        let backup_dir = app.dir.join("quote-backups");
+        fs::write(&backup_dir, b"unavailable").unwrap();
+        let review = request(draft.clone()).unwrap();
+        assert!(request(approval(&review)).is_err());
         assert!(fixture(|s| s.posts.is_empty()).unwrap());
-        submit["backup"] = json!(true);
-        assert_eq!(request(submit.clone()).unwrap()["accepted"], true);
+        assert!(Store::open(&app, &id).unwrap().files().unwrap().is_empty());
+        fs::remove_file(&backup_dir).unwrap();
+        let review = request(draft.clone()).unwrap();
+        let submit = approval(&review);
+        for invalid in ["sign", "fund"] {
+            let mut legacy = submit.clone();
+            legacy["op"] = json!(invalid);
+            assert!(request(legacy).is_err());
+        }
+        assert!(fixture(|s| s.posts.is_empty()).unwrap());
+        let signed = request(submit.clone()).unwrap();
+        assert_eq!(signed["accepted"], true);
+        assert_eq!(signed["backup_saved"], true);
+        assert_eq!(signed["txid"], review["terms"]["txid"]);
+        assert!(signed.get("kit").is_none() && signed.get("token").is_none());
         assert!(request(submit).is_err());
-        assert!(request(sign).is_err());
         assert!(request(draft).is_err());
         assert_eq!(reserved_btc(&app, &id).unwrap().len(), 1);
         let store = Store::open(&app, &id).unwrap();
@@ -1117,7 +1252,18 @@ pub(crate) mod tests {
             assert_eq!(s.quotes[0].txid, signed["txid"]);
             assert_eq!(s.posts.len(), 1);
         });
-        let restore = json!({"op":"restore","kit":signed["kit"]});
+        let file = backup_dir
+            .join(&store.wallet)
+            .join(format!("QBQ-{}.qbqlock", signed["txid"].as_str().unwrap()));
+        let kit = fs::read_to_string(&file).unwrap();
+        let recovered = store.unpack(&hex::decode(&kit).unwrap()).unwrap();
+        assert!(!recovered.publish);
+        assert_eq!(recovered.refund_id, signed["refund"]);
+        let Return::Bitcoin(pair) = recovered.pair else {
+            panic!()
+        };
+        assert!(!pair.has_funding_signature().unwrap());
+        let restore = json!({"op":"restore","kit":kit});
         assert!(request(restore.clone()).is_err());
         let mut bad = file::read_file(&path).unwrap();
         bad[69] ^= 1;

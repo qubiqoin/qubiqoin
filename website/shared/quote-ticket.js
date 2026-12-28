@@ -218,7 +218,8 @@ export function createQuoteTicket({onList, onInspect, downloadLink}) {
     conversion.hidden = !hint.textContent;
     expires.hidden = quick;
     info.textContent = quick ? "Only exact whole quotes can be inspected. Mainnet swaps are unavailable." :
-      funding ? "Owner-only locks cannot settle trades. Your wallet can return funds only after maturity, even if you cancel earlier." :
+      funding ? (buy ? "Review checks your Bitcoin address with Blockstream. " : "") +
+        "Real owner-only lock. No trade settlement or early unlock." :
       wallet ? "Only existing time locks qualify. Listing does not move funds or execute a swap." :
       "Read-only calculator. Review an existing time lock in the Windows wallet. No settlement here.";
     submit.hidden = !quick && !wallet;
