@@ -1,6 +1,7 @@
-//! Loopback-only archive for signed Mainnet v1 requests. The only write
-//! is cancellation of a retained legacy request by a verified participant.
+//! Loopback-only relay. V1 accepts legacy cancellations only. V2 verifies
+//! previously funded quotes on both networks. No payment or settlement API.
 mod book;
+mod collateral;
 mod quote;
 use axum::{
     Json, Router,
@@ -52,6 +53,7 @@ impl Limits {
 struct Relay {
     fx: Option<std::path::PathBuf>,
     book: Mutex<Book>,
+    locked: Arc<collateral::Locked>,
     limits: Mutex<Limits>,
     verify: Arc<Semaphore>,
     reads: Arc<Semaphore>,
@@ -83,6 +85,38 @@ fn allow(s: &Relay, h: &HeaderMap, n: usize) -> bool {
         .unwrap_or(IpAddr::from([127, 0, 0, 1]));
     s.limits.lock().is_ok_and(|mut l| l.charge(ip, n))
 }
+async fn locked(State(s): State<Shared>, h: HeaderMap) -> Response {
+    if !allow(&s, &h, 1) {
+        return denied();
+    }
+    let Ok(permit) = s.reads.clone().try_acquire_owned() else {
+        return denied();
+    };
+    tokio::task::spawn_blocking(move || {
+        let _p = permit;
+        ok(s.locked.index())
+    })
+    .await
+    .unwrap_or_else(|_| denied())
+}
+async fn locked_status(State(s): State<Shared>, h: HeaderMap, Path(id): Path<String>) -> Response {
+    if !allow(&s, &h, 2) {
+        return denied();
+    }
+    let Ok(permit) = s.reads.clone().try_acquire_owned() else {
+        return denied();
+    };
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        match s.locked.status(&id) {
+            Some(v) => ok(v),
+            None => fail(StatusCode::NOT_FOUND, "Unknown locked quote."),
+        }
+    })
+    .await
+    .unwrap_or_else(|_| denied())
+}
+
 async fn feed(State(s): State<Shared>, h: HeaderMap) -> Response {
     if !allow(&s, &h, 1) {
         return denied();
@@ -149,6 +183,12 @@ async fn submit(State(s): State<Shared>, h: HeaderMap, body: axum::body::Bytes) 
     };
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
+        if let Ok(p) = serde_json::from_slice::<qubiqoin_wallet_core::locked_quote::Proof>(&body) {
+            return match s.locked.submit(p) {
+                Ok(receipt) => ok(receipt),
+                Err(message) => fail(StatusCode::CONFLICT, message),
+            };
+        }
         // Preserve the v1 cancellation encoding. Reject legacy publication,
         // matching and presence traffic before expensive verification.
         let Ok(request) = serde_json::from_slice::<Signed>(&body) else {
@@ -187,12 +227,15 @@ async fn main() -> std::io::Result<()> {
     let relay = Arc::new(Relay {
         fx: std::env::var_os("QBQ_MARKET_FX").map(Into::into),
         book: Mutex::new(Book::load(&root, now())?),
+        locked: collateral::Locked::open(&root)?,
         limits: Mutex::new(Limits::new()),
         verify: Arc::new(Semaphore::new(4)),
         reads: Arc::new(Semaphore::new(8)),
     });
     let app = Router::new()
         .route("/v1/market", get(feed).post(submit))
+        .route("/v1/market/locked", get(locked))
+        .route("/v1/market/locked/{id}", get(locked_status))
         .route("/v1/market/{id}", get(proof))
         .layer(DefaultBodyLimit::max(80 * 1024))
         .layer(axum::middleware::map_response(
@@ -224,6 +267,7 @@ mod tests {
         let original = std::fs::read(&path).unwrap();
         let relay = Arc::new(Relay {
             fx: None,
+            locked: collateral::Locked::open(dir.path()).unwrap(),
             book: Mutex::new(Book::load(dir.path(), now()).unwrap()),
             limits: Mutex::new(Limits::new()),
             verify: Arc::new(Semaphore::new(1)),
@@ -262,7 +306,12 @@ mod tests {
             StatusCode::BAD_REQUEST
         );
         assert_eq!(std::fs::read(&path).unwrap(), original);
-        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+        assert_eq!(
+            std::fs::read(dir.path().join("locked-v2/orders")).unwrap()[32..],
+            *b"[]"
+        );
+        assert_eq!(relay.locked.index()["quotes"], json!([]));
         assert_eq!(
             relay.book.lock().unwrap().index(now())["legacy_requests"][0]["state"],
             "matched"
