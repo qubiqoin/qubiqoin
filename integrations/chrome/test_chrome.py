@@ -389,6 +389,9 @@ def run(live, desktop):
                     return route.fulfill(json=dict(version=1, network="mainnet", pair="QBQ/BTC", time=int(time.time()),
                                                    mode="cancel_only", settlement=False, price=None, orders=[], trades=[],
                                                    requests=[], history=[], activity=[], legacy_requests=[]))
+                if name == "market/locked":
+                    assert route.request.method == "GET" and not route.request.post_data
+                    return route.fulfill(status=404, json={"error": "No quote observer in this fixture"})
                 if name == "tx":
                     assert route.request.method == "POST"
                     headers = route.request.all_headers()
@@ -460,6 +463,9 @@ def run(live, desktop):
             page.locator('[data-tab="exchange"]').click()
             expect(page.locator("#exchange")).to_contain_text("Cancellation only")
             expect(page.locator("#marketStatus")).to_contain_text("Live")
+            if not live:
+                expect(page.locator("#quotesStatus")).to_have_text("Quotes unavailable")
+                expect(page.locator("#quotesBook details")).to_have_count(0)
             page.screenshot(path=OUT / "chrome-exchange.png")
             page.locator('[data-tab="network"]').click()
             expect(page.locator(".country").first).to_be_visible(timeout=15000)

@@ -1,9 +1,84 @@
 import { action, allowed, decimal, fresh, idOK, lookupId, marketSnapshot, mine, now, sameRow } from "./market.mjs";
+import { readLockedBook, unitPrice } from "./locked-book.js";
 
 const deadline = t => new Date(t * 1000).toISOString().slice(0, 19).replace("T"," ") + " UTC";
 const short = id => id.slice(0, 8) + "…" + id.slice(-6);
 const tabs = { mine:"My requests", archive:"Earlier requests", history:"Closed requests" };
 const pageSize = 8;
+
+// No wallet, signer, storage, POST transport or archive state enters this view.
+function quoteBook({ $, el, read, visible }) {
+  let inFlight = false, newest = 0, session = 0, expiry;
+  function side(panel, label, rows) {
+    const title = el("div", undefined, "row");
+    title.append(el("b", label), el("small", rows ? String(rows.length) : "—"));
+    const open = new Set([...panel.querySelectorAll("details[open]")].map(d => d.dataset.id));
+    const focused = panel.contains(document.activeElement) ? document.activeElement.closest("details")?.dataset.id : null;
+    panel.replaceChildren(title);
+    if (!rows?.length) {
+      panel.append(el("p", rows ? "No current quotes" : "Unavailable", "mx-note"));
+      return;
+    }
+    const labels = el("div", undefined, "mx-cols");
+    labels.append(el("span", "BTC per QBQ"), el("span", "QBQ"), el("span", "Total BTC"));
+    panel.append(labels);
+    const list = el("div", undefined, "mx-quotes");
+    panel.append(list);
+    for (const q of rows) {
+      const entry = el("details"), summary = el("summary", undefined, "mx-cols");
+      entry.dataset.id = q.id;
+      summary.append(el("span", unitPrice(q)), el("span", decimal(q.qbq_qubits)), el("span", decimal(q.btc_sats)));
+      const details = el("dl");
+      for (const [key, value] of [
+        ["Quote ID", q.id], [q.side === "buy" ? "Bitcoin public key" : "QBQ key ID", q.owner],
+        [q.side === "buy" ? "Bitcoin transaction" : "QBQ transaction", q.txid], ["Output", q.vout],
+        ["Confirmations", q.confirmations], ["Checked", deadline(q.checked_at)],
+        ["Quote expires", deadline(q.expires)], ["Lock threshold", deadline(q.unlock)]
+      ]) details.append(el("dt", key), el("dd", value));
+      entry.append(summary, details);
+      entry.open = open.has(q.id);
+      list.append(entry);
+      if (focused === q.id) summary.focus({ preventScroll:true });
+    }
+  }
+  function paint(book) {
+    clearTimeout(expiry);
+    const ready = !!book?.ready;
+    $("quotesStatus").textContent = ready ? "Quotes · " + deadline(book.time).slice(11) : "Quotes unavailable";
+    $("quotesStatus").classList.toggle("ready", ready);
+    for (const [id, name, ok] of [["quotesQbq", "QBQ", book?.qbqReady], ["quotesBtc", "Bitcoin", book?.btcReady]]) {
+      $(id).textContent = name + " · " + (ok ? "Ready" : book ? "Not ready" : "Unknown");
+      $(id).classList.toggle("ready", !!ok);
+    }
+    side($("quotesBuy"), "Bids · BTC locked", ready ? book.buy : null);
+    side($("quotesSell"), "Asks · QBQ locked", ready ? book.sell : null);
+    $("quotesNote").textContent = ready ?
+      "The relay reports time locks with at least six confirmations. Expand a quote to inspect the output. No matching or settlement." :
+      "Quotes require recent checks on both chains. The archive is separate.";
+    if (book) expiry = setTimeout(() => paint(null), Math.max(1, book.invalidateAt * 1000 - Date.now()));
+  }
+  async function refresh() {
+    if (inFlight || !visible()) return;
+    const current = session;
+    inFlight = true;
+    try {
+      const book = readLockedBook(await read(), now(), newest);
+      if (current !== session || !visible()) return;
+      if (book) newest = book.time;
+      paint(book);
+    } catch {
+      if (current === session) paint(null);
+    } finally {
+      if (current === session) inFlight = false;
+    }
+  }
+  function clear() {
+    session++;
+    inFlight = false;
+    paint(null);
+  }
+  return { refresh, clear };
+}
 
 export function exchange({ $, el, api, announce, local }) {
   const storage = chrome.storage.local;
@@ -13,6 +88,7 @@ export function exchange({ $, el, api, announce, local }) {
   const account = () => local.marketAccount();
   const identity = () => account()?.id;
   const visible = () => active && !document.hidden;
+  const quotes = quoteBook({ $, el, read: () => api("market/locked"), visible });
   const ready = () => !failed && fresh(snapshot) && Math.abs(now() - snapshot.time) < 90;
   const marketTime = () => Math.max(now(), snapshot?.time || 0);
   const hasPending = () => !!identity() && pendingRecord?.owner === identity();
@@ -332,26 +408,32 @@ export function exchange({ $, el, api, announce, local }) {
     note();
     render();
   }
+  function refreshAll() {
+    refresh();
+    quotes.refresh();
+  }
   function navigate(showMarket) {
     clearInterval(timer);
     clearTimeout(expiryTimer);
+    quotes.clear();
     reset();
     active = showMarket;
     if (!active) return;
     note();
     render();
     storage.get("marketPending").then(s => pending(s.marketPending));
-    refresh();
-    timer = setInterval(refresh,15000);
+    refreshAll();
+    timer = setInterval(refreshAll,15000);
   }
   for (const btn of $("exchange").querySelectorAll("[data-market]")) btn.onclick = () => select(btn.dataset.market);
-  $("marketRefresh").onclick = refresh;
+  $("marketRefresh").onclick = refreshAll;
   $("marketLookup").onsubmit = event => { event.preventDefault(); lookup(lookupId($("marketId").value)); };
   document.addEventListener("visibilitychange", () => {
     if (!active) return;
-    if (document.hidden) reset();
-    else { render(); refresh(); }
+    if (document.hidden) { quotes.clear(); reset(); }
+    else { render(); refreshAll(); }
   });
-  window.addEventListener("pagehide",reset);
+  window.addEventListener("pagehide", () => { quotes.clear(); reset(); });
+  window.addEventListener("pageshow", e => { if (e.persisted && visible()) refreshAll(); });
   return {navigate,changed,pending};
 }

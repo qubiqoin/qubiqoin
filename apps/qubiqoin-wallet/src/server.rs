@@ -2723,6 +2723,8 @@ pub fn router(app: Arc<App>) -> Router {
             "/api/market/{op}",
             post(crate::market::route).layer(DefaultBodyLimit::max(80 * 1024)),
         )
+        .route("/api/market/locked", get(crate::market::locked::feed))
+        .route("/api/market/locked/submit", post(crate::market::locked::submit).layer(DefaultBodyLimit::max(8192)))
         .route("/api/echange/{op}", post(crate::echange::order))
         .route("/api/echange", get(crate::echange::book))
         .route("/api/plans", get(crate::plans::list))

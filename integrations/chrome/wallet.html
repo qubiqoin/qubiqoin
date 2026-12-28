@@ -198,15 +198,27 @@
       <section hidden id="exchange">
         <div class="row">
           <h1>Exchanger</h1>
-          <div class="row"><span id="marketStatus" role="status">Checking…</span>
+          <div class="row"><span id="quotesStatus" role="status">Checking quotes…</span>
             <button id="marketRefresh" type="button" data-icon="refresh" aria-label="Refresh market"></button></div>
         </div>
         <div class="mx-strip">
           <div class="row left"><img src="qubiqoin-mark-on-dark.svg" alt="" width="23" height="23"><span class="btc">₿</span>
             <b>QBQ / BTC</b></div>
-          <div><b>Archive</b><small>Cancellation only</small></div>
+          <div><b>Quote book</b><small>Read only</small></div>
         </div>
-        <p class="mx-boundary">Review earlier requests or cancel your own. No funds were locked. Never send a payment for an archived request.</p>
+        <div id="quotesBook" aria-label="Time-locked quotes" role="region">
+          <div class="mx-checks">
+            <span id="quotesQbq">QBQ · Checking</span>
+            <span id="quotesBtc">Bitcoin · Checking</span>
+          </div>
+          <div class="mx-sides">
+            <div class="mx-side" id="quotesBuy"></div>
+            <div class="mx-side" id="quotesSell"></div>
+          </div>
+          <p class="mx-note" id="quotesNote">Waiting for both chain observers.</p>
+        </div>
+        <div class="row mx-archive"><h2>Request archive</h2><span id="marketStatus" role="status">Checking…</span></div>
+        <p class="mx-boundary"><b>Cancellation only.</b> Earlier requests never locked funds. Never pay for an archived request.</p>
         <div id="marketNotice" role="status" hidden></div>
         <div id="marketPending" hidden></div>
         <div id="marketReview" hidden></div>

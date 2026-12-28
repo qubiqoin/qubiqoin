@@ -1,8 +1,8 @@
 """Local, disposable desktop profile. No real funds, public market or mining.
 
-Exercise the native Mainnet policy, then use a browser-only archive fixture
-to verify the UI including an unconfirmed receipt and an idempotent retry.
-Native signature/proof checks live in src/market.rs.
+Exercise the native Mainnet policy, then use browser-only fixtures to verify
+the locked quote review and the archive's idempotent cancellation retry.
+Native checks live in src/market.rs and src/market/locked.rs.
 """
 from contextlib import ExitStack
 from pathlib import Path
@@ -68,6 +68,16 @@ def run():
 
         def intercept(route):
             op = route.request.url.split("/")[-1]
+            if op.startswith("locked?"):
+                assert route.request.method == "GET"
+                t = int(time.time())
+                quote = dict(id="5"*64, side="sell", owner="6"*64, txid="9"*64,
+                             vout=0, qbq_qubits=100000000, btc_sats=10000, created=t,
+                             expires=t+3600, unlock=t+50*86400, confirmations=7, checked_at=t)
+                route.fulfill(json=dict(version=2, network="mainnet", pair="QBQ/BTC", mode="locked_quotes",
+                                       settlement=False, time=t, qbq_ready=True, btc_ready=True,
+                                       quotes=[quote], deposits=[], owned=[]))
+                return
             data = route.request.post_data_json
             assert data["wallet"] == active["wallet"]
             if op == "feed":
@@ -109,13 +119,52 @@ def run():
                 errors.append("unexpected operation " + op)
                 route.abort()
 
+        locked_ops = []
+
+        def locked_submit(route):
+            fields = route.request.post_data_json
+            assert fields["wallet"] == active["wallet"]
+            locked_ops.append(fields["op"])
+            if fields["op"] == "discard":
+                assert fields["token"] == "e"*64
+                route.fulfill(json=dict(ok=True))
+                return
+            assert fields["op"] == "review" and fields["kind"] == "list"
+            assert fields["btc_sats"] == 12345 and fields["qbq_qubits"] == 500000000
+            assert fields["txid"] == "7"*64 and fields["vout"] == 2 and fields["ttl"] == 3600
+            assert fields["side"] == "buy" and fields["unlock"] == at + 86400
+            assert "password" not in fields and "owner" not in fields
+            terms = dict(side="buy", owner="02"+"8"*64, txid="7"*64, vout=2,
+                         btc_sats=12345, qbq_qubits=500000000, unlock=at+86400,
+                         created=at, expires=at+3600)
+            route.fulfill(json=dict(id="4"*64, token="e"*64, intent=dict(
+                version=2, kind="list", terms=terms, at=at, counter="")))
+
         page.route("**/api/market/*", intercept)
+        page.route("**/api/market/locked/submit", locked_submit)
         page.route("**/api/bitcoin/*", lambda route: route.abort())
         page.goto(wallet.page_url)
         page.locator('[data-tab="echange"]').click(timeout=30000)
         archive = page.locator("#market-archive")
         expect(archive).to_contain_text("Request archive", timeout=20000)
         expect(archive).to_contain_text("Cancellations only")
+        book = archive.locator(".locked-book")
+        expect(book).to_contain_text("0.00010000 BTC")
+        book.locator("button.lq-row").click()
+        expect(page.locator("#modalBody")).to_contain_text("9"*64 + ":0")
+        page.locator("#modalActs").get_by_role("button", name="Done").click()
+        book.get_by_role("button", name="List existing lock").click()
+        expect(page.locator("#modalBody")).to_contain_text("No eligible QBQ output")
+        modal = page.locator("#modalBody")
+        modal.get_by_label("Bitcoin transaction ID").fill("7"*64)
+        modal.get_by_label("Output index").fill("2")
+        modal.get_by_label("Lock time (Unix seconds)").fill(str(at+86400))
+        modal.get_by_label("Requested QBQ").fill("5")
+        modal.get_by_label("Exact locked BTC").fill("0.00012345")
+        page.locator("#modalActs").get_by_role("button", name="Review quote").click()
+        expect(modal).to_contain_text("mempool.space")
+        expect(modal).to_contain_text("5.00000000 QBQ for 0.00012345 BTC")
+        page.locator("#modalActs").get_by_role("button", name="Back").click()
         expect(archive).to_contain_text("Your record")
         expect(archive).not_to_contain_text("Quick Swap")
         expect(archive).not_to_contain_text("Publish request")
@@ -152,6 +201,7 @@ def run():
         expect(archive).to_contain_text("Archive unavailable")
         expect(archive.locator(".archive-row")).to_have_count(0)
         expect(archive.get_by_role("button", name="Add Bitcoin")).to_be_visible()
+        assert locked_ops == ["review", "discard"], locked_ops
         assert not errors, errors
         print("Native cancel-only policy, archive filtering, signature review and single-ticket retry passed.")
 

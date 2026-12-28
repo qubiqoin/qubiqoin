@@ -1,5 +1,6 @@
-//! Mainnet archive only. Verify legacy proofs and let either participant
-//! cancel them. No public method creates an offer, match or check-in.
+//! V1 remains cancellation only. Separate V2 messages attest to existing
+//! time locks. Neither path authorizes a spend or a cross-chain exchange.
+pub(crate) mod locked;
 mod snapshot;
 
 use crate::app::App;
@@ -46,6 +47,7 @@ pub(crate) struct MarketSession {
     generation: u64,
     review: Option<Review>,
     approved: Option<(Ticket, Signed)>,
+    locked: locked::Session,
 }
 
 impl MarketSession {
@@ -57,10 +59,11 @@ impl MarketSession {
         self.generation = self.generation.wrapping_add(1);
         self.review = None;
         self.approved = None;
+        self.locked = locked::Session::default();
     }
 
     pub(crate) fn review_pending(&self) -> bool {
-        self.review.as_ref().is_some_and(Review::valid)
+        self.review.as_ref().is_some_and(Review::valid) || self.locked.review_pending()
     }
 }
 

@@ -1,5 +1,5 @@
-import { marketSnapshot, action, allowed, decimal, fresh, idOK, lookupId, mine, now, sameRow } from "./market-model.mjs";
-import { readFx } from "./market-math.mjs";
+import { marketSnapshot, action, allowed, decimal, fresh, idOK, lookupId, mine, now, parseUnits, sameRow } from "./market-model.mjs";
+import { readFx, btc, unitUsd, usd, usdLimit } from "./market-math.mjs";
 
 const stamp = t => new Date(t * 1000).toLocaleString();
 const brief = id => id.slice(0, 8) + "…" + id.slice(-8);
@@ -33,7 +33,8 @@ export function marketPanel(c, wallet, visible, onFx) {
     on:{input:()=>{limit=20;paint();}}});
   const tabs = paired ? [] : ["Mine","All"].map((label,index)=>h("button",{type:"button",text:label,
     on:{click:()=>{mineOnly=index===0;limit=20;paint();}}}));
-  const root = h("div",{class:"stack public-market",id:"market-archive"},accounts,
+  const locked=paired?null:lockedBook(c,wallet,alive,quoteNow);
+  const root = h("div",{class:"stack public-market",id:"market-archive"},accounts,locked?.root,
     h("div",{class:"archive-layout"},
       h("section",{class:"card archive-card"},
         h("div",{class:"card-head"},h("h2",null,icon("history"),"Request archive"),
@@ -43,7 +44,7 @@ export function marketPanel(c, wallet, visible, onFx) {
       h("div",{class:"stack"},shortcuts,
         h("div",{class:"card archive-guide"},
           h("h3",null,icon("security"),"Cancellations only"),
-          note("Mainnet trading is closed. Earlier requests never locked QBQ or Bitcoin."),
+          note("These archived requests never locked QBQ or Bitcoin."),
           note("Either participant can cancel before expiry. This publishes a signature and moves no funds."),
           paired?note("Use the desktop wallet to cancel."):null,
           button("Bitcoin account",{icon:"btc",on:()=>c.go("bitcoin")})))));
@@ -207,11 +208,241 @@ export function marketPanel(c, wallet, visible, onFx) {
   function tick(){
     if(!alive()||!visible()||document.hidden)return;
     if(fx&&!quoteNow()){fx=null;onFx(null);}
+    locked?.tick();
     if(snapshot&&!fresh(snapshot)){snapshot=null;paint();}
     if(pending&&!busy&&late(pending))retry();
     if(Date.now()>=next)void refresh();
   }
   return {root,accounts,shortcuts,tick,quoteNow,dispose(){
-    disposed=true;owner=null;snapshot=null;pending=null;fx=null;root.replaceChildren();
+    disposed=true;locked?.dispose();owner=null;snapshot=null;pending=null;fx=null;root.replaceChildren();
   }};
+}
+
+// A V2 quote names one already locked output. Both the review and the
+// signature stay bound to the selected wallet's unlock session.
+const quoteFields=["side","owner","txid","vout","qbq_qubits","btc_sats","created","expires","unlock"];
+const sameQuote=(a,b)=>!!a&&!!b&&quoteFields.every(k=>a[k]===b[k]);
+const outpoint=o=>o.txid+":"+o.vout;
+const validTerms=o=>idOK(o?.id)&&idOK(o.txid)&&Number.isSafeInteger(o.vout)&&o.vout>=0&&o.vout<4294967295&&
+  (o.side==="sell"?idOK(o.owner)&&o.unlock-o.created>=49*86400:o.side==="buy"&&/^0[23][0-9a-f]{64}$/.test(o.owner))&&
+  [o.qbq_qubits,o.btc_sats,o.created,o.expires,o.unlock].every(n=>Number.isSafeInteger(n)&&n<=2100000000000000)&&
+  o.qbq_qubits>=100000&&o.btc_sats>=2000&&o.created>=500000000&&o.expires-o.created>=600&&
+  o.expires-o.created<=2592000&&o.unlock>o.expires&&o.unlock<=4102444800;
+function lockedData(raw){
+  const ids=new Set(),points=new Set();
+  const check=ok=>{if(!ok)throw new Error("Invalid quote data.");};
+  check(raw?.version===2 && raw.pair==="QBQ/BTC" && raw.mode==="locked_quotes" && raw.network==="mainnet" &&
+    raw.settlement===false && typeof raw.btc_ready==="boolean" && typeof raw.qbq_ready==="boolean" &&
+    Number.isSafeInteger(raw.time) && fresh(raw) && Array.isArray(raw.quotes) && raw.quotes.length<=1024 &&
+    Array.isArray(raw.deposits) && Array.isArray(raw.owned));
+  for(const q of raw.quotes){
+    check(raw.qbq_ready&&raw.btc_ready&&validTerms(q)&&q.created<=raw.time&&q.expires>raw.time&&
+      Number.isSafeInteger(q.checked_at)&&q.checked_at<=raw.time&&raw.time-q.checked_at<=25&&
+      Number.isSafeInteger(q.confirmations)&&q.confirmations>=6&&!ids.has(q.id)&&!points.has(q.side+outpoint(q)));
+    ids.add(q.id);points.add(q.side+outpoint(q));
+  }
+  check(raw.owned.every(q=>validTerms(q)&&(!ids.has(q.id)||sameQuote(q,raw.quotes.find(r=>r.id===q.id)))));
+  check(raw.deposits.every(d=>idOK(d?.txid)&&idOK(d.owner)&&Number.isSafeInteger(d.vout)&&d.vout>=0&&
+    Number.isSafeInteger(d.qbq_qubits)&&d.qbq_qubits>0&&Number.isSafeInteger(d.unlock)&&d.confirmations>=6));
+  return raw;
+}
+
+function btcPrice(row){
+  const q=BigInt(row.qbq_qubits),scale=1000000000000n;
+  const p=(BigInt(row.btc_sats)*scale+q/2n)/q;
+  if(!p)return "<0.000000000001 BTC";
+  const fraction=(p%scale).toString().padStart(12,"0").replace(/0+$/,"").padEnd(8,"0");
+  return (p/scale).toString()+"."+fraction+" BTC";
+}
+
+function lockedBook(c,wallet,alive,quoteNow){
+  const {h,api,button,field,hashbox,notice,icon,openModal,closeModal}=c;
+  const note=text=>h("p",{class:"muted",text});
+  const cluster=(...nodes)=>h("div",{class:"cluster"},nodes);
+  const checks=h("div",{class:"lq-checks",role:"status"}),sides=h("div",{class:"lq-sides"});
+  const personal=h("div",{class:"lq-personal"}),actions=cluster();
+  const receipt=h("div",{"aria-live":"polite"});
+  const root=h("section",{class:"card locked-book","aria-label":"Locked quotes"},
+    h("div",{class:"card-head"},h("h2",null,icon("lock"),"Locked quotes",h("small",null,"QBQ / BTC")),actions),
+    checks,sides,personal,receipt,
+    note("Only existing time locks qualify. A reservation closes two matching quotes. It does not swap coins, unlock a deposit or settle a payment."));
+  let data=null,own=[],received=0,next=0,busy=false,loading=false,epoch=0,started=false,rendered="";
+  const boardTime=()=>data?data.time+Math.floor((performance.now()-received)/1000):0;
+  const ready=()=>data?.qbq_ready&&data.btc_ready&&fresh(data)&&boardTime()-data.time<=25;
+  const active=()=>ready()?data.quotes.filter(o=>boardTime()-o.checked_at<=25&&o.expires>Math.max(now(),boardTime())):[];
+  const mineId=id=>own.some(q=>q.id===id);
+  const eligible=()=>ready()?data.deposits.filter(d=>d.unlock-now()>=49*86400&&d.qbq_qubits>=100000&&d.qbq_qubits<=2100000000000000):[];
+  const route=async body=>{
+    if(!alive())throw new Error("Unlock the selected wallet.");
+    const reply=await api("/api/market/locked/submit",{...body,wallet});
+    if(!alive())throw new Error("The active wallet changed.");
+    return reply;
+  };
+  function paint(force=false){
+    if(!alive())return;
+    const rows=active(),fx=quoteNow();
+    own=own.filter(q=>q.expires>now());
+    const key=[ready(),data?.time,rows.map(o=>o.id),own.map(o=>o.id),busy,loading,fx?.at,eligible().length].join("|");
+    if(rendered===key&&!force)return;
+    rendered=key;
+    const online=ready();
+    const badge=(name,good)=>h("span",{class:good?"lq-ok":"lq-down"},name+" · "+(good?"Ready":"Unavailable"));
+    const live=data&&fresh(data)&&boardTime()-data.time<=25;
+    checks.replaceChildren(badge("QBQ",live&&data.qbq_ready),badge("Bitcoin",live&&data.btc_ready),
+      h("small",null,online?"Relay checks · 6+ confirmations · "+new Date(data.time*1000).toLocaleTimeString():
+        loading&&!data?"Checking deposits…":"Listings pause until both networks can be checked."));
+    actions.replaceChildren(button("Refresh quotes",{icon:"refresh",small:true,disabled:loading||busy,on:reload}),
+      button("List existing lock",{kind:"btn-primary",small:true,disabled:!online||busy,on:list}));
+    function half(side,title){
+      const arr=rows.filter(q=>q.side===side).sort((a,b)=>{
+        const delta=BigInt(a.btc_sats)*BigInt(b.qbq_qubits)-BigInt(b.btc_sats)*BigInt(a.qbq_qubits);
+        return (side==="sell"?1:-1)*Number(delta);
+      });
+      return h("section",{class:"lq-side lq-"+side},
+        h("h3",null,title,h("small",null,String(arr.length))),
+        arr.length?h("div",{class:"lq-row lq-labels"},h("span",null,"Per QBQ"),h("span",null,"QBQ"),h("span",null,"Total BTC")):null,
+        h("div",{class:"lq-scroll"},arr.length?arr.map(q=>h("button",{type:"button",class:"lq-row",
+          on:{click:()=>inspect(q)}},h("b",null,fx?unitUsd(q,fx):btcPrice(q),h("small",null,fx?btcPrice(q):"Per QBQ")),
+          h("span",null,btc(q.qbq_qubits),h("small",null,mineId(q.id)?"Yours":q.confirmations+" confirmed")),
+          h("span",null,btc(q.btc_sats),h("small",null,fx?"≈ "+usd(q.btc_sats,fx):"View quote")))):
+          h("p",{class:"lq-empty"},online?"No confirmed "+title.toLowerCase():"Waiting for fresh checks")));
+    }
+    sides.replaceChildren(half("sell","Sell quotes"),half("buy","Buy quotes"));
+    personal.replaceChildren();
+    if(own.length)personal.append(h("h3",null,"Your quotes"),...own.map(o=>h("div",{class:"lq-own"},
+      h("div",null,h("strong",null,(o.side==="sell"?"Sell · ":"Buy · ")+terms(o)),h("small",null,brief(o.id)+" · "+
+        (rows.some(r=>r.id===o.id)?"Listed":"Status unconfirmed")+" · Expires "+stamp(o.expires))),
+      button("Cancel quote",{small:true,disabled:busy,on:()=>review({kind:"cancel",id:o.id},o)}))));
+  }
+  async function reload(){
+    if(!alive()||loading||busy)return;
+    const seq=epoch;
+    loading=true;
+    try{
+      const result=lockedData(await api("/api/market/locked?wallet="+encodeURIComponent(wallet)));
+      if(!alive()||epoch!==seq)return;
+      data=result;received=performance.now();own=result.owned;
+    }catch{if(epoch===seq)data=null;}
+    finally{
+      loading=false;next=epoch===seq?Date.now()+12000:0;
+      if(alive())paint(true);
+    }
+  }
+  function describe(q){
+    return [h("strong",null,(q.side==="sell"?"Sell ":"Buy ")+terms(q)),
+      note("Expires "+stamp(q.expires)+" · Time lock opens "+stamp(q.unlock)),
+      field("Quote ID",hashbox(q.id,"Copy quote ID")),field("Locked output",hashbox(outpoint(q),"Copy output")),
+      field(q.side==="buy"?"Bitcoin public key":"QBQ key ID",hashbox(q.owner,"Copy owner"))];
+  }
+  function inspect(q){
+    if(!alive())return;
+    const ownSide=mineId(q.id);
+    const candidates=active().filter(o=>mineId(o.id)&&o.side!==q.side&&o.btc_sats===q.btc_sats&&o.qbq_qubits===q.qbq_qubits);
+    openModal({title:ownSide?"Your quote":"Locked quote",body:[
+      ...describe(q),note("Relay observation at "+stamp(q.checked_at)+" · "+q.confirmations+" confirmations."),
+      note("Only an opposite quote for exactly the same two amounts can be reserved. Neither party receives a payment."),
+      !ownSide&&candidates.length?h("div",{class:"stack-sm"},...candidates.map(o=>button("Reserve with "+brief(o.id),
+        {on:()=>review({kind:"reserve",id:o.id,counter:q.id},o)}))):null],
+      actions:[button("Done",{on:closeModal}),ownSide?button("Review cancellation",{on:()=>review({kind:"cancel",id:q.id},q)}):null].filter(Boolean)});
+  }
+
+  function list(){
+    if(!ready()||busy)return;
+    const choices=eligible(),fx=quoteNow();
+    const select=pairs=>h("select",null,pairs.map(([v,t])=>h("option",{value:v,text:t})));
+    const side=select([...(choices.length?[["sell","Sell · QBQ contract"]]:[]),["buy","Buy · Bitcoin time lock"]]);
+    const deposit=select(choices.map((d,i)=>[String(i),decimal(d.qbq_qubits)+" QBQ · "+brief(d.txid)+":"+d.vout]));
+    const input=mode=>h("input",{type:"text",inputmode:mode,autocomplete:"off",spellcheck:"false",maxlength:mode==="text"?64:20});
+    const tx=input("text"),index=input("numeric"),lockTime=input("numeric"),quantity=input("decimal"),amount=input("decimal");
+    const currency=select(fx?[["btc","BTC"],["usd","USD equivalent"]]:[["btc","BTC"]]);
+    const ttl=select([[3600,"1 hour"],[86400,"24 hours"],[604800,"7 days"],[2592000,"30 days"]]);
+    const constraints=h("div",{class:"stack-sm"});
+    const update=()=>{
+      amount.value="";currency.value="btc";quantity.value="";
+      if(side.value==="sell"){
+        const d=choices[Number(deposit.value)];
+        constraints.replaceChildren(field("Confirmed QBQ output",deposit),
+          note("Full output · "+d.confirmations+" confirmations · Locked until "+stamp(d.unlock)),field("Quote currency",currency));
+      }else{
+        constraints.replaceChildren(note("Only an existing Bitcoin P2WSH time lock with six confirmations and this wallet’s key qualifies. An ordinary Bitcoin balance cannot be listed."),
+          field("Bitcoin transaction ID",tx),field("Output index",index),field("Lock time (Unix seconds)",lockTime),
+          field("Requested QBQ",quantity));
+      }
+    };
+    side.addEventListener("change",update);deposit.addEventListener("change",update);update();
+    const cost=field("Total BTC",amount);
+    const label=()=>{cost.querySelector("label").textContent=side.value==="buy"?"Exact locked BTC":currency.value==="usd"?"Requested USD equivalent":"Requested BTC";};
+    currency.addEventListener("change",()=>{amount.value="";label();});side.addEventListener("change",label);deposit.addEventListener("change",label);label();
+    const parseIntField=node=>/^\d{1,10}$/.test(node.value.trim())?Number(node.value.trim()):null;
+    const prepare=async()=>{
+      if(!ready())throw new Error("Refresh the deposit checks before listing.");
+      const sale=side.value==="sell",d=choices[Number(deposit.value)];
+      const point=sale?d:{txid:tx.value.trim().toLowerCase(),vout:parseIntField(index),unlock:parseIntField(lockTime),qbq_qubits:parseUnits(quantity.value,100000)};
+      if(!idOK(point.txid)||point.vout===null||point.vout>=4294967295||!point.unlock||point.unlock<=now()+Number(ttl.value))
+        throw new Error("Check the output and choose an expiry before the lock opens.");
+      if(sale&&!eligible().some(x=>outpoint(x)===outpoint(point)&&x.owner===point.owner))throw new Error("The output is no longer eligible.");
+      const total=sale&&currency.value==="usd"?usdLimit(amount.value,readFx(fx)):parseUnits(amount.value,2000);
+      if(!point.qbq_qubits||!total||total<2000)throw new Error("Minimum 0.001 QBQ and 0.00002000 BTC. Use up to eight decimal places and a current conversion rate.");
+      const {txid,vout,unlock,qbq_qubits}=point;
+      await review({kind:"list",side:side.value,txid,vout,unlock,qbq_qubits,btc_sats:total,ttl:Number(ttl.value)});
+    };
+    openModal({title:"List an existing lock",body:[
+      choices.length?null:note("No eligible QBQ output found. Sale quotes require a backed-up, single-owner time lock with six confirmations and at least 49 days left."),
+      field("Quote type",side),constraints,cost,field("Expires in",ttl),
+      note("The relay checks the exact output before listing. No new lock or payment is created.")],
+      actions:[button("Back",{on:closeModal}),button("Review quote",{kind:"btn-primary",on:prepare})]});
+  }
+  async function review(form,expected){
+    if(!alive()||busy)return;
+    if(form.kind!=="cancel"&&!ready())throw new Error("Refresh the deposit checks.");
+    busy=true;paint();
+    try{
+      const record=await route({op:"review",...form});
+      const {intent,token,id}=record,o=intent?.terms;
+      const discard=()=>route({op:"discard",token}).catch(()=>{});
+      if(!idOK(token)||!validTerms({...o,id})||intent?.version!==2||intent.kind!==form.kind||
+        intent.counter!==(form.counter||"")||(expected?(!sameQuote(o,expected)||id!==expected.id):
+        (!["txid","vout","side","unlock","qbq_qubits","btc_sats"].every(k=>o[k]===form[k])||o.expires-o.created!==form.ttl))){
+        await discard();throw new Error("The quote changed. Review again.");
+      }
+      const {kind}=intent,cancel=kind==="cancel",reserve=kind==="reserve";
+      let approved=false;
+      const pass=h("input",{type:"password",autocomplete:"off",maxlength:1024});
+      const submit=async()=>{
+        if(approved||busy||!alive())return;
+        if(!pass.value)throw new Error("Enter your wallet password.");
+        if(o.expires<=now()||(!cancel&&!ready()))throw new Error("The quote or deposit checks have expired.");
+        approved=true;busy=true;epoch++;
+        const auth={op:"confirm",token,confirmed:true,password:pass.value};
+        pass.value="";closeModal();paint();
+        receipt.replaceChildren(note("Signing and checking the relay receipt…"));
+        try{
+          const result=await route(auth);
+          if(result.ok!==true||result.id!==id||result.kind!==kind||result.settlement!==false)
+            throw new Error("Check the quote status before retrying.");
+          data=null;
+          if(cancel||reserve)own=own.filter(q=>q.id!==id);
+          receipt.replaceChildren(notice("ok",cancel?"Quote cancelled":reserve?"Interest recorded":"Quote listed",
+            "No payment was sent. Time locks remain unchanged.",hashbox(id,"Copy quote ID")));
+        }catch(error){
+          if(alive())receipt.replaceChildren(notice("warn","No confirmed update",error.message));
+        }finally{
+          auth.password="";busy=false;
+          if(alive()){paint(true);await reload();}
+        }
+      };
+      openModal({title:cancel?"Cancel locked quote":reserve?"Reserve both quotes":"Review locked quote",
+        body:[...describe({...o,id}),reserve?field("Opposite quote",hashbox(intent.counter,"Copy counter ID")):null,
+          notice("info",cancel?"Remove this listing":reserve?"Both quotes will close":"Public ownership proof",
+            "Signing reveals your public key and output. "+(o.side==="buy"&&!cancel?"Bitcoin output checks use mempool.space and Blockstream. ":"")+
+            "No funds move. Only the original time lock controls release."),field("Wallet password",pass)],
+        actions:[button("Back",{on:closeModal}),button(cancel?"Sign and cancel":reserve?"Sign reservation":"Sign and list",{kind:"btn-primary",on:submit})],
+        onClose:()=>{pass.value="";if(!approved&&alive())void discard();}});
+    }finally{busy=false;paint();}
+  }
+  return {root,tick(){
+    if(!started){started=true;paint(true);}
+    if(Date.now()>=next&&!loading&&!busy)void reload();
+    paint();
+  },dispose(){epoch++;data=null;own=[];root.replaceChildren();}};
 }

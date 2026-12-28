@@ -1,7 +1,7 @@
 #exchange {overflow-wrap:anywhere}
 #exchange * {min-width:0}
 #exchange .row {gap:6px}
-#marketStatus,.mx-note,.mx-boundary,.mx-strip small,.mx-item small {display:block;color:var(--muted);font:400 12px/1.5 Inter,sans-serif}
+#marketStatus,#quotesStatus,.mx-note,.mx-boundary,.mx-strip small,.mx-item small {display:block;color:var(--muted);font:400 12px/1.5 Inter,sans-serif}
 #marketStatus.live,#marketNotice {color:var(--accent)}
 #marketStatus.live {padding:4px 9px;border-radius:16px;background:var(--raised)}
 #marketStatus.live::before {content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin:0 6px 2px 0}
@@ -16,7 +16,32 @@
 .mx-strip .row {flex-shrink:0}
 .mx-strip>div:last-child,.mx-item>div:last-child {text-align:right}
 #exchange strong {font-size:16px;letter-spacing:0}
-.mx-boundary {color:var(--body);text-align:center}
+.mx-boundary {color:var(--body);margin-top:6px}
+.mx-archive {border-top:1px solid var(--line);padding-top:13px;margin-top:16px}
+#quotesBook,.mx-sides {display:grid;gap:8px}
+.mx-checks {display:flex;gap:8px;flex-wrap:wrap}
+.mx-checks span {font:600 11px/1.4 Inter,sans-serif;color:var(--muted);border-radius:10px;border:1px solid var(--line);padding:4px 9px}
+.mx-checks span::before {content:"";display:inline-block;background:currentColor;width:6px;height:6px;border-radius:50%;margin:0 6px 1px 0}
+.mx-checks .ready::before,#quotesStatus.ready {color:var(--success)}
+.mx-side {padding:11px 12px;border:1px solid var(--line);background:var(--panel);border-radius:12px}
+#quotesBuy {--mx-side:var(--success)}
+#quotesSell {--mx-side:var(--accent)}
+.mx-side b,.mx-side summary span:first-child {color:var(--mx-side)}
+.mx-side .row {margin-bottom:4px}
+.mx-side small {color:var(--muted)}
+.mx-side .mx-cols {display:grid;grid-template-columns:1.22fr 1fr 1fr 9px;gap:4px;text-align:right;align-items:center;
+  font:400 11px/1.4 Inter,sans-serif;font-variant-numeric:tabular-nums;color:var(--muted);padding:5px 0}
+.mx-cols span:first-child {text-align:left}
+.mx-quotes {max-height:220px;overflow:auto;scrollbar-width:thin}
+.mx-quotes details {border-top:1px solid var(--line)}
+.mx-side summary.mx-cols {min-height:38px;color:var(--ice);cursor:pointer;font-weight:600;list-style:none}
+.mx-quotes summary::-webkit-details-marker {display:none}
+.mx-quotes summary::after {content:"+";color:var(--muted)}
+.mx-quotes [open] summary::after {content:"−"}
+.mx-quotes dl {margin:0 0 8px;padding:10px;display:grid;gap:3px;background:var(--raised);border-radius:8px;font-size:12px}
+.mx-quotes dt {color:var(--muted)}
+.mx-quotes dt:not(:first-child) {margin-top:4px}
+.mx-quotes dd {margin:0;font:400 11px/1.4 "JetBrains Mono",monospace;user-select:all}
 .mx-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;background:var(--panel);border-radius:13px;gap:3px}
 .mx-tabs button {min-height:36px;font-size:12px;border-radius:10px;padding:4px}
 .mx-tabs button[aria-pressed=true] {background:var(--hover);color:var(--ice);box-shadow:inset 0 -2px var(--mark)}
@@ -36,10 +61,14 @@
 #exchange .mx-back {justify-self:start;padding:6px 0;color:var(--accent)}
 #exchange button:disabled {cursor:not-allowed}
 #marketReview {max-width:570px;margin-inline:auto}
-#exchange.mx-reviewing .mx-strip,#exchange.mx-reviewing>.mx-boundary {display:none}
+#exchange.mx-reviewing .mx-strip,#exchange.mx-reviewing>.mx-boundary,#exchange.mx-reviewing #quotesBook,
+#exchange.mx-reviewing #quotesStatus {display:none}
 #marketLookup {grid-template-columns:1fr auto;align-items:end}
 #marketLookup button {height:45px;padding-inline:10px}
 @media(min-width:760px) {
+  .mx-sides {grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .mx-side {padding:14px 16px}
+  .mx-side .mx-cols {font-size:13px}
   .shell.market-wide {width:min(1010px,calc(100vw - 36px));height:min(880px,calc(100dvh - 32px))}
   .market-wide main {padding-inline:30px}
   .market-wide header,.market-wide nav {padding-inline:30px}

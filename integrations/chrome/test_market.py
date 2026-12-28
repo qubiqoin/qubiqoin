@@ -17,6 +17,17 @@ from playwright.sync_api import sync_playwright, expect
 from build import build, OUT, ROOT
 
 
+def locked_feed(stale=False):
+    now = int(time.time())
+    bid = dict(id="1" * 64, txid="2" * 64, side="buy", owner="03" + "a" * 64, vout=1,
+               qbq_qubits=120_00000000, btc_sats=32000, created=now-3600, expires=now+3600,
+               unlock=now+7200, checked_at=now-31 if stale else now, confirmations=7)
+    ask = dict(bid, id="3" * 64, txid="4" * 64, side="sell", owner="b" * 64, btc_sats=36000,
+               unlock=bid["created"] + 49 * 86400, confirmations=6)
+    return dict(version=2, network="mainnet", pair="QBQ/BTC", mode="locked_quotes",
+                settlement=False, time=now, qbq_ready=True, btc_ready=True, quotes=[bid, ask])
+
+
 def fixture(work, password):
     # Never package this helper. It seeds old on-disk records before startup.
     path = os.environ.get("QBQ_MARKET_FIXTURE_BIN")
@@ -43,7 +54,7 @@ class Relay:
         self.process = subprocess.Popen([os.environ.get("QBQ_MARKET_BIN", binary)], env=env,
                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.posts, self.errors = [], []
-        self.lose = self.corrupt = self.inconsistent = False
+        self.lose = self.corrupt = self.inconsistent = self.stale_quotes = False
 
     def api(self, path="market", payload=None):
         assert re.fullmatch(r"market(?:/[0-9a-f]{64})?", path)
@@ -78,6 +89,11 @@ class Relay:
             return route.fulfill(json=result)
         if req.method != "GET":
             return route.abort()
+        if path == "market/locked":
+            assert not req.post_data
+            assert not any(k in req.all_headers() for k in ("cookie", "authorization", "referer"))
+            # Never forward the book lookup to a live node or the real relay.
+            return route.fulfill(json=locked_feed(self.stale_quotes))
         if path.startswith("market"):
             obj = self.api(path)
             if self.corrupt and path.startswith("market/"):
@@ -108,6 +124,9 @@ def profile(browser, work, relay, name, wallet=None, wide=False):
     p.on("pageerror", lambda error: relay.errors.append(str(error)))
     p.goto(worker.url.rsplit("/", 1)[0] + "/wallet.html#exchange")
     expect(p.locator("#marketStatus")).to_contain_text("Live", timeout=12000)
+    expect(p.locator("#quotesStatus")).to_contain_text("Quotes ·")
+    expect(p.locator("#quotesBook details")).to_have_count(2)
+    expect(p.locator("#quotesBook button, #quotesBook input, #quotesBook a")).to_have_count(0)
     expect(p.locator("#exchange")).to_contain_text("Cancellation only")
     expect(p.locator("#marketPublish,#marketQuick,#marketPrice,[data-market=publish]")).to_have_count(0)
     assert p.evaluate("Array.from(document.querySelectorAll('main,#exchange')).every(e=>e.scrollWidth<=e.clientWidth)")
@@ -127,6 +146,17 @@ def exercise(browser, work, relay, data, password):
     b = profile(browser, work, relay, "tab", data["buyer"], wide=True)
     expect(a.locator("#marketList .mx-item")).to_have_count(2)
     expect(b.locator("#marketList .mx-item")).to_have_count(1)
+    a.click("#quotesSell summary")
+    expect(a.locator("#quotesSell dl")).to_contain_text("4" * 64)
+    expect(a.locator("#quotesBuy summary")).to_contain_text("0.00032000")
+    relay.stale_quotes = True
+    a.click("#marketRefresh")
+    expect(a.locator("#quotesBook details")).to_have_count(0)
+    expect(a.locator("#marketList .mx-item")).to_have_count(2)
+    relay.stale_quotes = False
+    a.click("#marketRefresh")
+    expect(a.locator("#quotesBook details")).to_have_count(2)
+    assert not relay.posts
     b.click("[data-market=archive]")
     b.locator("#marketList .mx-item").filter(has_text="open").click()
     expect(b.locator("#marketProceed")).to_have_count(0)
@@ -137,6 +167,7 @@ def exercise(browser, work, relay, data, password):
     a.click("#marketRefresh")
     expect(a.locator("#marketStatus")).to_contain_text("Stale")
     expect(a.locator("#marketList .mx-item")).to_have_count(0)
+    expect(a.locator("#quotesBook details")).to_have_count(2)
     relay.inconsistent = False
     a.click("#marketRefresh")
     expect(a.locator("#marketStatus")).to_contain_text("Live")

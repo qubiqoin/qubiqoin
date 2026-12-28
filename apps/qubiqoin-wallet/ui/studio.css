@@ -1097,3 +1097,31 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
   .archive-layout .archive-guide { grid-row:1 }
   .archive-rows { max-height:45vh }
 }
+
+/* The locked-output book and the historical request archive are separate. */
+.locked-book.card { min-width:0; display:grid; gap:14px; padding:clamp(14px,2cqw,24px); font-variant-numeric:tabular-nums }
+.locked-book .card-head,.lq-checks,.lq-own { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.locked-book .card-head,.lq-own { justify-content:space-between }
+.locked-book .card-head h2,.lq-side h3 { display:flex; align-items:center; gap:9px; letter-spacing:-.025em; font-size:20px; margin:0 }
+.locked-book .card-head .ic,.lq-sell b,.lq-sell h3 { color:var(--qx-sell,var(--accent-text)) }
+.locked-book .muted,.locked-book small,.lq-labels,.lq-empty { color:var(--text-secondary); font:500 12px/1.5 var(--font-sans); letter-spacing:normal; margin:0 }
+.lq-checks span,.lq-side h3 small { border:1px solid var(--line); border-radius:99px; padding:4px 9px; font-size:12px; font-weight:600 }
+.lq-checks .lq-ok,.lq-buy b,.lq-buy h3 { color:var(--qx-buy,var(--text-primary)) }
+.lq-down { color:var(--text-secondary) }
+.lq-sides { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.lq-side { min-width:0; background:var(--bg-inset); border:1px solid var(--line); border-radius:14px; overflow:hidden }
+.lq-side h3 { justify-content:space-between; padding:12px 15px; font-size:15px }
+.lq-side h3 small { padding-block:1px }
+.lq-scroll { max-height:320px; overflow-y:auto; overscroll-behavior:contain }
+.lq-row { display:grid; align-items:center; grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr)); text-align:right; gap:6px; padding:9px 15px; word-break:break-word }
+.lq-row>*:first-child { text-align:left }
+.lq-row small,.lq-own small { display:block; margin-top:3px }
+.lq-labels { padding-block:5px; border-top:1px solid var(--line) }
+button.lq-row { width:100%; background:none; color:inherit; border:0; border-radius:0; border-top:1px solid var(--line); cursor:pointer; font:600 13px/1.4 var(--font-sans); font-variant-numeric:tabular-nums }
+button.lq-row:hover,button.lq-row:focus-visible { background:var(--bg-card) }
+.lq-empty { text-align:center; padding:20px; border-top:1px solid var(--line) }
+.lq-personal { max-height:260px; overflow-y:auto }
+.lq-personal h3 { font-size:15px; margin:0 0 10px }
+.lq-own { padding:10px 0; border-top:1px solid var(--line); font-size:13px; overflow-wrap:anywhere }
+.locked-book>div:empty { display:none }
+@container (max-width:840px) { .lq-sides { grid-template-columns:minmax(0,1fr) } }

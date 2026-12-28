@@ -148,6 +148,10 @@ def check(screenshots=None, balance=False):
                     page.route("**/api/bitcoin/account-status", report)
                     page.route("**/api/bitcoin/status", core_report)
                     # Keep the private test account and its archived activity off the public relay.
+                    page.route("**/api/market/locked*", lambda route: route.fulfill(json=dict(
+                        version=2, network="mainnet", pair="QBQ/BTC", mode="locked_quotes",
+                        settlement=False, time=int(time.time()), btc_ready=True, qbq_ready=True,
+                        quotes=[], deposits=[], owned=[])))
                     page.route("**/api/market/feed", lambda route: route.fulfill(json=dict(
                         version=1, network="mainnet", pair="QBQ/BTC", mode="cancel_only",
                         settlement=False, price=None, time=int(time.time()), orders=[], trades=[],
