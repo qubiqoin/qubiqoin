@@ -1,5 +1,7 @@
 import { action, allowed, decimal, fresh, idOK, lookupId, marketSnapshot, mine, now, sameRow } from "./market.mjs";
 import { readLockedBook, unitPrice } from "./locked-book.js";
+import { createExchangeTerminal } from "./exchange-terminal.js";
+import { readFx } from "./market-math.mjs";
 
 const deadline = t => new Date(t * 1000).toISOString().slice(0, 19).replace("T"," ") + " UTC";
 const short = id => id.slice(0, 8) + "…" + id.slice(-6);
@@ -9,6 +11,66 @@ const pageSize = 8;
 // No wallet, signer, storage, POST transport or archive state enters this view.
 function quoteBook({ $, el, read, visible }) {
   let inFlight = false, newest = 0, session = 0, expiry;
+  const wide = matchMedia("(min-width:760px)");
+  const dialog = $("quoteInspect");
+  let terminal = null, currentBook = null, selected = null, rate = null, rateExpiry;
+  function facts(q, target) {
+    target.replaceChildren();
+    for (const [key, value] of [
+      ["Quote ID", q.id], [q.side === "buy" ? "Bitcoin public key" : "QBQ key ID", q.owner],
+      [q.side === "buy" ? "Bitcoin transaction" : "QBQ transaction", q.txid], ["Output", q.vout],
+      ["Confirmations", q.confirmations], ["Checked", deadline(q.checked_at)],
+      ["Quote expires", deadline(q.expires)], ["Lock threshold", deadline(q.unlock)]
+    ]) target.append(el("dt", key), el("dd", value));
+  }
+  function dismiss() {
+    selected = null;
+    dialog.close();
+    $("quoteFacts").replaceChildren();
+    $("quoteTotals").textContent = "";
+  }
+  $("quoteDone").onclick = dismiss;
+  dialog.oncancel = dismiss;
+  function inspect(q) {
+    if (!visible() || !currentBook?.ready || now() >= currentBook.invalidateAt) return;
+    selected = q.id;
+    $("quoteTotals").textContent = (q.side === "buy" ? "Bid" : "Ask") + " · " +
+      decimal(q.qbq_qubits) + " QBQ for " + decimal(q.btc_sats) + " BTC";
+    facts(q, $("quoteFacts"));
+    if (!dialog.open) dialog.showModal();
+  }
+  function unmount() {
+    dismiss();
+    terminal?.dispose();
+    terminal = null;
+    $("quotesTerminal").replaceChildren();
+  }
+  function updateTerminal() {
+    if (!visible() || !wide.matches) return;
+    if (!terminal) {
+      const downloadLink = document.createElement("a");
+      downloadLink.href = "#pricing";
+      downloadLink.textContent = "How quotes work";
+      terminal = createExchangeTerminal({onInspect:inspect, onRefresh:refresh, downloadLink});
+      $("quotesTerminal").append(terminal.root);
+    }
+    const book = currentBook && currentBook.invalidateAt > now() ? currentBook : null;
+    const rows = book?.ready ? [...book.buy, ...book.sell] : [];
+    terminal.update({rows, ready:!!book?.ready, time:book?.time, busy:inFlight,
+      qbqReady:book?.qbqReady, btcReady:book?.btcReady, fxCents:readFx(rate)?.cents ?? null});
+    if (selected) {
+      const row = rows.find(r => r.id === selected);
+      if (row) inspect(row);
+      else dismiss();
+    }
+  }
+  wide.addEventListener("change", () => wide.matches ? updateTerminal() : unmount());
+  function setRate(fx) {
+    clearTimeout(rateExpiry);
+    rate = readFx(fx);
+    if (rate) rateExpiry = setTimeout(() => setRate(null), Math.max(1, (rate.at + 120)*1000 - Date.now()));
+    updateTerminal();
+  }
   function side(panel, label, rows) {
     const title = el("div", undefined, "row");
     title.append(el("b", label), el("small", rows ? String(rows.length) : "—"));
@@ -29,12 +91,7 @@ function quoteBook({ $, el, read, visible }) {
       entry.dataset.id = q.id;
       summary.append(el("span", unitPrice(q)), el("span", decimal(q.qbq_qubits)), el("span", decimal(q.btc_sats)));
       const details = el("dl");
-      for (const [key, value] of [
-        ["Quote ID", q.id], [q.side === "buy" ? "Bitcoin public key" : "QBQ key ID", q.owner],
-        [q.side === "buy" ? "Bitcoin transaction" : "QBQ transaction", q.txid], ["Output", q.vout],
-        ["Confirmations", q.confirmations], ["Checked", deadline(q.checked_at)],
-        ["Quote expires", deadline(q.expires)], ["Lock threshold", deadline(q.unlock)]
-      ]) details.append(el("dt", key), el("dd", value));
+      facts(q, details);
       entry.append(summary, details);
       entry.open = open.has(q.id);
       list.append(entry);
@@ -43,6 +100,7 @@ function quoteBook({ $, el, read, visible }) {
   }
   function paint(book) {
     clearTimeout(expiry);
+    currentBook = book;
     const ready = !!book?.ready;
     $("quotesStatus").textContent = ready ? "Quotes · " + deadline(book.time).slice(11) : "Quotes unavailable";
     $("quotesStatus").classList.toggle("ready", ready);
@@ -56,11 +114,13 @@ function quoteBook({ $, el, read, visible }) {
       "The relay reports time locks with at least six confirmations. Expand a quote to inspect the output. No matching or settlement." :
       "Quotes require recent checks on both chains. The archive is separate.";
     if (book) expiry = setTimeout(() => paint(null), Math.max(1, book.invalidateAt * 1000 - Date.now()));
+    updateTerminal();
   }
   async function refresh() {
     if (inFlight || !visible()) return;
     const current = session;
     inFlight = true;
+    updateTerminal();
     try {
       const book = readLockedBook(await read(), now(), newest);
       if (current !== session || !visible()) return;
@@ -69,15 +129,21 @@ function quoteBook({ $, el, read, visible }) {
     } catch {
       if (current === session) paint(null);
     } finally {
-      if (current === session) inFlight = false;
+      if (current === session) {
+        inFlight = false;
+        updateTerminal();
+      }
     }
   }
   function clear() {
     session++;
     inFlight = false;
+    clearTimeout(rateExpiry);
+    rate = null;
     paint(null);
+    unmount();
   }
-  return { refresh, clear };
+  return { refresh, clear, setRate };
 }
 
 export function exchange({ $, el, api, announce, local }) {
@@ -144,7 +210,10 @@ export function exchange({ $, el, api, announce, local }) {
       } catch { failed = true; }
       finally {
         refreshing = null;
-        if (visible()) render();
+        if (visible()) {
+          quotes.setRate(ready() ? snapshot.fx : null);
+          render();
+        }
       }
     })();
     $("marketRefresh").disabled = true;

@@ -106,6 +106,30 @@ const FILES: &[(&str, &[u8])] = &[
     ui!("market.mjs"),
     ui!("market-math.mjs"),
     (
+        "ui/exchange-terminal.css",
+        include_bytes!("../../../website/shared/exchange-terminal.css").as_slice(),
+    ),
+    (
+        "ui/exchange-terminal.js",
+        include_bytes!("../../../website/shared/exchange-terminal.js").as_slice(),
+    ),
+    (
+        "ui/quote-chart.css",
+        include_bytes!("../../../website/shared/quote-chart.css").as_slice(),
+    ),
+    (
+        "ui/quote-chart.js",
+        include_bytes!("../../../website/shared/quote-chart.js").as_slice(),
+    ),
+    (
+        "ui/quote-ticket.css",
+        include_bytes!("../../../website/shared/quote-ticket.css").as_slice(),
+    ),
+    (
+        "ui/quote-ticket.js",
+        include_bytes!("../../../website/shared/quote-ticket.js").as_slice(),
+    ),
+    (
         "ui/order-tools.js",
         include_bytes!("../../../website/shared/order-tools.js").as_slice(),
     ),
@@ -385,6 +409,9 @@ mod tests {
             "ui/payments.css",
             "ui/audio.js",
             "ui/echange.js",
+            "ui/exchange-terminal.js",
+            "ui/quote-chart.js",
+            "ui/quote-ticket.js",
             "ui/exchange-chart.js",
             "ui/bitcoin.mjs",
             "ui/market.mjs",
@@ -464,6 +491,9 @@ mod tests {
             "ui/market.mjs",
             "ui/market-math.mjs",
             "ui/market-model.mjs",
+            "ui/exchange-terminal.js",
+            "ui/quote-chart.js",
+            "ui/quote-ticket.js",
             "ui/exchange-chart.js",
         ] {
             for forbidden in [
@@ -494,6 +524,9 @@ mod tests {
             "ui/views.js",
             "ui/wallets.js",
             "ui/market.mjs",
+            "ui/exchange-terminal.js",
+            "ui/quote-chart.js",
+            "ui/quote-ticket.js",
             "ui/exchange-chart.js",
             "ui/market-math.mjs",
             "ui/market-model.mjs",

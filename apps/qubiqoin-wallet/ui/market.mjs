@@ -1,5 +1,6 @@
+import { createExchangeTerminal } from "./exchange-terminal.js";
 import { marketSnapshot, action, allowed, decimal, fresh, idOK, lookupId, mine, now, parseUnits, sameRow } from "./market-model.mjs";
-import { readFx, btc, unitUsd, usd, usdLimit } from "./market-math.mjs";
+import { readFx, btc, usdLimit } from "./market-math.mjs";
 
 const stamp = t => new Date(t * 1000).toLocaleString();
 const brief = id => id.slice(0, 8) + "…" + id.slice(-8);
@@ -8,7 +9,7 @@ const closed = row => row.state === "cancelled" || row.state === "expired" || ro
 
 // Mainnet v1 has no funded offer protocol. Legacy rows can be inspected
 // or withdrawn by a participant. They never affect either account balance.
-export function marketPanel(c, wallet, visible, onFx) {
+export function marketPanel(c, wallet, visible, onFx, bitcoinBalance) {
   const {h, api, button, field, hashbox, notice, icon, paired, state, openModal, closeModal} = c;
   const note = text => h("p",{class:"muted",text});
   const group = (...kids) => h("div",{class:"cluster"},kids);
@@ -33,8 +34,9 @@ export function marketPanel(c, wallet, visible, onFx) {
     on:{input:()=>{limit=20;paint();}}});
   const tabs = paired ? [] : ["Mine","All"].map((label,index)=>h("button",{type:"button",text:label,
     on:{click:()=>{mineOnly=index===0;limit=20;paint();}}}));
-  const locked=paired?null:lockedBook(c,wallet,alive,quoteNow);
+  const locked=paired?null:lockedBook(c,wallet,alive,quoteNow,bitcoinBalance);
   const root = h("div",{class:"stack public-market",id:"market-archive"},accounts,locked?.root,
+    h("details",{class:"xt-legacy",open:paired},h("summary",null,icon("history"),"Request archive",h("small",null,"Earlier requests · Cancellations only")),
     h("div",{class:"archive-layout"},
       h("section",{class:"card archive-card"},
         h("div",{class:"card-head"},h("h2",null,icon("history"),"Request archive"),
@@ -47,7 +49,7 @@ export function marketPanel(c, wallet, visible, onFx) {
           note("These archived requests never locked QBQ or Bitcoin."),
           note("Either participant can cancel before expiry. This publishes a signature and moves no funds."),
           paired?note("Use the desktop wallet to cancel."):null,
-          button("Bitcoin account",{icon:"btc",on:()=>c.go("bitcoin")})))));
+          button("Bitcoin account",{icon:"btc",on:()=>c.go("bitcoin")}))))));
 
   function details(row) {
     if(!alive())return;
@@ -247,25 +249,13 @@ function lockedData(raw){
   return raw;
 }
 
-function btcPrice(row){
-  const q=BigInt(row.qbq_qubits),scale=1000000000000n;
-  const p=(BigInt(row.btc_sats)*scale+q/2n)/q;
-  if(!p)return "<0.000000000001 BTC";
-  const fraction=(p%scale).toString().padStart(12,"0").replace(/0+$/,"").padEnd(8,"0");
-  return (p/scale).toString()+"."+fraction+" BTC";
-}
-
-function lockedBook(c,wallet,alive,quoteNow){
+function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance){
   const {h,api,button,field,hashbox,notice,icon,openModal,closeModal}=c;
   const note=text=>h("p",{class:"muted",text});
-  const cluster=(...nodes)=>h("div",{class:"cluster"},nodes);
-  const checks=h("div",{class:"lq-checks",role:"status"}),sides=h("div",{class:"lq-sides"});
-  const personal=h("div",{class:"lq-personal"}),actions=cluster();
+  const personal=h("div",{class:"lq-personal"});
   const receipt=h("div",{"aria-live":"polite"});
-  const root=h("section",{class:"card locked-book","aria-label":"Locked quotes"},
-    h("div",{class:"card-head"},h("h2",null,icon("lock"),"Locked quotes",h("small",null,"QBQ / BTC")),actions),
-    checks,sides,personal,receipt,
-    note("Only existing time locks qualify. A reservation closes two matching quotes. It does not swap coins, unlock a deposit or settle a payment."));
+  const terminal=createExchangeTerminal({onInspect:inspect,onRefresh:reload,onList:list});
+  const root=h("section",{class:"locked-book","aria-label":"Locked quotes"},terminal.root,personal,receipt);
   let data=null,own=[],received=0,next=0,busy=false,loading=false,epoch=0,started=false,rendered="";
   const boardTime=()=>data?data.time+Math.floor((performance.now()-received)/1000):0;
   const ready=()=>data?.qbq_ready&&data.btc_ready&&fresh(data)&&boardTime()-data.time<=25;
@@ -282,32 +272,16 @@ function lockedBook(c,wallet,alive,quoteNow){
     if(!alive())return;
     const rows=active(),fx=quoteNow();
     own=own.filter(q=>q.expires>now());
-    const key=[ready(),data?.time,rows.map(o=>o.id),own.map(o=>o.id),busy,loading,fx?.at,eligible().length].join("|");
+    const balance=c.state()?.wallet?.balance;
+    const balanceQBQ=balance?.spendable??balance?.available??null, balanceBTC=bitcoinBalance?.()??null;
+    const key=[ready(),data?.time,rows.map(o=>o.id),own.map(o=>o.id),busy,loading,fx?.at,eligible().length,balanceQBQ,balanceBTC].join("|");
     if(rendered===key&&!force)return;
     rendered=key;
     const online=ready();
-    const badge=(name,good)=>h("span",{class:good?"lq-ok":"lq-down"},name+" · "+(good?"Ready":"Unavailable"));
     const live=data&&fresh(data)&&boardTime()-data.time<=25;
-    checks.replaceChildren(badge("QBQ",live&&data.qbq_ready),badge("Bitcoin",live&&data.btc_ready),
-      h("small",null,online?"Relay checks · 6+ confirmations · "+new Date(data.time*1000).toLocaleTimeString():
-        loading&&!data?"Checking deposits…":"Listings pause until both networks can be checked."));
-    actions.replaceChildren(button("Refresh quotes",{icon:"refresh",small:true,disabled:loading||busy,on:reload}),
-      button("List existing lock",{kind:"btn-primary",small:true,disabled:!online||busy,on:list}));
-    function half(side,title){
-      const arr=rows.filter(q=>q.side===side).sort((a,b)=>{
-        const delta=BigInt(a.btc_sats)*BigInt(b.qbq_qubits)-BigInt(b.btc_sats)*BigInt(a.qbq_qubits);
-        return (side==="sell"?1:-1)*Number(delta);
-      });
-      return h("section",{class:"lq-side lq-"+side},
-        h("h3",null,title,h("small",null,String(arr.length))),
-        arr.length?h("div",{class:"lq-row lq-labels"},h("span",null,"Per QBQ"),h("span",null,"QBQ"),h("span",null,"Total BTC")):null,
-        h("div",{class:"lq-scroll"},arr.length?arr.map(q=>h("button",{type:"button",class:"lq-row",
-          on:{click:()=>inspect(q)}},h("b",null,fx?unitUsd(q,fx):btcPrice(q),h("small",null,fx?btcPrice(q):"Per QBQ")),
-          h("span",null,btc(q.qbq_qubits),h("small",null,mineId(q.id)?"Yours":q.confirmations+" confirmed")),
-          h("span",null,btc(q.btc_sats),h("small",null,fx?"≈ "+usd(q.btc_sats,fx):"View quote")))):
-          h("p",{class:"lq-empty"},online?"No confirmed "+title.toLowerCase():"Waiting for fresh checks")));
-    }
-    sides.replaceChildren(half("sell","Sell quotes"),half("buy","Buy quotes"));
+    terminal.update({rows,ready:online,time:data?.time??0,fxCents:fx?.cents??null,
+      qbqReady:live&&data.qbq_ready,btcReady:live&&data.btc_ready,
+      busy:busy||loading,owned:own,balanceQBQ,balanceBTC});
     personal.replaceChildren();
     if(own.length)personal.append(h("h3",null,"Your quotes"),...own.map(o=>h("div",{class:"lq-own"},
       h("div",null,h("strong",null,(o.side==="sell"?"Sell · ":"Buy · ")+terms(o)),h("small",null,brief(o.id)+" · "+
@@ -335,7 +309,7 @@ function lockedBook(c,wallet,alive,quoteNow){
       field(q.side==="buy"?"Bitcoin public key":"QBQ key ID",hashbox(q.owner,"Copy owner"))];
   }
   function inspect(q){
-    if(!alive())return;
+    if(!alive()||!active().some(row=>row.id===q.id&&sameQuote(row,q)))return;
     const ownSide=mineId(q.id);
     const candidates=active().filter(o=>mineId(o.id)&&o.side!==q.side&&o.btc_sats===q.btc_sats&&o.qbq_qubits===q.qbq_qubits);
     openModal({title:ownSide?"Your quote":"Locked quote",body:[
@@ -346,9 +320,18 @@ function lockedBook(c,wallet,alive,quoteNow){
       actions:[button("Done",{on:closeModal}),ownSide?button("Review cancellation",{on:()=>review({kind:"cancel",id:q.id},q)}):null].filter(Boolean)});
   }
 
-  function list(){
-    if(!ready()||busy)return;
+  function list(draft){
+    if(!alive()||!ready()||busy)return;
     const choices=eligible(),fx=quoteNow();
+    const saleDraft=draft.side==="sell";
+    const matching=choices.findIndex(d=>d.qbq_qubits===draft.qbq_qubits);
+    if(saleDraft&&(!choices.length||(draft.qbq_qubits&&matching<0))){
+      openModal({title:"No matching QBQ lock",body:[
+        note("Selling requires an existing, backed-up timestamp lock for the entire amount, six confirmations and at least 49 days remaining. A normal balance or a height-based Vault cannot be listed."),
+        note("Exchanger cannot create a deposit or settle a swap.")],
+        actions:[button("Back",{on:closeModal})]});
+      return;
+    }
     const select=pairs=>h("select",null,pairs.map(([v,t])=>h("option",{value:v,text:t})));
     const side=select([...(choices.length?[["sell","Sell · QBQ contract"]]:[]),["buy","Buy · Bitcoin time lock"]]);
     const deposit=select(choices.map((d,i)=>[String(i),decimal(d.qbq_qubits)+" QBQ · "+brief(d.txid)+":"+d.vout]));
@@ -364,12 +347,18 @@ function lockedBook(c,wallet,alive,quoteNow){
         constraints.replaceChildren(field("Confirmed QBQ output",deposit),
           note("Full output · "+d.confirmations+" confirmations · Locked until "+stamp(d.unlock)),field("Quote currency",currency));
       }else{
-        constraints.replaceChildren(note("Only an existing Bitcoin P2WSH time lock with six confirmations and this wallet’s key qualifies. An ordinary Bitcoin balance cannot be listed."),
+        constraints.replaceChildren(note("Only an existing Bitcoin P2WSH time lock with six confirmations and this wallet’s key qualifies. This wallet cannot create or redeem that lock. Keep the original script and recovery software."),
           field("Bitcoin transaction ID",tx),field("Output index",index),field("Lock time (Unix seconds)",lockTime),
           field("Requested QBQ",quantity));
       }
     };
     side.addEventListener("change",update);deposit.addEventListener("change",update);update();
+    side.value=draft.side;
+    if(saleDraft&&matching>=0)deposit.value=String(matching);
+    update();
+    ttl.value=String(draft.ttl);
+    if(draft.btc_sats)amount.value=btc(draft.btc_sats);
+    if(!saleDraft&&draft.qbq_qubits)quantity.value=btc(draft.qbq_qubits);
     const cost=field("Total BTC",amount);
     const label=()=>{cost.querySelector("label").textContent=side.value==="buy"?"Exact locked BTC":currency.value==="usd"?"Requested USD equivalent":"Requested BTC";};
     currency.addEventListener("change",()=>{amount.value="";label();});side.addEventListener("change",label);deposit.addEventListener("change",label);label();
@@ -444,5 +433,5 @@ function lockedBook(c,wallet,alive,quoteNow){
     if(!started){started=true;paint(true);}
     if(Date.now()>=next&&!loading&&!busy)void reload();
     paint();
-  },dispose(){epoch++;data=null;own=[];root.replaceChildren();}};
+  },dispose(){epoch++;data=null;own=[];terminal.dispose();root.replaceChildren();}};
 }

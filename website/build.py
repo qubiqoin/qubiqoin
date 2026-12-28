@@ -694,6 +694,8 @@ class Build:
             "page_styles": ('<link rel="stylesheet" href="/s/docs.css">' if page["doc"] or page["key"] == "docs"
                             else '<link rel="stylesheet" href="/s/talks-room.css">' if page["key"] == "talks"
                             else '<link rel="stylesheet" href="/s/explorer.css">' if page["key"] == "explorer"
+                            else ''.join(f'<link rel="stylesheet" href="/s/{name}.css">' for name in ("exchange-terminal","quote-chart","quote-ticket"))
+                            if page["key"] in ("echange", "legacy-market")
                             else '<link rel="stylesheet" href="/s/home.css">' + ('<link rel="stylesheet" href="/s/market-window.css">' if page["site"] == "com" else "") if page["key"] == "home" else ""),
             "header": self.header(site, page), "prelaunch_band": prelaunch_band, "content": content,
             "footer": self.footer(site), "launch_state": "launched" if self.launched else "prelaunch",

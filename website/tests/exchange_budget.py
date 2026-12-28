@@ -1,4 +1,4 @@
-"""Offline Mainnet cancellation archive regression. Run with python website/tests/exchange_budget.py."""
+"""Offline Mainnet terminal, quote and cancellation archive regressions. Run with python website/tests/exchange_budget.py."""
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -47,18 +47,28 @@ def check(page):
         if req.method == "GET":
             if req.url == PAGE:
                 body = (SITE / "pages/com/echange.html").read_text(encoding="utf-8")
-                return route.fulfill(content_type="text/html; charset=utf-8", body=body +
+                styles = "".join('<link rel="stylesheet" href="/shared/' + name + '.css">'
+                                 for name in ("interface", "exchange-terminal", "quote-chart", "quote-ticket"))
+                shell = '<!doctype html><style>*{box-sizing:border-box}body{margin:0}</style>'
+                return route.fulfill(content_type="text/html; charset=utf-8", body=shell + styles + body +
                                      '<script type="module" src="/shared/echange.js"></script>')
             if req.url == ORIGIN + "/config.js":
                 return route.fulfill(content_type="text/javascript", body=
                                      "export default {api:location.origin,sites:{com:location.origin}}")
+            if req.url == ORIGIN + "/assets/brand/qubiqoin-mark-on-dark.svg":
+                return route.fulfill(path=SITE.parent / "design/assets/brand/qubiqoin-mark-on-dark.svg",
+                                     content_type="image/svg+xml")
             if req.url == API:
                 calls.append(req.url)
                 return route.fulfill(json=payload)
             if req.url == LOCKED:
                 return route.fulfill(json=book, status=200 if book else 404)
+            if req.url in {ORIGIN + "/shared/" + name + ".css"
+                           for name in ("interface", "exchange-terminal", "quote-chart", "quote-ticket")}:
+                return route.fulfill(path=SITE / req.url[len(ORIGIN)+1:], content_type="text/css")
             if req.url in {ORIGIN + "/shared/" + name + ".js"
-                           for name in ("api", "market-window", "locked-book", "echange")}:
+                           for name in ("api", "market-window", "locked-book", "echange",
+                                        "exchange-terminal", "quote-chart", "quote-ticket")}:
                 return route.fulfill(path=SITE / req.url[len(ORIGIN)+1:], content_type="text/javascript")
         errors.append((req.method, req.url))
         return route.abort()
@@ -80,7 +90,12 @@ def check(page):
     expect(signal).to_have_attribute("data-mode", "online")
     quotes = loc("#locked-signal")
     expect(quotes).to_have_attribute("data-mode", "offline")
-    expect(loc("#locked-qbq")).to_have_text("QBQ · Unknown")
+    expect(quotes).to_have_text("Quotes unavailable")
+    expect(loc(".xt-terminal")).to_be_visible()
+    loc("#requests-title").click()
+    expect(search).to_be_hidden()
+    loc(".archive-jump").click()
+    expect(search).to_be_visible()
     expect(loc("#archive-count")).to_have_text("11 of 11")
     expect(rows).to_have_count(8)
     expect(loc("#archive-page")).to_have_text("1 / 2")
@@ -178,8 +193,7 @@ def check(page):
     frame = dict(version=2, network="mainnet", pair="QBQ/BTC", mode="locked_quotes",
                  settlement=False, time=NOW + 15, qbq_ready=True, btc_ready=False, quotes=[])
     quote_refresh(frame, "offline")
-    expect(loc("#locked-qbq")).to_have_text("QBQ · Ready")
-    expect(loc("#locked-btc")).to_have_text("Bitcoin · Not ready")
+    expect(quotes).to_have_text("Bitcoin unavailable")
     bid = dict(id="c" * 64, txid="d" * 64, vout=0, side="buy", owner="03" + "1" * 64,
                btc_sats=32000, qbq_qubits=120_00000000, confirmations=6,
                checked_at=NOW + 15, created=NOW - 1200, expires=NOW + 21, unlock=NOW + 200)
@@ -189,20 +203,72 @@ def check(page):
     quote_refresh(ready, "online")
     expect(loc("#locked-sell-count")).to_have_text("1")
     expect(loc("#locked-buy-count")).to_have_text("1")
-    expect(loc("#locked-buy summary")).to_contain_text("0.00032")
-    expect(loc("#locked-sell summary")).to_contain_text("0.00000300")
-    loc("#locked-sell summary").click()
-    expect(loc("#locked-sell dl")).to_contain_text(ask["txid"])
-    expect(loc("#locked-sell dl")).to_contain_text(ask["owner"])
-    assert not loc("#quotes button, #quotes input, #quotes a[href^=http]").count()
+    expect(loc("#locked-buy .xt-quote")).to_have_attribute("data-id", bid["id"])
+    loc("#locked-sell .xt-quote").click()
+    detail = loc("#locked-details")
+    expect(detail).to_be_visible()
+    for text in [ask["txid"], ask["owner"], "0.00000300 BTC", "120 QBQ", "0.00036 BTC"]:
+        expect(detail).to_contain_text(text)
+    assert not loc("#quotes input[type=password], #quotes form, #quotes [data-sign]").count()
+    page.keyboard.press("Escape")
+    expect(detail).to_be_hidden()
+    quote_search = loc(".xt-search")
+    quote_search.fill(bid["id"][:8].upper())
+    expect(loc("#locked-sell-count")).to_have_text("0")
+    expect(loc("#locked-buy-count")).to_have_text("1")
+    quote_search.press("Enter")
+    expect(detail).to_be_visible()
+    expect(detail).to_contain_text(bid["owner"])
+    loc("#locked-close").click()
+    quote_search.fill("")
+    expect(loc("#locked-sell-count")).to_have_text("1")
+    # One ticket and the same active quote book survive breakpoint and feed changes.
+    panel = loc(".xt-ticket")
+    expect(panel).to_be_visible()
+    expect(loc(".xt-chart")).to_be_visible()
+    panel.locator(".xtt-best").click()
+    expect(panel.get_by_label("Amount in QBQ")).to_have_value("120")
+    expect(panel.get_by_label("Total in BTC")).to_have_value("0.00036")
+    panel.get_by_role("button", name="Quick Swap", exact=True).click()
+    panel.get_by_role("button", name="Inspect matching quote").click()
+    expect(detail).to_contain_text(ask["owner"])
+    loc("#locked-close").click()
+    panel.get_by_role("button", name="Trade", exact=True).click()
+    panel.get_by_label("Quote lifetime").select_option("2592000")
+    for width in [1780, 1280, 1024, 768, 390, 320]:
+        page.set_viewport_size({"width":width,"height":900})
+        assert loc("#quotes").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), width
+        if width >= 1280:
+            boxes = [loc(cls).bounding_box() for cls in [".xt-chart",".xt-book",".xt-ticket"]]
+            assert boxes[0]["x"] < boxes[1]["x"] < boxes[2]["x"], boxes
+    page.set_viewport_size({"width":1280,"height":900})
+    usd = panel.get_by_role("button", name="USD", exact=True)
+    good = dict(version=1, pair="BTC/USD", cents=5_000_000, at=NOW + 15, sources=["bitstamp","kraken"])
+    frame_archive = dict(current,time=NOW + 15,legacy_requests=[])
+    refresh(dict(frame_archive,fx=good), "online")
+    expect(usd).to_be_enabled()
+    usd.click()
+    expect(panel.get_by_label("Total in USD")).to_have_value("18")
+    panel.get_by_role("button", name="BTC", exact=True).click()
+    expect(panel.get_by_label("Total in BTC")).to_have_value("0.00036")
+    expect(panel.get_by_label("Quote lifetime")).to_have_value("2592000")
+    for bad in [dict(good,at=NOW-130),dict(good,sources=["kraken","kraken"]),dict(good,at=NOW+16)]:
+        refresh(dict(frame_archive,fx=bad),"online")
+        expect(usd).to_be_disabled()
     quote_refresh(dict(ready, time=NOW + 16), "online")
-    expect(loc("#locked-sell dl")).to_be_visible()
-    quote_refresh(ready, "offline")  # reject rollback, even within 30 seconds
-    expect(loc("#quotes details")).to_have_count(0)
+    loc("#locked-sell .xt-quote").click()
+    expect(detail).to_be_visible()
+    # Polling must clear both the book and any open quote modal on rollback.
+    book.update(ready)
+    with page.expect_response(LOCKED):
+        page.evaluate("document.getElementById('market-refresh').click()")
+    expect(quotes).to_have_attribute("data-mode", "offline")
+    expect(detail).to_be_hidden()
+    expect(loc("#quotes .xt-quote")).to_have_count(0)
     quote_refresh(dict(ready, time=NOW + 16), "online")
     page.clock.fast_forward(7200)
     expect(quotes).to_have_attribute("data-mode", "offline")
-    expect(loc("#quotes details")).to_have_count(0)
+    expect(loc("#quotes .xt-quote")).to_have_count(0)
     expect(signal).to_have_attribute("data-mode", "online")
     assert not errors, errors
 

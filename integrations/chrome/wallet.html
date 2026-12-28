@@ -6,6 +6,9 @@
   <meta name="referrer" content="no-referrer">
   <title>QBQ Wallet</title>
   <link rel="stylesheet" href="wallet.css">
+  <link rel="stylesheet" href="exchange-terminal.css">
+  <link rel="stylesheet" href="quote-chart.css">
+  <link rel="stylesheet" href="quote-ticket.css">
   <link rel="stylesheet" href="exchange.css">
   <link rel="icon" href="favicon-32.png">
   <script type="module" src="wallet.js"></script>
@@ -201,6 +204,14 @@
           <div class="row"><span id="quotesStatus" role="status">Checking quotes…</span>
             <button id="marketRefresh" type="button" data-icon="refresh" aria-label="Refresh market"></button></div>
         </div>
+        <div id="quotesTerminal" aria-label="Read-only QBQ and Bitcoin market" role="region"></div>
+        <dialog id="quoteInspect" aria-labelledby="quoteHeading">
+          <div class="row"><h2 id="quoteHeading">Locked quote</h2><button type="button" id="quoteDone" autofocus>Close</button></div>
+          <p id="quoteTotals"></p>
+          <dl id="quoteFacts"></dl>
+          <p class="mx-note">Read only. A time lock does not authorize payment or guarantee delivery.</p>
+        </dialog>
+        <div id="pricing" tabindex="-1" class="mx-boundary"><b>Read only.</b> Only whole quotes backed by a time lock and six confirmations appear. Use the calculator to compare amounts. Chrome cannot list, reserve or settle a quote.</div>
         <div class="mx-strip">
           <div class="row left"><img src="qubiqoin-mark-on-dark.svg" alt="" width="23" height="23"><span class="btc">₿</span>
             <b>QBQ / BTC</b></div>

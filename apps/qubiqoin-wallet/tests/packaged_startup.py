@@ -32,7 +32,10 @@ def check_ui(browser, wallet):
             shared = Path(__file__).resolve().parents[3] / "website" / "shared"
             for url, name in (("/assets/qid-card.js", "qid-card.js"),
                               ("/ui/order-tools.js", "order-tools.js"),
-                              ("/ui/exchange-chart.js", "exchange-chart.js")):
+                              ("/ui/exchange-chart.js", "exchange-chart.js"),
+                              *(("/ui/" + name + ext, name + ext)
+                                for name in ("exchange-terminal", "quote-ticket", "quote-chart")
+                                for ext in (".js", ".css"))):
                 actual = page.evaluate("url => fetch(url).then(r => r.text())", url)
                 if actual.replace("\r\n", "\n") != (shared / name).read_text(encoding="utf-8"):
                     raise AssertionError("Stale or missing packaged asset " + name)

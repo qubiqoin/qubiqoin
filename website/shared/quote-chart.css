@@ -1,0 +1,190 @@
+/* Shared order-book chart. The enclosing terminal supplies the palette. */
+.xt-chart {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--xt-text);
+  font-variant-numeric: tabular-nums;
+}
+.xt-chart .xtc-panel {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template: auto auto auto minmax(0,1fr) auto / minmax(0,1fr);
+  padding: 0 13px;
+  container-type: inline-size;
+}
+.xt-chart .xtc-head, .xt-chart .xtc-controls, .xt-chart .xtc-tabs {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.xt-chart .xtc-head {
+  min-height: 40px;
+  border-bottom: 1px solid var(--xt-line);
+}
+.xt-chart .xtc-title {
+  color: var(--xt-text);
+  font-size: 15px;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+  margin-right: auto;
+}
+.xt-chart .xtc-controls {
+  justify-content: space-between;
+  padding-top: 9px;
+}
+.xt-chart .xtc-kind, .xt-chart .xtc-caption {
+  font-size: 11px;
+  color: var(--xt-muted);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.xt-chart .xtc-tabs {
+  background: var(--xt-field);
+  border: 1px solid var(--xt-line);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 1px;
+}
+.xt-chart button.xtc-action {
+  appearance: none;
+  cursor: pointer;
+  border-radius: 6px;
+  box-sizing: border-box;
+  color: var(--xt-muted);
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid transparent;
+  width: auto;
+  min-height: 24px;
+  height: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.xt-chart .xtc-head button.xtc-action { padding-inline: 5px; }
+.xt-chart .xtc-head button:first-of-type:not(:disabled)::after { content: " ⇄"; }
+.xt-chart .xtc-head button:last-of-type::after { content: " ↗"; }
+.xt-chart .xtc-modal .xtc-head button:last-of-type::after { content: " ×"; }
+.xt-chart button.xtc-action:disabled { cursor: default; opacity: .78; }
+.xt-chart button.xtc-action:hover:not(:disabled), .xt-chart button.xtc-action[aria-pressed="true"] {
+  color: var(--xt-text);
+  border-color: var(--xt-line);
+  background: color-mix(in srgb, var(--xt-text) 8%, var(--xt-panel));
+}
+.xt-chart .xtc-action:focus-visible, .xt-chart .xtc-plot:focus-visible {
+  outline: 2px solid var(--xt-accent);
+  outline-offset: 1px;
+}
+.xt-chart .xtc-info {
+  min-width: 0;
+  color: var(--xt-muted);
+  font: 11px/30px ui-monospace, Consolas, monospace;
+  white-space: pre;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.xt-chart .xtc-caption {
+  border-top: 1px solid var(--xt-line);
+  padding: 7px 0;
+}
+.xt-chart .xtc-plot {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  cursor: crosshair;
+  margin-bottom: 7px;
+  touch-action: pan-y;
+}
+.xt-chart .xtc-plot svg.xtc-layer {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  fill: none;
+  stroke: none;
+  stroke-width: 1;
+}
+.xt-chart .xtc-layer text {
+  font: 10px ui-monospace, Consolas, monospace;
+  fill: var(--xt-muted);
+}
+.xt-chart .xtc-guide { stroke: var(--xt-line); opacity: .75; }
+.xt-chart .xtc-idle .xtc-guide { opacity: .52; }
+.xt-chart .xtc-up { stroke: var(--xt-green); fill: var(--xt-green); }
+.xt-chart .xtc-down { stroke: var(--xt-red); fill: var(--xt-red); }
+.xt-chart rect.xtc-up, .xt-chart rect.xtc-down, .xt-chart .xtc-area { stroke: none; }
+.xt-chart .xtc-stair { fill: none; stroke-width: 1.6; }
+.xt-chart .xtc-area { opacity: .13; }
+.xt-chart .xtc-volume { opacity: .43; }
+.xt-chart .xtc-last { stroke: var(--xt-muted); stroke-dasharray: 4 5; opacity: .65; }
+.xt-chart .xtc-cursor line { stroke: var(--xt-text); stroke-dasharray: 3 3; opacity: .5; }
+.xt-chart .xtc-cursor circle { stroke: var(--xt-text); stroke-width: 1.5; fill: var(--xt-panel); }
+.xt-chart .xtc-empty {
+  position: absolute;
+  inset: 0 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 5px;
+  background: radial-gradient(ellipse at center, var(--xt-panel) 0%, var(--xt-panel) 14%, transparent 56%);
+  cursor: default;
+  line-height: 1.3;
+}
+.xt-chart .xtc-empty svg {
+  box-sizing: content-box;
+  width: 24px;
+  height: 24px;
+  padding: 10px;
+  margin-bottom: 5px;
+  fill: none;
+  stroke-width: 1.55;
+  stroke: var(--xt-red);
+  stroke-linecap: round;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--xt-red) 33%, transparent);
+  background: color-mix(in srgb, var(--xt-red) 8%, var(--xt-panel));
+  box-shadow: 0 0 42px color-mix(in srgb, var(--xt-red) 11%, transparent);
+}
+.xt-chart .xtc-empty strong { font-size: 14px; color: var(--xt-text); }
+.xt-chart .xtc-empty small { font-size: 12px; color: var(--xt-muted); }
+.xt-chart dialog.xtc-modal {
+  box-sizing: border-box;
+  width: min(94vw,1500px);
+  max-width: 96vw;
+  height: min(90vh,980px);
+  max-height: 95vh;
+  margin: auto;
+  padding: 5px;
+  border: 1px solid var(--xt-line);
+  border-radius: 14px;
+  background: var(--xt-panel);
+  color: var(--xt-text);
+  overflow: auto;
+}
+.xt-chart dialog.xtc-modal:not([open]) { display: none; }
+.xt-chart dialog.xtc-modal[open] { display: block; }
+.xt-chart dialog.xtc-modal::backdrop { background: rgb(0 0 0 / .74); }
+@container (width < 410px) {
+  .xt-chart .xtc-kind { display: none; }
+  .xt-chart .xtc-title { font-size: 13px; }
+  .xt-chart .xtc-caption { font-size: 10.5px; }
+  .xt-chart .xtc-head { gap: 1px; }
+  .xt-chart button.xtc-action { padding-inline: 6px; }
+}

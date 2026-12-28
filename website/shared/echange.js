@@ -2,6 +2,7 @@
 import { config, get, html, setHTML, isHash, fmtQBQ, fmtBTC, shortHash, utc } from "./api.js";
 import { readArchive } from "./market-window.js";
 import { readLockedBook, unitPrice } from "./locked-book.js";
+import { createExchangeTerminal } from "./exchange-terminal.js";
 
 const $ = id => document.getElementById(id);
 const set = (id,text) => { $(id).textContent = text; };
@@ -43,7 +44,6 @@ function render() {
 
 function details() {
   const id = location.hash.slice(1);
-  if (id === "recovery") $("recovery").open = true;
   const row = records?.find(r => r.id === id);
   if (!isHash(id) || !row) {
     if (dialog.open) dialog.close();
@@ -98,7 +98,15 @@ async function copyEntry(link) {
 }
 $("copy-market-id").addEventListener("click", () => copyEntry(false));
 $("market-link").addEventListener("click", () => copyEntry(true));
-window.addEventListener("hashchange",details);
+function followAnchor() {
+  const id = location.hash.slice(1);
+  if (["requests-title","activity","request-history"].includes(id) || isHash(id)) $("request-history").open = true;
+  if (id === "recovery") $("recovery").open = true;
+  details();
+}
+window.addEventListener("hashchange",followAnchor);
+followAnchor();
+document.querySelector(".archive-jump").addEventListener("click",()=>{ $("request-history").open=true; });
 $("request-search").addEventListener("input",()=>{page=0;render();});
 for (const button of document.querySelectorAll(".archive-card [data-filter]")) {
   button.addEventListener("click",()=>{
@@ -113,6 +121,8 @@ $("next").addEventListener("click",()=>{ page++; render(); });
 
 function unavailable() {
   records=null;
+  fx=null;
+  drawTerminal();
   set("market-signal","Unavailable");
   $("market-signal").dataset.mode="offline";
   set("market-time","Retrying every 15 seconds");
@@ -131,6 +141,8 @@ async function refresh() {
     if (!next || result.data.time<newest) return unavailable();
     newest=result.data.time;
     records=next;
+    fx=validatedFx(result.data.fx, newest);
+    drawTerminal();
     set("market-signal","Archive online");
     $("market-signal").dataset.mode="online";
     set("market-time",utc(newest));
@@ -140,80 +152,122 @@ async function refresh() {
     unavailable();
   } finally {
     busy=false;
-    $("market-refresh").disabled=false;
+    $("market-refresh").disabled=quoteBusy;
   }
 }
 // A separate refresh cycle keeps archive lookups and cancellations available
 // even when the quote endpoint is offline, absent or returns unsafe data.
 let quoteBusy = false, lastQuoteTime = 0, book = null;
-function renderSide(side) {
-  const panel = $("locked-" + side);
-  const rows = book?.ready ? book[side] : null;
-  set("locked-" + side + "-count", rows ? String(rows.length) : "—");
-  if (!rows?.length) {
-    panel.textContent = rows ? (side === "buy" ? "No current bids." : "No current asks.") : "Quotes unavailable";
+let fx = null, inspected = null;
+const quoteDialog = $("locked-details");
+const downloadLink = document.createElement("a");
+downloadLink.href="https://qubiqoin.org/download/";
+downloadLink.textContent="Get Windows wallet";
+const terminal = createExchangeTerminal({
+  onInspect:inspectQuote, onRefresh:refreshBook,
+  downloadLink
+});
+$("quotes").append(terminal.root);
+$("locked-close").addEventListener("click", () => quoteDialog.close());
+quoteDialog.addEventListener("close", () => {
+  if (quoteDialog.open) return;
+  inspected = null;
+  $("locked-content").replaceChildren();
+});
+
+// The only information shared across the two feeds is a separate BTC conversion.
+// An archive record must never set a chart price or enter the quote book.
+function validatedFx(raw, snapshotTime) {
+  if (raw?.version !== 1 || raw.pair !== "BTC/USD" ||
+      !Number.isSafeInteger(raw.cents) || raw.cents < 1 || raw.cents >= 100000000000 ||
+      !Number.isSafeInteger(raw.at) || raw.at > Math.min(now(),snapshotTime) ||
+      now()-raw.at >= 120 || !Array.isArray(raw.sources) ||
+      raw.sources.length < 2 || raw.sources.length > 3 ||
+      new Set(raw.sources).size !== raw.sources.length ||
+      !raw.sources.every(source => ["bitstamp","gemini","kraken"].includes(source))) return null;
+  return raw;
+}
+
+function currentBook() {
+  const at = now();
+  return book && at < book.invalidateAt && book.time <= at + 15 ? book : null;
+}
+function currentQuote(id) {
+  const current = currentBook();
+  return current?.ready && (current.buy.find(r => r.id === id) || current.sell.find(r => r.id === id));
+}
+
+function inspectQuote(row) {
+  const q = currentQuote(row.id);
+  if (!q) {
+    if (quoteDialog.open) quoteDialog.close();
     return;
   }
-  const expanded = new Set(Array.from(panel.querySelectorAll("details[open]"), item => item.dataset.id));
-  const focused = panel.contains(document.activeElement) ? document.activeElement.closest("details")?.dataset.id : null;
-  const field = (label, value) => html`<div><dt>${label}</dt><dd>${value}</dd></div>`;
-  setHTML(panel, html`${rows.map(r => html`
-    <details data-id="${r.id}">
-      <summary>
-        <span><span class="sr-only">BTC per QBQ </span>${unitPrice(r)}</span>
-        <span><span class="sr-only">Amount in QBQ </span>${fmtQBQ(r.qbq_qubits)}</span>
-        <span><span class="sr-only">Total BTC </span>${fmtBTC(r.btc_sats)}</span>
-      </summary>
-      <dl>
-        ${field("Quote ID", r.id)}
-        ${field(side === "buy" ? "Bitcoin public key" : "QBQ key ID", r.owner)}
-        ${field(side === "buy" ? "Bitcoin transaction" : "QBQ transaction", r.txid)}
-        ${field("Output index", r.vout)}
-        ${field("Confirmations", r.confirmations)}
-        ${field("Checked", utc(r.checked_at))}
-        ${field("Quote expires", utc(r.expires))}
-        ${field("Lock threshold", utc(r.unlock))}
-      </dl>
-    </details>`)}`);
-  for (const item of panel.querySelectorAll("details")) {
-    item.open = expanded.has(item.dataset.id);
-    if (focused === item.dataset.id) item.querySelector("summary").focus({ preventScroll:true });
-  }
+  inspected = q.id;
+  const bid = q.side === "buy";
+  set("locked-detail-title", bid ? "Buy quote · Bid" : "Sell quote · Ask");
+  const field = (label,value) => html`<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  setHTML($("locked-content"),html`<dl>
+    ${field("Price per QBQ",unitPrice(q)+" BTC")}
+    ${field("Amount",fmtQBQ(q.qbq_qubits)+" QBQ")}
+    ${field("Total",fmtBTC(q.btc_sats)+" BTC")}
+    ${field("Confirmations",q.confirmations)}
+    ${field("Checked",utc(q.checked_at))}
+    ${field("Quote expiry",utc(q.expires))}
+    ${field("Lock threshold",utc(q.unlock))}
+    ${field("Quote ID",q.id)}
+    ${field(bid ? "Bitcoin public key" : "QBQ key ID",q.owner)}
+    ${field(bid ? "Bitcoin transaction" : "QBQ transaction",q.txid)}
+    ${field("Output index",q.vout)}
+  </dl>`);
+  if (!quoteDialog.open) quoteDialog.showModal();
+}
+
+function drawTerminal() {
+  const current = currentBook();
+  const ready = !!current?.ready;
+  terminal.update({
+    rows:ready ? [...current.buy,...current.sell] : [],
+    ready, time:current?.time ?? now(), fxCents:validatedFx(fx,newest)?.cents ?? null,
+    btcReady:current?.btcReady ?? false, qbqReady:current?.qbqReady ?? false,
+    busy:quoteBusy
+  });
+  if (quoteDialog.open && inspected) inspectQuote({id:inspected});
 }
 
 function showBook(snapshot) {
   book = snapshot;
   const ready = book?.ready;
-  set("locked-signal", ready ? "Quote feed available" : "Quotes unavailable");
+  const state = book?.qbqReady ? "Bitcoin unavailable" : book?.btcReady ? "QBQ unavailable" : "Quotes unavailable";
+  set("locked-signal", ready ? "Quote feed live" : state);
   $("locked-signal").dataset.mode = ready ? "online" : "offline";
-  set("locked-time", book ? utc(book.time) : "Automatic refresh every 15 seconds");
-  for (const [key, label, state] of [["qbq", "QBQ", book?.qbqReady], ["btc", "Bitcoin", book?.btcReady]]) {
-    set("locked-" + key, label + " · " + (state ? "Ready" : book ? "Not ready" : "Unknown"));
-    $("locked-" + key).dataset.ready = String(state === true);
-  }
-  set("locked-notice", ready ? "The relay reports time-locked outputs. Expand a quote to inspect its terms. No matching or settlement is available."
-    : book ? "Both chain observers must be ready before the relay can show quotes. The request archive is separate."
-    : "No recent quote feed is available. You can still check the request archive below.");
-  renderSide("buy");
-  renderSide("sell");
+  set("locked-time", book ? utc(book.time) : "Retrying every 15 seconds");
+  drawTerminal();
 }
 
 function expireBook() {
-  if (book && (now() >= book.invalidateAt || book.time > now() + 15)) showBook(null);
+  if (fx && !validatedFx(fx,newest)) {
+    fx = null;
+    drawTerminal();
+  }
+  if (book && !currentBook()) showBook(null);
 }
 async function refreshBook() {
   expireBook();
   if (quoteBusy) return;
   quoteBusy = true;
+  $("market-refresh").disabled=true;
+  let next = null;
   try {
     const result = await get("/v1/market/locked", { maxAge:0 });
-    const next = result.state === "ok" ? readLockedBook(result.data, now(), lastQuoteTime) : null;
+    next = result.state === "ok" ? readLockedBook(result.data, now(), lastQuoteTime) : null;
     if (next) lastQuoteTime = next.time;
-    showBook(next);
   } catch {
-    showBook(null);
+    next = null;
   } finally {
     quoteBusy = false;
+    $("market-refresh").disabled=busy;
+    showBook(next);
   }
 }
 function refreshAll() {

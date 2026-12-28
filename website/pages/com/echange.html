@@ -1,96 +1,85 @@
 <div class="wrap qx-wrap">
   <section class="market" aria-labelledby="market-name">
     <header class="market-title">
-      <div>
-        <p class="eyebrow">{{ic:swap}}QBQ / BTC · Mainnet</p>
+      <div class="market-pair">
         <h1 class="t-h1" id="market-name">Exchanger</h1>
+        <span class="pill">Mainnet · Read only</span>
       </div>
       <div class="market-source">
+        <a href="#requests-title" class="archive-jump">Request archive {{ic:arrow}}</a>
         <div>
           <strong id="locked-signal" role="status">Checking quotes</strong>
-          <small id="locked-time">Automatic refresh every 15 seconds</small>
+          <small id="locked-time">Refreshes every 15 seconds</small>
         </div>
         <button class="btn" type="button" id="market-refresh" disabled>Refresh</button>
       </div>
     </header>
 
-    <section class="glass locked-book" id="quotes" aria-labelledby="locked-heading">
-      <header class="locked-header">
-        <div><h2 id="locked-heading">Quote book</h2><span class="pill">Read only</span></div>
-        <div class="locked-checks" aria-label="Chain observers">
-          <span id="locked-qbq">QBQ · Checking</span>
-          <span id="locked-btc">Bitcoin · Checking</span>
-        </div>
-      </header>
-      <p class="locked-notice" id="locked-notice">The relay checks both networks before showing quotes. No orders can be filled here.</p>
-      <noscript>Enable JavaScript to check quote availability.</noscript>
-      <div class="locked-sides">
-        <section class="locked-side locked-bids" aria-labelledby="locked-bids">
-          <h3 id="locked-bids">Bids <small>BTC locked</small><span id="locked-buy-count">—</span></h3>
-          <div class="locked-columns"><span>BTC per QBQ</span><span>QBQ</span><span>Total BTC</span></div>
-          <div class="locked-rows" id="locked-buy">Checking bids…</div>
-        </section>
-        <section class="locked-side locked-asks" aria-labelledby="locked-asks">
-          <h3 id="locked-asks">Asks <small>QBQ locked</small><span id="locked-sell-count">—</span></h3>
-          <div class="locked-columns"><span>BTC per QBQ</span><span>QBQ</span><span>Total BTC</span></div>
-          <div class="locked-rows" id="locked-sell">Checking asks…</div>
-        </section>
-      </div>
-      <footer class="locked-footer">
-        <span>Each quote needs six confirmations on its funding chain. A quote is not a completed trade.</span>
-        <a href="#requests-title">Request archive {{ic:arrow}}</a>
-      </footer>
+    <section id="quotes" aria-label="Quote book">
+      <noscript>Enable JavaScript to check QBQ and Bitcoin quotes. You can still read the market rules below.</noscript>
     </section>
 
     <div class="market-rule archive-banner" id="quick">
-      <div>{{ic:shield}}<p><b>Earlier requests only.</b> You can cancel archived requests. They locked no funds. Mainnet settlement and Quick Swap are closed.</p></div>
-      <a class="more" href="#pricing">Why? {{ic:arrow}}</a>
+      <div>{{ic:shield}}<p>Each quote requires an existing time lock and six confirmations. Mainnet settlement and Quick Swap are closed.</p></div>
+      <a class="more" href="#pricing">How it works {{ic:arrow}}</a>
     </div>
-    <div class="archive-grid">
-      <section class="glass archive-card" aria-labelledby="requests-title">
-        <div class="card-head">
-          <h2 id="requests-title">Request archive</h2>
-          <span id="archive-count" class="pill">—</span>
-        </div>
-        <div class="archive-source">
-          <strong id="market-signal" role="status">Checking the archive</strong>
-          <small id="market-time">Automatic refresh every 15 seconds</small>
-        </div>
-        <noscript>Enable JavaScript to view the archive.</noscript>
-        <p id="market-warning" class="market-alert" role="status" hidden></p>
-        <label class="archive-search">{{ic:search}}
-          <input id="request-search" type="search" aria-label="Filter by request ID" placeholder="Find a request ID" autocomplete="off" maxlength="64" spellcheck="false">
-        </label>
-        <div class="market-tabs" role="group" aria-label="Filter archive">
-          <button type="button" data-filter="all" aria-pressed="true">All</button>
-          <button type="button" data-filter="archived" aria-pressed="false">Archived</button>
-          <button type="button" data-filter="cancelled" aria-pressed="false">Cancelled</button>
-          <button type="button" data-filter="expired" aria-pressed="false">Expired</button>
-        </div>
-        <div class="archive-head"><span>Request ID</span><span>Updated · UTC</span><span>Status</span></div>
-        <div id="activity" aria-label="Retained records">Loading archive…</div>
-        <div class="archive-pager" id="archive-pager" hidden>
-          <button class="btn" id="previous" type="button">Previous</button>
-          <span id="archive-page"></span>
-          <button class="btn" id="next" type="button">Next</button>
-        </div>
-        <p class="t-caption">Records remain public for 24 hours after their original expiry. Filtering stays in this browser.</p>
-      </section>
-      <aside class="glass archive-card" aria-labelledby="wallet-actions">
-        <h2 id="wallet-actions">Cancel a request</h2>
-        <ol class="archive-steps">
-          <li><b>Find your ID</b><p>Select a record and copy its full ID. Archived requests cannot be matched.</p></li>
-          <li><b>Use the original wallet</b><p>In Exchanger, locate the same ID. Check the amounts and expiry. Only the maker or the original match participant can cancel.</p></li>
-          <li><b>Confirm cancellation</b><p>Sign in your wallet. Check for “Cancelled” after refreshing. There is no deposit to refund.</p></li>
-        </ol>
-        <div class="btn-row"><a class="btn btn-primary" href="{{org}}/download/">{{ic:wallet}}Windows</a>
-          <a class="btn" href="{{org}}/chrome/">{{ic:globe}}Chrome</a></div>
-        <p class="t-caption">Never pay an unlocking fee or share recovery words. A separate transfer cannot be undone by cancelling a request.</p>
-      </aside>
-    </div>
+    <details id="request-history" class="archive-fold" open>
+      <summary id="requests-title">Request archive <span class="pill">Earlier requests only</span></summary>
+      <div class="archive-grid">
+        <section class="glass archive-card" aria-labelledby="records-title">
+          <div class="card-head">
+            <h2 id="records-title">Previous requests</h2>
+            <span id="archive-count" class="pill">—</span>
+          </div>
+          <div class="archive-source">
+            <strong id="market-signal" role="status">Checking the archive</strong>
+            <small id="market-time">Automatic refresh every 15 seconds</small>
+          </div>
+          <noscript>Enable JavaScript to view the archive.</noscript>
+          <p id="market-warning" class="market-alert" role="status" hidden></p>
+          <label class="archive-search">{{ic:search}}
+            <input id="request-search" type="search" aria-label="Filter by request ID" placeholder="Find a request ID" autocomplete="off" maxlength="64" spellcheck="false">
+          </label>
+          <div class="market-tabs" role="group" aria-label="Filter archive">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="archived" aria-pressed="false">Archived</button>
+            <button type="button" data-filter="cancelled" aria-pressed="false">Cancelled</button>
+            <button type="button" data-filter="expired" aria-pressed="false">Expired</button>
+          </div>
+          <div class="archive-head"><span>Request ID</span><span>Updated · UTC</span><span>Status</span></div>
+          <div id="activity" aria-label="Retained records">Loading archive…</div>
+          <div class="archive-pager" id="archive-pager" hidden>
+            <button class="btn" id="previous" type="button">Previous</button>
+            <span id="archive-page"></span>
+            <button class="btn" id="next" type="button">Next</button>
+          </div>
+          <p class="t-caption">Records remain public for 24 hours after their original expiry. Filtering stays in this browser.</p>
+        </section>
+        <aside class="glass archive-card" aria-labelledby="wallet-actions">
+          <h2 id="wallet-actions">Cancel a request</h2>
+          <ol class="archive-steps">
+            <li><b>Find your ID</b><p>Select a record and copy its full ID. Archived requests cannot be matched.</p></li>
+            <li><b>Use the original wallet</b><p>In Exchanger, locate the same ID. Check the amounts and expiry. Only the maker or the original match participant can cancel.</p></li>
+            <li><b>Confirm cancellation</b><p>Sign in your wallet. Check for “Cancelled” after refreshing. There is no deposit to refund.</p></li>
+          </ol>
+          <div class="btn-row"><a class="btn btn-primary" href="{{org}}/download/">{{ic:wallet}}Windows</a>
+            <a class="btn" href="{{org}}/chrome/">{{ic:globe}}Chrome</a></div>
+          <p class="t-caption">Never pay an unlocking fee or share recovery words. A separate transfer cannot be undone by cancelling a request.</p>
+        </aside>
+      </div>
+    </details>
   </section>
 
-  <dialog id="market-details" aria-labelledby="detail-title">
+  <dialog id="locked-details" class="market-inspector" aria-labelledby="locked-detail-title">
+    <header>
+      <h2 id="locked-detail-title" tabindex="-1" autofocus>Locked quote</h2>
+      <button type="button" class="btn" id="locked-close" aria-label="Close quote details">{{ic:close}}</button>
+    </header>
+    <div id="locked-content"></div>
+    <p>These terms describe one existing time lock. They do not authorize a payment. Never pay anyone to complete or unlock a quote.</p>
+  </dialog>
+
+  <dialog id="market-details" class="market-inspector" aria-labelledby="detail-title">
     <header><h2 id="detail-title">Archived request</h2><button type="button" class="btn" id="detail-close" aria-label="Close details" autofocus>{{ic:close}}</button></header>
     <p id="detail-state" role="status"></p>
     <div id="detail-content"></div>

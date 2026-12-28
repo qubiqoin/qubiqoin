@@ -1,0 +1,86 @@
+.xt-ticket {
+  --xtt-soft: color-mix(in srgb, var(--xt-text) 7%, var(--xt-panel));
+  --xtt-emphasis: color-mix(in srgb, var(--xt-text) 18%, var(--xt-line));
+  box-sizing:border-box; display:flex; flex-direction:column; gap:12px;
+  min-width:0; min-height:0; height:100%; overflow:auto; overscroll-behavior:contain;
+  padding:12px; scrollbar-width:thin; scrollbar-color:var(--xt-line) transparent;
+  background:var(--xt-panel); color:var(--xt-text); font-size:13px; line-height:1.38;
+  font-variant-numeric:tabular-nums;
+}
+.xt-ticket *, .xt-ticket *::before, .xt-ticket *::after { box-sizing:border-box; min-width:0; }
+.xt-ticket > * { flex-shrink:0; }
+.xt-ticket [hidden], .xt-ticket .xtt-equivalent:empty, .xt-ticket .xtt-funds:empty { display:none !important; }
+.xt-ticket :is(button, input, select, a) { font:inherit; color:inherit; margin:0; letter-spacing:normal; text-transform:none; }
+.xt-ticket :is(button,a) { display:flex; align-items:center; justify-content:center;
+  background:transparent; border:1px solid transparent; border-radius:6px; box-shadow:none;
+  padding:4px 6px; line-height:1.2; min-height:0; font-weight:600; cursor:pointer;
+  text-align:center; text-decoration:none; transition:color 120ms, background-color 120ms, border-color 120ms; }
+.xt-ticket button:disabled { cursor:default; opacity:.55; }
+.xt-ticket :is(button,a):not(:disabled):hover { color:var(--xt-text); background:var(--xtt-soft); }
+.xt-ticket :is(button,a,input,select):focus-visible { outline:2px solid var(--xt-accent); outline-offset:2px; }
+.xt-ticket .xtt-seg, .xt-ticket .xtt-currency, .xt-ticket .xtt-budget {
+  display:flex; gap:3px; color:var(--xt-muted); }
+.xt-ticket .xtt-seg, .xt-ticket .xtt-currency {
+  padding:3px; border:1px solid var(--xt-line); border-radius:10px; background:var(--xt-field); }
+.xt-ticket .xtt-seg button { flex:1; min-height:31px; }
+.xt-ticket .xtt-currency { padding:2px; border-radius:8px; background:var(--xt-panel); }
+.xt-ticket .xtt-currency button { font-size:11px; padding:4px 7px; }
+.xt-ticket .xtt-budget button { flex:1; background:var(--xt-field); min-height:28px; font-size:12px; padding:3px; }
+.xt-ticket button[aria-pressed=true] { color:var(--xt-text); background:var(--xtt-soft); border-color:var(--xtt-emphasis); }
+.xt-ticket .xtt-budget button[aria-pressed=true], .xt-ticket .xtt-max {
+  color:var(--xt-red); border-color:color-mix(in srgb,var(--xt-red) 30%,transparent);
+  background:color-mix(in srgb,var(--xt-red) 9%,transparent); }
+.xt-ticket .xtt-max { font-size:12px; padding:5px 8px; }
+.xt-ticket .xtt-seg .xtt-buy[aria-pressed=true] { color:var(--xt-green);
+  border-color:color-mix(in srgb,var(--xt-green) 32%, transparent);
+  background:color-mix(in srgb,var(--xt-green) 13%, transparent); }
+.xt-ticket .xtt-seg .xtt-sell[aria-pressed=true] { color:var(--xt-red);
+  border-color:color-mix(in srgb,var(--xt-red) 32%,transparent);
+  background:color-mix(in srgb,var(--xt-red) 13%,transparent); }
+.xt-ticket .xtt-line, .xt-ticket .xtt-row, .xt-ticket .xtt-expiry {
+  display:flex; align-items:center; justify-content:space-between; gap:5px;
+  color:var(--xt-muted); font-size:12px; font-weight:500; }
+.xt-ticket .xtt-heading { font-size:13px; color:var(--xt-text); font-weight:650; }
+.xt-ticket .xtt-funds { text-align:right; overflow-wrap:anywhere; }
+.xt-ticket .xtt-input,.xt-ticket .xtt-price {
+  padding:9px 11px; display:grid; gap:3px; border:1px solid var(--xt-line);
+  border-radius:10px; background:var(--xt-field); }
+.xt-ticket .xtt-input:focus-within { border-color:var(--xtt-emphasis); }
+.xt-ticket .xtt-input .xtt-line { min-height:21px; }
+.xt-ticket .xtt-input input {
+  display:block; margin:0; padding:1px 0; border:0; color:var(--xt-text);
+  background:transparent; box-shadow:none; font-weight:600; font-size:20px;
+  min-height:31px; line-height:1.35; width:100%; }
+.xt-ticket .xtt-input input::placeholder { color:var(--xt-muted); opacity:.75; }
+.xt-ticket .xtt-input input:focus-visible { outline:none; }
+.xt-ticket .xtt-input:has(input:focus-visible) { border-color:var(--xt-accent); }
+.xt-ticket .xtt-hint { overflow-wrap:anywhere; }
+.xt-ticket .xtt-price { background:transparent; padding:9px 11px; gap:4px; }
+.xt-ticket button.xtt-best { padding:3px 6px; background:var(--xt-field); border-color:var(--xt-line); }
+.xt-ticket .xtt-unit { font-size:17px; line-height:1.4; font-weight:650; overflow-wrap:anywhere; }
+.xt-ticket .xtt-equivalent { color:var(--xt-muted); font-size:12px; overflow-wrap:anywhere; }
+.xt-ticket .xtt-expiry select { width:auto; min-height:32px; color:var(--xt-text); cursor:pointer;
+  padding:4px 24px 4px 9px; border-radius:8px; background-color:var(--xt-field); border:1px solid var(--xt-line); }
+.xt-ticket .xtt-info { margin:0; color:var(--xt-muted); font-size:12px; line-height:1.45; }
+.xt-ticket .xtt-footer { margin-top:auto; }
+.xt-ticket .xtt-footer .xtt-action {
+  width:100%; min-height:40px; padding:7px 10px; background:var(--xt-text);
+  color:var(--xt-bg); border-radius:9px; font-weight:700; font-size:13px; }
+.xt-ticket .xtt-footer .xtt-action:not(:disabled):hover { color:var(--xt-bg); background:color-mix(in srgb,var(--xt-text) 87%,var(--xt-bg)); }
+.xt-ticket .xtt-footer button:disabled { background:var(--xtt-soft); color:var(--xt-muted); opacity:1; border-color:var(--xt-line); }
+@media (max-height:900px) and (min-width:900px) {
+  .xt-ticket { gap:8px; padding:10px; }
+  .xt-ticket .xtt-input,.xt-ticket .xtt-price { padding:6px 10px; }
+}
+@media (max-width:760px) {
+  .xt-ticket { height:auto; overflow:visible; }
+  .xt-ticket .xtt-seg button { min-height:37px; }
+  .xt-ticket .xtt-budget button { min-height:34px; }
+  .xt-ticket .xtt-currency button { min-height:27px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .xt-ticket :is(button,a) { transition:none; }
+}
+
+.xt-ticket .xtt-expiry select { appearance:auto; background-image:none; padding-right:6px }
+.xt-ticket .xtt-footer a.xtt-action { display:flex; align-items:center; justify-content:center; text-decoration:none }

@@ -107,7 +107,8 @@ export function buildEchange(c,openReview){
       if(!market)return;
       const funds=()=>h("div",{class:"swap-qbq"},c.emblem("sm"),
         h("div",{class:"qbq-funds-body"},
-          metric("QBQ · Spendable balance",qbq(b.spendable??b.available)+" QBQ","Mainnet · "+(state().chain.mode==="full"?"Full DNA":"Light DNA"))));
+          metric("QBQ · Spendable balance",qbq(b.spendable??b.available)+" QBQ","Mainnet · "+(state().chain.mode==="full"?"Full DNA":"Light DNA"))),
+        button("Receive",{small:true,icon:"receive",on:()=>go("receive")}));
       market.accounts.replaceChildren(funds(),account?.exchange || locked());
       market.shortcuts.replaceChildren(...(account?.shortcuts?[account.shortcuts]:[]));
       if(!header.contains(market.root))header.replaceChildren(market.root);
@@ -325,7 +326,7 @@ export function buildEchange(c,openReview){
       market=marketPanel(c,wallet,()=>!echange.root.hidden||!btcView.root.hidden,fx=>{
         account?.setFx(fx);
         announceBitcoin();
-      });
+      },()=>balance&&!balance.stale&&Number.isSafeInteger(balance.checked)&&Date.now()>=balance.checked&&Date.now()-balance.checked<30000?balance.sats:null);
       render();
       market.tick();
     } catch {
