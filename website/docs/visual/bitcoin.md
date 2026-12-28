@@ -4,6 +4,8 @@
 
 The Windows desktop wallet has two ways to hold BTC. **Built-in** is the default on mainnet. **Bitcoin Core** connects to a separate local wallet and is required for test swaps. Check the account heading every time you switch. Switching does not transfer any coins. Mainnet swaps are disabled.
 
+**An ordinary Bitcoin balance cannot back a quote.** The [Exchanger guide]({{doc:wallet-handbook}}) covers eligible existing time locks. A reservation moves no Bitcoin. Do not use **Send Bitcoin** to pay a quote or release a lock.
+
 ## Receive without a node
 
 1. Unlock your mainnet wallet. Confirm the recovery backup in **Security** and keep all 24 word and number pairs offline.

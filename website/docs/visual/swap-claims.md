@@ -2,7 +2,7 @@
 
 {{visual:swap-claims}}
 
-**Test networks only.** These steps use QBQ devnet and Bitcoin regtest. Earlier Mainnet requests never created swap tickets or locked funds.
+**Test networks only.** These steps use QBQ devnet and Bitcoin regtest. A Mainnet V2 reservation closes two listings and gives neither owner a claim to the other asset. Earlier V1 requests never locked funds.
 
 In Exchanger the seller collects Bitcoin first. That transaction makes a secret public. The buyer needs the secret **and** the buyer's own QBQ signatures to collect QBQ on day 49. The buyer must return to finish the swap.
 

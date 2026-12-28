@@ -2,13 +2,13 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-[QBQ 1.3.11]({{com}}/news/#release-1311) restricts Exchanger to signed cancellations. Open an earlier request in the original wallet to cancel before expiry. The signed release covers Windows, Linux and Hive OS. [Chrome 1.3.11]({{org}}/chrome/) installs separately. Android remains on 1.3.5. Read the [security notes]({{org}}/security/#release-1311).
+[QBQ 1.3.12]({{com}}/news/#release-1312) adds V2 locked quotes to Exchanger. Windows can list existing eligible locks and reserve two opposite quotes for identical whole lots. The web and [Chrome]({{org}}/chrome/) can inspect these quotes. Mainnet settlement and Quick Swap remain disabled. The signed release covers Windows, Linux and Hive OS. Chrome installs separately. Android remains on 1.3.5. Read the [security notes]({{org}}/security/#release-1312).
 
 [QBQ 1.3.4]({{com}}/news/#release-134) fixed a Windows startup problem in 1.3.3 and included the earlier [two ML-DSA security fixes]({{org}}/security/#release-131). If the wallet stays on the loading screen, [follow the manual update steps]({{doc:visual-updates}}). Check [Downloads]({{org}}/download/) and the [Chrome page]({{org}}/chrome/) for current versions.
 
 QBQ is the ticker on the QUBIQOIN Network. [QBQ Explorer]({{com}}/explorer/) shows recent blocks and the top miner addresses. Compare [25, 100 or 200 blocks]({{com}}/explorer/#/miners) and open an address to inspect its mining account.
 
-The public archive publishes no QBQ price. The [reference price example]({{doc:visual-swap-price}}) uses private test networks only.
+The [public QBQ/BTC book]({{com}}/exchange/) shows proposed prices. A reservation closes two listings without a payment. The [reference price example]({{doc:visual-swap-price}}) uses private test networks only.
 
 Use [Talks]({{com}}/talks/) in a browser for replies, reactions and mentions. The current wallet opens the [News page]({{com}}/news/) in your browser. [Windows 1.2.10]({{repo}}/blob/main/docs/releases/1.2.10.md) included an older chat interface. [See how to use Talks]({{doc:visual-talks}}).
 
@@ -20,7 +20,7 @@ The [Android wallet]({{org}}/download/#android) is a standalone QBQ-only app. It
 
 Windows and Android support Q-Split batches of up to 1,000 recipients. Eligible change from your own pending QBQ payments can fund another send. Incoming transfers stay separate from the available balance until confirmation. See the [wallet handbook]({{doc:wallet-handbook}}) for the checks and limits.
 
-The [QBQ/BTC archive]({{com}}/exchange/) shows earlier signed requests. No request or match locked funds. Swap settlement is restricted to QBQ devnet and Bitcoin regtest. The project has no independent audit.
+Earlier V1 requests and matches never locked funds. Either participant can cancel an active record in the original Windows or Chrome wallet. Swap settlement is restricted to QBQ devnet and Bitcoin regtest. The project has no independent audit.
 
 ## Recorded development checks
 

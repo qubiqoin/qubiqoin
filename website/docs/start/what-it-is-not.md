@@ -28,7 +28,7 @@ The protocol and the software are internally reviewed, not independently audited
 
 ## Not an investment product
 
-Nothing here promises a price, a listing or a return. The [Exchanger]({{com}}/exchange/) archive accepts only signed cancellations from participants. Swap contracts use test networks only. Mining earns QBQ according to the rules and the hashrate. The sites make no claim that mining covers its electricity costs.
+Nothing here promises a price, a listing or a return. [Exchanger]({{com}}/exchange/) displays locked quotes. A reservation closes two matching listings without exchanging either asset. The earlier archive accepts only signed cancellations from participants. Swap contracts use test networks only. Mining earns QBQ according to the rules and the hashrate. The sites make no claim that mining covers its electricity costs.
 
 ## Not run by a company with a key
 

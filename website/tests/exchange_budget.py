@@ -7,6 +7,7 @@ SITE = Path(__file__).resolve().parents[1]
 ORIGIN = "https://exchange.invalid"
 PAGE = ORIGIN + "/exchange/"
 API = ORIGIN + "/v1/market"
+LOCKED = API + "/locked"
 NOW = 1_800_000_000
 
 
@@ -35,6 +36,8 @@ def archive():
 
 def check(page):
     payload = archive()
+    # Older relays have no locked endpoint. They must not break the archive.
+    book = {}
     errors = []
     calls = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -52,8 +55,10 @@ def check(page):
             if req.url == API:
                 calls.append(req.url)
                 return route.fulfill(json=payload)
+            if req.url == LOCKED:
+                return route.fulfill(json=book, status=200 if book else 404)
             if req.url in {ORIGIN + "/shared/" + name + ".js"
-                           for name in ("api", "market-window", "echange")}:
+                           for name in ("api", "market-window", "locked-book", "echange")}:
                 return route.fulfill(path=SITE / req.url[len(ORIGIN)+1:], content_type="text/javascript")
         errors.append((req.method, req.url))
         return route.abort()
@@ -73,6 +78,9 @@ def check(page):
     search = loc("#request-search")
     selected = row(15)["id"]
     expect(signal).to_have_attribute("data-mode", "online")
+    quotes = loc("#locked-signal")
+    expect(quotes).to_have_attribute("data-mode", "offline")
+    expect(loc("#locked-qbq")).to_have_text("QBQ · Unknown")
     expect(loc("#archive-count")).to_have_text("11 of 11")
     expect(rows).to_have_count(8)
     expect(loc("#archive-page")).to_have_text("1 / 2")
@@ -158,6 +166,44 @@ def check(page):
     refresh(dict(current, time=NOW + 15, legacy_requests=[]), "online")
     expect(loc("#archive-count")).to_have_text("0 of 0")
     expect(loc("#market-warning")).to_be_hidden()
+
+    def quote_refresh(data, status):
+        book.clear()
+        book.update(data)
+        with page.expect_response(LOCKED):
+            loc("#market-refresh").click()
+        expect(loc("#market-refresh")).to_be_enabled()
+        expect(quotes).to_have_attribute("data-mode", status)
+
+    frame = dict(version=2, network="mainnet", pair="QBQ/BTC", mode="locked_quotes",
+                 settlement=False, time=NOW + 15, qbq_ready=True, btc_ready=False, quotes=[])
+    quote_refresh(frame, "offline")
+    expect(loc("#locked-qbq")).to_have_text("QBQ · Ready")
+    expect(loc("#locked-btc")).to_have_text("Bitcoin · Not ready")
+    bid = dict(id="c" * 64, txid="d" * 64, vout=0, side="buy", owner="03" + "1" * 64,
+               btc_sats=32000, qbq_qubits=120_00000000, confirmations=6,
+               checked_at=NOW + 15, created=NOW - 1200, expires=NOW + 21, unlock=NOW + 200)
+    ask = dict(bid, side="sell", txid="e" * 64, id="f" * 64, btc_sats=36000, owner="2" * 64,
+               unlock=bid["created"] + 49 * 86400)
+    ready = dict(frame, btc_ready=True, quotes=[ask, bid])
+    quote_refresh(ready, "online")
+    expect(loc("#locked-sell-count")).to_have_text("1")
+    expect(loc("#locked-buy-count")).to_have_text("1")
+    expect(loc("#locked-buy summary")).to_contain_text("0.00032")
+    expect(loc("#locked-sell summary")).to_contain_text("0.00000300")
+    loc("#locked-sell summary").click()
+    expect(loc("#locked-sell dl")).to_contain_text(ask["txid"])
+    expect(loc("#locked-sell dl")).to_contain_text(ask["owner"])
+    assert not loc("#quotes button, #quotes input, #quotes a[href^=http]").count()
+    quote_refresh(dict(ready, time=NOW + 16), "online")
+    expect(loc("#locked-sell dl")).to_be_visible()
+    quote_refresh(ready, "offline")  # reject rollback, even within 30 seconds
+    expect(loc("#quotes details")).to_have_count(0)
+    quote_refresh(dict(ready, time=NOW + 16), "online")
+    page.clock.fast_forward(7200)
+    expect(quotes).to_have_attribute("data-mode", "offline")
+    expect(loc("#quotes details")).to_have_count(0)
+    expect(signal).to_have_attribute("data-mode", "online")
     assert not errors, errors
 
 

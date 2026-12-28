@@ -31,6 +31,10 @@ Start with a task. Each picture uses a worked example, and the controls on the c
 - [Explore the supply curve]({{doc:visual-issuance}}) through the last nonzero subsidy.
 - [Track a mining credit]({{doc:visual-mining}}) from its first block through payout and maturity.
 
+## Inspect a Mainnet quote
+
+The [QBQ/BTC book]({{com}}/exchange/) shows existing time locks checked by the relay. Follow the [Windows handbook]({{doc:wallet-handbook}}) to list an eligible output or reserve matching whole lots. [Chrome]({{doc:visual-chrome}}) and the web can inspect V2 quotes only. Reservations move no coins. Mainnet settlement and Quick Swap remain disabled.
+
 ## Try a two-chain contract with test coins
 
 Exchanger contract tests use QBQ Devnet and Bitcoin regtest. Keep both environments separate from any real funds. The deadlines below can lead to a loss if a participant misses a claim.

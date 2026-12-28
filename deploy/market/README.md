@@ -1,8 +1,14 @@
-# QBQ Mainnet cancellation archive and optional conversion rates
+# QBQ Mainnet locked quotes and request archive
 
-The relay listens on 127.0.0.1. It accepts only verified cancellations of earlier requests.
-No option enables new publications, matches, maker check-ins or settlement.
-Read the [security review](../../docs/security/market-cancel-only.md) before rollout.
+The relay listens on 127.0.0.1. With no observer configured it accepts cancellations only. Keep V1 in that mode on every replica. Read the [V2 checks and limitations](../../docs/security/market-locked-quotes.md) before enabling observations.
+
+## Observing existing locks
+
+Use a synchronized local QBQ node on loopback port 40334. Set `QBQ_MARKET_OBSERVER=esplora` in a systemd service override for two public Bitcoin data sources. Leave `IPAddressDeny=any` and the localhost allowance in place. Add only reviewed addresses of blockstream.info and mempool.space to `IPAddressAllow`. Keep a local resolver. Recheck the allowlist when upstream addresses change. A missing destination, unavailable observer or conflicting response suppresses listings. No Bitcoin Core wallet or node credential is needed in this mode.
+
+After reloading systemd and restarting the relay, check `GET /v1/market/locked` locally and through the proxy. Expect version 2, both readiness flags true and settlement false. Check the legacy index separately. Keep the entire state directory including `locked-v2` across upgrades, backups and rollbacks. Stop the writer before copying it. Do not delete old journal entries to make a deposit reusable. A rollback to a V1 binary cannot serve V2 records.
+
+## Optional conversion rates
 
 An optional collector gets public spot observations on its own 30-second schedule.
 It cannot read wallet data and never receives user requests. The desktop wallet receives

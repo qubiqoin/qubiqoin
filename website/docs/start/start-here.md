@@ -49,7 +49,7 @@ A **Q-ID** is a name such as `alex.q` that resolves to an address. Names are rec
 
 - **Windows:** the [desktop wallet]({{org}}/wallet/) holds keys, signs transactions and can mine. Windows packages also include a command-line wallet and wallet daemon.
 - **Android:** the [light wallet]({{org}}/wallet/#android) signs QBQ payments on your phone. It connects to a node to check balances.
-- **Chrome:** the [extension]({{org}}/chrome/) signs QBQ payments locally. Use the original wallet to cancel an earlier Exchanger request. Trading is closed.
+- **Chrome:** the [extension]({{org}}/chrome/) signs QBQ payments locally. Inspect locked QBQ/BTC quotes or cancel an earlier request. Only Windows can reserve whole lots. A reservation moves no coins.
 - **Miner:** for CPUs and GPUs, on Windows, Linux and Hive OS.
 - **DNA:** DNA is what QUBIQOIN Network calls a node. A Full DNA verifies every rule itself; a Light DNA verifies headers and proofs. On Linux, the release carries the DNA and the miner. See [DNA types]({{org}}/docs/dna/).
 

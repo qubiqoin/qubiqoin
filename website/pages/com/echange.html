@@ -7,15 +7,43 @@
       </div>
       <div class="market-source">
         <div>
-          <strong id="market-signal" role="status">Checking the feed</strong>
-          <small id="market-time">Automatic refresh every 15 seconds</small>
+          <strong id="locked-signal" role="status">Checking quotes</strong>
+          <small id="locked-time">Automatic refresh every 15 seconds</small>
         </div>
         <button class="btn" type="button" id="market-refresh" disabled>Refresh</button>
       </div>
     </header>
 
+    <section class="glass locked-book" id="quotes" aria-labelledby="locked-heading">
+      <header class="locked-header">
+        <div><h2 id="locked-heading">Quote book</h2><span class="pill">Read only</span></div>
+        <div class="locked-checks" aria-label="Chain observers">
+          <span id="locked-qbq">QBQ · Checking</span>
+          <span id="locked-btc">Bitcoin · Checking</span>
+        </div>
+      </header>
+      <p class="locked-notice" id="locked-notice">The relay checks both networks before showing quotes. No orders can be filled here.</p>
+      <noscript>Enable JavaScript to check quote availability.</noscript>
+      <div class="locked-sides">
+        <section class="locked-side locked-bids" aria-labelledby="locked-bids">
+          <h3 id="locked-bids">Bids <small>BTC locked</small><span id="locked-buy-count">—</span></h3>
+          <div class="locked-columns"><span>BTC per QBQ</span><span>QBQ</span><span>Total BTC</span></div>
+          <div class="locked-rows" id="locked-buy">Checking bids…</div>
+        </section>
+        <section class="locked-side locked-asks" aria-labelledby="locked-asks">
+          <h3 id="locked-asks">Asks <small>QBQ locked</small><span id="locked-sell-count">—</span></h3>
+          <div class="locked-columns"><span>BTC per QBQ</span><span>QBQ</span><span>Total BTC</span></div>
+          <div class="locked-rows" id="locked-sell">Checking asks…</div>
+        </section>
+      </div>
+      <footer class="locked-footer">
+        <span>Each quote needs six confirmations on its funding chain. A quote is not a completed trade.</span>
+        <a href="#requests-title">Request archive {{ic:arrow}}</a>
+      </footer>
+    </section>
+
     <div class="market-rule archive-banner" id="quick">
-      <div>{{ic:shield}}<p><b>Cancellation only.</b> New orders, matching and Quick Swap are closed on Mainnet. Previous requests locked no funds.</p></div>
+      <div>{{ic:shield}}<p><b>Earlier requests only.</b> You can cancel archived requests. They locked no funds. Mainnet settlement and Quick Swap are closed.</p></div>
       <a class="more" href="#pricing">Why? {{ic:arrow}}</a>
     </div>
     <div class="archive-grid">
@@ -23,6 +51,10 @@
         <div class="card-head">
           <h2 id="requests-title">Request archive</h2>
           <span id="archive-count" class="pill">—</span>
+        </div>
+        <div class="archive-source">
+          <strong id="market-signal" role="status">Checking the archive</strong>
+          <small id="market-time">Automatic refresh every 15 seconds</small>
         </div>
         <noscript>Enable JavaScript to view the archive.</noscript>
         <p id="market-warning" class="market-alert" role="status" hidden></p>
@@ -72,8 +104,9 @@
   </dialog>
 
   <section class="market-help" aria-labelledby="pricing">
-    <h2 id="pricing">Why are new orders closed?</h2>
-    <p>A signature proves who approved a request. It cannot prove that either asset is locked. Until both deposits can be verified independently, the relay rejects all new requests and matches. Archived terms do not set a price or count as liquidity.</p>
+    <h2 id="pricing">What does a quote show?</h2>
+    <p>A bid describes BTC reserved by a buyer. An ask describes QBQ reserved by a seller. The relay checks each funding output on its own chain. Both observers must be ready. A single quote does not establish a matched swap. No quote authorizes payment.</p>
+    <p>Open a row to see the funding transaction, expiry and lock time. A lock can outlast the quote. The book hides stale checks. Archived requests never count toward either side of the book.</p>
     <p>Ordinary QBQ and Bitcoin payments remain separate. No Mainnet settlement or deposit service is available. <a href="{{repo}}/blob/main/docs/public-market.md">Read the rules</a>.</p>
     <details id="recovery">
       <summary>Test ticket deadlines and recovery</summary>

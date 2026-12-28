@@ -134,16 +134,45 @@ Choose **Bitcoin wallet** to review a payment. The built-in account uses up to e
 
 ## Exchanger
 
-Mainnet Exchanger is a [public archive]({{com}}/exchange/) for earlier QBQ/BTC requests. The relay rejects new publications, matches and check-ins. **An archived amount never reserved funds.** A match recorded interest only. Neither wallet can settle an archived match.
+### Read a locked quote
+
+Open **Exchanger → Locked quotes** in Windows or inspect the [public QBQ/BTC book]({{com}}/exchange/). Each V2 quote identifies one existing time-locked output. Select a quote to compare its transaction ID and output number, owner, amounts, confirmations, last check and deadlines. The unit price comes from the two proposed totals. A dollar conversion is an estimate.
+
+**No coins change hands.** A listing or reservation never authorizes a buyer payment. Mainnet settlement and Quick Swap remain disabled. These controls cannot create or fund a lock, deposit, withdraw or refund coins. Never send a separate payment to complete a reservation.
+
+| Quote | Existing output required | When the lock can open |
+| --- | --- | --- |
+| Sell QBQ | A backed-up, single-owner QBQ time lock controlled by the selected wallet | At least 49 days after listing |
+| Buy QBQ | A Bitcoin P2WSH time lock with the supported script and this wallet’s Bitcoin key | After the quote expires |
+
+Both outputs must be unspent and have at least six confirmations on their own chains. The public relay checks its local QBQ node and compares Bitcoin observations from Blockstream and mempool.space. Both Bitcoin sources must agree. Hosted sources can be wrong or unavailable. An outage, stale check or chain reorganization can hide quotes. **Ready** indicates recent checks. It does not guarantee a trade or finality.
+
+### List and reserve in Windows
+
+1. Confirm your wallet backup in **Security**. Keep the original keys, contract details and recovery instructions for any existing lock. A quote ID alone cannot restore an output.
+2. Choose **List existing lock**. For a sale, select the confirmed QBQ output and enter the BTC total or an available USD equivalent. For a purchase, enter the existing Bitcoin transaction ID, output index, lock time in Unix seconds, exact locked BTC and requested QBQ. An ordinary transfer to your Bitcoin address does not qualify.
+3. Choose an expiry within 30 days and before the lock opens. The minimum totals are 0.001 QBQ and 0.00002000 BTC. Choose **Review quote**. Check the selected wallet, owner, output, exact totals and both deadlines. **Sign and list** allows another owner with the exact opposite terms to reserve the whole lot. The relay verifies ownership and the output before accepting the listing.
+4. To reserve from your wallet, open another owner’s opposite quote and choose **Reserve with** your matching quote. Confirm both IDs and the amounts before choosing **Sign reservation**. The relay checks both outputs again and closes both quotes together if accepted. **Interest recorded** means the reservation was accepted. Neither owner acquires a claim to the other output.
+
+**Example.** A sell quote for 120 QBQ in exchange for 0.00036000 BTC can pair with a buy quote for exactly those two amounts. A bid for 60 QBQ at 0.00018000 BTC has the same unit price but cannot reserve half the sale. Partial reservations are unavailable.
+
+### If a quote closes or disappears
+
+- **Your quotes → Cancel quote** closes an active listing after review. The same output cannot be reused for a new quote on this relay while locked.
+- **Status unconfirmed** or a missing row can mean the latest check failed. Refresh and check the original output independently before drawing conclusions. Closing the wallet does not cancel a public quote.
+- **Quote expiry, cancellation and reservation** leave the original lock unchanged. The spending conditions use chain time. Reaching the threshold does not send an automatic refund. The owner still needs the original keys and a valid spend.
+- Chrome and the website can only monitor V2 quotes. Read the [security notes]({{org}}/security/#release-1312) and [privacy guide]({{doc:visual-privacy}}) before publishing.
 
 ### Withdraw an earlier request
+
+The V1 archive still rejects new requests, matches and check-ins. **Earlier requests never locked either asset.** An earlier match recorded interest only.
 
 1. Open the original Windows wallet. Choose **Exchanger → Request archive → Mine**. Use **All** to inspect another record, or paste a request ID or public link.
 2. Check the amounts, request ID and expiry. **Check signatures** verifies the signed terms. A signature cannot prove a deposit.
 3. For an open or matched record, choose **Cancel request**, review the details and select **Sign cancellation**. Only an original participant can do this before expiry. Use the desktop app for this step if you have a paired read-only view.
 4. If a reply is lost, refresh and check the status. **Retry cancellation** resends the same signed cancellation while valid. Closed records may remain public. Expiry and cancellation move no coins. Never send money to complete a match or claim a refund.
 
-![Windows request archive in an empty example wallet](/s/img/wallet-exchanger-activity.png)
+![Windows Exchanger with locked quotes and earlier requests](/s/img/wallet-exchanger-activity.png)
 
 For requests from an independent Chrome wallet, use the [Chrome archive guide]({{doc:visual-chrome}}). Review the [security notes]({{org}}/security/#release-1311) for the limits of the archive.
 
@@ -166,7 +195,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QBQ 1.3.11 announcement]({{com}}/news/#release-1311) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QBQ 1.3.12 announcement]({{com}}/news/#release-1312) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 

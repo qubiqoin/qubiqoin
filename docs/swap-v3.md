@@ -6,8 +6,8 @@ Existing [V1 tickets](spec/echange-protocol.md) keep their original
 recovery deadlines. V3 funding, signing and claim completion are restricted
 to QBQ devnet and Bitcoin regtest. There is no mainnet swap support.
 
-The [public Exchanger](public-market.md) archives earlier requests for
-cancellation only. It rejects publications, matches and maker check-ins.
+The [public Exchanger](public-market.md) accepts existing locked quotes
+and reservations with no settlement. V1 requests allow cancellation only.
 Those earlier records never reserved coins. The relay cannot turn them
 into funded offers. The [buyer deposit](#buyer-pre-funding-on-regtest)
 and [reservation journal](#reserving-a-pair-of-outputs) below are separate

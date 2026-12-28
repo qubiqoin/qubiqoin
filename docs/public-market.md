@@ -1,8 +1,24 @@
-# QBQ / BTC · Mainnet request archive
+# QBQ / BTC · Locked quotes and earlier requests
 
-[Open Exchanger](https://qubiqoin.com/exchange/) · [Archive feed](https://api.qubiqoin.com/v1/market) · [Security review](security/market-cancel-only.md)
+[Open Exchanger](https://qubiqoin.com/exchange/) · [Live checks](https://api.qubiqoin.com/v1/market/locked) · [Admission and limits](security/market-locked-quotes.md)
 
-**The Mainnet market relay accepts cancellations only.** Earlier requests recorded interest without a deposit. You can inspect retained records and withdraw your own interest before the original expiry. Publications, new matches, maker check-ins, Quick Swap and settlement are closed. The relay enforces this policy for every client, including older wallets.
+**No Mainnet execution.** The relay lists quotes tied to existing time locks. You can reserve two matching quotes together. This only closes the two records. Neither owner can take the other person's funds. Never send a separate payment to settle a quote or unlock a deposit.
+
+## Check an existing lock
+
+1. Open **Exchanger** in Windows 1.3.12. The website and Chrome also display the book. Both network indicators must be ready for quotes to appear. An empty book means there are no visible, recently checked quotes.
+2. Use **List existing lock** only if you already control a qualifying output and have a separate recovery procedure. Ordinary Bitcoin deposits, spendable QBQ and height-based vaults do not qualify. The Exchanger cannot create or recover these time locks. Do not lock money to try this feature.
+3. A bid needs an existing Bitcoin output with the exact buyer key, amount and time condition. An ask needs an existing single-owner, backed-up QBQ time lock with at least 49 days remaining at acceptance. Each output must have six confirmations. Expiry must precede the lock opening.
+4. Check the full amount of each asset, output, public details and expiry before signing. A single output can back only one listing, even if you cancel it. The relay rechecks the chain. An unconfirmed response does not prove publication.
+5. A reservation requires two opposite, open quotes with identical totals. It removes both from the book. No partial fills, Quick Swap, payment, early unlock or automatic refund can follow from this action.
+
+Closing the wallet never overrides an on-chain time lock. After a disconnect check the [receipt endpoint](security/market-locked-quotes.md#read-the-result) for your quote. A receipt only records relay activity. Keep the original contract, backups and access to the original spending tools. When the lock matures, its owner still has to spend the output under the original rules.
+
+## Earlier requests
+
+[Archive feed](https://api.qubiqoin.com/v1/market) · [Archive security review](security/market-cancel-only.md)
+
+The earlier V1 archive accepts participant cancellations only. Archived records can never appear in the new book.
 
 > [!WARNING]
 > **Never pay a counterparty or an unlocking fee for an archived request.** No QBQ or BTC was locked. The archive cannot refund a payment you sent separately. Keep recovery words and wallet passwords off websites.
@@ -47,4 +63,4 @@ The relay returns records until 24 hours after the original expiry. Public recor
 
 ## Price and contracts
 
-The public feed carries no verified QBQ price, price history, funded orders or trades. Optional Bitcoin conversion estimates are independent of the archive. Ordinary QBQ and Bitcoin transfers and existing on-chain contracts follow their own rules. The [V3 experiments](swap-v3.md) use QBQ devnet and Bitcoin regtest only.
+The V1 archive carries no verified QBQ price, price history, funded orders or trades. Optional Bitcoin conversion estimates are independent of the archive. Ordinary QBQ and Bitcoin transfers and existing on-chain contracts follow their own rules. The [V3 experiments](swap-v3.md) use QBQ devnet and Bitcoin regtest only.

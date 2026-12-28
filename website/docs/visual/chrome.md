@@ -12,9 +12,9 @@ The extension can sign ordinary QBQ mainnet payments with a local key. It can al
 
 The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-For `qubiqoin-chrome-1.3.11.zip` only, the SHA-256 digest is `3a7b0d5260cd1a66c7c513ac6f454468491448fc874b267d16acb3ac30128da8`.
+For `qubiqoin-chrome-1.3.12.zip` only, the SHA-256 digest is `cef84d21067b73016d17d0138223708eeb7f0319cacdd5f42d9096f5e61d2e65`.
 
-The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.11 source tag]({{repo}}/tree/v1.3.11/integrations/chrome) for version 1.3.11. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
+The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.12 source tag]({{repo}}/tree/v1.3.12/integrations/chrome) for version 1.3.12. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
 
 ## Create a local wallet
 
@@ -55,7 +55,15 @@ Chrome uses only the first receive address of account 0, without an additional p
 
 ## Use Exchanger
 
-Open **Exchanger** in the popup or [expand it into a tab]({{org}}/chrome/#exchange). The [public archive]({{com}}/exchange/) shows earlier QBQ/BTC requests, including records that were matched. None reserved funds. Mainnet trading is closed.
+Open **Exchanger** in the popup or [expand it into a tab]({{org}}/chrome/#exchange). The [public book]({{com}}/exchange/) shows V2 locked quotes. Expand a bid to inspect a Bitcoin lock or an ask to inspect a QBQ lock. Compare the transaction ID, output index, confirmations, last check and two deadlines. Quote expiry closes a listing. The original lock threshold controls when a spend can become valid.
+
+Chrome refreshes the book every 15 seconds while visible. The relay checks its local QBQ node and compares Bitcoin data from Blockstream and mempool.space. If either chain cannot be checked, the book can become unavailable. Chrome does not verify the chains independently.
+
+Only [Windows]({{doc:wallet-handbook}}) can list existing eligible outputs and reserve matching whole lots. A reservation closes two listings without a payment. No new lock funding, deposits, withdrawals, Mainnet settlement or Quick Swap are available through these controls.
+
+### Cancel a request from the earlier archive
+
+Earlier requests and matches never locked coins. The archive remains separate from V2 quotes.
 
 1. Choose **My requests** in the original Chrome wallet. Open your market ID if prompted. Use **Archive** to inspect earlier requests, **History** to see closed records or **Find a request** to paste an ID or link.
 2. Review the request ID, original amounts and expiry. Either participant can withdraw a request before it expires. Choose **Review cancellation**, enter your wallet password and choose **Sign and cancel**. The wallet checks the original signatures locally and requires a fresh archive.

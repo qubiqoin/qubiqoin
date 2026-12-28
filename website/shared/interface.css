@@ -778,6 +778,59 @@ a.qx-level:hover { background:var(--bg-inset) }
   .qx-range input:enabled:is(:hover,:focus)::-moz-range-thumb { transform:scale(1.2) }
 }
 
+/* V2 observations never share rows or a status signal with the V1 archive. */
+.locked-book { --inset:clamp(15px,1.8vw,24px); padding:var(--inset); }
+.locked-header,.locked-header > div,.locked-side h3,.locked-footer,.archive-source {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px;
+}
+.locked-header,.locked-footer,.archive-source { justify-content:space-between; }
+.locked-header .locked-checks { gap:8px; }
+.locked-checks span { display:inline-flex; align-items:center; gap:7px; padding:6px 10px;
+  font:600 12px var(--font-sans); border:1px solid var(--line); border-radius:9px; color:var(--text-secondary); }
+.locked-checks span::before,#locked-signal::before { content:""; display:inline-block;
+  width:7px; height:7px; border-radius:50%; background:currentColor; }
+.locked-checks [data-ready=true]::before,#locked-signal[data-mode=online] { color:var(--qx-buy); }
+#locked-signal { display:inline-flex; align-items:center; gap:8px; }
+#locked-signal[data-mode=offline] { color:var(--status-warning); }
+.locked-notice { color:var(--text-secondary); font-size:14px; margin:10px 0 18px; }
+.locked-sides { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--market-gap); }
+.locked-side { padding:14px; background:var(--bg-inset); border-radius:12px; border:1px solid var(--line); }
+.locked-bids { --side:var(--qx-buy); }
+.locked-asks { --side:var(--qx-sell); }
+.locked-side h3 { font:600 17px var(--font-display); margin:0 0 14px; color:var(--side); }
+.locked-side small,.locked-side h3 span { color:var(--text-secondary); font:500 12px var(--font-sans); }
+.locked-side h3 span { margin-left:auto; font-variant-numeric:tabular-nums; }
+.locked-columns,.locked-rows summary { display:grid; align-items:center; text-align:right;
+  grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr) 10px; gap:8px; }
+.locked-columns > :first-child,.locked-rows summary > :first-child { text-align:left; }
+.locked-rows summary > :first-child { color:var(--side); }
+.locked-columns { padding-bottom:9px; color:var(--text-secondary); font-size:12px; border-bottom:1px solid var(--line); }
+.locked-rows { min-height:48px; max-height:330px; overflow:auto; font-size:13px; color:var(--text-secondary); }
+.locked-rows:not(:has(details)) { display:grid; place-items:center; }
+.locked-rows details + details { border-top:1px solid var(--line); }
+.locked-rows summary { color:var(--text-primary); font-weight:600; overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums; cursor:pointer; list-style:none; min-height:44px; }
+.locked-rows summary:hover { background:var(--bg-card); }
+.locked-rows summary::-webkit-details-marker { display:none; }
+.locked-rows summary::after { content:"+"; color:var(--text-secondary); }
+.locked-rows [open] summary::after { content:"−"; }
+.locked-rows dl { margin:0 0 10px; padding:12px; background:var(--bg-card); border-radius:9px; font-size:12px; }
+.locked-rows dl div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 14px; }
+.locked-rows dl div + div { margin-top:7px; }
+.locked-rows dd { margin:0; overflow-wrap:anywhere; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.locked-rows dl div:nth-child(-n+3) dd { width:100%; font-family:var(--font-mono); user-select:all; }
+.locked-footer,.archive-source { font-size:13px; color:var(--text-secondary); }
+.locked-footer { margin-top:15px; }
+.locked-footer a { display:inline-flex; gap:5px; align-items:center; }
+.archive-source small { font-size:12px; }
+@media(max-width:930px) { .locked-sides { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:500px) {
+  .locked-side { padding:11px; }
+  .locked-columns,.locked-rows summary { font-size:11px; gap:4px; }
+  .locked-side h3 { margin-bottom:9px; }
+  .locked-rows summary { font-size:12px; }
+}
+
 /* Mainnet request archive */
 .archive-grid { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr); gap:var(--market-gap); align-items:start; }
 .archive-card { display:grid; gap:18px; padding:clamp(16px,2.5vw,32px); min-width:0; }

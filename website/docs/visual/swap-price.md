@@ -2,7 +2,7 @@
 
 {{visual:swap-price}}
 
-The [Mainnet archive]({{com}}/exchange/) publishes no QBQ trade price. The earlier records show what participants proposed, without any proof of settlement. The archive permits only cancellations. The example below uses isolated test coins.
+The [Mainnet book]({{com}}/exchange/) shows the proposed BTC per QBQ for each time-locked quote. No reservation establishes a settled trade price. Earlier V1 requests remain in the cancellation archive. The example below uses isolated test coins.
 
 ## Private test networks
 

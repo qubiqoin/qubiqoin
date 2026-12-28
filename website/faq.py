@@ -12,9 +12,21 @@ GROUPS = [
                          "Until a DNA answers, every live figure on these sites reads &ldquo;Network data unavailable&rdquo; instead of a number.",
             "launched": "Yes. Live figures are on the <a href=\"{{com}}/network/\">network page</a> and in the <a href=\"{{com}}/explorer/\">explorer</a>."}),
         ("Can I trade QBQ for Bitcoin here?",
-         "No. The <a href=\"{{com}}/exchange/\">Exchanger archive</a> shows earlier QBQ/BTC requests. "
-         "Either original participant can sign a cancellation in Windows or Chrome before expiry. "
-         "No request or match locked funds. Never send money to complete a match or obtain a refund."),
+         "Mainnet settlement and Quick Swap remain disabled. The <a href=\"{{com}}/exchange/\">Exchanger</a> "
+         "shows QBQ/BTC quotes backed by existing time locks. Windows can reserve two opposite quotes with "
+         "identical totals. This closes the listings without a payment. Chrome and the web can only inspect the quotes."),
+        ("Why does my wallet balance not appear as a quote?",
+         "A quote requires a specific unspent, time-locked output with six confirmations. A seller needs QBQ locked "
+         "for at least 49 days from listing. A buyer needs a Bitcoin lock that outlasts the quote. This flow cannot "
+         "fund a new lock, deposit or withdraw coins. See the <a href=\"{{org}}/docs/wallet-handbook/\">wallet guide</a>."),
+        ("Why did a quote disappear?",
+         "It may have expired, been cancelled or been reserved with another quote. The public relay also hides "
+         "quotes when checks are stale or unavailable. It uses a local QBQ node and compares Bitcoin data from "
+         "Blockstream and mempool.space. A missing quote does not prove a payment or an unlock."),
+        ("Does closing a listing refund my money?",
+         "No. Closing a V2 quote leaves its original lock unchanged. Earlier V1 requests and matches never locked "
+         "funds. The original participants can still cancel those requests in Windows or Chrome before expiry. "
+         "Never send money to complete a match or obtain a refund."),
         ("What does QBQ’s 1,000-year goal mean?",
          "The goal is for future generations to be able to verify a payment made today. "
          "Developers can use the public specification and test cases to check new implementations. "
