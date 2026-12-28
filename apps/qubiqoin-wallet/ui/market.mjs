@@ -1,3 +1,4 @@
+import { fundingPanel } from "./funding.mjs";
 import { createExchangeTerminal } from "./exchange-terminal.js";
 import { marketSnapshot, action, allowed, decimal, fresh, idOK, lookupId, mine, now, parseUnits, sameRow } from "./market-model.mjs";
 import { readFx, btc, usdLimit } from "./market-math.mjs";
@@ -9,7 +10,7 @@ const closed = row => row.state === "cancelled" || row.state === "expired" || ro
 
 // Mainnet v1 has no funded offer protocol. Legacy rows can be inspected
 // or withdrawn by a participant. They never affect either account balance.
-export function marketPanel(c, wallet, visible, onFx, bitcoinBalance) {
+export function marketPanel(c, wallet, visible, onFx, bitcoinBalance, invalidateBitcoin) {
   const {h, api, button, field, hashbox, notice, icon, paired, state, openModal, closeModal} = c;
   const note = text => h("p",{class:"muted",text});
   const group = (...kids) => h("div",{class:"cluster"},kids);
@@ -34,7 +35,7 @@ export function marketPanel(c, wallet, visible, onFx, bitcoinBalance) {
     on:{input:()=>{limit=20;paint();}}});
   const tabs = paired ? [] : ["Mine","All"].map((label,index)=>h("button",{type:"button",text:label,
     on:{click:()=>{mineOnly=index===0;limit=20;paint();}}}));
-  const locked=paired?null:lockedBook(c,wallet,alive,quoteNow,bitcoinBalance);
+  const locked=paired?null:lockedBook(c,wallet,alive,quoteNow,bitcoinBalance,invalidateBitcoin);
   const root = h("div",{class:"stack public-market",id:"market-archive"},accounts,locked?.root,
     h("details",{class:"xt-legacy",open:paired},h("summary",null,icon("history"),"Request archive",h("small",null,"Earlier requests · Cancellations only")),
     h("div",{class:"archive-layout"},
@@ -249,13 +250,38 @@ function lockedData(raw){
   return raw;
 }
 
-function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance){
+function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance,invalidateBitcoin){
   const {h,api,button,field,hashbox,notice,icon,openModal,closeModal}=c;
   const note=text=>h("p",{class:"muted",text});
   const personal=h("div",{class:"lq-personal"});
   const receipt=h("div",{"aria-live":"polite"});
   const terminal=createExchangeTerminal({onInspect:inspect,onRefresh:reload,onList:list});
-  const root=h("section",{class:"locked-book","aria-label":"Locked quotes"},terminal.root,personal,receipt);
+  const recovery=h("div",{"aria-live":"polite"});
+  let balanceMaxQBQ=null,fundingSeq=0;
+  const funding=fundingPanel(c,wallet,alive,()=>{
+    if(!alive())return;
+    invalidateBitcoin?.();
+    balanceMaxQBQ=null;
+    void updateLocks();
+    void reload();
+  });
+  async function updateLocks(){
+    const seq=++fundingSeq;
+    try{
+      const result=await api("/api/market/funding",{op:"status",wallet});
+      if(!alive()||seq!==fundingSeq)return;
+      balanceMaxQBQ=Number.isSafeInteger(result.max_qbq)&&result.max_qbq>=0?result.max_qbq:null;
+      funding.update(result.jobs);
+      recovery.replaceChildren();
+      if(result.unreadable)recovery.append(notice("warn","Recovery file unavailable","Keep your original backup. A saved return could not be read."));
+    }catch{
+      if(!alive()||seq!==fundingSeq)return;
+      balanceMaxQBQ=null;
+      recovery.replaceChildren(note("Could not refresh deposit status. Check your recovery files before retrying."));
+    }
+    paint(true);
+  }
+  const root=h("section",{class:"locked-book","aria-label":"Locked quotes"},terminal.root,funding.root,recovery,personal,receipt);
   let data=null,own=[],received=0,next=0,busy=false,loading=false,epoch=0,started=false,rendered="";
   const boardTime=()=>data?data.time+Math.floor((performance.now()-received)/1000):0;
   const ready=()=>data?.qbq_ready&&data.btc_ready&&fresh(data)&&boardTime()-data.time<=25;
@@ -273,15 +299,18 @@ function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance){
     const rows=active(),fx=quoteNow();
     own=own.filter(q=>q.expires>now());
     const balance=c.state()?.wallet?.balance;
-    const balanceQBQ=balance?.spendable??balance?.available??null, balanceBTC=bitcoinBalance?.()??null;
-    const key=[ready(),data?.time,rows.map(o=>o.id),own.map(o=>o.id),busy,loading,fx?.at,eligible().length,balanceQBQ,balanceBTC].join("|");
+    const bitcoin=bitcoinBalance?.();
+    const balanceQBQ=balance?.spendable??balance?.available??null, balanceBTC=bitcoin?.sats??null;
+    const balanceMaxBTC=bitcoin?.maxLock??null;
+    const key=[ready(),data?.time,rows.map(o=>o.id),own.map(o=>o.id),busy,loading,fx?.at,eligible().length,balanceQBQ,balanceBTC,balanceMaxBTC,balanceMaxQBQ].join("|");
     if(rendered===key&&!force)return;
     rendered=key;
     const online=ready();
     const live=data&&fresh(data)&&boardTime()-data.time<=25;
     terminal.update({rows,ready:online,time:data?.time??0,fxCents:fx?.cents??null,
       qbqReady:live&&data.qbq_ready,btcReady:live&&data.btc_ready,
-      busy:busy||loading,owned:own,balanceQBQ,balanceBTC});
+      busy:busy||loading,owned:own,balanceQBQ,balanceBTC,balanceMaxQBQ,balanceMaxBTC,
+      onFund:funding.fund});
     personal.replaceChildren();
     if(own.length)personal.append(h("h3",null,"Your quotes"),...own.map(o=>h("div",{class:"lq-own"},
       h("div",null,h("strong",null,(o.side==="sell"?"Sell · ":"Buy · ")+terms(o)),h("small",null,brief(o.id)+" · "+
@@ -291,6 +320,7 @@ function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance){
   async function reload(){
     if(!alive()||loading||busy)return;
     const seq=epoch;
+    void updateLocks();
     loading=true;
     try{
       const result=lockedData(await api("/api/market/locked?wallet="+encodeURIComponent(wallet)));
@@ -328,7 +358,7 @@ function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance){
     if(saleDraft&&(!choices.length||(draft.qbq_qubits&&matching<0))){
       openModal({title:"No matching QBQ lock",body:[
         note("Selling requires an existing, backed-up timestamp lock for the entire amount, six confirmations and at least 49 days remaining. A normal balance or a height-based Vault cannot be listed."),
-        note("Exchanger cannot create a deposit or settle a swap.")],
+        note("Use Review lock to fund a new owner-only deposit. Cross-chain settlement is unavailable.")],
         actions:[button("Back",{on:closeModal})]});
       return;
     }
@@ -347,7 +377,7 @@ function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance){
         constraints.replaceChildren(field("Confirmed QBQ output",deposit),
           note("Full output · "+d.confirmations+" confirmations · Locked until "+stamp(d.unlock)),field("Quote currency",currency));
       }else{
-        constraints.replaceChildren(note("Only an existing Bitcoin P2WSH time lock with six confirmations and this wallet’s key qualifies. This wallet cannot create or redeem that lock. Keep the original script and recovery software."),
+        constraints.replaceChildren(note("Only an existing Bitcoin P2WSH time lock with six confirmations and this wallet’s key qualifies. Keep the original script and recovery software for externally created locks. Use Review lock to fund from your balance."),
           field("Bitcoin transaction ID",tx),field("Output index",index),field("Lock time (Unix seconds)",lockTime),
           field("Requested QBQ",quantity));
       }

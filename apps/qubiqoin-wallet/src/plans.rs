@@ -33,6 +33,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub(crate) mod collateral;
+
 const BACKUP: &str = "Back up the full descriptor outside this wallet before continuing.";
 
 // Contract keys come from the receive chain. Keep them out of the default
@@ -701,7 +703,7 @@ fn check_review(session: &Session, source: &dyn ChainSource, pending: &PendingPl
     Ok(())
 }
 
-fn prepare(
+pub(crate) fn prepare(
     session: &mut Session,
     source: Option<&NodeSource>,
 ) -> Result<(NodeSource, FeeEstimate)> {

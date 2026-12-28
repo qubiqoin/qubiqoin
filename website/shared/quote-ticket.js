@@ -1,10 +1,11 @@
-// A planner only. Only the native wallet can review an existing lock.
+// A planner only. The native wallet performs every review and signs locally.
 // All values handed to the wallet are integer units. Display conversions
 // never change them, including when a new exchange rate arrives.
 const SCALE = 100000000n;
 const CAP = 2100000000000000n;
 const positive = n => Number.isSafeInteger(n) && n > 0 && n <= Number(CAP);
 const amount = n => n > 0n && n <= CAP ? Number(n) : null;
+const balance = n => n === 0 || positive(n) ? n : null;
 
 export function ticketAmount(text, fxCents = null) {
   const match = /^(?:(\d{1,16})(?:\.(\d{0,8}))?|\.(\d{1,8}))$/.exec(text.trim());
@@ -95,8 +96,17 @@ export function createQuoteTicket({onList, onInspect, downloadLink}) {
   }));
   const output = el("strong", "unit", "—"), equivalent = el("span", "equivalent");
   const hint = el("span", "hint");
-  const available = () => side === "buy" ? data.balanceBTC : data.balanceQBQ;
-  const source = () => side === "buy" ? total : ticketAmount(quantity.value);
+  const canFund = () => wallet && typeof data.onFund === "function";
+  const grossBalance = () => balance(side === "buy" ? data.balanceBTC : data.balanceQBQ);
+  function available() {
+    const key = side === "buy" ? "balanceMaxBTC" : "balanceMaxQBQ";
+    const gross = grossBalance();
+    // Older read-only planners use the gross balance. A funding ticket must
+    // never turn a missing fee estimate into a suggestion to spend everything.
+    if (!canFund() && !(key in data)) return gross;
+    const net = balance(data[key]);
+    return net !== null && gross !== null && net > gross ? null : net;
+  }
   const setBTC = value => {
     total = value;
     if (dollars && !positive(data.fxCents)) dollars = false;
@@ -105,8 +115,9 @@ export function createQuoteTicket({onList, onInspect, downloadLink}) {
     gross.value = !value ? "" : decimal(pinned ? (BigInt(value) * BigInt(pinned) + 99n) / 100n : BigInt(value));
   };
   function percent(n) {
-    if (!positive(available())) return;
-    const portion = amount(BigInt(available()) * BigInt(n) / 100n);
+    const net = available();
+    if (!positive(net)) return;
+    const portion = amount(BigInt(net) * BigInt(n) / 100n);
     if (side === "buy") setBTC(portion);
     else quantity.value = portion ? decimal(BigInt(portion)) : "";
     paint();
@@ -134,13 +145,16 @@ export function createQuoteTicket({onList, onInspect, downloadLink}) {
   const expires = box("expiry", el("span", "", "Expires in"), expiry);
   const info = el("p", "info");
   info.setAttribute("role","status");
+  const draft = () => ({side, qbq_qubits:ticketAmount(quantity.value), btc_sats:total, ttl:Number(expiry.value)});
+  const existing = button("List existing lock", () => {
+    if (wallet && !quick && data.ready && !data.busy) onList(draft());
+  }, "existing");
   const submit = button("List existing lock", () => {
     if (!data.ready || data.busy) return;
     if (quick) {
       if (match && typeof onInspect === "function") onInspect(match);
-    } else if (wallet) {
-      onList({side, qbq_qubits:ticketAmount(quantity.value), btc_sats:total, ttl:Number(expiry.value)});
-    }
+    } else if (canFund()) data.onFund(draft());
+    else if (wallet) onList(draft());
   }, "action");
   // Public navigation belongs to the embedding site or extension, never the wallet.
   const download = downloadLink || el("span");
@@ -154,7 +168,7 @@ export function createQuoteTicket({onList, onInspect, downloadLink}) {
     box("input", box("line", el("span", "", "Total"), box("currency", ...prices)), box("row", gross, maxB)),
     budget, conversion,
     box("price", box("line", el("span", "", "Price per QBQ"), bestBtn), output, equivalent),
-    expires, info, box("footer", submit, download)
+    expires, info, box("footer", submit, existing, download)
   );
   quantity.addEventListener("input", paint);
   gross.addEventListener("input", () => {
@@ -170,19 +184,23 @@ export function createQuoteTicket({onList, onInspect, downloadLink}) {
     toggle(prices, Number(dollars));
     const q = ticketAmount(quantity.value);
     const fx = positive(data.fxCents) ? data.fxCents : null;
-    const buy = side === "buy", fundsKnown = positive(available());
+    const buy = side === "buy", net = available(), fundsKnown = positive(net);
+    const funding = !quick && canFund(), limit = net ?? grossBalance();
+    const source = buy ? total : q;
+    const over = limit !== null && source !== null && source > limit;
     const invalid = (quantity.value.trim() && (!q || q < 100000)) || (gross.value.trim() && (!total || total < 2000));
     const actionable = data.ready && !data.busy;
     best = data.ready ? ticketChoice(data.rows,side,data.owned) : null;
     match = quick && best && !invalid && (q || total) ? ticketChoice(data.rows,side,data.owned,q,total) : null;
     heading.textContent = quick ? "Find a whole quote" : "Plan a quote";
-    funds.textContent = fundsKnown || available() === 0 ?
-      decimal(BigInt(available())) + (buy ? " BTC" : " QBQ") + " available" : "";
+    const unit = buy ? " BTC" : " QBQ";
+    funds.textContent = net !== null ? decimal(BigInt(net)) + unit + (funding ? " after fee" : " available") :
+      funding ? "Balance checked at review" : "";
     maxQ.hidden = !fundsKnown || buy;
     maxB.hidden = !fundsKnown || !buy;
     budget.hidden = !fundsKnown;
-    presets.forEach((btn,i) => btn.setAttribute("aria-pressed", String(fundsKnown && source() !== null &&
-      BigInt(source()) === BigInt(available()) * BigInt(steps[i]) / 100n)));
+    presets.forEach((btn,i) => btn.setAttribute("aria-pressed", String(fundsKnown && source !== null &&
+      BigInt(source) === BigInt(net) * BigInt(steps[i]) / 100n)));
     prices[1].disabled = !fx;
     prices[1].title = fx ? "Enter a USD equivalent" : "A current dollar rate is unavailable";
     gross.setAttribute("aria-label", "Total in " + (dollars ? "USD" : "BTC"));
@@ -194,17 +212,21 @@ export function createQuoteTicket({onList, onInspect, downloadLink}) {
     equivalent.textContent = q && total && rate ? "≈ $" + price(BigInt(total)*BigInt(rate), BigInt(q)*100n,8) : "";
     hint.textContent = invalid ? "Minimum 0.001 QBQ and 0.00002 BTC. Use up to 8 decimals." :
       dollars && total ? decimal(BigInt(total)) + " BTC" + (pinned !== fx ? " · Rate held" : "") :
-      total && fx ? "≈ $" + price(BigInt(total)*BigInt(fx),SCALE*100n, 2) :
-      fundsKnown && source() > available() ? "Above available balance." : "";
-    if (!invalid && fundsKnown && source() > available()) hint.textContent = "Above available balance.";
+      total && fx ? "≈ $" + price(BigInt(total)*BigInt(fx),SCALE*100n, 2) : "";
+    if (!invalid && over) hint.textContent = funding && net !== null ?
+      "Above the amount available after the funding fee." : "Above available balance.";
     conversion.hidden = !hint.textContent;
     expires.hidden = quick;
     info.textContent = quick ? "Only exact whole quotes can be inspected. Mainnet swaps are unavailable." :
+      funding ? "Owner-only locks cannot settle trades. Your wallet can return funds only after maturity, even if you cancel earlier." :
       wallet ? "Only existing time locks qualify. Listing does not move funds or execute a swap." :
       "Read-only calculator. Review an existing time lock in the Windows wallet. No settlement here.";
     submit.hidden = !quick && !wallet;
-    submit.disabled = !actionable || !!invalid || (quick && (!match || typeof onInspect !== "function"));
-    submit.textContent = !quick ? "List existing lock" : match ? "Inspect matching quote" :
+    existing.hidden = !funding;
+    existing.disabled = !actionable || !!invalid;
+    submit.disabled = !actionable || !!invalid || (funding && (!q || !total || over)) ||
+      (quick && (!match || typeof onInspect !== "function"));
+    submit.textContent = funding ? "Review lock" : !quick ? "List existing lock" : match ? "Inspect matching quote" :
       !data.ready ? "Quotes unavailable" : !q && !total ? "Enter an amount" : "No exact match";
     download.hidden = quick || wallet || !downloadLink;
   }

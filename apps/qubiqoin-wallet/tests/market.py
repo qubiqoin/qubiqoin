@@ -80,6 +80,10 @@ def run():
                 return
             data = route.request.post_data_json
             assert data["wallet"] == active["wallet"]
+            if op == "funding":
+                assert data["op"] == "status"
+                route.fulfill(json=dict(jobs=[], max_qbq=None, unreadable=0))
+                return
             if op == "feed":
                 payload = dict(version=1, network="mainnet", pair="QBQ/BTC", mode="cancel_only",
                                settlement=False, price=None, time=int(time.time()), history=[],

@@ -30,7 +30,10 @@
 .xt-ticket .xtt-budget button[aria-pressed=true], .xt-ticket .xtt-max {
   color:var(--xt-red); border-color:color-mix(in srgb,var(--xt-red) 30%,transparent);
   background:color-mix(in srgb,var(--xt-red) 9%,transparent); }
-.xt-ticket .xtt-max { font-size:12px; padding:5px 8px; }
+.xt-ticket .xtt-max {
+  flex:none; width:auto; min-width:50px; min-height:32px;
+  padding:5px 10px; border-radius:8px; font-size:12px; font-weight:700;
+  white-space:nowrap; overflow-wrap:normal; word-break:normal; }
 .xt-ticket .xtt-seg .xtt-buy[aria-pressed=true] { color:var(--xt-green);
   border-color:color-mix(in srgb,var(--xt-green) 32%, transparent);
   background:color-mix(in srgb,var(--xt-green) 13%, transparent); }
@@ -42,6 +45,8 @@
   color:var(--xt-muted); font-size:12px; font-weight:500; }
 .xt-ticket .xtt-heading { font-size:13px; color:var(--xt-text); font-weight:650; }
 .xt-ticket .xtt-funds { text-align:right; overflow-wrap:anywhere; }
+.xt-ticket .xtt-line:has(.xtt-funds) { flex-wrap:wrap; }
+.xt-ticket .xtt-line:has(.xtt-funds) > .xtt-funds { margin-left:auto; }
 .xt-ticket .xtt-input,.xt-ticket .xtt-price {
   padding:9px 11px; display:grid; gap:3px; border:1px solid var(--xt-line);
   border-radius:10px; background:var(--xt-field); }
@@ -50,7 +55,7 @@
 .xt-ticket .xtt-input input {
   display:block; margin:0; padding:1px 0; border:0; color:var(--xt-text);
   background:transparent; box-shadow:none; font-weight:600; font-size:20px;
-  min-height:31px; line-height:1.35; width:100%; }
+  min-height:32px; line-height:1.35; flex:1 1 0; min-width:0; width:0; }
 .xt-ticket .xtt-input input::placeholder { color:var(--xt-muted); opacity:.75; }
 .xt-ticket .xtt-input input:focus-visible { outline:none; }
 .xt-ticket .xtt-input:has(input:focus-visible) { border-color:var(--xt-accent); }
@@ -62,7 +67,8 @@
 .xt-ticket .xtt-expiry select { width:auto; min-height:32px; color:var(--xt-text); cursor:pointer;
   padding:4px 24px 4px 9px; border-radius:8px; background-color:var(--xt-field); border:1px solid var(--xt-line); }
 .xt-ticket .xtt-info { margin:0; color:var(--xt-muted); font-size:12px; line-height:1.45; }
-.xt-ticket .xtt-footer { margin-top:auto; }
+.xt-ticket .xtt-footer { display:grid; gap:5px; margin-top:auto; }
+.xt-ticket .xtt-existing { color:var(--xt-muted); min-height:30px; font-size:12px; }
 .xt-ticket .xtt-footer .xtt-action {
   width:100%; min-height:40px; padding:7px 10px; background:var(--xt-text);
   color:var(--xt-bg); border-radius:9px; font-weight:700; font-size:13px; }
@@ -76,6 +82,7 @@
   .xt-ticket { height:auto; overflow:visible; }
   .xt-ticket .xtt-seg button { min-height:37px; }
   .xt-ticket .xtt-budget button { min-height:34px; }
+  .xt-ticket .xtt-max { min-height:38px; min-width:56px; }
   .xt-ticket .xtt-currency button { min-height:27px; }
 }
 @media (prefers-reduced-motion:reduce) {

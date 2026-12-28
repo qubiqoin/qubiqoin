@@ -210,7 +210,8 @@ export function bitcoinAccount(c, root, { wallet, network, core, onBalance, togg
       if (!current()) return;
       const valid = checkedBalance(result, expected, core, address);
       if (!core) address = result.address;
-      balance = { ...valid, checked:Date.now() };
+      balance = { ...valid, checked:Date.now(),
+        maxLock:!core && number(result.max_lock) && result.max_lock <= valid.sats ? result.max_lock : null };
       failures = 0;
       error = "";
       onBalance(balance);

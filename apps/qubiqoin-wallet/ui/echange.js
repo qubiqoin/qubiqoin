@@ -326,7 +326,8 @@ export function buildEchange(c,openReview){
       market=marketPanel(c,wallet,()=>!echange.root.hidden||!btcView.root.hidden,fx=>{
         account?.setFx(fx);
         announceBitcoin();
-      },()=>balance&&!balance.stale&&Number.isSafeInteger(balance.checked)&&Date.now()>=balance.checked&&Date.now()-balance.checked<30000?balance.sats:null);
+      },()=>!coreMode()&&balance&&!balance.stale&&Number.isSafeInteger(balance.checked)&&Date.now()>=balance.checked&&Date.now()-balance.checked<30000?balance:null,
+        ()=>{if(current()&&!coreMode()){account?.afterSend();account?.tick();}});
       render();
       market.tick();
     } catch {

@@ -1,3 +1,9 @@
+qubiqoin (1.3.14) unstable; urgency=medium
+
+  * Review balance-funded owner time locks, back up signed returns and size Max after fees.
+
+ -- QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>  Mon, 28 Dec 2026 02:55:10 +0000
+
 qubiqoin (1.3.13) unstable; urgency=medium
 
   * Restore the Exchanger chart, order book and quote calculator.

@@ -92,6 +92,7 @@ pub async fn serve(app: Arc<App>, ready: std::sync::mpsc::Sender<Result<String>>
         tokio::task::spawn_blocking(move || a.apply_dna_mode()).await?;
     }
     let background = app::spawn_background(app.clone());
+    crate::market::funding::watch(&app);
     let _ = ready.send(Ok(url));
     let router = server::router(app.clone());
     let q = app.clone();

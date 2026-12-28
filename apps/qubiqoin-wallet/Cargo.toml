@@ -71,5 +71,6 @@ png = "0.17"
 winresource = "0.1"
 
 [dev-dependencies]
+bitcoin = { version = "0.32", features = ["bitcoinconsensus"] }
 qubiqoin-core = { workspace = true, features = ["testutil"] }
 tempfile.workspace = true

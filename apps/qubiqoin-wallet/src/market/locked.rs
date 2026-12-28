@@ -156,6 +156,10 @@ impl Book {
 }
 
 fn remote(event: Option<&Proof>, limit: usize) -> Result<Vec<u8>> {
+    #[cfg(test)]
+    if let Some(result) = super::funding::tests::relay(event) {
+        return result;
+    }
     let client = reqwest::blocking::Client::builder()
         .https_only(true)
         .no_proxy()
@@ -319,6 +323,57 @@ impl Local {
         }
         Ok(())
     }
+}
+
+pub(super) fn observers() -> Result<()> {
+    let feed = book()?;
+    ensure!(feed.qbq_ready && feed.btc_ready, OFFLINE);
+    Ok(())
+}
+
+/// Only called for terms read from an authenticated, locally approved job.
+/// The same local 6-block checks and the same independent relay verification
+/// as a manual listing apply. This does not authorize settlement.
+pub(super) fn prepare_job(app: &App, id: &str, epoch: u64, terms: Terms) -> Result<Proof> {
+    let local = Local::read(app, id)?;
+    let action = Intent {
+        version: 2,
+        kind: "list".into(),
+        at: terms.created,
+        terms,
+        counter: String::new(),
+    };
+    preflight(&local, &action)?;
+    drop(current(app, id, Some(epoch))?);
+    let proof = if action.terms.side == "sell" {
+        let session = app.session.lock();
+        let w = &session
+            .as_ref()
+            .filter(|s| s.id == id)
+            .context(CHANGED)?
+            .wallet;
+        let proof = w
+            .prove_locked_quote(action.clone())
+            .map_err(anyhow::Error::msg)?;
+        proof.verify_qbq().map_err(anyhow::Error::msg)?;
+        proof
+    } else {
+        crate::bitcoin::prove_locked_quote(active_words(app, id)?, action.clone())?
+    };
+    ensure!(proof.intent == action && app.locks_in() != Some(0), CHANGED);
+    Ok(proof)
+}
+pub(super) fn listed(terms: &Terms) -> Result<bool> {
+    Ok(book()?.get(&terms.id()).is_ok_and(|o| o == terms))
+}
+pub(super) fn post_job(app: &App, id: &str, epoch: u64, proof: Proof) -> Result<()> {
+    let action = &proof.intent;
+    action.validate(now()).map_err(anyhow::Error::msg)?;
+    current(app, id, Some(epoch))?
+        .locked
+        .remember(&action.terms);
+    acknowledge(&remote(Some(&proof), 4096)?, action)?;
+    Ok(())
 }
 
 fn generation(app: &App, id: &str) -> Result<u64> {

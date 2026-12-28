@@ -104,6 +104,7 @@ const FILES: &[(&str, &[u8])] = &[
     ui!("price.mjs"),
     ui!("bitcoin.mjs"),
     ui!("market.mjs"),
+    ui!("funding.mjs"),
     ui!("market-math.mjs"),
     (
         "ui/exchange-terminal.css",
@@ -415,6 +416,7 @@ mod tests {
             "ui/exchange-chart.js",
             "ui/bitcoin.mjs",
             "ui/market.mjs",
+            "ui/funding.mjs",
             "ui/market-math.mjs",
             "ui/market-model.mjs",
             "ui/price.mjs",
@@ -489,6 +491,7 @@ mod tests {
     fn market_modules_have_no_independent_network_access() {
         for file in [
             "ui/market.mjs",
+            "ui/funding.mjs",
             "ui/market-math.mjs",
             "ui/market-model.mjs",
             "ui/exchange-terminal.js",
@@ -524,6 +527,7 @@ mod tests {
             "ui/views.js",
             "ui/wallets.js",
             "ui/market.mjs",
+            "ui/funding.mjs",
             "ui/exchange-terminal.js",
             "ui/quote-chart.js",
             "ui/quote-ticket.js",

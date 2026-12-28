@@ -7,7 +7,7 @@ use qubiqoin_swap::bitcoin::{
     Address, Amount, CompressedPublicKey, Network, OutPoint, ScriptBuf, Sequence, Transaction,
     TxIn, TxOut, Txid, Witness,
     absolute::LockTime,
-    consensus::{deserialize, encode::serialize_hex, serialize},
+    consensus::{deserialize, encode::serialize_hex},
     ecdsa,
     secp256k1::{Message, Secp256k1, SecretKey},
     sighash::{EcdsaSighashType, SighashCache},
@@ -23,6 +23,8 @@ use std::{
     time::{Duration, Instant},
 };
 use zeroize::Zeroizing;
+
+pub(crate) mod collateral;
 
 const PROVIDER: &str = "https://blockstream.info/api";
 const MAX_INPUTS: usize = 8;
@@ -155,6 +157,10 @@ impl Light {
             self.started.elapsed() < Duration::from_secs(45),
             "Bitcoin service timed out. Try again."
         );
+        #[cfg(test)]
+        if let Some(result) = crate::market::funding::tests::bitcoin(path, &raw) {
+            return result;
+        }
         let url = format!("{PROVIDER}/{path}");
         let r=match raw{
             None=>self.client.get(url),
@@ -195,6 +201,23 @@ struct Payment {
     rate: u64,
 }
 impl Payment {
+    fn spendable(coins: &mut Vec<Coin>, rate: u64) -> Result<()> {
+        ensure!((1..=100).contains(&rate), "Choose 1–100 sat/vB.");
+        totals(coins)?;
+        coins.retain(|c| c.status.confirmed && c.value > 69 * rate);
+        coins.sort_by_key(|c| (std::cmp::Reverse(c.value), c.prev()));
+        coins.truncate(MAX_INPUTS);
+        Ok(())
+    }
+
+    // A single standard destination, empty scriptSigs, at most eight inputs.
+    // 10 header and count bytes, 9 output bytes before its script, 41 per
+    // outpoint plus sequence. Include SegWit framing and a conservative
+    // ceiling for two compressed-key P2WPKH witness elements per input.
+    fn no_change_fee(count: usize, script_len: usize, rate: u64) -> u64 {
+        (19 + script_len as u64 + 41 * count as u64 + 1 + 28 * count as u64) * rate
+    }
+
     fn build(
         source: Address,
         dest: Address,
@@ -207,10 +230,7 @@ impl Payment {
             (MIN_OUTPUT..=MAX_SATS).contains(&sats),
             "Enter at least 600 satoshis."
         );
-        ensure!((1..=100).contains(&rate), "Choose 1–100 sat/vB.");
-        totals(&coins)?;
-        coins.retain(|c| c.status.confirmed && c.value > 69 * rate);
-        coins.sort_by_key(|c| (std::cmp::Reverse(c.value), c.prev()));
+        Self::spendable(&mut coins, rate)?;
         let mut tx = Transaction {
             version: Version::TWO,
             lock_time: LockTime::ZERO,
@@ -221,7 +241,7 @@ impl Payment {
             }],
         };
         let mut total = 0;
-        for (index, c) in coins.iter().take(MAX_INPUTS).enumerate() {
+        for (index, c) in coins.iter().enumerate() {
             total += c.value;
             tx.input.push(TxIn {
                 previous_output: c.prev(),
@@ -229,8 +249,7 @@ impl Payment {
                 sequence: Sequence::ENABLE_RBF_NO_LOCKTIME,
                 witness: Witness::new(),
             });
-            // Upper bound for two compressed-key P2WPKH witness elements per input.
-            let base = (serialize(&tx).len() as u64 + 1 + 28 * tx.input.len() as u64) * rate;
+            let base = Self::no_change_fee(tx.input.len(), tx.output[0].script_pubkey.len(), rate);
             if total < sats + base {
                 continue;
             }
@@ -397,14 +416,18 @@ pub(crate) fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
                     "Enable live balance for this wallet before polling."
                 );
             }
-            let coins = Light::new()?.coins(&source)?;
+            let mut coins = Light::new()?.coins(&source)?;
+            let reserved = crate::market::funding::reserved_btc(app, &id)?;
+            coins.retain(|coin| !reserved.contains(&coin.prev()));
             let (sats, pending) = totals(&coins)?;
+            let outputs = coins.len();
+            let max_lock = collateral::maximum(coins)?;
             ensure!(
                 crate::market::btc_generation(app, &id)? == epoch,
                 "Wallet changed."
             );
             Ok(
-                json!({"network":"bitcoin","address":address,"sats":sats,"pending":pending,"outputs":coins.len()}),
+                json!({"network":"bitcoin","address":address,"sats":sats,"pending":pending,"outputs":outputs,"max_lock":max_lock}),
             )
         }
         "account-review" => {
@@ -419,7 +442,9 @@ pub(crate) fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
             let sats = parse_btc_input(input["amount"].as_str().unwrap_or(""))?;
             let rate = input["rate"].as_u64().context("Enter a whole fee rate.")?;
             let client = Light::new()?;
-            let coins = client.coins(&source)?;
+            let mut coins = client.coins(&source)?;
+            let reserved = crate::market::funding::reserved_btc(app, &id)?;
+            coins.retain(|coin| !reserved.contains(&coin.prev()));
             let payment = Payment::build(source, dest, sats, rate, coins)?;
             client.check_inputs(&payment)?;
             let token = hex::encode(rand::random::<[u8; 32]>());
@@ -471,7 +496,9 @@ pub(crate) fn handle(app: &App, op: &str, mut input: Value) -> Result<Value> {
             })?;
             drop(password);
             let client = Light::new()?;
-            let coins = client.coins(&source)?;
+            let mut coins = client.coins(&source)?;
+            let reserved = crate::market::funding::reserved_btc(app, &id)?;
+            coins.retain(|coin| !reserved.contains(&coin.prev()));
             ensure!(
                 plan.payment.coins.iter().all(|c| coins
                     .iter()
@@ -515,6 +542,7 @@ pub(crate) mod regtest;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use qubiqoin_swap::bitcoin::consensus::serialize;
 
     fn account(byte: u8) -> LocalKey {
         LocalKey::derive(RecoveryPhrase::from_entropy(&[byte; 48])).unwrap()

@@ -43,6 +43,8 @@ use zeroize::Zeroizing;
 pub const WALLET_MAGIC: &[u8] = b"qubiqoin-wallet";
 /// Magic of a recovery bundle.
 pub const RECOVERY_MAGIC: &[u8] = b"qubiqoin-recovery";
+/// Separate AEAD domain for the desktop's seed-bound refund bundles.
+pub const LOCK_MAGIC: &[u8] = b"qubiqoin-quote-recovery-v1";
 /// Format version of both containers.
 pub const FORMAT_VERSION: u32 = 1;
 /// Largest container this software reads.
@@ -153,7 +155,7 @@ fn parse_header(magic: &[u8], bytes: &[u8]) -> Result<Header> {
             }
         }
         MODE_SEED => {
-            if magic != RECOVERY_MAGIC {
+            if magic != RECOVERY_MAGIC && magic != LOCK_MAGIC {
                 return file_err("unsupported key mode");
             }
             if kdf.m_cost_kib != 0 || kdf.t_cost != 0 || kdf.p_cost != 0 {
