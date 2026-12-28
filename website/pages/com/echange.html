@@ -16,14 +16,14 @@
       </div>
     </header>
 
-    <section id="quotes" aria-label="Quote book">
+    <section id="quotes" aria-label="Quote book" aria-describedby="quote-policy">
+      <div class="market-rule quote-policy" id="quick">
+        <div>{{ic:shield}}<p id="quote-policy"><b>Trading is unavailable.</b> Only the owner can reclaim a deposit. Do not send or lock funds to buy or sell.</p></div>
+        <a class="more" href="#pricing">How locks work {{ic:arrow}}</a>
+      </div>
       <noscript>Enable JavaScript to check QBQ and Bitcoin quotes. You can still read the market rules below.</noscript>
     </section>
 
-    <div class="market-rule archive-banner" id="quick">
-      <div>{{ic:shield}}<p>Each quote requires an existing time lock and six confirmations. Quick Swap finds exact quotes only. Mainnet settlement is unavailable.</p></div>
-      <a class="more" href="#pricing">How it works {{ic:arrow}}</a>
-    </div>
     <section class="wallet-board" id="top-traders" aria-labelledby="traders-title">
       <header>
         <h2 id="traders-title">Top traders</h2>
@@ -94,13 +94,19 @@
     </details>
   </section>
 
-  <dialog id="locked-details" class="market-inspector" aria-labelledby="locked-detail-title">
+  <dialog id="locked-details" class="market-inspector" aria-labelledby="locked-detail-title" aria-describedby="locked-warning">
     <header>
       <h2 id="locked-detail-title" tabindex="-1" autofocus>Locked quote</h2>
       <button type="button" class="btn" id="locked-close" aria-label="Close quote details">{{ic:close}}</button>
     </header>
+    <p id="locked-warning" class="quote-policy"></p>
     <div id="locked-content"></div>
-    <p>These terms describe one existing time lock. They do not authorize a payment. Never pay anyone to complete or unlock a quote.</p>
+    <p>Expiry removes the listing. Only the owner can reclaim the deposit once the chain’s clock passes the lock time.</p>
+    <details id="locked-proof">
+      <summary>Transaction and public IDs</summary>
+      <div id="locked-identifiers"></div>
+      <a id="locked-explorer" hidden>View QBQ deposit in Explorer</a>
+    </details>
   </dialog>
 
   <dialog id="market-details" class="market-inspector" aria-labelledby="detail-title">
@@ -117,10 +123,10 @@
   </dialog>
 
   <section class="market-help" aria-labelledby="pricing">
-    <h2 id="pricing">What does a quote show?</h2>
-    <p>A bid describes BTC reserved by a buyer. An ask describes QBQ reserved by a seller. The relay checks each funding output on its own chain. Both observers must be ready. A single quote does not establish a matched swap. No quote authorizes payment.</p>
-    <p>Open a row to see the funding transaction, expiry and lock time. A lock can outlast the quote. The book hides stale checks. Archived requests never count toward either side of the book.</p>
-    <p>In Windows, <b>Review lock</b> shows the debit, two network fees and return date. A new Bitcoin lock lasts the quote lifetime plus one day. A new QBQ lock lasts 50 days. One password authorizes the amount shown on <b>Lock</b>. The wallet saves and checks an encrypted return before sending. Use <b>Save another copy</b> to back it up off the device. Cancellation leaves the lock in place. Keep this wallet selected and unlocked at maturity to submit the return. This page cannot take deposits or settle a trade. <a href="{{repo}}/blob/main/docs/public-market.md">Read the rules</a>.</p>
+    <h2 id="pricing">Why can’t I buy or sell?</h2>
+    <p>Each bid shows BTC locked by a buyer. Each ask shows QBQ locked by a seller. Only that owner can recover the deposit. Even if two quotes match exactly, neither person can claim the other’s coins. Neither this site nor the wallet can complete a Mainnet swap.</p>
+    <p>The relay checks each deposit for at least six confirmations. Select a row to see its terms and funding transaction. The book hides stale checks and excludes archived requests. Prices reflect what people ask for, without any completed trades.</p>
+    <p><b>Already locked funds?</b> In the original Windows wallet, open <b>Locks and returns</b> and check the deposit ID and lock time. Cancelling the listing cannot shorten the lock. Keep a separate encrypted recovery copy. Select and unlock that wallet at maturity to let it try the return. Fees and chain conditions can delay it. <a href="{{repo}}/blob/main/docs/public-market.md">Read the rules</a>.</p>
     <details id="recovery">
       <summary>Test ticket deadlines and recovery</summary>
       <p>These examples apply to legacy swap tests on QBQ devnet and Bitcoin regtest. They do not apply to signed requests or ordinary transfers. In the desktop wallet, check <b>Refunds</b> and verify both deposits and any spends before acting. Removing a listing leaves its locks in force.</p>

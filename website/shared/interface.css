@@ -803,9 +803,19 @@ a.qx-level:hover { background:var(--bg-inset) }
 .market-inspector header h2 { margin:0; }
 .market-inspector header .btn { flex-shrink:0; }
 .market-inspector dd { user-select:all; }
-#locked-details dl div { grid-template-columns:minmax(96px,30%) minmax(0,1fr); }
-#locked-details dl div:nth-last-child(n+2):nth-child(n+8) { grid-template-columns:1fr; gap:2px; }
-#locked-details dl div:nth-last-child(n+2):nth-child(n+8) dd { text-align:left; }
+#quotes,#quick { scroll-margin-top:90px; }
+.qx-wrap .quote-policy { border:1px solid var(--accent-line); background:var(--accent-soft);
+  border-radius:12px; padding:10px 14px; line-height:1.5; font-size:13px; color:var(--text-primary); }
+.qx-wrap .quote-policy .ic { flex-shrink:0; }
+#locked-warning { margin-top:12px; }
+#locked-content dl { margin:12px 0 0; }
+#locked-content dl div { grid-template-columns:minmax(96px,30%) minmax(0,1fr); align-items:baseline; }
+#locked-content dl div:first-child { border-top:0; }
+#locked-content dl div:first-child dd { font:600 17px/1.4 var(--font-display); font-variant-numeric:tabular-nums; }
+#locked-proof { margin-top:15px; border-top:1px solid var(--line); font-size:13px; }
+#locked-proof summary { padding:13px 0 2px; font-weight:600; cursor:pointer; }
+#locked-proof dl div { grid-template-columns:1fr; gap:2px; }
+#locked-proof dd { text-align:left; }
 .qx-wrap .archive-fold > summary { cursor:pointer; font:600 17px/1.45 var(--font-display);
   margin:0; padding:14px 0; color:var(--text-primary); border-top:1px solid var(--line); }
 .qx-wrap .archive-fold > summary .pill { margin-left:6px; vertical-align:middle; }

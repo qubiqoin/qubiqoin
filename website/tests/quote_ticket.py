@@ -35,9 +35,16 @@ def check(page):
                 <script type="module">
                 import {createQuoteTicket} from "/ui/quote-ticket.js";
                 window.calls = [];
-                const ticket = createQuoteTicket({onList: d => calls.push(["list",d])});
+                // Older hosts may still pass both callbacks. The calculator must ignore them.
+                const ticket = createQuoteTicket({onList: d => calls.push(["list",d]),
+                  onInspect: q => calls.push(["inspect",q.id])});
                 document.querySelector(".xt-ticket-host").append(ticket.root);
                 const data = {ready:true, fxCents:5000000, balanceBTC:100000, balanceQBQ:1500000000,
+                  rows: [
+                    {side:"sell", id:"ask", qbq_qubits:500000000000, btc_sats:99751},
+                    {side:"sell", id:"four", qbq_qubits:400000000, btc_sats:4143},
+                    {side:"buy", id:"bid", qbq_qubits:1499999999, btc_sats:50000}
+                  ],
                   balanceMaxBTC:99751, balanceMaxQBQ:1499999999, onFund:d => calls.push(["fund",d])};
                 window.refresh = changes => ticket.update({...data,...changes});
                 refresh();
@@ -57,11 +64,19 @@ def check(page):
     def button(name):
         return ticket.get_by_role("button", name=name, exact=True)
 
-    review = button("Review lock")
+    def check_read_only():
+        for label in ["Review lock", "List existing lock", "Reserve both quotes", "Buy QBQ", "Sell QBQ"]:
+            expect(button(label)).to_have_count(0)
+        expect(ticket.get_by_label("Quote lifetime")).to_have_count(0)
+        assert not ticket.locator("form, [type=password], [type=submit]").count()
+
+    view = button("View matching quote")
     maximum = button("Max")
-    expect(review).to_be_disabled()
+    check_read_only()
+    expect(button("Calculator")).to_have_attribute("aria-pressed", "true")
+    expect(button("Asks")).to_have_attribute("aria-pressed", "true")
+    expect(view).to_have_count(0)
     amount.fill("5000")
-    ticket.get_by_label("Quote lifetime").select_option("2592000")
     for width, zoom in [(396, 1), (302, 1.25), (244, 1.5), (302, 2)]:
         page.locator("#market-archive").evaluate("""(node,[w,z]) => {
             node.style.width = w + "px";
@@ -88,36 +103,42 @@ def check(page):
     button("USD").click()
     expect(ticket.get_by_label("Total in USD")).to_have_value("49.8755")
     assert page.evaluate("calls") == []
-    review.click()
-    assert page.evaluate("calls") == [["fund", {"side": "buy", "qbq_qubits": 500000000000,
-                                               "btc_sats": 99751, "ttl": 2592000}]]
-    # A change in spendable balance cannot rewrite a draft or permit overfunding.
+    view.click()
+    assert page.evaluate("calls") == [["inspect", "ask"]]
+    # A change in spendable balance cannot rewrite a calculation or authorize funding.
     page.evaluate("refresh({balanceMaxBTC:99750})")
-    expect(review).to_be_disabled()
+    expect(ticket.get_by_text("Above the available budget.")).to_be_visible()
     expect(ticket.get_by_label("Total in USD")).to_have_value("49.8755")
-    button("List existing lock").click()
-    assert page.evaluate("calls[1][0]") == "list"
     page.evaluate("refresh({balanceMaxBTC:0})")
-    expect(review).to_be_disabled()
     expect(maximum).to_have_count(0)
     page.evaluate("refresh({balanceMaxBTC:null,balanceBTC:null})")
     expect(maximum).to_have_count(0)
-    expect(review).to_be_enabled()
+    expect(view).to_be_enabled()
     page.evaluate("refresh({busy:true})")
-    expect(review).to_be_disabled()
+    expect(view).to_be_disabled()
     page.evaluate("refresh()")
     button("BTC").click()
-    button("Sell QBQ").click()
+    button("Bids").click()
     maximum.click()
     expect(amount).to_have_value("14.99999999")
-    expect(review).to_be_disabled()
+    expect(btc).to_have_value("")
     btc.fill("0.0005")
-    review.click()
-    assert page.evaluate("calls[2]") == ["fund", {"side": "sell", "qbq_qubits": 1499999999,
-                                                 "btc_sats": 50000, "ttl": 2592000}]
-    button("Quick Swap").click()
-    expect(review).to_have_count(0)
-    expect(button("List existing lock")).to_have_count(0)
+    check_read_only()
+    view.click()
+    button("Find quotes").click()
+    button("Asks").click()
+    amount.fill("4")
+    btc.fill("0.00004143")
+    check_read_only()
+    view.click()
+    # On stale, missing or owned offers, an exact match must disappear.
+    page.evaluate("refresh({ready:false})")
+    expect(button("Quotes unavailable")).to_be_disabled()
+    page.evaluate("refresh({rows:[]})")
+    expect(button("No exact match")).to_be_disabled()
+    page.evaluate("refresh({owned:['four']})")
+    expect(button("No exact match")).to_be_disabled()
+    assert page.evaluate("calls") == [["inspect", "ask"], ["inspect", "bid"], ["inspect", "four"]]
     assert not errors, errors
 
 

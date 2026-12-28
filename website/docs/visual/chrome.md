@@ -12,9 +12,9 @@ The extension can sign ordinary QBQ mainnet payments with a local key. It can al
 
 The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-For `qubiqoin-chrome-1.3.15.zip` only, the SHA-256 digest is `193c45f14f51ebd0523063f7e0e562d08b032541366c539e8d9f4f8ad617ca18`.
+For `qubiqoin-chrome-1.3.16.zip` only, the SHA-256 digest is `b6911ea90adad088583793d602170eeaef0f9e1c8bf80f7dabf48f45f9aef989`.
 
-The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.15 source tag]({{repo}}/tree/v1.3.15/integrations/chrome) for version 1.3.15. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
+The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.16 source tag]({{repo}}/tree/v1.3.16/integrations/chrome) for version 1.3.16. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
 
 ## Create a local wallet
 
@@ -59,9 +59,11 @@ Open **Exchanger** in the popup or [expand it into a tab]({{org}}/chrome/#exchan
 
 Chrome refreshes the book every 15 seconds while visible. The relay checks its local QBQ node and compares Bitcoin data from Blockstream and mempool.space. If either chain cannot be checked, the book can become unavailable. Chrome does not verify the chains independently.
 
-For a larger chart, open the extension in a full tab or visit the [website Exchanger]({{com}}/exchange/). The candles group current offers by placement time. USD uses today’s conversion rate. Compare **Recent quotes** and **Expiring soon**, or use **Quick Swap** on the website to inspect an exact whole quote. These charts and search results show no completed trades.
+For a larger chart, open the extension in a full tab or visit the [website Exchanger]({{com}}/exchange/). The candles group open offers by placement time. USD uses today’s conversion rate. Compare **Recent quotes** and **Expiring soon**. Choose **Calculator** to compare amounts or **Find quotes** to inspect a whole quote in **Asks** or **Bids**.
 
-Chrome can inspect the book and calculate proposed totals. Use the [Windows wallet]({{doc:wallet-handbook}}) version 1.3.15 or newer to fund a new owner-only lock, list an existing eligible output or reserve matching whole lots. Chrome cannot fund a lock, submit a return or import a `.qbqlock` backup, even in a paired tab. A reservation closes two listings without exchanging assets. Mainnet swaps remain unavailable.
+**Mainnet quotes cannot exchange BTC and QBQ.** The interface no longer offers new reservations. An earlier reservation only closed the listings. Chrome cannot fund a lock, submit a return or import a `.qbqlock` backup, even in a paired tab.
+
+Windows 1.3.16 blocks new market deposits. Use the [original Windows wallet]({{doc:wallet-handbook}}) to manage existing listings and recover earlier deposits.
 
 ### Cancel a request from the earlier archive
 

@@ -1,8 +1,19 @@
 # What a locked QBQ / BTC quote proves
 
-**Scope as of 1.3.15.** This engineering note describes the Windows wallet and relay checks. No independent audit has been completed. An open quote means that the relay recently observed one qualifying owner-controlled output. A reservation closes two quotes. The owner alone retains spending authority when the lock matures. The other party receives no enforceable right to the funds.
+**Scope as of 1.3.16.** This engineering note describes the Windows wallet and relay checks. No independent audit has been completed. An open quote means the relay recently observed one qualifying owner-controlled output. The original owner retains spending authority at maturity. The other party receives no enforceable right to the funds.
+
+## Mainnet deposit restriction
+
+The [native Windows handler](../../apps/qubiqoin-wallet/src/market/funding.rs) rejects new market reviews and deposits before opening the wallet store. An old interface, a still-valid approval, a relay readiness flag or a wallet setting cannot enable funding. Only a unit test with a simulated chain and relay can exercise the old funding flow. This wallet restriction leaves ordinary transfers and the consensus rules unchanged. It does not control older installations or other software.
+
+- **Calculator** and **Find quotes** inspect the terms on **Asks** and **Bids**. The Mainnet interface offers no new reservations. A reservation in the relay protocol closes two records without paying either party.
+- The status response at `/api/market/funding` reports `new_deposits: false`. The handler still accepts status, discard, backup export, restore, stop auto-listing and return rechecks.
+- An earlier Bitcoin funding transaction may have reached a provider even if the wallet received no reply. The watcher checks the original ID without rebroadcasting the parent. It preserves input reservations for an unresolved signed parent before maturity and can still submit the owner's signed return.
+- Existing listings and cancellation use the [separate quote handler](../../apps/qubiqoin-wallet/src/market/locked.rs). A watch job with prior approval can still list its funded output after verification. None of these operations changes the output’s spending conditions.
 
 ## From wallet to book
+
+The diagram includes the reservation messages that earlier clients could submit to the relay.
 
 ```mermaid
 flowchart LR
@@ -33,9 +44,9 @@ The [relay](../../apps/qubiqoin-market/src/collateral.rs) authenticates submissi
 
 ## Balance funding and recovery in Windows
 
-The [native wallet](../../apps/qubiqoin-wallet/src/market/funding.rs) can prepare a new deposit for a quote. The [older listing path](../../apps/qubiqoin-wallet/src/market/locked.rs) still takes an existing qualifying output. Neither path gives the relay a spending key.
+These terms describe existing deposits made with the Windows 1.3.15 wallet. An older or manually created lock may have different terms. Read its actual script and return file.
 
-| Property | New QBQ sale lock | New Bitcoin buy lock |
+| Property | Existing QBQ ask | Existing Bitcoin bid |
 | --- | --- | --- |
 | Input source | Spendable confirmed coins on a synchronized local Full DNA | Up to eight confirmed built-in Bitcoin outputs, excluding locally reserved inputs |
 | Owner | One receive key belonging to the selected wallet | Built-in compressed Bitcoin public key |
@@ -43,19 +54,19 @@ The [native wallet](../../apps/qubiqoin-wallet/src/market/funding.rs) can prepar
 | Threshold | Review time plus 50 days | Review time plus the requested quote lifetime plus 24 hours |
 | Return | A signed sweep to the same owner's single-key address | A signed spend to the same owner's built-in P2WPKH address |
 
-The [QBQ planner](../../apps/qubiqoin-wallet/src/plans/collateral.rs) estimates the largest single deposit after its fee. It checks the wallet's fee ceiling and requires enough principal to pay the return fee and leave a usable output. Before signing, the native wallet encrypts the descriptor and owner key path, saves a separate `.qbqdesc` file and verifies its decrypted contents. The wallet verifies the signed return against the exact proposed output at the future median time. Before submitting it later, the wallet must still check the actual unspent output and the current chain rules.
+The [QBQ planner](../../apps/qubiqoin-wallet/src/plans/collateral.rs) in 1.3.15 checked that the deposit could cover the return fee and leave a usable output. The wallet encrypted the descriptor and owner key path in a separate `.qbqdesc` file and verified the signed return against the proposed output at its future median time. Before submitting it later, the wallet must still check the actual unspent output and the current chain rules.
 
-The [Bitcoin planner](../../apps/qubiqoin-wallet/src/bitcoin/collateral.rs) uses two satoshis per virtual byte with conservative size estimates. The return spends output zero and pays a fixed fee of 0.00000226 BTC. Both fees together must fit within one quarter of the lock amount. The Bitcoin spending condition is an absolute lock. Timestamp finality requires the median of the prior 11 blocks to be strictly greater than the transaction's lock time. [BIP 65](https://github.com/bitcoin/bips/blob/master/bip-0065.mediawiki) and [BIP 113](https://github.com/bitcoin/bips/blob/master/bip-0113.mediawiki).
+The [Bitcoin planner](../../apps/qubiqoin-wallet/src/bitcoin/collateral.rs) in 1.3.15 used two satoshis per virtual byte with conservative size estimates. The return spends output zero and pays a fixed fee of 0.00000226 BTC. Both fees together must fit within one quarter of the lock amount. The Bitcoin spending condition is an absolute lock. Timestamp finality requires the median of the prior 11 blocks to be strictly greater than the transaction's lock time. [BIP 65](https://github.com/bitcoin/bips/blob/master/bip-0065.mediawiki) and [BIP 113](https://github.com/bitcoin/bips/blob/master/bip-0113.mediawiki).
 
 ### What survives a restart
 
-1. **Review lock** shows the debit, funding fee, return fee, net return and unlock time. **Addresses and recovery** includes the contract and owner destination. One password approval with **Lock** authorizes the reviewed deposit. The native wallet checks the selected wallet, review token and deposit ID and signs locally.
-2. The wallet writes an encrypted return to `quote-backups/<wallet-id>/QBQ-<deposit-id>.qbqlock` under its network data directory. It reads the file back, decrypts it and checks the signed return before attempting submission. It refuses to replace an existing backup at this path. The backup lacks funding authorization and permission to publish. A saved file can outlive a failed submission. Check the original deposit ID before another attempt.
+1. In 1.3.15, a user could approve one exact deposit after reviewing the debit, both fees and the earliest return. Windows 1.3.16 cannot act on an earlier approval to fund a new deposit.
+2. Version 1.3.15 saved an encrypted return at `quote-backups/<wallet-id>/QBQ-<deposit-id>.qbqlock` under the network data directory. It checked the file before submission. A backup lacks funding authorization and permission to publish. A saved file can outlive a failed submission. Check the original deposit ID.
 3. After six confirmations, the active unlocked wallet can try to list the exact output within the initial 24-hour window. The seller's extra day allows time to retain the 49 days required at admission. The listing uses the requested lifetime from the time the wallet prepares the listing. An unsuccessful listing cannot reverse a deposit.
 4. The wallet checks for maturity independently of any quote, reservation or cancellation. It needs to be open, unlocked, connected and on the correct wallet. The QBQ return needs synchronized Full DNA. Bitcoin uses Blockstream. When both the local clock and the relevant chain permit, the wallet can submit the signed return. Submission alone does not establish confirmation.
 5. A user moving machines must restore the original wallet, synchronize its keys and import the corresponding file under **Locks and returns**. The wallet verifies the owner, expected input, destination and signed transaction. Import cannot publish a quote or initiate another deposit. Compare the deposit and return IDs to independent records.
 
-The live records in `quote-returns` and the recovery files in `quote-backups` share the same disk by default. **Save another copy** lets the owner store a recovery-only file elsewhere. **Restore return file** accepts the encrypted `.qbqlock` file, including older exports. The separate `.qbqdesc` file is for descriptor preservation. New QBQ return records include the optional `owner_path` field. The wallet checks the derived key against the owner before restoring the descriptor. Use 1.3.15 or newer for new QBQ locks and their recovery. Keep the original wallet and descriptor records for earlier exports without a path.
+The live records in `quote-returns` and the recovery files in `quote-backups` share the same disk by default. **Save another copy** lets the owner store a recovery-only file elsewhere. **Restore return file** accepts the encrypted `.qbqlock` file, including older exports. The separate `.qbqdesc` file is for descriptor preservation. QBQ return records from 1.3.15 include the optional `owner_path` field. The wallet checks the derived key against the owner before restoring the descriptor. Keep the original wallet and descriptor records for earlier exports without a path.
 
 There is no guaranteed return time. Provider failures, network policy changes, higher relay fees, a competing spend by the owner or a reorganization can prevent confirmation. On QBQ keep the original descriptor and key path for a possible withdrawal through Vault after maturity. Verify that no other return is pending before signing another spend. A Bitcoin return uses a fixed fee and can wait for lower fee pressure. Never send a separate payment to unlock an output.
 

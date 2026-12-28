@@ -4,7 +4,7 @@
 
 The Windows desktop wallet has two ways to hold BTC. **Built-in** is the default on mainnet. **Bitcoin Core** connects to a separate local wallet and is required for test swaps. Check the account heading every time you switch. Switching does not transfer any coins. Mainnet swaps are disabled.
 
-Windows can fund a Mainnet quote from the built-in account. **Exchanger → Trade → Buy QBQ → Review lock** prepares a time lock that only your key can spend. The other party cannot receive the deposit. A reservation gives you no right to their QBQ. Do not use **Send Bitcoin** to pay a quote or release a lock.
+Windows 1.3.16 blocks new Mainnet market deposits. Use **Bitcoin** for ordinary BTC payments. Never use **Send Bitcoin** to pay a quote or release a lock. The quote gives you no right to another person’s coins.
 
 ## Receive without a node
 
@@ -29,25 +29,13 @@ Balance checks share your public Bitcoin address and IP with Blockstream. The bu
 
 Check the time beside the balance. If a request fails, **Last known balance** shows the previous result and automatic retries slow down. **Balance unavailable** means the wallet has no result to display. The available amount excludes inputs reserved for a pending lock. Track the locked output separately in **Exchanger → Locks and returns**. Check the transaction ID, amount and confirmations for the specific deposit. Pending BTC can disappear and cannot fund a built-in payment.
 
-## Budget for an Exchanger lock
+## Check an earlier Bitcoin lock
 
-**Max** uses confirmed, eligible inputs and deducts the funding fee. The wallet can select up to eight inputs. Check both totals and the exact debit before choosing **Lock**. A Bitcoin Core wallet is not required for this path.
+In **Exchanger → Locks and returns → Details**, compare the deposit ID with the Bitcoin transaction. The return is a separate transaction to the original wallet. The wallet checks for an earlier funding transaction without rebroadcasting it if a provider lost the receipt. Do not send a second payment.
 
-With one confirmed input of 0.00100000 BTC, these two examples use the Windows 1.3.15 fee policy. The exact review depends on your inputs and whether the payment needs change.
+A 24-hour bid created in Windows 1.3.15 set the earliest return threshold at 48 hours from review. Cancelling cannot shorten that deadline. Bitcoin’s median time must pass the threshold. The signed return includes a fee of 0.00000226 BTC under the 1.3.15 policy. A fixed fee can delay confirmation. [Bitcoin lock times]({{repo}}/blob/main/docs/security/market-locked-quotes.md).
 
-| Amount in BTC | Lock 0.00050000 | Use Max |
-| --- | --- | --- |
-| Amount locked | 0.00050000 | 0.00099754 |
-| Funding fee | 0.00000308 | 0.00000246 |
-| Change to your account | 0.00049692 | 0 |
-| Return fee | 0.00000226 | 0.00000226 |
-| Return after maturity | 0.00049774 | 0.00099528 |
-
-Check the destination in **Addresses and recovery**. Enter your wallet password once and choose **Lock** only when ready to fund. Before sending, Windows verifies an encrypted return to your own address in the network’s `quote-backups` folder. Use **Locks and returns → Save another copy** to keep the `.qbqlock` file offline. Retain your [original wallet backup]({{doc:visual-backup}}) separately.
-
-A 24-hour quote sets the earliest return threshold at 48 hours from review. Cancellation does not shorten it. Bitcoin's median time must pass the threshold, and the signed return needs network acceptance and confirmation. A fixed fee can delay confirmation. [Bitcoin lock times]({{repo}}/blob/main/docs/security/market-locked-quotes.md).
-
-Follow the [Exchanger guide]({{doc:wallet-handbook}}) to track a deposit or restore a return file. The fee selector below applies to ordinary Bitcoin payments.
+Use **Save another copy** to keep the encrypted `.qbqlock` file offline. Keep your [original wallet backup]({{doc:visual-backup}}) separately. To resume automatic return checks, select the original wallet, unlock it and reconnect. See the [Exchanger guide]({{doc:wallet-handbook}}) for recovery steps. The fee selector below applies to ordinary Bitcoin payments.
 
 ## Review and sign
 

@@ -2,7 +2,7 @@
 
 {{visual:swap-funding}}
 
-**Test networks only.** These steps use QBQ devnet and Bitcoin regtest. For a Mainnet owner-only deposit, use the [Windows handbook]({{doc:wallet-handbook}}). The [Mainnet quote book]({{com}}/exchange/) cannot settle a swap. Earlier V1 requests never locked funds.
+**Test networks only.** These steps use QBQ devnet and Bitcoin regtest. To recover an existing Mainnet owner-only deposit, use the [Windows handbook]({{doc:wallet-handbook}}). The [Mainnet quote book]({{com}}/exchange/) cannot settle a swap. Earlier V1 requests never locked funds.
 
 The seller and buyer agree to exchange **1 QBQ for 0.00100000 BTC**. Before the offer opens, each wallet must be able to find two matching deposits with six confirmations each.
 

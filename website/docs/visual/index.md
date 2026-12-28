@@ -33,9 +33,9 @@ Start with a task. Each picture uses a worked example, and the controls on the c
 
 ## Inspect a Mainnet quote
 
-The [QBQ/BTC book]({{com}}/exchange/) displays owner-controlled time locks checked by the relay. [Chrome]({{doc:visual-chrome}}) and the web let you inspect quotes. **Quick Swap** searches for an exact whole quote. Reservations move no coins. Mainnet swap execution remains unavailable.
+The [QBQ/BTC book]({{com}}/exchange/) displays existing locks checked by the relay. In Windows, the full [Chrome tab]({{doc:visual-chrome}}) and the website, compare amounts in **Calculator** or search **Asks** and **Bids** with **Find quotes**. The owner alone can spend each deposit at maturity. Opening a quote cannot settle a trade.
 
-In Windows, **Review lock** calculates the cost of funding a new deposit from the selected balance. One password approval with **Lock** authorizes a real deposit. The wallet verifies an encrypted return backup before submission. Only the original owner can spend it after maturity, even when a quote fails to list. Read the [Windows handbook]({{doc:wallet-handbook}}) before funding and [keep a separate return backup]({{doc:visual-backup}}).
+Windows 1.3.16 blocks new market deposits. If you made an earlier deposit, [keep a separate return backup]({{doc:visual-backup}}) and follow the [Windows handbook]({{doc:wallet-handbook}}) to check its listing, cancellation and return.
 
 ## Try a two-chain contract with test coins
 

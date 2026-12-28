@@ -8,13 +8,20 @@
   <div class="notice warn" role="note">{{ic:warn}}<div><b>Internally reviewed, not independently audited.</b> No outside party has audited any part of QUBIQOIN. Internal review reports are published in the repository as they are written, and are labelled as internal.</div></div>
 
   <article class="prose">
-    <h2 id="release-1315">One approval for one deposit</h2>
-    <p><b>This is a real time lock. It cannot execute a trade.</b> A reservation gives the other party no right to your coins. Cancelling or failing to list does not change the return date. Do not lock funds to buy or sell immediately.</p>
-    <p>In Windows, use <b>Review lock</b> to compare both fees, the total debit and the earliest return. Open <b>Addresses and recovery</b> to check the destination. Your password and the <b>Lock</b> button approve that exact transaction.</p>
-    <p>Before sending, the wallet writes an encrypted return in <code>quote-backups</code> and reads it back. The recovery copy cannot send a new deposit. A file alone does not prove the payment went through. Check the deposit ID before retrying. Use <b>Save another copy</b> in <b>Locks and returns</b> to store a backup off this computer. Keep your recovery words separately.</p>
+    <h2 id="release-1316">New Exchanger deposits paused in 1.3.16</h2>
+    <p><strong>Do not pay for a quote.</strong> The deposit can only return to the original owner. Confirmations prove that a deposit was recorded. They cannot turn it into an exchange. Windows blocks new market deposits, including attempts from an earlier interface. Update all Windows installations you use. Ordinary transfers remain available.</p>
+    <ol>
+      <li>In the original wallet open <b>Exchanger → Locks and returns</b>. Check the deposit ID, return ID and earliest return. The listing can expire long before the funds unlock.</li>
+      <li>Use <b>Save another copy</b> to back up the encrypted return file off the device. Keep the recovery words and any contract descriptor safe. A manually listed deposit requires its original recovery method.</li>
+      <li>At maturity, select and unlock the original wallet. Keep it connected with synchronized Full DNA for QBQ. Check the return transaction on its chain. Fees, network time and outages can delay confirmation.</li>
+    </ol>
+    <p>Never send an additional payment to obtain a refund. <a href="{{repo}}/blob/v1.3.16/docs/public-market.md">Read the recovery guide</a>.</p>
+    <h2 id="release-1315">Earlier deposits in 1.3.15</h2>
+    <p>This version allowed a single password approval for a real owner lock. The old dialog did not complete a purchase. Cancelling a quote does not shorten a lock.</p>
+    <p>Before sending, 1.3.15 wrote an encrypted return in <code>quote-backups</code> and read it back. The recovery copy cannot send a new deposit. A file alone does not prove the payment went through. Check the deposit ID on its chain. Use <b>Save another copy</b> in <b>Locks and returns</b> to store a backup off this computer. Keep your recovery words separately.</p>
     <p>Bitcoin locks last the quote lifetime plus one day. QBQ locks require Full DNA and last 50 days. The original wallet must be selected, connected and unlocked to attempt listing and return. A network outage or fee change can delay either step. <a href="{{repo}}/blob/main/docs/security/settlement-review-1.3.15.md">Read the settlement review</a>.</p>
     <h2 id="release-1314">Earlier Exchanger locks in 1.3.14</h2>
-    <p>On Windows, <b>Review lock</b> builds a real transaction from the selected wallet. The contract pays only its owner after a fixed time. There is no Mainnet cross-chain settlement. If you want to exchange coins immediately, do not fund a lock.</p>
+    <p>In Windows 1.3.14, <b>Review lock</b> built a real transaction from the selected wallet. The contract pays only its owner after a fixed time. There is no Mainnet cross-chain settlement. If you want to exchange coins immediately, do not fund a lock.</p>
     <ul>
       <li>A Bitcoin bid uses confirmed funds in the built-in account. Its lock lasts the selected quote lifetime plus 24 hours. Blockstream sees balance and transaction queries.</li>
       <li>A QBQ ask needs Full DNA. The lock lasts 50 days, allowing a day for six confirmations while keeping 49 days at admission. Back up the descriptor and owner key path.</li>
@@ -23,7 +30,7 @@
     <p>At maturity, select and unlock the original wallet. If you were offline it resumes checking. The network clock, provider availability and fees can delay acceptance. Check <b>Locks and returns</b> for the transaction IDs and confirmation status. If the local copy is lost, restore the wallet first, then choose <b>Restore return file</b>. Never send another payment to unlock funds. <a href="/docs/wallet-handbook/">Windows handbook</a>.</p>
     <h2 id="release-1313">Reading the Exchanger chart and Quick Swap</h2>
     <p>The chart groups currently open offers by placement time. Each candle shows proposed prices. It can change when an offer expires, closes or loses its latest check. The USD view applies today’s conversion to every candle. Neither the chart nor the order book proves that a trade took place.</p>
-    <p>On Windows, in an expanded Chrome tab and on the <a href="{{com}}/exchange/">website</a>, <b>Quick Swap</b> searches whole quotes for an exact amount. Opening a result does not sign, reserve or pay. The <b>Trade</b> calculator can copy proposed amounts into a draft. Check the exact BTC and QBQ totals in Windows before signing a listing or reservation. Mainnet swap execution remains unavailable.</p>
+    <p>Earlier versions labelled the quote search <b>Quick Swap</b>. In 1.3.16 use <b>Find quotes</b> to inspect a whole quote or <b>Calculator</b> to compare prices.</p>
 
     <h2 id="release-1312">What a locked quote proves in QBQ 1.3.12</h2>
     <p>A V2 quote identifies an existing time-locked output. The relay checks the owner’s signature, exact amount and lock, unspent status and at least six confirmations. A sell quote requires QBQ locked for at least 49 days from listing. A buy quote requires BTC locked beyond the quote’s expiry. The relay rejects reuse of the same output on that chain.</p>

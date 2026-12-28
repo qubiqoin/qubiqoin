@@ -161,19 +161,24 @@ async function refresh() {
 let quoteBusy = false, lastQuoteTime = 0, book = null;
 let fx = null, inspected = null;
 const quoteDialog = $("locked-details");
-const downloadLink = document.createElement("a");
-downloadLink.href="https://qubiqoin.org/download/";
-downloadLink.textContent="Get Windows wallet";
+const rulesLink = document.createElement("a");
+rulesLink.href="#pricing";
+rulesLink.textContent="Why trading is unavailable";
 const terminal = createExchangeTerminal({
   onInspect:inspectQuote, onRefresh:refreshBook,
-  downloadLink
+  downloadLink:rulesLink
 });
 $("quotes").append(terminal.root);
 $("locked-close").addEventListener("click", () => quoteDialog.close());
 quoteDialog.addEventListener("close", () => {
   if (quoteDialog.open) return;
   inspected = null;
+  $("locked-proof").open = false;
+  $("locked-explorer").hidden = true;
+  $("locked-explorer").removeAttribute("href");
+  $("locked-identifiers").replaceChildren();
   $("locked-content").replaceChildren();
+  set("locked-warning","");
 });
 
 // The only information shared across the two feeds is a separate BTC conversion.
@@ -206,21 +211,32 @@ function inspectQuote(row) {
   }
   inspected = q.id;
   const bid = q.side === "buy";
-  set("locked-detail-title", bid ? "Buy quote · Bid" : "Sell quote · Ask");
+  const qbq = fmtQBQ(q.qbq_qubits)+" QBQ", btc = fmtBTC(q.btc_sats)+" BTC";
+  set("locked-detail-title", bid ? "Buyer’s quote" : "Seller’s quote");
+  set("locked-warning", bid
+    ? "You cannot sell into this bid. Sending or locking QBQ will not give you the buyer’s Bitcoin."
+    : "You cannot buy from this seller. Sending or locking Bitcoin will not give you the seller’s QBQ.");
   const field = (label,value) => html`<div><dt>${label}</dt><dd>${value}</dd></div>`;
   setHTML($("locked-content"),html`<dl>
+    ${field(bid ? "Buyer locked" : "Seller locked",bid ? btc : qbq)}
+    ${field("Asking for",bid ? qbq : btc)}
     ${field("Price per QBQ",unitPrice(q)+" BTC")}
-    ${field("Amount",fmtQBQ(q.qbq_qubits)+" QBQ")}
-    ${field("Total",fmtBTC(q.btc_sats)+" BTC")}
-    ${field("Confirmations",q.confirmations)}
-    ${field("Checked",utc(q.checked_at))}
-    ${field("Quote expiry",utc(q.expires))}
-    ${field("Lock threshold",utc(q.unlock))}
-    ${field("Quote ID",q.id)}
-    ${field(bid ? "Bitcoin public key" : "QBQ key ID",q.owner)}
+    ${field("Quote expires",utc(q.expires))}
+    ${field("Lock time",utc(q.unlock))}
+    ${field("Deposit",q.confirmations+" confirmations")}
+  </dl>`);
+  // Keep the disclosure and its focus intact while the live book refreshes.
+  setHTML($("locked-identifiers"),html`<dl>
+    ${field("Last check",utc(q.checked_at))}
     ${field(bid ? "Bitcoin transaction" : "QBQ transaction",q.txid)}
     ${field("Output index",q.vout)}
+    ${field("Quote ID",q.id)}
+    ${field(bid ? "Bitcoin public key" : "QBQ key ID",q.owner)}
   </dl>`);
+  const link = $("locked-explorer");
+  link.hidden = bid;
+  if (bid) link.removeAttribute("href");
+  else link.href = "/explorer/#/tx/"+q.txid;
   if (!quoteDialog.open) quoteDialog.showModal();
 }
 

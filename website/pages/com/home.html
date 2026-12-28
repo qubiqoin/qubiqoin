@@ -17,7 +17,7 @@
       <div class="mw-icon">{{ic:shield}}</div>
       <div class="mw-copy">
         <h2 id="mw-title">QBQ / BTC <span>Read only</span></h2>
-        <p>Check quotes backed by time-locked outputs or find a previous request. New unfunded requests, matching and Mainnet settlement are closed.</p>
+        <p>View prices and deposit details. Trading is unavailable. A matching quote cannot transfer funds between wallets.</p>
       </div>
       <a href="/exchange/#quotes" class="btn">View quote book {{ic:arrow}}</a>
     </section>
@@ -306,7 +306,7 @@
         <h3 class="t-h3">{{ic:info}}What is true today</h3>
         {{#prelaunch}}<p><b>Pre-launch.</b> The QUBIQOIN Network has not launched. No QBQ exists, and nothing can be mined, bought or sold.</p>{{/prelaunch}}
         {{#launched}}<p>The network is running. Live figures are on the <a href="/network/">network page</a>.</p>{{/launched}}
-        <p>Look up an earlier request in the <a href="/exchange/">Exchanger archive</a>. The original participants can cancel it in their wallet. New requests, matching and swaps are closed on Mainnet.</p>
+        <p>Look up an earlier request in the <a href="/exchange/#requests-title">Exchanger archive</a>. The original participants can cancel it in their wallet. Mainnet quotes cannot execute a trade.</p>
         <p>Report a vulnerability privately. No maintainer will ever ask for your recovery phrase, password or wallet file.</p>
         <p class="btn-row"><a class="btn" href="{{org}}/security/">{{ic:lock}}Security model and reporting</a><a class="more" href="/why-qubiqoin/">The trade-offs{{ic:arrow}}</a></p>
       </div>
