@@ -97,7 +97,7 @@ const panels = box ? [...box.querySelectorAll("[data-map-panel]")] : [];
 let globe = null, globeTried = false, lastGrouped = null, view = "2d";
 
 export function globeMarks(grouped) {
-  const marks = grouped.placed.map((g) => ({ lat: g.lat, lon: g.lon, n: g.n, state: "on" }));
+  const marks = grouped.placed.map((g) => ({ country: g.country, lat: g.lat, lon: g.lon, n: g.n, state: "on" }));
   if (grouped.nowhere) {
     // one mark for every few DNA without a known country, so the ring shows that they exist without pretending a place
     const count = Math.min(24, grouped.nowhere);
@@ -120,6 +120,12 @@ function show(next) {
   view = next;
   buttons.forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-map-view") === view ? "true" : "false"));
   panels.forEach((p) => { p.hidden = p.getAttribute("data-map-panel") !== view; });
+  const legend = box.querySelector(".map-legend");
+  if (legend) {
+    legend.hidden = view === "table";
+    for (const key of legend.querySelectorAll("[data-flat-key]")) key.hidden = view !== "2d" || !config.seed;
+    for (const key of legend.querySelectorAll("[data-globe-key]")) key.hidden = view !== "3d";
+  }
   if (view === "3d" && globe) globe.kick();
 }
 
@@ -170,7 +176,7 @@ async function load(first) {
       ? html` ${fmtInt(g.counted)} counted in ${fmtInt(g.rows.length)} ${g.rows.length === 1 ? "country" : "countries"}, drawn at the centre of each country${g.nowhere ? html`; ${fmtInt(g.nowhere)} without a known country or centre sit on the globe's outer ring` : ""}.`
       : g.nowhere ? html` None has a known location: the flat map leaves ${g.nowhere === 1 ? "it" : "them"} out, and the globe draws ${g.nowhere === 1 ? "it" : "them"} on its outer ring.` : "";
     setHTML(noteEl, html`<b>${fmtInt(g.total)} DNA observed, ${fmtInt(on)} of the listed connected.</b>${where} ${text ? html`Observer's note: ${text.slice(0, 300)}` : ""}`);
-    if (globeNote) globeNote.textContent = "Drag, or use the arrow keys, to turn the globe.";
+    if (globeNote) globeNote.textContent = "Drag or use the arrow keys to rotate. Select a country to centre it.";
   } else {
     const gone = whyUnavailable() === "no_answer";
     lastGrouped = countryCounts(null, 0);

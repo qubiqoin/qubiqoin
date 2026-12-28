@@ -280,6 +280,8 @@ class Checker:
                 path = here
             elif not path.startswith("/"):
                 return self.err(where, f"relative link (use a root-relative path): {href}")
+        if target_site == "com" and path in ("/exchange/", "/echange/") and (site != "com" or here != path):
+            return self.err(where, "link to a retired page, use the deposit recovery guide instead")
         self.counts["links"] += 1
         target = self.file_for(target_site, path)
         if target is None:
@@ -333,8 +335,8 @@ class Checker:
             self.err(where, "social metadata must use the primary URL, title, description and a picture with alt text")
         if p.canonicals != [want]:
             self.err(where, f"canonical is {p.canonicals}, expected exactly [{want}]")
-        if (page["stub"] or (page["hidden"] and page["key"] != "legacy-market")) != ("noindex" in p.robots):
-            self.err(where, f"robots is {p.robots!r}: stubs and the 404 page are noindex, real pages are not")
+        if (page["stub"] or page["hidden"]) != ("noindex" in p.robots):
+            self.err(where, f"robots is {p.robots!r}: stubs and hidden pages are noindex, real pages are not")
         if page["stub"] and P.STUB_NOTE not in " ".join(p.text):
             self.err(where, "a stub must say: " + P.STUB_NOTE)
         if "Content-Security-Policy" not in raw:
@@ -551,6 +553,10 @@ class Checker:
 
     def check_assets(self, site):
         root = self.dist / site
+        for pattern in ("echange.*", "exchange-*", "market-*", "quote-*", "locked-book.*", "active-wallets.*",
+                        "order-tools.*", "img/*-exchange*.png"):
+            for f in (root / "s").glob(pattern):
+                self.err(site, f"obsolete trading asset in public bundle: {f.name}")
         own = {"https://qubiqoin.com", "https://qubiqoin.org", "https://api.qubiqoin.com"}
         for f in list(root.rglob("*.css")) + list(root.rglob("*.js")):
             where = f"{site}/{f.relative_to(root).as_posix()}"

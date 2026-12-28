@@ -33,9 +33,16 @@ void main() {
   if (uPoint > 0.5) {
     float d = length(gl_PointCoord - vec2(0.5));
     if (d > 0.5) discard;
-    a = smoothstep(0.5, 0.36, d);
+    a = 1.0 - smoothstep(0.34, 0.5, d);
+    if (uPoint > 1.5) {
+      float core = 1.0 - smoothstep(0.15, 0.22, d);
+      a *= 0.20 + 0.80 * (1.0 - smoothstep(0.29, 0.33, d));
+      a *= smoothstep(-0.07, 0.06, vZ);
+      gl_FragColor = vec4(mix(vC, vec3(1.), core) * a, a);
+      return;
+    }
   }
-  a *= vZ >= 0.0 ? 1.0 : 0.2;
+  a *= mix(0.05, 0.88, smoothstep(-0.12, 0.16, vZ));
   gl_FragColor = vec4(vC * a, a);
 }`;
 
@@ -61,19 +68,21 @@ export function create(canvas) {
     colors = {
       land: token("--text-tertiary", [0.36, 0.41, 0.49]),
       grid: token("--line-disabled", [0.84, 0.86, 0.9]),
-      on: token("--accent", [0.15, 0.39, 0.92]),
+      on: token("--accent", [0.94, 0.16, 0.27]),
       stale: token("--chart-5", [0.7, 0.33, 0.04]),
       off: token("--text-disabled", [0.46, 0.51, 0.6]),
     };
   }
 
   function scenery() {
+    if (land) gl.deleteBuffer(land.buf);
+    if (lines) gl.deleteBuffer(lines.buf);
     const pts = [];
-    for (let lat = -57; lat <= 84; lat += 3) {
-      const n = Math.max(1, Math.round(120 * Math.cos(rad(lat))));
+    for (let lat = -57; lat <= 84; lat += 1.75) {
+      const n = Math.max(1, Math.round(206 * Math.cos(rad(lat))));
       for (let i = 0; i < n; i++) {
         const lon = -180 + (i + 0.5) * 360 / n;
-        if (isLand(lon, lat)) pts.push(...onSphere(lat, lon, 1), ...colors.land, 2.6);
+        if (isLand(lon, lat)) pts.push(...onSphere(lat, lon, 1), ...colors.land, 2.25);
       }
     }
     land = ctx.buffer(new Float32Array(pts), layout);
@@ -88,25 +97,76 @@ export function create(canvas) {
     lines = ctx.buffer(new Float32Array(ln), layout);
   }
 
-  let last = [];
+  let last = [], turning = fx.animate(), dirty = true;
+  const toolbar = document.createElement("div");
+  toolbar.className = "globe-controls";
+  const menu = document.createElement("select");
+  menu.setAttribute("aria-label", "Centre the globe on a country");
+  const spin = document.createElement("button");
+  spin.type = "button";
+  spin.hidden = !turning;
+  spin.textContent = "Pause rotation";
+  const reset = document.createElement("button");
+  reset.type = "button"; reset.textContent = "Reset";
+  toolbar.append(menu, spin, reset);
+  canvas.parentElement.before(toolbar);
+  let names;
+  try { names = new Intl.DisplayNames(["en"], { type: "region" }); } catch { /* use ISO codes */ }
+  function setTurning(value) {
+    turning = value && fx.animate();
+    spin.textContent = turning ? "Pause rotation" : "Resume rotation";
+    canvas.parentElement.classList.toggle("has-focus", !!menu.value);
+    dirty = true;
+    run.kick();
+  }
+  spin.addEventListener("click", () => { menu.value = ""; setTurning(!turning); });
+  reset.addEventListener("click", () => {
+    rotX = .38; rotY = -.35; menu.value = "";
+    setTurning(false);
+  });
+  menu.addEventListener("change", () => {
+    const selected = last.find(p => p.country === menu.value);
+    if (!selected) { setTurning(false); return; }
+    rotY = -rad(selected.lon); rotX = rad(selected.lat);
+    setTurning(false);
+  });
   /* marks: [{lat, lon, n, state}] with lat/lon null when the location is not known. */
   function setNodes(marks) {
     last = marks;
+    dirty = true;
+    const previous = menu.value;
+    const countries = marks.filter(p => /^[A-Z]{2}$/.test(p.country));
+    menu.hidden = !countries.length;
+    menu.replaceChildren(new Option("Focus on a country", ""));
+    for (const p of countries) {
+      const name = names?.of(p.country) || p.country;
+      menu.add(new Option(name + " · " + p.n + (p.n === 1 ? " node" : " nodes"), p.country));
+    }
+    if (previous && countries.some(p => p.country === previous)) menu.value = previous;
+    canvas.parentElement.classList.toggle("has-focus", !!menu.value);
     const pts = [];
     const unknown = marks.filter((m) => m.lat === null);
     marks.filter((m) => m.lat !== null).forEach((m) => {
-      pts.push(...onSphere(m.lat, m.lon, 1.03), ...(colors[m.state] || colors.off), Math.min(20, 8 + Math.sqrt(m.n) * 2.4));
+      pts.push(...onSphere(m.lat, m.lon, 1.02), ...(colors[m.state] || colors.off), Math.min(30, 15 + Math.sqrt(m.n) * 2.5));
     });
     unknown.forEach((m, i) => {
       const a = (i + 0.5) / unknown.length * Math.PI * 2;
       pts.push(RING * Math.sin(a), 0, RING * Math.cos(a), ...(colors[m.state] || colors.off), Math.min(16, 7 + Math.sqrt(m.n) * 2));
     });
+    if (nodes) gl.deleteBuffer(nodes.buf);
     nodes = pts.length ? ctx.buffer(new Float32Array(pts), layout) : null;
     run.kick();
   }
 
   let rotY = -0.35, rotX = 0.38, held = false, lastX = 0, lastY = 0, idleAt = 0;
-  const turnBy = (dx, dy) => { rotY += dx; rotX = Math.max(-1.2, Math.min(1.2, rotX + dy)); idleAt = performance.now() + 4000; run.kick(); };
+  const turnBy = (dx, dy) => {
+    menu.value = "";
+    canvas.parentElement.classList.remove("has-focus");
+    dirty = true;
+    rotY += dx; rotX = Math.max(-1.5, Math.min(1.5, rotX + dy));
+    idleAt = performance.now() + 4000;
+    run.kick();
+  };
   canvas.addEventListener("pointerdown", (e) => { held = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); canvas.classList.add("is-held"); });
   canvas.addEventListener("pointermove", (e) => {
     if (!held) return;
@@ -127,23 +187,32 @@ export function create(canvas) {
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   let prev = 0;
   const run = loop(canvas, (now) => {
-    fit(canvas, gl);
-    if (run.moving && !held && now > idleAt) rotY += Math.min(50, now - (prev || now)) * 0.00012;
+    const resized = fit(canvas, gl);
+    if (!turning && !dirty && !resized) return;
+    dirty = false;
+    if (turning && run.moving && !held && now > idleAt) rotY += Math.min(50, now - (prev || now)) * 0.00012;
     prev = now;
     const aspect = canvas.width / canvas.height;
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniformMatrix4fv(ctx.u("uRot"), false, M.mul(M.rotX(rotX), M.rotY(rotY)));
-    gl.uniform2f(ctx.u("uScale"), RADIUS / aspect, RADIUS);
-    gl.uniform1f(ctx.u("uPx"), canvas.height / Math.max(1, canvas.clientHeight));
+    const r = Math.min(aspect, 1) * RADIUS;
+    const dpr = canvas.height / Math.max(1, canvas.clientHeight);
+    gl.uniform2f(ctx.u("uScale"), r / aspect, r);
+    gl.uniform1f(ctx.u("uPx"), dpr * Math.min(1.3, Math.min(canvas.clientWidth, canvas.clientHeight) / 430));
     gl.uniform1f(ctx.u("uPoint"), 0);
     ctx.bind(lines);
     gl.drawArrays(gl.LINES, 0, lines.count);
     gl.uniform1f(ctx.u("uPoint"), 1);
     ctx.bind(land);
     gl.drawArrays(gl.POINTS, 0, land.count);
-    if (nodes) { ctx.bind(nodes); gl.drawArrays(gl.POINTS, 0, nodes.count); }
+    if (nodes) {
+      gl.uniform1f(ctx.u("uPoint"), 2);
+      gl.uniform1f(ctx.u("uPx"), dpr);
+      ctx.bind(nodes); gl.drawArrays(gl.POINTS, 0, nodes.count);
+    }
   });
   scenery();
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { dirty = true; run.kick(); }).observe(canvas);
 
   // the colours follow the theme
   new MutationObserver(() => { palette(); scenery(); setNodes(last); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });

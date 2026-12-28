@@ -28,7 +28,7 @@ The protocol and the software are internally reviewed, not independently audited
 
 ## Not an investment product
 
-Nothing here promises a price, a listing or a return. [Exchanger]({{com}}/exchange/) displays locked quotes. Windows 1.3.17 blocks new market deposits. Existing deposits remain locked under their original terms. The [scheduled return]({{doc:wallet-handbook}}) requires a working wallet and network confirmation after maturity. Earlier reservations closed two matching listings without exchanging either asset. The earlier archive accepts only signed cancellations from participants. Swap contracts use test networks only. Mining earns QBQ according to the rules and the hashrate. The sites make no claim that mining covers its electricity costs.
+The project promises no price, listing or investment return. Independently verify each payment in the [explorer]({{com}}/explorer/).
 
 ## Not run by a company with a key
 

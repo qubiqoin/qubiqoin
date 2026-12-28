@@ -49,7 +49,7 @@ REPO_EDITS = {
 # (/v1/names/market) and the mount point of a swap board (/v1/swap/*, answering 501). Neither is a
 # service of QUBIQOIN, so these documents are rendered without those passages, and the page says so.
 WITHOUT_MARKET = {"docs/spec/api.md", "docs/integration/rpc-examples.md"}
-WITHOUT_MARKET_NOTE = "without the passages about a name-market relay and a swap board, which are not services of QUBIQOIN"
+WITHOUT_MARKET_NOTE = "with unavailable endpoints omitted"
 _MARKET = re.compile(r"/v1/names/market|/v1/swap\b|name-market|[Ss]wap board|^\|\s*market\s*\|")
 
 

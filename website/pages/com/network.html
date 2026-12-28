@@ -25,20 +25,20 @@
   <section class="section" id="map" aria-labelledby="map-h">
     <div class="section-head">
       <h2 class="t-h2" id="map-h">DNA Map</h2>
-      <p>Flags represent country totals. The map places counts at country centres to protect individual locations. Check the table for nodes with no country information.</p>
+      <p>Explore the network by country. Each point represents a country total. Individual node locations stay private.</p>
     </div>
     <div class="glass map-box" data-map-views>
       <div class="map-bar">
         <div class="seg" role="group" aria-label="View of the DNA Map">
-          <button type="button" data-map-view="2d" aria-pressed="false">2D</button>
-          <button type="button" data-map-view="3d" aria-pressed="false">3D</button>
+          <button type="button" data-map-view="2d" aria-pressed="false">{{ic:map}}Map</button>
+          <button type="button" data-map-view="3d" aria-pressed="false">{{ic:globe}}Globe</button>
           <button type="button" data-map-view="table" aria-pressed="false">Table</button>
         </div>
         <ul class="map-legend" aria-label="Legend">
-          <li><span class="dot on" aria-hidden="true"></span>DNA counted in a country</li>
-          <li><span class="dot off" aria-hidden="true"></span>DNA without a known country (globe ring)</li>
-          <li><span class="leg-line" aria-hidden="true"></span>Line to the seed DNA</li>
-          <li><span class="leg-pulse" aria-hidden="true"></span>Pulse: a new block or new transactions</li>
+          <li><span class="dot on" aria-hidden="true"></span>Country total</li>
+          <li data-flat-key><span class="leg-line" aria-hidden="true"></span>Seed link</li>
+          <li data-flat-key><span class="leg-pulse" aria-hidden="true"></span>Network event</li>
+          <li data-globe-key hidden><span class="dot off" aria-hidden="true"></span>Unknown country</li>
         </ul>
         <span class="live-ind" data-live-ind hidden><span class="dot" aria-hidden="true"></span><span data-live-text>Live</span></span>
       </div>
@@ -46,12 +46,17 @@
         <div class="pm-live" data-pulse-map>
           <p class="pm-head" data-pm-head><b class="pm-big pm-none">{{#prelaunch}}Pre-launch{{/prelaunch}}{{#launched}}Network data unavailable{{/launched}}</b> <span>{{#prelaunch}}The network has not launched, so there is no DNA to draw.{{/prelaunch}}{{#launched}}The map is read live. If this message stays, the DNA that serves this site did not answer.{{/launched}}</span></p>
           <div data-map-empty-slot></div>
-          <div id="dnaMap" class="pm-stage" data-pm-stage></div>
-          <ul class="pm-chips" data-pm-chips aria-label="DNA counted per country" hidden></ul>
+          <div class="pm-layout">
+            <div id="dnaMap" class="pm-stage" data-pm-stage></div>
+            <aside class="pm-directory" aria-label="Explore countries" data-pm-directory hidden>
+              <input type="search" data-pm-search aria-label="Find a country or country code" placeholder="Find a country" maxlength="60" autocomplete="off">
+              <ul class="pm-chips" data-pm-chips aria-label="DNA counted per country" hidden></ul>
+              <p class="t-caption" data-pm-missing hidden>No matching country</p>
+            </aside>
+          </div>
           <p class="t-caption pm-tick" data-pm-tick></p>
         </div>
         <p class="t-caption" data-pm-cap>Each line joins a country to the seed DNA that serves this page, which observes these DNA through its own connections. A pulse runs out when this page sees a new block or new transactions waiting at the seed.</p>
-        <p class="t-caption">A number counts the DNA the observer places in one country; the mark sits at the centre of that country. DNA without a known country are not drawn on the flat map.</p>
         <p class="t-caption" id="dnaGeoCredit" hidden></p>
       </div>
       <div class="map-panel map-panel-3d" data-map-panel="3d">

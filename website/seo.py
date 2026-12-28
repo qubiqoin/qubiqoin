@@ -173,7 +173,7 @@ def head(page, ctx):
     u = url(page)
     og = site["url"] + ctx["og_image"]
     tw = site["url"] + ctx["twitter_image"]
-    index = not (page["stub"] or (page["hidden"] and page["path"] == P.canonical_path(page)))
+    index = not (page["stub"] or page["hidden"])
     kind = "article" if page["ld"] in ("TechArticle", "Article") else "website"
     tags = [
         f'<link rel="canonical" href="{esc(u)}">',
@@ -296,9 +296,7 @@ def llms(site, launched, release):
         "- Vocabulary: a node is called a DNA (Full DNA, Light DNA, Seed DNA).",
         "- Wallets: Windows desktop, Android light wallet and Chrome extension. Linux has node and miner packages. "
         "Hive OS has a miner package. Android and Chrome downloads are separate from the signed desktop manifest.",
-        "- Exchanger at https://qubiqoin.com/exchange/ shows QBQ/BTC quotes. Windows supports owner time locks and "
-        "signed returns after maturity. Fees apply even without a listing. Quick Swap inspects whole lots. "
-        "Chrome and the web cannot fund locks. Mainnet cross-chain settlement is unavailable.",
+        "- Security and recovery instructions for earlier deposits: https://qubiqoin.org/security/#release-1318",
         "- Community: https://qubiqoin.com/talks/ is a public website chat. The desktop wallet opens News in a browser.",
         f"- Founder: {P.FOUNDER}. Derived from Genoryn Krypton ({P.UPSTREAM}). Licence: MIT OR Apache-2.0.",
         f"- Source code: {P.REPO}",

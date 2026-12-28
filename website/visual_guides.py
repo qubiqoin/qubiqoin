@@ -5,7 +5,7 @@ import json
 
 # Each item has a short sidebar label and a longer title for the article.
 PAGES = [
-    ("index", "Choose a guide", "QBQ in pictures", "Follow a payment from a receiving address to a confirmed block. Explore wallet security, the supply curve and the two deadlines in a swap."),
+    ("index", "Choose a guide", "QBQ in pictures", "Follow a payment from a receiving address to a confirmed block. Explore wallet security, confirmation times and the supply curve."),
     ("updates", "Wallet updates", "Update an installed wallet", "See how a signed update reaches a Windows installation, why a portable build behaves differently and how to check a new version."),
     ("backup", "Wallet recovery", "What a wallet backup restores", "Separate a wallet password from recovery words and contract records. Build a checklist before upgrading or moving to another computer."),
     ("receive", "Receive QBQ", "Receive QBQ and verify a payment", "Follow one incoming payment across three blocks and check the network, address and transaction before treating it as received."),
@@ -21,11 +21,6 @@ PAGES = [
     ("issuance", "Supply curve", "Explore issuance one era at a time", "Move along the halving schedule to see the subsidy and cumulative issuance in each era, including the rounding of fractional qubits."),
     ("mining", "Mining credits", "From a share to a spendable payout", "Trace the reward pool, first credit, queue and payout maturity. See why a miner can be earning credits without a spendable balance."),
     ("bitcoin", "Bitcoin", "Receive and send Bitcoin", "Create a native SegWit receiving address offline, check the provider balance and review a payment. Learn when to use a separate Bitcoin Core wallet."),
-    ("swap-funding", "Fund a swap", "Fund a QBQ and Bitcoin swap", "Learn the two funding transactions and six-confirmation checks required before a bilateral test offer can enter the Exchanger."),
-    ("swap-claims", "Claim a swap", "Claim both sides of a swap", "See how the BTC claim reveals a secret and how the QBQ buyer can use it on day 49 before the seller refund path opens."),
-    ("swap-refunds", "Refunds", "Cancel an offer and track refunds", "Compare the BTC and QBQ refund clocks, see what cancellation changes and identify the chain to check before preparing a refund."),
-    ("swap-recovery", "Recover a ticket", "Recover a swap from its ticket", "Use the contract descriptor, funding outputs and spending transaction IDs to rebuild a local swap record after an interruption."),
-    ("swap-price", "Reference price", "How test networks estimate the QBQ price", "Work through a five-maker example on private test networks. The Mainnet archive has no market price or tradable quotes."),
 ]
 
 def collection(make):
@@ -102,16 +97,6 @@ def network():
     return p
 
 
-def market():
-    p=line(22,128,398,128,RED,1.4)+line(22,101,398,101,ROSE,1.4)
-    for v in range(98,103):
-        x=68+(v-98)*71
-        y=182-(v-98)*27
-        p+=line(x,y,x,190,"#4c4549",2)+dot(x,y,6,RED if v==100 else SILVER)
-        p+=svg_text(x,207,chr(65+v-98),11,GRAY,"middle")+svg_text(x,y-12,f"{v/100000:.5f}",12,WHITE,"middle")
-    return p
-
-
 def issuance(c):
     original = c["initial_subsidy"]
     eras = []
@@ -175,17 +160,12 @@ FLOWS = {
     "console": [("getblockchaininfo","Check the network"),("getblockcount","Read the height"),("listtransactions 5","Find a payment"),("gettransaction","Inspect the ID")],
     "mining": [("First credit","Block 10,000"),("Eligible","Block 10,360"),("Payout example","Block 10,367"),("Mature","Block 10,467")],
     "bitcoin": [("Confirm backup","Desktop wallet"),("Add Bitcoin","Mainnet QR"),("Payment","0.00100000 BTC"),("Example fee","0.00000300 BTC")],
-    "swap-funding": [("Agree on the ticket","Devnet and Regtest"),("QBQ deposit","1 QBQ"),("Bitcoin deposit","0.00100000 BTC"),("Verify both","6 confirmations each")],
-    "swap-claims": [("Test offer opens","T"),("BTC claim cutoff","T + 18 hours"),("Buyer claims QBQ","Day 49"),("Refund can compete","Day 50")],
-    "swap-refunds": [("Cancel locally","Locks remain"),("Unclaimed BTC","Refund after 24 h"),("Buyer claim path","QBQ after 49 days"),("Seller refund path","QBQ after 50 days")],
-    "swap-recovery": [("Find QBQ deposit","Output 1"),("Find BTC deposit","Output 0"),("Check BTC spend","Claim confirmed"),("Check QBQ deadline","Buyer from day 49")],
 }
 
 NOTES = {
     "issuance": "In the first eight eras, gray bars show each subsidy as a percentage of the first. The red line shows the share of the supply cap issued so far.",
     "signatures": "One authorization also contains two framing bytes. Extra inputs, outputs and other transaction fields take additional space.",
     "confirmations": "The two branches share block 8,409. Only the lower branch is active in this example.",
-    "swap-price": "BTC per QBQ on private test networks. The red line marks the settlement median of 0.00100 BTC. Funded quotes lift the estimate to 0.00101 BTC, shown in pink.",
     "map": "Each dot represents one observed node. In this example, the observer is connected to 64 nodes in red and has seen 13 more in pink.",
     "qid": "Illustration only. Look up the name again before you use a payment card.",
 }
@@ -201,7 +181,7 @@ def plate(slug, c):
     elif slug == "issuance":
         art = curve(c)
     else:
-        art = {"map": network, "qid": card, "confirmations": fork, "swap-price": market}[slug]()
+        art = {"map": network, "qid": card, "confirmations": fork}[slug]()
     summary = NOTES.get(slug) or ". ".join(" — ".join(row) for row in FLOWS[slug])
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 230" role="img" aria-label="{esc(title)}" '
             f'font-family="Inter,Segoe UI,sans-serif"><title>{esc(title)}</title><desc>{esc(summary)}</desc>'

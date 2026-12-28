@@ -75,7 +75,7 @@ COLLECTIONS = [
          D("pq", "/docs/post-quantum-security/", "pq/post-quantum-security.md", "PQ-DUAL-v1 overview", "Post-quantum security: PQ-DUAL-v1",
            "PQ-DUAL-v1: The Post-Quantum Security Model of QUBIQOIN",
            "PQ-DUAL-v1 exactly: ML-DSA-87 and SLH-DSA-SHAKE-256s over one message, both required by consensus. Sizes, measured "
-           "costs, what is protected, what is not, and the Bitcoin-swap boundary.",
+           "costs, the scope of protection and remaining risks.",
            "The authorization rule for every QUBIQOIN spend, stated exactly, with what it protects and what it does not."),
          D("pq-why", "/docs/post-quantum-security/why-two-signatures/", "pq/why-two-signatures.md", "Why two signatures", "Why two signatures",
            "Why QUBIQOIN Requires Two Post-Quantum Signatures",
@@ -100,7 +100,7 @@ COLLECTIONS = [
          D("pq-limits", "/docs/post-quantum-security/limits/", "pq/limits.md", "What it does not protect", "What PQ-DUAL does not protect",
            "What Post-Quantum Signatures Do Not Protect in QUBIQOIN",
            "The boundaries of PQ-DUAL-v1: a compromised device, one seed behind both keys, implementation bugs, a proof-of-work "
-           "majority, unauthenticated network links and the Bitcoin side of a swap.",
+           "majority and unauthenticated network links.",
            "Two signatures decide who may spend. They decide nothing else."),
          D("pq-commitments", "/docs/post-quantum-security/commitments/", "pq/commitments.md", "Commitments and 32-byte hashes", "Address commitments and 32-byte hashes",
            "QUBIQOIN Address Commitments and 256-Bit Hash Security",
@@ -207,9 +207,9 @@ COLLECTIONS = [
            "Any two of three parties decide where the coins go."),
          D("c-htlc", "/docs/contracts/htlc/", "tx/htlc.md", "Hash timelock (HTLC)", "Template: hash time-locked contract",
            "QUBIQOIN HTLC Policy: Hash Lock Claim and Timed Refund",
-           "The HTLC template of QScript v1, built for atomic swaps with bitcoin: a claim branch with a SHA-256 hash lock and a "
+           "The HTLC template of QScript v1 includes a claim branch with a SHA-256 hash lock and a "
            "refund branch after a height. Structure, sizes, the public preimage, the race after the timeout, and what the released programs do.",
-           "Claim with a secret, or refund after a timeout. The building block of atomic swaps with bitcoin."),
+           "Claim with a secret or refund after a timeout."),
          D("c-limits", "/docs/contracts/limits/", "tx/qscript-limits.md", "What QScript cannot do", "What QScript v1 deliberately cannot do",
            "What QScript v1 Cannot Do: No Loops, State or Covenants",
            "The limits of QUBIQOIN's policy language by design: no opcodes, no loops, no state, no arithmetic, no covenants, "
@@ -270,10 +270,7 @@ COLLECTIONS = [
            "Every command on this page was run; the outputs are what the program printed."),
          D("wallet-handbook", "/docs/wallet-handbook/", "wallet/handbook.md", "Wallet handbook", "Wallet handbook",
            "QUBIQOIN Wallet Handbook",
-           "Back up and send QBQ. Read the chart, inspect whole quotes with Quick Swap, review time locks and returns in Windows and cancel earlier requests."),
-         D("echange-price", "/docs/wallets/echange-price/", "@repo:docs/spec/echange-price.md", "Test swap prices", "Reference prices for test swaps",
-           "QBQ and Bitcoin Reference Price",
-           "How the test wallet estimates a reference from verified swap records. Mainnet quotes show proposed terms without a settled trade price."),
+           "Back up and send QBQ. Compare fees, check payments and recover earlier deposits on Windows."),
      ]},
     {"id": "mining", "title": "Mining", "icon": "chip",
      "blurb": "KryptoHash, shares and the reward pool, payout timing and the measured economics.",

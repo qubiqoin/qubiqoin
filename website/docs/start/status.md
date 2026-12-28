@@ -2,17 +2,15 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-[QBQ 1.3.17]({{com}}/news/#release-1317) helps Windows users find previous BTC and QBQ returns. Unlock the original wallet and open **Exchanger → Locks and returns**. Windows checks local backups automatically. Choose **Find my returns** to search again. Keep a [separate return backup]({{doc:visual-backup}}).
+[QBQ 1.3.18]({{com}}/news/#release-1318) brings updated network maps and a simpler Windows and Chrome wallet. Use the public explorer to verify transactions and follow blocks.
 
-Windows keeps new Mainnet market deposits paused. The [public book]({{com}}/exchange/) and [Chrome]({{org}}/chrome/) display existing quotes. **Calculator** compares prices and **Find quotes** searches **Asks** and **Bids** by amount. These quotes cannot exchange assets. Cancelling a listing leaves the original lock in place. The [Windows handbook]({{doc:wallet-handbook}}) explains how to verify an earlier deposit and return.
+Earlier deposits remain accessible from **Deposit recovery** in Windows. The [backup guide]({{doc:visual-backup}}) explains how to recover missing records.
 
-The signed release covers Windows, Linux and Hive OS. Chrome installs separately. Android remains on 1.3.5. See the [relay checks]({{org}}/security/#release-1312), [local recovery]({{org}}/security/#release-1317) and [return safeguards]({{repo}}/blob/main/docs/security/market-locked-quotes.md).
+The signed release covers Windows, Linux and Hive OS. Chrome installs separately. Android remains on 1.3.5. Read the [recovery guide]({{org}}/security/#release-1318).
 
 [QBQ 1.3.4]({{com}}/news/#release-134) fixed a Windows startup problem in 1.3.3 and included the earlier [two ML-DSA security fixes]({{org}}/security/#release-131). If the wallet stays on the loading screen, [follow the manual update steps]({{doc:visual-updates}}). Check [Downloads]({{org}}/download/) and the [Chrome page]({{org}}/chrome/) for current versions.
 
 QBQ is the ticker on the QUBIQOIN Network. [QBQ Explorer]({{com}}/explorer/) shows recent blocks and the top miner addresses. Compare [25, 100 or 200 blocks]({{com}}/explorer/#/miners) and open an address to inspect its mining account.
-
-On the website, [Top traders]({{com}}/exchange/#top-traders) ranks active public keys by BTC locked in open bids or QBQ locked in open asks. A key may represent multiple offers and one person may use several keys. No completed trades contribute to these totals. The [reference price example]({{doc:visual-swap-price}}) uses private test networks only.
 
 Use [Talks]({{com}}/talks/) in a browser for replies, reactions and mentions. The current wallet opens the [News page]({{com}}/news/) in your browser. [Windows 1.2.10]({{repo}}/blob/main/docs/releases/1.2.10.md) included an older chat interface. [See how to use Talks]({{doc:visual-talks}}).
 
@@ -23,8 +21,6 @@ The [Windows wallet]({{org}}/wallet/) uses Full DNA by default and offers Light 
 The [Android wallet]({{org}}/download/#android) is a standalone QBQ-only app. It includes a wallet selector, a searchable address book and the option to pay from one address. Only the selected wallet syncs. The app signs on the phone. See the [Android 1.3.5 source]({{repo}}/tree/v1.3.5/integrations/android).
 
 Windows and Android support Q-Split batches of up to 1,000 recipients. Eligible change from your own pending QBQ payments can fund another send. Incoming transfers stay separate from the available balance until confirmation. See the [wallet handbook]({{doc:wallet-handbook}}) for the checks and limits.
-
-Earlier V1 requests and matches never locked funds. Either participant can cancel an active record in the original Windows or Chrome wallet. Swap settlement is restricted to QBQ devnet and Bitcoin regtest. The project has no independent audit.
 
 ## Recorded development checks
 

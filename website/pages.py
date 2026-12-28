@@ -22,7 +22,7 @@ Fields
   h1        only for documentation pages: the page's single H1
   stub      True for a guide that cannot be accurate before the first release. A stub says so,
             is marked noindex and is left out of sitemap.xml, the search index and llms.txt.
-  hidden    True for the 404 page: no sitemap entry, noindex.
+  hidden    True for the 404 page and retired links: no sitemap entry, noindex.
   doc       True for a page of the documentation portal; collection is its collection id.
 """
 import docsmap
@@ -41,9 +41,7 @@ STUB_NOTE = docsmap.STUB_NOTE
 
 
 def canonical_path(page):
-    # Historical wallet links still open /echange/ with the request fragment.
-    # Search engines and link unfurlers should identify the single public book.
-    return "/exchange/" if page["key"] == "legacy-market" else page["path"]
+    return page["path"]
 
 
 def P(site, key, path, src, title, desc, priority="0.5", freq="monthly", ld="WebPage", crumb=None, nav=None,
@@ -90,19 +88,19 @@ PAGES = [
       "Q-ID gives a QUBIQOIN address a readable name such as alex.q. Names are consensus records owned by a "
       "key: registered by commit and reveal, renewed, transferred or sold atomically. Look a name up.",
       "0.7", "weekly", "WebPage", "Q-ID", "q-id", ["qid.js"]),
-    P("com", "echange", "/exchange/", "com/echange.html",
-      "QBQ Exchanger | QBQ/BTC Quotes and Request Archive",
-      "Inspect read-only QBQ/BTC quotes, deposit details and lock times. Only the owner can reclaim each deposit. Mainnet trading is unavailable.",
-      "0.8", "weekly", "WebPage", "Exchanger", "echange", ["echange.js"]),
-    # Old wallets share links with the original spelling. Preserve their
-    # fragments and full functionality while indexing one public location.
-    P("com", "legacy-market", "/echange/", "com/echange.html",
-      "QBQ Exchanger | QBQ/BTC Quotes and Earlier Requests",
-      "Inspect read-only QBQ/BTC quotes or find an earlier request by ID. Only original participants can cancel an archived request.",
-      "0.1", "weekly", "WebPage", "Exchanger", "echange", ["echange.js"], hidden=True),
+    # Old links may include private fragments. Render a local notice without
+    # reading, forwarding or indexing those fragments.
+    P("com", "retired", "/exchange/", "com/retired.html",
+      "QBQ | Recover an Earlier Deposit",
+      "The trading screen has been retired. Use the original Windows wallet to check a previous time lock and its return.",
+      hidden=True, crumb="Deposit recovery"),
+    P("com", "retired-legacy", "/echange/", "com/retired.html",
+      "QBQ | Recovery for Older Wallets",
+      "This older wallet link is retired. Read the steps for recovering time-locked funds in the original Windows wallet.",
+      hidden=True, crumb="Deposit recovery"),
     P("com", "news", "/news/", "com/news.html",
       "QBQ News | Releases and Network Updates",
-      "Find saved returns in QBQ 1.3.17 for Windows. See how to recover eligible QBQ time locks in Vault when the return file is missing.",
+      "Read about QBQ 1.3.18, how to recover earlier deposits in Windows and changes to the wallet, network and block explorer.",
       "0.7", "weekly", "CollectionPage", "News", "news"),
     P("com", "talks", "/talks/", "com/talks.html",
       "QBQ Talks | Public Community Chat",
@@ -136,11 +134,11 @@ PAGES = [
       "1.0", "daily", "WebPage", "Home", None, ["home.js"]),
     P("org", "wallet", "/wallet/", "org/wallet.html",
       "QBQ Wallet | Windows and Android",
-      "Explore QBQ for Windows 1.3.17 and Android 1.3.5. Review QBQ payments, compare fees, use Q-Split and choose which address to pay from.",
+      "Explore QBQ for Windows 1.3.18 and Android 1.3.5. Review QBQ payments, compare fees, use Q-Split and choose which address to pay from.",
       "0.9", "weekly", "SoftwareApplication", "Wallet", "wallet"),
     P("org", "download", "/download/", "org/download.html",
       "Download QBQ | Windows, Android, Chrome and Linux",
-      "Download QBQ 1.3.17 for Windows, Linux and Hive OS. Verify the separate Chrome 1.3.17 ZIP and Android 1.3.5 APK before installing.",
+      "Download QBQ 1.3.18 for Windows, Linux and Hive OS. Verify the separate Chrome 1.3.18 ZIP and Android 1.3.5 APK before installing.",
       "0.9", "weekly", "SoftwareApplication", "Download", "download"),
     P("org", "start", "/start/", "org/start.html",
       "Get Started With QBQ | Wallet, Backup and Mining",
@@ -162,11 +160,11 @@ PAGES = [
       "0.8", "weekly", "WebPage", "Developer Center", "developers", ["developer.js"]),
     P("org", "chrome", "/chrome/", "org/chrome.html",
       "QBQ for Chrome | Create, Receive and Send QBQ",
-      "Verify the QBQ 1.3.17 Chrome ZIP, create or restore a wallet, sign QBQ payments locally and check locked QBQ/BTC quotes.",
+      "Verify the QBQ 1.3.18 Chrome ZIP, create or restore a wallet, sign QBQ payments locally and follow public addresses.",
       "0.7", "weekly", "WebPage", "Chrome wallet", "chrome"),
     P("org", "security", "/security/", "org/security.html",
-      "QBQ Security | Exchanger Cancellations and Private Reports",
-      "Find the QBQ 1.3.17 deposit advisory, recovery instructions for existing locks and a private channel for security reports.",
+      "QBQ Security | Deposit Recovery and Private Reports",
+      "Find the QBQ 1.3.18 deposit advisory, recovery instructions for existing locks and a private channel for security reports.",
       "0.6", "monthly", "WebPage", "Security", "security"),
     P("org", "privacy", "/privacy/", "org/privacy.html",
       "QBQ Privacy | Android Wallet, Websites and Public Ledger",
@@ -193,7 +191,6 @@ NAV_GROUPS = [
     {"id": "use", "title": "Use", "icon": "wallet", "home": ("org", "/wallet/"), "items": [
         ("Wallet", "org", "/wallet/", "wallet", "wallet", "Desktop wallet with a built-in miner"),
         ("Chrome wallet", "org", "/chrome/", "chrome", "globe", "Create, receive and send QBQ in your browser"),
-        ("Exchanger", "com", "/exchange/", "echange", "swap", "QBQ/BTC quotes and request archive"),
         ("Download", "org", "/download/", "download", "download", "Signed releases for Windows, Linux, Hive OS"),
         ("Start", "org", "/start/", "start", "flag", "Three steps: download, back up, mine"),
     ]},

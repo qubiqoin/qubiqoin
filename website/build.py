@@ -694,9 +694,7 @@ class Build:
             "page_styles": ('<link rel="stylesheet" href="/s/docs.css">' if page["doc"] or page["key"] == "docs"
                             else '<link rel="stylesheet" href="/s/talks-room.css">' if page["key"] == "talks"
                             else '<link rel="stylesheet" href="/s/explorer.css">' if page["key"] == "explorer"
-                            else ''.join(f'<link rel="stylesheet" href="/s/{name}.css">' for name in ("exchange-terminal","quote-chart","quote-ticket"))
-                            if page["key"] in ("echange", "legacy-market")
-                            else '<link rel="stylesheet" href="/s/home.css">' + ('<link rel="stylesheet" href="/s/market-window.css">' if page["site"] == "com" else "") if page["key"] == "home" else ""),
+                            else '<link rel="stylesheet" href="/s/home.css">' if page["key"] == "home" else ""),
             "header": self.header(site, page), "prelaunch_band": prelaunch_band, "content": content,
             "footer": self.footer(site), "launch_state": "launched" if self.launched else "prelaunch",
         }.items():
@@ -708,9 +706,7 @@ class Build:
     def copy_assets(self, site):
         dest = self.out / site
         shutil.copytree(DESIGN, dest / "assets")
-        # Keep obsolete trading modules out of both public sites.
-        shutil.copytree(ROOT / "shared", dest / "s", ignore=shutil.ignore_patterns(
-            "market-quote.js", "order-tools.js", "exchange-chart.js"))
+        shutil.copytree(ROOT / "shared", dest / "s")
         # Use the reviewed PNGs shown in GitHub. Keep operational evidence, old
         # releases and unreferenced captures out of the public website bundle.
         for name, path in gallery.captures(site).items():

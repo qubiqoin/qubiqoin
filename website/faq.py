@@ -11,26 +11,10 @@ GROUPS = [
             "prelaunch": "Not yet. The QUBIQOIN Network has not launched: no QBQ exists, and nothing can be mined, bought or sold. "
                          "Until a DNA answers, every live figure on these sites reads &ldquo;Network data unavailable&rdquo; instead of a number.",
             "launched": "Yes. Live figures are on the <a href=\"{{com}}/network/\">network page</a> and in the <a href=\"{{com}}/explorer/\">explorer</a>."}),
-        ("Can I trade QBQ for Bitcoin here?",
-         "No. Quick Swap on the web and Windows only finds whole quotes for inspection. The <a href=\"{{com}}/exchange/\">Exchanger</a> "
-         "shows QBQ/BTC quotes backed by existing time locks. Windows can reserve two opposite quotes with "
-         "identical totals. This closes the listings without a payment. Chrome and the web can only inspect the quotes."),
-        ("Why can an earlier price candle change?",
-         "Exchanger groups currently open offers by the time each was placed. When a quote closes or its checks "
-         "expire, it leaves the chart. The dollar view uses today’s conversion across all candles. These are proposed prices. "
-         "No completed trades contribute to the chart."),
-        ("Why does my wallet balance not appear as a quote?",
-         "A quote requires a specific unspent, time-locked output with six confirmations. A seller needs QBQ locked "
-         "for at least 49 days from listing. A buyer needs a Bitcoin lock that outlasts the quote. On Windows, use Review lock to see the fees and earliest return. "
-         "Confirm funding only after saving the return file. There is no cross-chain settlement. See the <a href=\"{{org}}/docs/wallet-handbook/\">wallet guide</a>."),
-        ("Why did a quote disappear?",
-         "It may have expired, been cancelled or been reserved with another quote. The public relay also hides "
-         "quotes when checks are stale or unavailable. It uses a local QBQ node and compares Bitcoin data from "
-         "Blockstream and mempool.space. A missing quote does not prove a payment or an unlock."),
-        ("Does closing a listing refund my money?",
-         "No. Closing a V2 quote leaves its original lock unchanged. Earlier V1 requests and matches never locked "
-         "funds. The original participants can still cancel those requests in Windows or Chrome before expiry. "
-         "Never send money to complete a match or obtain a refund."),
+        ("How do I recover a previous deposit?",
+         'Open <b>Contracts → Deposit recovery</b> in the original Windows wallet. Select <b>Find my returns</b> '
+         'and check the unlock time. Read the <a href="{{org}}/security/#release-1318">recovery guide</a> before taking action. '
+         'Never send funds to anyone offering to release a deposit.'),
         ("What does QBQ’s 1,000-year goal mean?",
          "The goal is for future generations to be able to verify a payment made today. "
          "Developers can use the public specification and test cases to check new implementations. "
@@ -75,9 +59,6 @@ GROUPS = [
          "Size and time. A single-signer input is about 37 kB, so at most 113 such inputs fit in a 4 MiB block. Signing one input takes "
          "about 2 seconds; verifying one takes about 2.3 to 4 milliseconds. These are measurements on two machines, "
          "described in <a href=\"{{org}}/docs/post-quantum-security/\">the security model</a>."),
-        ("Would the signatures protect bitcoin in an atomic swap?",
-         "No. Bitcoin uses its own rules and signatures. PQ-DUAL-v1 protects the QBQ side only. "
-         "Swap contracts are restricted to QBQ devnet and Bitcoin regtest."),
         ("Does mining depend on these signatures?",
          "No. Mining is proof of work with KryptoHash. There is no coinbase transaction and no miner signature; rewards are outputs "
          "created by consensus, and spending them later needs both signatures like any other spend."),

@@ -435,14 +435,14 @@ canvas leaves the viewport or the tab becomes hidden.
 
 ## Landing pages
 
-The [network homepage](../website/pages/com/home.html) opens with the QBQ medallion
+The [network homepage](../website/pages/com/home.html) opens with a dimensional QBQ mark on a graphite base
 and the line “Built for today. Aiming for 1,000 years.” The first two actions lead to the wallet
-and the whitepaper. Navigation links to Exchanger, Chrome, Q-ID, Explorer, News and
+and the whitepaper. Navigation links to Chrome, Q-ID, Explorer, News and
 Developer Center. The chain search sits beside live country counts.
 
 | Section | What it is | Data |
 |---|---|---|
-| Hero | QBQ medallion, search form and live DNA map | `website/medallion.py`, `/v1/netmap` |
+| Hero | Animated QBQ mark, search form and live DNA map | `website/medallion.py`, `/v1/netmap` |
 
 | Network strip | Seven figures: height, hashrate, difficulty (exact, from the API's decimal string), average block time, DNA observed, issued of 21,000,000, mempool | `/v1/info` (site.js), `/v1/netmap` `nodes_total` (home.js) |
 | Latest blocks and transactions | Two lists of six rows; waiting transactions first, then those of the latest blocks that carry any; every row links to the explorer | `/v1/blocks`, `/v1/mempool`, `/v1/block/{h}` |

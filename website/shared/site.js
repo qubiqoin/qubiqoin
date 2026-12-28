@@ -116,7 +116,7 @@ function paintCards(state, info, note) {
 
 function unavailableNote() {
   return whyUnavailable() === "no_answer"
-    ? { pill: "Unavailable", line: "", empty: "The DNA that serves this site did not answer. No figure is shown rather than an old or invented one." }
+    ? { pill: "Unavailable", line: "", empty: "The network observer did not respond. Live figures will return when it reconnects." }
     : { pill: "Pre-launch", line: "", empty: "The QUBIQOIN Network has not launched, so there is nothing to measure yet." };
 }
 

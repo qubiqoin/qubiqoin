@@ -646,7 +646,7 @@ $Step['verify'] = {
     try {
         $env:QUBIQOIN_WALLET_TEST_BIN_DIR = Join-Path $W 'payload'
         Run -Exe python -Arguments @('-B', 'apps\qubiqoin-wallet\tests\packaged_startup.py') -Dir $Src | Out-Null
-        Say '  packaged desktop startup and Exchanger module check passed'
+        Say '  packaged desktop startup and deposit recovery check passed'
     } finally {
         $env:QUBIQOIN_WALLET_TEST_BIN_DIR = $priorBin
     }

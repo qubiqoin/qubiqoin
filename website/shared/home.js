@@ -82,7 +82,7 @@ dnaCount(lastInfo());
 /* ------------------------------------------------------------------ latest blocks and transactions */
 function unavailable(what) {
   return html`<div class="state-box" role="status" data-state="unavailable"><h4 class="t-h3">Network data unavailable</h4><p>${whyUnavailable() === "no_answer"
-    ? "The DNA that serves this site did not answer, so no " + what + " is shown rather than an old or invented one."
+    ? "We could not check the latest " + what + ". Try again in a moment."
     : "Pre-launch: the network has not launched, so there is no " + what + " yet."}</p></div>`;
 }
 const count = (v) => (Array.isArray(v) ? v.length : Number.isSafeInteger(v) ? v : null);

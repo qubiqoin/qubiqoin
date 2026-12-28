@@ -22,6 +22,12 @@ def run():
         browser = pw.chromium.launch()
         try:
             page = browser.new_page(viewport={"width": 1500, "height": 1080}, accept_downloads=True)
+            # This isolated browser test uses no Bitcoin Core or miner process.
+            page.route("**/api/bitcoin/status", lambda route: route.fulfill(
+                json=dict(network="regtest", sats=0, pending=0)))
+            page.route("**/api/mining/devices", lambda route: route.fulfill(json=dict(
+                gpus=[], cpu_threads=os.cpu_count() or 1, suggested=dict(
+                    backend="cpu", why="CPU example. Device discovery is off for this demonstration."))))
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("console", lambda e: errors.append(e.text) if e.type == "error" else None)
@@ -122,7 +128,10 @@ def run():
             shot("send-review")
             page.locator("#modal").get_by_role("button",name="Discard",exact=True).click()
             expect(page.locator("#modal")).to_be_hidden()
+            # Stop the first page's payment event polling before switching sessions out of band.
+            page.goto("about:blank")
             w.call("/api/wallets/use", {"id":second["id"]})
+            page.goto(w.page_url)
             page.locator("#unlockPw").fill(PASSWORD_B)
             page.locator("#unlockBtn").click()
             expect(page.locator("#app")).to_be_visible(timeout=60000)

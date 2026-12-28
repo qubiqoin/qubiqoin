@@ -12,9 +12,9 @@ The extension can sign ordinary QBQ mainnet payments with a local key. It can al
 
 The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-For `qubiqoin-chrome-1.3.17.zip` only, the SHA-256 digest is `1ea5efb753986605b206405e98f58a93016a6ef1be97e1662c5c1374e7716b6e`.
+For `qubiqoin-chrome-1.3.18.zip` only, the SHA-256 digest is `8ecae0d3d4840579b871aab9328ade94e2da903e1a8fee0f907981fe0f750b50`.
 
-The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.17 source tag]({{repo}}/tree/v1.3.17/integrations/chrome) for version 1.3.17. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
+The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.18 source tag]({{repo}}/tree/v1.3.18/integrations/chrome) for version 1.3.18. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
 
 ## Create a local wallet
 
@@ -52,28 +52,6 @@ Use **Review an unconfirmed payment** only after independently checking what hap
 In a fresh profile, install the verified extension and choose **Restore**. Enter the 24 pairs in order and choose a new password. Compare the full receiving address against your offline record before sending funds.
 
 Chrome uses only the first receive address of account 0, without an additional passphrase. It reuses this address for change. **Use the desktop app for a desktop backup.** Other accounts, change paths and additional passphrases can control funds the extension cannot see. Removing the extension or deleting its Chrome profile can erase the encrypted copy.
-
-## Use Exchanger
-
-Open **Exchanger** in the popup or [expand it into a tab]({{org}}/chrome/#exchange). The [public book]({{com}}/exchange/) shows V2 locked quotes. Expand a bid to inspect a Bitcoin lock or an ask to inspect a QBQ lock. Compare the transaction ID, output index, confirmations, last check and two deadlines. Quote expiry closes a listing. The original lock threshold controls when a spend can become valid.
-
-Chrome refreshes the book every 15 seconds while visible. The relay checks its local QBQ node and compares Bitcoin data from Blockstream and mempool.space. If either chain cannot be checked, the book can become unavailable. Chrome does not verify the chains independently.
-
-For a larger chart, open the extension in a full tab or visit the [website Exchanger]({{com}}/exchange/). The candles group open offers by placement time. USD uses today’s conversion rate. Compare **Recent quotes** and **Expiring soon**. Choose **Calculator** to compare amounts or **Find quotes** to inspect a whole quote in **Asks** or **Bids**.
-
-**Mainnet quotes cannot exchange BTC and QBQ.** The interface no longer offers new reservations. An earlier reservation only closed the listings. Chrome cannot fund a lock, submit a return or import a `.qbqlock` backup, even in a paired tab.
-
-Windows 1.3.17 keeps new market deposits paused. Select and unlock the [original Windows wallet]({{doc:wallet-handbook}}) and open **Exchanger → Locks and returns**. Windows automatically looks for saved returns. If a record is missing, choose **Find my returns**.
-
-### Cancel a request from the earlier archive
-
-Earlier requests and matches never locked coins. The archive remains separate from V2 quotes.
-
-1. Choose **My requests** in the original Chrome wallet. Open your market ID if prompted. Use **Archive** to inspect earlier requests, **History** to see closed records or **Find a request** to paste an ID or link.
-2. Review the request ID, original amounts and expiry. Either participant can withdraw a request before it expires. Choose **Review cancellation**, enter your wallet password and choose **Sign and cancel**. The wallet checks the original signatures locally and requires a fresh archive.
-3. If the service does not reply, check the record again. **Retry identical cancellation** can resend the same signature while valid. Dismissing the local reminder leaves the public record unchanged.
-
-Cancellation and expiry move no funds. No refund transaction or separate payment is needed.
 
 ## Watch a public address
 

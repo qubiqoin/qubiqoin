@@ -9,7 +9,7 @@
         <p class="t-small muted">DNA is what QUBIQOIN Network calls a node. Windows runs a Full DNA by default and includes a CPU and GPU miner. The <a href="#android">Android wallet</a> uses light verification.</p>
         <div class="btn-row wl-cta">{{wallet_cta}}</div>
         <p class="wl-release">{{wallet_release}}</p>
-        <div class="btn-row"><a class="more" href="/docs/wallet-handbook/">Wallet handbook{{ic:arrow}}</a><a class="more" href="/docs/visual-guides/">Illustrated guides{{ic:arrow}}</a><a class="more" href="/chrome/">Chrome wallet{{ic:arrow}}</a><a class="more" href="{{com}}/exchange/">QBQ/BTC quotes{{ic:arrow}}</a></div>
+        <div class="btn-row"><a class="more" href="/docs/wallet-handbook/">Wallet handbook{{ic:arrow}}</a><a class="more" href="/docs/visual-guides/">Illustrated guides{{ic:arrow}}</a><a class="more" href="/chrome/">Chrome wallet{{ic:arrow}}</a></div>
         <ul class="wl-trust" aria-label="In short">
           <li>{{ic:shield}}Two signatures on every QBQ spend</li>
           <li>{{ic:check}}Files listed from a signed manifest</li>
@@ -80,10 +80,6 @@
         <figcaption class="t-caption"><b>Names.</b> Check which address a readable name points to before you pay.</figcaption>
       </figure>
       <figure class="shot">
-        <a href="/s/img/wallet-exchanger-activity.png"><img width="1422" height="847" src="/s/img/wallet-exchanger-activity.png" loading="lazy" decoding="async" alt="QBQ on Windows · Quote chart, order book and calculator"></a>
-        <figcaption class="t-caption"><b>Exchanger · Sample quotes.</b> Compare proposed prices and see which asset the owner locked. Mainnet trading is unavailable.</figcaption>
-      </figure>
-      <figure class="shot">
         <a href="/s/img/wallet-vault.png"><img width="1512" height="1010" src="/s/img/wallet-vault.png" loading="lazy" decoding="async" alt="QBQ on Windows · Vaults"></a>
         <figcaption class="t-caption"><b>Vaults.</b> Check signing requirements and time restrictions before locking funds.</figcaption>
       </figure>
@@ -113,7 +109,7 @@
     <div class="section-head">
       <p class="eyebrow">{{os:windows}}Windows</p>
       <h2 class="t-h2" id="install-windows">Install on Windows, step by step</h2>
-      <p><b>Updating a stalled 1.3.3 wallet?</b> Close the wallet and run the verified 1.3.17 installer over the existing installation. Leave your wallet data in place and open your existing wallet as usual. No recovery words are needed. <a href="{{com}}/news/#release-134">Read about the startup fix</a>.</p>
+      <p><b>Updating a stalled 1.3.3 wallet?</b> Close the wallet and run the verified 1.3.18 installer over the existing installation. Leave your wallet data in place and open your existing wallet as usual. No recovery words are needed. <a href="{{com}}/news/#release-134">Read about the startup fix</a>.</p>
       <p>The installer puts the wallet, its DNA (<code>qubiqoind</code>), the miner, the command-line wallet and the wallet daemon into one folder of your own user account. It needs no administrator rights.</p>
     </div>
     <ol class="wl-steps">
@@ -385,7 +381,7 @@ sha256sum -c SHA256SUMS
   </section>
   <section class="section" aria-labelledby="payments">
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}Windows 1.3.17 · Android 1.3.5</p>
+      <p class="eyebrow">{{ic:wallet}}Windows 1.3.18 · Android 1.3.5</p>
       <h2 class="t-h2" id="payments">Send again or pay several people at once</h2>
       <p>After a payment, the wallet can reuse eligible change once it checks the previous transaction with your node. Incoming transfers from other people still need confirmation. The incoming panel clears once payments confirm. Open History to check a receipt. On Windows, Receive shows whether the wallet is listening for node events or checking periodically.</p>
     </div>
@@ -429,16 +425,9 @@ sha256sum -c SHA256SUMS
   <section class="section" aria-labelledby="bitcoin">
     <div class="section-head">
       <p class="eyebrow">{{ic:wallet}}Windows wallet</p>
-      <h2 class="t-h2" id="bitcoin">Locked quotes and the Bitcoin wallet</h2>
-      <p><b>Mainnet trading is unavailable.</b> Only the owner can reclaim a deposit. Even if two quotes match, neither person can claim the other’s coins. Do not send or lock funds to buy or sell. Windows 1.3.17 keeps new deposits paused. In Locks and returns, use <b>Find my returns</b> to check this wallet’s local backups and look up QBQ locks in Full DNA.</p>
-      <p>In <b>Exchanger</b>, use <b>Calculator</b> to compare amounts or <b>Find quotes</b> to look for an exact match. <b>Asks</b> show QBQ locked by sellers. <b>Bids</b> show BTC locked by buyers. Select a row to check the deposit and its deadline. Candles group open quotes by placement time, and the USD view uses today’s conversion throughout.</p>
-      <p>On Windows, <b>List existing lock</b> lets the owner publish a quote against an eligible deposit. A QBQ lock needs at least 49 days left at listing. A Bitcoin lock must outlast the quote. Each deposit needs at least six confirmations. <a href="/security/#release-1312">How the relay checks deposits</a>.</p>
-      <p><b>Already locked funds in 1.3.15?</b> Open <b>Locks and returns</b> in the original wallet. Check the transaction ID and earliest return. A Bitcoin lock lasts the quote lifetime plus a day. A QBQ lock lasts 50 days. Cancellation, expiry and earlier reservations cannot release funds sooner.</p>
-      <p>Keep a separate encrypted recovery copy. At maturity, select and unlock the original wallet while connected. QBQ returns require a synced Full DNA. Reopen the wallet after an outage to resume return attempts. Fees and chain conditions can delay the return. <a href="/security/#release-1315">Recovery instructions</a>.</p>
-      <p>In the original Windows wallet, open <b>Exchanger</b>, expand <b>Request archive</b> and choose <b>Mine</b>. Search by ID and verify the terms. Either participant can sign a cancellation before expiry. A paired view is read-only. <a href="{{com}}/exchange/">Browse the public archive</a>.</p>
-      <p>Earlier requests never locked funds. Cancellation changes the record without moving coins. Never send money to complete an archived match or reservation.</p>
-      <p>For a separate Bitcoin deposit, choose <b>Bitcoin → Add Bitcoin</b> and check the wallet name, network and full address. <b>Never send funds to an example address or QR code.</b></p>
-      <p>The built-in account displays one fixed address offline. Reusing it links payments. <b>Refresh balance</b> checks once. <b>Enable live balance</b> checks about every 15 seconds while Bitcoin or Exchanger is visible. Both options share your IP and Bitcoin address with Blockstream.</p>
+      <h2 class="t-h2" id="bitcoin">Receive and send Bitcoin</h2>
+      <p>To receive Bitcoin, choose <b>Bitcoin → Add Bitcoin</b> and check the wallet name, network and full address. <b>Never send funds to an example address or QR code.</b></p>
+      <p>The built-in account displays one fixed address offline. Reusing it links payments. <b>Refresh balance</b> checks once. <b>Enable live balance</b> checks about every 15 seconds while Bitcoin is visible. Both options share your IP and Bitcoin address with Blockstream.</p>
       <p>Only confirmed BTC can fund a built-in payment. Choose <b>Send Bitcoin</b> to check the recipient, fee and total before signing. <a href="/docs/visual-guides/bitcoin/">See payment limits, recovery and the separate Bitcoin Core option</a>.</p>
     </div>
     <div class="wl-tour btc-tour">

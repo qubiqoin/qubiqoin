@@ -7,7 +7,7 @@ Start with a task. Each picture uses a worked example, and the controls on the c
 ## Install or move a wallet
 
 - [Update an installed wallet]({{doc:visual-updates}}) explains which files are checked, when the wallet restarts and which editions require a manual update.
-- [What a wallet backup restores]({{doc:visual-backup}}) separates access to coins from local labels, credentials and swap evidence.
+- [What a wallet backup restores]({{doc:visual-backup}}) separates access to coins from local labels, credentials and contract records.
 
 ## Follow a payment
 
@@ -31,19 +31,6 @@ Start with a task. Each picture uses a worked example, and the controls on the c
 - [Explore the supply curve]({{doc:visual-issuance}}) through the last nonzero subsidy.
 - [Track a mining credit]({{doc:visual-mining}}) from its first block through payout and maturity.
 
-## Inspect a Mainnet quote
+## Recover older deposits
 
-The [QBQ/BTC book]({{com}}/exchange/) displays existing locks checked by the relay. In Windows, the full [Chrome tab]({{doc:visual-chrome}}) and the website, compare amounts in **Calculator** or search **Asks** and **Bids** with **Find quotes**. The owner alone can spend each deposit at maturity. Opening a quote cannot settle a trade.
-
-Windows 1.3.17 automatically checks the selected, unlocked wallet’s local backups for BTC and QBQ returns. New market deposits remain blocked. [Keep a separate return backup]({{doc:visual-backup}}) and use the [Windows handbook]({{doc:wallet-handbook}}) to verify both transactions.
-
-## Try a two-chain contract with test coins
-
-Exchanger contract tests use QBQ Devnet and Bitcoin regtest. Keep both environments separate from any real funds. The deadlines below can lead to a loss if a participant misses a claim.
-
-1. [Connect Bitcoin Core]({{doc:visual-bitcoin}}).
-2. [Inspect and fund both deposits]({{doc:visual-swap-funding}}).
-3. [Follow the two claims]({{doc:visual-swap-claims}}).
-4. [Check a cancellation or refund]({{doc:visual-swap-refunds}}).
-5. [Recover a missing ticket]({{doc:visual-swap-recovery}}).
-6. [Calculate a reference price]({{doc:visual-swap-price}}) from verified settlements and funded quotes.
+If you previously locked QBQ or BTC, use **Deposit recovery** in the original Windows wallet. [Find a backup and check the return]({{doc:visual-backup}}).

@@ -658,7 +658,7 @@ def review(args):
         print(f"review set, pre-launch (the mock API is not running), {workers} tabs", flush=True)
         phase("review prelaunch", review_jobs(False))
         mock = mock_api.QuietServer(("127.0.0.1", API_PORT), mock_api.Handler)
-        mock.scenario, mock.market, mock.delay, mock.verbose = "running", None, 0, False
+        mock.scenario, mock.delay, mock.verbose = "running", 0, False
         threading.Thread(target=mock.serve_forever, daemon=True).start()
         print("review set, fixture chain", flush=True)
         phase("review running", review_jobs(True))
@@ -774,7 +774,7 @@ def main(argv=None):
                                                    js="document.getElementById('menu').open = true"))
 
         mock = mock_api.QuietServer(("127.0.0.1", API_PORT), mock_api.Handler)
-        mock.scenario, mock.market, mock.delay, mock.verbose = "running", None, 0, False
+        mock.scenario, mock.delay, mock.verbose = "running", 0, False
         threading.Thread(target=mock.serve_forever, daemon=True).start()
         fx = mock_api.api_for("running").fixture()
 

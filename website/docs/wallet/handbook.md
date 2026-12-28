@@ -126,95 +126,23 @@ In [QBQ Explorer]({{com}}/explorer/), search your payout address for mining cred
 
 In your Windows mainnet wallet, confirm your backup in **Security**. Choose **Bitcoin → Add Bitcoin**. Check the wallet name, network and full address before sharing the QR code. The built-in account displays one fixed address offline. Reuse can link your payments. Never send funds to an address in a screenshot.
 
-**Refresh balance** checks once. **Enable live balance** saves your choice for this wallet. While **Bitcoin** or **Exchanger** is visible, including the deposit window, the wallet checks about every 15 seconds. **Stop live balance** returns to manual checks. Both types of check share your IP and Bitcoin address with Blockstream. A pending amount can disappear. Verify the transaction and its confirmations separately.
+**Refresh balance** checks once. **Enable live balance** saves your choice for this wallet. While **Bitcoin** is visible, including the deposit window, the wallet checks about every 15 seconds. **Stop live balance** returns to manual checks. Both types of check share your IP and Bitcoin address with Blockstream. A pending amount can disappear. Verify the transaction and its confirmations separately.
 
 Choose **Bitcoin wallet** to review a payment. The built-in account uses up to eight confirmed inputs. Check the full recipient address, amount, fee, change and total before entering your password. The separate Bitcoin Core option requires its own backup. See [Bitcoin fees, privacy and recovery]({{doc:visual-bitcoin}}).
 
 **Recovering a Bitcoin address from Android 1.2.0?** The Bitcoin screen was removed in 1.2.1. The recovery phrase and funds are unchanged. Restore your original 24 QUBIQOIN tokens in a verified Windows mainnet wallet. Open **Bitcoin → Add Bitcoin** and compare the full address with the old receiving address. Stop if they differ. No transfer from the phone is needed. Never enter recovery words on a website.
 
-## Exchanger
+## Deposit recovery
 
-### Read a locked quote
+The original Windows wallet can recover a previous deposit without a public listing. A listing deadline never shortens an on-chain time lock. No one needs a separate payment to unlock a deposit.
 
-Open **Exchanger → Order book** in Windows or inspect the [public QBQ/BTC book]({{com}}/exchange/). Each V2 quote identifies one existing time-locked output. Select a quote to compare its transaction ID and output number, owner, amounts, confirmations, last check and deadlines. The unit price comes from the two proposed totals. A dollar conversion is an estimate.
+1. Select and unlock the original wallet. Open **Deposit recovery**. If a return is already tracked, verify the deposit ID and return ID. Keep an independent encrypted copy using **Save another copy**.
+2. If a return is missing, choose **Find my returns**. The wallet checks local encrypted backups for BTC and QBQ. With synchronized Full DNA, it also checks public QBQ output references against the keys in the selected wallet. The service retains each reference until 24 hours after its lock opens. The wallet never sends it the keys or the result of the comparison.
+3. If a matching QBQ contract appears, compare the output, amount and time. Choose **Open Vault** or **Restore to Vault**. Restoration saves the contract without signing a payment. Keep a separate copy of your descriptor.
+4. A tracked automatic return requires the wallet to be online, selected and unlocked. After maturity, check for a confirmed or pending return before using **Review return** in Vault for an untracked QBQ contract. Check the destination and fee before authorizing. Network time, confirmation delays and fee changes can affect completion.
+5. **Advanced · Import a backup** accepts a previously saved encrypted `.qbqlock`. A missing Bitcoin return may need the original encrypted file or the original recovery software. The QBQ Vault cannot spend BTC.
 
-**Mainnet quotes cannot exchange QBQ and BTC.** Windows 1.3.17 rejects new market deposits, including attempts from an older interface. The original owner alone can spend each existing deposit at maturity. A quote’s expiry only closes the listing. Never send a separate payment to complete a trade or unlock funds.
-
-For locks created in Windows 1.3.15, the dates follow these rules. For any earlier or manually listed output, check the terms of the original lock.
-
-| Existing lock | Asset and owner | Earliest return condition |
-| --- | --- | --- |
-| Ask | The seller’s QBQ | QBQ median time reaches 50 days from review |
-| Bid | The buyer’s BTC | Bitcoin median time passes the review time plus the chosen quote lifetime plus 24 hours |
-
-Each listed output must remain unspent and have at least six confirmations. The relay checks its local QBQ node and compares Bitcoin observations from Blockstream and mempool.space. Both Bitcoin sources must agree. A stale check, outage or chain reorganization can hide a quote. **Ready** indicates recent checks. It cannot guarantee a listing or finality.
-
-### Read the chart and compare offers
-
-The chart groups **currently open quotes** by the time each owner placed them. Choose **15m**, **1h**, **4h** or **1D**. Each candle shows the first, highest, lowest and last proposed price during that interval. The bars beneath it count the QBQ listed. No completed trades contribute to these candles. A candle can change or disappear as offers close or checks expire.
-
-- Switch between BTC and USD when a current conversion is available. The dollar chart applies today’s conversion to all visible quotes. It cannot show what BTC was worth when someone listed an offer.
-- Choose **Depth** to compare cumulative amounts on each side of the book. Choose **Expand** for more space.
-- **Recent quotes** sorts open offers by placement time. **Expiring soon** puts the nearest closing deadline first. Neither list contains earlier archived requests.
-- On the website, [Top traders]({{com}}/exchange/#top-traders) ranks up to five active public keys per side. Each total counts only BTC locked in open bids or QBQ locked in open asks. One person can use multiple keys. The ranking provides no evidence of a completed trade or a full wallet balance.
-- In **Order book**, search for a quote ID or select a row to inspect the time lock. A missing quote can mean the relay could not check it.
-
-### Compare amounts and find a quote
-
-In **Calculator**, select **Asks** to compare sellers’ terms or **Bids** to compare buyers’ terms. Enter the QBQ amount and the BTC total or its USD equivalent when available. **Use best ask** or **Use best bid** copies both totals from one quote. The price per QBQ is the ratio of the two amounts.
-
-In **Find quotes**, enter one amount or specify both exact totals. Choose **View matching quote** to inspect the output, deadlines and confirmations. An amount smaller than a whole quote cannot split its deposit. These controls replace **Trade** and **Quick Swap** on Mainnet. Neither asks for a password or moves funds. The interface no longer offers new reservations. A reservation from an earlier wallet only closed two listings.
-
-### Manage an existing deposit
-
-1. Unlock the original Windows wallet and open **Exchanger → Locks and returns**. Windows checks local backups automatically. If the return is missing, choose **Find my returns**. Open **Details** and compare the deposit and return IDs with your records. A quote ID identifies a separate relay entry. If the deposit status is unclear, check the original transaction on its chain. The wallet continues to check uncertain Bitcoin deposits without sending them again.
-2. Choose **Save another copy** to keep an encrypted `.qbqlock` file offline. The automatic backup and the wallet may be on the same disk. For QBQ, save the descriptor and owner key path too.
-3. To allow a previously approved automatic listing, keep the correct wallet selected, open, unlocked and connected. The wallet needs six confirmations and fresh relay checks within the first 24 hours from review. A seller must have at least 49 days remaining at admission. Missing that window leaves the original lock in place.
-4. Use **Stop auto-list** to stop a pending listing or **Your quotes → Cancel quote** to close an active listing. Neither action changes when the owner can spend the deposit.
-
-An eligible output you already control can still be listed separately. It requires the original lock details and six confirmations. A height-based Vault or an ordinary Bitcoin receiving address cannot qualify. Keep the original spending software and backup. Listing an existing output does not create a return file.
-
-### Get your deposit back
-
-A failed listing, cancellation, expiry or reservation leaves the same return schedule. Keep the correct wallet selected and unlocked when the lock matures. If it was offline or you switched wallets, reopen it and reconnect. QBQ requires synchronized Full DNA. Bitcoin uses Blockstream. The wallet tries to submit the signed return once chain time permits. **A submitted return still needs confirmation.** Check its ID on the appropriate chain.
-
-If your deposit appears, skip the import step. To use a separate backup on another computer, restore and sync the original wallet. Under **Locks and returns**, expand **Advanced · Import a backup**, choose **Restore return file**, select the matching `.qbqlock` and choose **Restore return**. Verify both IDs. This restores tracking without creating a deposit or publishing a quote. The [backup guide]({{doc:visual-backup}}) covers local files and the owner key path.
-
-If there is no tracked automatic return for a QBQ deposit, sync **Full DNA** and choose **Find my returns**. Windows fetches a common list of previously listed QBQ outputs, matches your receive keys locally and verifies the outputs against Full DNA. The relay can see your IP address. It receives no wallet ID, address, key or individual output request.
-
-Compare the exact output, amount and unlock time. Use **Open Vault** if the contract is saved, or **Restore to Vault → Restore contract** for a verified match. This restores the spending conditions without signing a transaction or scheduling a payment. Wait for sync. After maturity, check for pending or confirmed returns, then use **Vault → Saved contracts → Review return** to inspect the destination and fee. This fallback applies only to QBQ.
-
-Fees, outages and reorganizations can delay or prevent a return. Never pay an unlocking fee to another person. The [Bitcoin guide]({{doc:visual-bitcoin}}) explains the built-in account's fees. The [privacy guide]({{doc:visual-privacy}}) explains which queries are public.
-
-Chrome and the website can inspect V2 quotes. Managing a wallet-created return requires Windows. See the [technical notes]({{repo}}/blob/main/docs/security/market-locked-quotes.md) for the verification and recovery rules.
-
-### Withdraw an earlier request
-
-The V1 archive still rejects new requests, matches and check-ins. **Earlier requests never locked either asset.** An earlier match recorded interest only.
-
-1. Open the original Windows wallet. Open **Exchanger**, expand **Request archive** below the chart and choose **Mine**. Use **All** to inspect another record, or paste a request ID or public link.
-2. Check the amounts, request ID and expiry. **Check signatures** verifies the signed terms. A signature cannot prove a deposit.
-3. For an open or matched record, choose **Cancel request**, review the details and select **Sign cancellation**. Only an original participant can do this before expiry. Use the desktop app for this step if you have a paired read-only view.
-4. If a reply is lost, refresh and check the status. **Retry cancellation** resends the same signed cancellation while valid. Closed records may remain public. Expiry and cancellation move no coins. Never send money to complete a match or claim a refund.
-
-![Windows Exchanger with sample quotes in the chart, order book and calculator](/s/img/wallet-exchanger-activity.png)
-
-The screenshot uses sample quotes. The live book stays empty until eligible offers pass the relay checks.
-
-For requests from an independent Chrome wallet, use the [Chrome archive guide]({{doc:visual-chrome}}). Review the [security notes]({{org}}/security/#release-1311) for the limits of the archive.
-
-### Recover a test swap
-
-The following instructions apply only to test coins on QBQ devnet and Bitcoin regtest. Check the [test ticket timeline]({{repo}}/blob/main/docs/swap-v2.md) before evaluating an offer.
-
-- Review the exact offer, counterparty keys, amounts on both chains, secret hash and deadlines. A listing alone cannot prove that either chain has a funded contract.
-- Verify the funding outputs against the reconstructed contracts and check that both remain unspent and sufficiently confirmed. A secret revealed on Bitcoin is public.
-- The buyer’s QBQ claim is locked for 49 days after listing. Cancelling a listing cannot shorten that delay. The seller’s refund path opens one day later, 50 full days from listing.
-- Check Refunds for unresolved contracts. Bitcoin’s refund path opens after one day. Refunds require a valid spend, a fee and confirmation. Follow both networks and monitor for reorganisations.
-
-The seller can receive BTC on day one and still race the buyer's QBQ claim on day 50. A Bitcoin claim that never confirms can also reveal the secret, leaving the buyer able to claim QBQ and recover BTC. Read the [timing experiment]({{repo}}/blob/main/docs/swap-v2.md) and [hash time locks]({{doc:c-htlc}}).
-
-Keep a separate backup for the Bitcoin Core regtest wallet. The [reference price]({{doc:echange-price}}) needs evidence of completed swaps. Always check the actual amount quoted by the selected offer.
+A missing result does not prove a deposit is lost. Check the original device and the correct wallet. Never enter recovery words on a website.
 
 ## Talks and News
 
@@ -222,7 +150,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QBQ 1.3.17 announcement]({{com}}/news/#release-1317) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+[Release notes]({{com}}/news/#release-1318) describe the changes to the wallet and the network map.
 
 ## Console and preferences
 
@@ -237,7 +165,6 @@ Use Tab for suggestions and the Up and Down arrows for command history. Enter `c
 | Which wallet and balance am I viewing? | `getwalletinfo`, `getaddress`, `getbalance` |
 | What are the last ten transactions? | `listtransactions 10` |
 | Which names are registered? | `listnames`, `resolve alex.q` |
-| Which Exchanger features are available? | `getmarketinfo`, `getbtcinfo` |
 
 Settings lets you change appearance and interface sounds. The wallet offers sounds on opening, navigation, button clicks, payment success and locking or closing. Browser audio may require a first click. The extension has a sound button at the top. Chrome can stop playback when closing its popup. Always use the visible transaction status to confirm a payment.
 

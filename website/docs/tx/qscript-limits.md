@@ -42,7 +42,7 @@ Every branch contains a threshold with at least one signer. A spend without a pa
 
 The six standard templates cover the common needs: [single owner]({{doc:c-single}}), [multisig]({{doc:c-multisig}}), [timelocked savings]({{doc:c-timelock}}), [inheritance]({{doc:c-inheritance}}), [escrow]({{doc:c-escrow}}) and [hash time-locked contracts]({{doc:c-htlc}}). Any other combination of branches within the limits is also valid and has a `raw` descriptor.
 
-Atomic sales of Q-ID names use these parts. The [Windows wallet]({{doc:wallet-handbook}}) can submit signed returns for existing single-owner timestamp locks. Windows 1.3.17 blocks new market deposits. The [public QBQ/BTC book]({{com}}/exchange/) checks confirmed time locks. A V2 reservation changes two relay records without altering either output or granting a new spending right. Earlier V1 requests created no on-chain lock. Bitcoin swap contracts are restricted to private test networks.
+Atomic sales of Q-ID names use these parts. A time lock only controls when a specified spending condition can be met. It cannot guarantee payment on another chain.
 
 ## Could a later version add more
 

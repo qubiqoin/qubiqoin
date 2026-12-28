@@ -2,9 +2,9 @@
 
 {{visual:bitcoin}}
 
-The Windows desktop wallet has two ways to hold BTC. **Built-in** is the default on mainnet. **Bitcoin Core** connects to a separate local wallet and is required for test swaps. Check the account heading every time you switch. Switching does not transfer any coins. Mainnet swaps are disabled.
+The Windows desktop wallet has two ways to hold BTC. **Built-in** is the default on Mainnet. **Bitcoin Core** connects to a separate local wallet. Check the account heading every time you switch. Switching does not transfer coins.
 
-Windows 1.3.17 blocks new Mainnet market deposits. Use **Bitcoin** for ordinary BTC payments. Never use **Send Bitcoin** to pay a quote or release a lock. The quote gives you no right to another person’s coins.
+Use **Bitcoin** for ordinary payments. No separate payment is needed to recover a deposit.
 
 ## Receive without a node
 
@@ -15,27 +15,19 @@ Windows 1.3.17 blocks new Mainnet market deposits. Use **Bitcoin** for ordinary 
 
 The built-in account has a single address per wallet. Repeated use and change can link your payments. Restoring the original QUBIQOIN words in the desktop wallet restores this address. The key derivation is specific to QUBIQOIN. A generic Bitcoin wallet will normally derive different keys. The built-in account has no access to BTC held in a previous Bitcoin Core wallet.
 
-## Understand the dollar estimate
-
-The wallet can show a USD estimate when a recent conversion rate is available. Your BTC balance comes from a separate address check. Always review the amount and fee in BTC.
-
 ## Check a deposit
 
 Balance checks share your public Bitcoin address and IP with Blockstream. The built-in account starts in manual mode. Choose **Enable live balance** on **Bitcoin** or in the deposit window.
 
 - **Refresh balance** on the Bitcoin page or in the deposit window requests an update once.
-- **Enable live balance** saves your choice for this wallet. It checks about every 15 seconds while **Bitcoin** or **Exchanger** is visible, including when the QR code is open.
+- **Enable live balance** saves your choice for this wallet. It checks about every 15 seconds while **Bitcoin** is visible, including when the QR code is open.
 - **Stop live balance** returns to manual checks. You can still refresh when needed.
 
-Check the time beside the balance. If a request fails, **Last known balance** shows the previous result and automatic retries slow down. **Balance unavailable** means the wallet has no result to display. The available amount excludes inputs reserved for a pending lock. Track the locked output separately in **Exchanger → Locks and returns**. Check the transaction ID, amount and confirmations for the specific deposit. Pending BTC can disappear and cannot fund a built-in payment.
+Check the time beside the balance. If a request fails, **Last known balance** shows the previous result and automatic retries slow down. **Balance unavailable** means the wallet has no result to display. The available amount excludes inputs reserved for a pending lock. Track the locked output separately in **Deposit recovery**. Check the transaction ID, amount and confirmations for the specific deposit. Pending BTC can disappear and cannot fund a built-in payment.
 
-## Check an earlier Bitcoin lock
+## Previous deposits
 
-Open **Exchanger → Locks and returns** in the original unlocked Windows wallet. Windows automatically checks its local backup directory. If your record is missing, choose **Find my returns**. Open **Details** and compare the deposit ID with the Bitcoin transaction. The return is a separate transaction to the original wallet. The wallet checks for an earlier funding transaction without rebroadcasting it if a provider lost the receipt. Do not send a second payment.
-
-A 24-hour bid created in Windows 1.3.15 set the earliest return threshold at 48 hours from review. Cancelling cannot shorten that deadline. Bitcoin’s median time must pass the threshold. The signed return includes a fee of 0.00000226 BTC under the 1.3.15 policy. A fixed fee can delay confirmation. [Bitcoin lock times]({{repo}}/blob/main/docs/security/market-locked-quotes.md).
-
-Use **Save another copy** to keep the encrypted `.qbqlock` file offline. Keep your [original wallet backup]({{doc:visual-backup}}) separately. To resume automatic return checks, select the original wallet, unlock it and reconnect. See the [Exchanger guide]({{doc:wallet-handbook}}) for recovery steps. The fee selector below applies to ordinary Bitcoin payments.
+Use **Deposit recovery** in the original wallet to check encrypted returns. Read the [recovery guide]({{doc:visual-backup}}) before moving to another computer.
 
 ## Review and sign
 
@@ -62,7 +54,7 @@ On **Bitcoin**, choose **Use Bitcoin Core** to work with an existing Core accoun
 | QBQ devnet | Bitcoin regtest on port 18443 | `QBQ_BITCOIN_REGTEST_COOKIE` |
 | QBQ mainnet | Bitcoin mainnet on port 8332 | `QBQ_BITCOIN_MAIN_COOKIE` |
 
-1. Start Bitcoin Core on the matching network. Wait for synchronization. For swaps, enable transaction indexing with `-txindex=1` and let the index catch up. The swap tests used Bitcoin Core 32.1.
+1. Start Bitcoin Core on the matching network. Wait for synchronization.
 2. Load a Core wallet named `qubiqoin`. For a different name, set `QBQ_BITCOIN_WALLET` before opening QUBIQOIN. Use only letters, digits, hyphens and underscores.
 3. Standard cookie paths are detected automatically. For a custom directory, set the matching variable to the **file path** of Core's `.cookie` file. Never copy its contents into a message, a wallet field or a website. Keep the RPC service on loopback.
 4. Start QUBIQOIN from the same environment. Unlock a wallet, open **Bitcoin** and choose **Refresh balance**. Check the displayed network and read the pending amount separately.
@@ -92,5 +84,3 @@ For a payment of **0.00100000 BTC** with an illustrative fee of **0.00000300 BTC
 ## If the connection fails
 
 Check that Core is running, the wallet is loaded, the network matches and the cookie path is readable. Restart QUBIQOIN if you changed its environment. The desktop connects to `127.0.0.1` and does not accept a custom remote RPC address.
-
-To fund a test swap on QBQ devnet and Bitcoin regtest, use [the contract funding screen]({{doc:visual-swap-funding}}). **Prepare BTC PSBT** there first verifies the seller's locked QBQ deposit. An ordinary **Send Bitcoin** payment skips that contract check.

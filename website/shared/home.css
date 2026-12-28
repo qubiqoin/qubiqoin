@@ -55,7 +55,12 @@ main .hero .launch-rail a {
   font-size: 14px;
   background: transparent;
 }
+main .hero .launch-rail a:first-child { color: var(--text-primary); }
 main .hero .launch-rail a:hover { transform: none; }
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .hero .launch-rail a .ic { transition: transform .18s ease; }
+  .hero .launch-rail a:is(:hover, :focus-visible) .ic { transform: translateY(-2px); }
+}
 main .hero .launch-rail a:is(:hover, :focus-visible) { color: var(--accent-text); background: var(--accent-soft); }
 .hero .launch-rail a + a::before { content: ""; position: absolute; left: 0; width: 1px; height: 24px; background: var(--line); }
 .hero .launch-rail a .ic { width: 19px; height: 19px; }
@@ -89,6 +94,17 @@ main .section:not(.tight) { padding-block: clamp(40px, 4.6vw, 74px); }
 @media (max-width: 970px) {
   main .hero .launch-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .hero .launch-rail a:nth-child(3n+1)::before { display: none; }
+  main .hero .launch-rail { row-gap: 9px; }
+  main .hero .launch-rail a:nth-child(2)::after {
+    content: "";
+    position: absolute;
+    width: calc(300% - 18px);
+    height: 1px;
+    bottom: -5px;
+    left: calc(-100% + 9px);
+    background: var(--line);
+    pointer-events: none;
+  }
 }
 @media (max-width: 759px) {
   main .hero.band { padding-top: 26px; }

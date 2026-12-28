@@ -8,53 +8,19 @@
   <div class="notice warn" role="note">{{ic:warn}}<div><b>Internally reviewed, not independently audited.</b> No outside party has audited any part of QUBIQOIN. Internal review reports are published in the repository as they are written, and are labelled as internal.</div></div>
 
   <article class="prose">
-    <h2 id="release-1317">Recover a previous deposit in QBQ 1.3.17</h2>
-    <ol>
-      <li>Unlock the original Windows wallet. Open <b>Exchanger → Locks and returns</b>. A tracked BTC or QBQ return needs no file selection. Keep the wallet selected, connected and unlocked at maturity for automatic submission. QBQ requires synchronized Full DNA.</li>
-      <li>Select <b>Find my returns</b> to check local backups and look for additional QBQ contracts. The public service provides output references and unlock times until one day after the lock opens. The original wallet checks its receive keys locally against verified outputs. A missing result does not establish that funds were spent.</li>
-      <li>For a matching QBQ lock without a saved return, select <b>Restore to Vault</b> and confirm the output. This saves the contract and an encrypted local copy. After sync, use <b>Open Vault</b>. Keep a separate backup of your descriptor.</li>
-      <li>Once the network time lock opens, choose <b>Review return</b> in Vault, verify the amount, fee and destination, and authorize the return. Check for confirmation. A cancelled listing cannot unlock a deposit early.</li>
-    </ol>
-    <p>The Vault fallback is for QBQ only. A missing local BTC return may require its original encrypted backup or the original recovery method. Never send a separate payment or disclose recovery words to get a refund. <a href="{{repo}}/blob/v1.3.17/docs/public-market.md">Recovery guide</a></p>
-
-    <h2 id="release-1316">New Exchanger deposits paused in 1.3.16</h2>
-    <p><strong>Do not pay for a quote.</strong> The deposit can only return to the original owner. Confirmations prove that a deposit was recorded. They cannot turn it into an exchange. Windows blocks new market deposits, including attempts from an earlier interface. Update all Windows installations you use. Ordinary transfers remain available.</p>
-    <ol>
-      <li>In the original wallet open <b>Exchanger → Locks and returns</b>. Check the deposit ID, return ID and earliest return. The listing can expire long before the funds unlock.</li>
-      <li>Use <b>Save another copy</b> to back up the encrypted return file off the device. Keep the recovery words and any contract descriptor safe. A manually listed deposit requires its original recovery method.</li>
-      <li>At maturity, select and unlock the original wallet. Keep it connected with synchronized Full DNA for QBQ. Check the return transaction on its chain. Fees, network time and outages can delay confirmation.</li>
-    </ol>
-    <p>Never send an additional payment to obtain a refund. <a href="{{repo}}/blob/v1.3.16/docs/public-market.md">Read the recovery guide</a>.</p>
-    <h2 id="release-1315">Earlier deposits in 1.3.15</h2>
-    <p>This version allowed a single password approval for a real owner lock. The old dialog did not complete a purchase. Cancelling a quote does not shorten a lock.</p>
-    <p>Before sending, 1.3.15 wrote an encrypted return in <code>quote-backups</code> and read it back. The recovery copy cannot send a new deposit. A file alone does not prove the payment went through. Check the deposit ID on its chain. Use <b>Save another copy</b> in <b>Locks and returns</b> to store a backup off this computer. Keep your recovery words separately.</p>
-    <p>Bitcoin locks last the quote lifetime plus one day. QBQ locks require Full DNA and last 50 days. The original wallet must be selected, connected and unlocked to attempt listing and return. A network outage or fee change can delay either step. <a href="{{repo}}/blob/main/docs/security/settlement-review-1.3.15.md">Read the settlement review</a>.</p>
-    <h2 id="release-1314">Earlier Exchanger locks in 1.3.14</h2>
-    <p>In Windows 1.3.14, <b>Review lock</b> built a real transaction from the selected wallet. The contract pays only its owner after a fixed time. There is no Mainnet cross-chain settlement. If you want to exchange coins immediately, do not fund a lock.</p>
-    <ul>
-      <li>A Bitcoin bid uses confirmed funds in the built-in account. Its lock lasts the selected quote lifetime plus 24 hours. Blockstream sees balance and transaction queries.</li>
-      <li>A QBQ ask needs Full DNA. The lock lasts 50 days, allowing a day for six confirmations while keeping 49 days at admission. Back up the descriptor and owner key path.</li>
-      <li>Check the full debit, return address, return amount and fees. Sign both transactions locally and save the encrypted <code>.qbqlock</code> return file separately before approving the deposit. A listing may fail even if the deposit succeeds.</li>
-    </ul>
-    <p>At maturity, select and unlock the original wallet. If you were offline it resumes checking. The network clock, provider availability and fees can delay acceptance. Check <b>Locks and returns</b> for the transaction IDs and confirmation status. If the local copy is lost, restore the wallet first, then choose <b>Restore return file</b>. Never send another payment to unlock funds. <a href="/docs/wallet-handbook/">Windows handbook</a>.</p>
-    <h2 id="release-1313">Reading the Exchanger chart and Quick Swap</h2>
-    <p>The chart groups currently open offers by placement time. Each candle shows proposed prices. It can change when an offer expires, closes or loses its latest check. The USD view applies today’s conversion to every candle. Neither the chart nor the order book proves that a trade took place.</p>
-    <p>Earlier versions labelled the quote search <b>Quick Swap</b>. In 1.3.16 use <b>Find quotes</b> to inspect a whole quote or <b>Calculator</b> to compare prices.</p>
-
-    <h2 id="release-1312">What a locked quote proves in QBQ 1.3.12</h2>
-    <p>A V2 quote identifies an existing time-locked output. The relay checks the owner’s signature, exact amount and lock, unspent status and at least six confirmations. A sell quote requires QBQ locked for at least 49 days from listing. A buy quote requires BTC locked beyond the quote’s expiry. The relay rejects reuse of the same output on that chain.</p>
-    <p>The public relay uses a local QBQ node. For Bitcoin it compares data from Blockstream and mempool.space, including transaction details, block inclusion and spend status. Both sources must agree. They can share errors or lose connectivity. The hosted checks do not replace validation by your own Bitcoin node. A reorganization can change a previous observation. Stale or unavailable checks can hide quotes.</p>
-    <p><b>A reservation closes two quotes without transferring either asset.</b> Windows signs instructions for existing eligible locks only. Publishing permits another owner with matching opposite terms to reserve the whole lot. The relay checks both outputs again before closing both records. Signing creates no payment, right to claim the other output or guarantee of delivery. The relay can omit or delay records.</p>
-    <p>Closing, cancelling or letting a quote expire leaves the underlying lock in place. Keep the original keys and contract details. Once the lock permits spending, the owner still needs a valid transaction. Exchanger cannot fund a new lock, deposit, withdraw or refund coins. At release, 1.3.12 supported neither Mainnet settlement nor Quick Swap. Never pay someone separately to complete a reservation or release funds.</p>
-    <p>Chrome and the <a href="{{com}}/exchange/">public book</a> can inspect V2 quotes only. The earlier cancellation archive works separately. Read the <a href="/docs/wallet-handbook/">Windows guide</a> and <a href="/privacy/#wallets">what the relay receives</a>.</p>
-
-    <h2 id="release-1311">Exchanger cancellations in QBQ 1.3.11</h2>
-    <p>The <a href="{{com}}/exchange/">public QBQ/BTC archive</a> accepts only signed cancellations from original participants before expiry. The relay rejects new V1 requests, matches and presence updates, including those sent by older clients. Windows and Chrome restrict V1 signing to cancellation.</p>
-    <p><b>Earlier requests never locked coins.</b> A signed request establishes who approved its terms. It cannot prove a deposit, prevent a separate spend or trigger settlement. Cancellation and expiry move no funds. Never send money to complete or unlock a request.</p>
-    <p>The relay can omit records or go offline. Check the ID and original terms in your wallet before signing. If a response is lost, refresh the archive before retrying. Ordinary QBQ and Bitcoin transfers remain separate.</p>
-
-    <h2 id="release-1310">Earlier checks in QBQ 1.3.10</h2>
-    <p>Version 1.3.10 checked available balances and maker activity. Those local checks could not enforce a lock on either chain. Version 1.3.11 closes publication and matching. Read the <a href="{{repo}}/blob/v1.3.10/docs/security/market-review-1.3.10.md">earlier internal market review and its limits</a>.</p>
+    <section id="release-1317" aria-labelledby="release-1318">
+      <h2 id="release-1318">Recover an earlier deposit in QBQ 1.3.18</h2>
+      <p><strong>The Exchanger has been retired.</strong> Any previous QBQ or Bitcoin deposit remains on its original chain under the same time lock. Only the owner can spend it after that lock opens. A request alone never moved funds. Never send money to someone offering to release a deposit.</p>
+      <ol>
+        <li><a href="/download/">Verify and install the Windows wallet</a>. Keep your existing wallet data. Select and unlock the original wallet, then open <b>Contracts → Deposit recovery</b>. Check the deposit ID, return ID and earliest return time.</li>
+        <li>If the return is missing, select <b>Find my returns</b>. The wallet checks local encrypted copies for both currencies. With a synchronized Full DNA it also checks eligible QBQ outputs against your own keys. Missing results do not prove a deposit was spent.</li>
+        <li>For a saved return, select <b>Save another copy</b> and keep the encrypted file off this device. Keep the original wallet selected, connected and unlocked at maturity for automatic submission. QBQ needs a synchronized Full DNA. Reopen the wallet after an outage to resume checks.</li>
+        <li>For an eligible QBQ lock without a saved return, choose <b>Restore to Vault</b> and confirm the output. Back up the contract descriptor separately. After the lock opens, choose <b>Review return</b> in Vault. Check the amount, fee and destination before signing.</li>
+        <li>Check the return transaction on the relevant chain. Fees, network time and outages can delay confirmation. The original lock cannot be shortened.</li>
+      </ol>
+      <p><b>Missing Bitcoin return?</b> Vault recovery covers QBQ only. Expand <b>Advanced · Import a backup</b> and select <b>Restore return file</b> with your original encrypted <code>.qbqlock</code> copy. For a deposit made outside the wallet, use the original recovery method. Never share a wallet file, recovery words or password.</p>
+      <p><a href="/docs/wallet-handbook/">Windows wallet handbook</a> · <a href="#report">Report a security problem privately</a></p>
+    </section>
 
     <h2 id="release-131">Security update for QBQ 1.3.1</h2>
     <p>QBQ 1.3.1 updates <code>fips204</code>, the ML-DSA library, from 0.4.6 to 0.5.2. The new version addresses two RustSec advisories.</p>
@@ -77,7 +43,7 @@
     <h2 id="limits">Known limits</h2>
     <ul>
       <li>The two signature algorithms are NIST standards. Neither is proven secure, and the implementations used are not validated cryptographic modules.</li>
-      <li>In a BTC/QBQ atomic swap, which the protocol allows but no released program carries out, bitcoin would be protected by Bitcoin's own rules, not by QUBIQOIN's signatures.</li>
+      <li>Bitcoin payments follow Bitcoin’s own signature rules.</li>
       <li>Two findings about the reward rules, first reported by the upstream project, were measured for QUBIQOIN by simulation. Rewards are proportional when miners follow the reference software. With the upstream {{spec:share_window_upstream}}-block window a miner running modified software could earn about {{spec:measured_timing_upstream_pct}} percent more than its share, and a large miner could empty the pool in one block. The share inclusion window is now {{spec:share_window}} blocks: the best strategy found earns about {{spec:measured_timing_pct}} percent more (a lower bound from simulation, not measured on a live network), and emptying the pool is out of reach. See <a href="/docs/mining/reward-economics/">measured reward economics</a>.</li>
       <li>Software updates need testing against the existing consensus rules. A signed package can still contain defects.</li>
       <li>Nothing protects a wallet whose recovery phrase or device is in someone else's hands.</li>

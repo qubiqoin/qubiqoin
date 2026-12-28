@@ -20,8 +20,8 @@
    Motion: pulses run only on an event, only while the tab is visible, and not at all with
    reduced motion or effects off (data-fx="low"), where the lines light up for a moment instead.
    The rest of the module is pure (no DOM at import) so the tests can check the mapping. */
-import { listOf, html, raw, fmtInt, utc } from "./api.js";
-import { MAP, project, landDots } from "./worldmap.js";
+import { listOf, html, fmtInt, utc } from "./api.js";
+import { MAP, project, landDots, mapBadges } from "./worldmap.js";
 
 const low = (v) => (typeof v === "string" ? v.toLowerCase() : "");
 const clampLat = (lat) => Math.max(MAP.latBottom, Math.min(MAP.latTop, lat));
@@ -129,6 +129,7 @@ export function frame(m, compact) {
 }
 
 export const radius = (n) => Math.min(9, 2.6 + Math.sqrt(n) * 1.5);
+const displayRadius = (n, scale) => Math.max(radius(n), 3.4 / scale);
 export function countryFlag(cc) {
   return typeof cc === "string" && /^[A-Z]{2}$/.test(cc)
     ? String.fromCodePoint(...Array.from(cc, c => 0x1f1e6 + c.charCodeAt(0) - 65)) : "";
@@ -145,65 +146,63 @@ export function labelSize(v, compact, px) {
   return +Math.min(v.w / 24, Math.max(v.w / 90, fs)).toFixed(2);
 }
 
-/* Where each label goes: to the right, left, above or below its mark, wherever it overlaps no
-   other label and no mark; the largest counts first. A label that fits nowhere is left out of the
-   picture (the list under the map has every count). Returns Map(country -> {x, y}) in map units. */
-export function placeLabels(places, hub, fs, view) {
-  const boxes = [], out = new Map();
-  const hit = (b) => boxes.some((o) => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y);
-  const inside = (b) => !view || (b.x >= view.x + 2 && b.x + b.w <= view.x + view.w - 2 && b.y >= view.y + 2 && b.y + b.h <= view.y + view.h - 2);
-  places.forEach((p) => { const r = radius(p.n) + 1; boxes.push({ x: p.x - r, y: p.y - r, w: 2 * r, h: 2 * r }); });
-  if (hub) {
-    const r = 9, w = 4.2 * fs * 0.6 + 2;
-    boxes.push({ x: hub.x - r, y: hub.y - r, w: 2 * r, h: 2 * r });
-    const tries = [{ x: hub.x - w / 2, y: hub.y + r + 1 }, { x: hub.x - w / 2, y: hub.y - r - 1 - fs }, { x: hub.x + r + 1, y: hub.y - fs / 2 }, { x: hub.x - r - 1 - w, y: hub.y - fs / 2 }];
-    const hb = tries.map((t) => ({ ...t, w, h: fs })).find((b) => !hit(b) && inside(b));
-    if (hb) { boxes.push(hb); out.set("@hub", { x: hb.x + 1, y: hb.y + fs * 0.82 }); }
+/* Both renderers reserve all markers before placing labels. Box dimensions
+   are measured in CSS pixels to keep flags sharp from phones to full screens. */
+export function placeLabels(places, hub, fs, view, px, compact = false) {
+  const v = view || { x: 0, y: 0, w: MAP.width, h: MAP.height };
+  const scale = px ? px / v.w : 12 / fs;
+  const point = (p, r) => ({ x: (p.x - v.x) * scale, y: (p.y - v.y) * scale, radius: r * scale });
+  const points = places.map(p => ({ ...point(p, displayRadius(p.n, scale) + 1), nodes: p.n, country: p.country }));
+  if (hub) points.push(point(hub, 11));
+  const labels = new Map();
+  for (const b of mapBadges(points, v.w * scale, v.h * scale, compact)) {
+    const x = b.x / scale + v.x, y = b.y / scale + v.y;
+    labels.set(b.point.country, {
+      x: x + 1, y: y + fs * .82, left: x, top: y, w: b.w / scale, h: b.h / scale,
+      endX: b.endX / scale + v.x, endY: b.endY / scale + v.y, unit: 1 / scale, small: b.small,
+    });
   }
-  for (const p of places) {
-    const w = labelWidth(p, fs), h = fs, r = radius(p.n) + 2;
-    const tries = [
-      { x: p.x + r, y: p.y - h / 2 }, { x: p.x - r - w, y: p.y - h / 2 },
-      { x: p.x - w / 2, y: p.y - r - h }, { x: p.x - w / 2, y: p.y + r },
-    ];
-    for (const t of tries) {
-      const b = { x: t.x, y: t.y, w, h };
-      if (!hit(b) && inside(b)) { boxes.push(b); out.set(p.country, { x: b.x + 1, y: b.y + h * 0.82 }); break; }
-    }
-  }
-  return out;
+  return labels;
 }
 
-/* The picture, as markup (html`` escapes the codes, which passed /^[A-Z]{2}$/ anyway). */
+/* One round-ended path for land keeps the SVG small even on wide displays.
+   All coordinates here come from the built-in world geometry. */
+function landPath(v, scale) {
+  const step = scale < .75 ? 3 : scale < 1.2 ? 2 : 1.5;
+  const d = landDots(step).filter(([x,y]) => x >= v.x - 2 && x <= v.x + v.w + 2 && y >= v.y - 2 && y <= v.y + v.h + 2)
+    .map(([x,y]) => "M" + x.toFixed(1) + " " + y.toFixed(1) + "h.01").join("");
+  return html`<path class="pm-land-dots" d="${d}" stroke-width="${Math.max(1.1 / scale, step * .98).toFixed(2)}"/>`;
+}
+
+/* The picture, as markup (html escapes the codes, which passed /^[A-Z]{2}$/ anyway). */
 export function mapSvg(m, { compact = false, names = (c) => c, px = 0 } = {}) {
   const v = frame(m, compact);
-  const fs = labelSize(v, compact, px);
-  const land = landDots().filter(([x, y]) => x >= v.x - 2 && x <= v.x + v.w + 2 && y >= v.y - 2 && y <= v.y + v.h + 2)
-    .map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.5"/>`).join("");
-  const f = (n) => n.toFixed(1);
-  const labels = m.state === "ok" ? placeLabels(m.places, m.hub, fs, v) : new Map();
+  const width = Math.max(200, px || (compact ? 560 : 1150));
+  const fs = labelSize(v, compact, width);
+  const land = landPath(v, width / v.w);
+  const f = n => n.toFixed(2);
+  const labels = m.state === "ok" ? placeLabels(m.places, m.hub, fs, v, width, compact) : new Map();
   const maxN = Math.max(1, ...m.places.map((p) => p.n));
   const links = m.links.map((l) => {
-    const w = 0.7 + Math.log2(1 + l.n) * 0.45, o = 0.35 + 0.5 * Math.log2(1 + l.n) / Math.log2(1 + maxN);
+    const w = 0.7 + Math.log2(1 + l.n) * 0.16, o = 0.45 + 0.4 * Math.log2(1 + l.n) / Math.log2(1 + maxN);
     return html`<path class="pm-glow" d="${l.d}" stroke-width="${(w * 4).toFixed(2)}"/><path class="pm-link" data-country="${l.country}" d="${l.d}" stroke-width="${w.toFixed(2)}" opacity="${o.toFixed(2)}"/>`;
   });
-  const top = new Set(m.places.slice(0, 3).map((p) => p.country));
-  const marks = m.places.map((p) => {
-    const r = radius(p.n), at = labels.get(p.country), t = top.has(p.country) ? " pm-top" : "";
-    const label = at
-      ? html`<text class="pm-n${t}" x="${f(at.x)}" y="${f(at.y)}" font-size="${fs}">${fmtInt(p.n)}</text><text class="pm-cc${t}" x="${f(at.x + countWidth(p.n, fs) + fs * 0.35)}" y="${f(at.y)}" font-size="${fs}">${p.country}</text><text class="pm-cc pm-flag${t}" x="${f(at.x + countWidth(p.n, fs) + fs * 2)}" y="${f(at.y)}" font-size="${fs}">${countryFlag(p.country)}</text>`
-      : html`<text class="pm-n pm-off" x="${f(p.x)}" y="${f(p.y)}" font-size="${fs}">${fmtInt(p.n)}</text>`;
-    return html`<g class="map-node on${p.atHub ? " at-hub" : ""}" data-country="${p.country}"><circle class="map-halo" cx="${f(p.x)}" cy="${f(p.y)}" r="${f(r + 3.5)}"/><circle class="pm-dot" cx="${f(p.x)}" cy="${f(p.y)}" r="${f(r)}"/>${label}<title>${fmtInt(p.n)} DNA counted in ${p.country}. ${names(p.country)}: the mark is at the centre of the country, not at any DNA.</title></g>`;
+  const marks = m.places.map(p => {
+    const r = displayRadius(p.n, width / v.w), at = labels.get(p.country);
+    let label = html`<text class="pm-n pm-off" x="${f(p.x)}" y="${f(p.y)}">${fmtInt(p.n)}</text>`;
+    if (at) {
+      const u = at.unit, mid = at.top + at.h / 2, textSize = (at.small ? 10 : 11) * u;
+      label = html`<path class="pm-leader" d="M${f(p.x)} ${f(p.y)}L${f(at.endX)} ${f(at.endY)}"/><rect class="pm-badge" x="${f(at.left)}" y="${f(at.top)}" width="${f(at.w)}" height="${f(at.h)}" rx="${f(7*u)}"/><text class="pm-n" x="${f(at.left + at.w - 7*u)}" y="${f(mid + 4*u)}" text-anchor="end" font-size="${f(textSize + u)}">${fmtInt(p.n)}</text><text class="pm-cc" x="${f(at.left + (at.small ? 24 : 29)*u)}" y="${f(mid + 3.5*u)}" font-size="${f(textSize)}">${p.country}</text><text class="pm-flag" x="${f(at.left + 6*u)}" y="${f(mid + 5*u)}" font-size="${f((at.small ? 12 : 14)*u)}">${countryFlag(p.country)}</text>`;
+    }
+    return html`<g class="map-node on${p.atHub ? " at-hub" : ""}" data-country="${p.country}">${label}<circle class="map-halo" cx="${f(p.x)}" cy="${f(p.y)}" r="${f(r + 3.5)}"/><circle class="pm-dot" cx="${f(p.x)}" cy="${f(p.y)}" r="${f(r)}"/><title>${fmtInt(p.n)} DNA counted in ${p.country}. ${names(p.country)}: the mark is at the centre of the country, not at any DNA.</title></g>`;
   });
   const h = m.hub;
-  const hubAt = labels.get("@hub");
-  const hub = h && m.state !== "unavailable" ? html`<g class="map-hub" data-country="${h.country}"><circle class="pm-ripple" cx="${f(h.x)}" cy="${f(h.y)}" r="7"/><circle class="pm-hub-ring" cx="${f(h.x)}" cy="${f(h.y)}" r="9"/><circle class="pm-hub-core" cx="${f(h.x)}" cy="${f(h.y)}" r="4.2"/>${hubAt
-    ? html`<text class="pm-hub-label" x="${f(hubAt.x)}" y="${f(hubAt.y)}" font-size="${fs}">Seed</text>` : ""}<title>The seed DNA that serves this page, in ${names(h.country)} (${h.country}). Every line ends here: the seed observes each of these DNA through its own connections.</title></g>` : "";
+  const hub = h && m.state !== "unavailable" ? html`<g class="map-hub" data-country="${h.country}"><circle class="pm-ripple" cx="${f(h.x)}" cy="${f(h.y)}" r="7"/><circle class="pm-hub-ring" cx="${f(h.x)}" cy="${f(h.y)}" r="10"/><circle class="pm-hub-core" cx="${f(h.x)}" cy="${f(h.y)}" r="2.8"/><title>The seed DNA that serves this page, in ${names(h.country)} (${h.country}). Every line ends here: the seed observes each of these DNA through its own connections.</title></g>` : "";
   const count = m.places.length;
   const label = m.state === "unavailable" ? "World map. No DNA is drawn: there is no data."
     : `World map with DNA counts in ${count} ${count === 1 ? "country" : "countries"} at the centre of each country${h && m.links.length ? ", each joined by a line to the seed DNA in " + names(h.country) : ""}. The list under the map has every count.`;
   return html`<svg class="map-svg pm-svg${compact ? " is-compact" : ""}" viewBox="${f(v.x)} ${f(v.y)} ${f(v.w)} ${f(v.h)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${label}" data-fs="${fs}">
-    <g class="map-land">${raw(land)}</g><g class="pm-links">${links}</g><g class="pm-pulses"></g>${hub}<g class="pm-marks">${marks}</g></svg>`;
+    <g class="map-land">${land}</g><g class="pm-links">${links}</g><g class="pm-pulses"></g><g class="pm-marks">${marks}</g>${hub}</svg>`;
 }
 
 /* ------------------------------------------------------------------ the live part (DOM) */
@@ -227,24 +226,68 @@ export function mountPulseMap(root, { compact = false, seed = null, unavailableT
   const $ = (sel) => (root.matches && root.matches(sel) ? root : root.querySelector(sel));
   const stage = $("[data-pm-stage]"), headEl = $("[data-pm-head]"), chipsEl = $("[data-pm-chips]");
   const tickEl = $("[data-pm-tick]"), creditEl = $("[data-pm-credit]"), capEl = $("[data-pm-cap]");
+  const directory = $("[data-pm-directory]"), search = $("[data-pm-search]"), missing = $("[data-pm-missing]");
   const names = regionNames();
   const hubPoint = seedPoint(seed);
   const still = () => document.documentElement.getAttribute("data-fx") === "low" || !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   let model = null, svg = null, pulses = [], raf = 0, lastTip = null, lastEvent = null, lastSig = "", drawnAt = 0;
   // the labels are sized for the width the picture was drawn at: a much wider or narrower screen draws it again
-  let resizeTimer = 0;
-  window.addEventListener("resize", () => {
+  let resizeTimer = 0, lastRows = "", pinned = "";
+  const resize = () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       const w = stage.clientWidth;
-      if (model && drawnAt && Math.abs(w - drawnAt) / drawnAt > 0.15) { lastSig = ""; update(model); }
-    }, 250);
-  });
+      if (model && w && Math.abs(w - drawnAt) > 12) { lastSig = ""; update(model); }
+    }, 120);
+  };
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(resize).observe(stage);
+  else window.addEventListener("resize", resize);
 
   if (capEl && hubPoint) {
-    capEl.textContent = "Lines join each country to the seed DNA in " + names(hubPoint.country) +
-      ", which observes these DNA through its own connections. Pulses are real events at the seed, relayed to its peers: a new block (large), new waiting transactions (small).";
+    capEl.textContent = "Lines connect country totals to the seed in " + names(hubPoint.country) +
+      ". Pulses show new blocks and pending transactions.";
   }
+
+  function highlight(code = pinned) {
+    if (!svg) return;
+    svg.classList.toggle("pm-spotlight", !!code);
+    for (const el of svg.querySelectorAll("[data-country]")) {
+      el.classList.toggle("pm-selected", el.dataset.country === code);
+    }
+    for (const el of chipsEl?.querySelectorAll("button") || []) {
+      el.classList.toggle("pm-selected", el.dataset.country === code);
+      el.setAttribute("aria-pressed", String(el.dataset.country === pinned));
+    }
+  }
+
+  function pin(code) {
+    pinned = code === pinned ? "" : code;
+    highlight();
+  }
+  function filterCountries() {
+    if (!search || !chipsEl) return;
+    const q = search.value.toLowerCase().trim();
+    let count = 0;
+    for (const li of chipsEl.children) {
+      li.hidden = !li.dataset.key.includes(q);
+      if (!li.hidden) count++;
+      if (li.hidden && li.querySelector("button")?.dataset.country === pinned) pinned = "";
+    }
+    missing.hidden = count > 0;
+    highlight();
+  }
+  search?.addEventListener("input", filterCountries);
+  stage.addEventListener("click", e => {
+    const country = e.target.closest(".map-node")?.dataset.country;
+    if (country && chipsEl?.querySelector(`button[data-country="${country}"]`)) pin(country);
+    else pin("");
+  });
+  stage.addEventListener("pointerover", e => {
+    const country = e.target.closest(".map-node")?.dataset.country;
+    highlight(country);
+  });
+  stage.addEventListener("pointerleave", () => highlight());
+  root.addEventListener("keydown", e => { if (e.key === "Escape") pin(""); });
 
   function paintTick() {
     if (!tickEl) return;
@@ -259,20 +302,41 @@ export function mountPulseMap(root, { compact = false, seed = null, unavailableT
 
   function update(m, why) {
     model = m;
+    if (directory) directory.hidden = !m.countries;
+    if (pinned && !m.places.some(p => p.country === pinned)) pinned = "";
     // the picture is drawn again only when what it shows changed, so a pulse in flight is not cut off
-    const sig = JSON.stringify([m.state, m.places.map((p) => [p.country, p.n]), m.hub ? m.hub.country : null]);
+    const sig = JSON.stringify([m.state, m.places.map(p => [p.country, p.n, p.x, p.y]), m.hub]);
     if (sig !== lastSig || !svg || !svg.isConnected) {
       lastSig = sig;
       drawnAt = stage.clientWidth;
       stage.innerHTML = String(mapSvg(m, { compact, names, px: drawnAt }));
       svg = stage.querySelector("svg");
+      highlight();
       pulses = [];
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
     }
     const hl = headline(m);
     if (headEl) {
       headEl.textContent = "";
-      if (hl) {
+      headEl.classList.toggle("pm-stats", !!hl && m.state === "ok");
+      if (hl && m.state === "ok") {
+        const summary = document.createElement("span");
+        summary.className = "sr-only"; summary.textContent = hl.big + hl.rest;
+        const stats = [
+          ["Online", (m.partial ? "≥ " : "") + fmtInt(m.online)],
+          ["Observed", fmtInt(m.total)],
+          ["Countries", fmtInt(m.countries)],
+        ];
+        for (const [name,value] of stats) {
+          const stat = document.createElement("span");
+          stat.setAttribute("aria-hidden", "true");
+          const number = document.createElement("b");
+          number.className = "pm-big tnum"; number.textContent = value;
+          stat.append(name, number);
+          headEl.append(stat);
+        }
+        headEl.append(summary);
+      } else if (hl) {
         const b = document.createElement("b");
         b.className = "pm-big tnum";
         b.textContent = hl.big;
@@ -288,10 +352,13 @@ export function mountPulseMap(root, { compact = false, seed = null, unavailableT
       }
       root.setAttribute("data-pm-state", m.state);
     }
-    if (chipsEl) {
+    const rowsKey = JSON.stringify([sig, m.unplaced]);
+    if (chipsEl && rowsKey !== lastRows) {
+      lastRows = rowsKey;
+      const active = chipsEl.contains(document.activeElement) ? document.activeElement.dataset.country : null;
       chipsEl.textContent = "";
       const rows = [...m.places.map((p) => ({ ...p, on: true })), ...(m.unplaced || []).map((p) => ({ ...p, on: false }))];
-      const limit = compact ? 8 : rows.length;
+      const limit = compact ? 6 : rows.length;
       rows.slice(0, limit).forEach((p) => {
         const li = document.createElement("li");
         if (!p.on) li.className = "off";
@@ -301,7 +368,22 @@ export function mountPulseMap(root, { compact = false, seed = null, unavailableT
         li.title = fmtInt(p.n) + " DNA counted in " + names(p.country) + (p.on ? "" : "; no centre is known, so it is not drawn");
         const flag = document.createElement("span"); flag.className = "pm-flag";
         flag.textContent = countryFlag(p.country); flag.setAttribute("aria-hidden", "true");
-        li.append(flag, n, name, cc);
+        li.dataset.key = (name.textContent + " " + p.country).toLowerCase();
+        const entry = document.createElement(p.on ? "button" : "span");
+        if (p.on) {
+          entry.type = "button";
+          entry.dataset.country = p.country;
+          entry.setAttribute("aria-label", "Locate " + name.textContent + ", " + fmtInt(p.n) + " nodes");
+          const show = () => highlight(p.country), restore = () => highlight();
+          entry.addEventListener("pointerenter", show);
+          entry.addEventListener("focus", show);
+          entry.addEventListener("pointerleave", restore);
+          entry.addEventListener("blur", restore);
+          entry.addEventListener("click", () => pin(p.country));
+        }
+        entry.className = "pm-country";
+        entry.append(flag, name, cc, n);
+        li.append(entry);
         chipsEl.append(li);
       });
       if (rows.length > limit) {
@@ -311,6 +393,9 @@ export function mountPulseMap(root, { compact = false, seed = null, unavailableT
         chipsEl.append(li);
       }
       chipsEl.hidden = rows.length === 0;
+      filterCountries();
+      highlight();
+      if (active) chipsEl.querySelector(`button[data-country="${active}"]`)?.focus({ preventScroll: true });
     }
     if (creditEl) {
       creditEl.textContent = m.attribution ? "Country data: " + m.attribution + "." : "";

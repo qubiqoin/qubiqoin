@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { countryCounts, seedPoint, arc, pointOn, mapModel, headline, frame, placeLabels, mapSvg, radius, labelWidth, labelSize } from "../shared/pulsemap.js";
-import { MAP, project } from "../shared/worldmap.js";
+import { MAP, project, landDots, mapBadges } from "../shared/worldmap.js";
 
 const SEED = { country: "DE", lat: 51, lon: 9 };
 const COUNTRIES = [["FR", 46, 2, 18], ["CH", 47, 8, 3], ["RU", 62, 105, 3], ["BY", 54, 28, 1], ["FI", 62, 26, 1], ["GB", 55, -3, 1],
@@ -173,4 +173,48 @@ test("the picture: one mark per placed country, its count first, the title says 
   assert.ok(svg.includes("in Germany (DE)"));
   assert.ok(!/style=/.test(svg), "no style attribute: the pages run under style-src 'self'");
   assert.ok(!/<script|on[a-z]+=/i.test(svg));
+});
+
+test("full and compact maps can share a page without sharing the wrong dot density", () => {
+  const coarse = landDots(3), fine = landDots(1.5);
+  assert.ok(fine.length > coarse.length * 3);
+  assert.equal(landDots(3), coarse);
+  assert.equal(landDots(1.5), fine);
+});
+
+test("country badges fit narrow and wide maps and never cover another badge or a marker", () => {
+  const m = mapModel(netmap(), SEED);
+  for (const width of [248, 320, 480, 760, 1190, 1620]) {
+    const scale = width / MAP.width, height = MAP.height * scale;
+    const points = m.places.map(p => ({
+      x: p.x * scale, y: p.y * scale, radius: Math.max(3.4, radius(p.n) * scale), nodes: p.n, country: p.country,
+    }));
+    points.push({ x: m.hub.x * scale, y: m.hub.y * scale, radius: 11 * scale });
+    const labels = mapBadges(points, width, height, width < 700);
+    assert.ok(labels.length >= 2);
+    assert.equal(labels[0].point.country, "FR");
+    for (const a of labels) {
+      assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= width && a.y + a.h <= height);
+      for (const b of labels) if (a !== b) {
+        assert.ok(a.x >= b.x + b.w || a.y >= b.y + b.h || b.x >= a.x + a.w || b.y >= a.y + a.h);
+      }
+      for (const p of points) {
+        assert.ok(a.x >= p.x + p.radius || a.y >= p.y + p.radius || a.x + a.w <= p.x - p.radius || a.y + a.h <= p.y - p.radius);
+      }
+    }
+  }
+});
+
+test("the visual map omits individual node data and keeps unlabelled country counts accessible", () => {
+  const data = netmap();
+  data.nodes[0].id = "not-a-country";
+  data.nodes[0].lat = 78;
+  data.nodes[0].lon = -33;
+  const m = mapModel(data, SEED);
+  const svg = String(mapSvg(m, { compact: true, px: 310 }));
+  assert.equal((svg.match(/class="map-node on/g) || []).length, m.places.length);
+  assert.ok(svg.includes('class="pm-badge"') && svg.includes('class="pm-flag"'));
+  assert.ok(svg.includes('class="pm-n pm-off"'));
+  assert.ok(!svg.includes("not-a-country"));
+  assert.ok(!/<script|on[a-z]+=|style=|href=/i.test(svg));
 });

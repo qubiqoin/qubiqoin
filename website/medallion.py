@@ -1,127 +1,107 @@
-"""The QBQ landing illustration, rendered as inline vectors from the brand mark."""
+"""A freestanding QBQ mark on a machined graphite plinth.
 
+Use the two public brand outlines for every cross-section of the extrusion.
+The static projection is also the complete reduced-motion illustration.
+"""
 import math
-import random
 
 
 def draw(paths):
     ring, tail = paths
-    # Coordinates are in the plane of the face. Repeated ridges on the offset
-    # cylinder give the coin an edge at every display scale.
-    edge = []
-    for i in range(99):
-        a = math.pi * i / 98
-        x, y = 172 * math.cos(a), 172 * math.sin(a)
-        edge.append(f'M{x:.1f} {y:.1f}v21')
-    rng = random.Random(217)
-    dust = ''.join(f'<circle cx="{rng.randrange(-27,680)}" cy="{rng.randrange(6,474)}" '
-                   f'r="{rng.uniform(.45,1.65):.1f}" opacity="{rng.uniform(.12,.68):.2f}"/>'
-                   for _ in range(126))
-    waves = ''.join(f'<path d="M-66 {367+i*3}C135 {400-i*6} 480 {163+i*14} 767 {50+i*3}"/>'
-                    for i in range(21))
+
+    def wall(name, count):
+        return ''.join(
+            f'<use href="#qb-{name}" transform="translate({-i * .25:.2f} {i * .16:.2f})"'
+            f' fill="url(#qb-{name}-edge)"/>'
+            for i in range(count, 0, -1))
+
+    # The instrument's index marks lie on the same ellipse as the light guide.
+    ticks = []
+    for i in range(108):
+        a = i * math.tau / 108
+        r = 191 if i % 9 else 184
+        ticks.append(f'M{r*math.cos(a):.1f} {r*.239*math.sin(a):.1f} '
+                     f'L{199*math.cos(a):.1f} {199*.239*math.sin(a):.1f}')
     return f"""<div class="qcoin-art">
 <svg class="qc-scene" aria-hidden="true" viewBox="0 0 650 480" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <radialGradient id="qc-aura">
-      <stop stop-color="#ff0528" stop-opacity=".55"/>
-      <stop offset=".59" stop-color="#f30930" stop-opacity=".16"/>
-      <stop offset="1" stop-color="#fa0726" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="qc-rim" x2=".92" y2=".3">
-      <stop stop-color="#771122"/><stop offset=".13" stop-color="#ff1e3b"/>
-      <stop offset=".26" stop-color="#ffdad9"/><stop offset=".43" stop-color="#db0825"/>
-      <stop offset=".68" stop-color="#560415"/><stop offset=".92" stop-color="#fe2742"/>
-      <stop offset="1" stop-color="#ffbcbc"/>
-    </linearGradient>
-    <linearGradient id="qc-face" x2=".78" y2="1">
-      <stop stop-color="#ff4560"/><stop offset=".07" stop-color="#630a19"/>
-      <stop offset=".31" stop-color="#280e14"/><stop offset=".64" stop-color="#0a080c"/>
-      <stop offset=".9" stop-color="#29060e"/><stop offset="1" stop-color="#ca0920"/>
-    </linearGradient>
-    <linearGradient id="qc-mark" x2=".55" y2="1">
-      <stop stop-color="#ffc8c4"/><stop offset=".24" stop-color="#ff5b66"/>
-      <stop offset=".68" stop-color="#ff0629"/><stop offset="1" stop-color="#bd001e"/>
-    </linearGradient>
-    <linearGradient id="qc-ripple" x1="0" x2="1" gradientUnits="objectBoundingBox">
-      <stop stop-color="#ff2447" stop-opacity="0"/>
-      <stop offset=".32" stop-color="#ff2447" stop-opacity=".84"/>
-      <stop offset=".86" stop-color="#ff2447"/>
-      <stop offset="1" stop-color="#ff2447" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="qc-light">
-      <stop stop-color="#ff3555" stop-opacity="0"/><stop offset=".5" stop-color="#ffe3e0"/>
-      <stop offset=".68" stop-color="#ff163b"/><stop offset="1" stop-color="#ff163b" stop-opacity="0"/>
-    </linearGradient>
-    <clipPath id="qc-disc"><circle r="165"/></clipPath>
-    <linearGradient id="qc-polish" x2="1" y2="0">
-      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".42" stop-color="#fff" stop-opacity=".11"/>
-      <stop offset=".5" stop-color="#fff" stop-opacity=".34"/><stop offset=".56" stop-color="#fff" stop-opacity=".075"/>
-      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="qc-flare"><stop stop-color="white"/><stop offset=".18" stop-color="#ff6d73"/>
-      <stop offset="1" stop-color="#ff0c2b" stop-opacity="0"/></radialGradient>
-    <path id="qc-ring" d="{ring}"/>
-    <path id="qc-tail" d="{tail}"/>
-  </defs>
-  <ellipse cx="336" cy="244" rx="371" ry="289" fill="url(#qc-aura)"/>
-  <g class="qc-stars" fill="#ff5a6b">{dust}</g>
-  <g class="qc-filaments" stroke="url(#qc-ripple)" stroke-width=".75" fill="none" opacity=".14">{waves}</g>
-  <g transform="translate(336 229) rotate(-26)">
-    <g class="qc-plane" stroke="#ff364b" fill="none">
-      <ellipse rx="326" ry="101" opacity=".74"/>
-      <ellipse class="qc-ticks" rx="283" ry="234" opacity=".27" stroke-dasharray="1 6"/>
-      <ellipse rx="296" ry="204" opacity=".24"/>
-      <ellipse rx="345" ry="131" opacity=".32"/>
-    </g>
-    <defs>
-      <radialGradient id="qc-depth" cx=".41" cy=".35" r=".67">
-        <stop stop-color="#ff1642" stop-opacity=".01"/>
-        <stop offset=".71" stop-color="#ff1233" stop-opacity=".09"/>
-        <stop offset=".94" stop-color="#fd072d" stop-opacity=".27"/>
-        <stop offset="1" stop-color="#fc6c78" stop-opacity=".54"/>
-      </radialGradient>
-    </defs>
-    <g class="qc-shell">
-      <circle r="210" fill="url(#qc-depth)" stroke="#ff4159" stroke-opacity=".58"/>
-      <circle r="216" fill="none" stroke="#ff4159" stroke-opacity=".64" stroke-dasharray="1 8" stroke-width="3"/>
-      <g class="qc-mesh" fill="none" stroke="#ff4056">
-        <path stroke-opacity=".24" stroke-width=".67"/>
-        <path stroke-opacity=".58" stroke-width=".85"/>
-      </g>
-      <g class="qc-pins" fill="url(#qc-flare)"></g>
-    </g>
-    <g class="qc-behind"></g>
-    <g class="qc-body" transform="scale(.82)">
-    <g class="qc-projection" transform="scale(1 .88)">
-      <g class="qc-side">
-      <circle cy="21" r="173" fill="url(#qc-rim)" stroke="#ed1533" stroke-width="2"/>
-      <path d="{''.join(edge)}" stroke="#35010a" stroke-width="2.5" opacity=".77"/>
-      </g>
-      <circle r="173" fill="url(#qc-rim)" stroke="url(#qc-light)" stroke-width="1.8"/>
-      <circle r="166" fill="url(#qc-face)" stroke="#720518" stroke-width="2"/>
-      <circle r="159" fill="none" stroke="url(#qc-rim)" stroke-width="1.5"/>
-      <circle class="qc-dial" r="151" fill="none" stroke="url(#qc-rim)" stroke-dasharray="1 5" stroke-width="6"/>
-      <circle r="141" fill="none" stroke="#ff5066" opacity=".46"/>
-      <g class="qc-symbol" transform="rotate(11) scale(3.3) translate(-32 -32)">
-        <use href="#qc-ring" y="2" fill="#800219"/><use href="#qc-tail" y="2" fill="#8b6265"/>
-        <use href="#qc-ring" fill="url(#qc-mark)" stroke="#ff9499" stroke-width=".35"/>
-        <use href="#qc-tail" fill="white"/>
-      </g>
-      <g clip-path="url(#qc-disc)"><rect class="qc-glint" transform="rotate(18) translate(-320 0)" x="-85" y="-184" width="170" height="368" fill="url(#qc-polish)"/></g>
-    </g>
-    </g>
-    <g class="qc-front">
-      <path d="M-296 0A296 204 0 0 0 296 0" stroke="url(#qc-light)" stroke-width="1.1" fill="none"/>
-      <path d="M-326 0A326 101 0 0 0 326 0" stroke="url(#qc-light)" stroke-width="1.65" fill="none"/>
-      <path d="M-345 0A345 131 0 0 0 345 0" stroke="url(#qc-light)" opacity=".52" fill="none"/>
-      <g fill="#fff"><circle cx="-231" cy="71" r="3.8"/><circle cx="283" cy="50" r="2.8"/></g>
-    </g>
-    <g class="qc-ahead"></g>
+ <defs>
+  <path id="qb-ring" d="{ring}"/><path id="qb-stem" d="{tail}"/>
+  <clipPath id="qb-mask"><use href="#qb-ring"/><use href="#qb-stem"/></clipPath>
+  <linearGradient id="qb-ring-edge" x2=".36" y2="1">
+    <stop stop-color="#580819"/><stop offset=".22" stop-color="#eb1837"/><stop offset=".35" stop-color="#6e0117"/>
+    <stop offset=".55" stop-color="#bc0a22"/><stop offset=".72" stop-color="#500111"/><stop offset=".88" stop-color="#370615"/><stop offset="1" stop-color="#be001e"/>
+  </linearGradient>
+  <linearGradient id="qb-stem-edge" x2=".6" y2="1">
+    <stop stop-color="#6e737f"/><stop offset=".26" stop-color="#353340"/><stop offset=".33" stop-color="#909098"/>
+    <stop offset=".56" stop-color="#ebe5ed"/><stop offset=".9" stop-color="#716b79"/><stop offset="1" stop-color="#292631"/>
+  </linearGradient>
+  <linearGradient id="qb-red" x1=".25" x2=".66" y2="1">
+    <stop stop-color="#ff9b9a"/><stop offset=".17" stop-color="#ff4956"/><stop offset=".48" stop-color="#f71437"/>
+    <stop offset=".51" stop-color="#ff183d"/><stop offset=".86" stop-color="#cb001e"/><stop offset="1" stop-color="#ff3750"/>
+  </linearGradient>
+  <linearGradient id="qb-bevel" x2=".22" y2="1">
+    <stop stop-color="#fff7ed"/><stop offset=".35" stop-color="#ff7e88"/><stop offset=".64" stop-color="#9d011e"/><stop offset=".92" stop-color="#ffa4a1"/><stop offset="1" stop-color="#ff4456"/>
+  </linearGradient>
+  <linearGradient id="qb-pearl" x1=".05" x2=".88" y2=".95">
+    <stop stop-color="#ffffff"/><stop offset=".34" stop-color="#fffcfa"/><stop offset=".52" stop-color="#c9cbd4"/>
+    <stop offset=".87" stop-color="#fefbff"/><stop offset="1" stop-color="#e0dde5"/>
+  </linearGradient>
+  <linearGradient id="qb-metal">
+    <stop stop-color="#191921"/><stop offset=".065" stop-color="#64616c"/><stop offset=".14" stop-color="#28252d"/><stop offset=".23" stop-color="#100f15"/>
+    <stop offset=".63" stop-color="#221e27"/><stop offset=".84" stop-color="#09080d"/><stop offset=".98" stop-color="#403b43"/><stop offset="1" stop-color="#0e0d13"/>
+  </linearGradient>
+  <linearGradient id="qb-polish" x1=".04" y1=".1" x2=".86" y2=".7">
+    <stop stop-color="#55515d"/><stop offset=".22" stop-color="#29262f"/><stop offset=".48" stop-color="#111119"/><stop offset=".8" stop-color="#231c26"/><stop offset="1" stop-color="#111116"/>
+  </linearGradient>
+  <linearGradient id="qb-rim">
+    <stop stop-color="#33323e"/><stop offset=".1" stop-color="#f9e5e7"/><stop offset=".35" stop-color="#585965"/>
+    <stop offset=".68" stop-color="#221d28"/><stop offset=".87" stop-color="#cdafb6"/><stop offset="1" stop-color="#515057"/>
+  </linearGradient>
+  <linearGradient id="qb-shine">
+    <stop stop-color="white" stop-opacity="0"/><stop offset=".44" stop-color="#fff" stop-opacity=".17"/>
+    <stop offset=".5" stop-color="#fff" stop-opacity=".52"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </linearGradient>
+  <radialGradient id="qb-light">
+    <stop stop-color="#ff3752"/><stop offset=".47" stop-color="#f70c35" stop-opacity=".38"/>
+    <stop offset="1" stop-color="#ed0025" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="qb-shadow">
+    <stop stop-color="#030207"/><stop offset=".63" stop-color="#070409" stop-opacity=".72"/>
+    <stop offset="1" stop-color="#10000b" stop-opacity="0"/>
+  </radialGradient>
+ </defs>
+ <ellipse cx="326" cy="235" rx="296" ry="232" fill="url(#qb-light)" opacity=".21"/>
+ <g transform="translate(325 366)">
+  <ellipse cy="38" rx="289" ry="69" fill="url(#qb-shadow)" opacity=".75"/>
+  <ellipse cy="31" rx="253" ry="56" fill="url(#qb-light)" opacity=".5"/>
+  <path fill="url(#qb-metal)" stroke="#211923" d="M-208 10v18a208 49 0 0 0 416 0V10Z"/>
+  <ellipse cy="16" rx="207" ry="49" fill="#180e19" stroke="#f70a31" stroke-width="2.5"/>
+  <path d="M-206 16a206 49 0 0 0 412 0" fill="none" stroke="#ff8d99" stroke-width="1.1"/>
+  <path fill="url(#qb-metal)" d="M-213 -1v11a213 51 0 0 0 426 0V-1Z"/>
+  <ellipse cy="-1" rx="213" ry="51" stroke="url(#qb-rim)" stroke-width="1.5" fill="url(#qb-polish)"/>
+  <path d="{' '.join(ticks)}" stroke="#faf1f2" opacity=".4" stroke-width=".92" />
+  <ellipse rx="171" ry="40.9" stroke="#9d888b" stroke-width=".65" fill="#0f0d14"/>
+  <ellipse rx="165" ry="39.4" fill="none" stroke="#b81130" stroke-width="1.25"/>
+  <ellipse class="qb-trace" rx="165" ry="39.4" pathLength="600" stroke-dasharray="84 216" stroke="#ff8e99" stroke-width="2" fill="none"/>
+  <ellipse class="qb-bloom" rx="160" ry="40" fill="url(#qb-light)" opacity=".56"/>
+  <ellipse class="qb-foot" cx="-8" cy="2" rx="128" ry="28" fill="url(#qb-shadow)"/>
+ </g>
+ <g class="qb-mark" transform="matrix(4.48 .52 0 4.6 201 25)">
+  <use href="#qb-ring" transform="translate(-6 3.84)" stroke="#ff2543" stroke-width=".65" fill="#790720"/>
+  {wall('ring',24)}
+  <use href="#qb-ring" fill="url(#qb-red)" stroke="url(#qb-bevel)" stroke-width=".74" stroke-linejoin="round"/>
+  <use href="#qb-stem" transform="translate(-6 3.84)" stroke="#d4a7ad" stroke-width=".34" fill="#53515f"/>
+  {wall('stem',24)}
+  <use href="#qb-stem" fill="url(#qb-pearl)" stroke="#fff" stroke-width=".42" stroke-linejoin="round"/>
+  <g clip-path="url(#qb-mask)">
+    <path fill="#fff" opacity=".08" d="M-2 42Q15 12 67 18V-5H-2Z"/>
+    <rect x="-15" y="-60" width="30" height="160" class="qb-glint" transform="translate(-60 0) skewX(-23)" fill="url(#qb-shine)"/>
   </g>
+ </g>
 </svg>
-<button type="button" hidden class="qc-motion" aria-label="Pause coin animation" title="Pause coin animation">
-  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-    <path class="qc-pause" d="M4 3h3v10H4zm5 0h3v10H9z"/>
-    <path class="qc-play" d="M4 2l9 6-9 6z"/>
-  </svg>
+<button type="button" hidden class="qc-motion" aria-label="Pause logo animation" title="Pause logo animation">
+ <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+  <path class="qc-pause" d="M4 3h3v10H4zm5 0h3v10H9z"/>
+  <path class="qc-play" d="M4 2l9 6-9 6z"/>
+ </svg>
 </button></div>"""

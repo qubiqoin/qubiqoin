@@ -267,13 +267,14 @@ def check(browser, gallery):
     assert download.value.suggested_filename == "alex.q.png"
     assert png.startswith(b"\x89PNG\r\n\x1a\n")
     assert (int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")) == (1200, 700)
-    visit("/echange/")
-    photo("site-echange")
-    if not tab.is_visible("#listedAt"):
-        tab.click("#recovery > summary")
-    tab.fill("#listedAt", "2026-12-13T12:00")
-    assert tab.get_attribute('[data-duration="1176"]', "datetime") == "2027-01-31T12:00:00.000Z"
-    assert tab.get_attribute('[data-duration="1200"]', "datetime") == "2027-02-01T12:00:00.000Z"
+    for old in ("/exchange/", "/echange/"):
+        visit(old + "#old-reference")
+        assert "retired" in tab.locator("h1").inner_text()
+        assert "noindex" in tab.locator('meta[name="robots"]').get_attribute("content")
+        assert tab.locator('main a[href$="/security/#release-1318"]').count() == 1
+        assert tab.locator("main input, main form, main canvas").count() == 0
+    visit("/security/#release-1318", site="org")
+    assert "Find my returns" in tab.locator("#release-1317").inner_text()
     visit("/developers/", site="org", selector="#runQuery:enabled")
     photo("site-developers")
     tab.select_option("#endpoint", value="/v1/supply")
@@ -288,7 +289,7 @@ def check(browser, gallery):
     assert tab.evaluate("document.fonts.check('17px \"QBQ Flags\"', '🇬🇪')")
     tab.click('[data-map-view="table"]')
     tab.wait_for_selector("#dnaTable .pm-flag")
-    print("Q-ID export, contracts timeline, API console and map flags OK", flush=True)
+    print("Q-ID export, retired links, recovery guide, API console and map flags OK", flush=True)
 
     # Exercise real keyboard controls as well as all intermediate slider values.
     guides = {
@@ -398,7 +399,7 @@ def main():
     if not args.no_build:
         serve.build_preview(out=OUT, ports=PORTS, api=f"http://127.0.0.1:{API}", extra=["--launched"])
     mock = mock_api.QuietServer(("127.0.0.1", API), mock_api.Handler)
-    mock.scenario, mock.market, mock.delay, mock.verbose = "running", None, 0, False
+    mock.scenario, mock.delay, mock.verbose = "running", 0, False
     threading.Thread(target=mock.serve_forever, daemon=True).start()
     org = serve.start(OUT / "org", PORTS["org"])
     talks = subprocess.Popen(["node", str(ROOT / "deploy/talks/dev.mjs"), str(OUT / "com")], stdout=subprocess.PIPE)

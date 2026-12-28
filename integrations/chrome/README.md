@@ -4,9 +4,9 @@ Create a mainnet wallet, recover an existing Chrome backup, receive QBQ, sign pa
 
 ## Install and update
 
-Version 1.3.17 bundles `fips204` 0.5.2 in the WebAssembly wallet engine. See the [security update in 1.3.1](../../docs/releases/1.3.1.md#security-update).
+Version 1.3.18 bundles `fips204` 0.5.2 in the WebAssembly wallet engine. See the [security update in 1.3.1](../../docs/releases/1.3.1.md#security-update).
 
-1. Find `qubiqoin-chrome-1.3.17.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) before extracting to a permanent folder. The SHA-256 for 1.3.17 is `1ea5efb753986605b206405e98f58a93016a6ef1be97e1662c5c1374e7716b6e`.
+1. Find `qubiqoin-chrome-1.3.18.zip` in the [project releases](https://github.com/qubiqoin/qubiqoin/releases). Verify the [published SHA-256](https://qubiqoin.org/chrome/) before extracting to a permanent folder. The SHA-256 for 1.3.18 is `8ecae0d3d4840579b871aab9328ade94e2da903e1a8fee0f907981fe0f750b50`.
 2. Open `chrome://extensions`. Enable **Developer mode** and choose **Load unpacked**. Select the extracted folder containing `manifest.json`.
 3. Pin QBQ (previously QUBIQOIN in 1.2.9). Open it and use the expand button for a full tab.
 
@@ -49,36 +49,13 @@ The [visual guide](https://qubiqoin.org/docs/visual-guides/chrome/) covers each 
 - **Network** shows counts from a single observer and country flags. The sound button toggles local tones.
 - **Appearance** toggles the dark and light themes. **News** opens [the public site](https://qubiqoin.com/news/) in a separate tab.
 
-## Exchanger
-
-In 1.3.17, the read-only **QBQ/BTC quote book** shows the relay’s V2 checks of existing time locks. A bid reports BTC locked by a buyer. An ask reports QBQ locked by a seller. Expand a quote for the public key or key ID, transaction ID, output index, confirmations, expiry and lock threshold. Each quote needs at least six confirmations on its funding chain.
-
-Chrome checks the format and freshness of the response. The public relay uses a local QBQ node and compares Bitcoin observations from Blockstream and mempool.space. These hosted services can fail or report incorrect data. Chrome does not independently verify either chain.
-
-In the full tab, choose **Calculator** to compare proposed totals or **Find quotes** to inspect a whole quote by amount. Choose **Asks** for offers backed by QBQ and **Bids** for offers backed by BTC. These controls replace **Trade** and **Quick Swap** on Mainnet. The compact popup keeps the short quote list.
-
-**Mainnet settlement is unavailable.** The interface no longer offers new reservations. Earlier reservations only closed two listings. No participant acquired a claim on the other asset. Never pay a quote directly.
-
-Windows 1.3.17 keeps new market deposits disabled. To recover an existing lock, unlock the [original Windows wallet](../../docs/public-market.md#follow-the-deposit-and-restore-a-return) and open **Exchanger → Locks and returns**. Windows searches its local backups automatically. **Find my returns** repeats the check. Chrome cannot import a `.qbqlock` file or submit a return, even when paired.
-
-**Request archive** works separately. Earlier requests, including matched requests, never locked QBQ or BTC. Their amounts are historical terms. Only the original participants can sign a cancellation. Never send money for a quote or archived record.
-
-1. Open **Exchanger → My requests** with the same wallet you used to publish or match the request. Choose **Archive** to inspect other records or **History** to see closed records. You can search by ID.
-2. Check the original amounts, request ID and expiry. Either original participant can withdraw an open or matched request before it expires.
-3. Choose **Review cancellation**. After checking the details, enter your wallet password and select **Sign and cancel**. Chrome checks the archived signatures locally. A stale feed or a change to the terms stops signing.
-4. If a reply is lost, refresh and check the request ID. **Retry identical cancellation** resends only the same signed cancellation while valid. Dismissing a local reminder leaves the public record unchanged. An expired or cancelled request needs no payment.
-
-[Popup](../../docs/images/chrome-exchange-popup.png) · [Expanded Exchanger](../../docs/images/chrome-exchange-tab.png) · [Public quotes and archive](https://qubiqoin.com/exchange/)
-
 ## Data and permissions
 
 Chrome stores the encrypted wallet, public address, optional Q-ID, sound and theme preferences and pending payment details in local extension storage. The pairing code is cleared on submission and never saved there. The extension does not request access to other websites, tabs or browsing history. No content scripts, analytics or remote executable code are used.
 
 The only host permission is `https://api.qubiqoin.com/*`. The public node sees your IP address, lookups and any signed transactions you submit. While the balance or receiving card is visible, Chrome refreshes the address about five seconds after the previous reply. The pending payment view checks the transaction ID at the same interval. Other network indicators refresh every 60 seconds. Chrome relies on this node for balances, Q-ID resolution, funding outputs, fees and confirmation status. Local signature verification cannot replace independent chain validation. Use a full node for that.
 
-The extension posts JSON to `/v1/tx` for payments and `/v1/market` for signed cancellations, with an extension origin and `X-QBQ-Wallet: chrome-v1`. The 600 KiB payment limit accommodates eight inputs. These public headers are request filters. The node enforces rate limits and validates transactions. See [API specification](../../docs/spec/api.md).
-
-While Exchanger is visible, Chrome reads the quote book at `/v1/market/locked` and the archive at `/v1/market` every 15 seconds. The quote request includes no wallet or account ID. If either chain observer is unavailable, a funding check exceeds 30 seconds or a quote expires, Chrome clears the displayed quotes until a valid refresh. The archive can still be used independently. A failed archive refresh or an archive 90 seconds old disables cancellation signing. The service sees your IP, requests for public proofs and signed cancellations. Chrome stores the public market ID with the encrypted wallet and saves any unresolved signed cancellation locally.
+The extension posts JSON to `/v1/tx` for payments, with an extension origin and `X-QBQ-Wallet: chrome-v1`. The 600 KiB payment limit accommodates eight inputs. These public headers are request filters. The node enforces rate limits and validates transactions. See [API specification](../../docs/spec/api.md).
 
 ## Build and test
 
@@ -91,14 +68,10 @@ python integrations/chrome/build.py
 python -m pip install playwright
 python -m playwright install chromium
 python integrations/chrome/test_chrome.py
-node --test integrations/chrome/market.test.mjs
-cargo build --locked --release -p qubiqoin-market
-python integrations/chrome/test_market.py
 ```
 
-The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.3.17.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
+The build writes `.local/preview/chrome/` and `.local/preview/qubiqoin-chrome-1.3.18.zip`. It packages only listed files, normalizes text line endings, remaps build paths and fixes ZIP timestamps and permissions. Record the printed SHA-256 for the release. Set `QBQ_WASM_BINDGEN` to override the CLI path or `QBQ_WASM_TARGET` to select a separate build directory. Neither path belongs in the archive. Use the same OS, toolchain, Python and compression library to compare binary builds.
 
-The Exchanger test uses a loopback relay, disposable Chrome profiles and a local fixture of earlier requests. It checks archive filtering, signing by participants, recovery from a lost reply and cancellation without a payment. Set `QBQ_MARKET_BIN`, `QBQ_MARKET_FIXTURE_BIN` and `QBQ_CHROME_TEST_ZIP` to override the paths. The `test_market.py --capture` mode uses the same isolated test data.
 
 The default test loads the ZIP into a temporary Chrome profile. It checks signed output values for all three rates, rejects a changed queue before relay and simulates a lost submission reply. It also tests backup, restore, wrong passwords, moved names, confirmation, offline mode, QR card export, sound, country rendering and pairing navigation. It never submits test transactions to a public node.
 

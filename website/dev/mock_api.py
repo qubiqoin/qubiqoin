@@ -2,17 +2,15 @@
 
     python website/dev/mock_api.py                         scenario "running" on 127.0.0.1:8787
     python website/dev/mock_api.py --scenario fresh
-    python website/dev/mock_api.py --scenario running --market stale
 
-EVERYTHING THIS SERVER RETURNS IS A FIXTURE. No block, transaction, address, name, peer, price
+EVERYTHING THIS SERVER RETURNS IS A FIXTURE. No block, transaction, address, name, peer
 or hashrate below exists anywhere. The data is generated from a fixed seed in the shapes the real
 node answers with (docs/spec/api.md, checked field by field against a development network; see
 docs/evidence/website-live-node.md), so that every state of the pages can be seen without a node:
 integers that can exceed 2^53 (nonce, difficulty, work, share_difficulty) are decimal strings,
 the network map of "running" has country counts as a node started with --geo-db sends them (node
 entries keep null coordinates), "partial" is a node in public mode (--public-api: no peer is
-listed), and one block of a side branch is served by its hash (/__fixture names it). One thing is
-deliberately NOT what the reference node does: /v1/btc-price exists (the node has no such route). Every
+listed), and one block of a side branch is served by its hash (/__fixture names it). Every
 response carries the header "X-QBQ-Fixture: 1", the software version reads "0.0.0-fixture",
 and the chains call themselves devnet or testnet, never mainnet. Python standard library only.
 
@@ -20,25 +18,13 @@ Scenarios (choose with --scenario, or per request with ?scenario=NAME or the hea
   running       a small devnet-like chain: 2,000 blocks, five payout addresses, transactions with
                 public amounts, payouts, names, peers, a network map and health indicators
   fresh         a testnet-like chain at height 12: one miner (work is concentrated), no
-                transactions, no payouts yet, Q-ID not open yet, no swap board
+                transactions, no payouts yet, Q-ID not open yet
   stale         "running", but the tip is five hours old and the node says it is not synced
   partial       "running" on a node without the archive capability, in public mode: address, name-history,
                 rich-list and distribution endpoints answer 501 not_available_in_this_mode, and /v1/peers
                 has the counts and no entries
   prelaunch503  every endpoint answers 503 (a proxy is up, the node is not)
   prelaunch     is simulated by NOT running this server: the connection is refused
-
-Market states (choose with --market, or per request with ?market=NAME or the header X-QBQ-Market);
-the swap board routes are provisional, see website/shared/price-state.js
-  sufficient    a reference price backed by verified trades (default for running and partial)
-  low           a reference price with the label "low liquidity"
-  insufficient  two verified trades: price forming
-  none          the board exists, with no trades and no offers: price forming
-  bidask        no reference price, but a best bid and a best ask
-  stale         a reference price whose newest trade is two days old (default for stale)
-  nofx          a reference price, and /v1/btc-price answers 503
-  unavailable   /v1/swap/* answers 503
-  noboard       /v1/swap/* answers 501, as the real node does: no swap board (default for fresh)
 
 Other options: --port, --host, --delay-ms (answer slowly, to see loading states).
 GET /__fixture lists a few identifiers of the chosen scenario (used by shots.py).
@@ -66,8 +52,6 @@ NETWORKS = {
                 "commit_min": 2, "period": 2000, "grace": 200},
 }
 SCENARIOS = ("running", "fresh", "stale", "partial", "prelaunch503")
-MARKETS = ("sufficient", "low", "insufficient", "none", "bidask", "stale", "nofx", "unavailable", "noboard")
-DEFAULT_MARKET = {"running": "sufficient", "partial": "sufficient", "stale": "stale", "fresh": "noboard", "prelaunch503": "unavailable"}
 
 
 def H(*parts):
@@ -721,50 +705,6 @@ PEERS = [{"id": H("fixture/peer", i)[:8], "direction": "outbound" if i % 3 else 
           "connected_for": (600 + i * 4211) // 3600 * 3600, "latency_ms": None if i == 7 else 10 * (2 + (i * 37) % 23)} for i in range(8)]
 
 
-def market(state, api):
-    """The provisional swap-board answers for one market state. Returns (status, body)."""
-    now = int(time.time())
-    if state == "noboard":
-        return 501, err("not_available_in_this_mode", "the swap board is not part of this node yet")
-    if state == "unavailable":
-        return 503, err("unavailable", "swap board unavailable (fixture)")
-    base = {"market_status": "reliable", "reference_price": 2150, "confidence_score": 81, "price_time": now - 240, "freshness_secs": 240,
-            "verified_trades": 37, "window_secs": 86400, "best_bid": 2110, "best_ask": 2190, "bids": 6, "asks": 9}
-    recent = [{"time": now - 240 - i * 1900, "qbq": (40 + 13 * i) * QUBIT, "price": 2150 + (i * 37) % 90 - 40, "verified": i != 4} for i in range(9)]
-    if state == "low":
-        base.update(market_status="low_liquidity", confidence_score=24, verified_trades=5)
-        recent = recent[:5]
-    elif state == "insufficient":
-        base.update(market_status="insufficient", reference_price=None, confidence_score=0, price_time=None, freshness_secs=None, verified_trades=2,
-                    best_bid=None, best_ask=None, bids=0, asks=0)
-        recent = recent[:2]
-    elif state == "none":
-        base.update(market_status="unavailable", reference_price=None, confidence_score=0, price_time=None, freshness_secs=None, verified_trades=0,
-                    best_bid=None, best_ask=None, bids=0, asks=0)
-        recent = []
-    elif state == "bidask":
-        base.update(market_status="insufficient", reference_price=None, confidence_score=0, price_time=None, freshness_secs=None, verified_trades=1)
-        recent = recent[:1]
-    elif state == "stale":
-        base.update(market_status="stale", confidence_score=12, price_time=now - 2 * 86400 - 3600, freshness_secs=2 * 86400 + 3600, verified_trades=0,
-                    best_bid=None, best_ask=None, bids=0, asks=0)
-        recent = [dict(r, time=r["time"] - 2 * 86400) for r in recent[:4]]
-    return 200, {"market": base, "recent": recent}
-
-
-def offers(state):
-    now = int(time.time())
-    if state == "noboard":
-        return 501, err("not_available_in_this_mode", "the swap board is not part of this node yet")
-    if state == "unavailable":
-        return 503, err("unavailable", "swap board unavailable (fixture)")
-    if state in ("insufficient", "none", "stale"):
-        return 200, {"items": [], "next": None}
-    rows = [{"side": "sell" if i % 2 else "buy", "qbq": (25 + 40 * i) * QUBIT, "price": 2190 + 15 * (i // 2) if i % 2 else 2110 - 12 * (i // 2),
-             "expires": now + 3600 * (2 + i)} for i in range(8)]
-    return 200, {"items": rows[:2] if state == "bidask" else rows, "next": None}
-
-
 def err(code, message):
     return {"error": {"code": code, "message": message}}
 
@@ -789,7 +729,7 @@ def api_for(scenario):
     return APIS[scenario]
 
 
-def route(path, query, scenario, market_state):
+def route(path, query, scenario):
     """(status, json) for a GET."""
     if scenario == "prelaunch503":
         return 503, err("unavailable", "the node is not running (fixture scenario prelaunch503)")
@@ -884,12 +824,6 @@ def route(path, query, scenario, market_state):
         return (200, page(api.richlist(), query, "entries")) if api.archive else archive_missing
     if p == ["distribution"]:
         return (200, api.distribution()) if api.archive else archive_missing
-    if p == ["names", "market"]:
-        if c.height < c.net["qid_open"] or not c.names:
-            return 200, {"listings": []}
-        now = int(time.time())
-        return 200, {"listings": [{"id": H("fixture/listing", 0), "name": "devnet-name", "kind": "ask", "price": 120 * QUBIT, "expires": now + 86400, "psqt": "70737174ff" + "00" * 24, "verified": False},
-                                  {"id": H("fixture/listing", 1), "name": "alex", "kind": "bid", "price": 55 * QUBIT, "expires": now + 7200, "psqt": "70737174ff" + "11" * 24, "verified": False}]}
     if p == ["names", "sales"]:
         if not api.archive:
             return archive_missing
@@ -933,19 +867,6 @@ def route(path, query, scenario, market_state):
         return 200, api.stats(query.get("range", ["24h"])[0])
     if p == ["health"]:
         return 200, api.health()
-    if p == ["market"]:
-        # Empty request relay feed (qubiqoin-market Book::index), independent of the fixture chain.
-        return 200, {"version": 1, "network": "mainnet", "pair": "QBQ/BTC", "time": int(time.time()), "settlement": False,
-                     "mode": "cancel_only", "legacy_requests": [], "history": [],
-                     "price": None, "orders": [], "trades": [], "requests": [], "activity": []}
-    if p == ["btc-price"]:
-        if market_state in ("nofx", "unavailable", "noboard"):
-            return 503, err("unavailable", "no BTC/USD rate (fixture)")
-        return 200, {"USD": 97000.0, "time": int(time.time()) - 30}
-    if p == ["swap", "market"]:
-        return market(market_state, api)
-    if p == ["swap", "offers"]:
-        return offers(market_state)
     return 404, err("not_found", "unknown path")
 
 
@@ -970,7 +891,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "accept, content-type, x-qbq-scenario, x-qbq-market")
+        self.send_header("Access-Control-Allow-Headers", "accept, content-type, x-qbq-scenario")
         self.send_header("X-QBQ-Fixture", "1")
         self.end_headers()
         if self.command != "HEAD":
@@ -985,13 +906,10 @@ class Handler(BaseHTTPRequestHandler):
         scenario = query.get("scenario", [self.headers.get("X-QBQ-Scenario") or self.server.scenario])[0]
         if scenario not in SCENARIOS:
             return self._send(400, err("bad_scenario", "scenario is one of " + ", ".join(SCENARIOS)))
-        market_state = query.get("market", [self.headers.get("X-QBQ-Market") or self.server.market or DEFAULT_MARKET[scenario]])[0]
-        if market_state not in MARKETS:
-            return self._send(400, err("bad_market", "market is one of " + ", ".join(MARKETS)))
         if self.server.delay:
             time.sleep(self.server.delay)
         try:
-            status, body = route(url.path, query, scenario, market_state)
+            status, body = route(url.path, query, scenario)
         except Exception as e:      # a fixture bug must look like a server error, not a hang
             status, body = 500, err("fixture_error", repr(e))
         self._send(status, body)
@@ -1011,15 +929,14 @@ def main(argv=None):
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8787)
     ap.add_argument("--scenario", default="running", choices=SCENARIOS)
-    ap.add_argument("--market", default=None, choices=MARKETS)
     ap.add_argument("--delay-ms", type=int, default=0)
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args(argv)
     server = QuietServer((args.host, args.port), Handler)
-    server.scenario, server.market, server.delay, server.verbose = args.scenario, args.market, args.delay_ms / 1000, args.verbose
+    server.scenario, server.delay, server.verbose = args.scenario, args.delay_ms / 1000, args.verbose
     if args.scenario != "prelaunch503":
         api_for(args.scenario)          # build the fixture chain before the first request
-    print(f"mock API (FIXTURE DATA) on http://{args.host}:{args.port}  scenario={args.scenario}  market={args.market or DEFAULT_MARKET[args.scenario]}", flush=True)
+    print(f"mock API (FIXTURE DATA) on http://{args.host}:{args.port}  scenario={args.scenario}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

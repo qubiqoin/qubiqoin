@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="docs/releases/1.3.5.md"><img alt="Android 1.3.5" src="https://img.shields.io/badge/Android-1.3.5-bb0628?style=flat-square"></a>
-  <a href="docs/releases/1.3.17.md"><img alt="Windows wallet 1.3.17" src="https://img.shields.io/badge/Windows-1.3.17-bb0628?style=flat-square"></a>
+  <a href="docs/releases/1.3.18.md"><img alt="Windows wallet 1.3.18" src="https://img.shields.io/badge/Windows-1.3.18-bb0628?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-bb0628?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-18181b?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -21,13 +21,13 @@
 
 Each QBQ payment requires two different post-quantum signatures per signer. Verify both on your own node. QBQ stands for Qubit Coin. One QBQ divides into 100 million qubits, the smallest units of account on the QUBIQOIN network.
 
-[Whitepaper](docs/whitepaper.md) · [PDF](docs/QCoin-Whitepaper.pdf) · [Wallet downloads](https://qubiqoin.org/download/) · [Explorer](https://qubiqoin.com/explorer/) · [Exchanger](https://qubiqoin.com/exchange/) · [Documentation](https://qubiqoin.org/docs/) · [Developer Center](https://qubiqoin.org/developers/)
+[Whitepaper](docs/whitepaper.md) · [PDF](docs/QCoin-Whitepaper.pdf) · [Wallets](https://qubiqoin.org/download/) · [Explorer](https://qubiqoin.com/explorer/) · [Network map](https://qubiqoin.com/network/) · [Documentation](https://qubiqoin.org/docs/) · [Developer Center](https://qubiqoin.org/developers/)
 
 ![QBQ on Windows in dark mode with an isolated Devnet balance and recent activity](docs/images/wallet-overview.png)
 
-**QBQ 1.3.17 can find saved BTC and QBQ returns on this computer.** Select and unlock the original Windows wallet, then open [Exchanger](docs/public-market.md) → **Locks and returns**. Windows checks local backups automatically. New Mainnet market deposits remain blocked. **Mainnet quotes cannot exchange BTC and QBQ.** [Recovery guide](docs/public-market.md#follow-the-deposit-and-restore-a-return) · [Release notes](docs/releases/1.3.17.md)
+**QBQ 1.3.18** brings a redesigned live network map to Windows and the website. The wallet now focuses on payments, identity and network activity. [What changed](docs/releases/1.3.18.md) · [Recover an earlier deposit](docs/deposit-recovery.md)
 
-> **[QBQ 1.3.17 includes the Windows startup fix](docs/releases/1.3.17.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome use separate downloads.
+> **[QBQ 1.3.18 includes the Windows startup fix](docs/releases/1.3.18.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome use separate downloads.
 >
 > Wallet examples use disposable accounts and test balances. Never pay an address or QR code from these images.
 
@@ -47,9 +47,9 @@ Each QBQ payment requires two different post-quantum signatures per signer. Veri
 
 | Platform | Start here | What runs locally |
 | --- | --- | --- |
-| Windows | [Download and verify 1.3.17](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
+| Windows | [Download and verify 1.3.18](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
 | Android | [Install and verify](integrations/android/README.md) · [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.5/QUBIQOIN-1.3.5-android.apk) | QBQ light wallet, multiple wallets, biometric approval and payment requests |
-| Chrome | [Installation and permissions](integrations/chrome/README.md) · [Verify the separate 1.3.17 ZIP](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing, read-only quotes and legacy cancellations |
+| Chrome | [Installation and permissions](integrations/chrome/README.md) · [Verify the separate 1.3.18 ZIP](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing, Q-ID and network activity |
 
 The header shows network hash rate and spendable QBQ across pages. Use the visibility control to hide balances. Choose light or dark from the top bar.
 
@@ -57,7 +57,7 @@ The installed Windows wallet checks signed updates at startup and periodically w
 
 | Android · test wallet | Choose an address | Network observations | Chrome · test wallet |
 | --- | --- | --- | --- |
-| ![Test QBQ balance on Android](integrations/android/screenshots/android-home.png) | ![Choose a payment source](integrations/android/screenshots/android-source.png) | ![Public network globe and country list](integrations/android/screenshots/android-network.png) | ![Chrome wallet on a local test service](docs/images/chrome.png) |
+| ![Test QBQ balance on Android](integrations/android/screenshots/android-home.png) | ![Choose a payment source](integrations/android/screenshots/android-source.png) | ![Public network globe and country list](integrations/android/screenshots/android-network.png) | ![QBQ wallet in Chrome](docs/images/chrome.png) |
 
 [Light theme](integrations/android/screenshots/android-home-alt.png) · [Switch wallets](integrations/android/screenshots/android-wallets.png) · [Android invoices](integrations/android/screenshots/android-invoice.png) · [Chrome network](docs/images/chrome-live-network.png) · [Chrome payment card](docs/images/chrome-card.png)
 
@@ -75,51 +75,11 @@ Economy and Standard depend on participating relays and miners. A higher fee can
 
 [Check the calculation](docs/q-express.md) · [Rate selector](docs/images/chrome-fees.png) · [Exact fee](docs/images/chrome-economy.png) · [Live node policy](https://api.qubiqoin.com/v1/fee)
 
-## Exchanger
+## Network map
 
-![Exchanger on Windows with labelled sample quotes](docs/images/wallet-exchanger-activity.png)
+![The network map in QBQ for Windows](docs/images/wallet-network-map.png)
 
-**Missing a return file?** In the original Windows wallet, choose **Exchanger → Locks and returns → Find my returns**. A synced Full DNA can identify a matching QBQ contract even after cancellation. Choose **Restore to Vault** to save it. The example below uses a simulated output. [How recovery works](docs/public-market.md#follow-the-deposit-and-restore-a-return)
-
-![Windows 1.3.17 finding an example QBQ deposit without a local return file](docs/images/wallet-lock-recovery.png)
-
-*The Windows and Chrome screenshots show sample quotes for illustration.*
-
-**The [QBQ/BTC book](https://qubiqoin.com/exchange/) shows proposed prices.** Each ask points to QBQ locked by its owner. Each bid points to BTC locked by its owner. Even when the amounts match, neither person can claim the other asset. Never send a separate payment or an unlocking fee for a quote.
-
-| Exchanger feature | What you can check |
-| --- | --- |
-| **Asks** and **Bids** | Inspect the existing deposit, confirmation count, listing expiry and unlock time. |
-| **Calculator** | Compare the proposed QBQ and BTC amounts and the implied unit price. |
-| **Find quotes** | Look up a whole quote by amount. Opening it moves no funds. |
-| Chart and depth | Compare current quotes by placement time or price. USD estimates use the current conversion rate. |
-| [Top traders](https://qubiqoin.com/exchange/#top-traders) on the website | See public keys ranked by amounts locked in open quotes. The ranking has no completed trade volume. |
-
-The relay checks a local QBQ node and compares Bitcoin observations from Blockstream and mempool.space. A failed check can hide an offer. The wallet no longer offers new reservations. An earlier reservation closed two listings without transferring funds.
-
-### If you already locked funds
-
-Open **Exchanger → Locks and returns** in the original Windows wallet. If your deposit appears, open **Details** and check its transaction ID. Select **Save another copy** to keep a separate encrypted backup. If a return is missing, use **Find my returns**. This also checks public QBQ outputs against your local keys and synced Full DNA. A matching QBQ contract can be restored to **Vault** for a separate return review after maturity. Use **Advanced → Restore return file** for an off-device `.qbqlock` copy.
-
-Cancelling a listing cannot shorten a lock. At maturity, keep the original wallet selected, unlocked and online. The wallet attempts to submit the signed return. QBQ requires synchronized Full DNA. Fees and network conditions can delay or prevent confirmation. Verify the return ID on its own chain before counting those funds as available. [Recovery guide](docs/public-market.md#follow-the-deposit-and-restore-a-return)
-
-### Earlier requests
-
-The separate **V1 archive** accepts participant cancellations only. Earlier requests and matches never locked QBQ or BTC. The relay rejects new V1 requests and matches, including those sent by older clients.
-
-To withdraw an earlier request, open **Exchanger** in the original Windows or Chrome wallet. Check the ID, amounts and expiry, then review and sign the cancellation. Either participant can cancel before expiry. Cancellation changes the public record without moving coins. Expired records require no action.
-
-![Chrome full tab with sample quotes](docs/images/chrome-exchange-tab.png)
-
-![Public QBQ/BTC quotes and separate request archive](docs/images/mainnet/site-exchange.png)
-
-[![Active wallets ranked by open collateral](docs/images/mainnet/site-top-traders.png)](https://qubiqoin.com/exchange/#top-traders)
-
-[Exchanger protocol](docs/public-market.md) · [Security and limits](https://qubiqoin.org/security/#release-1317) · [Chrome guide](integrations/chrome/README.md#exchanger)
-
-### Why swap settlement remains on test networks
-
-In the isolated test protocol the seller may collect BTC on the first day. The buyer cannot claim QBQ until **day 49 from the agreed listing time**. On **day 50** the seller can race the buyer to recover unspent QBQ, even after collecting BTC. Conversely, an unconfirmed BTC claim may expose the secret and later disappear, allowing a buyer to claim QBQ and refund BTC. Cancellation leaves both locks in force. The [timing experiment](docs/swap-v2.md) documents why these risks still prevent mainnet swaps.
+The map groups observed connections by country. Choose a country to inspect its share of the observed network. A point represents a country, never an individual wallet. Read the [network guide](https://qubiqoin.org/docs/visual-guides/map/).
 
 ## Illustrated guides
 
@@ -135,12 +95,11 @@ In the isolated test protocol the seller may collect BTC on the first day. The b
 | Wallet | [Recovery](https://qubiqoin.org/docs/visual-guides/backup/) · [Receive](https://qubiqoin.org/docs/visual-guides/receive/) · [Send](https://qubiqoin.org/docs/visual-guides/send/) · [Console](https://qubiqoin.org/docs/visual-guides/console/) |
 | Identity and access | [Q-ID cards](https://qubiqoin.org/docs/visual-guides/qid/) · [Talks](https://qubiqoin.org/docs/visual-guides/talks/) · [Chrome](https://qubiqoin.org/docs/visual-guides/chrome/) · [Privacy](https://qubiqoin.org/docs/visual-guides/privacy/) |
 | Networks | [Mining credits](https://qubiqoin.org/docs/visual-guides/mining/) · [Use Bitcoin](https://qubiqoin.org/docs/visual-guides/bitcoin/) |
-| Swap lab | [Funding](https://qubiqoin.org/docs/visual-guides/swap-funding/) · [Claims](https://qubiqoin.org/docs/visual-guides/swap-claims/) · [Refunds](https://qubiqoin.org/docs/visual-guides/swap-refunds/) · [Recovery](https://qubiqoin.org/docs/visual-guides/swap-recovery/) · [Price example](https://qubiqoin.org/docs/visual-guides/swap-price/) |
 
 ## Contents
 
 - [Wallets](#wallets) · [Fees](#sending-a-small-payment)
-- [Exchanger](#exchanger) · [Community](#community)
+- [Network map](#network-map) · [Community](#community)
 - [Illustrated guides](#illustrated-guides)
 
 - [What is in this repository](#what-is-in-this-repository)
@@ -166,9 +125,8 @@ In the isolated test protocol the seller may collect BTC on the first day. The b
 | **Wallet daemon and command-line wallet** | `qubiqoin-walletd` for exchanges (deposits, withdrawals, JSON-RPC) and `qubiqoin-wallet-cli` for scripts and servers. |
 | **qubiqoin.com** | The landing page with the explorer's search, the live network strip, latest blocks and transactions, the DNA Map, the calculator and the emission chart; the explorer (blocks, transactions with both signature sizes, addresses, names, rich list, distribution, mining and DNA statistics, network security); the network page with the DNA Map in 2D, 3D and as a table; mining and calculator; Q-ID lookup; Exchange timing and pricing, Talks and News. |
 | **qubiqoin.org** | Downloads (listed only from a signed release manifest), the guided start, security and more than a hundred pages of documentation, from a ten-minute introduction to the full consensus specification. |
-| **Integrations** | [Android wallet](integrations/android/), [Chrome extension](integrations/chrome/), [Talks service](deploy/talks/), [swap contracts](crates/qubiqoin-swap/) and the [desktop wallet](apps/qubiqoin-wallet/). |
+| **Integrations** | [Android wallet](integrations/android/), [Chrome extension](integrations/chrome/), [Talks service](deploy/talks/) and [Windows wallet](apps/qubiqoin-wallet/). |
 | **Specifications and evidence** | Consensus, API, P2P, releases; design decisions; measured benchmarks and reward simulations; the internal review reports. |
-
 
 ## Gallery
 
@@ -204,7 +162,7 @@ These captures use test coins on an isolated development network. Select a scree
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="docs/images/mainnet/site-whitepaper.png"><img src="docs/images/mainnet/site-whitepaper.png" alt="Follow a payment and both signature checks."></a><br><sub><b>Whitepaper</b> · Follow a payment and both signature checks.</sub></td>
-    <td width="50%" valign="top"><a href="docs/images/mainnet/site-docs-illustrated.png"><img src="docs/images/mainnet/site-docs-illustrated.png" alt="Move through the eight reward eras."></a><br><sub><b>Issuance</b> · Move through the eight reward eras.</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/mainnet/site-docs-illustrated.png"><img src="docs/images/mainnet/site-docs-illustrated.png" alt="Explore the supply curve and issuance by era."></a><br><sub><b>Issuance</b> · Explore the supply curve and issuance by era.</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="docs/images/mainnet/site-developers.png"><img src="docs/images/mainnet/site-developers.png" alt="Inspect a public API response."></a><br><sub><b>Developer Center</b> · Inspect a public API response.</sub></td>
@@ -309,8 +267,7 @@ Measured, not estimated: [benchmark report](docs/benchmarks/pq-dual-v1/README.md
 Transactions are large and throughput is modest; that is the price of
 requiring a hash-based signature on every spend. What this does not claim: it
 does not make anything secure forever, it does not protect a compromised
-computer or a leaked recovery phrase, and it does not extend to the Bitcoin
-side of a BTC/QBQ swap.
+computer or a leaked recovery phrase. Bitcoin follows its own security rules.
 
 ## Architecture
 
@@ -453,10 +410,9 @@ object format; a recent Git is required to clone it.
 [QBQ whitepaper](docs/whitepaper.md) · [Illustrated PDF](docs/QCoin-Whitepaper.pdf) · [Wallet guide](docs/wallet-guide.md) · [Brand and GitHub profile images](docs/design.md)
 
 - [Wallet and Chrome guide](docs/wallet-guide.md) · [Illustrated guides](https://qubiqoin.org/docs/visual-guides/)
-- [Swap contracts, verification and refunds](docs/spec/echange-protocol.md) · [Reference price specification](docs/spec/echange-price.md)
 - [Talks installation and moderation](deploy/talks/README.md) · [Chrome build and privacy](integrations/chrome/README.md)
 
-The [Chrome 1.3.17 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.17/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
+The [Chrome 1.3.18 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.18/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
 
 | Topic | Document |
 |---|---|
