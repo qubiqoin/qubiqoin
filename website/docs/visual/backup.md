@@ -14,9 +14,16 @@ A successful restore should give you control of the same addresses on the same n
 | Labels and contacts | Your own interpretation of old payments | Keep a private copy of records you rely on. |
 | Built-in Bitcoin | The same mainnet address derived from your QUBIQOIN words | Restore the original wallet in QBQ Desktop. |
 | Bitcoin Core backup | Control of your separate Core wallet | Follow the backup procedure for that Core wallet. |
-| Swap records | The two deposits, deadlines and claim paths | Keep the full ticket and required secrets safe throughout the contract. |
+| Mainnet Exchanger lock | Encrypted `.qbqlock` file for one signed return | Keep the file, the deposit and return IDs, and the original wallet backup. For a QBQ sale also save the complete descriptor and owner key path. |
+| Test swap records | The two deposits, deadlines and claim paths | Keep the full ticket and required secrets safe throughout the contract. |
 
 Wallet recovery words are never a website sign-in. A public Q-ID card, a Talks account and a read-only desktop pairing code cannot restore spending keys. Treat any request to send your words to a support agent as unsafe.
+
+## Restore a Mainnet deposit return
+
+Open the original Windows wallet or restore its recovery words in a verified Windows installation. Wait for the wallet to sync. A QBQ lock needs Full DNA. In **Exchanger → Locks and returns**, choose **Restore return file** and select the correct `.qbqlock` file. Check the deposit and return IDs against your records. Importing the file cannot publish a quote or send another deposit.
+
+Keep the wallet selected, unlocked and connected to resume checks. The file cannot shorten the lock or guarantee confirmation. Preserve it until you have verified the return on the correct chain. For an older lock listed manually, use its original descriptor or script and recovery tools. See the [Windows handbook]({{doc:wallet-handbook}}).
 
 ## Restore several Android wallets
 
@@ -31,4 +38,4 @@ Wallet names and address labels stay on the original phone. Record any labels yo
 3. Use verified wallet software on a trusted machine. Restore in an isolated profile, select the original network and allow the wallet to synchronize.
 4. Compare the recorded address and several old transactions. A wallet still scanning the chain may show an incomplete history.
 
-If there is a swap in progress, check both chain clocks and the spending records first. Losing the secret or missing the claim window can make recovery impossible. The [ticket recovery guide]({{doc:visual-swap-recovery}}) explains what a ticket can reconstruct. Keep a separate backup of the Bitcoin wallet and any private claim material.
+If there is a test swap in progress, check both chain clocks and the spending records first. Losing the secret or missing the claim window can make recovery impossible. The [ticket recovery guide]({{doc:visual-swap-recovery}}) explains what a ticket can reconstruct. Keep a separate backup of the Bitcoin wallet and any private claim material.

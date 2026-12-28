@@ -21,8 +21,8 @@ GROUPS = [
          "No completed trades contribute to the chart."),
         ("Why does my wallet balance not appear as a quote?",
          "A quote requires a specific unspent, time-locked output with six confirmations. A seller needs QBQ locked "
-         "for at least 49 days from listing. A buyer needs a Bitcoin lock that outlasts the quote. This flow cannot "
-         "fund a new lock, deposit or withdraw coins. See the <a href=\"{{org}}/docs/wallet-handbook/\">wallet guide</a>."),
+         "for at least 49 days from listing. A buyer needs a Bitcoin lock that outlasts the quote. On Windows, use Review lock to see the fees and earliest return. "
+         "Confirm funding only after saving the return file. There is no cross-chain settlement. See the <a href=\"{{org}}/docs/wallet-handbook/\">wallet guide</a>."),
         ("Why did a quote disappear?",
          "It may have expired, been cancelled or been reserved with another quote. The public relay also hides "
          "quotes when checks are stale or unavailable. It uses a local QBQ node and compares Bitcoin data from "

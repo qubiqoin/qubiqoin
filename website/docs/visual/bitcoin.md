@@ -4,7 +4,7 @@
 
 The Windows desktop wallet has two ways to hold BTC. **Built-in** is the default on mainnet. **Bitcoin Core** connects to a separate local wallet and is required for test swaps. Check the account heading every time you switch. Switching does not transfer any coins. Mainnet swaps are disabled.
 
-**An ordinary Bitcoin balance cannot back a quote.** The [Exchanger guide]({{doc:wallet-handbook}}) covers eligible existing time locks. A reservation moves no Bitcoin. Do not use **Send Bitcoin** to pay a quote or release a lock.
+Windows can fund a Mainnet quote from the built-in account. **Exchanger → Trade → Buy QBQ → Review lock** prepares a time lock that only your key can spend. The other party cannot receive the deposit. A reservation gives you no right to their QBQ. Do not use **Send Bitcoin** to pay a quote or release a lock.
 
 ## Receive without a node
 
@@ -27,7 +27,25 @@ Balance checks share your public Bitcoin address and IP with Blockstream. The bu
 - **Enable live balance** saves your choice for this wallet. It checks about every 15 seconds while **Bitcoin** or **Exchanger** is visible, including when the QR code is open.
 - **Stop live balance** returns to manual checks. You can still refresh when needed.
 
-Check the time beside the balance. If a request fails, **Last known balance** shows the previous result and automatic retries slow down. **Balance unavailable** means the wallet has no result to display. The totals cover the whole account. Check the transaction ID, amount and confirmations for the specific deposit. Pending BTC can disappear and cannot fund a built-in payment.
+Check the time beside the balance. If a request fails, **Last known balance** shows the previous result and automatic retries slow down. **Balance unavailable** means the wallet has no result to display. The available amount excludes inputs reserved for a pending lock. Track the locked output separately in **Exchanger → Locks and returns**. Check the transaction ID, amount and confirmations for the specific deposit. Pending BTC can disappear and cannot fund a built-in payment.
+
+## Budget for an Exchanger lock
+
+**Max** uses confirmed, eligible inputs and deducts the funding fee. The wallet can select up to eight inputs. Check both totals and the exact debit before choosing **Lock**. A Bitcoin Core wallet is not required for this path.
+
+With one confirmed input of 0.00100000 BTC, these two examples use the Windows 1.3.14 fee policy. The exact review depends on your inputs and whether the payment needs change.
+
+| Amount in BTC | Lock 0.00050000 | Use Max |
+| --- | --- | --- |
+| Amount locked | 0.00050000 | 0.00099754 |
+| Funding fee | 0.00000308 | 0.00000246 |
+| Change to your account | 0.00049692 | 0 |
+| Return fee | 0.00000226 | 0.00000226 |
+| Return after maturity | 0.00049774 | 0.00099528 |
+
+The wallet prepares a return to your own address before submitting the deposit. **Save the encrypted `.qbqlock` file** and retain your original wallet backup. A 24-hour quote sets the earliest return threshold at 48 hours from review. Cancellation does not shorten it. Bitcoin's median time must pass the threshold, and the signed return needs network acceptance and confirmation. A fixed fee can delay confirmation. [Bitcoin lock times]({{repo}}/blob/main/docs/security/market-locked-quotes.md).
+
+Follow the [Exchanger guide]({{doc:wallet-handbook}}) to track a deposit or restore a return file. The fee selector below applies to ordinary Bitcoin payments.
 
 ## Review and sign
 

@@ -12,9 +12,9 @@ The extension can sign ordinary QBQ mainnet payments with a local key. It can al
 
 The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-For `qubiqoin-chrome-1.3.13.zip` only, the SHA-256 digest is `edd85b7e2aa7586bda137fb820304fa904e2f87f35ab125218dbf43c82dcbefb`.
+For `qubiqoin-chrome-1.3.14.zip` only, the SHA-256 digest is `e736ec239829b649e2c26239e3d0e648be61d05b0bdc9b78e9ba56bd26aaa23e`.
 
-The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.13 source tag]({{repo}}/tree/v1.3.13/integrations/chrome) for version 1.3.13. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
+The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.14 source tag]({{repo}}/tree/v1.3.14/integrations/chrome) for version 1.3.14. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
 
 ## Create a local wallet
 
@@ -61,7 +61,7 @@ Chrome refreshes the book every 15 seconds while visible. The relay checks its l
 
 For a larger chart, open the extension in a full tab or visit the [website Exchanger]({{com}}/exchange/). The candles group current offers by placement time. USD uses today’s conversion rate. Compare **Recent quotes** and **Expiring soon**, or use **Quick Swap** on the website to inspect an exact whole quote. These charts and search results show no completed trades.
 
-Only [Windows]({{doc:wallet-handbook}}) can list existing eligible outputs and reserve matching whole lots. A reservation closes two listings without a payment. These controls cannot create a lock or execute a Mainnet swap.
+Chrome can inspect the book and calculate proposed totals. Use the [Windows wallet]({{doc:wallet-handbook}}) to fund a new owner-only lock, list an existing eligible output or reserve matching whole lots. Chrome cannot fund a lock, submit a return or import a `.qbqlock` backup, even in a paired tab. A reservation closes two listings without exchanging assets. Mainnet swaps remain unavailable.
 
 ### Cancel a request from the earlier archive
 

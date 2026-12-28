@@ -2,7 +2,7 @@
 
 {{visual:swap-recovery}}
 
-**Test networks only.** These steps use QBQ devnet and Bitcoin regtest. A Mainnet V2 reservation creates no swap ticket. Keep the original lock details and keys. Earlier V1 requests never locked funds.
+**Test networks only.** These steps use QBQ devnet and Bitcoin regtest. Mainnet locks created in Windows use a separate [encrypted return file]({{doc:visual-backup}}). A V2 reservation creates no swap ticket. Earlier V1 requests never locked funds.
 
 An Exchanger ticket identifies the two contract deposits. Recovering it lets your desktop check what happened on QBQ devnet and Bitcoin regtest. **Recovery never moves money by itself.** Keep the original ticket even if you cancelled the offer or moved to another computer.
 

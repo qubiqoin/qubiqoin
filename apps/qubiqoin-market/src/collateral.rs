@@ -92,14 +92,18 @@ impl Nodes {
             src,
         })
     }
-    fn health(&self) -> (bool, bool) {
+    fn health(&self, cache: &mut esplora::TipCache) -> (bool, bool, Option<String>) {
         let q = qbq::health(&self.local, now()).is_ok();
-        let b = match self.src {
-            Source::Hosted => esplora::health(&self.public, now()),
-            Source::Local => bitcoin::health(&self.local, now()),
+        match self.src {
+            Source::Hosted => {
+                let tip = esplora::health(&self.public, now(), cache).ok();
+                if tip.is_none() {
+                    *cache = esplora::TipCache::default();
+                }
+                (q, tip.is_some(), tip)
+            }
+            Source::Local => (q, bitcoin::health(&self.local, now()).is_ok(), None),
         }
-        .is_ok();
-        (q, b)
     }
     fn check(&self, o: &Terms) -> Check<Evidence> {
         let t = now();
@@ -158,9 +162,10 @@ impl Locked {
                     let Ok(nodes) = Nodes::new(src) else {
                         return;
                     };
+                    let mut cache = esplora::TipCache::default();
                     while let Some(b) = this.upgrade() {
                         let before = Instant::now();
-                        b.refresh(&nodes);
+                        b.refresh(&nodes, &mut cache);
                         drop(b);
                         std::thread::sleep(
                             Duration::from_secs(15).saturating_sub(before.elapsed()),
@@ -170,10 +175,10 @@ impl Locked {
         }
         Ok(book)
     }
-    fn refresh(&self, nodes: &Nodes) {
+    fn refresh(&self, nodes: &Nodes, cache: &mut esplora::TipCache) {
         let start = Instant::now();
         let at = now();
-        let (q, b) = nodes.health();
+        let (q, b, tip) = nodes.health(cache);
         if let Ok(mut seen) = self.seen.lock() {
             seen.health = Some((start, at, q, b));
             if !(q && b) {
@@ -191,6 +196,22 @@ impl Locked {
             seen.rows.retain(|k, _| active.iter().any(|o| o.id() == *k));
             seen.attempted
                 .retain(|k, _| active.iter().any(|o| o.id() == *k));
+            // A confirmed CLTV output cannot be spent on the very same
+            // immutable chain tip before maturity. This optimization applies
+            // only to display. Admission and reservation always run the full
+            // proof including outspend checks against both services.
+            active.retain(|o| {
+                if let Some((tick, t, ev)) = seen.rows.get_mut(&o.id())
+                    && o.side == "buy"
+                    && Some(ev.tip.as_str()) == tip.as_deref()
+                    && ev.validate(o, at).is_ok()
+                {
+                    *tick = start;
+                    *t = at;
+                    return false;
+                }
+                true
+            });
             active.sort_by_key(|o| seen.attempted.get(&o.id()).copied());
         }
         for o in active {

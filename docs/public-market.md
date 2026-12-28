@@ -2,25 +2,61 @@
 
 [Open Exchanger](https://qubiqoin.com/exchange/) · [Live checks](https://api.qubiqoin.com/v1/market/locked) · [Admission and limits](security/market-locked-quotes.md)
 
-**No Mainnet execution.** The relay lists quotes tied to existing time locks. You can reserve two matching quotes together. This only closes the two records. Neither owner can take the other person's funds. Never send a separate payment to settle a quote or unlock a deposit.
+**Mainnet locks use real money.** Windows 1.3.14 can put BTC or QBQ into an output that only the original owner can spend after a deadline. The relay can pair two quotes. It cannot exchange the assets. A reservation gives neither person a claim on the other deposit. Never pay another person to settle a quote or unlock funds.
 
-## Read the 1.3.13 Exchanger screen
+## Read the Exchanger screen
 
-- **Price per QBQ** groups current offers into 15-minute, hourly, four-hour or daily candles. Depth shows cumulative quantities. The amounts describe offers that are still open. A cancellation can therefore change a past candle. The chart is not a history of executed prices. USD uses the current conversion rate where available.
+- **Price per QBQ** groups current offers into 15-minute, hourly, four-hour or daily candles. Depth shows cumulative quantities. The amounts describe offers that are still open. A cancellation can therefore change a past candle. No completed trades contribute to the chart. USD uses the current conversion rate where available.
 - **Order book** lists the lowest asks and highest bids first. The two lists scroll separately. Use the ID field to filter the book. Select a row to inspect the corresponding lock.
-- **Trade** calculates the implied price. Copy both exact amounts with **Use best ask** or **Use best bid**. The Windows balance presets help with planning. The signature review still requires an eligible existing output.
+- **Trade** calculates the implied price. Copy both exact amounts with **Use best ask** or **Use best bid**. In Windows, **Max** fills the amount available for one lock after its funding fee. A percentage uses the same limit. You still choose the amount of the other asset.
 - **Quick Swap** finds an exact whole quote for inspection. It cannot make a payment, split a lock or execute a swap.
 - **Request archive** keeps earlier unfunded records separate. Expand it to review or cancel an old request.
 
+## Fund from a Windows wallet
+
+Confirm your backup in **Security**. Select the correct Mainnet wallet and open **Exchanger → Trade**. Both relay checks must be ready. If you only want to compare prices, stop before signing.
+
+| Action | Which balance funds the lock | Earliest chain condition for a new return |
+| --- | --- | --- |
+| Buy QBQ | Confirmed BTC in the built-in account, using up to eight inputs | Bitcoin median time must pass the review timestamp plus the selected quote lifetime plus 24 hours |
+| Sell QBQ | Confirmed QBQ verified by your connected, synchronized Full DNA | QBQ median time must reach the review timestamp plus 50 days |
+
+1. Enter both totals and choose a lifetime of one hour, one day, seven days or 30 days. The minimum totals are 0.001 QBQ and 0.00002000 BTC. Fees, output size and input limits can make a given amount unavailable. USD is an estimate. Review the exact BTC amount.
+2. Choose **Review lock**. The wallet selects inputs and calculates the contract address, return address, debit, return amount and both fees. For a sale, save the complete QBQ descriptor and owner key path separately. Your recovery words alone do not describe this output.
+3. Check the deadlines and confirm your backup. Enter your wallet password and choose **Sign and prepare return**. The wallet prepares two signed transactions locally. Neither has been submitted.
+4. Choose **Save return file**. Verify that the encrypted `.qbqlock` file is stored separately from the computer. Record the deposit and return IDs. Confirm only when the file is safe. The final **Lock** button submits the actual deposit. A missing response leaves the result unknown. Check that deposit ID before doing anything else.
+5. Keep the wallet selected, open, unlocked and connected for automatic listing. Six confirmations and fresh relay checks are required within the first 24 hours from review. A seller must have at least 49 days left on the lock at admission. The quote lifetime starts when the wallet prepares the listing. Missing the window leaves the deposit locked.
+
+For example, one confirmed input worth **0.00100000 BTC** can fund a **0.00050000 BTC** lock at the current wallet policy. The funding fee is 0.00000308 BTC and change is 0.00049692 BTC. The scheduled return pays 0.00049774 BTC to the same wallet after a 0.00000226 BTC fee. Both fees apply even if no one reserves the quote. Always check the actual review.
+
+### Example screens
+
+These two screenshots illustrate different choices for a test balance of 0.001 BTC. **Max** selects 0.00099754 BTC for a single input. Entering 0.00050000 BTC instead leaves change and produces the review on the right. Both show sample data.
+
+| Max after the funding fee | Review a smaller lock |
+| --- | --- |
+| ![Max with one test input](images/wallet-lock-max.png) | ![Sample review with the funding fee, return fee and date](images/wallet-lock-review.png) |
+
+## If the book says Bitcoin unavailable
+
+The relay could not verify a current Bitcoin tip with both providers. This can happen during a rate limit or while the sources report different blocks. The board hides quotes and Windows checks readiness again before funding. The message says nothing about your balance. Changing the amount or paying a higher fee cannot resolve it.
+
+![The public book hides quotes during a Bitcoin provider outage](images/mainnet/bitcoin-checks-unavailable.png)
+
+Wait for **Quote feed live** before reviewing a new deposit. If you already approved one, check **Locks and returns** and the original transaction ID first. Do not send a second payment. Your signed return can still be submitted at maturity without the quote relay, provided the wallet has working access to the original chain.
+
+## Follow the deposit and restore a return
+
+Open **Locks and returns → Details** to compare the deposit ID, return ID and any quote ID. Each identifies a different event. A [relay receipt](security/market-locked-quotes.md#read-the-result) records listing activity only. Check the return transaction on its own chain before counting the money as available.
+
+- **Stop auto-list** withdraws permission to publish a pending quote. **Your quotes → Cancel quote** closes an existing listing. Neither action shortens a lock.
+- A reservation closes two opposite quotes with identical QBQ and BTC totals. The deposits remain separate and cannot be split. The same relay will not relist a cancelled output while it remains locked.
+- After maturity the selected, unlocked wallet tries to submit the signed return regardless of whether the quote listed, expired, was reserved or was cancelled. If the wallet was offline, reopen it and check the original chain. QBQ needs Full DNA. Bitcoin checks use Blockstream. Network outages, fee changes and chain reorganizations can delay or prevent confirmation.
+- On a replacement computer, restore the original wallet first, sync it and choose **Exchanger → Locks and returns → Restore return file**. Select the corresponding `.qbqlock` file and verify both IDs. Recovery never submits another deposit or authorizes a new listing. Keep the QBQ descriptor for independent withdrawal through **Vault** after maturity. Check for pending spends before trying another withdrawal.
+
 ## Check an existing lock
 
-1. Open **Exchanger** in Windows 1.3.13. The website and Chrome also display the book. Both network indicators must be ready for quotes to appear. An empty book means there are no visible, recently checked quotes.
-2. Use **List existing lock** only if you already control a qualifying output and have a separate recovery procedure. Ordinary Bitcoin deposits, spendable QBQ and height-based vaults do not qualify. The Exchanger cannot create or recover these time locks. Do not lock money to try this feature.
-3. A bid needs an existing Bitcoin output with the exact buyer key, amount and time condition. An ask needs an existing single-owner, backed-up QBQ time lock with at least 49 days remaining at acceptance. Each output must have six confirmations. Expiry must precede the lock opening.
-4. Check the full amount of each asset, output, public details and expiry before signing. A single output can back only one listing, even if you cancel it. The relay rechecks the chain. An unconfirmed response does not prove publication.
-5. A reservation requires two opposite, open quotes with identical totals. It removes both from the book. No partial fills, execution, payment, early unlock or automatic refund can follow from this action.
-
-Closing the wallet never overrides an on-chain time lock. After a disconnect check the [receipt endpoint](security/market-locked-quotes.md#read-the-result) for your quote. A receipt only records relay activity. Keep the original contract, backups and access to the original spending tools. When the lock matures, its owner still has to spend the output under the original rules.
+**List existing lock** is a separate path for an output you already control. A sale requires a backed-up, single-owner QBQ timestamp lock. For a purchase, supply the exact Bitcoin P2WSH output and lock time. The relay checks ownership, value, six confirmations and expiry before admitting either quote. Keep the original contract details and recovery software. Manually listing a lock does not prepare a return file for it.
 
 ## Earlier requests
 
@@ -61,7 +97,7 @@ Suppose the Bitcoin account shows **0.00100000 BTC** and an older buy request li
 
 The relay can record a cancellation before the reply reaches your wallet. Reconnect, refresh the same ID and inspect its status. If the wallet offers a retry, use the original signed cancellation. An identical retry can return the original receipt while the relay retains the record. A missing or stale response leaves the outcome unknown.
 
-A counterparty can be offline during cancellation. The relay must be reachable. There is no need to keep the wallet open for a refund. Private test-network tickets have separate [recovery conditions](swap-v3.md#remaining-risks).
+A counterparty can be offline during cancellation. The relay must be reachable. An archived V1 request has no deposit to recover. Private test-network tickets have separate [recovery conditions](swap-v3.md#remaining-risks).
 
 ## Verification and privacy
 

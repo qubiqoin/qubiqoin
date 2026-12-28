@@ -8,6 +8,14 @@
   <div class="notice warn" role="note">{{ic:warn}}<div><b>Internally reviewed, not independently audited.</b> No outside party has audited any part of QUBIQOIN. Internal review reports are published in the repository as they are written, and are labelled as internal.</div></div>
 
   <article class="prose">
+    <h2 id="release-1314">Before locking a balance in Exchanger</h2>
+    <p>On Windows, <b>Review lock</b> builds a real transaction from the selected wallet. The contract pays only its owner after a fixed time. There is no Mainnet cross-chain settlement. If you want to exchange coins immediately, do not fund a lock.</p>
+    <ul>
+      <li>A Bitcoin bid uses confirmed funds in the built-in account. Its lock lasts the selected quote lifetime plus 24 hours. Blockstream sees balance and transaction queries.</li>
+      <li>A QBQ ask needs Full DNA. The lock lasts 50 days, allowing a day for six confirmations while keeping 49 days at admission. Back up the descriptor and owner key path.</li>
+      <li>Check the full debit, return address, return amount and fees. Sign both transactions locally and save the encrypted <code>.qbqlock</code> return file separately before approving the deposit. A listing may fail even if the deposit succeeds.</li>
+    </ul>
+    <p>At maturity, select and unlock the original wallet. If you were offline it resumes checking. The network clock, provider availability and fees can delay acceptance. Check <b>Locks and returns</b> for the transaction IDs and confirmation status. If the local copy is lost, restore the wallet first, then choose <b>Restore return file</b>. Never send another payment to unlock funds. <a href="/docs/wallet-handbook/">Windows handbook</a>.</p>
     <h2 id="release-1313">Reading the Exchanger chart and Quick Swap</h2>
     <p>The chart groups currently open offers by placement time. Each candle shows proposed prices. It can change when an offer expires, closes or loses its latest check. The USD view applies today’s conversion to every candle. Neither the chart nor the order book proves that a trade took place.</p>
     <p>On Windows, in an expanded Chrome tab and on the <a href="{{com}}/exchange/">website</a>, <b>Quick Swap</b> searches whole quotes for an exact amount. Opening a result does not sign, reserve or pay. The <b>Trade</b> calculator can copy proposed amounts into a draft. Check the exact BTC and QBQ totals in Windows before signing a listing or reservation. Mainnet swap execution remains unavailable.</p>

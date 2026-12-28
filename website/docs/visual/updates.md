@@ -2,7 +2,13 @@
 
 If version 1.0.2 says **This is the newest release**, it has checked for an eligible signed release. A GitHub tag by itself cannot trigger an update. The wallet needs a valid manifest for its network, a matching signature and a package for its platform.
 
-The automatic updater never offered 1.3.0. You can go directly to [QBQ 1.3.13]({{com}}/news/#release-1313), which includes [locked quote checks]({{org}}/security/#release-1312), the [earlier request restrictions]({{org}}/security/#release-1311) and [ML-DSA fixes]({{org}}/security/#release-131). You do not need to move coins or enter recovery words to install the update.
+The automatic updater never offered 1.3.0. You can go directly to [QBQ 1.3.14]({{com}}/news/#release-1314), which includes [locked quote checks]({{org}}/security/#release-1312), the [earlier request restrictions]({{org}}/security/#release-1311) and [ML-DSA fixes]({{org}}/security/#release-131). You do not need to move coins or enter recovery words to install the update.
+
+## Keep lock records through an update
+
+If you have an active Mainnet lock, keep the encrypted `.qbqlock` file and both transaction IDs. For a QBQ lock, keep the complete descriptor and owner key path too. After restarting, select the original wallet, unlock it and check **Exchanger → Locks and returns**. A QBQ return requires synchronized Full DNA. Follow the [recovery guide]({{doc:visual-backup}}) if the record is missing.
+
+An update cannot shorten a lock or create a signed return for an earlier output you listed manually. Use the original contract and recovery software for those outputs.
 
 ## If Windows 1.3.3 stays on the loading screen
 

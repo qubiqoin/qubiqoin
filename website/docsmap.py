@@ -270,7 +270,7 @@ COLLECTIONS = [
            "Every command on this page was run; the outputs are what the program printed."),
          D("wallet-handbook", "/docs/wallet-handbook/", "wallet/handbook.md", "Wallet handbook", "Wallet handbook",
            "QUBIQOIN Wallet Handbook",
-           "Back up and send QBQ. Read the chart, inspect whole quotes with Quick Swap, list existing locks in Windows and cancel earlier requests."),
+           "Back up and send QBQ. Read the chart, inspect whole quotes with Quick Swap, review time locks and returns in Windows and cancel earlier requests."),
          D("echange-price", "/docs/wallets/echange-price/", "@repo:docs/spec/echange-price.md", "Test swap prices", "Reference prices for test swaps",
            "QBQ and Bitcoin Reference Price",
            "How the test wallet estimates a reference from verified swap records. Mainnet quotes show proposed terms without a settled trade price."),

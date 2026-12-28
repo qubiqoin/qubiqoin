@@ -2,7 +2,7 @@
 
 {{visual:swap-refunds}}
 
-**Test networks only.** These steps use QBQ devnet and Bitcoin regtest. Closing a Mainnet V2 quote cannot unlock or refund its underlying output. The owner must retain the original keys and lock details. See the [Windows handbook]({{doc:wallet-handbook}}).
+**Test networks only.** These steps use QBQ devnet and Bitcoin regtest. A Mainnet owner-only lock has a separate return schedule. Expiry, reservation and cancellation cannot shorten it. See [Locks and returns in Windows]({{doc:wallet-handbook}}).
 
 **Earlier Mainnet requests.** Open **Exchanger** in the original wallet to review the record. Either participant can cancel before expiry. An archived request or match holds no coins. Never make a separate payment to recover one.
 

@@ -18,7 +18,9 @@ use ::bitcoin::{
 use reqwest::{StatusCode, blocking::Client, header::CACHE_CONTROL};
 use serde::{Deserialize, de::DeserializeOwned};
 use std::{
+    collections::VecDeque,
     io::Read,
+    sync::{LazyLock, Mutex},
     thread,
     time::{Duration, Instant},
 };
@@ -29,7 +31,58 @@ const UNAVAILABLE: &str = "Both Bitcoin data sources must be current and agree."
 const INVALID: &str = "Bitcoin deposit is not confirmed, locked and available on both sources.";
 type Check<T> = Result<T, &'static str>;
 
+// Shared across requests and the observer. A normal idle hour needs about
+// 240 tip checks plus two requests per new block / five-minute refresh.
+// Leave capacity for health checks even under a burst of new publications.
+#[derive(Default)]
+struct Budget {
+    calls: VecDeque<Instant>,
+    proofs: VecDeque<Instant>,
+    blocked: Option<Instant>,
+}
+impl Budget {
+    fn allow(&mut self, at: Instant, health: bool) -> Check<()> {
+        for q in [&mut self.calls, &mut self.proofs] {
+            while q
+                .front()
+                .is_some_and(|t| at.saturating_duration_since(*t) >= Duration::from_secs(3600))
+            {
+                q.pop_front();
+            }
+        }
+        if self.blocked.is_some_and(|until| at < until)
+            || self.calls.len() >= 640
+            || (!health && self.proofs.len() >= 340)
+        {
+            return Err(UNAVAILABLE);
+        }
+        self.calls.push_back(at);
+        if !health {
+            self.proofs.push_back(at);
+        }
+        Ok(())
+    }
+    fn throttle(&mut self, at: Instant, seconds: u64) {
+        let until = at + Duration::from_secs(seconds.clamp(60, 86400));
+        self.blocked = Some(self.blocked.map_or(until, |t| t.max(until)));
+    }
+}
+static RATE: LazyLock<Mutex<Budget>> = LazyLock::new(Mutex::default);
+
+#[derive(Default)]
+pub(super) struct TipCache(Option<(Instant, Block)>);
+impl TipCache {
+    fn matching(&self, id: &str, time: u64, tick: Instant) -> Option<&Block> {
+        let (at, b) = self.0.as_ref()?;
+        (b.id == id
+            && tick.saturating_duration_since(*at) < Duration::from_secs(300)
+            && b.fresh(time).is_ok())
+        .then_some(b)
+    }
+}
+
 struct Sources<'a> {
+    health: bool,
     // The parent builds this client without redirect or proxy support.
     client: &'a Client,
     start: Instant,
@@ -52,6 +105,23 @@ impl Sources<'_> {
             .timeout(budget.min(Duration::from_secs(5)))
             .send()
             .map_err(|_| UNAVAILABLE)?;
+        if response.status() == StatusCode::TOO_MANY_REQUESTS {
+            let seconds = response
+                .headers()
+                .get(reqwest::header::RETRY_AFTER)
+                .and_then(|v| v.to_str().ok()?.parse().ok())
+                .unwrap_or(90);
+            RATE.lock()
+                .map_err(|_| UNAVAILABLE)?
+                .throttle(Instant::now(), seconds);
+            // Only static service names and delays are logged. Never log an
+            // observer request path, response body or transaction identifier.
+            eprintln!(
+                "Market observer paused after HTTP 429 from {base} for {} seconds",
+                seconds.clamp(60, 86400)
+            );
+            return Err(UNAVAILABLE);
+        }
         if response.status() != StatusCode::OK
             || response.url().as_str() != url
             || response.content_length().is_some_and(|n| n > limit)
@@ -77,6 +147,11 @@ impl Sources<'_> {
         limit: u64,
         parse: impl Fn(Vec<u8>) -> Check<T> + Sync,
     ) -> Check<T> {
+        // Charge the pair before spawning either worker. If either provider
+        // requests a pause we must not keep polling it through the other leg.
+        RATE.lock()
+            .map_err(|_| UNAVAILABLE)?
+            .allow(Instant::now(), self.health)?;
         thread::scope(|scope| {
             let other = thread::Builder::new()
                 .spawn_scoped(scope, || parse(self.get(SOURCES[1], path, limit)?))
@@ -254,12 +329,28 @@ fn unspent(bytes: Vec<u8>) -> Check<()> {
     Ok(())
 }
 
-pub(super) fn health(client: &Client, now: u64) -> Check<()> {
+pub(super) fn health(client: &Client, now: u64, cache: &mut TipCache) -> Check<String> {
+    let start = Instant::now();
     let sources = Sources {
         client,
-        start: Instant::now(),
+        start,
+        health: true,
     };
-    sources.tip(now).map(|_| ())
+    // Both providers must return the same live hash on every sweep.
+    // Reuse only the checked header for that exact hash. A failed request
+    // cannot fall back to cached readiness.
+    let hash = sources.block_id("blocks/tip/hash")?;
+    if cache.matching(&hash, now, start).is_none() {
+        if sources.block_id("block-height/0")?
+            != genesis_block(Network::Bitcoin).block_hash().to_string()
+        {
+            return Err(UNAVAILABLE);
+        }
+        let block = sources.block(&hash)?;
+        block.fresh(now)?;
+        cache.0 = Some((start, block));
+    }
+    Ok(hash)
 }
 
 pub(super) fn check(client: &Client, o: &Terms, now: u64) -> Check<Evidence> {
@@ -275,6 +366,7 @@ pub(super) fn check(client: &Client, o: &Terms, now: u64) -> Check<Evidence> {
     let script = witness(&o.owner, o.unlock)?.to_p2wsh();
     let txid = o.txid.parse::<Txid>().map_err(|_| INVALID)?;
     let sources = Sources {
+        health: false,
         client,
         start: Instant::now(),
     };
@@ -312,6 +404,51 @@ mod tests {
     use super::*;
     use ::bitcoin::{Amount, OutPoint, TxIn, TxOut, absolute::LockTime, transaction};
 
+    #[test]
+    fn budget_keeps_headroom_and_respects_retry_after() {
+        let start = Instant::now();
+        let mut budget = Budget::default();
+        for _ in 0..340 {
+            budget.allow(start, false).unwrap();
+        }
+        assert!(budget.allow(start, false).is_err());
+        for _ in 0..300 {
+            budget.allow(start, true).unwrap();
+        }
+        assert!(budget.allow(start, true).is_err());
+        let later = start + Duration::from_secs(3600);
+        budget.allow(later, true).unwrap();
+        budget.throttle(later, 180);
+        budget.throttle(later, 10);
+        assert!(budget.allow(later, true).is_err());
+        assert!(
+            budget
+                .allow(later + Duration::from_secs(179), false)
+                .is_err()
+        );
+        budget
+            .allow(later + Duration::from_secs(180), false)
+            .unwrap();
+    }
+    #[test]
+    fn cached_header_expires_and_requires_the_same_live_hash() {
+        let at = Instant::now();
+        let h = Block {
+            height: 900_000,
+            ..genesis()
+        };
+        let t = h.mediantime;
+        let hash = h.id.clone();
+        let cache = TipCache(Some((at, h)));
+        assert!(cache.matching(&hash, t, at).is_some());
+        assert!(cache.matching(&hash, t + 7201, at).is_none());
+        assert!(
+            cache
+                .matching(&hash, t, at + Duration::from_secs(300))
+                .is_none()
+        );
+        assert!(cache.matching(&"ff".repeat(32), t, at).is_none());
+    }
     fn genesis() -> Block {
         let h = genesis_block(Network::Bitcoin).header;
         Block {

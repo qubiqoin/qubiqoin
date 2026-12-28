@@ -296,9 +296,9 @@ def llms(site, launched, release):
         "- Vocabulary: a node is called a DNA (Full DNA, Light DNA, Seed DNA).",
         "- Wallets: Windows desktop, Android light wallet and Chrome extension. Linux has node and miner packages. "
         "Hive OS has a miner package. Android and Chrome downloads are separate from the signed desktop manifest.",
-        "- Exchanger at https://qubiqoin.com/exchange/ shows QBQ/BTC quotes for existing time locks. Windows can reserve "
-        "opposite whole lots with identical amounts. Chrome and the web can only monitor V2 quotes. No payment, Mainnet "
-        "settlement or Quick Swap. Earlier requests remain in a separate cancellation archive.",
+        "- Exchanger at https://qubiqoin.com/exchange/ shows QBQ/BTC quotes. Windows supports owner time locks and "
+        "signed returns after maturity. Fees apply even without a listing. Quick Swap inspects whole lots. "
+        "Chrome and the web cannot fund locks. Mainnet cross-chain settlement is unavailable.",
         "- Community: https://qubiqoin.com/talks/ is a public website chat. The desktop wallet opens News in a browser.",
         f"- Founder: {P.FOUNDER}. Derived from Genoryn Krypton ({P.UPSTREAM}). Licence: MIT OR Apache-2.0.",
         f"- Source code: {P.REPO}",
