@@ -238,6 +238,9 @@ impl Locked {
         }
         self.journal.lock().ok()?.status(id, now())
     }
+    pub(super) fn recovery(&self) -> Option<Value> {
+        self.journal.lock().ok()?.recovery(now())
+    }
     pub(super) fn index(&self) -> Value {
         let t = now();
         let mut ready = (false, false);

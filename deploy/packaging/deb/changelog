@@ -1,3 +1,9 @@
+qubiqoin (1.3.17) unstable; urgency=high
+
+  * Find saved returns and restore eligible QBQ locks without a backup picker.
+
+ -- QUBIQOIN <364514518+qubiqoin@users.noreply.github.com>  Mon, 28 Dec 2026 11:54:00 +0000
+
 qubiqoin (1.3.16) unstable; urgency=high
 
   * Pause new market deposits and separate quote viewing from lock recovery.

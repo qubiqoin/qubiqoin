@@ -37,24 +37,24 @@ fn intent(terms: Terms, kind: &str, at: u64, counter: String) -> Intent {
         counter,
     }
 }
+fn ask_proof(kind: &str, at: u64) -> Proof {
+    let secret = SecretBundle::from_seed(&[19; SEED_LEN]);
+    let owner = hex::encode(secret.public().key_id());
+    let intent = intent(order("sell", owner, T), kind, at, String::new());
+    let signature = secret.sign_auth(&intent.digest()).unwrap();
+    Proof {
+        key: hex::encode(secret.public().to_bytes()),
+        signature: format!(
+            "{}{}",
+            hex::encode(&signature.ml_sig[..]),
+            hex::encode(&signature.slh_sig[..])
+        ),
+        intent,
+    }
+}
 fn ask() -> Proof {
     static ASK: OnceLock<Proof> = OnceLock::new();
-    ASK.get_or_init(|| {
-        let secret = SecretBundle::from_seed(&[19; SEED_LEN]);
-        let owner = hex::encode(secret.public().key_id());
-        let intent = intent(order("sell", owner, T), "list", T, String::new());
-        let signature = secret.sign_auth(&intent.digest()).unwrap();
-        Proof {
-            key: hex::encode(secret.public().to_bytes()),
-            signature: format!(
-                "{}{}",
-                hex::encode(&signature.ml_sig[..]),
-                hex::encode(&signature.slh_sig[..])
-            ),
-            intent,
-        }
-    })
-    .clone()
+    ASK.get_or_init(|| ask_proof("list", T)).clone()
 }
 fn bid_proof(intent: Intent) -> Proof {
     let secret = SecretKey::from_slice(&[23; 32]).unwrap();
@@ -207,6 +207,73 @@ fn commit_requires_current_evidence_for_each_exact_output() {
 }
 
 #[test]
+fn recovery_only_exposes_qbq_outpoints_until_one_day_after_maturity() {
+    let root = tempfile::tempdir().unwrap();
+    let mut j = Journal::open(root.path()).unwrap();
+    let a = ask();
+    let o = &a.intent.terms;
+    let expected = |at: u64, visible: bool| {
+        let mut outputs = vec![];
+        if visible {
+            outputs.push(serde_json::json!({"txid":o.txid,"vout":o.vout,"unlock":o.unlock}));
+        }
+        Some(serde_json::json!({"network":"mainnet","version":2,"time":at,"outputs":outputs}))
+    };
+    list(&mut j, &bid(T));
+    assert_eq!(j.recovery(T), expected(T, false));
+    list(&mut j, &a);
+    assert_eq!(j.recovery(T - 1), expected(T - 1, false));
+    assert_eq!(j.recovery(T), expected(T, true));
+    assert_eq!(j.recovery(o.expires), expected(o.expires, true));
+    let cancel = ask_proof("cancel", T + 1);
+    authenticate(&cancel).unwrap();
+    j.commit(cancel, T + 1, &[]).unwrap();
+    drop(j);
+    let j = Journal::open(root.path()).unwrap();
+    let path = root.path().join("locked-v2/orders");
+    let before = fs::read(&path).unwrap();
+    assert!(j.status(&o.id(), o.expires + 86_400).is_none());
+    for at in [T + 2, o.expires + 86_400, o.unlock, o.unlock + 86_400] {
+        assert_eq!(j.recovery(at), expected(at, true));
+    }
+    let after = o.unlock + 86_401;
+    assert_eq!(j.recovery(after), expected(after, false));
+    assert_eq!(before, fs::read(path).unwrap());
+}
+
+#[tokio::test]
+async fn recovery_uses_the_status_read_limits_without_observers() {
+    use crate::{Book, HeaderMap, Limits, Relay, Semaphore, State, StatusCode, locked_recovery};
+    use std::sync::Arc;
+    let root = tempfile::tempdir().unwrap();
+    let relay = Arc::new(Relay {
+        fx: None,
+        book: Mutex::new(Book::load(root.path(), now()).unwrap()),
+        locked: Arc::new(Locked {
+            source: None,
+            journal: Mutex::new(Journal::open(root.path()).unwrap()),
+            seen: Mutex::new(Observations::default()),
+            writer: Mutex::new(()),
+        }),
+        limits: Mutex::new(Limits::new()),
+        verify: Arc::new(Semaphore::new(1)),
+        reads: Arc::new(Semaphore::new(1)),
+    });
+    let get = || locked_recovery(State(relay.clone()), HeaderMap::new());
+    let first = get().await;
+    assert_eq!(first.status(), StatusCode::OK);
+    assert_eq!(relay.limits.lock().unwrap().total, 2);
+    let raw = axum::body::to_bytes(first.into_body(), 512).await.unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&raw).unwrap();
+    assert_eq!(body["outputs"], serde_json::json!([]));
+    let permit = relay.reads.try_acquire().unwrap();
+    assert_eq!(get().await.status(), StatusCode::TOO_MANY_REQUESTS);
+    drop(permit);
+    relay.limits.lock().unwrap().total = 16_000;
+    assert_eq!(get().await.status(), StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[test]
 fn reservation_is_exclusive_atomic_and_verified_after_restart() {
     let root = tempfile::tempdir().unwrap();
     let mut j = Journal::open(root.path()).unwrap();
@@ -250,6 +317,11 @@ fn reservation_is_exclusive_atomic_and_verified_after_restart() {
     let j = Journal::open(root.path()).unwrap();
     assert!(j.contains(&reserve));
     assert_eq!(j.active(T + 1), vec![different.intent.terms]);
+    let o = &a.intent.terms;
+    assert_eq!(
+        j.recovery(T + 1).unwrap()["outputs"],
+        serde_json::json!([{"txid":o.txid,"vout":o.vout,"unlock":o.unlock}])
+    );
     for p in [&a, &b, &reserve] {
         assert!(j.preflight(p, T + 1).is_err());
     }
@@ -355,6 +427,7 @@ fn external_disk_change_is_fatal_and_a_checksum_is_not_an_owner_signature() {
     let cancel = follow(&p, "cancel", T, String::new());
     assert!(j.commit(cancel.clone(), T, &[]).is_err());
     assert!(j.active(T).is_empty());
+    assert!(j.recovery(T).is_none());
     assert!(!j.contains(&cancel));
     drop(j);
     assert!(Journal::open(root.path()).is_err());

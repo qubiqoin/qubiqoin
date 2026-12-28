@@ -1131,6 +1131,26 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
 .lq-personal h3 {font-size:15px; margin:0 0 9px}
 .lq-own { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:10px 0; border-top:1px solid var(--line); font-size:13px; overflow-wrap:anywhere }
 .lq-own small { display:block; margin-top:3px; font-size:12px; color:var(--text-secondary) }
+.lq-personal.lq-returns { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; max-height:none; overflow:visible;
+  font-size:13px; line-height:1.45; overflow-wrap:anywhere; scroll-margin-block:12px }
+.lq-returns .card-head { gap:8px }
+.lq-returns .card-head h3 { display:flex; gap:8px; align-items:center; margin:0 }
+.lq-returns .card-head h3 .ic { color:var(--accent-text) }
+.lq-returns .muted { margin:0; font-size:13px }
+.lq-returns .stack-sm:empty,.lq-returns-list:empty { display:none }
+.lq-returns-list .lq-own { font-variant-numeric:tabular-nums; padding:12px 0 5px }
+.lq-returns-list .lq-own > div { min-width:0 }
+.lq-returns-list .lq-own .cluster { gap:6px }
+.lq-returns-list time { display:inline-block; max-width:100% }
+.lq-returns-list .lq-own small[role=status] { color:var(--status-warning) }
+.lq-returns-list > p { border-top:1px solid var(--line); padding-top:10px }
+.lq-returns-import { border-top:1px solid var(--line); padding-top:9px }
+.lq-returns-import summary { cursor:pointer; font-weight:600 }
+.lq-returns-import .muted { margin:8px 0 }
+@media(max-width:520px) {
+  .lq-personal.lq-returns { padding:12px }
+  .lq-returns .card-head .btn { width:100% }
+}
 @media(min-width:1250px) { #market-archive .exchange-accounts .btc-inline-actions { display:flex;align-items:center;flex-wrap:wrap } }
 @media(max-width:1080px) { #market-archive .exchange-accounts { padding:10px;gap:10px } }
 

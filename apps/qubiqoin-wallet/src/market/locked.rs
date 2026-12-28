@@ -1,6 +1,7 @@
 //! Native V2 review and publication. All book rows are relay observations,
 //! never payment evidence. An order can refer to one pre-existing output.
 //! No transaction signing or broadcast APIs are used in this module.
+mod recovery;
 use super::{App, CHANGED, URL, active_words, confirmation, current};
 use anyhow::{Context, Result, bail, ensure};
 use axum::{
@@ -156,6 +157,10 @@ impl Book {
 }
 
 fn remote(event: Option<&Proof>, limit: usize) -> Result<Vec<u8>> {
+    request(event, limit, "/locked")
+}
+
+fn request(event: Option<&Proof>, limit: usize, path: &'static str) -> Result<Vec<u8>> {
     #[cfg(test)]
     if let Some(result) = super::funding::tests::relay(event) {
         return result;
@@ -170,7 +175,7 @@ fn remote(event: Option<&Proof>, limit: usize) -> Result<Vec<u8>> {
     let req = match event {
         Some(p) => client.post(URL).header("X-QBQ-Wallet", "native-v1").json(p),
         None => client
-            .get(format!("{URL}/locked"))
+            .get(format!("{URL}{path}"))
             .header("Cache-Control", "no-cache, no-store"),
     };
     let err = if event.is_some() { RECEIPT } else { OFFLINE };
@@ -487,6 +492,9 @@ fn handle(app: &App, mut input: Value) -> Result<Value> {
         .market_gate
         .try_lock()
         .context("Wait for the previous market action.")?;
+    if input["op"] == "find_vault" || input["op"] == "recover_vault" {
+        return recovery::handle(app, &id, epoch, input);
+    }
     if input["op"] == "discard" {
         let mut state = session()?;
         if state

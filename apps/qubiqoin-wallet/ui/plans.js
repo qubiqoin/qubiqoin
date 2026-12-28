@@ -31,6 +31,11 @@ const templates = {
 };
 
 const short = value => value.slice(0, 9) + "…" + value.slice(-7);
+const ownerLock = data => data.kind === "vault" && Number.isSafeInteger(data.owner_return_at) &&
+  data.owner_return_at > 0 && data.owner_return_at <= 8640000000000 &&
+  data.members.length === 1 && data.members[0].own === true;
+const earliestReturn = data => "Earliest return · " +
+  new Date(data.owner_return_at * 1000).toISOString().slice(0, 19).replace("T", " ") + " UTC";
 function integer(input, label, max = 4294967295) {
   const text = input.value.trim();
   if (!/^[1-9][0-9]*$/.test(text) || Number(text) > max) throw new Error("Enter a whole number from 1 to " + max + " for " + label + ".");
@@ -54,7 +59,7 @@ export function buildPlans(c, openReview) {
   const members = data => h("div", { class: "plan-members" }, data.members.map(m =>
     h("div", null, group(h("b", { text: m.role }), m.own ? tag("This wallet") : null), h("code", { text: m.key }))));
   const details = data => [
-    note(data.rule), members(data), section("Contract address", hashbox(data.address)),
+    note(ownerLock(data) ? earliestReturn(data) : data.rule), members(data), section("Contract address", hashbox(data.address)),
     section("Descriptor with checksum", hashbox(data.descriptor, "Copy")),
   ];
   const views = {};
@@ -238,19 +243,40 @@ export function buildPlans(c, openReview) {
 
     function record(data) {
       const role = data.members.find(m => m.own).role;
+      const owner = ownerLock(data);
+      const exchange = data.exchange_deposit === true;
+      function actions(o) {
+        if (o.automatic_return) return tag("Automatic return tracked · See Locks and returns");
+        if (o.blocked) return tag(owner && o.blocked.startsWith("Locked until chain median time ")
+          ? "Waiting for network time" : o.blocked);
+        if (!data.backup) return null;
+        const review = owner && o.required === 1 && o.blocked === null ? button("Review return", {
+          kind: "btn-primary", small: true, on: async () => {
+            const plan = await request("spend", {
+              descriptor: data.descriptor, outpoint: o.outpoint, destination: "return_to_owner", psqt: null,
+            });
+            if (plan.partial || plan.detail?.owner_return !== true || plan.detail.address !== data.members[0].address)
+              throw new Error("The return destination changed. Refresh the contract and try again.");
+            openReview(plan);
+          },
+        }) : null;
+        if (exchange) return review;
+        return group(review, button("Spend", { small: true, on: () => withdraw(data, o) }));
+      }
       const deposits = data.outputs.map(o => h("div", { class: "plan-deposit" },
         h("div", { class: "stack-sm" },
           h("strong", { text: qbq(o.value) + " QBQ" }),
           h("small", { text: "Block " + int(o.height) + " · " + short(o.outpoint), title: o.outpoint }),
           o.claim_height ? h("small", { text: "Heir can claim from block " + int(o.claim_height) }) : null),
-        o.blocked ? tag(o.blocked) : data.backup ? button("Spend", { small: true, on: () => withdraw(data, o) }) : null));
+        actions(o)));
       return h("article", { class: "stack-sm plan-record" },
-        group(tag(role), h("code", { text: short(data.address), title: data.address })),
-        note(data.rule),
+        group(tag(exchange ? "Exchanger deposit" : role), h("code", { text: short(data.address), title: data.address })),
+        owner ? h("strong", { text: earliestReturn(data) }) : note(data.rule),
+        owner ? note("The network clock controls when this deposit opens. A return pays this wallet’s original key after the network fee.") : null,
         group(button("View descriptor", { icon: "eye", small: true, on: () => modal(t.name, details(data), [button("Close", { on: closeModal })]) }),
           !data.backup ? button("Verify backup", { small: true, on: () => inspect(data) }) :
-            !data.funding_blocked ? button("Fund", { small: true, icon: "plus", on: () => fund(data) }) : null),
-        data.funding_blocked ? note(data.funding_blocked) : null,
+            !exchange && !data.funding_blocked ? button("Fund", { small: true, icon: "plus", on: () => fund(data) }) : null),
+        !exchange && data.funding_blocked ? note(data.funding_blocked) : null,
         deposits.length ? deposits : note("No confirmed deposits in this wallet’s last scan."));
     }
 
@@ -261,7 +287,8 @@ export function buildPlans(c, openReview) {
       try {
         const result = await api("/api/plans");
         if (number !== lastRequest || generation !== start || !active(id) || result.wallet !== id) return;
-        const items = result.contracts.filter(item => item.kind === kind);
+        const items = result.contracts.filter(item => item.kind === kind)
+          .sort((a, b) => Number(b.exchange_deposit === true) - Number(a.exchange_deposit === true));
         height.textContent = result.next_height ? "Next block " + int(result.next_height) : "Awaiting sync";
         c.put(feed, items, () => items.length ? items.map(record) : [note("Your saved contracts and confirmed deposits will appear here.")]);
       } catch (e) {

@@ -100,6 +100,27 @@ async fn locked(State(s): State<Shared>, h: HeaderMap) -> Response {
     .unwrap_or_else(|_| denied())
 }
 async fn locked_status(State(s): State<Shared>, h: HeaderMap, Path(id): Path<String>) -> Response {
+    locked_read(s, h, move |book| match book.status(&id) {
+        Some(v) => ok(v),
+        None => fail(StatusCode::NOT_FOUND, "Unknown locked quote."),
+    })
+    .await
+}
+async fn locked_recovery(State(s): State<Shared>, h: HeaderMap) -> Response {
+    locked_read(s, h, |book| match book.recovery() {
+        Some(v) => ok(v),
+        None => fail(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Recovery hints unavailable.",
+        ),
+    })
+    .await
+}
+async fn locked_read(
+    s: Shared,
+    h: HeaderMap,
+    read: impl FnOnce(&collateral::Locked) -> Response + Send + 'static,
+) -> Response {
     if !allow(&s, &h, 2) {
         return denied();
     }
@@ -108,10 +129,7 @@ async fn locked_status(State(s): State<Shared>, h: HeaderMap, Path(id): Path<Str
     };
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        match s.locked.status(&id) {
-            Some(v) => ok(v),
-            None => fail(StatusCode::NOT_FOUND, "Unknown locked quote."),
-        }
+        read(&s.locked)
     })
     .await
     .unwrap_or_else(|_| denied())
@@ -235,6 +253,7 @@ async fn main() -> std::io::Result<()> {
     let app = Router::new()
         .route("/v1/market", get(feed).post(submit))
         .route("/v1/market/locked", get(locked))
+        .route("/v1/market/locked/recovery", get(locked_recovery))
         .route("/v1/market/locked/{id}", get(locked_status))
         .route("/v1/market/{id}", get(proof))
         .layer(DefaultBodyLimit::max(80 * 1024))

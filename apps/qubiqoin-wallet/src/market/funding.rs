@@ -23,6 +23,8 @@ use std::{
     time::{Duration, Instant},
 };
 use zeroize::Zeroizing;
+mod recovery;
+
 const BAD: &str = "The recovery file is invalid or belongs to another wallet.";
 const BUSY: &str = "Another wallet action is running. Try again shortly.";
 const DEPOSITS_PAUSED: &str = "New market deposits are disabled. These locks cannot exchange BTC and QBQ. Existing returns remain available.";
@@ -168,6 +170,9 @@ impl Store {
             .filter(|s| s.id == id)
             .context(CHANGED)?
             .wallet;
+        Self::from_wallet(app, w)
+    }
+    fn from_wallet(app: &App, w: &Wallet) -> Result<Self> {
         ensure!(w.network() == Network::Mainnet && !w.is_locked(), CHANGED);
         let wallet = hex::encode(w.wallet_id());
         Ok(Self {
@@ -186,39 +191,59 @@ impl Store {
     }
     // The recovery-only copy is never edited by the active job watcher.
     // Its exact on-disk format is the same as "Save another copy".
-    fn backup(&self, txid: &str, extension: &str, bytes: &[u8]) -> Result<Vec<u8>> {
-        ensure!(is_hex(txid, 64) && is_hex(&self.wallet, 64), BAD);
+    fn backups(&self) -> Result<PathBuf> {
+        ensure!(is_hex(&self.wallet, 64), BAD);
         let root = self.dir.parent().and_then(Path::parent).context(BAD)?;
-        let parent = root.join("quote-backups");
-        let dir = parent.join(&self.wallet);
-        for d in [&parent, &dir] {
-            match fs::create_dir(d) {
-                Ok(()) => (),
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
-                Err(e) => return Err(e.into()),
-            }
-            let meta = fs::symlink_metadata(d)?;
-            ensure!(meta.is_dir() && !meta.is_symlink(), BAD);
-            #[cfg(windows)]
-            {
-                use std::os::windows::fs::MetadataExt;
-                ensure!(meta.file_attributes() & 0x400 == 0, BAD);
-            }
-        }
+        Ok(root.join("quote-backups").join(&self.wallet))
+    }
+    fn backup(&self, txid: &str, extension: &str, bytes: &[u8]) -> Result<Vec<u8>> {
+        ensure!(
+            is_hex(txid, 64) && matches!(extension, "qbqlock" | "qbqdesc"),
+            BAD
+        );
+        let dir = self.backups()?;
+        let _dirs = recovery::directories(&dir, true)?.context(BAD)?;
         let path = dir.join(format!("QBQ-{txid}.{extension}"));
         // Never replace a previous backup, even on ambiguous submission.
         file::write_new(&path, hex::encode(bytes).as_bytes())?;
-        let stored = hex::decode(file::read_file(&path)?)?;
+        let stored = hex::decode(recovery::read(&path, 2 * LIMIT)?)?;
         ensure!(stored == bytes, "Could not verify the recovery copy.");
         Ok(stored)
     }
     fn backup_descriptor(&self, p: &qbq::Review) -> Result<()> {
+        self.descriptor_copy(&p.txid, &p.descriptor, &p.owner_path, false)
+    }
+    fn descriptor_copy(
+        &self,
+        txid: &str,
+        descriptor: &str,
+        owner_path: &str,
+        allow_existing: bool,
+    ) -> Result<()> {
+        ensure!(
+            is_hex(txid, 64)
+                && (1..=65536).contains(&descriptor.len())
+                && (1..=128).contains(&owner_path.len()),
+            BAD
+        );
         let plain = Zeroizing::new(serde_json::to_vec(&json!({
             "type":"qbq-lock-descriptor-v1","wallet":self.wallet,
-            "descriptor":p.descriptor,"owner_path":p.owner_path,"txid":p.txid
+            "descriptor":descriptor,"owner_path":owner_path,"txid":txid
         }))?);
-        let sealed = FileKey::from_seed(&self.seed)?.seal(LOCK_MAGIC, &plain)?;
-        let bytes = self.backup(&p.txid, "qbqdesc", &sealed)?;
+        let dir = self.backups()?;
+        let _held = recovery::directories(&dir, true)?.context(BAD)?;
+        let path = dir.join(format!("QBQ-{txid}.qbqdesc"));
+        let bytes = match fs::symlink_metadata(&path) {
+            Ok(_) => {
+                ensure!(allow_existing, "A descriptor backup already exists.");
+                hex::decode(recovery::read(&path, 2 * LIMIT)?)?
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                let sealed = FileKey::from_seed(&self.seed)?.seal(LOCK_MAGIC, &plain)?;
+                self.backup(txid, "qbqdesc", &sealed)?
+            }
+            Err(e) => return Err(e.into()),
+        };
         let (_, opened) = FileKey::open_with_seed(LOCK_MAGIC, &bytes, &self.seed)?;
         ensure!(opened.as_slice() == plain.as_slice(), BAD);
         Ok(())
@@ -245,16 +270,15 @@ impl Store {
         Ok(j)
     }
     fn read(&self, p: &Path) -> Result<Job> {
-        let info = fs::symlink_metadata(p)?;
-        ensure!(info.is_file() && info.len() <= LIMIT as u64, BAD);
-        let j = self.unpack(&file::read_file(p)?)?;
+        let _dirs = recovery::directories(&self.dir, false)?.context(BAD)?;
+        let j = self.unpack(&recovery::read(p, LIMIT)?)?;
         ensure!(self.path(&j.terms.txid)? == p, BAD);
         Ok(j)
     }
     fn files(&self) -> Result<Vec<PathBuf>> {
-        if !self.dir.try_exists()? {
+        let Some(_dirs) = recovery::directories(&self.dir, false)? else {
             return Ok(vec![]);
-        }
+        };
         let mut v = Vec::new();
         for entry in fs::read_dir(&self.dir)? {
             let p = entry?.path();
@@ -271,18 +295,74 @@ impl Store {
     fn save(&self, j: &Job, new: bool) -> Result<()> {
         let bytes = self.pack(j)?;
         let path = self.path(&j.terms.txid)?;
+        let _dirs = recovery::directories(&self.dir, true)?.context(BAD)?;
         if new {
-            fs::create_dir_all(&self.dir)?;
             file::write_new(&path, &bytes)?;
         } else {
+            recovery::check_file(&path)?;
             file::write_atomic(&path, &bytes)?;
         }
         ensure!(
-            file::read_file(&path)? == bytes,
+            recovery::read(&path, LIMIT)? == bytes,
             "Could not verify the saved refund."
         );
         Ok(())
     }
+}
+/// The caller has verified the owner and policy and holds market_gate.
+/// No descriptor import or wallet change is permitted in this step.
+pub(super) fn backup_recovered_descriptor(
+    app: &App,
+    id: &str,
+    txid: &str,
+    descriptor: &str,
+    owner_path: &str,
+) -> Result<()> {
+    ensure!(
+        app.network == Network::Mainnet && !app.opts.fixture,
+        CHANGED
+    );
+    let epoch = current(app, id, None)?.generation;
+    let store = Store::open(app, id)?;
+    selected(app, id, epoch, |_| {
+        store.descriptor_copy(txid, descriptor, owner_path, true)
+    })
+}
+
+/// Vault already holds the selected session. Never take the session lock
+/// again here. An unreadable ciphertext alone cannot prove a return exists.
+pub(crate) fn tracks_qbq_return(
+    app: &App,
+    wallet: &Wallet,
+    point: &qubiqoin_core::tx::OutPoint,
+) -> Result<bool> {
+    if app.network != Network::Mainnet || wallet.network() != Network::Mainnet || point.index != 0 {
+        return Ok(false);
+    }
+    let dir = app
+        .dir
+        .join("quote-returns")
+        .join(hex::encode(wallet.wallet_id()));
+    let Some(_held) = recovery::directories(&dir, false)? else {
+        return Ok(false);
+    };
+    let txid = hex::encode(point.txid);
+    let path = dir.join(format!("{txid}.qbqlock"));
+    match fs::symlink_metadata(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e.into()),
+        Ok(_) => (),
+    }
+    let bytes = recovery::read(&path, LIMIT)?;
+    let store = Store::from_wallet(app, wallet)?;
+    let Ok(job) = store.unpack(&bytes) else {
+        return Ok(false);
+    };
+    Ok(job.terms.txid == txid
+        && job.terms.vout == point.index
+        && matches!(job.pair, Return::Qbq { .. })
+        && job.returned.unwrap_or(0) < 6
+        && job.validate(wallet).is_ok())
 }
 pub(crate) fn reserved_btc(app: &App, id: &str) -> Result<HashSet<OutPoint>> {
     let mut used = HashSet::new();
@@ -344,7 +424,7 @@ impl Draft {
         Ok(t)
     }
 }
-fn selected<T>(
+pub(super) fn selected<T>(
     app: &App,
     id: &str,
     epoch: u64,
@@ -630,16 +710,27 @@ fn owner_key(path: &str, account: u32, cached: usize) -> Result<KeyPath> {
 }
 fn restore(app: &App, id: &str, epoch: u64, store: &Store, kit: &str) -> Result<Value> {
     ensure!(kit.len() <= LIMIT * 2, BAD);
-    let mut j = store.unpack(&hex::decode(kit).context(BAD)?)?;
+    let job = store.unpack(&hex::decode(kit).context(BAD)?)?;
+    let txid = job.terms.txid.clone();
+    ensure!(
+        restore_job(app, id, epoch, store, job)?,
+        "This deposit is already tracked."
+    );
+    Ok(json!({"ok":true,"txid":txid}))
+}
+
+// Both a manually supplied file and a local copy must pass these checks.
+// Callers hold market_gate. A healthy record always wins over a backup.
+fn restore_job(app: &App, id: &str, epoch: u64, store: &Store, mut j: Job) -> Result<bool> {
     let path = store.path(&j.terms.txid)?;
+    let _dirs = recovery::directories(&store.dir, true)?.context(BAD)?;
     let damaged = match fs::symlink_metadata(&path) {
-        Ok(info) => {
-            ensure!(info.is_file() && info.len() <= LIMIT as u64, BAD);
-            let bytes = file::read_file(&path)?;
-            ensure!(
-                store.unpack(&bytes).is_err(),
-                "This deposit is already tracked."
-            );
+        Ok(_) => {
+            let bytes = recovery::read(&path, LIMIT)?;
+            if let Ok(existing) = store.unpack(&bytes) {
+                ensure!(existing.terms.txid == j.terms.txid, BAD);
+                return Ok(false);
+            }
             Some(bytes)
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
@@ -660,6 +751,12 @@ fn restore(app: &App, id: &str, epoch: u64, store: &Store, kit: &str) -> Result<
             owner_path,
         } = &j.pair
         {
+            let refund = decode(refund)?;
+            ensure!(
+                hex::encode(refund.txid()) == j.refund_id
+                    && refund.outputs.first().is_some_and(|o| o.value() == j.net),
+                BAD
+            );
             if let Some(path) = owner_path {
                 let state = s.wallet.state();
                 let count = state
@@ -670,18 +767,18 @@ fn restore(app: &App, id: &str, epoch: u64, store: &Store, kit: &str) -> Result<
                 let key = owner_key(path, state.account, count)?;
                 ensure!(hex::encode(s.wallet.key(key)?.key_id) == j.terms.owner, BAD);
             }
-            qbq::restore(&mut s.wallet, descriptor, &j.terms, &decode(refund)?)?;
+            qbq::restore(&mut s.wallet, descriptor, &j.terms, &refund)?;
         }
         j.validate(&s.wallet)?;
         if let Some(bytes) = damaged {
             file::write_new(&path.with_extension(format!("damaged-{}", token())), &bytes)?;
-            ensure!(file::read_file(&path)? == bytes, CHANGED);
+            ensure!(recovery::read(&path, LIMIT)? == bytes, CHANGED);
             store.save(&j, false)
         } else {
             store.save(&j, true)
         }
     })?;
-    Ok(json!({"ok":true,"txid":j.terms.txid}))
+    Ok(true)
 }
 fn handle(app: &App, mut input: Value) -> Result<Value> {
     ensure!(
@@ -694,7 +791,7 @@ fn handle(app: &App, mut input: Value) -> Result<Value> {
     ensure!(
         matches!(
             op.as_str(),
-            "status" | "discard" | "restore" | "stop" | "export" | "recheck"
+            "status" | "discard" | "restore" | "stop" | "export" | "recheck" | "recover_local"
         ) || new_deposits_allowed(),
         DEPOSITS_PAUSED
     );
@@ -706,6 +803,10 @@ fn handle(app: &App, mut input: Value) -> Result<Value> {
     }
     let _guard = app.market_gate.try_lock().context(BUSY)?;
     drop(current(app, &id, Some(epoch))?);
+    if op == "recover_local" {
+        ensure!(input.as_object().is_some_and(|o| o.len() == 2), BAD);
+        return recovery::discover(app, &id, epoch, &store);
+    }
     let state = || current(app, &id, Some(epoch));
     if op == "discard" {
         let mut g = state()?;
@@ -803,7 +904,7 @@ pub(crate) fn watch(app: &Arc<App>) {
             if app.quitting.load(std::sync::atomic::Ordering::SeqCst) {
                 break;
             }
-            if !app.dir.join("quote-returns").is_dir() {
+            if !app.dir.join("quote-returns").is_dir() && !app.dir.join("quote-backups").is_dir() {
                 continue;
             }
             let _ = tokio::task::spawn_blocking(move || round(&app)).await;
@@ -845,6 +946,11 @@ fn round(app: &App) -> Result<()> {
         if j.warning != prior {
             let _ = store.save(&j, false);
         }
+    }
+    // Recovery is local only. The normal watcher can examine a restored
+    // return on the next pass, after the original maturity checks.
+    if let Some(_gate) = app.market_gate.try_lock() {
+        let _ = recovery::discover(app, &id, epoch, &store);
     }
     Ok(())
 }
@@ -1075,6 +1181,258 @@ pub(crate) mod tests {
             sent: false,
             warning: None,
         }
+    }
+
+    fn local_wallet(dir: &Path) -> Result<(Arc<App>, String, Store)> {
+        let app = App::new(options(dir, Network::Mainnet), FakeLauncher::obedient())?;
+        let (entry, wallet) = app.vault.lock().add(
+            Network::Mainnet,
+            "Offline",
+            &account(),
+            "only-for-a-local-restore-test",
+            0,
+            true,
+        )?;
+        app.open_wallet(&entry.id, wallet)
+            .map_err(anyhow::Error::msg)?;
+        let store = Store::open(&app, &entry.id)?;
+        Ok((app, entry.id, store))
+    }
+
+    #[test]
+    fn local_bitcoin_copy_recovers_missing_and_damaged_jobs_without_relisting() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let (app, id, store) = local_wallet(dir.path())?;
+        let request = || handle(&app, json!({"op":"recover_local","wallet":id}));
+        let report = |r: usize, t: usize, u: usize| json!({"ok":true,"restored":r,"already_tracked":t,"unavailable":u});
+        assert_eq!(request()?, report(0, 0, 0));
+        let mut job = sample(now());
+        job.wallet = store.wallet.clone();
+        let kit = store.kit(&job)?;
+        let txid = &job.terms.txid;
+        let backup = store.backups()?.join(format!("QBQ-{txid}.qbqlock"));
+        store.backup(txid, "qbqlock", &kit)?;
+        let path = store.path(txid)?;
+        assert!(!store.dir.parent().unwrap().exists());
+        assert!(
+            handle(
+                &app,
+                json!({"op":"recover_local","wallet":id,"path":backup})
+            )
+            .is_err()
+        );
+        assert!(handle(&app, json!({"op":"recover_local","wallet":"other"})).is_err());
+        round(&app)?;
+        let restored = store.read(&path)?;
+        assert!(!restored.publish && restored.listed.is_none() && !restored.sent);
+        assert_eq!(restored.refund_id, job.refund_id);
+        let Return::Bitcoin(pair) = &restored.pair else {
+            panic!()
+        };
+        assert!(!pair.has_funding_signature()?);
+        let healthy = fs::read(&path)?;
+        assert_eq!(request()?, report(0, 1, 0));
+        assert_eq!(healthy, fs::read(&path)?);
+
+        let damaged = b"corrupted job bytes";
+        fs::write(&path, damaged)?;
+        assert_eq!(request()?, report(1, 0, 0));
+        assert_eq!(restored.refund_id, store.read(&path)?.refund_id);
+        let saved: Vec<_> = fs::read_dir(&store.dir)?
+            .filter_map(|entry| {
+                let p = entry.ok()?.path();
+                p.extension()?
+                    .to_str()?
+                    .starts_with("damaged-")
+                    .then_some(p)
+            })
+            .collect();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(fs::read(&saved[0])?, damaged);
+        assert_eq!(fs::read_to_string(&backup)?, hex::encode(&kit));
+
+        // Wrong name, damaged ciphertext, oversized file and a directory
+        // in place of a regular file must never create a watcher job.
+        let bad = |c: &str| {
+            store
+                .backups()
+                .unwrap()
+                .join(format!("QBQ-{}.qbqlock", c.repeat(32)))
+        };
+        fs::copy(&backup, bad("31"))?;
+        fs::write(bad("32"), "00")?;
+        fs::File::create_new(bad("33"))?.set_len(2 * LIMIT as u64 + 1)?;
+        fs::create_dir(bad("34"))?;
+        fs::write(store.backups()?.join("ignore.qbqlock"), "00")?;
+        assert_eq!(request()?, report(0, 1, 4));
+        assert_eq!(store.files()?.len(), 1);
+        assert!(!new_deposits_allowed());
+        Ok(())
+    }
+
+    // Prepare a fixture signed over an invented outpoint, with no chain
+    // backend or funding transaction. Discovery never signs anything.
+    fn qbq_fixture(w: &mut Wallet) -> Result<Job> {
+        use qubiqoin_core::{
+            consensus::TxContext,
+            policy::Policy,
+            tx::{OutPoint as Point, TX_VERSION, TxOut},
+        };
+        use qubiqoin_wallet_core::{
+            Psqt, SignOptions,
+            descriptor::{Descriptor, Lock},
+            psqt::{PsqtInput, PsqtOutput},
+        };
+        let owner = w.key(KeyPath::new(0, Purpose::Receive, 0))?;
+        let time = now();
+        let unlock = time + 50 * DAY;
+        let point = Point {
+            txid: [83; 32],
+            index: 0,
+        };
+        let descriptor = Descriptor::Timelock {
+            lock: Lock::Time(unlock),
+            k: 1,
+            keys: vec![owner.key_id],
+        };
+        let policy = descriptor.policy()?;
+        let amount = 100_000_000;
+        let net = amount - 40_000;
+        let mut psqt = Psqt::create(
+            w.domain(),
+            Transaction {
+                version: TX_VERSION,
+                inputs: vec![point],
+                outputs: vec![TxOut::Pay {
+                    value: net,
+                    commitment: Policy::single(owner.key_id)?.commitment(),
+                }],
+                witnesses: vec![],
+            },
+            vec![PsqtInput::new(
+                TxOut::Pay {
+                    value: amount,
+                    commitment: policy.commitment(),
+                },
+                w.next_height(),
+                false,
+                policy.encode(),
+                0,
+            )],
+            vec![PsqtOutput::default()],
+        )?;
+        w.sign_psqt(&mut psqt, &SignOptions::default())?;
+        let ctx = TxContext::new(w.params(), w.next_height() + 1, unlock);
+        psqt.finalize(&ctx, &psqt.clone().self_view())?;
+        let refund = psqt.extract()?;
+        Ok(Job {
+            wallet: hex::encode(w.wallet_id()),
+            terms: Draft {
+                side: "sell".into(),
+                qbq_qubits: amount,
+                btc_sats: 20_000,
+                ttl: DAY,
+            }
+            .terms(
+                hex::encode(owner.key_id),
+                hex::encode(point.txid),
+                time,
+                unlock,
+            )?,
+            net,
+            refund_id: hex::encode(refund.txid()),
+            pair: Return::Qbq {
+                refund: hex::encode(refund.to_bytes()),
+                descriptor: descriptor.encode(w.network()),
+                owner_path: Some(owner.path.to_string()),
+            },
+            publish: false,
+            seen: None,
+            listed: None,
+            receipt: false,
+            returned: None,
+            sent: false,
+            warning: None,
+        })
+    }
+    #[test]
+    fn local_qbq_recovery_checks_signed_return_and_keeps_descriptor_immutable() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let (app, id, store) = local_wallet(dir.path())?;
+        let mut job = qbq_fixture(&mut app.session.lock().as_mut().unwrap().wallet)?;
+        let Return::Qbq {
+            descriptor,
+            owner_path: Some(key),
+            ..
+        } = &job.pair
+        else {
+            panic!()
+        };
+        let txid = job.terms.txid.clone();
+        let backup = store.backups()?.join(format!("QBQ-{txid}.qbqdesc"));
+        {
+            let _gate = app.market_gate.lock();
+            let write = |s: &str| backup_recovered_descriptor(&app, &id, &txid, s, key);
+            write(descriptor)?;
+            let first = fs::read(&backup)?;
+            write(descriptor)?;
+            assert!(write("changed").is_err());
+            assert_eq!(fs::read(&backup)?, first);
+            fs::write(&backup, "invalid")?;
+            assert!(write(descriptor).is_err());
+            assert_eq!(fs::read(&backup)?, b"invalid");
+        }
+        let recover = || handle(&app, json!({"op":"recover_local","wallet":id}));
+        let path = store.path(&txid)?;
+        let good = store.kit(&job)?;
+        job.net -= 1;
+        store.backup(&txid, "qbqlock", &store.kit(&job)?)?;
+        assert_eq!(recover()?["unavailable"], 1);
+        assert!(!path.exists());
+        assert!(
+            app.session
+                .lock()
+                .as_ref()
+                .unwrap()
+                .wallet
+                .contracts()
+                .is_empty()
+        );
+        let copy = store.backups()?.join(format!("QBQ-{txid}.qbqlock"));
+        job.net += 1;
+        let Return::Qbq { refund, .. } = &mut job.pair else {
+            panic!()
+        };
+        let mut invalid = decode(refund)?;
+        invalid.witnesses[0].auths[0].ml_sig[0] ^= 1;
+        *refund = hex::encode(invalid.to_bytes());
+        fs::write(&copy, hex::encode(store.kit(&job)?))?;
+        assert_eq!(recover()?["unavailable"], 1);
+        assert!(!path.exists());
+        fs::write(&copy, hex::encode(&good))?;
+        assert_eq!(recover()?["restored"], 1);
+        let restored = store.read(&path)?;
+        assert!(!restored.publish && !restored.sent && restored.listed.is_none());
+        assert_eq!(restored.refund_id, job.refund_id);
+        let session = app.session.lock();
+        let w = &session.as_ref().unwrap().wallet;
+        restored.validate(w)?;
+        assert!(w.pending().is_empty());
+        assert_eq!(w.contracts().len(), 1);
+        let mut point = qubiqoin_core::tx::OutPoint {
+            txid: [83; 32],
+            index: 0,
+        };
+        assert!(tracks_qbq_return(&app, w, &point)?);
+        point.index = 1;
+        assert!(!tracks_qbq_return(&app, w, &point)?);
+        point.index = 0;
+        fs::write(&path, b"damaged")?;
+        assert!(!tracks_qbq_return(&app, w, &point)?);
+        drop(session);
+        assert_eq!(recover()?["restored"], 1);
+        assert_eq!(store.read(&path)?.refund_id, job.refund_id);
+        Ok(())
     }
     #[test]
     fn authenticated_recovery_keeps_the_return_only() {

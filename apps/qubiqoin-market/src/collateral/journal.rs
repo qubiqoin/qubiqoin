@@ -156,6 +156,25 @@ impl Journal {
                 "terms":o,"state":state,"other":other,"settlement":false}),
         )
     }
+    // A wallet can rebuild a one-key timestamp descriptor from its own
+    // keys and these public hints. Closing a quote cannot shorten its lock.
+    // Never serialize a listing here or inherit a paired lot's longer life.
+    pub(super) fn recovery(&self, at: u64) -> Option<serde_json::Value> {
+        if self.failed {
+            return None;
+        }
+        let outputs: Vec<_> = self
+            .entries
+            .values()
+            .map(|e| &e.listing.intent.terms)
+            .filter(|o| {
+                o.side == "sell" && o.created <= at && at <= o.unlock.saturating_add(86_400)
+            })
+            .take(128)
+            .map(|o| serde_json::json!({"txid":o.txid,"vout":o.vout,"unlock":o.unlock}))
+            .collect();
+        Some(serde_json::json!({"network":"mainnet","version":2,"time":at,"outputs":outputs}))
+    }
     pub(super) fn active(&self, at: u64) -> Vec<Terms> {
         if self.failed {
             return Vec::new();

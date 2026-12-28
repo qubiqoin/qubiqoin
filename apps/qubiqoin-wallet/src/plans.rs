@@ -36,6 +36,10 @@ use std::{
 pub(crate) mod collateral;
 
 const BACKUP: &str = "Back up the full descriptor outside this wallet before continuing.";
+const EXCHANGE_LABEL: &str = "Exchanger deposit";
+const OWNER_RETURN: &str = "return_to_owner";
+const TRACKED: &str = "Automatic return tracked. Check Locks and returns in Exchanger.";
+const TRACKING_UNKNOWN: &str = "Check automatic return status in Exchanger before continuing.";
 
 // Contract keys come from the receive chain. Keep them out of the default
 // receive field, including before the other participants send their IDs.
@@ -179,6 +183,26 @@ struct Contract {
 }
 
 impl Contract {
+    // Recovery must follow the verified policy. A wallet label alone cannot
+    // authorize a return, and a reimported descriptor may have lost its label.
+    fn owner_return_at(&self) -> Option<u64> {
+        match &self.descriptor {
+            Descriptor::Timelock {
+                lock: Lock::Time(t),
+                k: 1,
+                keys,
+            } if keys.as_slice() == [self.own] => Some(*t),
+            _ => None,
+        }
+    }
+
+    fn exchange_deposit(&self, w: &Wallet) -> bool {
+        self.owner_return_at().is_some()
+            && w.contracts()
+                .iter()
+                .any(|r| r.commitment == self.commitment && r.label == EXCHANGE_LABEL)
+    }
+
     fn parse(w: &Wallet, text: &str) -> Result<Self> {
         ensure!(text.len() <= 1200, "The descriptor is too long.");
         let (network, d) = descriptor::parse(text)?;
@@ -290,6 +314,10 @@ impl Contract {
     }
 
     fn details(&self, w: &Wallet) -> Result<Value> {
+        self.details_with_tracking(w, None)
+    }
+
+    fn details_with_tracking(&self, w: &Wallet, app: Option<&App>) -> Result<Value> {
         let members = self
             .members
             .iter()
@@ -304,9 +332,21 @@ impl Contract {
             .contracts()
             .iter()
             .find(|r| r.commitment == self.commitment);
+        let owner_return_at = self.owner_return_at();
+        let mut exchange_deposit = self.exchange_deposit(w);
         let outputs = w.contract_outputs(&self.commitment).into_iter().map(|o| {
             let path = path_for(w, &self.commitment, &o.outpoint)?;
-            let blocked = if pending(w, &o.outpoint) {
+            let tracking = match app {
+                Some(app) if owner_return_at.is_some() => crate::market::funding::tracks_qbq_return(app, w, &o.outpoint),
+                _ => Ok(false),
+            };
+            let tracked = matches!(tracking, Ok(true));
+            exchange_deposit |= tracked;
+            let blocked = if tracked {
+                Some(TRACKED.to_string())
+            } else if tracking.is_err() {
+                Some(TRACKING_UNKNOWN.to_string())
+            } else if pending(w, &o.outpoint) {
                 Some("Spend pending confirmation".to_string())
             } else { lock_reason(&path) };
             let claim_height = match self.descriptor {
@@ -317,13 +357,15 @@ impl Contract {
             Ok(json!({
                 "outpoint":format_outpoint(&o.outpoint), "value":o.output.value(), "height":o.height,
                 "blocked":blocked, "required":path.required, "claim_height":claim_height,
+                "automatic_return":tracked,
             }))
         }).collect::<Result<Vec<_>>>()?;
         Ok(json!({
             "kind":self.kind, "rule":self.rule, "members":members,
+            "owner_return_at":owner_return_at, "exchange_deposit":exchange_deposit,
             "address":address_of(w.network(),&self.commitment), "descriptor":self.descriptor.encode(w.network()),
             "backup":record.is_some_and(|r| r.backup_confirmed),
-            "funding_blocked":self.check_funding(w).err().map(|e| e.to_string()),
+            "funding_blocked":if exchange_deposit {Some("This Exchanger deposit is for recovery only.".to_string())} else {self.check_funding(w).err().map(|e| e.to_string())},
             "renewable":matches!(self.descriptor, Descriptor::Inherit { owner, delay: Delay::Older(_), .. } if owner == self.own),
             "outputs":outputs,
         }))
@@ -332,6 +374,17 @@ impl Contract {
     // A release or refund pays the corresponding single-key address.
     // A participant can verify this from the descriptor on each device.
     fn destination(&self, w: &Wallet, text: &str) -> Result<(Hash32, &'static str)> {
+        if text == OWNER_RETURN {
+            ensure!(
+                self.owner_return_at().is_some(),
+                "A return requires a single-owner time lock."
+            );
+            return Ok((payment_key(self.own)?, "Return to this wallet"));
+        }
+        ensure!(
+            !self.exchange_deposit(w),
+            "Return this deposit to its original owner."
+        );
         Ok(match (&self.descriptor, text) {
             (Descriptor::Escrow { seller, .. }, "release") => {
                 (payment_key(*seller)?, "Release to seller")
@@ -373,6 +426,13 @@ fn pending(w: &Wallet, point: &OutPoint) -> bool {
     w.pending()
         .iter()
         .any(|p| p.status == PendingStatus::Broadcast && p.tx.inputs.contains(point))
+}
+
+fn require_manual_return(app: &App, wallet: &Wallet, point: &OutPoint) -> Result<()> {
+    let tracked = crate::market::funding::tracks_qbq_return(app, wallet, point)
+        .map_err(|_| anyhow::anyhow!(TRACKING_UNKNOWN))?;
+    ensure!(!tracked, TRACKED);
+    Ok(())
 }
 
 fn path_for(w: &Wallet, commitment: &Hash32, point: &OutPoint) -> Result<SpendPath> {
@@ -638,7 +698,14 @@ pub(crate) fn check_at_sign(
 ) -> Result<()> {
     signing_wallet(app, session)?;
     check_node(&session.wallet, source)?;
-    check_review(session, source, pending)
+    check_review(session, source, pending)?;
+    if pending.summary["detail"]["single_owner_lock"] == true {
+        let [point] = pending.plan.psqt.tx.inputs.as_slice() else {
+            bail!("Select one confirmed deposit.")
+        };
+        require_manual_return(app, &session.wallet, point)?;
+    }
+    Ok(())
 }
 
 fn check_review(session: &Session, source: &dyn ChainSource, pending: &PendingPlan) -> Result<()> {
@@ -680,6 +747,7 @@ fn check_review(session: &Session, source: &dyn ChainSource, pending: &PendingPl
         "The relay fee changed. Review again."
     );
     if d["required"].is_null() {
+        ensure!(!c.exchange_deposit(w), "This deposit is for recovery only.");
         c.check_funding(w)?;
         ensure!(*to == c.commitment, "The deposit address changed.");
     } else {
@@ -687,6 +755,16 @@ fn check_review(session: &Session, source: &dyn ChainSource, pending: &PendingPl
             bail!("Select one confirmed deposit.")
         };
         let path = verify_output(w, source, &c, point)?;
+        ensure!(
+            (d["single_owner_lock"] == true) == c.owner_return_at().is_some(),
+            "Check the original deposit policy again."
+        );
+        if c.exchange_deposit(w) || d["owner_return"] == true {
+            ensure!(
+                c.owner_return_at().is_some() && *to == payment_key(c.own)? && path.required == 1,
+                "Check the original deposit owner again."
+            );
+        }
         ensure!(
             d["required"] == path.required
                 && plan.psqt.inputs[0].branch == path.branch
@@ -744,7 +822,14 @@ fn review(
         .check_payment(&address, value, plan.fee, source)?;
     let id = hex::encode(rand::random::<[u8; 16]>());
     let previous = plan.psqt.inputs[0].auths.len();
+    let owner_return = required == Some(1)
+        && c.owner_return_at().is_some()
+        && out.commitment() == Some(&payment_key(c.own)?);
     let note = match required {
+        Some(1) if owner_return => format!(
+            "Return deposit {} to this wallet’s original signing key. Check the payout and network fee.",
+            format_outpoint(&plan.psqt.tx.inputs[0])
+        ),
         Some(total) => format!(
             "{} Deposit {}. {} of {total} signatures already verified. Check the full payout address and amount.",
             c.rule,
@@ -767,6 +852,8 @@ fn review(
             "contract_address":address_of(session.wallet.network(), &c.commitment),
             "contract_network":session.wallet.network().as_str(),
             "contract_wallet":session.id,
+            "owner_return":owner_return,
+            "single_owner_lock":required.is_some() && c.owner_return_at().is_some(),
         }),
         &check.warnings,
     );
@@ -858,7 +945,12 @@ fn process(
         } => {
             ensure!(backed_up, BACKUP);
             let c = Contract::parse(w, &descriptor)?;
-            let commitment = w.import_descriptor(&descriptor, c.kind, Some(0))?;
+            let label = if c.exchange_deposit(w) {
+                EXCHANGE_LABEL
+            } else {
+                c.kind
+            };
+            let commitment = w.import_descriptor(&descriptor, label, Some(0))?;
             w.confirm_descriptor_backup(&commitment)?;
             w.save()?;
             c.details(w)
@@ -871,6 +963,10 @@ fn process(
             let value = amount::parse(&amount).map_err(|e| anyhow::anyhow!("{e}"))?;
             let (source, rates) = prepare(session, source)?;
             let c = Contract::parse(&session.wallet, &descriptor)?;
+            ensure!(
+                !c.exchange_deposit(&session.wallet),
+                "This Exchanger deposit is for recovery only."
+            );
             let plan = fund(&mut session.wallet, &c, value, rates.next)?;
             review(
                 app,
@@ -891,6 +987,9 @@ fn process(
             let point = parse_outpoint(&outpoint).context("Select a deposit.")?;
             let (source, rates) = prepare(session, source)?;
             let c = Contract::parse(&session.wallet, &descriptor)?;
+            if c.owner_return_at().is_some() {
+                require_manual_return(app, &session.wallet, &point)?;
+            }
             let (plan, title, required) = withdrawal(
                 &mut session.wallet,
                 &source,
@@ -965,7 +1064,7 @@ pub(crate) async fn list(State(app): State<Arc<App>>) -> Response {
             .iter()
             .filter_map(|r| {
                 let c = Contract::parse(w, &r.descriptor).ok()?;
-                Some(c.details(w))
+                Some(c.details_with_tracking(w, Some(app)))
             })
             .collect::<Result<Vec<_>>>()
             .map_err(bad)?;
@@ -980,3 +1079,53 @@ pub(crate) mod common;
 #[cfg(test)]
 #[path = "plans_tests.rs"]
 mod tests;
+
+#[test]
+fn owner_return_requires_this_wallet_and_an_exact_single_key_time_lock() -> Result<()> {
+    let mut w = common::wallet(0);
+    let owner = w.new_contract_key()?.key_id;
+    let unlock = 1_802_776_153;
+    let descriptor = Descriptor::Timelock {
+        lock: Lock::Time(unlock),
+        k: 1,
+        keys: vec![owner],
+    }
+    .encode(w.network());
+    let commitment = w.import_descriptor(&descriptor, EXCHANGE_LABEL, None)?;
+    let c = Contract::parse(&w, &descriptor)?;
+    assert!(c.saved(&w).is_err());
+    w.confirm_descriptor_backup(&commitment)?;
+    c.saved(&w)?;
+    let details = c.details(&w)?;
+    assert_eq!(details["owner_return_at"], unlock);
+    assert_eq!(details["exchange_deposit"], true);
+    assert!(details["funding_blocked"].is_string());
+    assert_eq!(c.destination(&w, OWNER_RETURN)?.0, payment_key(owner)?);
+    let other = address_of(w.network(), &[0xab; 32]);
+    assert!(c.destination(&w, &other).is_err());
+    assert!(c.destination(&w, "return_to_owner ").is_err());
+    assert!(Contract::parse(&common::wallet(1), &descriptor).is_err());
+
+    for d in [
+        Descriptor::Timelock {
+            lock: Lock::Height(42),
+            k: 1,
+            keys: vec![owner],
+        },
+        Descriptor::Timelock {
+            lock: Lock::Time(unlock),
+            k: 2,
+            keys: {
+                let mut keys = vec![owner, [0xad; 32]];
+                keys.sort();
+                keys
+            },
+        },
+    ] {
+        let other_contract = Contract::parse(&w, &d.encode(w.network()))?;
+        assert!(other_contract.owner_return_at().is_none());
+        assert!(other_contract.destination(&w, OWNER_RETURN).is_err());
+        assert!(other_contract.destination(&w, &other).is_ok());
+    }
+    Ok(())
+}
