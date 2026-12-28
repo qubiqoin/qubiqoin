@@ -201,7 +201,9 @@ jobs:
     name: rust (${{ matrix.os }})
     if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    # Windows can spend over 90 minutes compiling and exercising the
+    # disk-backed node tests. Keep the updater tests in the same job.
+    timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
       matrix:
@@ -209,8 +211,10 @@ jobs:
           # The Windows installer is Windows-only; everything else must build
           # and pass on Linux too.
           - os: ubuntu-24.04
+            timeout: 90
             scope: --workspace --exclude qubiqoin-setup
           - os: windows-2022
+            timeout: 135
             scope: --workspace
     defaults:
       run:
