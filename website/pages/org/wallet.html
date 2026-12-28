@@ -80,8 +80,8 @@
         <figcaption class="t-caption"><b>Names.</b> Check which address a readable name points to before you pay.</figcaption>
       </figure>
       <figure class="shot">
-        <a href="/s/img/wallet-exchanger-activity.png"><img width="1500" height="1080" src="/s/img/wallet-exchanger-activity.png" loading="lazy" decoding="async" alt="QBQ on Windows · Locked quotes and request archive"></a>
-        <figcaption class="t-caption"><b>Exchanger.</b> Inspect existing time locks and reserve exact whole lots. Earlier requests have a separate cancellation archive.</figcaption>
+        <a href="/s/img/wallet-exchanger-activity.png"><img width="1916" height="1040" src="/s/img/wallet-exchanger-activity.png" loading="lazy" decoding="async" alt="QBQ on Windows · Quote chart, order book and calculator"></a>
+        <figcaption class="t-caption"><b>Exchanger · Sample quotes.</b> Compare open offers, inspect time locks and plan a whole quote. Expand the archive for earlier requests.</figcaption>
       </figure>
       <figure class="shot">
         <a href="/s/img/wallet-vault.png"><img width="1512" height="1010" src="/s/img/wallet-vault.png" loading="lazy" decoding="async" alt="QBQ on Windows · Vaults"></a>
@@ -113,7 +113,7 @@
     <div class="section-head">
       <p class="eyebrow">{{os:windows}}Windows</p>
       <h2 class="t-h2" id="install-windows">Install on Windows, step by step</h2>
-      <p><b>Updating a stalled 1.3.3 wallet?</b> Close the wallet and run the verified 1.3.12 installer over the existing installation. Leave your wallet data in place and open your existing wallet as usual. No recovery words are needed. <a href="{{com}}/news/#release-134">Read about the startup fix</a>.</p>
+      <p><b>Updating a stalled 1.3.3 wallet?</b> Close the wallet and run the verified 1.3.13 installer over the existing installation. Leave your wallet data in place and open your existing wallet as usual. No recovery words are needed. <a href="{{com}}/news/#release-134">Read about the startup fix</a>.</p>
       <p>The installer puts the wallet, its DNA (<code>qubiqoind</code>), the miner, the command-line wallet and the wallet daemon into one folder of your own user account. It needs no administrator rights.</p>
     </div>
     <ol class="wl-steps">
@@ -385,7 +385,7 @@ sha256sum -c SHA256SUMS
   </section>
   <section class="section" aria-labelledby="payments">
     <div class="section-head">
-      <p class="eyebrow">{{ic:wallet}}Windows 1.3.12 · Android 1.3.5</p>
+      <p class="eyebrow">{{ic:wallet}}Windows 1.3.13 · Android 1.3.5</p>
       <h2 class="t-h2" id="payments">Send again or pay several people at once</h2>
       <p>After a payment, the wallet can reuse eligible change once it checks the previous transaction with your node. Incoming transfers from other people still need confirmation. The incoming panel clears once payments confirm. Open History to check a receipt. On Windows, Receive shows whether the wallet is listening for node events or checking periodically.</p>
     </div>
@@ -430,10 +430,12 @@ sha256sum -c SHA256SUMS
     <div class="section-head">
       <p class="eyebrow">{{ic:wallet}}Windows wallet</p>
       <h2 class="t-h2" id="bitcoin">Locked quotes and the Bitcoin wallet</h2>
-      <p>Choose <b>Exchanger → Locked quotes</b> to inspect a QBQ/BTC quote. A seller needs an existing QBQ lock with at least 49 days left. A buyer needs a qualifying Bitcoin time lock that outlasts the quote. Each output needs at least six confirmations. An ordinary wallet balance cannot qualify.</p>
+      <p>In <b>Exchanger</b>, compare the chart, order book and calculator side by side. Candles group open offers by placement time. The USD view uses today’s conversion for the whole chart. Switch to <b>Depth</b> for cumulative amounts or <b>Expiring soon</b> to see the next deadlines.</p>
+      <p><b>Trade</b> calculates the price from the QBQ amount and BTC total. <b>Quick Swap</b> finds a matching whole quote for inspection only. Neither action executes a trade. <a href="/docs/wallet-handbook/">Read the Windows guide</a>.</p>
+      <p>Choose <b>Exchanger → Order book</b> to inspect a QBQ/BTC quote. A seller needs an existing QBQ lock with at least 49 days left. A buyer needs a qualifying Bitcoin time lock that outlasts the quote. Each output needs at least six confirmations. An ordinary wallet balance cannot qualify.</p>
       <p>On Windows, <b>List existing lock</b> publishes a whole lot after review and verification. To reserve, open another wallet’s opposite quote with identical QBQ and BTC totals. Reservation closes both listings. The web and Chrome can only inspect these quotes. <a href="/security/#release-1312">How the relay checks each output</a>.</p>
-      <p><b>Neither party receives a payment.</b> No deposit, withdrawal, new lock funding, Mainnet settlement or Quick Swap is available through this book. Cancellation and expiry leave the original time lock in place.</p>
-      <p>Open <b>Exchanger → Request archive → Mine</b> in the Windows wallet you used to make or match a request. Search by ID and verify the terms. Either participant can sign a cancellation before expiry. A paired view is read-only. <a href="{{com}}/exchange/">Browse the public archive</a>.</p>
+      <p><b>Neither party receives a payment.</b> The book cannot create a lock, transfer funds or execute a Mainnet swap. Cancellation and expiry leave the original time lock in place.</p>
+      <p>In the original Windows wallet, open <b>Exchanger</b>, expand <b>Request archive</b> and choose <b>Mine</b>. Search by ID and verify the terms. Either participant can sign a cancellation before expiry. A paired view is read-only. <a href="{{com}}/exchange/">Browse the public archive</a>.</p>
       <p>Earlier requests never locked funds. Cancellation changes the record without moving coins. Never send money to complete an archived match or reservation.</p>
       <p>For a separate Bitcoin deposit, choose <b>Bitcoin → Add Bitcoin</b> and check the wallet name, network and full address. <b>Never send funds to an example address or QR code.</b></p>
       <p>The built-in account displays one fixed address offline. Reusing it links payments. <b>Refresh balance</b> checks once. <b>Enable live balance</b> checks about every 15 seconds while Bitcoin or Exchanger is visible. Both options share your IP and Bitcoin address with Blockstream.</p>

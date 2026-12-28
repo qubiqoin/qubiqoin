@@ -33,7 +33,7 @@ Start with a task. Each picture uses a worked example, and the controls on the c
 
 ## Inspect a Mainnet quote
 
-The [QBQ/BTC book]({{com}}/exchange/) shows existing time locks checked by the relay. Follow the [Windows handbook]({{doc:wallet-handbook}}) to list an eligible output or reserve matching whole lots. [Chrome]({{doc:visual-chrome}}) and the web can inspect V2 quotes only. Reservations move no coins. Mainnet settlement and Quick Swap remain disabled.
+The [QBQ/BTC book]({{com}}/exchange/) shows existing time locks checked by the relay. Follow the [Windows handbook]({{doc:wallet-handbook}}) to list an eligible output or reserve matching whole lots. [Chrome]({{doc:visual-chrome}}) and the web can inspect V2 quotes only. On Windows and the website, **Quick Swap** finds an exact whole quote for inspection. Reservations move no coins. Mainnet swap execution remains unavailable.
 
 ## Try a two-chain contract with test coins
 

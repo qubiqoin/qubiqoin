@@ -571,8 +571,13 @@ class Checker:
                 for ref in re.findall(r"url\(\s*[\"']?([^\"')]+)", text):
                     if ref.startswith("data:"):
                         self.err(where, "data: URL in CSS (blocked by img-src/font-src 'self')")
-                    elif not (f.parent / ref.split("?")[0].split("#")[0]).resolve().is_file():
-                        self.err(where, f"CSS references a missing file: {ref}")
+                    else:
+                        # Root-relative CSS URLs resolve within each generated site.
+                        path = ref.split("?")[0].split("#")[0]
+                        base = root if path.startswith("/") else f.parent
+                        target = (base / path.lstrip("/")).resolve()
+                        if not target.is_relative_to(root.resolve()) or not target.is_file():
+                            self.err(where, f"CSS references a missing file: {ref}")
             if f.suffix == ".js":
                 for m in re.finditer(r"""(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["'](\.{1,2}/[^"']+)["']""", text):
                     if not (f.parent / m.group(1).split("?")[0]).resolve().is_file():

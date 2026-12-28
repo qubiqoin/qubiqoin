@@ -136,9 +136,9 @@ Choose **Bitcoin wallet** to review a payment. The built-in account uses up to e
 
 ### Read a locked quote
 
-Open **Exchanger → Locked quotes** in Windows or inspect the [public QBQ/BTC book]({{com}}/exchange/). Each V2 quote identifies one existing time-locked output. Select a quote to compare its transaction ID and output number, owner, amounts, confirmations, last check and deadlines. The unit price comes from the two proposed totals. A dollar conversion is an estimate.
+Open **Exchanger → Order book** in Windows or inspect the [public QBQ/BTC book]({{com}}/exchange/). Each V2 quote identifies one existing time-locked output. Select a quote to compare its transaction ID and output number, owner, amounts, confirmations, last check and deadlines. The unit price comes from the two proposed totals. A dollar conversion is an estimate.
 
-**No coins change hands.** A listing or reservation never authorizes a buyer payment. Mainnet settlement and Quick Swap remain disabled. These controls cannot create or fund a lock, deposit, withdraw or refund coins. Never send a separate payment to complete a reservation.
+**No coins change hands.** A listing or reservation never authorizes a buyer payment. Mainnet swap execution remains unavailable. These controls cannot create or fund a lock, deposit, withdraw or refund coins. Never send a separate payment to complete a reservation.
 
 | Quote | Existing output required | When the lock can open |
 | --- | --- | --- |
@@ -147,10 +147,25 @@ Open **Exchanger → Locked quotes** in Windows or inspect the [public QBQ/BTC b
 
 Both outputs must be unspent and have at least six confirmations on their own chains. The public relay checks its local QBQ node and compares Bitcoin observations from Blockstream and mempool.space. Both Bitcoin sources must agree. Hosted sources can be wrong or unavailable. An outage, stale check or chain reorganization can hide quotes. **Ready** indicates recent checks. It does not guarantee a trade or finality.
 
+### Read the chart and compare offers
+
+The chart groups **currently open quotes** by the time each owner placed them. Choose **15m**, **1h**, **4h** or **1D**. Each candle shows the first, highest, lowest and last proposed price during that interval. The bars beneath it count the QBQ listed. No completed trades contribute to these candles. A candle can change or disappear as offers close or checks expire.
+
+- Switch between BTC and USD when a current conversion is available. The dollar chart applies today’s conversion to all visible quotes. It cannot show what BTC was worth when someone listed an offer.
+- Choose **Depth** to compare cumulative amounts on each side of the book. Choose **Expand** for more space.
+- **Recent quotes** sorts open offers by placement time. **Expiring soon** puts the nearest closing deadline first. Neither list contains earlier archived requests.
+- In **Order book**, search for a quote ID or select a row to inspect the time lock. A missing quote can mean the relay could not check it.
+
+### Plan a whole quote
+
+On Windows and the public website, **Trade** calculates a proposal. Choose **Buy QBQ** or **Sell QBQ**, set the QBQ amount and enter a total in BTC or the available USD equivalent. **Use best ask** or **Use best bid** copies both amounts from one opposite quote. The proposed price is the ratio of the two amounts. Changing the expiry or calculating a price never creates a lock.
+
+**Quick Swap** searches for a whole opposite quote. Enter either amount, or enter both to require both exact totals. Choose **Inspect matching quote** to see the output, deadlines and confirmations. A partial amount cannot split an offer. Inspecting a match neither reserves it nor executes a swap.
+
 ### List and reserve in Windows
 
 1. Confirm your wallet backup in **Security**. Keep the original keys, contract details and recovery instructions for any existing lock. A quote ID alone cannot restore an output.
-2. Choose **List existing lock**. For a sale, select the confirmed QBQ output and enter the BTC total or an available USD equivalent. For a purchase, enter the existing Bitcoin transaction ID, output index, lock time in Unix seconds, exact locked BTC and requested QBQ. An ordinary transfer to your Bitcoin address does not qualify.
+2. In **Trade**, choose **List existing lock**. For a sale, select the confirmed QBQ output and enter the BTC total or an available USD equivalent. For a purchase, enter the existing Bitcoin transaction ID, output index, lock time in Unix seconds, exact locked BTC and requested QBQ. An ordinary transfer to your Bitcoin address does not qualify.
 3. Choose an expiry within 30 days and before the lock opens. The minimum totals are 0.001 QBQ and 0.00002000 BTC. Choose **Review quote**. Check the selected wallet, owner, output, exact totals and both deadlines. **Sign and list** allows another owner with the exact opposite terms to reserve the whole lot. The relay verifies ownership and the output before accepting the listing.
 4. To reserve from your wallet, open another owner’s opposite quote and choose **Reserve with** your matching quote. Confirm both IDs and the amounts before choosing **Sign reservation**. The relay checks both outputs again and closes both quotes together if accepted. **Interest recorded** means the reservation was accepted. Neither owner acquires a claim to the other output.
 
@@ -167,12 +182,14 @@ Both outputs must be unspent and have at least six confirmations on their own ch
 
 The V1 archive still rejects new requests, matches and check-ins. **Earlier requests never locked either asset.** An earlier match recorded interest only.
 
-1. Open the original Windows wallet. Choose **Exchanger → Request archive → Mine**. Use **All** to inspect another record, or paste a request ID or public link.
+1. Open the original Windows wallet. Open **Exchanger**, expand **Request archive** below the chart and choose **Mine**. Use **All** to inspect another record, or paste a request ID or public link.
 2. Check the amounts, request ID and expiry. **Check signatures** verifies the signed terms. A signature cannot prove a deposit.
 3. For an open or matched record, choose **Cancel request**, review the details and select **Sign cancellation**. Only an original participant can do this before expiry. Use the desktop app for this step if you have a paired read-only view.
 4. If a reply is lost, refresh and check the status. **Retry cancellation** resends the same signed cancellation while valid. Closed records may remain public. Expiry and cancellation move no coins. Never send money to complete a match or claim a refund.
 
-![Windows Exchanger with locked quotes and earlier requests](/s/img/wallet-exchanger-activity.png)
+![Windows Exchanger with sample quotes in the chart, order book and calculator](/s/img/wallet-exchanger-activity.png)
+
+The screenshot uses sample quotes. The live book stays empty until eligible offers pass the relay checks.
 
 For requests from an independent Chrome wallet, use the [Chrome archive guide]({{doc:visual-chrome}}). Review the [security notes]({{org}}/security/#release-1311) for the limits of the archive.
 
@@ -195,7 +212,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QBQ 1.3.12 announcement]({{com}}/news/#release-1312) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QBQ 1.3.13 announcement]({{com}}/news/#release-1313) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 

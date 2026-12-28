@@ -2,7 +2,7 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-[QBQ 1.3.12]({{com}}/news/#release-1312) adds V2 locked quotes to Exchanger. Windows can list existing eligible locks and reserve two opposite quotes for identical whole lots. The web and [Chrome]({{org}}/chrome/) can inspect these quotes. Mainnet settlement and Quick Swap remain disabled. The signed release covers Windows, Linux and Hive OS. Chrome installs separately. Android remains on 1.3.5. Read the [security notes]({{org}}/security/#release-1312).
+[QBQ 1.3.13]({{com}}/news/#release-1313) shows open QBQ/BTC offers in a chart and order book. Windows can list existing eligible locks and reserve two opposite quotes for identical whole lots. The web and [Chrome]({{org}}/chrome/) can inspect these quotes. **Quick Swap** on Windows and the website finds matching whole offers for inspection only. Mainnet swap execution remains unavailable. The signed release covers Windows, Linux and Hive OS. Chrome installs separately. Android remains on 1.3.5. Read the [security notes]({{org}}/security/#release-1312).
 
 [QBQ 1.3.4]({{com}}/news/#release-134) fixed a Windows startup problem in 1.3.3 and included the earlier [two ML-DSA security fixes]({{org}}/security/#release-131). If the wallet stays on the loading screen, [follow the manual update steps]({{doc:visual-updates}}). Check [Downloads]({{org}}/download/) and the [Chrome page]({{org}}/chrome/) for current versions.
 

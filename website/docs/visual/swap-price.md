@@ -2,7 +2,7 @@
 
 {{visual:swap-price}}
 
-The [Mainnet book]({{com}}/exchange/) shows the proposed BTC per QBQ for each time-locked quote. No reservation establishes a settled trade price. Earlier V1 requests remain in the cancellation archive. The example below uses isolated test coins.
+The [Mainnet book]({{com}}/exchange/) shows the proposed BTC per QBQ for each time-locked quote. The candles group currently open quotes by placement time. A cancellation can change a past candle. USD uses the current BTC conversion throughout the chart. No chart point or reservation establishes a settled trade price. Earlier V1 requests remain in the cancellation archive. The example below uses isolated test coins.
 
 ## Private test networks
 

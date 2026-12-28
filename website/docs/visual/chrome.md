@@ -12,9 +12,9 @@ The extension can sign ordinary QBQ mainnet payments with a local key. It can al
 
 The ZIP installs manually. For an update, check your offline backup first. Verify the new ZIP, replace the files in the same folder and choose **Reload** on the extension page. Users upgrading from the watch-only extension can create a separate wallet using the key icon. An address you watch stays a public lookup.
 
-For `qubiqoin-chrome-1.3.12.zip` only, the SHA-256 digest is `cef84d21067b73016d17d0138223708eeb7f0319cacdd5f42d9096f5e61d2e65`.
+For `qubiqoin-chrome-1.3.13.zip` only, the SHA-256 digest is `edd85b7e2aa7586bda137fb820304fa904e2f87f35ab125218dbf43c82dcbefb`.
 
-The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.12 source tag]({{repo}}/tree/v1.3.12/integrations/chrome) for version 1.3.12. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
+The extension is distributed separately from the desktop wallet. Updating the desktop wallet leaves the extension unchanged. For a source rebuild, use the matching release tag, such as the [v1.3.13 source tag]({{repo}}/tree/v1.3.13/integrations/chrome) for version 1.3.13. The published checksum applies to the downloadable ZIP. A different build directory or newer Rust dependencies can change the checksum of a local build.
 
 ## Create a local wallet
 
@@ -59,7 +59,9 @@ Open **Exchanger** in the popup or [expand it into a tab]({{org}}/chrome/#exchan
 
 Chrome refreshes the book every 15 seconds while visible. The relay checks its local QBQ node and compares Bitcoin data from Blockstream and mempool.space. If either chain cannot be checked, the book can become unavailable. Chrome does not verify the chains independently.
 
-Only [Windows]({{doc:wallet-handbook}}) can list existing eligible outputs and reserve matching whole lots. A reservation closes two listings without a payment. No new lock funding, deposits, withdrawals, Mainnet settlement or Quick Swap are available through these controls.
+For a larger chart, open the extension in a full tab or visit the [website Exchanger]({{com}}/exchange/). The candles group current offers by placement time. USD uses today’s conversion rate. Compare **Recent quotes** and **Expiring soon**, or use **Quick Swap** on the website to inspect an exact whole quote. These charts and search results show no completed trades.
+
+Only [Windows]({{doc:wallet-handbook}}) can list existing eligible outputs and reserve matching whole lots. A reservation closes two listings without a payment. These controls cannot create a lock or execute a Mainnet swap.
 
 ### Cancel a request from the earlier archive
 

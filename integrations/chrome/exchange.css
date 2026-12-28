@@ -103,3 +103,7 @@
 }
 
 #quotesTerminal .xt-q { background-image:url("./qubiqoin-mark-on-dark.svg") }
+@container xtbook (max-width:310px) {
+  #quotesTerminal .xt-grid {grid-template-columns:1.5fr .72fr 1fr}
+  #quotesTerminal .xt-quote b {font-size:11px;letter-spacing:-.02em}
+}

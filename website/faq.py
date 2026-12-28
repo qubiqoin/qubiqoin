@@ -12,9 +12,13 @@ GROUPS = [
                          "Until a DNA answers, every live figure on these sites reads &ldquo;Network data unavailable&rdquo; instead of a number.",
             "launched": "Yes. Live figures are on the <a href=\"{{com}}/network/\">network page</a> and in the <a href=\"{{com}}/explorer/\">explorer</a>."}),
         ("Can I trade QBQ for Bitcoin here?",
-         "Mainnet settlement and Quick Swap remain disabled. The <a href=\"{{com}}/exchange/\">Exchanger</a> "
+         "No. Quick Swap on the web and Windows only finds whole quotes for inspection. The <a href=\"{{com}}/exchange/\">Exchanger</a> "
          "shows QBQ/BTC quotes backed by existing time locks. Windows can reserve two opposite quotes with "
          "identical totals. This closes the listings without a payment. Chrome and the web can only inspect the quotes."),
+        ("Why can an earlier price candle change?",
+         "Exchanger groups currently open offers by the time each was placed. When a quote closes or its checks "
+         "expire, it leaves the chart. The dollar view uses today’s conversion across all candles. These are proposed prices. "
+         "No completed trades contribute to the chart."),
         ("Why does my wallet balance not appear as a quote?",
          "A quote requires a specific unspent, time-locked output with six confirmations. A seller needs QBQ locked "
          "for at least 49 days from listing. A buyer needs a Bitcoin lock that outlasts the quote. This flow cannot "

@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/qubiqoin/qubiqoin/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="docs/releases/1.3.5.md"><img alt="Android 1.3.5" src="https://img.shields.io/badge/Android-1.3.5-bb0628?style=flat-square"></a>
-  <a href="docs/releases/1.3.12.md"><img alt="Windows wallet 1.3.12" src="https://img.shields.io/badge/Windows-1.3.12-bb0628?style=flat-square"></a>
+  <a href="docs/releases/1.3.13.md"><img alt="Windows wallet 1.3.13" src="https://img.shields.io/badge/Windows-1.3.13-bb0628?style=flat-square"></a>
   <img alt="Signatures: ML-DSA-87 and SLH-DSA-SHAKE-256s" src="https://img.shields.io/badge/every%20spend-ML--DSA--87%20%2B%20SLH--DSA--SHAKE--256s-bb0628?style=flat-square">
   <img alt="Premine: none" src="https://img.shields.io/badge/premine-none-18181b?style=flat-square">
   <img alt="Review: internal only, not independently audited" src="https://img.shields.io/badge/review-internal%20only-6b7280?style=flat-square">
@@ -25,9 +25,9 @@ Each QBQ payment requires two different post-quantum signatures per signer. Veri
 
 ![QBQ on Windows in dark mode with an isolated Devnet balance and recent activity](docs/images/wallet-overview.png)
 
-**New in 1.3.12** · [Exchanger](https://qubiqoin.com/exchange/) shows QBQ/BTC quotes backed by existing time locks. Windows can list and reserve whole lots. Chrome and the web can inspect them. **Mainnet settlement and Quick Swap remain disabled.** [Read the security notes](https://qubiqoin.org/security/#release-1312).
+**New in 1.3.13** · The [Exchanger](https://qubiqoin.com/exchange/) chart, order book and calculator now share one screen. Compare live quotes, switch to depth or use Quick Swap to find a matching whole lot for inspection. **Mainnet settlement is unavailable.** [Read the chart guide](https://qubiqoin.org/security/#release-1313).
 
-> **[QBQ 1.3.12 includes the Windows startup fix](docs/releases/1.3.12.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome use separate downloads.
+> **[QBQ 1.3.13 includes the Windows startup fix](docs/releases/1.3.13.md).** If 1.3.3 stays on the loading screen, close the wallet, [download and verify the Windows installer](https://qubiqoin.org/download/), then run it over your existing installation. Keep your wallet data in place. You do not need to enter recovery words or move funds. Android and Chrome use separate downloads.
 >
 > Wallet examples use disposable accounts and test balances. Never pay an address or QR code from these images.
 
@@ -47,9 +47,9 @@ Each QBQ payment requires two different post-quantum signatures per signer. Veri
 
 | Platform | Start here | What runs locally |
 | --- | --- | --- |
-| Windows | [Download and verify 1.3.12](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
+| Windows | [Download and verify 1.3.13](https://qubiqoin.org/download/) · [Install and back up](docs/wallet-guide.md) | Full or light verification, local signing, mining, Q-ID and a separate Bitcoin account |
 | Android | [Install and verify](integrations/android/README.md) · [APK](https://github.com/qubiqoin/qubiqoin/releases/download/v1.3.5/QUBIQOIN-1.3.5-android.apk) | QBQ light wallet, multiple wallets, biometric approval and payment requests |
-| Chrome | [Installation and permissions](integrations/chrome/README.md) · [Verify the separate 1.3.12 ZIP](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing, read-only quotes and legacy cancellations |
+| Chrome | [Installation and permissions](integrations/chrome/README.md) · [Verify the separate 1.3.13 ZIP](https://qubiqoin.org/chrome/) | Encrypted QBQ wallet, watch-only addresses, desktop pairing, read-only quotes and legacy cancellations |
 
 The header shows network hash rate and spendable QBQ across pages. Use the visibility control to hide balances. Choose light or dark from the top bar.
 
@@ -77,6 +77,12 @@ Economy and Standard depend on participating relays and miners. A higher fee can
 
 ## Exchanger
 
+![Exchanger on Windows with labelled sample quotes](docs/images/wallet-exchanger-activity.png)
+
+*The Windows and Chrome screenshots show sample quotes for illustration.*
+
+**Exchanger in 1.3.13** brings together a price chart, the order book and a quote calculator on Windows, the web and the expanded Chrome tab. The chart groups open offers by placement time. Depth sums the amounts at each price. A current conversion rate enables USD display. Quick Swap searches for an exact whole quote for inspection only. There is no Mainnet execution.
+
 The [public QBQ/BTC book](https://qubiqoin.com/exchange/) shows the terms of **V2 locked quotes**. Each ask refers to an existing QBQ time lock. Each bid refers to an existing Bitcoin time lock. The contents of an ordinary wallet balance cannot qualify a quote.
 
 | Step | What happens |
@@ -94,9 +100,7 @@ The separate **V1 archive** accepts participant cancellations only. Earlier requ
 
 To withdraw an earlier request, open **Exchanger** in the original Windows or Chrome wallet. Check the ID, amounts and expiry, then review and sign the cancellation. Either participant can cancel before expiry. Cancellation changes the public record without moving coins. Expired records require no action.
 
-| Windows | Chrome |
-| --- | --- |
-| ![Windows Exchanger with locked quotes and the request archive](docs/images/wallet-exchanger-activity.png) | ![Chrome Exchanger with a read-only quote book and request archive](docs/images/chrome-exchange-tab.png) |
+![Chrome full tab with sample quotes](docs/images/chrome-exchange-tab.png)
 
 ![Public QBQ/BTC quotes and separate request archive](docs/images/mainnet/site-exchange.png)
 
@@ -441,7 +445,7 @@ object format; a recent Git is required to clone it.
 - [Swap contracts, verification and refunds](docs/spec/echange-protocol.md) · [Reference price specification](docs/spec/echange-price.md)
 - [Talks installation and moderation](deploy/talks/README.md) · [Chrome build and privacy](integrations/chrome/README.md)
 
-The [Chrome 1.3.12 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.12/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
+The [Chrome 1.3.13 source](https://github.com/qubiqoin/qubiqoin/tree/v1.3.13/integrations/chrome) is available at the release tag. Use the published SHA-256 to verify the distributed ZIP. A local build can produce different WebAssembly bytes when the source directory or Rust dependencies change.
 
 | Topic | Document |
 |---|---|
