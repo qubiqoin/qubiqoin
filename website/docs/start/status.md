@@ -2,7 +2,7 @@
 
 {{#prelaunch}}This is a pre-launch build of the website.{{/prelaunch}}{{#launched}}The network is running. Use the [network page]({{com}}/network/) to check current data and the [downloads page]({{org}}/download/) to find files from the signed release manifest.{{/launched}}
 
-[QBQ 1.3.14]({{com}}/news/#release-1314) lets the Windows wallet fund an owner-only lock from confirmed QBQ or built-in Bitcoin. **Max** accounts for the funding fee. The wallet prepares a signed return and asks you to save its encrypted backup before submitting a deposit. Automatic listing requires six confirmations and fresh relay checks. A return requires chain maturity, network access and the original wallet open, selected and unlocked. Read the [Windows handbook]({{doc:wallet-handbook}}) before using real funds.
+[QBQ 1.3.15]({{com}}/news/#release-1315) lets the Windows wallet fund an owner-only lock from confirmed QBQ or built-in Bitcoin. **Max** accounts for the funding fee. One password approval authorizes the deposit. The wallet saves and verifies the encrypted return in the network’s `quote-backups` folder before sending. Keep a [separate copy]({{doc:visual-backup}}). Automatic listing requires six confirmations and fresh relay checks. A return requires chain maturity, network access and the original wallet open, selected and unlocked. Read the [Windows handbook]({{doc:wallet-handbook}}) before using real funds.
 
 The [public book]({{com}}/exchange/) and [Chrome]({{org}}/chrome/) let you inspect quotes. **Quick Swap** finds matching whole offers. A reservation closes two matching listings without paying either party. Mainnet swap execution remains unavailable. The signed release covers Windows, Linux and Hive OS. Chrome installs separately. Android remains on 1.3.5. See the [relay checks]({{org}}/security/#release-1312) and [return safeguards]({{repo}}/blob/main/docs/security/market-locked-quotes.md).
 
@@ -10,7 +10,7 @@ The [public book]({{com}}/exchange/) and [Chrome]({{org}}/chrome/) let you inspe
 
 QBQ is the ticker on the QUBIQOIN Network. [QBQ Explorer]({{com}}/explorer/) shows recent blocks and the top miner addresses. Compare [25, 100 or 200 blocks]({{com}}/explorer/#/miners) and open an address to inspect its mining account.
 
-The [public QBQ/BTC book]({{com}}/exchange/) shows proposed prices. A reservation closes two listings without a payment. The [reference price example]({{doc:visual-swap-price}}) uses private test networks only.
+On the website, [Top traders]({{com}}/exchange/#top-traders) ranks active public keys by BTC locked in open bids or QBQ locked in open asks. A key may represent multiple offers and one person may use several keys. No completed trades contribute to these totals. The [reference price example]({{doc:visual-swap-price}}) uses private test networks only.
 
 Use [Talks]({{com}}/talks/) in a browser for replies, reactions and mentions. The current wallet opens the [News page]({{com}}/news/) in your browser. [Windows 1.2.10]({{repo}}/blob/main/docs/releases/1.2.10.md) included an older chat interface. [See how to use Talks]({{doc:visual-talks}}).
 

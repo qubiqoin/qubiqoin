@@ -33,7 +33,7 @@ Check the time beside the balance. If a request fails, **Last known balance** sh
 
 **Max** uses confirmed, eligible inputs and deducts the funding fee. The wallet can select up to eight inputs. Check both totals and the exact debit before choosing **Lock**. A Bitcoin Core wallet is not required for this path.
 
-With one confirmed input of 0.00100000 BTC, these two examples use the Windows 1.3.14 fee policy. The exact review depends on your inputs and whether the payment needs change.
+With one confirmed input of 0.00100000 BTC, these two examples use the Windows 1.3.15 fee policy. The exact review depends on your inputs and whether the payment needs change.
 
 | Amount in BTC | Lock 0.00050000 | Use Max |
 | --- | --- | --- |
@@ -43,7 +43,9 @@ With one confirmed input of 0.00100000 BTC, these two examples use the Windows 1
 | Return fee | 0.00000226 | 0.00000226 |
 | Return after maturity | 0.00049774 | 0.00099528 |
 
-The wallet prepares a return to your own address before submitting the deposit. **Save the encrypted `.qbqlock` file** and retain your original wallet backup. A 24-hour quote sets the earliest return threshold at 48 hours from review. Cancellation does not shorten it. Bitcoin's median time must pass the threshold, and the signed return needs network acceptance and confirmation. A fixed fee can delay confirmation. [Bitcoin lock times]({{repo}}/blob/main/docs/security/market-locked-quotes.md).
+Check the destination in **Addresses and recovery**. Enter your wallet password once and choose **Lock** only when ready to fund. Before sending, Windows verifies an encrypted return to your own address in the network’s `quote-backups` folder. Use **Locks and returns → Save another copy** to keep the `.qbqlock` file offline. Retain your [original wallet backup]({{doc:visual-backup}}) separately.
+
+A 24-hour quote sets the earliest return threshold at 48 hours from review. Cancellation does not shorten it. Bitcoin's median time must pass the threshold, and the signed return needs network acceptance and confirmation. A fixed fee can delay confirmation. [Bitcoin lock times]({{repo}}/blob/main/docs/security/market-locked-quotes.md).
 
 Follow the [Exchanger guide]({{doc:wallet-handbook}}) to track a deposit or restore a return file. The fee selector below applies to ordinary Bitcoin payments.
 

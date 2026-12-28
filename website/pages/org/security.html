@@ -8,7 +8,12 @@
   <div class="notice warn" role="note">{{ic:warn}}<div><b>Internally reviewed, not independently audited.</b> No outside party has audited any part of QUBIQOIN. Internal review reports are published in the repository as they are written, and are labelled as internal.</div></div>
 
   <article class="prose">
-    <h2 id="release-1314">Before locking a balance in Exchanger</h2>
+    <h2 id="release-1315">One approval for one deposit</h2>
+    <p><b>This is a real time lock. It cannot execute a trade.</b> A reservation gives the other party no right to your coins. Cancelling or failing to list does not change the return date. Do not lock funds to buy or sell immediately.</p>
+    <p>In Windows, use <b>Review lock</b> to compare both fees, the total debit and the earliest return. Open <b>Addresses and recovery</b> to check the destination. Your password and the <b>Lock</b> button approve that exact transaction.</p>
+    <p>Before sending, the wallet writes an encrypted return in <code>quote-backups</code> and reads it back. The recovery copy cannot send a new deposit. A file alone does not prove the payment went through. Check the deposit ID before retrying. Use <b>Save another copy</b> in <b>Locks and returns</b> to store a backup off this computer. Keep your recovery words separately.</p>
+    <p>Bitcoin locks last the quote lifetime plus one day. QBQ locks require Full DNA and last 50 days. The original wallet must be selected, connected and unlocked to attempt listing and return. A network outage or fee change can delay either step. <a href="{{repo}}/blob/main/docs/security/settlement-review-1.3.15.md">Read the settlement review</a>.</p>
+    <h2 id="release-1314">Earlier Exchanger locks in 1.3.14</h2>
     <p>On Windows, <b>Review lock</b> builds a real transaction from the selected wallet. The contract pays only its owner after a fixed time. There is no Mainnet cross-chain settlement. If you want to exchange coins immediately, do not fund a lock.</p>
     <ul>
       <li>A Bitcoin bid uses confirmed funds in the built-in account. Its lock lasts the selected quote lifetime plus 24 hours. Blockstream sees balance and transaction queries.</li>

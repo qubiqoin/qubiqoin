@@ -4,6 +4,7 @@
       <div class="market-pair">
         <h1 class="t-h1" id="market-name">Exchanger</h1>
         <span class="pill">Mainnet · Read only</span>
+        <a class="traders-jump" href="#top-traders">{{ic:chart}}Top traders</a>
       </div>
       <div class="market-source">
         <a href="#requests-title" class="archive-jump">Request archive {{ic:arrow}}</a>
@@ -23,6 +24,29 @@
       <div>{{ic:shield}}<p>Each quote requires an existing time lock and six confirmations. Quick Swap finds exact quotes only. Mainnet settlement is unavailable.</p></div>
       <a class="more" href="#pricing">How it works {{ic:arrow}}</a>
     </div>
+    <section class="wallet-board" id="top-traders" aria-labelledby="traders-title">
+      <header>
+        <h2 id="traders-title">Top traders</h2>
+        <p>No verified trades to rank.</p>
+      </header>
+      <div class="wallet-sides">
+        <section class="wallet-side" aria-labelledby="buyers-title">
+          <header>
+            <h3 id="buyers-title">Active buy wallets</h3>
+            <span id="buyers-total">BTC locked</span>
+          </header>
+          <div id="buyers-list"><p>Waiting for deposit checks.</p></div>
+        </section>
+        <section class="wallet-side" aria-labelledby="sellers-title">
+          <header>
+            <h3 id="sellers-title">Active sell wallets</h3>
+            <span id="sellers-total">QBQ locked</span>
+          </header>
+          <div id="sellers-list"><p>Waiting for deposit checks.</p></div>
+        </section>
+      </div>
+      <p>Each side ranks up to five public keys by the amount locked in open quotes. A wallet can use several keys.</p>
+    </section>
     <details id="request-history" class="archive-fold" open>
       <summary id="requests-title">Request archive <span class="pill">Earlier requests only</span></summary>
       <div class="archive-grid">
@@ -96,7 +120,7 @@
     <h2 id="pricing">What does a quote show?</h2>
     <p>A bid describes BTC reserved by a buyer. An ask describes QBQ reserved by a seller. The relay checks each funding output on its own chain. Both observers must be ready. A single quote does not establish a matched swap. No quote authorizes payment.</p>
     <p>Open a row to see the funding transaction, expiry and lock time. A lock can outlast the quote. The book hides stale checks. Archived requests never count toward either side of the book.</p>
-    <p>In Windows, <b>Review lock</b> shows the debit, two network fees and return date. A new Bitcoin lock lasts the quote lifetime plus one day. A new QBQ lock lasts 50 days. Save the return file before locking. Cancellation leaves the lock in place. Keep this wallet selected and unlocked at maturity to submit the return. This page cannot take deposits or settle a trade. <a href="{{repo}}/blob/main/docs/public-market.md">Read the rules</a>.</p>
+    <p>In Windows, <b>Review lock</b> shows the debit, two network fees and return date. A new Bitcoin lock lasts the quote lifetime plus one day. A new QBQ lock lasts 50 days. One password authorizes the amount shown on <b>Lock</b>. The wallet saves and checks an encrypted return before sending. Use <b>Save another copy</b> to back it up off the device. Cancellation leaves the lock in place. Keep this wallet selected and unlocked at maturity to submit the return. This page cannot take deposits or settle a trade. <a href="{{repo}}/blob/main/docs/public-market.md">Read the rules</a>.</p>
     <details id="recovery">
       <summary>Test ticket deadlines and recovery</summary>
       <p>These examples apply to legacy swap tests on QBQ devnet and Bitcoin regtest. They do not apply to signed requests or ordinary transfers. In the desktop wallet, check <b>Refunds</b> and verify both deposits and any spends before acting. Removing a listing leaves its locks in force.</p>

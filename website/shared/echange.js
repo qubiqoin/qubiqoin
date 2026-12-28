@@ -2,6 +2,7 @@
 import { config, get, html, setHTML, isHash, fmtQBQ, fmtBTC, shortHash, utc } from "./api.js";
 import { readArchive } from "./market-window.js";
 import { readLockedBook, unitPrice } from "./locked-book.js";
+import { activeWallets } from "./active-wallets.js";
 import { createExchangeTerminal } from "./exchange-terminal.js";
 
 const $ = id => document.getElementById(id);
@@ -235,6 +236,27 @@ function drawTerminal() {
   if (quoteDialog.open && inspected) inspectQuote({id:inspected});
 }
 
+function drawActiveWallets() {
+  const active = activeWallets(currentBook(), now());
+  for (const [side, unit, format] of [["buyers","BTC",fmtBTC], ["sellers","QBQ",fmtQBQ]]) {
+    const list = $(side + "-list");
+    const group = active?.[side];
+    set(side + "-total", group ? group.keys + (group.keys === 1 ? " key" : " keys") +
+      " · " + format(group.total) + " " + unit + " locked" : "Unavailable");
+    if (!group?.keys) {
+      setHTML(list, html`<p>${group ? "No open quotes." : "Waiting for deposit checks."}</p>`);
+      continue;
+    }
+    setHTML(list, html`<table aria-labelledby="${side}-title">
+      <thead><tr><th scope="col">Rank</th><th scope="col">Public key</th>
+        <th scope="col">Quotes</th><th scope="col">Locked · ${unit}</th></tr></thead>
+      <tbody>${group.leaders.map(row => html`<tr>
+        <td><span>${row.rank}</span></td><th scope="row">${row.label}</th>
+        <td>${row.count}</td><td>${format(row.amount)}</td>
+      </tr>`)}</tbody></table>`);
+  }
+}
+
 function showBook(snapshot) {
   book = snapshot;
   const ready = book?.ready;
@@ -242,6 +264,7 @@ function showBook(snapshot) {
   set("locked-signal", ready ? "Quote feed live" : state);
   $("locked-signal").dataset.mode = ready ? "online" : "offline";
   set("locked-time", book ? utc(book.time) : "Retrying every 15 seconds");
+  drawActiveWallets();
   drawTerminal();
 }
 

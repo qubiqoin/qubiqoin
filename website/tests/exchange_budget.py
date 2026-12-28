@@ -67,7 +67,7 @@ def check(page):
                            for name in ("interface", "exchange-terminal", "quote-chart", "quote-ticket")}:
                 return route.fulfill(path=SITE / req.url[len(ORIGIN)+1:], content_type="text/css")
             if req.url in {ORIGIN + "/shared/" + name + ".js"
-                           for name in ("api", "market-window", "locked-book", "echange",
+                           for name in ("api", "market-window", "locked-book", "active-wallets", "echange",
                                         "exchange-terminal", "quote-chart", "quote-ticket")}:
                 return route.fulfill(path=SITE / req.url[len(ORIGIN)+1:], content_type="text/javascript")
         errors.append((req.method, req.url))
@@ -91,6 +91,9 @@ def check(page):
     quotes = loc("#locked-signal")
     expect(quotes).to_have_attribute("data-mode", "offline")
     expect(quotes).to_have_text("Quotes unavailable")
+    expect(loc("#top-traders")).to_contain_text("No verified trades to rank")
+    expect(loc("#buyers-list")).to_contain_text("Waiting for deposit checks")
+    expect(loc("#top-traders table")).to_have_count(0)
     expect(loc(".xt-terminal")).to_be_visible()
     loc("#requests-title").click()
     expect(search).to_be_hidden()
@@ -200,7 +203,19 @@ def check(page):
     ask = dict(bid, side="sell", txid="e" * 64, id="f" * 64, btc_sats=36000, owner="2" * 64,
                unlock=bid["created"] + 49 * 86400)
     ready = dict(frame, btc_ready=True, quotes=[ask, bid])
+    quote_refresh(dict(ready, quotes=[]), "online")
+    expect(loc("#buyers-list")).to_contain_text("No open quotes")
+    second_bid = dict(bid, id="1" * 64, vout=1)
+    quote_refresh(dict(ready, quotes=[ask, bid, second_bid]), "online")
+    loc(".traders-jump").click()
+    expect(page).to_have_url(PAGE + "#top-traders")
+    expect(loc("#buyers-total")).to_have_text("1 key · 0.00064 BTC locked")
+    expect(loc("#buyers-list tbody tr")).to_have_count(1)
+    expect(loc("#buyers-list tbody td:nth-child(3)")).to_have_text("2")
+    expect(loc("#sellers-total")).to_have_text("1 key · 120 QBQ locked")
+    assert bid["owner"] not in loc("#top-traders").inner_html()
     quote_refresh(ready, "online")
+    expect(loc("#buyers-total")).to_have_text("1 key · 0.00032 BTC locked")
     expect(loc("#locked-sell-count")).to_have_text("1")
     expect(loc("#locked-buy-count")).to_have_text("1")
     expect(loc("#locked-buy .xt-quote")).to_have_attribute("data-id", bid["id"])
@@ -215,6 +230,7 @@ def check(page):
     quote_search = loc(".xt-search")
     quote_search.fill(bid["id"][:8].upper())
     expect(loc("#locked-sell-count")).to_have_text("0")
+    expect(loc("#sellers-list tbody tr")).to_have_count(1)
     expect(loc("#locked-buy-count")).to_have_text("1")
     quote_search.press("Enter")
     expect(detail).to_be_visible()
@@ -238,6 +254,7 @@ def check(page):
     for width in [1780, 1280, 1024, 768, 390, 320]:
         page.set_viewport_size({"width":width,"height":900})
         assert loc("#quotes").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), width
+        assert loc("#top-traders").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), width
         if width >= 1280:
             boxes = [loc(cls).bounding_box() for cls in [".xt-chart",".xt-book",".xt-ticket"]]
             assert boxes[0]["x"] < boxes[1]["x"] < boxes[2]["x"], boxes
@@ -265,10 +282,13 @@ def check(page):
     expect(quotes).to_have_attribute("data-mode", "offline")
     expect(detail).to_be_hidden()
     expect(loc("#quotes .xt-quote")).to_have_count(0)
+    expect(loc("#top-traders table")).to_have_count(0)
+    expect(loc("#buyers-total")).to_have_text("Unavailable")
     quote_refresh(dict(ready, time=NOW + 16), "online")
     page.clock.fast_forward(7200)
     expect(quotes).to_have_attribute("data-mode", "offline")
     expect(loc("#quotes .xt-quote")).to_have_count(0)
+    expect(loc("#top-traders table")).to_have_count(0)
     expect(signal).to_have_attribute("data-mode", "online")
     assert not errors, errors
 

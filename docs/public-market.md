@@ -2,12 +2,13 @@
 
 [Open Exchanger](https://qubiqoin.com/exchange/) · [Live checks](https://api.qubiqoin.com/v1/market/locked) · [Admission and limits](security/market-locked-quotes.md)
 
-**Mainnet locks use real money.** Windows 1.3.14 can put BTC or QBQ into an output that only the original owner can spend after a deadline. The relay can pair two quotes. It cannot exchange the assets. A reservation gives neither person a claim on the other deposit. Never pay another person to settle a quote or unlock funds.
+**Mainnet locks use real money.** Windows 1.3.15 can put BTC or QBQ into an output that only the original owner can spend after a deadline. The relay can pair two quotes. It cannot exchange the assets. A reservation gives neither person a claim on the other deposit. Never pay another person to settle a quote or unlock funds.
 
 ## Read the Exchanger screen
 
 - **Price per QBQ** groups current offers into 15-minute, hourly, four-hour or daily candles. Depth shows cumulative quantities. The amounts describe offers that are still open. A cancellation can therefore change a past candle. No completed trades contribute to the chart. USD uses the current conversion rate where available.
 - **Order book** lists the lowest asks and highest bids first. The two lists scroll separately. Use the ID field to filter the book. Select a row to inspect the corresponding lock.
+- **[Top traders](https://qubiqoin.com/exchange/#top-traders)** on the website shows up to five public owner keys per side. It adds the BTC locked in active bids or the QBQ locked in active asks for each key. It groups by full key before shortening labels. One person can use several keys. These amounts reveal neither a person’s wallet balance nor completed trade volume. The ranking requires fresh checks on both chains.
 - **Trade** calculates the implied price. Copy both exact amounts with **Use best ask** or **Use best bid**. In Windows, **Max** fills the amount available for one lock after its funding fee. A percentage uses the same limit. You still choose the amount of the other asset.
 - **Quick Swap** finds an exact whole quote for inspection. It cannot make a payment, split a lock or execute a swap.
 - **Request archive** keeps earlier unfunded records separate. Expand it to review or cancel an old request.
@@ -22,9 +23,9 @@ Confirm your backup in **Security**. Select the correct Mainnet wallet and open 
 | Sell QBQ | Confirmed QBQ verified by your connected, synchronized Full DNA | QBQ median time must reach the review timestamp plus 50 days |
 
 1. Enter both totals and choose a lifetime of one hour, one day, seven days or 30 days. The minimum totals are 0.001 QBQ and 0.00002000 BTC. Fees, output size and input limits can make a given amount unavailable. USD is an estimate. Review the exact BTC amount.
-2. Choose **Review lock**. The wallet selects inputs and calculates the contract address, return address, debit, return amount and both fees. For a sale, save the complete QBQ descriptor and owner key path separately. Your recovery words alone do not describe this output.
-3. Check the deadlines and confirm your backup. Enter your wallet password and choose **Sign and prepare return**. The wallet prepares two signed transactions locally. Neither has been submitted.
-4. Choose **Save return file**. Verify that the encrypted `.qbqlock` file is stored separately from the computer. Record the deposit and return IDs. Confirm only when the file is safe. The final **Lock** button submits the actual deposit. A missing response leaves the result unknown. Check that deposit ID before doing anything else.
+2. Choose **Review lock**. Compare the total debit, funding fee, return fee, **Back to you** and **Earliest return**. Expand **Addresses and recovery** to verify the contract and destination. For a sale, save the full QBQ descriptor and owner key path separately. Cancel here to leave without funding.
+3. Enter your wallet password once. **Lock** followed by the amount authorizes a real deposit. The wallet signs locally, saves and verifies an encrypted return, then attempts submission. If the backup cannot be verified, the wallet stops before sending. If the submission status is unknown, check the original deposit ID before retrying.
+4. Open **Locks and returns**. Record the deposit and return IDs under **Details**. Use **Save another copy** to store the encrypted `.qbqlock` file on separate offline media. Losing the computer can cost you both the wallet and its local recovery copy.
 5. Keep the wallet selected, open, unlocked and connected for automatic listing. Six confirmations and fresh relay checks are required within the first 24 hours from review. A seller must have at least 49 days left on the lock at admission. The quote lifetime starts when the wallet prepares the listing. Missing the window leaves the deposit locked.
 
 For example, one confirmed input worth **0.00100000 BTC** can fund a **0.00050000 BTC** lock at the current wallet policy. The funding fee is 0.00000308 BTC and change is 0.00049692 BTC. The scheduled return pays 0.00049774 BTC to the same wallet after a 0.00000226 BTC fee. Both fees apply even if no one reserves the quote. Always check the actual review.
@@ -52,7 +53,15 @@ Open **Locks and returns → Details** to compare the deposit ID, return ID and 
 - **Stop auto-list** withdraws permission to publish a pending quote. **Your quotes → Cancel quote** closes an existing listing. Neither action shortens a lock.
 - A reservation closes two opposite quotes with identical QBQ and BTC totals. The deposits remain separate and cannot be split. The same relay will not relist a cancelled output while it remains locked.
 - After maturity the selected, unlocked wallet tries to submit the signed return regardless of whether the quote listed, expired, was reserved or was cancelled. If the wallet was offline, reopen it and check the original chain. QBQ needs Full DNA. Bitcoin checks use Blockstream. Network outages, fee changes and chain reorganizations can delay or prevent confirmation.
-- On a replacement computer, restore the original wallet first, sync it and choose **Exchanger → Locks and returns → Restore return file**. Select the corresponding `.qbqlock` file and verify both IDs. Recovery never submits another deposit or authorizes a new listing. Keep the QBQ descriptor for independent withdrawal through **Vault** after maturity. Check for pending spends before trying another withdrawal.
+- After six confirmations of the return, **Recheck return** can check its status again if the chain changes.
+
+### Where to find the recovery copy
+
+Under the wallet’s network data directory, `quote-backups/<wallet-id>/QBQ-<deposit-id>.qbqlock` contains the encrypted signed return. A QBQ sale also creates an encrypted `.qbqdesc` descriptor backup there. Use the `.qbqlock` file for import. A file can exist even if submission failed. Verify the transaction on its own chain.
+
+On another computer, restore and sync the original Windows wallet. In **Exchanger → Locks and returns → Restore return file**, choose the matching `.qbqlock` and select **Restore return**. Compare both transaction IDs with your records. Import restores return monitoring only. It cannot send a deposit or publish a new quote.
+
+Earlier return files can still be imported. Use Windows 1.3.15 or newer to create and restore new QBQ locks. Their files include the owner key path (`owner_path`) so the wallet can locate the signing key after a restore. Keep the complete QBQ descriptor and path for a possible withdrawal through **Vault** after maturity. Check for pending spends before trying another withdrawal.
 
 ## Check an existing lock
 

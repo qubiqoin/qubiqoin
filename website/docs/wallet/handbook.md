@@ -154,6 +154,7 @@ The chart groups **currently open quotes** by the time each owner placed them. C
 - Switch between BTC and USD when a current conversion is available. The dollar chart applies today’s conversion to all visible quotes. It cannot show what BTC was worth when someone listed an offer.
 - Choose **Depth** to compare cumulative amounts on each side of the book. Choose **Expand** for more space.
 - **Recent quotes** sorts open offers by placement time. **Expiring soon** puts the nearest closing deadline first. Neither list contains earlier archived requests.
+- On the website, [Top traders]({{com}}/exchange/#top-traders) ranks up to five active public keys per side. Each total counts only BTC locked in open bids or QBQ locked in open asks. One person can use multiple keys. The ranking provides no evidence of a completed trade or a full wallet balance.
 - In **Order book**, search for a quote ID or select a row to inspect the time lock. A missing quote can mean the relay could not check it.
 
 ### Plan a whole quote
@@ -166,9 +167,9 @@ On Windows and the public website, **Trade** calculates a proposal. Choose **Buy
 
 1. Select your Windows Mainnet wallet and confirm your backup in **Security**. Open **Exchanger → Trade**. To buy QBQ, use the built-in Bitcoin account. Choose **Refresh balance** under **Bitcoin** if the amount is missing. To sell QBQ, wait for Full DNA to synchronize.
 2. Enter the two totals. **Max** fills the amount you can lock in one transaction after its funding fee. The percentage buttons use that same limit. On a buy they fill BTC and on a sale they fill QBQ. Enter the other amount yourself. The minimum totals are 0.001 QBQ and 0.00002000 BTC. Fees and available inputs can limit the amount further.
-3. Choose a lifetime and **Review lock**. Compare the exact contract address, return address, deposit, total debit, return amount and both fees. For a sale, copy the complete QBQ descriptor and owner key path to a separate backup. If you only wanted to check the cost, cancel here.
-4. Confirm the backup and enter your wallet password. **Sign and prepare return** creates both signed transactions locally. Nothing has been sent yet.
-5. Choose **Save return file**. Verify the encrypted `.qbqlock` file was saved and store it separately. Keep the deposit and return IDs. Only after you acknowledge the backup and press **Lock** will the wallet try to submit the deposit.
+3. Choose a lifetime and **Review lock**. Compare the total debit, both fees, **Back to you** and **Earliest return**. Open **Addresses and recovery** to verify the contract and return addresses. For a sale, record the full QBQ descriptor and owner key path. Cancel here if you only wanted to check the cost.
+4. Enter your wallet password once. The **Lock** button shows the amount you are about to commit. Pressing it authorizes a real deposit. Windows saves and verifies an encrypted return before trying to send. If it cannot verify the file, it stops before submission.
+5. Open **Locks and returns → Details** and record both transaction IDs. Choose **Save another copy** to keep the encrypted `.qbqlock` file off this computer. The automatic backup in `quote-backups` under your network data directory could be lost with the wallet.
 
 **Example.** A 30-day buy quote locks Bitcoin for 31 days from review. It takes longer if Bitcoin's chain clock lags or the return waits for confirmation. A 30-day sell quote locks QBQ for 50 days from review. Shortening a sell quote does not shorten the QBQ lock.
 
@@ -185,7 +186,7 @@ Keep the wallet selected, open, unlocked and connected. Within the first 24 hour
 
 A failed listing, cancellation, expiry or reservation leaves the same return schedule. Keep the correct wallet selected and unlocked when the lock matures. If it was offline or you switched wallets, reopen it and reconnect. QBQ requires synchronized Full DNA. Bitcoin uses Blockstream. The wallet tries to submit the signed return once chain time permits. **A submitted return still needs confirmation.** Check its ID on the appropriate chain.
 
-To recover on another computer, restore the original wallet, let it sync and open **Exchanger → Locks and returns → Restore return file**. Select your `.qbqlock` backup and compare both IDs. This restores the return without making a new deposit or publishing another quote. Use **Save another copy** to keep a replacement file.
+To recover on another computer, restore the original wallet, let it sync and open **Exchanger → Locks and returns → Restore return file**. Select your `.qbqlock` backup, choose **Restore return** and compare both IDs. This restores the return without making a new deposit or publishing another quote. Earlier files can still be imported. Use Windows 1.3.15 or newer for new QBQ locks and their recovery. The [backup guide]({{doc:visual-backup}}) explains where to find the files and owner key path.
 
 Fees, outages and reorganizations can delay or prevent a return. Check for a pending return before considering another spend. For a mature QBQ deposit, keep the descriptor for withdrawal through Vault. Never pay an unlocking fee to another person. The [Bitcoin guide]({{doc:visual-bitcoin}}) explains the built-in account's fees. The [privacy guide]({{doc:visual-privacy}}) explains which queries are public.
 
@@ -225,7 +226,7 @@ Visit [Talks]({{com}}/talks/) to read the public conversation. Sign in with a se
 
 On the website, choose **Add reaction** to see the emoji choices. Only reactions in use show counts. **Reply** quotes a message and **Cancel** removes the quote. Select an author or type part of an `@username` to mention someone, including in a reply. Mentions are public and may go unnoticed. See the [Talks guide]({{doc:visual-talks}}) for keyboard controls, moderation and account security.
 
-Read the [QBQ 1.3.14 announcement]({{com}}/news/#release-1314) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
+Read the [QBQ 1.3.15 announcement]({{com}}/news/#release-1315) in [News]({{com}}/news/). Check the signed manifest before installing stable software.
 
 ## Console and preferences
 
