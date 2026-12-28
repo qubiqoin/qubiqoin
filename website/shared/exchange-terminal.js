@@ -51,19 +51,19 @@ function indicator(name) {
   const node = el("span","xt-status",name);
   return { node, set: ok => {
     node.dataset.ready = String(!!ok);
-    const label = name + (ok ? " · Ready" : " · Unavailable");
+    const label = name + (ok ? " · Checked" : " · Unavailable");
     text(node,label);
   }};
 }
 
-export function createExchangeTerminal({onInspect,onList=null,onRefresh,downloadLink}) {
+export function createExchangeTerminal({onInspect,onRefresh,downloadLink}) {
   const chart = createQuoteChart();
-  const ticket = createQuoteTicket({onList, onInspect: inspect, downloadLink});
+  const ticket = createQuoteTicket({onInspect: inspect, downloadLink});
   const qbq = indicator("QBQ"), bitcoin = indicator("Bitcoin");
   const timestamp = el("span","xt-clock");
   const pair = el("div","xt-pair",
     el("div","xt-pair-icons",el("i","xt-q"),el("i","xt-b","₿")),
-    el("div","",el("b","","QBQ / BTC"),el("small","","Locked quotes")));
+    el("div","",el("b","","QBQ / BTC"),el("small","","Owner locks")));
   const metrics = ["Best ask","Best bid","Spread","QBQ offered","BTC bid total"].map(label =>
     el("div","xt-metric",el("small","",label),el("strong","","—"),el("small","","—")));
   function metric(i, main, sub) {
@@ -74,7 +74,7 @@ export function createExchangeTerminal({onInspect,onList=null,onRefresh,download
   refresh.setAttribute("aria-label","Refresh quotes");
   const tape = el("div","xt-surface xt-tape",
     el("div","xt-metrics",pair,...metrics),
-    el("div","xt-health",qbq.node,bitcoin.node,el("span","xt-condition","6+ confirmations · No swap execution"),timestamp,refresh));
+    el("div","xt-health",qbq.node,bitcoin.node,el("span","xt-condition","View only · Trading unavailable"),timestamp,refresh));
   const search = el("input","xt-search");
   search.type = "search";
   search.placeholder = "Find a quote ID";
@@ -103,7 +103,7 @@ export function createExchangeTerminal({onInspect,onList=null,onRefresh,download
     const volume = el("small","");
     const price = el("span","","Price");
     const section = el("section","xt-side xt-"+side,
-      el("div","xt-side-head",el("b","",side==="sell"?"Sell offers (":"Buy offers (",n,")"),volume),
+      el("div","xt-side-head",el("b","",side==="sell"?"Asks (":"Bids (",n,")"),volume),
       el("div","xt-grid xt-labels",price,el("span","","QBQ"),el("span","","Total BTC")),list);
     return {side,n,list,volume,price,section};
   });
@@ -163,7 +163,7 @@ export function createExchangeTerminal({onInspect,onList=null,onRefresh,download
       const nodes=group.map(q=>{
         const b=button("","xt-grid xt-quote",()=>inspect(q));
         b.dataset.id=q.id;
-        b.title="Quote "+q.id+" · "+unit(q)+" BTC per QBQ";
+        b.title="View only · Quote "+q.id+" · "+unit(q)+" BTC per QBQ";
         const depth=el("progress","xt-depth");
         depth.setAttribute("aria-hidden","true");
         depth.max=peak; depth.value=q.qbq_qubits;

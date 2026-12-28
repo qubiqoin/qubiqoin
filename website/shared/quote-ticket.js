@@ -1,4 +1,4 @@
-// A planner only. The native wallet performs every review and signs locally.
+// Public V2 quotes have one owner. This planner has no funding, signing or listing callback.
 // All values handed to the wallet are integer units. Display conversions
 // never change them, including when a new exchange rate arrives.
 const SCALE = 100000000n;
@@ -40,8 +40,7 @@ export function ticketChoice(rows, side, owned, quantity = null, total = null) {
   return best;
 }
 
-export function createQuoteTicket({onList, onInspect, downloadLink}) {
-  const wallet = typeof onList === "function";
+export function createQuoteTicket({onInspect, downloadLink}) {
   let side = "buy", quick = false, dollars = false, disposed = false;
   let total = null, pinned = null, best = null, match = null;
   let data = {rows:[], owned:[]};
@@ -63,8 +62,8 @@ export function createQuoteTicket({onList, onInspect, downloadLink}) {
     return node;
   }
   const toggle = (nodes, index) => nodes.forEach((node, i) => node.setAttribute("aria-pressed", String(i === index)));
-  const modes = ["Trade","Quick Swap"].map((text, i) => button(text, () => { quick = !!i; paint(); }));
-  const sides = ["Buy QBQ","Sell QBQ"].map((text, i) => button(text, () => {
+  const modes = ["Calculator","Find quotes"].map((text, i) => button(text, () => { quick = !!i; paint(); }));
+  const sides = ["Asks","Bids"].map((text, i) => button(text, () => {
     if (i === Number(side === "sell")) return;
     side = i ? "sell" : "buy";
     quantity.value = "";
@@ -96,14 +95,11 @@ export function createQuoteTicket({onList, onInspect, downloadLink}) {
   }));
   const output = el("strong", "unit", "—"), equivalent = el("span", "equivalent");
   const hint = el("span", "hint");
-  const canFund = () => wallet && typeof data.onFund === "function";
   const grossBalance = () => balance(side === "buy" ? data.balanceBTC : data.balanceQBQ);
   function available() {
     const key = side === "buy" ? "balanceMaxBTC" : "balanceMaxQBQ";
     const gross = grossBalance();
-    // Older read-only planners use the gross balance. A funding ticket must
-    // never turn a missing fee estimate into a suggestion to spend everything.
-    if (!canFund() && !(key in data)) return gross;
+    if (!(key in data)) return gross;
     const net = balance(data[key]);
     return net !== null && gross !== null && net > gross ? null : net;
   }
@@ -134,27 +130,10 @@ export function createQuoteTicket({onList, onInspect, downloadLink}) {
     setBTC(best.btc_sats);
     paint();
   }, "best");
-  const expiry = el("select");
-  expiry.setAttribute("aria-label", "Quote lifetime");
-  for (const [seconds, label] of [[3600,"1 hour"],[86400,"24 hours"],[604800,"7 days"],[2592000,"30 days"]]) {
-    const option = el("option", "", label);
-    option.value = String(seconds);
-    expiry.append(option);
-  }
-  expiry.value = "86400";
-  const expires = box("expiry", el("span", "", "Expires in"), expiry);
   const info = el("p", "info");
   info.setAttribute("role","status");
-  const draft = () => ({side, qbq_qubits:ticketAmount(quantity.value), btc_sats:total, ttl:Number(expiry.value)});
-  const existing = button("List existing lock", () => {
-    if (wallet && !quick && data.ready && !data.busy) onList(draft());
-  }, "existing");
-  const submit = button("List existing lock", () => {
-    if (!data.ready || data.busy) return;
-    if (quick) {
-      if (match && typeof onInspect === "function") onInspect(match);
-    } else if (canFund()) data.onFund(draft());
-    else if (wallet) onList(draft());
+  const submit = button("", () => {
+    if (data.ready && !data.busy && match && typeof onInspect === "function") onInspect(match);
   }, "action");
   // Public navigation belongs to the embedding site or extension, never the wallet.
   const download = downloadLink || el("span");
@@ -168,7 +147,7 @@ export function createQuoteTicket({onList, onInspect, downloadLink}) {
     box("input", box("line", el("span", "", "Total"), box("currency", ...prices)), box("row", gross, maxB)),
     budget, conversion,
     box("price", box("line", el("span", "", "Price per QBQ"), bestBtn), output, equivalent),
-    expires, info, box("footer", submit, existing, download)
+    info, box("footer", submit, download)
   );
   quantity.addEventListener("input", paint);
   gross.addEventListener("input", () => {
@@ -185,17 +164,16 @@ export function createQuoteTicket({onList, onInspect, downloadLink}) {
     const q = ticketAmount(quantity.value);
     const fx = positive(data.fxCents) ? data.fxCents : null;
     const buy = side === "buy", net = available(), fundsKnown = positive(net);
-    const funding = !quick && canFund(), limit = net ?? grossBalance();
+    const limit = net ?? grossBalance();
     const source = buy ? total : q;
     const over = limit !== null && source !== null && source > limit;
     const invalid = (quantity.value.trim() && (!q || q < 100000)) || (gross.value.trim() && (!total || total < 2000));
     const actionable = data.ready && !data.busy;
     best = data.ready ? ticketChoice(data.rows,side,data.owned) : null;
-    match = quick && best && !invalid && (q || total) ? ticketChoice(data.rows,side,data.owned,q,total) : null;
-    heading.textContent = quick ? "Find a whole quote" : "Plan a quote";
+    match = best && !invalid && (q || total) ? ticketChoice(data.rows,side,data.owned,q,total) : null;
+    heading.textContent = quick ? "Find a whole quote" : "Compare amounts";
     const unit = buy ? " BTC" : " QBQ";
-    funds.textContent = net !== null ? decimal(BigInt(net)) + unit + (funding ? " after fee" : " available") :
-      funding ? "Balance checked at review" : "";
+    funds.textContent = net !== null ? decimal(BigInt(net)) + unit + " budget" : "";
     maxQ.hidden = !fundsKnown || buy;
     maxB.hidden = !fundsKnown || !buy;
     budget.hidden = !fundsKnown;
@@ -213,23 +191,15 @@ export function createQuoteTicket({onList, onInspect, downloadLink}) {
     hint.textContent = invalid ? "Minimum 0.001 QBQ and 0.00002 BTC. Use up to 8 decimals." :
       dollars && total ? decimal(BigInt(total)) + " BTC" + (pinned !== fx ? " · Rate held" : "") :
       total && fx ? "≈ $" + price(BigInt(total)*BigInt(fx),SCALE*100n, 2) : "";
-    if (!invalid && over) hint.textContent = funding && net !== null ?
-      "Above the amount available after the funding fee." : "Above available balance.";
+    if (!invalid && over) hint.textContent = "Above the available budget.";
     conversion.hidden = !hint.textContent;
-    expires.hidden = quick;
-    info.textContent = quick ? "Only exact whole quotes can be inspected. Mainnet swaps are unavailable." :
-      funding ? (buy ? "Review checks your Bitcoin address with Blockstream. " : "") +
-        "Real owner-only lock. No trade settlement or early unlock." :
-      wallet ? "Only existing time locks qualify. Listing does not move funds or execute a swap." :
-      "Read-only calculator. Review an existing time lock in the Windows wallet. No settlement here.";
-    submit.hidden = !quick && !wallet;
-    existing.hidden = !funding;
-    existing.disabled = !actionable || !!invalid;
-    submit.disabled = !actionable || !!invalid || (funding && (!q || !total || over)) ||
-      (quick && (!match || typeof onInspect !== "function"));
-    submit.textContent = funding ? "Review lock" : !quick ? "List existing lock" : match ? "Inspect matching quote" :
-      !data.ready ? "Quotes unavailable" : !q && !total ? "Enter an amount" : "No exact match";
-    download.hidden = quick || wallet || !downloadLink;
+    info.textContent = quick ? "Search by exact QBQ or BTC total. Matching quotes cannot be traded." :
+      "For comparison only. Only the original owner can recover these funds. No trades or new deposits.";
+    submit.hidden = !quick && (!match || !!downloadLink);
+    submit.disabled = !actionable || !match || typeof onInspect !== "function";
+    submit.textContent = match ? "View matching quote" : !data.ready ? "Quotes unavailable" :
+      invalid ? "Check amounts" : !q && !total ? "Enter an amount" : "No exact match";
+    download.hidden = quick || !downloadLink;
   }
   paint();
   return {

@@ -1,7 +1,6 @@
-//! One password authorizes one reviewed Mainnet owner lock. The native
-//! wallet verifies an encrypted, return-only backup before it can submit.
-//! An authenticated local job can list only that exact output and broadcast
-//! its already signed self-return. No relay input can choose a payment.
+//! Existing Mainnet owner locks can be monitored, listed and returned.
+//! Their scripts cannot settle a trade. Do not fund another one from a
+//! ticket, a stale approval, or an unacknowledged parent in the journal.
 use super::{App, CHANGED, active_words, confirmation, current, locked};
 use crate::{app::Session, bitcoin::collateral as btc, plans::collateral as qbq};
 use anyhow::{Context, Result, bail, ensure};
@@ -26,9 +25,20 @@ use std::{
 use zeroize::Zeroizing;
 const BAD: &str = "The recovery file is invalid or belongs to another wallet.";
 const BUSY: &str = "Another wallet action is running. Try again shortly.";
+const DEPOSITS_PAUSED: &str = "New market deposits are disabled. These locks cannot exchange BTC and QBQ. Existing returns remain available.";
 const DAY: u64 = 86400;
 const LIMIT: usize = 1_000_000;
 const MAX_ACTIVE: usize = 32;
+
+// This is a local spending rule. Neither a relay response nor any wallet
+// setting or API parameter is authority to enable a Mainnet deposit.
+fn new_deposits_allowed() -> bool {
+    #[cfg(test)]
+    if tests::simulated_deposits() {
+        return true;
+    }
+    false
+}
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -352,6 +362,7 @@ fn selected<T>(
     f(s)
 }
 fn prepare(app: &App, id: &str, epoch: u64, store: &Store, d: Draft) -> Result<Value> {
+    ensure!(new_deposits_allowed(), DEPOSITS_PAUSED);
     current(app, id, Some(epoch))?.funding = None;
     ensure!(
         (600..=30 * DAY).contains(&d.ttl)
@@ -422,6 +433,7 @@ fn lock(
     r: Review,
     mut input: Value,
 ) -> Result<Value> {
+    ensure!(new_deposits_allowed(), DEPOSITS_PAUSED);
     let password = confirmation(app, &mut input)?;
     let path = app.vault.lock().path_of(id).context(CHANGED)?;
     let fresh = Wallet::open(&path, &password, None)
@@ -596,7 +608,8 @@ fn status(app: &App, id: &str, epoch: u64, store: &Store) -> Result<Value> {
     let max = selected(app, id, epoch, |s| {
         Ok(rate.and_then(|r| qbq::maximum(&s.wallet, r.next).ok()))
     })?;
-    Ok(json!({"jobs":jobs,"max_qbq":max,"unreadable":unreadable}))
+    Ok(json!({"jobs":jobs,"max_qbq":max,"unreadable":unreadable,
+        "new_deposits":new_deposits_allowed()}))
 }
 // New encrypted files remember the exact receive path. The descriptor
 // alone names only a key ID. Do not scan an arbitrary range from a file.
@@ -675,9 +688,18 @@ fn handle(app: &App, mut input: Value) -> Result<Value> {
         app.network == Network::Mainnet && !app.opts.fixture,
         CHANGED
     );
+    // An old WebView can still call review/lock or the retired sign/fund.
+    // Reject every non-recovery operation before opening the wallet store.
+    let op = input["op"].as_str().context(CHANGED)?.to_owned();
+    ensure!(
+        matches!(
+            op.as_str(),
+            "status" | "discard" | "restore" | "stop" | "export" | "recheck"
+        ) || new_deposits_allowed(),
+        DEPOSITS_PAUSED
+    );
     let id = input["wallet"].as_str().context(CHANGED)?.to_owned();
     let epoch = current(app, &id, None)?.generation;
-    let op = input["op"].as_str().context(CHANGED)?.to_owned();
     let store = Store::open(app, &id)?;
     if op == "status" {
         return status(app, &id, epoch, &store);
@@ -872,30 +894,10 @@ fn progress(app: &App, id: &str, epoch: u64, store: &Store, j: &mut Job) -> Resu
                     j.sent = true;
                 }
             } else {
-                match pair.confirmations(false) {
-                    Ok(d) => j.seen = Some(d),
-                    Err(err) => {
-                        // An unacknowledged parent may be safely re-announced only
-                        // as the originally approved bytes, while matching inputs
-                        // are available. Exported kits have no such authority.
-                        if j.publish
-                            && j.seen.is_none()
-                            && time < j.terms.created + 900
-                            && pair.has_funding_signature()?
-                        {
-                            let _gate = app.bitcoin_gate.try_lock().context(BUSY)?;
-                            pair.check_inputs()?;
-                            drop(current(app, id, Some(epoch))?);
-                            if pair.broadcast_funding()? {
-                                j.seen = Some(0);
-                            } else {
-                                return Err(err);
-                            }
-                        } else {
-                            return Err(err);
-                        }
-                    }
-                }
+                // A missing provider receipt does not establish whether the
+                // parent ever left the old wallet. Observe it without sending
+                // it. Keep its original refund and input reservations intact.
+                j.seen = Some(pair.confirmations(false)?);
             }
         }
         Return::Qbq { refund, .. } => {
@@ -979,10 +981,15 @@ pub(crate) mod tests {
         quotes: Vec<Terms>,
         depth: u64,
         mtp: u64,
+        simulate_deposits: bool,
+        missing_receipt: bool,
     }
     thread_local! {static FIX:RefCell<Option<Fixture>>=const {RefCell::new(None)};}
     fn fixture<T>(f: impl FnOnce(&mut Fixture) -> T) -> Option<T> {
         FIX.with_borrow_mut(|v| v.as_mut().map(f))
+    }
+    pub(super) fn simulated_deposits() -> bool {
+        fixture(|s| s.simulate_deposits).unwrap_or(false)
     }
     pub(crate) fn bitcoin(path: &str, raw: &Option<String>) -> Option<Result<Vec<u8>>> {
         fixture(|s| {
@@ -1004,7 +1011,7 @@ pub(crate) mod tests {
             }
             if path.starts_with("tx/") && path.ends_with("/status") {
                 ensure!(
-                    s.posts.iter().any(|p| path == format!("tx/{p}/status")),
+                    !s.missing_receipt && s.posts.iter().any(|p| path == format!("tx/{p}/status")),
                     "Unknown transaction."
                 );
                 return Ok(serde_json::to_vec(
@@ -1151,6 +1158,27 @@ pub(crate) mod tests {
         assert!(job.listing(t + DAY).is_err());
     }
     #[test]
+    fn no_new_mainnet_deposits_from_either_side_or_retired_operations() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = App::new(
+            options(dir.path(), Network::Mainnet),
+            FakeLauncher::obedient(),
+        )
+        .unwrap();
+        assert!(!new_deposits_allowed());
+        for side in ["buy", "sell"] {
+            for op in ["review", "lock", "sign", "fund", "publish"] {
+                let body = json!({"wallet":"test","op":op,"side":side,"confirmed":true,
+                    "btc_sats":4143,"qbq_qubits":400000000,"ttl":7*DAY,
+                    "new_deposits":true,"settlement":true,"simulate_deposits":true});
+                assert_eq!(handle(&app, body).unwrap_err().to_string(), DEPOSITS_PAUSED);
+            }
+        }
+        assert!(!app.dir.join("quote-backups").exists());
+        assert!(!app.dir.join("quote-returns").exists());
+    }
+
+    #[test]
     fn balance_to_backup_to_chain_then_six_blocks_and_restart_recovery() {
         const PW: &str = "disposable-local-funding-test-only";
         let dir = tempfile::tempdir().unwrap();
@@ -1186,6 +1214,8 @@ pub(crate) mod tests {
             quotes: vec![],
             depth: 5,
             mtp: now(),
+            simulate_deposits: true,
+            missing_receipt: false,
         }));
         let request = |mut value: Value| {
             value["wallet"] = json!(id);
@@ -1217,6 +1247,17 @@ pub(crate) mod tests {
         fs::remove_file(&backup_dir).unwrap();
         let review = request(draft.clone()).unwrap();
         let submit = approval(&review);
+        // Even an exact, unexpired review with the right password cannot
+        // authorize a new payment while owner-only deposits are paused.
+        fixture(|s| s.simulate_deposits = false);
+        for request_body in [draft.clone(), submit.clone()] {
+            assert_eq!(
+                request(request_body).unwrap_err().to_string(),
+                DEPOSITS_PAUSED
+            );
+        }
+        assert!(!backup_dir.exists());
+        fixture(|s| s.simulate_deposits = true);
         for invalid in ["sign", "fund"] {
             let mut legacy = submit.clone();
             legacy["op"] = json!(invalid);
@@ -1238,6 +1279,20 @@ pub(crate) mod tests {
             vec![signed["txid"].as_str().unwrap()]
         );
         app.market_session.lock().reset();
+        // From this point on use the production pause, even in the mock.
+        // A temporarily missing receipt must not re-submit a signed parent.
+        fixture(|s| {
+            s.simulate_deposits = false;
+            s.missing_receipt = true;
+        });
+        let status = request(json!({"op":"status"})).unwrap();
+        assert_eq!(status["new_deposits"], false);
+        assert_eq!(status["jobs"][0]["txid"], signed["txid"]);
+        round(&app).unwrap();
+        assert!(store.read(&path).unwrap().seen.is_none());
+        assert_eq!(fixture(|s| s.posts.len()).unwrap(), 1);
+        assert_eq!(reserved_btc(&app, &id).unwrap().len(), 1);
+        fixture(|s| s.missing_receipt = false);
         round(&app).unwrap();
         assert_eq!(store.read(&path).unwrap().seen, Some(5));
         fixture(|s| {

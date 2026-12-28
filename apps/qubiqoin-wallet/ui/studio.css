@@ -1159,3 +1159,11 @@ button.public-line:hover,button.public-line:focus-visible{border-color:var(--acc
 .lock-details[open] summary {margin-bottom:12px}
 .modal-body:has(.lock-summary) {grid-template-columns:minmax(0,1fr);gap:12px}
 .modal-card:has(.lock-summary) {min-width:0}
+
+.lq-banner,.lq-existing {border:1px solid var(--line);background:var(--bg-card);border-radius:12px;padding:11px 15px;font-size:13px}
+.lq-banner {display:flex;gap:10px 12px;align-items:center;flex-wrap:wrap}
+.lq-banner>div {flex:1 1 240px}
+.lq-banner small {display:block;font-size:12px;color:var(--text-secondary);margin-top:3px;line-height:1.45}
+.lq-banner>svg {color:var(--accent);flex-shrink:0}
+.lq-existing summary {cursor:pointer;font-weight:600}
+.lq-existing .lq-own {margin-top:10px;padding-bottom:0}

@@ -49,6 +49,17 @@ def run():
                 return
             raise AssertionError("Expected native Mainnet policy to reject " + op)
 
+        # The production binary must reject funding, even from an older UI.
+        status = wallet.call("/api/market/funding", dict(active, op="status"))
+        assert status["new_deposits"] is False and not status["jobs"]
+        for op in ("review", "lock", "sign", "fund"):
+            try:
+                wallet.call("/api/market/funding", dict(active, op=op, token="f"*64,
+                            confirmed=True, side="buy", qbq_qubits=400000000, btc_sats=4143, ttl=604800))
+            except ApiError as e:
+                assert e.status == 400 and "New market deposits are disabled" in e.message, e
+            else:
+                raise AssertionError("A stale funding call was accepted")
         deny("presence")
         for kind in ("publish", "match"):
             action = dict(kind=kind, id="" if kind == "publish" else "a"*64, side="sell",
@@ -159,23 +170,36 @@ def run():
         expect(book.locator(".xt-book .xt-quote")).to_have_count(1)
         geometry = book.locator(".xt-workspace").bounding_box()
         ticket = book.locator(".xt-ticket")
-        ticket.get_by_text("Quick Swap", exact=True).click()
-        expect(ticket).to_contain_text("Mainnet swaps are unavailable")
+        expect(book).to_contain_text("Quotes only · Trading unavailable")
+        expect(ticket.locator("input[type=password], .xtt-existing")).to_have_count(0)
+        ticket.get_by_text("Find quotes", exact=True).click()
+        expect(ticket).to_contain_text("Matching quotes cannot be traded")
         assert book.locator(".xt-workspace").bounding_box() == geometry
-        ticket.get_by_text("Trade", exact=True).click()
+        ticket.get_by_text("Calculator", exact=True).click()
         book.locator(".xt-book .xt-quote").click()
-        expect(page.locator("#modalBody")).to_contain_text("9"*64 + ":0")
+        modal = page.locator("#modalBody")
+        expect(modal).to_contain_text("This quote cannot be traded")
+        expect(modal).to_contain_text("Only the seller")
+        expect(modal).to_contain_text("Earliest owner return")
+        expect(modal.locator("input")).to_have_count(0)
+        modal.locator("summary").click()
+        expect(modal).to_contain_text("9"*64 + ":0")
         page.locator("#modalActs").get_by_role("button", name="Done").click()
         book.get_by_role("button", name="Use best ask").click()
-        book.get_by_label("Quote lifetime").select_option("3600")
+        ticket.get_by_role("button", name="View matching quote").click()
+        expect(modal).to_contain_text("Do not send BTC")
+        page.locator("#modalActs").get_by_role("button", name="Done").click()
+        assert not locked_ops and not attempts
+        book.locator(".lq-existing summary").click()
         book.get_by_role("button", name="List existing lock").click()
-        expect(page.locator("#modalBody")).to_contain_text("No eligible QBQ output")
-        modal = page.locator("#modalBody")
+        expect(modal).to_contain_text("No eligible QBQ output")
+        modal.get_by_label("Expires in").select_option("3600")
         modal.get_by_label("Bitcoin transaction ID").fill("7"*64)
         modal.get_by_label("Output index").fill("2")
         modal.get_by_label("Lock time (Unix seconds)").fill(str(at+86400))
-        expect(modal.get_by_label("Requested QBQ")).to_have_value("1")
-        expect(modal.get_by_label("Exact locked BTC")).to_have_value("0.0001")
+        # A previously inspected offer may not prefill any listing.
+        expect(modal.get_by_label("Requested QBQ")).to_have_value("")
+        expect(modal.get_by_label("Exact locked BTC")).to_have_value("")
         modal.get_by_label("Requested QBQ").fill("5")
         modal.get_by_label("Exact locked BTC").fill("0.00012345")
         page.locator("#modalActs").get_by_role("button", name="Review quote").click()

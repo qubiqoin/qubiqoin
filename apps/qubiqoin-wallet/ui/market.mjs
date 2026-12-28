@@ -255,7 +255,7 @@ function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance,invalidateBitcoin){
   const note=text=>h("p",{class:"muted",text});
   const personal=h("div",{class:"lq-personal"});
   const receipt=h("div",{"aria-live":"polite"});
-  const terminal=createExchangeTerminal({onInspect:inspect,onRefresh:reload,onList:list});
+  const terminal=createExchangeTerminal({onInspect:inspect,onRefresh:reload});
   const recovery=h("div",{"aria-live":"polite"});
   let balanceMaxQBQ=null,fundingSeq=0;
   const funding=fundingPanel(c,wallet,alive,()=>{
@@ -281,7 +281,20 @@ function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance,invalidateBitcoin){
     }
     paint(true);
   }
-  const root=h("section",{class:"locked-book","aria-label":"Locked quotes"},terminal.root,funding.root,recovery,personal,receipt);
+  const showReturns=()=>{
+    closeModal();
+    funding.root.scrollIntoView({block:"center"});
+    funding.root.focus({preventScroll:true});
+  };
+  funding.root.tabIndex=-1;
+  const manage=button("List existing lock",{small:true,disabled:true,on:()=>list({side:eligible().length?"sell":"buy",ttl:86400})});
+  const header=h("div",{class:"lq-banner"},icon("lock"),
+    h("div",null,h("strong",null,"Quotes only · Trading unavailable"),
+      h("small",null,"These deposits can only return to their owners. Do not send payment for a quote.")),
+    button("Locks and returns",{small:true,on:showReturns}));
+  const tools=h("details",{class:"lq-existing"},h("summary",null,"Existing deposits"),
+    h("div",{class:"lq-own"},note("Only list a deposit you already control. This publishes a quote without trading."),manage));
+  const root=h("section",{class:"locked-book","aria-label":"Locked quotes"},header,terminal.root,funding.root,recovery,personal,tools,receipt);
   let data=null,own=[],received=0,next=0,busy=false,loading=false,epoch=0,started=false,rendered="";
   const boardTime=()=>data?data.time+Math.floor((performance.now()-received)/1000):0;
   const ready=()=>data?.qbq_ready&&data.btc_ready&&fresh(data)&&boardTime()-data.time<=25;
@@ -309,8 +322,8 @@ function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance,invalidateBitcoin){
     const live=data&&fresh(data)&&boardTime()-data.time<=25;
     terminal.update({rows,ready:online,time:data?.time??0,fxCents:fx?.cents??null,
       qbqReady:live&&data.qbq_ready,btcReady:live&&data.btc_ready,
-      busy:busy||loading,owned:own,balanceQBQ,balanceBTC,balanceMaxQBQ,balanceMaxBTC,
-      onFund:funding.fund});
+      busy:busy||loading,owned:own,balanceQBQ,balanceBTC,balanceMaxQBQ,balanceMaxBTC});
+    manage.disabled=!online||busy||loading;
     personal.replaceChildren();
     if(own.length)personal.append(h("h3",null,"Your quotes"),...own.map(o=>h("div",{class:"lq-own"},
       h("div",null,h("strong",null,(o.side==="sell"?"Sell · ":"Buy · ")+terms(o)),h("small",null,brief(o.id)+" · "+
@@ -339,15 +352,25 @@ function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance,invalidateBitcoin){
       field(q.side==="buy"?"Bitcoin public key":"QBQ key ID",hashbox(q.owner,"Copy owner"))];
   }
   function inspect(q){
-    if(!alive()||!active().some(row=>row.id===q.id&&sameQuote(row,q)))return;
-    const ownSide=mineId(q.id);
-    const candidates=active().filter(o=>mineId(o.id)&&o.side!==q.side&&o.btc_sats===q.btc_sats&&o.qbq_qubits===q.qbq_qubits);
-    openModal({title:ownSide?"Your quote":"Locked quote",body:[
-      ...describe(q),note("Relay observation at "+stamp(q.checked_at)+" · "+q.confirmations+" confirmations."),
-      note("Only an opposite quote for exactly the same two amounts can be reserved. Neither party receives a payment."),
-      !ownSide&&candidates.length?h("div",{class:"stack-sm"},...candidates.map(o=>button("Reserve with "+brief(o.id),
-        {on:()=>review({kind:"reserve",id:o.id,counter:q.id},o)}))):null],
-      actions:[button("Done",{on:closeModal}),ownSide?button("Review cancellation",{on:()=>review({kind:"cancel",id:q.id},q)}):null].filter(Boolean)});
+    const row=alive()&&active().find(item=>item.id===q.id&&sameQuote(item,q));
+    if(!row)return;
+    const ownSide=mineId(row.id),ask=row.side==="sell";
+    const label=ask?"Seller":"Buyer",asset=ask?"QBQ":"BTC";
+    const line=(k,v)=>h("div",{class:"row"},h("span",null,k),h("b",null,v));
+    const at=t=>new Date(t*1000).toISOString().slice(0,19).replace("T"," ")+" UTC";
+    const detail=h("details",{class:"lock-details"},h("summary",null,"Transaction and ownership"),
+      h("div",{class:"stack-sm"},...describe(row).slice(2),note("Last checked "+at(row.checked_at))));
+    openModal({title:ownSide?"Your deposit":ask?"Ask · View only":"Bid · View only",body:[
+      h("div",{class:"lock-summary"},
+        h("span",{class:"muted"},label+"’s deposit · "+row.confirmations+" confirmations"),
+        h("strong",null,decimal(ask?row.qbq_qubits:row.btc_sats)+" "+asset),
+        line("Requested",decimal(ask?row.btc_sats:row.qbq_qubits)+(ask?" BTC":" QBQ")),
+        line("Listing ends",at(row.expires)),line("Earliest owner return",at(row.unlock))),
+      ownSide?notice("info","Your lock stays in place","Cancellation removes the listing only. Check Locks and returns for your saved return. An external deposit requires its original recovery method."):
+        notice("warn","This quote cannot be traded","Only the "+label.toLowerCase()+" can spend the "+asset+" after the lock expires. Do not send "+(ask?"BTC":"QBQ")+" for this quote. Viewing it leaves your balance unchanged."),
+      detail],
+      actions:[ownSide?button("Review cancellation",{on:()=>review({kind:"cancel",id:row.id},row)}):null,
+        ownSide?button("Locks and returns",{kind:"btn-primary",on:showReturns}):button("Done",{kind:"btn-primary",on:closeModal})].filter(Boolean)});
   }
 
   function list(draft){
@@ -358,7 +381,7 @@ function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance,invalidateBitcoin){
     if(saleDraft&&(!choices.length||(draft.qbq_qubits&&matching<0))){
       openModal({title:"No matching QBQ lock",body:[
         note("Selling requires an existing, backed-up timestamp lock for the entire amount, six confirmations and at least 49 days remaining. A normal balance or a height-based Vault cannot be listed."),
-        note("Use Review lock to fund a new owner-only deposit. Cross-chain settlement is unavailable.")],
+        note("New deposits and trading are unavailable.")],
         actions:[button("Back",{on:closeModal})]});
       return;
     }
@@ -377,7 +400,7 @@ function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance,invalidateBitcoin){
         constraints.replaceChildren(field("Confirmed QBQ output",deposit),
           note("Full output · "+d.confirmations+" confirmations · Locked until "+stamp(d.unlock)),field("Quote currency",currency));
       }else{
-        constraints.replaceChildren(note("Only an existing Bitcoin P2WSH time lock with six confirmations and this wallet’s key qualifies. Keep the original script and recovery software for externally created locks. Use Review lock to fund from your balance."),
+        constraints.replaceChildren(note("Only an existing Bitcoin P2WSH time lock with six confirmations and this wallet’s key qualifies. Keep the original script and recovery software for externally created locks. Do not create a new deposit."),
           field("Bitcoin transaction ID",tx),field("Output index",index),field("Lock time (Unix seconds)",lockTime),
           field("Requested QBQ",quantity));
       }
@@ -413,6 +436,7 @@ function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance,invalidateBitcoin){
   }
   async function review(form,expected){
     if(!alive()||busy)return;
+    if(!["cancel","list"].includes(form.kind))throw new Error("This quote cannot be traded.");
     if(form.kind!=="cancel"&&!ready())throw new Error("Refresh the deposit checks.");
     busy=true;paint();
     try{
@@ -420,11 +444,11 @@ function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance,invalidateBitcoin){
       const {intent,token,id}=record,o=intent?.terms;
       const discard=()=>route({op:"discard",token}).catch(()=>{});
       if(!idOK(token)||!validTerms({...o,id})||intent?.version!==2||intent.kind!==form.kind||
-        intent.counter!==(form.counter||"")||(expected?(!sameQuote(o,expected)||id!==expected.id):
+        intent.counter!==""||(expected?(!sameQuote(o,expected)||id!==expected.id):
         (!["txid","vout","side","unlock","qbq_qubits","btc_sats"].every(k=>o[k]===form[k])||o.expires-o.created!==form.ttl))){
         await discard();throw new Error("The quote changed. Review again.");
       }
-      const {kind}=intent,cancel=kind==="cancel",reserve=kind==="reserve";
+      const {kind}=intent,cancel=kind==="cancel";
       let approved=false;
       const pass=h("input",{type:"password",autocomplete:"off",maxlength:1024});
       const submit=async()=>{
@@ -440,8 +464,8 @@ function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance,invalidateBitcoin){
           if(result.ok!==true||result.id!==id||result.kind!==kind||result.settlement!==false)
             throw new Error("Check the quote status before retrying.");
           data=null;
-          if(cancel||reserve)own=own.filter(q=>q.id!==id);
-          receipt.replaceChildren(notice("ok",cancel?"Quote cancelled":reserve?"Interest recorded":"Quote listed",
+          if(cancel)own=own.filter(q=>q.id!==id);
+          receipt.replaceChildren(notice("ok",cancel?"Quote cancelled":"Quote listed",
             "No payment was sent. Time locks remain unchanged.",hashbox(id,"Copy quote ID")));
         }catch(error){
           if(alive())receipt.replaceChildren(notice("warn","No confirmed update",error.message));
@@ -450,12 +474,12 @@ function lockedBook(c,wallet,alive,quoteNow,bitcoinBalance,invalidateBitcoin){
           if(alive()){paint(true);await reload();}
         }
       };
-      openModal({title:cancel?"Cancel locked quote":reserve?"Reserve both quotes":"Review locked quote",
-        body:[...describe({...o,id}),reserve?field("Opposite quote",hashbox(intent.counter,"Copy counter ID")):null,
-          notice("info",cancel?"Remove this listing":reserve?"Both quotes will close":"Public ownership proof",
+      openModal({title:cancel?"Cancel locked quote":"Review locked quote",
+        body:[...describe({...o,id}),
+          notice("info",cancel?"Remove this listing":"Public ownership proof",
             "Signing reveals your public key and output. "+(o.side==="buy"&&!cancel?"Bitcoin output checks use mempool.space and Blockstream. ":"")+
             "No funds move. Only the original time lock controls release."),field("Wallet password",pass)],
-        actions:[button("Back",{on:closeModal}),button(cancel?"Sign and cancel":reserve?"Sign reservation":"Sign and list",{kind:"btn-primary",on:submit})],
+        actions:[button("Back",{on:closeModal}),button(cancel?"Sign and cancel":"Sign and list",{kind:"btn-primary",on:submit})],
         onClose:()=>{pass.value="";if(!approved&&alive())void discard();}});
     }finally{busy=false;paint();}
   }
